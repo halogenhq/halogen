@@ -106,7 +106,7 @@ pub use self::builtin::{
 };
 pub use self::bulk::{
     BulkAction, BulkActionGroup, BulkActions, BulkCollectionAction, BulkOutcome, BulkReason, BulkRecord,
-    BulkRecordAction, Fail, RecordOutcome, Skip,
+    BulkRecordAction, Fail, RecordOutcome, Selection, Skip,
 };
 pub use self::definition::ActionDefinition;
 pub(crate) use self::definition::RateLimit;
@@ -1638,7 +1638,7 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
     let rules = laravel::validation::Rules::new();
     let unique = |_| -> laravel::validation::Rule { unreachable!("`Actions::add` rejects a unique field") };
     only(
-        form.validate_resolved(Operation::Create, &states, &mut values, rules, unique)
+        form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
             .await,
     )?;
     only(relationships.check(user, &form.to_schema().components, &values).await)?;

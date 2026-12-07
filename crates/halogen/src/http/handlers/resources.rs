@@ -9,15 +9,15 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_props};
-use super::{action_runs, form_action_runs};
+use super::{action_runs, form_action_runs, saved_views};
 use crate::errors::debug_detail;
-use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, save_alone};
+use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::{
-    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update,
-    key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage, SavedRecord,
+    TableQuery, Update, key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
@@ -39,9 +39,12 @@ pub async fn index<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     request: Request,
-) -> laravel::Result<Page> {
+) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
     let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
+    if let Some(default_view) = saved_views::default_view(&panel, &user, &*resource, &schema.table, &request).await? {
+        return Ok(default_view.into_response());
+    }
     let query_string = request.uri().query().unwrap_or_default();
     let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
     if !resource.can_view_any(&user).await? {
@@ -67,58 +70,92 @@ pub async fn index<U: PanelUser>(
     let action_modal = action_runs::modal_prop(&panel, &user, &resource, query_string);
     let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
+    let saved_views = saved_views::prop(&panel, &user, &resource, &schema.table);
     let read_only = schema.table.read_only;
+    let infinite = schema.table.infinite_scroll;
     let page = (&resource, &user, &query);
+    // A list that scrolls infinitely appends each page's records, and what goes with them, to the
+    // pages it shows.
+    let row_prop = |pick| match infinite {
+        true => records_prop(page, pick).merge(),
+        false => records_prop(page, pick),
+    };
     let props = props! {
             resource => schema_prop,
             filters => filters,
-            records => records_prop(page, |page| page.records.clone()),
-            can => records_prop(page, |page| page.can.clone()),
-            recordUrls => records_prop(page, |page| page.record_urls.clone()),
+            records => match infinite {
+                true => {
+                    let page = records(&resource, &user, &query);
+                    inertia::scroll_with(async move || page.await.map(ScrollPage))
+                }
+                false => records_prop(page, |page| page.records.clone()),
+            },
+            can => row_prop(|page| json(&page.can)),
+            recordUrls => row_prop(|page| json(&page.record_urls)),
             recordActions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.record_actions.clone()),
+                false => row_prop(|page| json(&page.record_actions)),
             },
             bulkActions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.bulk_actions.clone()),
+                false => row_prop(|page| json(&page.bulk_actions)),
             },
             recordVersions => match read_only {
                 true => inertia::null(),
-                false => records_prop(page, |page| page.record_versions.clone()),
+                false => row_prop(|page| json(&page.record_versions)),
             },
+            groups => row_prop(|page| json(&page.groups)),
             query => inertia::lazy({
                 let (query, page) = (query.clone(), records(&resource, &user, &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
+            filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
             headerActions => header_actions,
             actionStates => action_states,
             actionModal => action_modal,
             expansion => expansion,
+            savedViews => saved_views,
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
-    Ok(inertia::render(PageComponent::ResourcesIndex, props).without_ssr())
+    Ok(inertia::render(PageComponent::ResourcesIndex, props)
+        .without_ssr()
+        .into_response())
 }
 
 /// What the list applies of the query that the request asks for, which the `query` prop returns,
-/// so that the list shows what its records hold rather than what the query string said: a sort by
-/// a column that the table sorts by, a page size that the table offers or else its default, a search
-/// of a table that searches, and the filters that the table has, a select filter with only the
-/// options it offers.
-fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
+/// so that the list shows what its records hold rather than what the query string said: the levels
+/// of the sort by what the table sorts by, a group among the table's, a page size that the table
+/// offers or else its default, a search of a table that searches, the searches of the columns that
+/// search on their own, and the filters that the table has, a select filter with only the options
+/// it offers.
+pub(crate) fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
     let sorts = |name: &str| {
         table
             .columns
             .iter()
             .any(|column| column.sortable && column.name == name)
-            || table.default_sort.as_ref().is_some_and(|sort| sort.column == name)
+            || table
+                .default_sort
+                .iter()
+                .chain(&table.default_sort_then)
+                .any(|sort| sort.column == name)
     };
-    if !query.sort.as_deref().is_some_and(sorts) {
-        query.sort = None;
-        query.descending = false;
+    query.sort.retain(|level| sorts(&level.name));
+    if !query
+        .group
+        .as_ref()
+        .is_some_and(|group| table.groups.iter().any(|known| known.name == group.name))
+    {
+        query.group = None;
     }
+    query.search_columns.retain(|name, _| {
+        table
+            .columns
+            .iter()
+            .any(|column| column.searchable_individually && column.name == *name)
+    });
     query.per_page = query
         .per_page
         .map(|size| match table.pagination_page_options.contains(&size) {
@@ -147,6 +184,7 @@ fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
                 many.retain(offered);
                 !many.is_empty()
             }
+            FilterValue::Fields(_) => false,
         }
     });
     query
@@ -174,6 +212,32 @@ fn records<U: PanelUser>(
         inputs,
         |(resource, user, query)| async move { resource.index(&user, query, Narrowing::default()).await.map(Arc::new) },
     )
+}
+
+/// A page of the list's records with the cursors of the pages around it, as the records prop of a
+/// list that scrolls infinitely holds it.
+struct ScrollPage(Arc<IndexRecords>);
+
+impl Serialize for ScrollPage {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.records.serialize(serializer)
+    }
+}
+
+impl inertia::ProvidesScrollMetadata for ScrollPage {
+    fn scroll_metadata(&self) -> inertia::ScrollMetadata {
+        self.0.scroll.clone().unwrap_or_else(|| inertia::ScrollMetadata {
+            page_name: "cursor".to_owned(),
+            previous_page: None,
+            next_page: None,
+            current_page: None,
+        })
+    }
+}
+
+/// A value of the page of the list's records as JSON, which the props that a list merges share.
+fn json(value: &impl Serialize) -> Value {
+    serde_json::to_value(value).unwrap_or_default()
 }
 
 /// A prop of the list that `pick` reads from the page of its records (see [`records`]).
@@ -221,8 +285,7 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 }
 
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
-/// which lists no records. A table that doesn't count its records, because it pages without a total,
-/// has none.
+/// which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
@@ -234,9 +297,7 @@ async fn tab_counts<U: PanelUser>(
             filters: BTreeMap::from([(TAB.to_owned(), FilterValue::One(tab.clone()))]),
             ..TableQuery::default()
         };
-        if let Some(count) = resource.count(user, query).await? {
-            counts.insert(tab, count);
-        }
+        counts.insert(tab, resource.count(user, query).await?);
     }
     Ok(counts)
 }
@@ -602,7 +663,8 @@ fn filters_prop<U: PanelUser>(
 /// The labels of the related records that the record's relationship selects have chosen, keyed by
 /// field, so that `operation`'s page shows them before any search: a `#[belongs_to_many]` field's
 /// as a list of options. A field the page hides or leaves out, or whose related records the user may
-/// not see, has none.
+/// not see, has none. A relationship select in a list's items has the options that its items chose,
+/// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from.
 pub(super) async fn option_labels<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
@@ -649,6 +711,35 @@ pub(super) async fn option_labels<U: PanelUser>(
         } else if let Some(option) = options.next() {
             labels.insert(field.to_owned(), Value::String(option.label));
         }
+    }
+    let mut chosen: BTreeMap<String, (&RecordOptions, Vec<Value>)> = BTreeMap::new();
+    if let Some(record) = record.as_object() {
+        for item in item_fields(resource.form_fields(), record) {
+            let (Some(options), Some(value)) = (item.field.relationship(), item.values.get(item.field.name())) else {
+                continue;
+            };
+            let (_, values) = chosen.entry(item.path).or_insert_with(|| (options, Vec::new()));
+            if !value.is_null() && !values.contains(value) {
+                values.push(value.clone());
+            }
+        }
+    }
+    for (path, (options, values)) in chosen {
+        let related = options.model().and_then(|model| panel.resource_of(model));
+        let Some(related) = related else {
+            continue;
+        };
+        if values.is_empty() || !related.can_view_any(user).await? {
+            continue;
+        }
+        let options = related
+            .record_options_for(user, options, &values)
+            .await?
+            .into_iter()
+            .flatten()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        labels.insert(path, Value::Array(options));
     }
     Ok(labels)
 }

@@ -776,11 +776,11 @@ impl TextMap for Option<Json<BTreeMap<String, String>>> {
 }
 
 /// A number column, an integer, a float or a `Decimal`, or an `Option` of one, which number
-/// modifiers such as `TextInput::min_value` apply to.
+/// modifiers such as `TextInput::min_value` and a query builder's `NumberConstraint` apply to.
 #[diagnostic::on_unimplemented(
-    message = "a number modifier can't apply to a column of type `{Self}`",
+    message = "a number modifier or constraint can't apply to a column of type `{Self}`",
     label = "this column isn't a number",
-    note = "`min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number"
+    note = "`min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number"
 )]
 pub trait Numeric {
     /// The type that bounds are written in: the column's number type, without its `Option`, or `f64`

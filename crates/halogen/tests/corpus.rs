@@ -44,9 +44,10 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,
-    ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
-    Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
+    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
+    FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
+    RecordClick, RelationKey, RelationValue, SelectConstraint, SelectFilter, Split, Stack, Table, TableDensity,
+    TernaryFilter, TextColumn, TextConstraint, TextSize,
 };
 use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
@@ -55,6 +56,7 @@ use halogen::{
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
+use laravel::pagination::Paginator;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -76,6 +78,12 @@ pub struct Quote {
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Figure {
     pub caption: String,
+}
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct ReadingTime {
+    pub min: Option<i32>,
+    pub max: Option<i32>,
 }
 
 #[derive(halogen::Blocks, Serialize, Deserialize)]
@@ -1476,6 +1484,173 @@ fn builder() -> Vec<Value> {
         ),
     ]
 }
+fn list_items() -> Vec<Value> {
+    vec![
+        form(
+            "a block picker of icons in groups and columns, searchable, with one quote at most",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(
+                    ContentBlock::quote.icon(Icon::Quote).group("Text").max_items(1),
+                    |block| block.components((TextInput::new(Quote::text),)),
+                )
+                .block(ContentBlock::figure.icon(Icon::Image).group("Media"), |block| {
+                    block.components((TextInput::new(Figure::caption),))
+                })
+                .block_picker_columns(2)
+                .block_picker_width(Width::Large)
+                .searchable()
+                .block_icons()
+                .without_block_numbers()
+                .add_action_label("Add a block"),)),
+            json!({ "blocks": [{ "type": "quote", "data": { "text": "Ship it." } }] }),
+            vec![role("textbox", "Text"), role("button", "Add a block")],
+        ),
+        form(
+            "blocks that show a preview until the user edits them",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(ContentBlock::figure, |block| {
+                    block.components((TextInput::new(Figure::caption),))
+                })
+                .block_previews(),)),
+            json!({ "blocks": [{ "type": "figure", "data": { "caption": "The team at RustConf" } }] }),
+            vec![text("The team at RustConf")],
+        ),
+        form(
+            "items whose role options that another item chose can't be chosen",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits).schema(|item: Form<Credit>| {
+                item.components((
+                    TextInput::new(Credit::name).distinct(),
+                    Select::new(Credit::role)
+                        .options([("photo", "Photography"), ("edit", "Editing")])
+                        .disable_options_when_selected_in_sibling_repeater_items(),
+                ))
+            }),)),
+            json!({ "credits": [{ "name": "Ada Lovelace", "role": "edit" }, { "name": "Grace Hopper", "role": null }] }),
+            vec![role("textbox", "Name"), role("combobox", "Role")],
+        ),
+    ]
+}
+fn list_modes() -> Vec<Value> {
+    let credits = || [("Ada Lovelace", "edit"), ("Grace Hopper", "photo")];
+    let record = json!({ "credits": credits().map(|(name, role)| json!({ "name": name, "role": role })) });
+    vec![
+        form(
+            "compact items in the rows of a table, under columns that head their fields",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .schema(|item: Form<Credit>| {
+                    item.components((
+                        TextInput::new(Credit::name).required(),
+                        Select::new(Credit::role).options([("photo", "Photography"), ("edit", "Editing")]),
+                    ))
+                })
+                .table([
+                    halogen::form::TableColumn::new("Name").mark_as_required(),
+                    halogen::form::TableColumn::new("Role")
+                        .width("12rem")
+                        .alignment(Alignment::Start),
+                ])
+                .compact()
+                .item_label(Credit::name),)),
+            record.clone(),
+            vec![
+                role("columnheader", "Role"),
+                role("button", "Reorder Grace Hopper"),
+                role("textbox", "Name"),
+            ],
+        ),
+        clicking(
+            form(
+                "numbered cards in a grid, moved by buttons too, deleted once confirmed, with an action of their own",
+                Operation::Edit,
+                Form::<Post>::new().components((Repeater::new(Post::credits)
+                    .schema(|item: Form<Credit>| {
+                        item.components((TextInput::new(Credit::name), TextInput::new(Credit::role)))
+                    })
+                    .grid(2)
+                    .item_label(Credit::name)
+                    .item_numbers()
+                    .without_item_label_truncation()
+                    .reorderable_with_buttons()
+                    .requires_delete_confirmation()
+                    .extra_item_actions([ClientAction::copy("Copy name", Credit::name)])
+                    .add_action_alignment(Alignment::End),)),
+                record.clone(),
+                vec![
+                    role("group", "2. Grace Hopper"),
+                    role("button", "Move 2. Grace Hopper up"),
+                    role("button", "Copy name"),
+                    role("alertdialog", "Delete 1. Ada Lovelace?"),
+                ],
+            ),
+            role("button", "Delete 1. Ada Lovelace"),
+        ),
+        form(
+            "items of one field each, with a button between two that adds one there",
+            Operation::Edit,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .simple(TextInput::new(Credit::name))
+                .item_label(Credit::name)
+                .add_between(),)),
+            record,
+            vec![
+                role("group", "Ada Lovelace"),
+                role("button", "Insert after Ada Lovelace"),
+            ],
+        ),
+        form(
+            "a new record that starts with two items",
+            Operation::Create,
+            Form::<Post>::new().components((Repeater::new(Post::credits)
+                .schema(|item: Form<Credit>| item.components((TextInput::new(Credit::name),)))
+                .default_items(2)
+                .min_items(1),)),
+            json!({}),
+            vec![role("group", "Item 2")],
+        ),
+        form(
+            "blocks with a button between two, deleted once confirmed",
+            Operation::Edit,
+            Form::<Post>::new().components((Builder::new(Post::blocks)
+                .block(ContentBlock::quote, |block| {
+                    block.components((TextInput::new(Quote::text),))
+                })
+                .add_between()
+                .add_action_alignment(Alignment::Center)
+                .reorderable_with_buttons()
+                .requires_delete_confirmation()
+                .without_block_label_truncation(),)),
+            json!({ "blocks": [
+                { "type": "quote", "data": { "text": "Ship it." } },
+                { "type": "quote", "data": { "text": "Then fix it." } },
+            ] }),
+            vec![
+                role("button", "Reorder Quote 2"),
+                role("button", "Move Quote 2 up"),
+                role("button", "Insert after Quote 1"),
+            ],
+        ),
+        form(
+            "files and tags that the user reorders by handle and by buttons",
+            Operation::Edit,
+            Form::<Post>::new().components((
+                FileUpload::new(Post::gallery).reorderable_with_buttons(),
+                TagsInput::new(Post::tags).reorderable_with_buttons(),
+            )),
+            json!({ "gallery": ["a.png", "b.png"], "tags": ["rust", "web"] }),
+            vec![
+                role("button", "Reorder b.png"),
+                role("button", "Move b.png up"),
+                role("button", "Reorder web"),
+                role("button", "Move web back"),
+            ],
+        ),
+    ]
+}
+
 fn section_actions() -> Vec<Value> {
     vec![form(
         "a section that saves alone on the edit page",
@@ -2713,6 +2888,84 @@ fn filter_layouts() -> Vec<Value> {
     ]
 }
 
+fn filter_forms() -> Vec<Value> {
+    let status = || {
+        SelectFilter::new(Post::status)
+            .options([("draft", "Draft"), ("published", "Published")])
+            .always_on()
+    };
+    vec![
+        list(
+            "a query builder in a collapsible sidebar, in a section, that waits for Apply",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((
+                    status(),
+                    TernaryFilter::new(Post::featured),
+                    QueryBuilder::new().label("Segment").always_on().constraints((
+                        TextConstraint::new(Post::title),
+                        SelectConstraint::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
+                    )),
+                ))
+                .filters_layout(FiltersLayout::BeforeContentCollapsible)
+                .defer_filters()
+                .filters_form_schema((FiltersSection::new("Rules")
+                    .description("Posts that match every rule.")
+                    .collapsible()
+                    .filters(["builder"]),))
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("complementary", "table.filters.label"),
+                role_named("button", "table.filters.hide"),
+                role("combobox", "Status"),
+                role_named("button", "table.filters.add"),
+                role("button", "Rules"),
+                role_named("button", "table.filters.query_builder.add_rule"),
+                role_named("button", "table.filters.apply"),
+            ],
+        ),
+        list(
+            "a custom filter's form in a grid of its own, below the table",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((
+                    TernaryFilter::new(Post::featured),
+                    QueryFilter::new("reading_time")
+                        .label("Reading time")
+                        .schema(|form: Form<ReadingTime>| {
+                            form.columns(2).components((
+                                TextInput::new(ReadingTime::min).label("From").integer(),
+                                TextInput::new(ReadingTime::max).label("To").integer(),
+                            ))
+                        }),
+                ))
+                .filters_layout(FiltersLayout::BelowContent)
+                .filters_form_schema((FiltersGrid::new(1).filters(["reading_time"]),))
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("group", "table.filters.label"),
+                role("group", "Reading time"),
+                role("spinbutton", "From"),
+                role("spinbutton", "To"),
+            ],
+        ),
+        list(
+            "filters in a modal of their own width",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((status(), TernaryFilter::new(Post::featured)))
+                .filters_layout(FiltersLayout::Modal)
+                .filters_form_width(Width::ExtraLarge)
+                .filters_form_max_height("24rem")
+                .to_schema(),
+            posts(),
+            vec![role_named("button", "table.filters.label")],
+        ),
+    ]
+}
+
 fn tables() -> Vec<Value> {
     vec![
         list(
@@ -3034,6 +3287,118 @@ fn table_layout() -> Vec<Value> {
     ]
 }
 
+/// `case` on page `page` of `total` posts, ten to a page, as the paginator of a numbered page sends it, which the
+/// scene's records fill.
+fn on_page(case: Value, page: u64, total: u64) -> Value {
+    let mut paginator =
+        serde_json::to_value(Paginator::new(posts().as_array().unwrap().clone(), total, 10, page)).unwrap();
+    paginator.as_object_mut().unwrap().remove("data");
+    with_props(case, json!({ "paginator": paginator }))
+}
+
+fn table_pagination() -> Vec<Value> {
+    let bulk = |table: Table<Post>| {
+        let mut table = table.columns((TextColumn::new(Post::title),)).to_schema();
+        table.toolbar_actions = BulkActions::<Posts>::new().add::<PublishSelected>().to_schema();
+        table
+    };
+    vec![
+        on_page(
+            list(
+                "links to the first and last pages, and a field that goes to a typed page",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .extreme_pagination_links()
+                    .to_schema(),
+                posts(),
+                vec![
+                    role_named("button", "table.pagination.first"),
+                    role_named("button", "table.pagination.last"),
+                    role_named("spinbutton", "table.pagination.jump"),
+                ],
+            ),
+            15,
+            300,
+        ),
+        clicking(
+            list(
+                "a page size of every record a selection holds",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .paginated([10, 25])
+                    .all_pagination_page_option()
+                    .to_schema(),
+                posts(),
+                vec![role_named("option", "table.pagination.all")],
+            ),
+            role_named("combobox", "table.pagination.per_page"),
+        ),
+        on_page(
+            clicking_through(
+                list(
+                    "every matching record selected but one",
+                    bulk(Table::new()),
+                    posts(),
+                    vec![json!({
+                        "text": { "message": "table.selection.all_matching_except", "replace": { "count": "119", "records": "120 posts" } }
+                    })],
+                ),
+                vec![
+                    role_named("checkbox", "table.selection.select_page"),
+                    json!({ "role": "button", "name": { "message": "table.selection.select_all", "replace": { "records": "120 posts" } } }),
+                    role_named("checkbox", "table.selection.select_row"),
+                ],
+            ),
+            1,
+            120,
+        ),
+    ]
+}
+
+fn saved_views() -> Vec<Value> {
+    let table = Table::<Post>::new()
+        .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
+        .to_schema();
+    vec![clicking(
+        with_props(
+            list(
+                "a Views menu with the user's own default view and one that the team shares",
+                table.clone(),
+                posts(),
+                vec![
+                    role("menuitemradio", "Drafts to edit"),
+                    role("menuitemradio", "This week's tutorials"),
+                    role_named("menuitem", "table.views.save"),
+                ],
+            ),
+            json!({
+                "savedViews": {
+                    "views": [
+                        {
+                            "id": "01JE0000000000000000000001",
+                            "name": "Drafts to edit",
+                            "state": { "query": "filter%5Bstatus%5D=draft", "layout": null },
+                            "shared": false,
+                            "isDefault": false,
+                            "isOwn": true,
+                        },
+                        {
+                            "id": "01JE0000000000000000000002",
+                            "name": "This week's tutorials",
+                            "state": { "query": "sort=-title", "layout": null },
+                            "shared": true,
+                            "isDefault": false,
+                            "isOwn": false,
+                        },
+                    ],
+                    "canShare": false,
+                },
+            }),
+        ),
+        role_named("button", "table.views.label"),
+    )]
+}
+
 fn table_chrome() -> Vec<Value> {
     let table = |position: RecordActionsPosition| {
         let mut table = Table::<Post>::new()
@@ -3066,6 +3431,95 @@ fn table_chrome() -> Vec<Value> {
                 role_named("checkbox", "table.selection.select_page"),
                 role_named("button", "table.actions.open"),
                 role("columnheader", "Status"),
+            ],
+        ),
+    ]
+}
+
+fn table_query() -> Vec<Value> {
+    let grouped = Table::<Post>::new()
+        .columns((
+            TextColumn::new(Post::title).sortable(),
+            TextColumn::new(Post::status).sortable(),
+        ))
+        .groups([halogen::table::Group::new(Post::status).label("Status").collapsible()])
+        .to_schema();
+    vec![
+        with_props(
+            list(
+                "a list grouped by status under collapsible group rows, sorted by two columns in turn",
+                grouped.clone(),
+                posts(),
+                vec![
+                    role("button", "Published"),
+                    role("button", "Draft"),
+                    role_named("combobox", "table.group.label"),
+                    role("columnheader", "Title"),
+                    text("Rust in production"),
+                ],
+            ),
+            json!({
+                "query": {
+                    "group": { "name": "status", "descending": true },
+                    "sort": [{ "name": "status", "descending": false }, { "name": "title", "descending": true }],
+                },
+                "groups": [
+                    { "key": "published", "title": "Published", "start": 0, "count": 1 },
+                    { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
+                ],
+            }),
+        ),
+        clicking(
+            with_props(
+                list(
+                    "a group row that collapses its records",
+                    grouped,
+                    posts(),
+                    vec![role("button", "Draft"), text("Draft: async traits")],
+                ),
+                json!({
+                    "query": { "group": { "name": "status", "descending": false } },
+                    "groups": [
+                        { "key": "published", "title": "Published", "start": 0, "count": 1 },
+                        { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
+                    ],
+                }),
+            ),
+            role("button", "Published"),
+        ),
+        with_props(
+            list(
+                "tabs whose badges take their colors, opening on the default tab",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .tabs([
+                        halogen::table::Tab::new("all").label("All"),
+                        halogen::table::Tab::new("drafts")
+                            .label("Drafts")
+                            .filter(Post::status, "draft".to_owned())
+                            .badge_count()
+                            .badge_color(Color::Warning),
+                    ])
+                    .default_tab("drafts")
+                    .to_schema(),
+                posts(),
+                vec![role("tab", "All"), any("tab"), text("7")],
+            ),
+            json!({ "tabCounts": { "drafts": 7 } }),
+        ),
+        list(
+            "a search that names its columns, beside a column's search of its own",
+            Table::<Post>::new()
+                .columns((
+                    TextColumn::new(Post::title).searchable(),
+                    TextColumn::new(Post::status).searchable_individually(),
+                ))
+                .search_debounce(Duration::from_millis(250))
+                .to_schema(),
+            posts(),
+            vec![
+                json!({ "role": "textbox", "name": { "message": "table.search" } }),
+                json!({ "role": "textbox", "name": { "message": "table.search_column", "replace": { "label": "Status" } } }),
             ],
         ),
     ]
@@ -3527,6 +3981,18 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),
         (
+            "list-items",
+            "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose \
+             options another item chose.",
+            list_items(),
+        ),
+        (
+            "list-modes",
+            "A Repeater's table, grid and simple modes, item numbers, start items, buttons, add-between, delete \
+             confirmation and extra item actions, a Builder's ordering options, and reorderable files and tags.",
+            list_modes(),
+        ),
+        (
             "form-layouts",
             "A form's Section, Grid, Group, Fieldset, Callout, Tabs and Tab, Wizard and Step, and an entry in a form.",
             layouts(),
@@ -3592,6 +4058,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             filter_layouts(),
         ),
         (
+            "filter-forms",
+            "A table's query builder, a custom filter's form, the filters form's parts, filters always on, deferred \
+             filters, and the sidebar, below and modal layouts.",
+            filter_forms(),
+        ),
+        (
             "tables",
             "A table's tabs, sort, search, empty state, poll, live refresh, export and import.",
             tables(),
@@ -3617,6 +4089,17 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             table_layout(),
         ),
         (
+            "table-pagination",
+            "A table's links to its first and last pages with the field that goes to a typed page, its page size of \
+             every record, and a selection of every matching record but some.",
+            table_pagination(),
+        ),
+        (
+            "saved-views",
+            "A list's Views menu of the user's own views and those that the team shares.",
+            saved_views(),
+        ),
+        (
             "table-chrome",
             "A table's row actions before its checkboxes or between them and its columns, with a row selected.",
             table_chrome(),
@@ -3625,6 +4108,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "table-cards",
             "A table's columns layout of splits, stacks and a collapsible panel, in a grid of cards.",
             table_cards(),
+        ),
+        (
+            "table-query",
+            "A table's group rows, its sort of several levels, its tabs' badge colors and default tab, and its searches.",
+            table_query(),
         ),
         (
             "table-options",

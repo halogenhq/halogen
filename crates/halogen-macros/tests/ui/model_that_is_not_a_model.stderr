@@ -176,6 +176,8 @@ error[E0599]: no associated function or constant named `create` found for type `
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: the following traits which provide `create` are implemented but not in scope; perhaps you want to import one of them
    |
+ 1 + use halogen::SavedViewStore;
+   |
  1 + use laravel::workflow::erased_store::ErasedStore;
    |
  1 + use laravel::workflow::store::Store;

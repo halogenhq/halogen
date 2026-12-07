@@ -2,10 +2,15 @@
 import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { DataTable } from '@/components/data-table';
+
+// Inertia's infinite scroll needs the app's context, which the table's own tests leave out.
+vi.mock('@/components/data-table-scroll', () => ({
+    DataTableScroll: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+}));
 
 const column = (name: string, label: string) => ({
     component: 'TextColumn',
@@ -57,8 +62,9 @@ const records = {
 
 const query: TableQuery = {
     search: null,
-    sort: null,
-    descending: false,
+    searchColumns: {},
+    sort: [],
+    group: null,
     page: 1,
     cursor: null,
     perPage: 10,
@@ -219,7 +225,7 @@ describe('table options', () => {
         const table = renderTable(undefined, {
             expansion: { components: [{ component: 'TextEntry', name: 'body', label: 'Comment' }] },
         } as unknown as Partial<Resource['table']>);
-        const toggle = within(table).getByRole('button', { name: 'Show more of Rust in production' });
+        const toggle = await within(table).findByRole('button', { name: 'Show more of Rust in production' });
         await act(async () => {
             fireEvent.click(toggle);
         });
@@ -257,7 +263,7 @@ describe('table options', () => {
         expect(within(second).queryByRole('button', { name: /Approve/ })).toBeNull();
     });
 
-    it('offers the actions that the empty state names', () => {
+    it('offers the actions that the empty state names', async () => {
         const headerActions = [
             { type: 'action', name: 'sync', label: 'Sync partner feed', requiresConfirmation: false },
             { type: 'action', name: 'other', label: 'Other', requiresConfirmation: false },
@@ -272,7 +278,7 @@ describe('table options', () => {
                 toolbarStates={{ sync: {}, other: {} }}
             />,
         );
-        expect(screen.getByRole('button', { name: 'Sync partner feed' })).not.toBeNull();
+        expect(await screen.findByRole('button', { name: 'Sync partner feed' })).not.toBeNull();
         expect(screen.queryByRole('button', { name: 'Other' })).toBeNull();
     });
 });
@@ -287,7 +293,13 @@ describe('filters', () => {
     };
     const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
 
-    it('heads the dropdown of filters, with a Reset while a filter filters the table', () => {
+    /** Opens the dropdown of filters once its chunk loads, as the popover's trigger takes the place of the button. */
+    async function openFilters() {
+        fireEvent.click(await screen.findByRole('button', { name: /^Filters/, expanded: false }));
+        return screen.getByRole('dialog', { name: t('table.filters.label') });
+    }
+
+    it('heads the dropdown of filters, with a Reset while a filter filters the table', async () => {
         renderTable(
             undefined,
             { filters: [stage, featured], filtersLayout: 'dropdown' } as Partial<Resource['table']>,
@@ -295,21 +307,96 @@ describe('filters', () => {
                 query: { ...query, filters: { stage: ['pitch', 'ready'] } },
             },
         );
-        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
-        const dialog = screen.getByRole('dialog', { name: t('table.filters.label') });
+        const dialog = await openFilters();
         expect(within(dialog).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
         expect(within(dialog).getByRole('combobox', { name: 'Stage' }).textContent).toContain('2 selected');
         fireEvent.click(within(dialog).getByRole('button', { name: t('table.filters.reset') }));
         expect(router.get).toHaveBeenCalled();
     });
 
-    it('lays the filters above the table in the columns that the table sets', () => {
+    it('lays the filters above the table in the columns that the table sets', async () => {
         renderTable(undefined, { filters: [stage], filtersFormColumns: { sm: 2, lg: 3 } } as Partial<
             Resource['table']
         >);
-        const group = screen.getByRole('group', { name: t('table.filters.label') });
-        expect(group.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
+        const group = await screen.findByRole('group', { name: t('table.filters.label') });
+        const grid = within(group).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('[style]')!;
+        expect(grid.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
         expect(within(group).getByRole('combobox', { name: 'Stage' }).textContent).toContain(t('table.filters.all'));
+    });
+
+    const toggle = (name: string, label: string) => ({ component: 'QueryFilter', name, label });
+
+    it('runs one list query for three changes of deferred filters, once Apply counts them', async () => {
+        renderTable(undefined, {
+            filters: [toggle('mine', 'Mine'), toggle('long', 'Long reads'), toggle('old', 'Old')],
+            filtersLayout: 'dropdown',
+        } as Partial<Resource['table']>);
+        const dialog = await openFilters();
+        const apply = within(dialog).getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) });
+        expect(apply.hasAttribute('disabled')).toBe(true);
+        for (const label of ['Mine', 'Long reads', 'Old']) fireEvent.click(within(dialog).getByLabelText(label));
+        expect(router.get).not.toHaveBeenCalled();
+        expect(apply.textContent).toContain('3');
+        fireEvent.click(apply);
+        expect(router.get).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({
+            'filter[mine]': '1',
+            'filter[long]': '1',
+            'filter[old]': '1',
+        });
+    });
+
+    it('applies the filters beside the list as they change, unless the table defers them', async () => {
+        renderTable(undefined, { filters: [toggle('mine', 'Mine')], filtersLayout: 'beforeContent' } as Partial<
+            Resource['table']
+        >);
+        expect(screen.getByRole('complementary', { name: t('table.filters.label') })).not.toBeNull();
+        fireEvent.click(await screen.findByLabelText('Mine'));
+        expect(router.get).toHaveBeenCalledTimes(1);
+        cleanup();
+        vi.mocked(router.get).mockClear();
+
+        renderTable(undefined, {
+            filters: [toggle('mine', 'Mine')],
+            filtersLayout: 'beforeContent',
+            deferFilters: true,
+        } as Partial<Resource['table']>);
+        fireEvent.click(await screen.findByLabelText('Mine'));
+        expect(router.get).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) }));
+        expect(router.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the filters always on, and the others as the user adds them', async () => {
+        renderTable(undefined, {
+            filters: [{ ...toggle('mine', 'Mine'), alwaysOn: true }, toggle('old', 'Old')],
+            filtersLayout: 'aboveContent',
+        } as Partial<Resource['table']>);
+        expect(await screen.findByLabelText('Mine')).not.toBeNull();
+        expect(screen.queryByLabelText('Old')).toBeNull();
+        fireEvent.click(await screen.findByRole('button', { name: t('table.filters.add') }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Old' }));
+        expect(screen.getByLabelText('Old')).not.toBeNull();
+    });
+
+    it('shows a custom filter’s own chips, which clear the field they name', () => {
+        renderTable(
+            undefined,
+            {
+                filters: [{ component: 'QueryFilter', name: 'reading_time', label: 'Reading time', form: {} }],
+                filtersLayout: 'dropdown',
+            } as Partial<Resource['table']>,
+            {
+                query: { ...query, filters: { reading_time: { min: '5', max: '10' } } },
+                filterIndicators: {
+                    reading_time: [{ label: 'From 5 min', removable: true, field: 'min' }, { label: 'Up to 10 min' }],
+                },
+            },
+        );
+        expect(screen.getByText('Up to 10 min')).not.toBeNull();
+        expect(screen.queryByRole('button', { name: 'Remove Up to 10 min' })).toBeNull();
+        fireEvent.click(screen.getByRole('button', { name: 'Remove From 5 min' }));
+        expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({ 'filter[reading_time]': { max: '10' } });
     });
 
     it('shows no pagination under an empty first page', () => {
@@ -321,5 +408,243 @@ describe('filters', () => {
             },
         );
         expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+    });
+});
+
+describe('the table’s query', () => {
+    const sortable = [
+        { ...column('title', 'Title'), sortable: true },
+        { ...column('status', 'Status'), sortable: true },
+    ];
+    /** The query string of the table's last visit. */
+    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
+
+    it('sorts by a header, and adds the next level with a shift-click, numbering each', () => {
+        const table = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
+            query: { ...query, sort: [{ name: 'title', descending: true }] },
+        });
+        fireEvent.click(within(table).getByRole('button', { name: /^Status/ }), { shiftKey: true });
+        expect(visited().sort).toBe('-title,status');
+        fireEvent.click(within(table).getByRole('button', { name: /^Status/ }));
+        expect(visited().sort).toBe('status');
+        cleanup();
+
+        const sorted = renderTable(undefined, { columns: sortable } as Partial<Resource['table']>, {
+            query: {
+                ...query,
+                sort: [
+                    { name: 'status', descending: false },
+                    { name: 'title', descending: true },
+                ],
+            },
+        });
+        const [title, status] = within(sorted).getAllByRole('columnheader').slice(1, 3);
+        expect(status.getAttribute('aria-sort')).toBe('ascending');
+        expect(title.getAttribute('aria-sort')).toBe('none');
+        expect(within(title).getByRole('button').textContent).toBe('Title2');
+    });
+
+    it('runs the rows of a grouped page under their groups’ rows, which collapse them', async () => {
+        const table = renderTable(
+            undefined,
+            { groups: [{ name: 'status', label: 'Status', collapsible: true }] } as Partial<Resource['table']>,
+            {
+                query: { ...query, group: { name: 'status', descending: false } },
+                groups: [
+                    { key: 'published', title: 'Published', start: 0, count: 1 },
+                    { key: 'draft', title: 'Draft', start: 1, count: 1 },
+                ],
+            },
+        );
+        const draft = await within(table).findByRole('button', { name: 'Draft' });
+        expect(
+            within(table)
+                .getAllByRole('row')
+                .map((row) => row.textContent),
+        ).toEqual([
+            expect.anything(),
+            'Published',
+            expect.stringContaining('Rust in production'),
+            'Draft',
+            expect.stringContaining('Draft: async traits'),
+        ]);
+        expect(draft.getAttribute('aria-expanded')).toBe('true');
+        fireEvent.click(draft);
+        expect(draft.getAttribute('aria-expanded')).toBe('false');
+        expect(within(table).queryByText('Draft: async traits')).toBeNull();
+        expect(within(table).getByText('Rust in production')).not.toBeNull();
+    });
+
+    it('groups by nothing with an empty group, which turns a default group off', async () => {
+        renderTable(
+            undefined,
+            {
+                groups: [{ name: 'status', label: 'Status' }],
+                defaultGroup: { column: 'status', descending: false },
+            } as Partial<Resource['table']>,
+            { query: { ...query, group: { name: 'status', descending: false } } },
+        );
+        fireEvent.click(await screen.findByRole('combobox', { name: t('table.group.label') }));
+        fireEvent.click(screen.getByRole('option', { name: t('table.group.none') }));
+        expect(visited().group).toBe('');
+    });
+
+    it('names the searched columns, and searches a column on its own once the input is still', async () => {
+        vi.useFakeTimers();
+        try {
+            renderTable(
+                undefined,
+                {
+                    searchable: true,
+                    searchLabels: ['Title', 'Status'],
+                    searchDebounce: 200,
+                    columns: [
+                        column('title', 'Title'),
+                        { ...column('status', 'Status'), searchableIndividually: true },
+                    ],
+                } as Partial<Resource['table']>,
+                { query: { ...query, search: 'rust' } },
+            );
+            expect(screen.getByRole('textbox', { name: t('table.search') }).getAttribute('placeholder')).toBe(
+                'Search Title or Status',
+            );
+            fireEvent.input(screen.getByRole('textbox', { name: 'Search Status' }), { target: { value: 'draft' } });
+            await act(async () => {
+                vi.advanceTimersByTime(200);
+            });
+            expect(visited()).toMatchObject({ search: 'rust', 'search_columns[status]': 'draft' });
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('searches as the input loses the focus, for a table that waits for it', () => {
+        renderTable(undefined, { searchable: true, searchOnBlur: true } as Partial<Resource['table']>);
+        const input = screen.getByRole('textbox', { name: t('table.search') });
+        fireEvent.input(input, { target: { value: 'async' } });
+        expect(router.get).not.toHaveBeenCalled();
+        fireEvent.focusOut(input);
+        expect(visited().search).toBe('async');
+    });
+});
+
+describe('pages and selection', () => {
+    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
+    const pager = () => screen.getByRole('navigation', { name: t('table.pagination.label') });
+    const link = (page: number | null) => ({ url: null, label: page ? String(page) : '...', page, active: page === 3 });
+
+    it('leads to the first and the last pages, and to a typed page when the links leave pages out', () => {
+        renderTable(
+            undefined,
+            { extremePaginationLinks: true },
+            {
+                records: {
+                    ...records,
+                    current_page: 3,
+                    last_page: 9,
+                    total: 90,
+                    links: [link(null), link(1), link(2), link(3), link(4), link(null), link(9), link(null)],
+                } as unknown as Records,
+            },
+        );
+        fireEvent.click(within(pager()).getByRole('button', { name: t('table.pagination.last') }));
+        expect(visited().page).toBe(9);
+        fireEvent.click(within(pager()).getByRole('button', { name: t('table.pagination.first') }));
+        expect(visited().page).toBe(1);
+        const jump = within(pager()).getByRole('spinbutton', { name: t('table.pagination.jump') });
+        fireEvent.input(jump, { target: { value: '12' } });
+        fireEvent.keyDown(jump, { key: 'Enter' });
+        expect(visited().page).toBe(1);
+        fireEvent.input(jump, { target: { value: '6' } });
+        fireEvent.keyDown(jump, { key: 'Enter' });
+        expect(visited().page).toBe(6);
+    });
+
+    it('shows one page without a pager for a table without pagination', () => {
+        renderTable(
+            undefined,
+            { withoutPagination: true, paginationPageOptions: [1000] },
+            {
+                records: {
+                    data,
+                    current_page: 1,
+                    per_page: 1000,
+                    from: 1,
+                    to: 2,
+                    next_page_url: null,
+                    prev_page_url: null,
+                } as unknown as Records,
+            },
+        );
+        expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+        expect(screen.getByText('Showing 1 to 2')).toBeTruthy();
+    });
+
+    it('selects the rows between the last one clicked and a shift-clicked one', () => {
+        const three = [...data, { id: 3, title: 'Zero-cost futures', status: 'draft' }];
+        const keys = three.map((record) => String(record.id));
+        render(
+            <DataTable
+                resource={resource()}
+                records={{ ...records, data: three, total: 3, to: 3 } as unknown as Records}
+                can={Object.fromEntries(keys.map((key) => [key, ['view']]))}
+                bulkActions={Object.fromEntries(keys.map((key) => [key, ['delete']]))}
+                query={query}
+            />,
+        );
+        const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+        fireEvent.click(within(rows[0]).getByRole('checkbox'));
+        fireEvent.click(within(rows[2]).getByRole('checkbox'), { shiftKey: true });
+        expect(rows.map((row) => row.dataset.state)).toEqual(['selected', 'selected', 'selected']);
+        fireEvent.click(within(rows[1]).getByRole('checkbox'));
+        fireEvent.click(within(rows[0]).getByRole('checkbox'), { shiftKey: true });
+        expect(rows.map((row) => row.dataset.state)).toEqual([undefined, undefined, 'selected']);
+    });
+
+    it('counts every matching record but the rows deselected after selecting them all', async () => {
+        const table = renderTable(
+            undefined,
+            { maxSelectableRecords: 1000 },
+            { records: { ...records, total: 40, last_page: 4 } as unknown as Records },
+        );
+        fireEvent.click(within(table).getAllByRole('checkbox')[0]);
+        fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts matching' }));
+        expect(screen.getByRole('status').textContent).toBe('All 40 posts matching are selected.');
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        expect(screen.getByRole('status').textContent).toBe('39 of 40 posts matching are selected.');
+    });
+
+    it('lets the viewer pause the polling, which the browser keeps', async () => {
+        renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
+        fireEvent.click(await screen.findByRole('button', { name: t('table.polling.pause') }));
+        expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
+        cleanup();
+
+        renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
+        fireEvent.click(await screen.findByRole('button', { name: t('table.polling.resume') }));
+        expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBeNull();
+    });
+
+    it('keeps the focus in a row of a list that scrolls infinitely as the rest of its code loads', async () => {
+        const table = renderTable(undefined, { infiniteScroll: true });
+        const row = within(table).getAllByRole('row')[1];
+        row.focus();
+        await act(() => vi.dynamicImportSettled());
+        expect(document.activeElement).toBe(row);
+        expect(row.isConnected).toBe(true);
+    });
+
+    it('sorts a client-side table in the browser, showing the sort in the address alone', async () => {
+        const replace = vi.spyOn(router, 'replace').mockImplementation(() => {});
+        renderTable(undefined, {
+            clientSide: true,
+            withoutPagination: true,
+            columns: [{ ...column('title', 'Title'), sortable: true }],
+        } as Partial<Resource['table']>);
+        // The table sorts on the server until the features that sort in the browser have loaded.
+        await act(() => vi.dynamicImportSettled());
+        fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /^Title/ }));
+        expect(router.get).not.toHaveBeenCalled();
+        expect(replace.mock.lastCall?.[0].url).toContain('sort=title');
     });
 });

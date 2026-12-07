@@ -238,6 +238,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             columns: choice.columns,
             format: Some(ExportFormat::Csv),
             keys: choice.keys,
+            ..ExportRequest::default()
         };
         let export = resource
             .export(user, request)

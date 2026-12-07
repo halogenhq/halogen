@@ -1,8 +1,8 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, Form, Operation, Radio, RichEditor, RichEditorTool, Step, TextInput,
-    Textarea, ToggleButtons, Wizard, field,
+    Builder, Callout, Date, DateTimePicker, FileUpload, FileVisibility, Form, Operation, Radio, RichEditor,
+    RichEditorTool, Select, Step, TextInput, Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
@@ -12,7 +12,7 @@ use laravel::time::{Timestamp, Weekday};
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
 use crate::models::{
-    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, SubscriberTag, User,
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, Post, SponsorBlock, StoryBlock, SubscriberTag, User,
 };
 
 /// The time zone that the newsletter goes out in.
@@ -73,31 +73,48 @@ impl IssueResource {
                 Step::new("Sections")
                     .description("The headings, stories and sponsors, in order.")
                     .icon(Icon::LayoutList)
+                    // An issue pays for itself with one sponsor at most. A late story goes in where it belongs,
+                    // between the sections around it, and a written story is only deleted once confirmed.
                     .schema((Builder::new(Issue::sections)
-                        .block(IssueSection::heading, |heading| {
+                        .block(IssueSection::heading.icon(Icon::Heading2), |heading| {
                             heading.components((TextInput::new(HeadingBlock::content)
                                 .hidden_label()
                                 .required()
                                 .max_length(100),))
                         })
-                        .block(IssueSection::story, |story| {
+                        .block(IssueSection::story.icon(Icon::Newspaper), |story| {
                             story.components((
+                                Select::relationship(StoryBlock::post_id, Post::title)
+                                    .label("Post")
+                                    .helper_text("The magazine's post that the story is, if it is one."),
                                 TextInput::new(StoryBlock::title).required().max_length(150),
                                 Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
                                 TextInput::new(StoryBlock::url).label("URL").required().url(),
                             ))
                         })
-                        .block(IssueSection::sponsor, |sponsor| {
-                            sponsor.columns(2).components((
-                                TextInput::new(SponsorBlock::name).required().max_length(100),
-                                TextInput::new(SponsorBlock::url).label("URL").required().url(),
-                                Textarea::new(SponsorBlock::blurb)
-                                    .required()
-                                    .max_length(300)
-                                    .column_span_full(),
-                            ))
-                        })
+                        .block(
+                            IssueSection::sponsor.icon(Icon::BadgeDollarSign).max_items(1),
+                            |sponsor| {
+                                sponsor.columns(2).components((
+                                    TextInput::new(SponsorBlock::name).required().max_length(100),
+                                    TextInput::new(SponsorBlock::url).label("URL").required().url(),
+                                    Textarea::new(SponsorBlock::blurb)
+                                        .required()
+                                        .max_length(300)
+                                        .column_span_full(),
+                                    FileUpload::new(SponsorBlock::logo)
+                                        .image()
+                                        .disk("public")
+                                        .directory("sponsors")
+                                        .visibility(FileVisibility::Public)
+                                        .max_size_kb(1024),
+                                ))
+                            },
+                        )
+                        .block_icons()
                         .add_action_label("Add a section")
+                        .add_between()
+                        .requires_delete_confirmation()
                         .max_items(20)
                         .cloneable()
                         .collapsed(),)),

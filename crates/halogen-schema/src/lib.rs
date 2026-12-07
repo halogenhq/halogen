@@ -437,6 +437,10 @@ pub struct Table {
     /// The sort of a list whose query asks for none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_sort: Option<DefaultSort>,
+    /// The levels of the default sort after `defaultSort`, which order the records that it orders
+    /// alike, in turn.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub default_sort_then: Vec<DefaultSort>,
     /// Whether the create page offers "Create & create another".
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub create_another: bool,
@@ -444,6 +448,32 @@ pub struct Table {
     /// search input.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub searchable: bool,
+    /// The labels that the search input's default placeholder names, in order, when they aren't
+    /// those of the columns marked `searchable`: the table also searches model columns that no
+    /// column shows, or, empty, it searches through a method of the resource's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_labels: Option<Vec<String>>,
+    /// The search input's placeholder, in the place of the default that names the searched columns.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_placeholder: Option<String>,
+    /// How long the search input waits after the last keystroke before it searches, in
+    /// milliseconds: 500 without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search_debounce: Option<u64>,
+    /// Whether the search input searches only as it loses the focus or the user presses Enter,
+    /// rather than as the user types.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub search_on_blur: bool,
+    /// The groups that the user may group the records by, `group=name`, each of which keeps its
+    /// records together under a row of its own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<TableGroup>,
+    /// The group of a list whose query names none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_group: Option<DefaultSort>,
+    /// The tab that is open until the user opens another, rather than the first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_tab: Option<String>,
     /// The import that writes the list's records from a CSV file, which the built-in `import` action
     /// opens wherever the resource places it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -465,6 +495,25 @@ pub struct Table {
     /// Whether the list leaves out the offer to select every matching record.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub select_current_page_only: bool,
+    /// Whether the per-page selector offers "All", the page size of `maxSelectableRecords`, which
+    /// `paginationPageOptions` then holds.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub all_pagination_page_option: bool,
+    /// Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no
+    /// page sizes, and previous and next only when more records match.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_pagination: bool,
+    /// Whether the pages' links lead to the first and the last page as well.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub extreme_pagination_links: bool,
+    /// Whether the list pages by cursor and loads the next page as its end scrolls into view, the
+    /// records of each joining those above them.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub infinite_scroll: bool,
+    /// Whether the browser sorts and searches the records, which the list receives all at once, up
+    /// to `maxSelectableRecords`, while its filters and tabs still ask the server.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub client_side: bool,
     /// Whether the rows can be selected without a bulk action that allows them, for the record
     /// actions that read the selection.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -473,6 +522,9 @@ pub struct Table {
     /// it, rather than returning to them.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_query_persistence: bool,
+    /// Whether the list offers no Views menu, though the panel keeps saved views.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_saved_views: bool,
     /// How dense the rows are until the viewer chooses, compact without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub density: Option<TableDensity>,
@@ -487,14 +539,29 @@ pub struct Table {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tabs: Vec<TableTab>,
     /// Where the filters show. Without a layout, up to three show above the table, and more in a
-    /// popover.
+    /// popover. Below `md`, every layout is a Filters button that opens a sheet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_layout: Option<FiltersLayout>,
     /// How many columns of equal width the filters take at each breakpoint, each with its label
-    /// above its control. Without it, filters above the table take two from `sm` up and four from
-    /// `lg` up, and the popover's take one.
+    /// above its control. Without it, filters above or below the table take two from `sm` up and
+    /// four from `lg` up, and those of a popover, a modal, a sheet or a sidebar take one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_form_columns: Option<Breakpoints<u8>>,
+    /// Whether the filters wait for an Apply button rather than filtering the list as each changes.
+    /// Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
+    /// don't.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub defer_filters: Option<bool>,
+    /// How wide the filters' popover or modal is, as wide as its columns without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters_form_width: Option<Width>,
+    /// How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filters_form_max_height: Option<String>,
+    /// How the filters form lays the filters out in grids and sections, by name. The filters that
+    /// no part names follow them, in the form's own columns.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub filters_form_schema: Vec<FiltersFormComponent>,
     /// What the list says when it has no records at all, rather than none that match.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub empty_state_heading: Option<String>,
@@ -507,6 +574,10 @@ pub struct Table {
     /// How often the list reloads its records, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
+    /// Whether the list offers its viewer to pause and resume the polling, which the browser keeps
+    /// per user.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub polling_toggle: bool,
     /// Where the row actions show, after the other columns without one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_actions_position: Option<RecordActionsPosition>,
@@ -649,17 +720,101 @@ pub struct TableTab {
     /// Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub badge_count: bool,
+    /// The color of the tab's badge, gray without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub badge_color: Option<Color>,
 }
 
-/// Where a table shows its filters.
+/// A group that a table's records may be grouped by: its records follow each other, in the group's
+/// order, under a row that names their group.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TableGroup {
+    /// The group's value in the `group` query string.
+    pub name: String,
+    /// The group's text in the list's grouping control, as in "Stage".
+    pub label: String,
+    /// Whether each group's row collapses and expands its records.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub collapsible: bool,
+    /// Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
+    /// panel's locale.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub date: bool,
+    /// Whether choosing the group orders the groups from the highest value down, as the days of a
+    /// queue newest first.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub descending: bool,
+}
+
+/// Where a table shows its filters, under Filament's names. Below `md`, every layout is a Filters
+/// button that counts the active filters and opens a sheet, while the active filters' chips stay
+/// above the list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum FiltersLayout {
     /// In a popover behind a Filters button.
     Dropdown,
+    /// In a modal behind a Filters button.
+    Modal,
     /// Above the table, side by side.
     AboveContent,
+    /// Above the table, behind a Filters button that shows and hides them.
+    AboveContentCollapsible,
+    /// Below the table, side by side.
+    BelowContent,
+    /// In a sidebar before the table, at its start.
+    BeforeContent,
+    /// In a sidebar after the table, at its end.
+    AfterContent,
+    /// In a sidebar before the table, which a Filters button shows and hides.
+    BeforeContentCollapsible,
+    /// In a sidebar after the table, which a Filters button shows and hides.
+    AfterContentCollapsible,
+}
+
+/// A part of a table's filters form, which lays out the filters it names.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum FiltersFormComponent {
+    /// The filters in columns of equal width at each breakpoint.
+    Grid(FiltersFormGrid),
+    /// The filters under a heading, in columns of their own.
+    Section(FiltersFormSection),
+}
+
+/// A grid of a table's filters.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FiltersFormGrid {
+    /// How many columns the filters take at each breakpoint.
+    pub columns: Breakpoints<u8>,
+    /// The names of the filters, in order.
+    pub filters: Vec<String>,
+}
+
+/// A section of a table's filters, under a heading.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FiltersFormSection {
+    /// The section's heading.
+    pub heading: String,
+    /// The text under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    /// How many columns the filters take at each breakpoint, one without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub columns: Option<Breakpoints<u8>>,
+    /// Whether the heading folds the section away.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub collapsible: bool,
+    /// The names of the filters, in order.
+    pub filters: Vec<String>,
 }
 
 /// How much room a table's rows take.
@@ -697,11 +852,12 @@ pub enum RecordActionsPosition {
     BeforeCells,
 }
 
-/// The column a table is sorted by when its query asks for no sort, and the direction.
+/// A column a table is sorted by when its query asks for no sort, or the group it is grouped by
+/// when its query names none, and the direction.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct DefaultSort {
-    /// The name of the column the table is sorted by.
+    /// The name of the column the table is sorted by, or of the group.
     pub column: String,
     /// Whether the sort runs from the highest value down.
     pub descending: bool,
@@ -736,6 +892,9 @@ pub struct Column {
     pub sortable: bool,
     /// Whether the table's search looks in the column.
     pub searchable: bool,
+    /// Whether the column has a search of its own under its header, `search_columns[name]=..`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub searchable_individually: bool,
     /// Whether the user can hide and show the column.
     pub toggleable: bool,
     /// The props of every column that the table lays out, as [`ColumnBase`] describes them.
@@ -782,6 +941,137 @@ pub struct Filter {
     /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
+}
+
+/// The props of a `QueryBuilder` filter, whose rules the query string carries as
+/// `filter[name][..]`: rules keyed by position, each either a constraint's rule,
+/// `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
+/// are rules of their own. An operator ending in `.inverse` keeps the records that the operator
+/// doesn't.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct QueryBuilderProps {
+    /// What the rules may constrain, in the order the builder offers them.
+    pub constraints: Vec<QueryConstraint>,
+    /// The most rules that the tree holds, counting each constraint's rule but not the blocks.
+    pub max_rules: u32,
+    /// How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
+    /// groups one deeper.
+    pub max_depth: u32,
+}
+
+/// A constraint that a query builder's rule may apply, on a column of the table's model or a
+/// relation.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct QueryConstraint {
+    /// The constraint's name in a rule's `constraint`.
+    pub name: String,
+    /// What the builder calls it.
+    pub label: String,
+    /// What kind of value the constraint compares, which picks its input.
+    pub kind: QueryConstraintKind,
+    /// The operators that a rule may apply, in the order the builder offers them.
+    pub operators: Vec<QueryOperator>,
+    /// The choices of a select constraint, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub options: Vec<SelectOption>,
+}
+
+/// What kind of value a query builder's constraint compares.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum QueryConstraintKind {
+    /// Text, compared ignoring case.
+    Text,
+    /// A number.
+    Number,
+    /// A date, or a date and time, compared by days.
+    Date,
+    /// A boolean.
+    Boolean,
+    /// One of a list of choices.
+    Select,
+    /// The records that a relation relates.
+    Relationship,
+}
+
+/// An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
+/// which keeps the records that the operator doesn't.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "snake_case")]
+pub enum QueryOperator {
+    /// The text contains the rule's text.
+    Contains,
+    /// The text starts with the rule's text.
+    StartsWith,
+    /// The text ends with the rule's text.
+    EndsWith,
+    /// The value equals the rule's.
+    Equals,
+    /// The number is at least the rule's.
+    IsMin,
+    /// The number is at most the rule's.
+    IsMax,
+    /// The date is after the rule's day.
+    IsAfter,
+    /// The date is before the rule's day.
+    IsBefore,
+    /// The date is on the rule's day.
+    IsDate,
+    /// The date is in the rule's month, `YYYY-MM`.
+    IsMonth,
+    /// The date is in the rule's year.
+    IsYear,
+    /// The boolean is true.
+    IsTrue,
+    /// The value is one of the rule's choices.
+    Is,
+    /// The column holds a value, or the relation relates a record.
+    IsFilled,
+}
+
+impl QueryOperator {
+    /// The operator's name in a rule's `operator`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Contains => "contains",
+            Self::StartsWith => "starts_with",
+            Self::EndsWith => "ends_with",
+            Self::Equals => "equals",
+            Self::IsMin => "is_min",
+            Self::IsMax => "is_max",
+            Self::IsAfter => "is_after",
+            Self::IsBefore => "is_before",
+            Self::IsDate => "is_date",
+            Self::IsMonth => "is_month",
+            Self::IsYear => "is_year",
+            Self::IsTrue => "is_true",
+            Self::Is => "is",
+            Self::IsFilled => "is_filled",
+        }
+    }
+}
+
+/// A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
+/// for its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct FilterIndicator {
+    /// What the chip says.
+    pub label: String,
+    /// Whether the chip offers to remove what it says: the field it names, or else the whole
+    /// filter.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub removable: bool,
+    /// The field of the filter's form that removing the chip clears.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
 }
 
 #[cfg(test)]
@@ -898,6 +1188,7 @@ mod tests {
                     label: "Verified".into(),
                     icon: None,
                     badge_count: true,
+                    badge_color: None,
                 }],
                 filters_layout: Some(FiltersLayout::AboveContent),
                 filters_form_columns: Some(Breakpoints {

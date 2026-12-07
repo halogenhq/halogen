@@ -1,4 +1,5 @@
 import {
+    chosenOptionLabel,
     descriptionId,
     errorId,
     fieldState,
@@ -14,6 +15,7 @@ import {
     isPresented,
     shownComponents,
     shownFields,
+    siblingChoices,
     type AnyComponent,
     type Breakpoints,
     type BuiltinComponent,
@@ -34,7 +36,7 @@ import {
     type OptionLabels,
     type Tab,
 } from '@halogenhq/core';
-import { uploadFieldPath, type UploadTarget } from '@halogenhq/core/upload';
+import type { UploadTarget } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef, type ComponentType } from 'react';
@@ -89,6 +91,14 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOf
     files?: Props['files'];
     /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
     idPrefix?: string;
+    /**
+     * What the fields' paths in the form's schema start with, which their uploads, option searches and option labels
+     * name them by: a repeater's items', such as `speakers.`, or a builder's blocks' of one type, as `sections.sponsor.`,
+     * which every item shares.
+     */
+    fieldPath?: string;
+    /** The values of the other items of the list that the components fill an item of, of the same type of block. */
+    siblings?: Record<string, unknown>[];
     /** Whether a layout around the components puts their fields' labels beside their inputs. */
     inlineLabel?: boolean;
     /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
@@ -641,10 +651,12 @@ function BuiltinField(props: BuiltinFieldProps) {
 function Control({ component, state, context }: BuiltinFieldProps) {
     const { store, resourceUrl, optionLabels, recordKey, files } = context;
     const { name } = component;
+    const path = (context.fieldPath ?? '') + name;
+    const optionLabel = chosenOptionLabel(optionLabels[path], store.values[name], context.fieldPath !== undefined);
     const live = useLiveField(store, component);
     // A View page without an infolist shows each field's value as an entry would, with no control.
     if (store.operation === 'view' && isPresented(component)) {
-        return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabels[name]} />;
+        return <FieldValue component={component} value={store.values[name]} optionLabel={optionLabel} />;
     }
     // A text input shows a read-only value as it is, and any other control, which has no read-only state, disabled.
     const props = controlProps(component, state, context, !showsReadOnly(component), live);
@@ -656,16 +668,33 @@ function Control({ component, state, context }: BuiltinFieldProps) {
         case 'Select': {
             // Options that a live field's hook set replace the select's own, including those it would search or load.
             const options = store.patches[name]?.options;
+            // In a list's items, what the other items chose may be shown but not chosen.
+            const taken =
+                component.disableOptionsWhenSelectedInSiblingRepeaterItems && context.siblings
+                    ? siblingChoices(
+                          context.siblings.map((sibling) => sibling[name]),
+                          store.values[name],
+                      )
+                    : [];
+            const disabledOptions = [...(component.disabledOptions ?? []), ...taken];
             return (
                 <SelectField
                     component={
                         options
-                            ? { ...component, options, optionGroups: [], relationship: null, optionsFrom: null }
-                            : component
+                            ? {
+                                  ...component,
+                                  options,
+                                  optionGroups: [],
+                                  relationship: null,
+                                  optionsFrom: null,
+                                  disabledOptions,
+                              }
+                            : { ...component, disabledOptions }
                     }
                     {...props}
+                    path={path}
                     optionsUrl={resourceUrl}
-                    optionLabel={optionLabels[name]}
+                    optionLabel={optionLabel}
                     parentValue={
                         typeof component.optionsFrom === 'string'
                             ? store.values[component.optionsFrom]
@@ -709,8 +738,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
             return <SliderField component={component} {...props} />;
         case 'CodeEditor':
             return <CodeEditorField component={component} {...props} />;
-        case 'FileUpload': {
-            const path = uploadFieldPath(context.idPrefix, name);
+        case 'FileUpload':
             return (
                 <FileUploadField
                     component={component}
@@ -722,9 +750,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     trackUpload={store.trackUpload}
                 />
             );
-        }
-        case 'RichEditor': {
-            const path = uploadFieldPath(context.idPrefix, name);
+        case 'RichEditor':
             return (
                 <RichEditorField
                     component={component}
@@ -736,9 +762,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     resourceUrl={resourceUrl}
                 />
             );
-        }
-        case 'MarkdownEditor': {
-            const path = uploadFieldPath(context.idPrefix, name);
+        case 'MarkdownEditor':
             return (
                 <MarkdownEditorField
                     component={component}
@@ -748,24 +772,26 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     trackUpload={store.trackUpload}
                 />
             );
-        }
         case 'Repeater': {
-            const columns = grid.gridColumns(component.columns);
+            // A table's cell holds one of the item's components, across the whole cell.
+            const columns = grid.gridColumns(component.table?.length ? {} : component.columns);
             return (
                 <RepeaterField
                     component={component}
                     {...props}
                     store={store}
-                    renderItem={(item, idPrefix) => (
+                    renderItem={(item, idPrefix, siblings, components = component.children) => (
                         <grid.GridLayout columns={columns}>
                             <Items
-                                components={component.children}
+                                components={components}
                                 columns={columns}
                                 fallback={1}
                                 context={{
                                     ...context,
                                     store: item,
                                     idPrefix,
+                                    fieldPath: `${path}.`,
+                                    siblings,
                                     nested: true,
                                     fillsPage: false,
                                     fused: false,
@@ -782,7 +808,7 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     component={component}
                     {...props}
                     store={store}
-                    renderBlock={(block, item, idPrefix) => {
+                    renderBlock={(block, item, idPrefix, siblings) => {
                         const columns = grid.gridColumns(block.columns);
                         return (
                             <grid.GridLayout columns={columns}>
@@ -794,6 +820,8 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                         ...context,
                                         store: item,
                                         idPrefix,
+                                        fieldPath: `${path}.${block.name}.`,
+                                        siblings,
                                         nested: true,
                                         fillsPage: false,
                                         fused: false,

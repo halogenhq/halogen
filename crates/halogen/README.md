@@ -4,7 +4,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 You declare a panel's resources in Rust, with fluent builders bound to your models' typed columns. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it there. This crate describes the panel and serves it, and names no frontend framework. The renderer comes from its own crate: [`halogen-react`](https://crates.io/crates/halogen-react) embeds the prebuilt React bundle, and the panel chooses it with `.renderer::<React>()`. Your application needs no Node and no frontend code for the panel.
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{IconColumn, Table, TextColumn};

@@ -28,7 +28,7 @@ A renderer adds the drawing. Halogen's renderer is React: the crate `halogen-rea
 
 A panel names its renderer by type, as it names its plugins:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::Panel;
 use halogen_react::React;

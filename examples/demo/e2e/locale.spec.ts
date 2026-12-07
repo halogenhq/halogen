@@ -44,7 +44,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await expect(toast(page, /Đã tạo comment/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
 
-    await page.goto('/admin/comments');
+    await page.goto('/admin/posts');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(
         page.getByText(/^Hiển thị \d+ đến \d+ trong \d+ kết quả$/),

@@ -8,7 +8,8 @@ use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
-use super::{ExportChoice, FormData, ImportMapping, TestFormAction, TestFormState};
+use super::saved_views::changes_body;
+use super::{ExportChoice, FormData, ImportMapping, SavedViewChoice, TestFormAction, TestFormState};
 use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
@@ -16,7 +17,7 @@ use crate::form::relation_name;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::table::SortDirection;
-use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource};
+use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, Resource, SavedViewChanges};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`, and to its pages, schema or custom, such as
@@ -148,7 +149,9 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     /// Sets the table's filter `name` to `value`, for a filter that no column names: a query filter,
     /// which the resource's `#[filter("name")]` method applies, as `filter_named("mine", true)`, or
-    /// a filter that the resource renamed with `name`.
+    /// a filter that the resource renamed with `name`. An object sets a custom filter's form, as
+    /// `filter_named("reading_time", json!({ "min": 5 }))`, or a query builder's rules, as the
+    /// browser does, by nested keys such as `filter[builder][0][constraint]`.
     #[track_caller]
     pub fn filter_named(self, name: &str, value: impl Serialize) -> Self {
         self.query(filter_pairs(name, value))
@@ -251,6 +254,40 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app
             .post(format!("{}/{}/exports", self.path, R::default().slug()))
             .json(body)
+    }
+
+    /// Saves the list's query, as [`query`](Self::query), [`search`](Self::search),
+    /// [`sort`](Self::sort) and [`filter`](Self::filter) build it, as one of the user's views, as the
+    /// Views menu's dialog does with `view`'s name and choices. It redirects back, to the list.
+    #[track_caller]
+    pub fn save_view<R>(&self, view: SavedViewChoice) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        T: TableOf<R::Model>,
+    {
+        self.app
+            .post(self.saved_views_url::<R>(""))
+            .from(&self.url::<R>(""))
+            .json(view.into_body(&self.query))
+    }
+
+    /// Changes what `changes` sets of the user's view whose id is `id`: its name, the list's state
+    /// that it keeps, whether the team sees it and whether it opens the list. Another user's view,
+    /// shared or not, is a `404`.
+    #[track_caller]
+    pub fn update_view<R: Resource<U> + Default>(&self, id: &str, changes: SavedViewChanges) -> TestRequest {
+        self.app
+            .patch(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
+            .from(&self.url::<R>(""))
+            .json(changes_body(changes))
+    }
+
+    /// Deletes the user's view whose id is `id`. Another user's view, shared or not, is a `404`.
+    #[track_caller]
+    pub fn delete_view<R: Resource<U> + Default>(&self, id: &str) -> TestRequest {
+        self.app
+            .delete(self.saved_views_url::<R>(&format!("/{}", key_segment(id))))
+            .from(&self.url::<R>(""))
     }
 
     /// Imports `file`, the text of a CSV file or the bytes of one or of an Excel workbook, as the
@@ -497,6 +534,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.bulk_action::<R, A>(json!({ "all": true, "input": input_map(A::NAME, input) }))
     }
 
+    /// Runs the bulk action `A` on every record that the list matches with the
+    /// [`search`](Self::search) and [`filter`](Self::filter)s but those whose route keys are
+    /// `except`, as the table does once "select all" is followed by deselecting rows:
+    /// `call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>([kept.id], ())`.
+    #[track_caller]
+    pub fn call_bulk_action_on_matching_except<R, A>(
+        &self,
+        except: impl IntoIterator<Item = impl Display>,
+        input: A::Input,
+    ) -> TestRequest
+    where
+        R: Resource<U> + ModelResource + Default,
+        A: BulkAction<R>,
+        T: TableOf<R::Model>,
+    {
+        let except: Vec<String> = except.into_iter().map(|key| key.to_string()).collect();
+        self.bulk_action::<R, A>(json!({ "all": true, "except": except, "input": input_map(A::NAME, input) }))
+    }
+
     /// Requests to the relation manager `M` on the edit page of the record of `R` whose route key is
     /// `key`: `relation_manager::<UserResource, PostsRelationManager>(user.id)`. A manager of
     /// another model's relation fails to compile.
@@ -593,6 +649,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.post(self.url::<R>(&path)).json(body)
     }
 
+    /// The URL of the list's saved views, with `path` after it, without the query string.
+    fn saved_views_url<R: Resource<U> + Default>(&self, path: &str) -> String {
+        format!("{}/{}/saved-views{path}", self.path, R::default().slug())
+    }
+
     fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
         self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
@@ -630,18 +691,36 @@ fn sort_value(column: &str, direction: SortDirection) -> String {
 /// boolean as JSON writes it, and each value of a list as `filter[name][]`.
 #[track_caller]
 fn filter_pairs(name: &str, value: impl Serialize) -> Vec<(String, String)> {
-    let text = |value: &Value| match value {
-        Value::String(text) => text.clone(),
-        Value::Number(_) | Value::Bool(_) => value.to_string(),
-        other => panic!("the filter `{name}` takes text, a number or a boolean, not {other}"),
-    };
-    match serde_json::to_value(value) {
-        Ok(Value::Array(values)) => values
-            .iter()
-            .map(|value| (format!("filter[{name}][]"), text(value)))
-            .collect(),
-        Ok(value) => vec![(format!("filter[{name}]"), text(&value))],
-        Err(error) => panic!("the value of the filter `{name}` doesn't serialize: {error}"),
+    let value = serde_json::to_value(value)
+        .unwrap_or_else(|error| panic!("the value of the filter `{name}` doesn't serialize: {error}"));
+    let mut pairs = Vec::new();
+    nested_pairs(format!("filter[{name}]"), &value, &mut pairs);
+    pairs
+}
+
+/// The query pairs of `value` under `key`: a list's items as `key[]`, or as `key[0]` when they are
+/// objects, and an object's fields as `key[field]`.
+#[track_caller]
+fn nested_pairs(key: String, value: &Value, pairs: &mut Vec<(String, String)>) {
+    match value {
+        Value::String(text) => pairs.push((key, text.clone())),
+        Value::Number(_) | Value::Bool(_) => pairs.push((key, value.to_string())),
+        Value::Array(items) if items.iter().any(Value::is_object) => {
+            for (position, item) in items.iter().enumerate() {
+                nested_pairs(format!("{key}[{position}]"), item, pairs);
+            }
+        }
+        Value::Array(items) => {
+            for item in items {
+                nested_pairs(format!("{key}[]"), item, pairs);
+            }
+        }
+        Value::Object(fields) => {
+            for (field, value) in fields {
+                nested_pairs(format!("{key}[{field}]"), value, pairs);
+            }
+        }
+        Value::Null => {}
     }
 }
 

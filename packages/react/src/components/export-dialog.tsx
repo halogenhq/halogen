@@ -32,6 +32,8 @@ type Props = {
     label: string;
     /** The route keys of the selected records, which the file holds alone, or none for every matching record. */
     keys?: string[];
+    /** The route keys of the matching records that the file leaves out, those deselected after selecting every one. */
+    except?: string[];
     /** How many records the selection holds, or none for the list's own total. */
     count?: number;
     open: boolean;
@@ -45,7 +47,7 @@ type Props = {
  * the one-time link that the server answers with; a queued one sends a notification once it is written, which the
  * server's toast says.
  */
-export function ExportDialog({ exporter, url, label, keys, count, open, onOpenChange }: Props) {
+export function ExportDialog({ exporter, url, label, keys, except, count, open, onOpenChange }: Props) {
     const t = useTranslator();
     const id = useId();
     const { url: pageUrl, props } = usePage<{ records?: Records }>();
@@ -70,7 +72,13 @@ export function ExportDialog({ exporter, url, label, keys, count, open, onOpenCh
         let answered = false;
         router.post(
             url,
-            { query: query.toString(), columns, format, ...(keys ? { keys } : {}) },
+            {
+                query: query.toString(),
+                columns,
+                format,
+                ...(keys ? { keys } : {}),
+                ...(except?.length ? { except } : {}),
+            },
             {
                 preserveScroll: true,
                 preserveState: true,

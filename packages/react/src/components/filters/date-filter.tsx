@@ -1,14 +1,14 @@
+import { type MessageKey } from '@halogenhq/core';
 import {
     DATE_PRESETS,
-    dateRange,
     joinEnd,
     presetRange,
     splitEnd,
     toDateRange,
     todayIn,
     type DatePreset,
-    type MessageKey,
-} from '@halogenhq/core';
+} from '@halogenhq/core/date-filter';
+import { dateRange } from '@halogenhq/core/filters';
 import {
     DatePicker,
     DatePickerContent,

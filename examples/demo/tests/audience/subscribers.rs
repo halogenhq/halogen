@@ -1,5 +1,6 @@
-//! The subscribers: a long list that pages by cursor and opens on the confirmed readers, the double
-//! opt-in that a new reader gets, the View page that support reads, and the list's charts.
+//! The subscribers: a long list that pages by number with links to its ends, opens on the confirmed
+//! readers and unsubscribes every bounced reader but a few at once; the double opt-in that a new
+//! reader gets, the View page that support reads, and the list's charts.
 
 use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, UnsubscribeSelected};
 use app::admin::resources::{SubscriberInput, SubscriberResource};
@@ -48,16 +49,34 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .assert_table_filter_exists("status")
         .assert_table_filter_exists("confirmed_at")
         .assert_table_filter_exists("created_at")
-        .equals("resource.table.filtersLayout", "dropdown")
         .equals("resource.table.paginationPageOptions", json!([25, 50, 100]))
         .equals("resource.table.defaultPaginationPageOption", 50)
-        .equals("resource.table.selectCurrentPageOnly", true)
         .equals("resource.table.toolbarActions.0.name", "export")
         .equals("resource.table.toolbarActions.1.name", "unsubscribe-selected")
         .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
     for role in [Role::Author, Role::Contributor, Role::Viewer] {
         subscribers().acting_as(&staff(role).await?).await.assert_forbidden();
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.withoutSavedViews", true)
+        .equals("savedViews", Value::Null);
+    app.halogen()
+        .search("ada@example.com")
+        .save_view::<SubscriberResource>(SavedViewChoice::new("Ada"))
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
     Ok(())
 }
 
@@ -96,32 +115,66 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 }
 
 #[laravel::test]
-async fn the_list_pages_by_cursor_without_counting(app: Application) -> laravel::Result<()> {
+async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     Subscriber::factory().count(26).create().await?;
-    let list = |cursor: Option<&str>| {
-        let list = app.halogen().query([("per_page", "25")]);
-        match cursor {
-            Some(cursor) => list.query([("cursor", cursor)]),
-            None => list,
-        }
-        .index::<SubscriberResource>()
-        .acting_as(&moderator)
+    let list = |page: &'static str| {
+        app.halogen()
+            .query([("per_page", "25"), ("page", page)])
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
     };
 
-    let first = list(None).await.assert_halogen();
-    first.has_count("records.data", 25).missing("records.total");
-    let next = first
-        .prop("records.next_cursor")
-        .and_then(Value::as_str)
-        .expect("a second page")
-        .to_owned();
-    list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+    list("1")
+        .await
+        .assert_halogen()
+        .has_count("records.data", 25)
+        .equals("records.total", 26)
+        .equals("records.last_page", 2)
+        .equals("resource.table.extremePaginationLinks", true);
+    list("2").await.assert_halogen().has_count("records.data", 1);
     Ok(())
 }
 
-/// The list pages by cursor, which holds the sorted columns' values, so Name sorts by the first name
-/// and the address, which every reader has, rather than by the last name, which some lack.
+/// The list's "select all" selects every reader that the filters match, and the readers deselected
+/// after it stay out of the run: support keeps two bounced readers whose mail server they are
+/// fixing, and unsubscribes the other bounced ones.
+#[laravel::test]
+async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let mut bounced = Vec::new();
+    for email in [
+        "ann@example.com",
+        "bao@example.com",
+        "chi@example.com",
+        "dung@example.com",
+    ] {
+        bounced.push(reader(email, SubscriberStatus::Bounced).await?);
+    }
+    let subscribed = reader("em@example.com", SubscriberStatus::Subscribed).await?;
+    let kept = [bounced[1].id, bounced[3].id];
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Bounced)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(kept, ())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let status =
+        async |id: i64| -> laravel::Result<SubscriberStatus> { Ok(Subscriber::find_or_fail(id).await?.status) };
+    for reader in &bounced {
+        let expected = match kept.contains(&reader.id) {
+            true => SubscriberStatus::Bounced,
+            false => SubscriberStatus::Unsubscribed,
+        };
+        assert_eq!(status(reader.id).await?, expected, "{}", reader.email);
+    }
+    assert_eq!(status(subscribed.id).await?, SubscriberStatus::Subscribed);
+    Ok(())
+}
+
+/// Name sorts by the first name and the address, which every reader has, rather than by the last
+/// name, which some lack, so that no reader sorts apart from the others.
 #[laravel::test]
 async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
@@ -152,6 +205,30 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .assert_halogen()
         .assert_can_see_table_records([binh.id])
         .assert_count_table_records(1);
+
+    // The address and the name have searches of their own: "tran" names two readers and is in
+    // no address.
+    let search = |column: &'static str, search: &'static str| {
+        app.halogen()
+            .query([(format!("search_columns[{column}]"), search)])
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+    };
+    let page = search("name", "tran").await.assert_halogen();
+    page.equals("query.searchColumns", json!({ "name": "tran" }))
+        .assert_can_see_table_records([binh.id, an_tran.id])
+        .assert_count_table_records(2);
+    search("email", "tran")
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([an_tran.id])
+        .assert_count_table_records(1);
+    // A column without a search of its own searches nothing.
+    search("status", "tran")
+        .await
+        .assert_halogen()
+        .equals("query.searchColumns", json!({}))
+        .assert_count_table_records(4);
     Ok(())
 }
 
@@ -548,5 +625,132 @@ async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Applica
             .assert_count_table_records(1)
             .assert_can_see_table_records([duc.id]);
     }
+    Ok(())
+}
+
+/// A segment's rules, by position, as the query builder sends them.
+fn segment(rules: Value) -> Value {
+    match rules {
+        Value::Array(rules) => Value::Object(
+            rules
+                .into_iter()
+                .enumerate()
+                .map(|(position, rule)| (position.to_string(), rule))
+                .collect(),
+        ),
+        rules => rules,
+    }
+}
+
+/// The readers of a sponsor's report: those whose first name starts with "an", whatever its case,
+/// who are still pending or read the Vietnamese edition.
+#[laravel::test]
+async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let pending = create!(Subscriber::factory() {
+        first_name: "Ann",
+        email: "ann@example.net",
+        status: SubscriberStatus::Pending,
+        confirmed_at: None::<Timestamp>,
+    })
+    .await?;
+    let vietnamese =
+        create!(Subscriber::factory() { first_name: "ANH", email: "anh@example.net", locale: "vi" }).await?;
+    let english = create!(Subscriber::factory() { first_name: "Andy", email: "andy@example.net" }).await?;
+    let other = create!(Subscriber::factory() {
+        first_name: "Bao",
+        email: "bao@example.net",
+        status: SubscriberStatus::Pending,
+    })
+    .await?;
+
+    app.halogen()
+        .filter_named(
+            "builder",
+            segment(json!([
+                { "constraint": "first_name", "operator": "starts_with", "value": "an" },
+                { "or": {
+                    "0": { "0": { "constraint": "status", "operator": "is", "value": ["pending"] } },
+                    "1": { "0": { "constraint": "locale", "operator": "is", "value": ["vi"] } },
+                } },
+            ])),
+        )
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([pending.id, vietnamese.id])
+        .assert_can_not_see_table_records([english.id, other.id]);
+
+    // An inverse operator keeps the others.
+    app.halogen()
+        .filter_named(
+            "builder",
+            segment(json!([{ "constraint": "first_name", "operator": "starts_with.inverse", "value": "an" }])),
+        )
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([other.id])
+        .assert_count_table_records(1);
+    Ok(())
+}
+
+/// A rule on a column that the builder doesn't list, such as the readers' editions, or more rules
+/// than the builder takes, drops the whole segment, which then filters nothing.
+#[laravel::test]
+async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = create!(Subscriber::factory() { first_name: "Ann", email: "ann@example.net" }).await?;
+    let bao = create!(Subscriber::factory() { first_name: "Bao", email: "bao@example.net" }).await?;
+    let list = |rules: Value| {
+        app.halogen()
+            .filter_named("builder", segment(rules))
+            .index::<SubscriberResource>()
+            .acting_as(&moderator)
+    };
+    let rule = json!({ "constraint": "first_name", "operator": "contains", "value": "ann" });
+
+    list(json!([rule, { "constraint": "interests", "operator": "contains", "value": "weekly" }]))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([ann.id, bao.id]);
+    list(Value::Array(vec![rule.clone(); 101]))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([ann.id, bao.id]);
+    list(Value::Array(vec![rule; 100]))
+        .await
+        .assert_halogen()
+        .assert_can_see_table_records([ann.id])
+        .assert_can_not_see_table_records([bao.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_segments_sit_in_a_sidebar_that_waits_for_apply(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    let page = app
+        .halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    page.equals("resource.table.filtersLayout", "beforeContentCollapsible")
+        .equals("resource.table.deferFilters", true)
+        .equals("resource.table.filtersFormSchema.1.heading", "Segment")
+        .equals("resource.table.filtersFormSchema.1.filters", json!(["builder"]))
+        .assert_table_filter_exists("builder")
+        .equals("resource.table.filters.0.alwaysOn", true)
+        .equals("resource.table.filters.3.alwaysOn", true)
+        .equals("resource.table.filters.3.component", "QueryBuilder")
+        .equals("resource.table.filters.3.maxRules", 100)
+        .equals("resource.table.filters.3.constraints.3.name", "status")
+        .equals("resource.table.filters.3.constraints.3.kind", "select")
+        .missing("resource.table.filters.1.alwaysOn");
     Ok(())
 }

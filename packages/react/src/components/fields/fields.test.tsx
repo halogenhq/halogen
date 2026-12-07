@@ -985,6 +985,27 @@ describe('ToggleButtonsField', () => {
 });
 
 describe('TagsInputField', () => {
+    it('moves a tag by the keys on the handle in its chip, and by its buttons with reorderableWithButtons', async () => {
+        const component = { ...base, reorderable: true };
+        const { onChange } = controlled(['rust', 'laravel', 'inertia'], (props) => (
+            <TagsInputField component={component} {...props} />
+        ));
+        expect(screen.queryByRole('button', { name: 'Move laravel back' })).toBeNull();
+        const handle = screen.getByRole('button', { name: 'Reorder inertia' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        fireEvent.keyDown(handle, { key: 'Home' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        expect(onChange).toHaveBeenLastCalledWith(['inertia', 'rust', 'laravel']);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped inertia at position 1 of 3.'));
+        cleanup();
+        const buttons = controlled(['rust', 'laravel'], (props) => (
+            <TagsInputField component={{ ...component, reorderableWithButtons: true }} {...props} />
+        ));
+        expect(screen.getByRole('button', { name: 'Move rust back' }).hasAttribute('disabled')).toBe(true);
+        fireEvent.click(screen.getByRole('button', { name: 'Move rust forward' }));
+        expect(buttons.onChange).toHaveBeenLastCalledWith(['laravel', 'rust']);
+    });
+
     it('adds a tag on Enter, removes one by its button or Backspace, and skips repeats', () => {
         const { onChange } = controlled(['rust'], (props) => <TagsInputField component={base} {...props} />);
         const input = screen.getByLabelText('Title');
@@ -1386,7 +1407,11 @@ describe('FileUploadField', () => {
         const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) => (
             <FileUploadField component={gallery} target={posts} {...props} />
         ));
-        fireEvent.click(screen.getByRole('button', { name: 'Move b.pdf up' }));
+        expect(screen.queryByRole('button', { name: 'Move b.pdf up' })).toBeNull();
+        const handle = screen.getByRole('button', { name: 'Reorder b.pdf' });
+        fireEvent.keyDown(handle, { key: 'Enter' });
+        fireEvent.keyDown(handle, { key: 'ArrowUp' });
+        fireEvent.keyDown(handle, { key: 'Enter' });
         expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
         fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
         expect(onChange).toHaveBeenLastCalledWith(['b.pdf']);
@@ -1396,6 +1421,16 @@ describe('FileUploadField', () => {
         ));
         expect(screen.getByText('a.pdf')).toBeTruthy();
         expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('moves a file with buttons too, with reorderableWithButtons', () => {
+        const gallery = { ...base, name: 'gallery', multiple: true, reorderable: true, reorderableWithButtons: true };
+        const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) => (
+            <FileUploadField component={gallery} target={posts} {...props} />
+        ));
+        expect(screen.getByRole('button', { name: 'Reorder b.pdf' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Move b.pdf up' }));
+        expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
     });
 
     it('takes no file without a target, as a form that has nothing to upload for', () => {

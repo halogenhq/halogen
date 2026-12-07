@@ -1,0 +1,207 @@
+{
+    "description": "A Builder's block picker, block icons, previews and per-block limits, and a Repeater's items whose options another item chose.",
+    "cases": [
+        {
+            "name": "a block picker of icons in groups and columns, searchable, with one quote at most",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Builder",
+                        "blockIcons": true,
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "quote",
+                                "label": "Quote",
+                                "icon": "quote",
+                                "group": "Text",
+                                "maxItems": 1,
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "text",
+                                        "label": "Text"
+                                    }
+                                ]
+                            },
+                            {
+                                "name": "figure",
+                                "label": "Figure caption",
+                                "icon": "image",
+                                "group": "Media",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "caption",
+                                        "label": "Caption"
+                                    }
+                                ]
+                            }
+                        ],
+                        "addActionLabel": "Add a block",
+                        "blockPickerColumns": {
+                            "sm": 2
+                        },
+                        "blockPickerWidth": "lg",
+                        "searchable": true,
+                        "blockNumbers": false
+                    }
+                ]
+            },
+            "record": {
+                "blocks": [
+                    {
+                        "type": "quote",
+                        "data": {
+                            "text": "Ship it."
+                        }
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Text"
+                },
+                {
+                    "role": "button",
+                    "name": "Add a block"
+                }
+            ]
+        },
+        {
+            "name": "blocks that show a preview until the user edits them",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Builder",
+                        "blockPreviews": true,
+                        "name": "blocks",
+                        "label": "Blocks",
+                        "required": false,
+                        "default": [],
+                        "blocks": [
+                            {
+                                "name": "figure",
+                                "label": "Figure caption",
+                                "columns": {
+                                    "sm": 1
+                                },
+                                "children": [
+                                    {
+                                        "component": "TextInput",
+                                        "required": false,
+                                        "name": "caption",
+                                        "label": "Caption"
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "record": {
+                "blocks": [
+                    {
+                        "type": "figure",
+                        "data": {
+                            "caption": "The team at RustConf"
+                        }
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "text": "The team at RustConf"
+                }
+            ]
+        },
+        {
+            "name": "items whose role options that another item chose can't be chosen",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "Repeater",
+                        "children": [
+                            {
+                                "component": "TextInput",
+                                "required": false,
+                                "name": "name",
+                                "label": "Name"
+                            },
+                            {
+                                "component": "Select",
+                                "disableOptionsWhenSelectedInSiblingRepeaterItems": true,
+                                "name": "role",
+                                "label": "Role",
+                                "required": false,
+                                "options": [
+                                    {
+                                        "value": "photo",
+                                        "label": "Photography"
+                                    },
+                                    {
+                                        "value": "edit",
+                                        "label": "Editing"
+                                    }
+                                ]
+                            }
+                        ],
+                        "name": "credits",
+                        "label": "Credits",
+                        "required": false,
+                        "default": [],
+                        "columns": {
+                            "sm": 1
+                        }
+                    }
+                ]
+            },
+            "record": {
+                "credits": [
+                    {
+                        "name": "Ada Lovelace",
+                        "role": "edit"
+                    },
+                    {
+                        "name": "Grace Hopper",
+                        "role": null
+                    }
+                ]
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Name"
+                },
+                {
+                    "role": "combobox",
+                    "name": "Role"
+                }
+            ]
+        }
+    ]
+}

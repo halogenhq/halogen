@@ -13,6 +13,8 @@ mod options;
 mod page;
 mod relation_manager;
 mod resource;
+mod row;
+mod saved_view;
 
 use proc_macro::TokenStream;
 
@@ -104,6 +106,20 @@ pub fn action(item: TokenStream) -> TokenStream {
 #[proc_macro_derive(Input)]
 pub fn input(item: TokenStream) -> TokenStream {
     input::expand(item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Derives `halogen::table::Row` for a row of a table that a `TableSource` fills, such as the crawl
+/// errors that an API reports, rather than a model's query.
+///
+/// Each field gets a typed key, an associated constant of the field's name, which the table's columns
+/// and filters take as their column: `TextColumn::new(CrawlError::url)` for the field `url`. The field
+/// marked `#[row(key)]` tells the rows apart, and every sort of the table ends with it, so that rows
+/// whose sorted values tie keep one order from page to page.
+#[proc_macro_derive(Row, attributes(row))]
+pub fn row(item: TokenStream) -> TokenStream {
+    row::expand(item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }
@@ -480,6 +496,42 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 #[proc_macro_attribute]
 pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStream {
     database_notification::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the users' saved views of the lists, which `halogen:install
+/// --saved-views` writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "saved_views")]
+/// #[halogen::saved_view(user = User)]
+/// pub struct SavedView {
+///     pub id: Ulid,
+///     pub user_id: i64,
+///     pub panel: String,
+///     pub resource: String,
+///     pub name: String,
+///     pub state: Json<halogen::schema::props::TableState>,
+///     pub shared: bool,
+///     pub is_default: bool,
+///     pub created_at: Timestamp,
+///     pub updated_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).saved_views::<SavedView>()
+/// ```
+///
+/// The macro implements `halogen::SavedViewStore<User>` for the model, with typed queries of one
+/// list that each filter by the user's key, or by the view's sharing for the views a user may
+/// apply, so that a change to another user's view is a `404`.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
+    saved_view::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

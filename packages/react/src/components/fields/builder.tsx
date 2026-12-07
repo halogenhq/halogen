@@ -1,6 +1,7 @@
 import {
     errorId,
     initialValues,
+    MAX_WIDTHS,
     shownFields,
     type Builder,
     type BuilderBlock,
@@ -8,28 +9,39 @@ import {
     type FormStore,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { ArrowDownIcon, ArrowUpIcon, CopyIcon, PlusIcon, Trash2Icon } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { cn } from 'cn';
+import { PencilIcon, PlusIcon } from 'lucide-react';
+import { cloneElement, useId, useState, type ReactElement, type ReactNode } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { choiceLayout, gridColumns } from '@/components/fields/grid';
 import {
-    insert,
+    AddButton,
+    addAlignment,
+    ItemActions,
     ItemButton,
+    ItemList,
     itemStore,
-    newKey,
-    remove,
+    listAbilities,
+    listEdits,
+    ListItem,
     RepeaterItem,
-    swap,
     useItemKeys,
     type Item,
 } from '@/components/fields/repeater';
+import { SortableInstructions } from '@/components/fields/sortable';
+import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
+    DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { FieldError, FieldSet } from '@/components/ui/field';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useTranslator } from '@/lib/i18n';
 
 /** A block of the list: its type's name, and the values of that type's fields. */
@@ -38,159 +50,317 @@ type Block = { type?: FormDataConvertible; data?: FormDataConvertible };
 type Props = FieldProps<Builder> & {
     /** The form's store, which each block's store narrows to the block's `data`. */
     store: FormStore;
-    /** Renders the components of a block of the type `block` over its store, their controls' ids starting with `idPrefix`. */
-    renderBlock: (block: BuilderBlock, store: FormStore, idPrefix: string) => ReactNode;
+    /**
+     * Renders the components of a block of the type `block` over its store, their controls' ids starting with
+     * `idPrefix`, beside `siblings`, the `data` of the list's other blocks of that type.
+     */
+    renderBlock: (block: BuilderBlock, store: FormStore, idPrefix: string, siblings: Item[]) => ReactNode;
 };
 
 /**
  * A card per block of the list, each laying out the components of its type over the block's `data`, with the
- * repeater's buttons that move, clone, delete and collapse it, and a menu of the types of block to add, or a button
- * when there is one type. A block's fields evaluate their conditions over its `data`, and show the server's errors
- * under its path, such as `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
+ * repeater's handle and buttons that move, clone, delete and collapse it, and a picker of the types of block to add,
+ * or a button when there is one type, under the list at `addActionAlignment`, and with `addBetween`, between each two
+ * blocks, where it adds the block picked. The picker shows each type's icon, under its group's heading, in the
+ * builder's `blockPickerColumns` and up to its `blockPickerWidth`, filters them as the user types when `searchable`,
+ * and no longer offers a type once the list holds its `maxItems`. A block's heading is its type's label and, unless
+ * `blockNumbers` is off, its position, after its type's icon with `blockIcons`, on one line unless
+ * `truncateBlockLabel` is off. With `blockPreviews`, a block shows its values as a View page would until the user
+ * edits it. A block's fields evaluate their conditions over its `data`, and show the server's errors under their
+ * path, such as `content.1.data.title`. A block of a type that the builder doesn't declare shows no fields.
  */
 export function BuilderField(props: Props) {
     const { component, value, onChange, id, error, disabled, store, renderBlock } = props;
     const { label, maxItems, addActionLabel, blocks } = component;
     const t = useTranslator();
+    const instructions = useId();
     const items = Array.isArray(value) ? (value as Block[]) : [];
     const [keys, setKeys, initial] = useItemKeys(items.length);
+    const [editing, setEditing] = useState<ReadonlySet<string>>(new Set());
     const full = maxItems != null && items.length >= maxItems;
-    const can = {
-        add: !disabled && component.addable !== false && !full && blocks.length > 0,
-        delete: !disabled && component.deletable !== false,
-        reorder: !disabled && component.reorderable !== false,
-        clone: !disabled && !!component.cloneable && !full,
-    };
-
-    const write = (next: Block[], nextKeys: string[]) => {
+    const count = (block: BuilderBlock) => items.filter((item) => item.type === block.name).length;
+    const offered = (block: BuilderBlock) => block.maxItems == null || count(block) < block.maxItems;
+    const can = listAbilities(component, disabled, full);
+    can.add &&= blocks.some(offered);
+    const edit = listEdits(items, keys, (next, nextKeys) => {
         setKeys(nextKeys);
         onChange(next as FormDataConvertible);
+    });
+    /** Adds a block of the type `block` at `index`, whose form shows at once. */
+    const add = (index: number) => (block: BuilderBlock) => {
+        const data = initialValues(shownFields(block.children, store.operation));
+        const key = edit.insert(index, { type: block.name, data });
+        setEditing((all) => new Set([...all, key]));
     };
-    const add = (block: BuilderBlock) =>
-        write(
-            [...items, { type: block.name, data: initialValues(shownFields(block.children, store.operation)) }],
-            [...keys, newKey()],
-        );
-    const move = (index: number, to: number) => write(swap(items, index, to), swap(keys, index, to));
     const addLabel = addActionLabel ?? t('forms.fields.repeater.add', { label });
-    const addTrigger = (
-        <Button type="button" variant="outline" size="sm" className="w-fit" id={items.length === 0 ? id : undefined} />
+    const nameOf = (item: Block) => blocks.find(({ name }) => name === item.type)?.label ?? String(item.type ?? '');
+    const headingOf = (index: number) =>
+        component.blockNumbers === false
+            ? nameOf(items[index])
+            : t('forms.fields.builder.item', { label: nameOf(items[index]), position: index + 1 });
+    /** What adds a block at `index`: `trigger` showing `face`, which adds the one type, or opens the picker. */
+    const adder = (index: number, trigger: ReactElement<{ onClick?: () => void }>, face: ReactNode) =>
+        blocks.length === 1 ? (
+            cloneElement(trigger, { onClick: () => add(index)(blocks[0]) }, face)
+        ) : (
+            <BlockPicker component={component} trigger={trigger} face={face} offered={offered} onPick={add(index)} />
+        );
+
+    const body = (
+        <ItemList
+            keys={keys}
+            instructions={instructions}
+            reorderable={can.reorder}
+            onReorder={edit.reorder}
+            labelOf={headingOf}
+            className="grid gap-3"
+        >
+            {(index, key, handle, sortable) => {
+                const item = items[index];
+                const path = `${component.name}.${index}`;
+                const block = blocks.find(({ name }) => name === item.type);
+                const heading = headingOf(index);
+                const data = isItem(item.data) ? item.data : {};
+                const invalid = Object.keys(store.errors).some((name) => name === path || name.startsWith(`${path}.`));
+                // A block that fails validation shows its form, where its errors are.
+                const previewing = !!component.blockPreviews && !editing.has(key) && !invalid;
+                const siblings = items.flatMap((other, at) =>
+                    at !== index && other.type === item.type && isItem(other.data) ? [other.data] : [],
+                );
+                const blockStore =
+                    block &&
+                    itemStore(store, block.children, `${path}.data`, data, disabled, t, (next) =>
+                        onChange(
+                            items.map((other, at) =>
+                                at === index ? { ...item, data: next } : other,
+                            ) as FormDataConvertible,
+                        ),
+                    );
+                const betweenLabel = t('forms.fields.repeater.add_between', { label: heading });
+                return (
+                    <ListItem key={key} value={key} sortable={sortable}>
+                        <RepeaterItem
+                            heading={heading}
+                            handle={handle}
+                            icon={
+                                component.blockIcons && block?.icon ? (
+                                    <Icon
+                                        name={block.icon}
+                                        aria-hidden="true"
+                                        className="size-4 text-muted-foreground"
+                                    />
+                                ) : undefined
+                            }
+                            collapsible={!!component.collapsible}
+                            collapsed={!!component.collapsed && initial.has(key)}
+                            truncate={component.truncateBlockLabel !== false}
+                            invalid={invalid}
+                            error={store.errors[path]}
+                            errorId={errorId(`${id}.${index}`)}
+                            actions={
+                                <ItemActions
+                                    index={index}
+                                    count={items.length}
+                                    heading={heading}
+                                    can={can}
+                                    edit={edit}
+                                    clone={
+                                        block && offered(block)
+                                            ? () => edit.insert(index + 1, structuredClone(item))
+                                            : undefined
+                                    }
+                                    confirm={!!component.requiresDeleteConfirmation}
+                                    before={
+                                        previewing &&
+                                        block &&
+                                        !disabled && (
+                                            <ItemButton
+                                                label={t('forms.fields.builder.edit', { label: heading })}
+                                                onClick={() => setEditing((all) => new Set([...all, key]))}
+                                            >
+                                                <PencilIcon />
+                                            </ItemButton>
+                                        )
+                                    }
+                                />
+                            }
+                        >
+                            {block &&
+                                blockStore &&
+                                renderBlock(
+                                    block,
+                                    previewing ? { ...blockStore, operation: 'view' } : blockStore,
+                                    `${id}.${index}.data.`,
+                                    siblings,
+                                )}
+                        </RepeaterItem>
+                        {can.add && component.addBetween && index < items.length - 1 && (
+                            <div className="flex justify-center pt-3">
+                                {adder(
+                                    index + 1,
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon-sm"
+                                        aria-label={betweenLabel}
+                                        title={betweenLabel}
+                                    />,
+                                    <PlusIcon aria-hidden="true" />,
+                                )}
+                            </div>
+                        )}
+                    </ListItem>
+                );
+            }}
+        </ItemList>
     );
 
     return (
         <FieldSet data-invalid={!!error}>
             <FieldHeading component={component} id={id} legendId={`${id}-legend`} />
             <div role="group" aria-labelledby={`${id}-legend`} className="grid gap-3">
-                {items.map((item, index) => {
-                    const path = `${component.name}.${index}`;
-                    const block = blocks.find(({ name }) => name === item.type);
-                    const heading = t('forms.fields.builder.item', {
-                        label: block?.label ?? String(item.type ?? ''),
-                        position: index + 1,
-                    });
-                    const data = isItem(item.data) ? item.data : {};
-                    const invalid = Object.keys(store.errors).some((key) => key === path || key.startsWith(`${path}.`));
-                    return (
-                        <RepeaterItem
-                            key={keys[index]}
-                            heading={heading}
-                            collapsible={!!component.collapsible}
-                            collapsed={!!component.collapsed && initial.has(keys[index])}
-                            invalid={invalid}
-                            error={store.errors[path]}
-                            errorId={errorId(`${id}.${index}`)}
-                            actions={
-                                <>
-                                    {can.reorder && (
-                                        <>
-                                            <ItemButton
-                                                label={t('forms.fields.repeater.move_up', { label: heading })}
-                                                disabled={index === 0}
-                                                onClick={() => move(index, index - 1)}
-                                            >
-                                                <ArrowUpIcon />
-                                            </ItemButton>
-                                            <ItemButton
-                                                label={t('forms.fields.repeater.move_down', { label: heading })}
-                                                disabled={index === items.length - 1}
-                                                onClick={() => move(index, index + 1)}
-                                            >
-                                                <ArrowDownIcon />
-                                            </ItemButton>
-                                        </>
-                                    )}
-                                    {can.clone && block && (
-                                        <ItemButton
-                                            label={t('forms.fields.repeater.clone', { label: heading })}
-                                            onClick={() =>
-                                                write(
-                                                    insert(items, index + 1, structuredClone(item)),
-                                                    insert(keys, index + 1, newKey()),
-                                                )
-                                            }
-                                        >
-                                            <CopyIcon />
-                                        </ItemButton>
-                                    )}
-                                    {can.delete && (
-                                        <ItemButton
-                                            label={t('forms.fields.repeater.delete', { label: heading })}
-                                            onClick={() => write(remove(items, index), remove(keys, index))}
-                                        >
-                                            <Trash2Icon />
-                                        </ItemButton>
-                                    )}
-                                </>
-                            }
-                        >
-                            {block &&
-                                renderBlock(
-                                    block,
-                                    itemStore(store, block.children, `${path}.data`, data, disabled, t, (next) =>
-                                        onChange(
-                                            items.map((other, at) =>
-                                                at === index ? { ...item, data: next } : other,
-                                            ) as FormDataConvertible,
-                                        ),
-                                    ),
-                                    `${id}.${index}.data.`,
-                                )}
-                        </RepeaterItem>
-                    );
-                })}
+                {items.length > 0 && body}
                 {can.add &&
                     (blocks.length === 1 ? (
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="w-fit"
+                        <AddButton
                             id={items.length === 0 ? id : undefined}
-                            onClick={() => add(blocks[0])}
+                            alignment={component.addActionAlignment}
+                            onClick={() => add(items.length)(blocks[0])}
                         >
-                            <PlusIcon aria-hidden="true" data-icon="inline-start" />
                             {addLabel}
-                        </Button>
+                        </AddButton>
                     ) : (
-                        <DropdownMenu>
-                            <DropdownMenuTrigger render={addTrigger}>
+                        adder(
+                            items.length,
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className={cn('w-fit', addAlignment(component.addActionAlignment))}
+                                id={items.length === 0 ? id : undefined}
+                            />,
+                            <>
                                 <PlusIcon aria-hidden="true" data-icon="inline-start" />
                                 {addLabel}
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="start">
-                                {blocks.map((block) => (
-                                    <DropdownMenuItem key={block.name} onSelect={() => add(block)}>
-                                        {block.label}
-                                    </DropdownMenuItem>
-                                ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
+                            </>,
+                        )
                     ))}
             </div>
+            {can.reorder && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </FieldSet>
     );
+}
+
+type PickerProps = {
+    component: Builder;
+    /** The button that opens the picker, and what it shows. */
+    trigger: ReactElement;
+    face: ReactNode;
+    /** Whether the list takes another block of the type. */
+    offered: (block: BuilderBlock) => boolean;
+    onPick: (block: BuilderBlock) => void;
+};
+
+/**
+ * The types of block to add, by group, those of no group first: a menu, or with `searchable`, a popover whose search
+ * field filters them by label. A type that the list holds its `maxItems` of shows, but can't be picked.
+ */
+function BlockPicker({ component, trigger, face, offered, onPick }: PickerProps) {
+    const t = useTranslator();
+    const [open, setOpen] = useState(false);
+    const groups = blockGroups(component.blocks);
+    const layout = choiceLayout(gridColumns(component.blockPickerColumns ?? {}));
+    const width = component.blockPickerWidth;
+    const content = width ? cn('w-[calc(100vw-2rem)]', MAX_WIDTHS[width]) : 'min-w-56';
+    const option = (block: BuilderBlock) => (
+        <>
+            {block.icon && <Icon name={block.icon} aria-hidden="true" />}
+            {block.label}
+        </>
+    );
+
+    if (!component.searchable) {
+        return (
+            <DropdownMenu>
+                <DropdownMenuTrigger render={trigger}>{face}</DropdownMenuTrigger>
+                <DropdownMenuContent align="start" className={content}>
+                    {groups.map(({ heading, blocks }) => (
+                        <DropdownMenuGroup key={heading ?? ''}>
+                            {heading && <DropdownMenuLabel>{heading}</DropdownMenuLabel>}
+                            <div role="none" className={cn(layout.className, 'gap-1')} style={layout.style}>
+                                {blocks.map((block) => (
+                                    <DropdownMenuItem
+                                        key={block.name}
+                                        disabled={!offered(block)}
+                                        onSelect={() => onPick(block)}
+                                    >
+                                        {option(block)}
+                                    </DropdownMenuItem>
+                                ))}
+                            </div>
+                        </DropdownMenuGroup>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        );
+    }
+
+    return (
+        <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger render={trigger}>{face}</PopoverTrigger>
+            <PopoverContent align="start" className={cn(content, 'p-0')}>
+                <Command>
+                    <CommandInput
+                        aria-label={t('forms.fields.builder.search')}
+                        placeholder={t('forms.fields.builder.search')}
+                    />
+                    <CommandEmpty>{t('forms.fields.builder.empty')}</CommandEmpty>
+                    <CommandList>
+                        {groups.map(({ heading, blocks }) => (
+                            <CommandGroup
+                                key={heading ?? ''}
+                                heading={heading}
+                                className={cn(layout.className, 'gap-1', heading && '[&>:first-child]:col-span-full')}
+                                style={layout.style}
+                            >
+                                {blocks.map((block) => (
+                                    <CommandItem
+                                        key={block.name}
+                                        value={block.name}
+                                        keywords={[block.label]}
+                                        disabled={!offered(block)}
+                                        onSelect={() => {
+                                            setOpen(false);
+                                            onPick(block);
+                                        }}
+                                    >
+                                        {option(block)}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        ))}
+                    </CommandList>
+                </Command>
+            </PopoverContent>
+        </Popover>
+    );
+}
+
+/** The types of block by their group's heading, in the order the groups first come, those of no group first. */
+export function blockGroups(blocks: BuilderBlock[]): { heading?: string; blocks: BuilderBlock[] }[] {
+    const groups: { heading?: string; blocks: BuilderBlock[] }[] = [{ blocks: [] }];
+    for (const block of blocks) {
+        const heading = block.group ?? undefined;
+        let group = groups.find((candidate) => candidate.heading === heading);
+        if (!group) {
+            group = { heading, blocks: [] };
+            groups.push(group);
+        }
+        group.blocks.push(block);
+    }
+    return groups.filter((group) => group.blocks.length > 0);
 }
 
 function isItem(value: unknown): value is Item {

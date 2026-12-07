@@ -15,7 +15,9 @@ import type {
     FieldBase,
     FieldPatch,
     FormAction,
+    FormTransform,
     Operation,
+    OptionLabel,
     RecordActionState,
     TextInput,
     Textarea,
@@ -336,15 +338,61 @@ export function derivedValues(
 
 /**
  * The values the fields start with: the record's, a repeater item's or a block's, or on the create page, the fields'
- * defaults.
+ * defaults. Without a record, a repeater starts with its `defaultItems`, or its `minItems` when that is more, each of
+ * its fields' defaults.
  */
 export function initialValues(fields: FormField[], record?: Record<string, unknown>): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
-            const value = initialValue(component, record ? record[component.name] : component.default);
+            const value = record ? initialValue(component, record[component.name]) : startValue(component);
             return value === undefined ? [] : [[component.name, value]];
         }),
     );
+}
+
+/** The value a field starts with in a form without a record. */
+function startValue(component: FormField): FormDataConvertible | undefined {
+    if (isBuiltin(component) && component.component === 'Repeater') {
+        const count = Math.max(component.defaultItems ?? 0, component.minItems ?? 0);
+        if (count > 0) return Array.from({ length: count }, () => initialValues(shownFields(component.children)));
+    }
+    return initialValue(component, component.default);
+}
+
+/**
+ * Runs a form action's `transform` over a form's `values` and `fields`, as the browser does alone: `set` writes the
+ * value that the field derives from another through `setValue`, unless `isLocked` says the user can't change the
+ * field, and `copy` puts a field's value on the clipboard and tells `copied` whether it did.
+ */
+export function runTransform(
+    transform: FormTransform,
+    form: {
+        fields: FormField[];
+        values: Record<string, FormDataConvertible>;
+        isLocked: (name: string) => boolean;
+        setValue: (name: string, value: FormDataConvertible) => void;
+        copied: (done: boolean) => void;
+    },
+): void {
+    switch (transform.type) {
+        case 'set': {
+            const field = form.fields.find((candidate) => candidate.name === transform.field);
+            const value =
+                field && initialValue(field, derive(transform.using, form.values[transform.from], form.values));
+            if (value !== undefined && !form.isLocked(transform.field)) form.setValue(transform.field, value);
+            return;
+        }
+        case 'copy': {
+            const value = form.values[transform.field];
+            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
+                () => form.copied(true),
+                () => form.copied(false),
+            );
+            return;
+        }
+        default:
+            throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
+    }
 }
 
 /**
@@ -445,6 +493,37 @@ export function numberValue(text: string): number | string | null {
     if (trimmed === '') return null;
     const number = Number(trimmed);
     return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : text;
+}
+
+/**
+ * What a relationship field shows as its choice before any search, from `label`, the page's option label of its path:
+ * the label itself, or in a list's items (`inItems`), where a select's label lists the options that every item chose,
+ * the label of the option that `value`, the item's own choice, names.
+ */
+export function chosenOptionLabel(
+    label: OptionLabel | undefined,
+    value: unknown,
+    inItems: boolean,
+): OptionLabel | undefined {
+    if (!inItems || !Array.isArray(label) || Array.isArray(value)) return label;
+    const key = optionKey(value);
+    return label.find((option) => option.value === key)?.label;
+}
+
+/**
+ * The options that the other items of a list chose in a field, from `values`, each item's value of it, which may be a
+ * list: every one that isn't blank, but those of `own`, the item's own value.
+ */
+export function siblingChoices(values: unknown[], own: unknown): string[] {
+    const keys = (value: unknown) =>
+        (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => key !== '');
+    const mine = new Set(keys(own));
+    return [...new Set(values.flatMap(keys))].filter((key) => !mine.has(key));
+}
+
+/** An option's value as the browser keys it: text, a number or a boolean as text, and anything else as blank. */
+function optionKey(value: unknown): string {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 }
 
 /** Whether the field `name` has an error, or one of its items does, as a repeater's `name.0.title`. */

@@ -21,8 +21,9 @@ use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
+use crate::schema::props::{RecordGroup, SortLevel};
 use crate::schema::{self, Icon};
-use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB};
+use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
 use crate::widgets::WidgetConfiguration;
 
 /// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
@@ -228,18 +229,33 @@ pub trait Resource<U>: Send + Sync {
     fn index<'a>(&'a self, user: &'a U, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any. None when the table doesn't count its records, because it pages without a total.
-    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<u64>>;
+    /// listing any, as a tab's badge shows them, however the table pages.
+    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, u64>;
 
-    /// The route keys of the records that the query's search and filters match, at most `limit`
-    /// of them, in key order. The sort and page are ignored.
-    fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
+    /// The route keys of the records that the query's search, filters and tab match, but those that
+    /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
+    /// is a key of `except` that isn't one of the model's. A [`Selection`](crate::action::Selection)
+    /// of every matching record resolves through it.
+    fn matching_keys<'a>(
+        &'a self,
+        user: &'a U,
+        query: TableQuery,
+        except: Vec<String>,
+        limit: u64,
+    ) -> BoxFuture<'a, Vec<String>>;
 
     /// Whether the policy lets `user` export or import the resource's records, which
     /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
     /// relation manager has neither.
     fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
         let _ = (user, ability);
+        Box::pin(async { Ok(false) })
+    }
+
+    /// Whether the policy lets `user` share their saved views of the list with the team: its
+    /// optional `share_views` method, after `view_any`. False without the method.
+    fn can_share_views<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        let _ = user;
         Box::pin(async { Ok(false) })
     }
 
@@ -948,6 +964,14 @@ pub struct IndexRecords {
     /// The version of each record that a bulk action requiring versions may select, by route key,
     /// which the run of that action sends back.
     pub record_versions: BTreeMap<String, Value>,
+    /// The groups of the page's records, in order, when the query groups them.
+    pub groups: Option<Vec<RecordGroup>>,
+    /// The chips of the custom filters that the query sets, by filter name, as their `indicators`
+    /// give them.
+    pub filter_indicators: BTreeMap<String, Vec<schema::FilterIndicator>>,
+    /// The cursors of the page before and after this one, for a table that loads its pages as the
+    /// list scrolls, whose records the list page sends as an infinite scroll prop.
+    pub scroll: Option<laravel::inertia::ScrollMetadata>,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -1161,17 +1185,23 @@ pub fn decode_key<K: DeserializeOwned>(value: &Value) -> Option<K> {
     }
 }
 
-/// A table's search, sort, filters, tab and page, read from a query string such as
-/// `?search=ann&sort=-name&filter[verified]=1&filter[status][]=draft&filter[status][]=review&tab=mine&page=2`.
+/// A table's search, sort, group, filters, tab and page, read from a query string such as
+/// `?search=ann&sort=-name,email&group=role&filter[verified]=1&filter[status][]=draft&tab=mine&page=2`.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableQuery {
     /// The search, `?search=..`.
     pub search: Option<String>,
-    /// The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
-    pub sort: Option<String>,
-    /// Whether the sort is descending, as a leading `-` in `?sort=` asks.
-    pub descending: bool,
+    /// The searches of the columns searched on their own, by column name,
+    /// `?search_columns[email]=..`.
+    pub search_columns: BTreeMap<String, String>,
+    /// The levels of the sort, in turn, `?sort=-published_at,title`: at most
+    /// [`MAX_SORT_LEVELS`](crate::table::MAX_SORT_LEVELS), each a column, or `-column` from the
+    /// highest value down.
+    pub sort: Vec<SortLevel>,
+    /// The group that keeps the records together before the sort, `?group=stage`, or
+    /// `?group=-stage` for the groups from the highest value down.
+    pub group: Option<SortLevel>,
     /// The page, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`, which the table reads from here rather
@@ -1180,7 +1210,8 @@ pub struct TableQuery {
     /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
-    /// `filter[name][]`, of at most [`MAX_FILTER_VALUES`] values, and the open tab under [`TAB`].
+    /// `filter[name][]`, or fields for `filter[name][key]`, of at most
+    /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values, and the open tab under [`TAB`].
     pub filters: BTreeMap<String, FilterValue>,
 }
 
@@ -1195,10 +1226,8 @@ impl TableQuery {
             }
             match &*key {
                 "search" => table.search = Some(value.to_owned()),
-                "sort" => {
-                    table.descending = value.starts_with('-');
-                    table.sort = Some(value.trim_start_matches('-').to_owned());
-                }
+                "sort" => table.sort = crate::table::sort::parse_levels(value),
+                "group" => table.group = Some(crate::table::sort::parse_level(value)),
                 "page" => table.page = value.parse().ok(),
                 "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
@@ -1206,21 +1235,17 @@ impl TableQuery {
                     table.filters.insert(TAB.to_owned(), value.into());
                 }
                 key => {
-                    let Some(name) = key.strip_prefix("filter[") else {
-                        continue;
-                    };
-                    if let Some(name) = name.strip_suffix("][]") {
-                        let entry = table.filters.entry(name.to_owned());
-                        let values = entry.or_insert_with(|| FilterValue::Many(Vec::new()));
-                        match values {
-                            FilterValue::Many(values) if values.len() < MAX_FILTER_VALUES => {
-                                values.push(value.to_owned());
-                            }
-                            FilterValue::Many(_) => {}
-                            one => *one = FilterValue::Many(vec![value.to_owned()]),
+                    if let Some(name) = key
+                        .strip_prefix("search_columns[")
+                        .and_then(|name| name.strip_suffix(']'))
+                    {
+                        if table.search_columns.len() < MAX_FILTER_VALUES || table.search_columns.contains_key(name) {
+                            table.search_columns.insert(name.to_owned(), value.to_owned());
                         }
-                    } else if let Some(name) = name.strip_suffix(']') {
-                        table.filters.insert(name.to_owned(), value.into());
+                        continue;
+                    }
+                    if let Some(brackets) = key.strip_prefix("filter") {
+                        read_filter_key(&mut table.filters, brackets, value);
                     }
                 }
             }
@@ -1401,10 +1426,16 @@ mod tests {
 
     #[test]
     fn parses_a_table_query_string() {
-        let query = TableQuery::parse("search=ann&sort=-name&page=2&per_page=&filter%5Bverified%5D=1&x=y");
+        let query = TableQuery::parse(
+            "search=ann&sort=-name,email&group=-role&search_columns%5Bemail%5D=ann%40&page=2&per_page=&filter%5Bverified%5D=1&x=y",
+        );
         assert_eq!(query.search.as_deref(), Some("ann"));
-        assert_eq!(query.sort.as_deref(), Some("name"));
-        assert!(query.descending);
+        assert_eq!(crate::table::sort_param(&query.sort), "-name,email");
+        assert_eq!(
+            query.group.as_ref().map(crate::table::level_param).as_deref(),
+            Some("-role")
+        );
+        assert_eq!(query.search_columns["email"], "ann@");
         assert_eq!(query.page, Some(2));
         assert_eq!(query.per_page, None);
         assert_eq!(query.filters.get("verified"), Some(&"1".into()));
@@ -1419,7 +1450,10 @@ mod tests {
         assert_eq!(query.filters["mine"], "1".into());
         assert_eq!(query.filters["x"], ["2"].into());
 
-        let many = "filter[id][]=1&".repeat(MAX_FILTER_VALUES + 5);
-        assert_eq!(TableQuery::parse(&many).filters["id"].values().len(), MAX_FILTER_VALUES);
+        let many = "filter[id][]=1&".repeat(crate::table::MAX_FILTER_VALUES + 5);
+        assert_eq!(
+            TableQuery::parse(&many).filters["id"].values().len(),
+            crate::table::MAX_FILTER_VALUES
+        );
     }
 }

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+    chosenOptionLabel,
     derivedValues,
     followers,
     initialValue,
@@ -10,7 +11,9 @@ import {
     mergeConflict,
     numberValue,
     resolveForm,
+    runTransform,
     shownFields,
+    siblingChoices,
     textValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
@@ -96,6 +99,33 @@ describe('initialValues', () => {
     it("starts from the record's values", () => {
         const record = { title: 'Hello', published: true, token: 'abc', views: 3 };
         expect(initialValues(fields, record)).toEqual({ title: 'Hello', published: true, token: 'abc' });
+    });
+
+    it('starts a repeater with its default items, and never fewer than its min items', () => {
+        const children = [field('TextInput', { name: 'title', default: 'Untitled' })];
+        const repeater = (props: object) => field('Repeater', { name: 'agenda', default: [], children, ...props });
+        expect(initialValues([repeater({ defaultItems: 1 })])).toEqual({ agenda: [{ title: 'Untitled' }] });
+        expect(initialValues([repeater({ defaultItems: 1, minItems: 2 })])).toEqual({
+            agenda: [{ title: 'Untitled' }, { title: 'Untitled' }],
+        });
+        expect(initialValues([repeater({})])).toEqual({ agenda: [] });
+        expect(initialValues([repeater({ defaultItems: 2 })], { agenda: [] })).toEqual({ agenda: [] });
+    });
+});
+
+describe('runTransform', () => {
+    const fields = [field('TextInput', { name: 'title' }), field('TextInput', { name: 'slug' })];
+    const values = { title: 'Hello, World!', slug: '' };
+
+    it("sets a field to the value it derives from another, unless it's locked", () => {
+        const setValue = vi.fn();
+        const form = { fields, values, setValue, copied: () => {} };
+        const transform = { type: 'set', field: 'slug', from: 'title', using: 'slug' } as const;
+        runTransform(transform, { ...form, isLocked: () => false });
+        expect(setValue).toHaveBeenCalledWith('slug', 'hello-world');
+        setValue.mockClear();
+        runTransform(transform, { ...form, isLocked: () => true });
+        expect(setValue).not.toHaveBeenCalled();
     });
 });
 
@@ -328,5 +358,30 @@ describe('keepLater', () => {
             title: 'Lifetimes, explained',
             content: 'Borrowing rules',
         });
+    });
+});
+
+describe('list items', () => {
+    const chosen = [
+        { value: '7', label: 'Lifetimes, explained' },
+        { value: '9', label: 'Async in practice' },
+    ];
+
+    it("picks an item's own choice from the options that every item chose", () => {
+        expect(chosenOptionLabel(chosen, 9, true)).toBe('Async in practice');
+        expect(chosenOptionLabel(chosen, '7', true)).toBe('Lifetimes, explained');
+        expect(chosenOptionLabel(chosen, 3, true)).toBeUndefined();
+        expect(chosenOptionLabel(chosen, null, true)).toBeUndefined();
+        // Outside the items, a list of options is a `belongs_to_many` field's, and a label a record's.
+        expect(chosenOptionLabel(chosen, ['7'], false)).toBe(chosen);
+        expect(chosenOptionLabel('Ada', 1, false)).toBe('Ada');
+        expect(chosenOptionLabel(undefined, 1, true)).toBeUndefined();
+    });
+
+    it('takes what the other items chose, but blanks and the own choice', () => {
+        expect(siblingChoices(['edit', null, '', 'photo', 'edit'], 'photo')).toEqual(['edit']);
+        expect(siblingChoices([['a', 'b'], ['c'], 4], ['b'])).toEqual(['a', 'c', '4']);
+        expect(siblingChoices([true, false], null)).toEqual(['true', 'false']);
+        expect(siblingChoices([], 'edit')).toEqual([]);
     });
 });

@@ -8,7 +8,7 @@ use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, Lit
 use crate::args::Args;
 use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
-    ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, shown_columns,
+    ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, is_relationship_constraint, shown_columns,
 };
 use crate::relation_manager::Manager;
 
@@ -62,10 +62,31 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
     let user_name = &user.segments.last().expect("a path has a segment").ident;
-    let filter_signature =
-        format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
+    let filter_signature = format!(
+        "(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>`, or with \
+         a form, `input: &YourInput"
+    );
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
-    check_hook_names(&block.items, &filter_methods)?;
+    let search_signature =
+        format!("(query: Builder<{model_name}>, user: &{user_name}, search: &str) -> Builder<{model_name}>");
+    let search_methods = named_methods(&mut block.items, Marked::SEARCH, &search_signature)?;
+    let sort_signature = format!("(query: Builder<{model_name}>, direction: Direction) -> Builder<{model_name}>");
+    let sort_methods = named_methods(&mut block.items, Marked::SORT, &sort_signature)?;
+    let tab_signature = format!("(query: Builder<{model_name}>, user: &{user_name}) -> Builder<{model_name}>");
+    let tab_methods = named_methods(&mut block.items, Marked::TAB, &tab_signature)?;
+    let ternary_signature =
+        format!("(query: Builder<{model_name}>, user: &{user_name}, value: Option<bool>) -> Builder<{model_name}>");
+    let ternary_methods = named_methods(&mut block.items, Marked::TERNARY, &ternary_signature)?;
+    check_hook_names(
+        &block.items,
+        &[
+            &filter_methods,
+            &search_methods,
+            &sort_methods,
+            &tab_methods,
+            &ternary_methods,
+        ],
+    )?;
     let function = |name: &str| {
         block.items.iter().find_map(|item| match item {
             ImplItem::Fn(function) if function.sig.ident == name => Some(function),
@@ -153,6 +174,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     }
     let filter_names: Vec<&LitStr> = filter_methods.iter().map(|method| &method.name).collect();
     let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
+        quote_spanned!(method.span()=> #name => match ::halogen::macro_support::filter_argument(value) {
+            ::core::option::Option::Some(argument) => #resource::#method(builder, user, &argument),
+            ::core::option::Option::None => builder,
+        },)
+    });
+    let method_names = |methods: &[FilterMethod]| methods.iter().map(|method| method.name.clone()).collect::<Vec<_>>();
+    let (search_names, sort_names, tab_names, ternary_names) = (
+        method_names(&search_methods),
+        method_names(&sort_methods),
+        method_names(&tab_methods),
+        method_names(&ternary_methods),
+    );
+    let search_calls = search_methods.iter().map(|FilterMethod { name, method }| {
+        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, search),)
+    });
+    let sort_calls = sort_methods.iter().map(|FilterMethod { name, method }| {
+        quote_spanned!(method.span()=> #name => #resource::#method(builder, direction),)
+    });
+    let tab_calls = tab_methods.iter().map(
+        |FilterMethod { name, method }| quote_spanned!(method.span()=> #name => #resource::#method(builder, user),),
+    );
+    let ternary_calls = ternary_methods.iter().map(|FilterMethod { name, method }| {
         quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
     });
     // `rules` returns `halogen::form::Rules`, typed by its model's columns, which the panel checks
@@ -663,17 +706,27 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns, &export_relations);
     let mut search_columns = table_columns.clone();
-    for column in named_columns(model, table, "searchable") {
+    for column in ["searchable", "searchable_by"]
+        .into_iter()
+        .flat_map(|method| named_columns(model, table, method))
+    {
         if !search_columns.contains(&column) {
             search_columns.push(column);
         }
     }
-    // A sort orders by the columns that only `sortable_by` and `default_sort` may name, whose NULL
-    // order and collation `is_nullable` and `is_text` tell too, as a cursor's boot check does.
+    // A sort orders by the columns that only `sortable_by`, a default sort and a group may name,
+    // whose NULL order and collation `is_nullable` and `is_text` tell too, as a cursor's boot check
+    // does.
     let mut sort_columns = table_columns.clone();
-    for column in ["sortable_by", "default_sort"]
-        .into_iter()
-        .flat_map(|method| named_columns(model, table, method))
+    for column in [
+        "sortable_by",
+        "default_sort",
+        "default_sort_by",
+        "groups",
+        "default_group",
+    ]
+    .into_iter()
+    .flat_map(|method| named_columns(model, table, method))
     {
         if !sort_columns.contains(&column) {
             sort_columns.push(column);
@@ -773,9 +826,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         )
     });
-    let unrelated_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+    // A relationship filter's empty option, and a query builder's relationship constraint, keep the
+    // records whose relation relates none.
+    let mut unrelated: Vec<&Ident> = relation_filters.iter().map(|Relationship { key, .. }| key).collect();
+    let constrained = constraint_relations(model, table);
+    for relation in &constrained {
+        if !unrelated.contains(&relation) {
+            unrelated.push(relation);
+        }
+    }
+    let unrelated_conditions = unrelated.iter().map(|key| {
         let name = relation_name(key);
-        quote_spanned!(related.span()=>
+        quote_spanned!(key.span()=>
             if name == #name {
                 return ::core::option::Option::Some(!::laravel::model::Relation::exists(ResourceModel::#key));
             }
@@ -1359,7 +1421,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown = sheet.names();
                     let (offset, limit) = export.records_of(chunk);
-                    let request = export.request();
+                    let mut request = ::core::clone::Clone::clone(export.request());
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
+                    let request = &request;
                     let models = match limit {
                         0 => ::std::vec::Vec::new(),
                         limit => {
@@ -1390,7 +1454,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                     let matching = filtered(table, &request.query, user, scope)?;
                     let ::core::option::Option::Some(keys) = &request.keys else {
-                        return ::core::result::Result::Ok(matching);
+                        return ::core::result::Result::Ok(without_keys(matching, &request.except, self.table.selection_limit()));
                     };
                     let keys = Value::from(::core::clone::Clone::clone(keys));
                     let wanted: ::std::vec::Vec<RouteKey> =
@@ -1420,6 +1484,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .authorize()?;
                     let table = self.table.visible_to(user).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
+                    let mut request = request;
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let shown = sheet.names();
                     let matching = self.exported(&table, &request, user, scope)?;
                     let query = &request.query;
@@ -1477,6 +1543,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
+    let share_views_method = manager.is_none().then(|| crate::saved_view::share_views_method(user));
     let ability_method = (export.is_some() || import.is_some()).then(|| {
         quote! {
             fn can<'a>(
@@ -1753,6 +1820,26 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             ));
                         }
                     }
+                    let marked: [(&str, &str, &[&str], ::std::vec::Vec<&str>); 4] = [
+                        ("search", "Table::search_using", &[#(#search_names),*], table.search_method().into_iter().collect()),
+                        ("sort", "Sort::using", &[#(#sort_names),*], table.sort_methods()),
+                        ("tab", "Tab::query", &[#(#tab_names),*], table.tab_methods()),
+                        ("ternary", "TernaryFilter::query", &[#(#ternary_names),*], table.ternary_methods()),
+                    ];
+                    for (attribute, call, methods, called) in marked {
+                        for name in called.iter().copied().filter(|name| !methods.contains(name)) {
+                            problems.push(::std::format!(
+                                "{} can't apply `{call}({name:?})`: add a `#[{attribute}({name:?})]` method",
+                                ::core::stringify!(#resource),
+                            ));
+                        }
+                        for name in methods.iter().copied().filter(|name| !called.contains(name)) {
+                            problems.push(::std::format!(
+                                "{}'s `#[{attribute}({name:?})]` method applies nothing: add `{call}({name:?})` to `table()`",
+                                ::core::stringify!(#resource),
+                            ));
+                        }
+                    }
                     let filters: &[&str] = &[#(#filter_names),*];
                     let query_filters = table.query_filters();
                     for name in query_filters.iter().copied().filter(|name| !filters.contains(name)) {
@@ -1774,34 +1861,61 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             ::core::stringify!(#model_name),
                         ));
                     }
-                    if table.pagination_mode() == ::halogen::table::PaginationMode::Cursor {
+                    if table.pagination_mode().is_cursor() {
+                        let paging = match table.pagination_mode() {
+                            ::halogen::table::PaginationMode::Infinite => "infinite_scroll()",
+                            _ => "cursor_paginate()",
+                        };
+                        for (column, labelled) in table.group_columns() {
+                            if labelled {
+                                problems.push(::std::format!(
+                                    "{} can't order its `{column}` groups by their labels: a cursor-paginated table \
+                                     orders by columns alone. Remove the group's `labels(..)` or `{paging}`",
+                                    ::core::stringify!(#resource),
+                                ));
+                            } else if is_nullable(column) {
+                                problems.push(::std::format!(
+                                    "{} can't group by `{column}`: a cursor-paginated table can't order by a \
+                                     column that holds NULL. Remove the group or `{paging}`",
+                                    ::core::stringify!(#resource),
+                                ));
+                            }
+                        }
+                        for method in table.sort_methods() {
+                            problems.push(::std::format!(
+                                "{} can't sort by `{method}`: a cursor-paginated table can't sort through a method. \
+                                 Remove `Sort::using({method:?}, ..)` or `{paging}`",
+                                ::core::stringify!(#resource),
+                            ));
+                        }
                         let counts: &[&str] = &[#(#counts),*];
                         for sortable in table.sortable_columns() {
                             for column in table.sort_columns(sortable).unwrap_or_default() {
                                 if is_nullable(column) && column == sortable {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a column \
-                                         that holds NULL. Remove `sortable()` or `cursor_paginate()`",
+                                         that holds NULL. Remove `sortable()` or `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 } else if is_nullable(column) {
                                     problems.push(::std::format!(
                                         "{} can't sort `{sortable}` by `{column}`: a cursor-paginated table can't sort \
                                          by a column that holds NULL. Sort it by columns that hold none, or remove \
-                                         `cursor_paginate()`",
+                                         `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
                                 if counts.contains(&column) {
                                     problems.push(::std::format!(
                                         "{} can't sort by `{column}`: a cursor-paginated table can't sort by a count. \
-                                         Remove `sortable()` or `cursor_paginate()`",
+                                         Remove `sortable()` or `{paging}`",
                                         ::core::stringify!(#resource),
                                     ));
                                 }
                             }
                         }
                     }
+                    problems.extend(table.list_problems(::core::stringify!(#resource)));
                     #boot_checks
                     let infolist = #infolist;
                     let export = #export_action;
@@ -2039,18 +2153,22 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
                 let mut builder = scoped(user, scope);
                 let searchable = table.searchable_columns();
-                if let (::core::option::Option::Some(search), false) = (&query.search, searchable.is_empty()) {
-                    for term in table.search_terms(search) {
-                        let conditions = searchable
-                            .iter()
-                            .map(|name| search_condition(name, &term, table.is_search_folded(name)))
-                            .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
-                        builder = builder.filter(::laravel::db::any(conditions));
+                if let ::core::option::Option::Some(search) = &query.search {
+                    if let ::core::option::Option::Some(method) = table.search_method() {
+                        builder = search_method(builder, method, user, search);
                     }
+                    builder = searched(builder, table, &searchable, search)?;
+                }
+                for (columns, search) in table.individual_searches(query) {
+                    builder = searched(builder, table, &columns, search)?;
                 }
                 for constraint in table.constraints(&query.filters) {
                     builder = match constraint {
                         ::halogen::table::Constraint::Query(name, value) => query_filter(builder, name, &value, user),
+                        ::halogen::table::Constraint::TabQuery(name) => tab_method(builder, name, user),
+                        ::halogen::table::Constraint::TernaryQuery(name, value) => {
+                            ternary_method(builder, name, user, value)
+                        }
                         constraint => match condition(constraint) {
                             ::core::option::Option::Some(condition) => builder.filter(condition),
                             ::core::option::Option::None => builder,
@@ -2058,6 +2176,88 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     };
                 }
                 ::core::result::Result::Ok(builder)
+            }
+
+            /// `builder`'s records that match each term of `search` in one of `columns`.
+            fn searched(
+                mut builder: ::laravel::db::Builder<ResourceModel>,
+                table: &::halogen::table::Table<ResourceModel>,
+                columns: &[&str],
+                search: &str,
+            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+                if columns.is_empty() {
+                    return ::core::result::Result::Ok(builder);
+                }
+                for term in table.search_terms(search) {
+                    let conditions = columns
+                        .iter()
+                        .map(|name| search_condition(name, &term, table.is_search_folded(name)))
+                        .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
+                    builder = builder.filter(::laravel::db::any(conditions));
+                }
+                ::core::result::Result::Ok(builder)
+            }
+
+            /// Searches through the resource's `#[search(name)]` method.
+            fn search_method(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                user: &#user,
+                search: &str,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#search_calls)*
+                    _ => {
+                        let _ = (user, search);
+                        builder
+                    }
+                }
+            }
+
+            /// Orders through the resource's `#[sort(name)]` method.
+            fn sort_method(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                direction: ::laravel::db::Direction,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#sort_calls)*
+                    _ => {
+                        let _ = direction;
+                        builder
+                    }
+                }
+            }
+
+            /// Keeps the records of a tab through the resource's `#[tab(name)]` method.
+            fn tab_method(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                user: &#user,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#tab_calls)*
+                    _ => {
+                        let _ = user;
+                        builder
+                    }
+                }
+            }
+
+            /// Applies a `TernaryFilter::query` through the resource's `#[ternary(name)]` method.
+            fn ternary_method(
+                builder: ::laravel::db::Builder<ResourceModel>,
+                name: &str,
+                user: &#user,
+                value: ::core::option::Option<bool>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                match name {
+                    #(#ternary_calls)*
+                    _ => {
+                        let _ = (user, value);
+                        builder
+                    }
+                }
             }
 
             /// Applies the `QueryFilter` named `name` through the resource's `#[filter(name)]` method.
@@ -2087,36 +2287,43 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
                 let table = &resource.table.visible_to(user).await?;
+                let query = client_query(table, query);
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
                 let builder = sorted(eager(narrowing.narrow(filtered(table, &query, user, scope)?), &shown), table, &query)?;
                 let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
                 // The framework serializes the paginator, around the projected records.
-                let (mut records, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
+                let mut scroll = ::core::option::Option::None;
+                let (mut records, groups, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
                     _ if narrowing.limit().is_some() => {
                         let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
+                        let groups = record_groups(table, &query, page.items())?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
                     }
                     ::halogen::table::PaginationMode::Default => {
                         let page = numbered_page(&builder, per_page, query.page).await?;
+                        let groups = record_groups(table, &query, page.items())?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
                     }
                     ::halogen::table::PaginationMode::Simple => {
                         let page = simple_page(&builder, per_page, query.page).await?;
+                        let groups = record_groups(table, &query, page.items())?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
                     }
-                    ::halogen::table::PaginationMode::Cursor => {
-                        let page = cursor_page(builder, per_page, query.cursor).await?;
+                    ::halogen::table::PaginationMode::Cursor | ::halogen::table::PaginationMode::Infinite => {
+                        let page = cursor_page(builder, per_page, query.cursor.clone()).await?;
+                        scroll = ::core::option::Option::Some(::laravel::inertia::ProvidesScrollMetadata::scroll_metadata(&page));
+                        let groups = record_groups(table, &query, page.items())?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
                         let mut rows = rows.into_iter();
-                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, groups, states)
                     }
                 };
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
@@ -2129,10 +2336,69 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     record_actions,
                     bulk_actions,
                     record_versions,
+                    groups,
+                    filter_indicators: table.filter_indicators(&query.filters),
+                    scroll,
                 })
             }
 
-            /// The records in the order of the table's sort, or of their key without one (see `Sort`).
+            /// `matching` without the records whose route keys `except` names, those that a selection of
+            /// every matching record leaves out: at most `limit` of them, beyond which none is left out.
+            fn without_keys(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                except: &[::std::string::String],
+                limit: u64,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let keys: ::std::vec::Vec<RouteKey> = except
+                    .iter()
+                    .take(limit as usize)
+                    .filter_map(|key| ::halogen::macro_support::decode_key(&Value::from(key.as_str())))
+                    .collect();
+                match keys.is_empty() {
+                    true => matching,
+                    false => {
+                        let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                        matching.filter(column(route_key_name).is_not_in(keys))
+                    }
+                }
+            }
+
+            /// `query` as the server reads it for `table`: without its search when the browser
+            /// searches the records of a client-side table itself.
+            fn client_query(
+                table: &::halogen::table::Table<ResourceModel>,
+                query: ::halogen::macro_support::TableQuery,
+            ) -> ::halogen::macro_support::TableQuery {
+                match table.is_client_side() {
+                    true => ::halogen::macro_support::TableQuery {
+                        search: ::core::option::Option::None,
+                        search_columns: ::core::default::Default::default(),
+                        ..query
+                    },
+                    false => query,
+                }
+            }
+
+            /// The groups of a page's `records` when `query` groups them: each run of records with one
+            /// value of the group's column, where it starts on the page and how many it holds.
+            fn record_groups(
+                table: &::halogen::table::Table<ResourceModel>,
+                query: &::halogen::macro_support::TableQuery,
+                records: &[ResourceModel],
+            ) -> ::laravel::Result<::core::option::Option<::std::vec::Vec<::halogen::schema::props::RecordGroup>>> {
+                let ::core::option::Option::Some(group) = table.group_order(query) else {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                };
+                let values = records
+                    .iter()
+                    .map(|record| {
+                        ::core::result::Result::Ok(to_json(record)?.get(group.column).cloned().unwrap_or(Value::Null))
+                    })
+                    .collect::<::laravel::Result<::std::vec::Vec<Value>>>()?;
+                ::core::result::Result::Ok(table.record_groups(query, values))
+            }
+
+            /// The records in the order of the table's group and sort, or of their key without one (see `Sort`).
             fn sorted(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 table: &::halogen::table::Table<ResourceModel>,
@@ -2147,81 +2413,142 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 mut builder: ::laravel::db::Builder<ResourceModel>,
                 sort: &Sort,
             ) -> ::laravel::db::Builder<ResourceModel> {
-                for (name, ordering) in sort.orderings() {
-                    builder = order(builder, name, sort.direction, ordering);
+                for level in &sort.levels {
+                    builder = match &level.by {
+                        By::Column => order(builder, &level.name, level.direction, level.ordering),
+                        By::Method(name) => sort_method(builder, name, level.direction),
+                        By::Labels(values) => {
+                            // The records of the first label first, each label's a run of its own.
+                            let values: ::std::vec::Vec<&Value> = match level.direction {
+                                ::laravel::db::Direction::Asc => values.iter().collect(),
+                                ::laravel::db::Direction::Desc => values.iter().rev().collect(),
+                            };
+                            values.into_iter().fold(builder, |builder, value| {
+                                match literal(&level.name, ::core::clone::Clone::clone(value)) {
+                                    ::core::option::Option::Some(value) => builder.order_by(
+                                        ::laravel::db::expr(column(&level.name).eq(value)).order(::laravel::db::Direction::Desc),
+                                    ),
+                                    ::core::option::Option::None => builder,
+                                }
+                            })
+                        }
+                    };
                 }
                 builder
             }
 
-            /// The order of a table's sort: by its columns, by name, then by the key unless they hold it,
-            /// all in one direction, and beyond it as `ordering` says. The key breaks ties, so that every
-            /// record has one place in the order and pages neither repeat nor skip records that sort alike.
+            /// The order of a table's group and sort: the group's labels and column, then each level of
+            /// the sort, by its columns or its `#[sort(name)]` method, in its own direction and beyond
+            /// it as its `ordering` says, then the key unless a level holds it. The key breaks ties, so
+            /// that every record has one place in the order and pages neither repeat nor skip records
+            /// that sort alike.
             #[derive(Clone)]
             struct Sort {
-                columns: ::std::vec::Vec<::std::string::String>,
+                levels: ::std::vec::Vec<Level>,
+            }
+
+            /// A level of a `Sort`.
+            #[derive(Clone)]
+            struct Level {
+                name: ::std::string::String,
                 direction: ::laravel::db::Direction,
                 ordering: ::core::option::Option<Ordering>,
-                /// Whether the last column is the key, which the sort adds to break ties.
-                key_appended: bool,
+                by: By,
+            }
+
+            /// What orders the records by a level of a `Sort`.
+            #[derive(Clone)]
+            enum By {
+                /// The column of the level's name, as `order` orders it.
+                Column,
+                /// The resource's `#[sort(name)]` method of this name.
+                Method(&'static str),
+                /// Whether the column of the level's name holds each of these values, in turn: a
+                /// group's labels.
+                Labels(::std::vec::Vec<Value>),
             }
 
             impl Sort {
-                /// The order that `query` asks of `table`: its sort's, or the key's without one.
+                /// The order that `query` asks of `table`: its group's, then its sort's, then the key's.
                 fn of(
                     table: &::halogen::table::Table<ResourceModel>,
                     query: &::halogen::macro_support::TableQuery,
                 ) -> ::laravel::Result<Self> {
+                    use ::laravel::db::Direction;
                     let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
-                    let direction = if query.descending {
-                        ::laravel::db::Direction::Desc
-                    } else {
-                        ::laravel::db::Direction::Asc
-                    };
-                    let sort = query
-                        .sort
-                        .as_deref()
-                        .and_then(|sort| ::core::option::Option::Some((sort, table.sort_columns(sort)?)));
-                    let ::core::option::Option::Some((sort, names)) = sort else {
-                        return ::core::result::Result::Ok(Self {
-                            columns: ::std::vec![::std::string::String::from(key)],
-                            direction,
-                            ordering: ::core::option::Option::None,
-                            key_appended: true,
-                        });
-                    };
+                    let direction = |descending: bool| if descending { Direction::Desc } else { Direction::Asc };
                     // A cursor compares the columns as they are, so a cursor-paginated table orders by
                     // them alone, never by an expression.
-                    let ordering = match table.pagination_mode() {
-                        ::halogen::table::PaginationMode::Cursor => ::core::option::Option::None,
-                        _ => ::core::option::Option::Some(Ordering {
+                    let cursor = table.pagination_mode().is_cursor();
+                    let driver = connection()?.driver();
+                    let ordering = |sort: &str| {
+                        (!cursor).then(|| Ordering {
                             nulls: table.sort_nulls(sort),
                             collation: table.sort_collation(sort),
-                            driver: connection()?.driver(),
-                        }),
+                            driver,
+                        })
                     };
-                    let mut columns: ::std::vec::Vec<::std::string::String> =
-                        names.iter().map(|name| ::std::string::String::from(*name)).collect();
-                    let key_appended = !names.contains(&key);
-                    if key_appended {
-                        columns.push(::std::string::String::from(key));
+                    let mut levels: ::std::vec::Vec<Level> = ::std::vec::Vec::new();
+                    let column_level = |levels: &[Level], name: &str| {
+                        levels.iter().any(|level| matches!(level.by, By::Column) && level.name == name)
+                    };
+                    if let ::core::option::Option::Some(group) = table.group_order(query) {
+                        let group_direction = direction(group.descending);
+                        if !group.labels.is_empty() {
+                            levels.push(Level {
+                                name: group.column.into(),
+                                direction: group_direction,
+                                ordering: ::core::option::Option::None,
+                                by: By::Labels(group.labels),
+                            });
+                        }
+                        levels.push(Level {
+                            name: group.column.into(),
+                            direction: group_direction,
+                            ordering: ordering(group.column),
+                            by: By::Column,
+                        });
                     }
-                    ::core::result::Result::Ok(Self {
-                        columns,
-                        direction,
-                        ordering,
-                        key_appended,
-                    })
+                    for level in &query.sort {
+                        match table.sort_target(&level.name) {
+                            ::core::option::Option::Some(::halogen::table::SortTarget::Columns(names)) => {
+                                for name in names {
+                                    if !column_level(&levels, name) {
+                                        levels.push(Level {
+                                            name: name.into(),
+                                            direction: direction(level.descending),
+                                            ordering: ordering(&level.name),
+                                            by: By::Column,
+                                        });
+                                    }
+                                }
+                            }
+                            ::core::option::Option::Some(::halogen::table::SortTarget::Method(method)) => {
+                                levels.push(Level {
+                                    name: method.into(),
+                                    direction: direction(level.descending),
+                                    ordering: ::core::option::Option::None,
+                                    by: By::Method(method),
+                                });
+                            }
+                            ::core::option::Option::None => {}
+                        }
+                    }
+                    if !column_level(&levels, key) {
+                        let last = levels.last().map_or(Direction::Asc, |level| level.direction);
+                        levels.push(Level {
+                            name: key.into(),
+                            direction: last,
+                            ordering: ::core::option::Option::None,
+                            by: By::Column,
+                        });
+                    }
+                    ::core::result::Result::Ok(Self { levels })
                 }
 
-                /// Each column with how it is ordered beyond its direction: the key that the sort adds
-                /// to break ties, as it is.
-                fn orderings(&self) -> impl ::core::iter::Iterator<Item = (&str, ::core::option::Option<Ordering>)> {
-                    let appended = self.key_appended;
-                    let last = self.columns.len().saturating_sub(1);
-                    self.columns.iter().enumerate().map(move |(index, name)| match appended && index == last {
-                        true => (name.as_str(), ::core::option::Option::None),
-                        false => (name.as_str(), self.ordering),
-                    })
+                /// Whether the order is by columns alone, which a keyset can page after a record by.
+                fn is_keyset(&self) -> bool {
+                    self.levels.iter().all(|level| matches!(level.by, By::Column))
                 }
 
                 /// The condition that a record comes after `model` in this order, as the records of the
@@ -2232,10 +2559,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     use ::halogen::table::Nulls;
                     let mut ties: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
                     let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
-                    for (name, ordering) in self.orderings() {
+                    for level in &self.levels {
+                        let (name, ordering) = (level.name.as_str(), level.ordering);
                         let target = sort_target(name, ordering);
                         let value = sort_value(model, name)?;
-                        let later = |value: ::laravel::db::Expr| match self.direction {
+                        let later = |value: ::laravel::db::Expr| match level.direction {
                             ::laravel::db::Direction::Asc => target.clone().gt(value),
                             ::laravel::db::Direction::Desc => target.clone().lt(value),
                         };
@@ -2280,24 +2608,33 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::std::boxed::Box::pin(::laravel::stream::try_stream! {
                     let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
                     let mut after: ::core::option::Option<::laravel::db::Condition> = ::core::option::Option::None;
+                    // An order through a method or a group's labels has no keyset: its pages start at
+                    // an offset.
+                    let mut offset = 0;
                     loop {
                         let mut builder = eager(::core::clone::Clone::clone(&matching), &shown);
-                        for name in &sort.columns {
-                            if !shown.contains(&name.as_str()) {
-                                builder = sort_load(builder, name);
+                        for level in sort.levels.iter().filter(|level| matches!(level.by, By::Column)) {
+                            if !shown.contains(&level.name.as_str()) {
+                                builder = sort_load(builder, &level.name);
                             }
                         }
                         if let ::core::option::Option::Some(after) = after.take() {
                             builder = builder.filter(after);
                         }
-                        let page = in_order(builder, &sort).limit(::halogen::export::CHUNK_SIZE).get();
+                        let mut page = in_order(builder, &sort).limit(::halogen::export::CHUNK_SIZE);
+                        if !sort.is_keyset() {
+                            page = page.offset(offset);
+                        }
                         let page: ::std::vec::Vec<ResourceModel> =
-                            ::halogen::macro_support::Trace::new(&slug, "export").query(page).await?;
+                            ::halogen::macro_support::Trace::new(&slug, "export").query(page.get()).await?;
                         let ::core::option::Option::Some(last) = page.last() else {
                             break;
                         };
                         let is_last = (page.len() as u64) < ::halogen::export::CHUNK_SIZE;
-                        after = ::core::option::Option::Some(sort.after(last)?);
+                        offset += ::halogen::export::CHUNK_SIZE;
+                        if sort.is_keyset() {
+                            after = ::core::option::Option::Some(sort.after(last)?);
+                        }
                         yield page;
                         if is_last {
                             break;
@@ -3190,7 +3527,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The condition of a filter's constraint, or `None` for a value that its column can't
-            /// take, and for a `QueryFilter`'s, which its method applies.
+            /// take, and for a `QueryFilter`'s, which its method applies. A query builder's group of
+            /// rules is `None` when one of its rules is.
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
                 use ::halogen::table::Constraint;
                 ::core::option::Option::Some(match constraint {
@@ -3210,9 +3548,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     Constraint::Between(name, low, high) => {
                         column(name).between(literal(name, low)?, literal(name, high)?)
                     }
+                    Constraint::Contains(name, text) => column(name).contains(text),
+                    Constraint::StartsWith(name, text) => column(name).starts_with(text),
+                    Constraint::EndsWith(name, text) => column(name).ends_with(text),
                     Constraint::Related(name, keys) => related_condition(name, &keys)?,
                     Constraint::Unrelated(name) => unrelated_condition(name)?,
-                    Constraint::Query(..) => return ::core::option::Option::None,
+                    Constraint::All(constraints) => ::laravel::db::all(
+                        constraints.into_iter().map(condition).collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Any(constraints) => ::laravel::db::any(
+                        constraints.into_iter().map(condition).collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Not(constraint) => !condition(*constraint)?,
+                    Constraint::Query(..) | Constraint::TabQuery(..) | Constraint::TernaryQuery(..) => {
+                        return ::core::option::Option::None;
+                    }
                 })
             }
 
@@ -3543,6 +3893,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
+                        let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
                         trace.query(paginate(self, query, &narrowing, user, scope)).await
                     })
                 }
@@ -3575,17 +3926,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
-                ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<u64>> {
+                ) -> ::halogen::macro_support::BoxFuture<'a, u64> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
                         let table = self.table.visible_to(user).await?;
-                        if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
-                            return ::core::result::Result::Ok(::core::option::Option::None);
-                        }
-                        let count = trace.query(filtered(&table, &query, user, scope)?.count()).await?;
-                        ::core::result::Result::Ok(::core::option::Option::Some(count))
+                        let query = ::halogen::macro_support::validate_filters(&table, client_query(&table, query)).await?;
+                        trace.query(filtered(&table, &query, user, scope)?.count()).await
                     })
                 }
 
@@ -3593,6 +3941,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
+                    except: ::std::vec::Vec<::std::string::String>,
                     limit: u64,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::std::vec::Vec<::std::string::String>> {
                     ::std::boxed::Box::pin(async move {
@@ -3601,7 +3950,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
-                        let records = filtered(&table, &query, user, scope)?
+                        let query = ::halogen::macro_support::validate_filters(&table, query).await?;
+                        let query = client_query(&table, query);
+                        let records = without_keys(filtered(&table, &query, user, scope)?, &except, table.selection_limit())
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
                             .get();
@@ -3611,6 +3962,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
 
                 #ability_method
+                #share_views_method
                 #export_method
 
                 #import_methods
@@ -4114,6 +4466,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     } else {
         (update_ability.clone(), quote!(update))
     };
+    let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
     let title_name = title_name(args.record_title_attribute.as_ref());
     let bulk_items = bulk_items(
         context,
@@ -4221,6 +4574,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         impl policy_defaults::PolicyDefaults for #policy {}
+
+        #share_views_items
 
         /// A policy method that takes no record, or the default that stands for a missing one.
         trait PickAbility<M> {
@@ -5486,9 +5841,46 @@ struct FilterMethod {
     method: Ident,
 }
 
-/// The methods that `#[filter("name")]` marks, whose attributes it takes off, since the compiler
-/// knows no `filter` attribute. `signature` is a filter method's, after its name, for the errors.
+/// The methods that `#[filter("name")]` marks (see [`named_methods`]).
 fn filter_methods(items: &mut [ImplItem], signature: &str) -> syn::Result<Vec<FilterMethod>> {
+    named_methods(items, Marked::FILTER, signature)
+}
+
+/// An attribute that names a method that the resource's table applies by name, as `#[filter("mine")]`.
+struct Marked {
+    /// The attribute: `filter`.
+    attribute: &'static str,
+    /// What the method applies, in the errors: `filter`.
+    what: &'static str,
+    /// A name for the errors' example: `mine`.
+    example: &'static str,
+}
+
+impl Marked {
+    const FILTER: Self = Self::new("filter", "filter", "mine");
+    const SEARCH: Self = Self::new("search", "search", "full_text");
+    const SORT: Self = Self::new("sort", "sort", "next_occurrence");
+    const TAB: Self = Self::new("tab", "tab", "scheduled");
+    const TERNARY: Self = Self::new("ternary", "ternary filter", "has_comments");
+
+    const fn new(attribute: &'static str, what: &'static str, example: &'static str) -> Self {
+        Self {
+            attribute,
+            what,
+            example,
+        }
+    }
+}
+
+/// The methods that `marked`'s attribute marks, as in `#[filter("mine")]`, whose attributes it takes
+/// off, since the compiler knows no such attribute. `signature` is such a method's, after its name,
+/// for the errors.
+fn named_methods(items: &mut [ImplItem], marked: Marked, signature: &str) -> syn::Result<Vec<FilterMethod>> {
+    let Marked {
+        attribute,
+        what,
+        example,
+    } = marked;
     let mut methods: Vec<FilterMethod> = Vec::new();
     for item in items {
         let ImplItem::Fn(function) = item else {
@@ -5496,7 +5888,7 @@ fn filter_methods(items: &mut [ImplItem], signature: &str) -> syn::Result<Vec<Fi
         };
         let (marks, attrs) = std::mem::take(&mut function.attrs)
             .into_iter()
-            .partition::<Vec<_>, _>(|attr| attr.path().is_ident("filter"));
+            .partition::<Vec<_>, _>(|attr| attr.path().is_ident(attribute));
         function.attrs = attrs;
         let ident = &function.sig.ident;
         let mut marks = marks.into_iter();
@@ -5506,27 +5898,27 @@ fn filter_methods(items: &mut [ImplItem], signature: &str) -> syn::Result<Vec<Fi
         if let Some(extra) = marks.next() {
             return Err(syn::Error::new_spanned(
                 extra,
-                "a method applies one filter: remove this `#[filter]`",
+                format!("a method applies one {what}: remove this `#[{attribute}]`"),
             ));
         }
         let name: LitStr = mark.parse_args().map_err(|error| {
             syn::Error::new(
                 error.span(),
-                format!("expected the filter's name, as in `#[filter(\"mine\")] fn {ident}{signature}`"),
+                format!("expected the {what}'s name, as in `#[{attribute}(\"{example}\")] fn {ident}{signature}`"),
             )
         })?;
         if let Some(asyncness) = function.sig.asyncness {
             return Err(syn::Error::new_spanned(
                 asyncness,
                 format!(
-                    "a filter builds the query rather than running it, so it isn't `async`: `fn {ident}{signature}`"
+                    "a {what} builds the query rather than running it, so it isn't `async`: `fn {ident}{signature}`"
                 ),
             ));
         }
         if methods.iter().any(|method| method.name.value() == name.value()) {
             return Err(syn::Error::new_spanned(
                 &name,
-                format!("another method already applies the filter {:?}", name.value()),
+                format!("another method already applies the {what} {:?}", name.value()),
             ));
         }
         methods.push(FilterMethod {
@@ -5563,6 +5955,38 @@ fn query_filter_names(table: &syn::ImplItemFn) -> Vec<LitStr> {
     let mut calls = Calls(Vec::new());
     calls.visit_block(&table.block);
     calls.0
+}
+
+/// The relations of the model `model` that `RelationshipConstraint::new(Model::relation)` calls in
+/// `table()` constrain.
+fn constraint_relations(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        relations: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if is_relationship_constraint(call)
+                && let Some(Expr::Path(argument)) = call.args.first()
+                && let [.., model, relation] = &argument.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.relations.contains(&relation.ident)
+            {
+                self.relations.push(relation.ident.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        relations: Vec::new(),
+    };
+    calls.visit_block(&table.block);
+    calls.relations
 }
 
 /// A method name for the filter `name`, as `has_comments` for `has-comments`.
@@ -5614,8 +6038,9 @@ const HOOKS: [&str; 34] = [
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
 /// otherwise leave uncalled: a misspelt `query` or `rules` silently drops a scope or a rule. The
-/// filter methods, which `#[filter]` names, are left alone.
-fn check_hook_names(items: &[ImplItem], filters: &[FilterMethod]) -> syn::Result<()> {
+/// methods that an attribute names, as `#[filter]` does, are left alone.
+fn check_hook_names(items: &[ImplItem], marked: &[&[FilterMethod]]) -> syn::Result<()> {
+    let filters: Vec<&FilterMethod> = marked.iter().flat_map(|methods| methods.iter()).collect();
     for item in items {
         let ImplItem::Fn(function) = item else {
             continue;

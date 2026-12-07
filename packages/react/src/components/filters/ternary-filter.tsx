@@ -1,4 +1,4 @@
-import { ternaryOptions } from '@halogenhq/core';
+import { ternaryOptions } from '@halogenhq/core/filters';
 import { FilterSelect, type FilterProps } from '@/components/filters/filter-select';
 import { useTranslator } from '@/lib/i18n';
 

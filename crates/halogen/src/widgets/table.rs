@@ -10,6 +10,7 @@ use crate::http::PanelUser;
 use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
 use crate::relation_manager::ModelQuery;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
+use crate::schema::props::SortLevel;
 use crate::schema::{self, Breakpoints, ColumnSpan};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, Panel};
@@ -223,11 +224,13 @@ pub(crate) async fn page<U: PanelUser>(
             .collect();
     }
     let asked = TableQuery::parse(query_string);
-    let (asks_sort, asks_per_page) = (asked.sort.is_some(), asked.per_page.is_some());
+    let (asks_sort, asks_per_page) = (!asked.sort.is_empty(), asked.per_page.is_some());
     let mut query = asked.with_defaults(&schema.table, query_string);
     if let (false, Some((column, direction))) = (asks_sort, defaults.sort) {
-        query.sort = Some(column.to_owned());
-        query.descending = direction == SortDirection::Desc;
+        query.sort = vec![SortLevel {
+            name: column.to_owned(),
+            descending: direction.is_descending(),
+        }];
     }
     if let Some(per_page) = defaults.per_page {
         check_per_page(per_page, &schema.table.pagination_page_options, resource.slug());

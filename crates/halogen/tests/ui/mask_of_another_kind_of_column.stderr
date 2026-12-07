@@ -1,4 +1,4 @@
-error[E0277]: a number modifier can't apply to a column of type `String`
+error[E0277]: a number modifier or constraint can't apply to a column of type `String`
   --> tests/ui/mask_of_another_kind_of_column.rs:16:44
    |
 16 |         TextInput::new(Meetup::title).mask(money),
@@ -7,7 +7,7 @@ error[E0277]: a number modifier can't apply to a column of type `String`
    |                                       required by a bound introduced by this call
    |
    = help: the trait `halogen::Numeric` is not implemented for `String`
-   = note: `min_value`, `max_value` and `step` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
    = help: the following other types implement trait `halogen::Numeric`:
              Option<T>
              f32

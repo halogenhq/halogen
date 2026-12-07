@@ -114,7 +114,7 @@ The panel's [`exports_retention`](panel.md#requests-and-writes), a week unless s
 
 Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`. It deletes the uploads that nothing took within a day, and the files of exports and imports older than the exports retention:
 
-```rust
+```rust,standalone_crate
 use laravel::schedule::{self, Schedule};
 
 #[schedule::tasks]

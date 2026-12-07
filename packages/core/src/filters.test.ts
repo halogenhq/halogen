@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
+    changedFilters,
     chosenSummary,
-    dateRange,
+    defersFilters,
     EMPTY_OPTION,
-    inDropdown,
+    filterParams,
+    formFilterRecord,
+    formFilterValue,
+    filtersFormParts,
+    filtersLayoutOf,
     indicatorOf,
-    joinEnd,
-    presetRange,
+    isCollapsible,
+    opensFilters,
+    shownFilters,
+    sidebarSide,
     searchesOptions,
     selectOptions,
-    splitEnd,
-    todayIn,
-    toDateRange,
     toList,
 } from './filters';
 import type { MessageKey } from './i18n';
@@ -31,11 +35,76 @@ const stage: Filter = {
 };
 
 describe('filters', () => {
-    it('show in a dropdown when the layout says so, or past three without one', () => {
-        expect(inDropdown([stage], 'dropdown')).toBe(true);
-        expect(inDropdown([stage, stage, stage, stage], 'aboveContent')).toBe(false);
-        expect(inDropdown([stage, stage, stage], null)).toBe(false);
-        expect(inDropdown([stage, stage, stage, stage], undefined)).toBe(true);
+    it('show where the layout says, or without one, in a dropdown past three and above the list otherwise', () => {
+        expect(filtersLayoutOf([stage], 'dropdown')).toBe('dropdown');
+        expect(filtersLayoutOf([stage, stage, stage, stage], 'aboveContent')).toBe('aboveContent');
+        expect(filtersLayoutOf([stage, stage, stage], null)).toBe('aboveContent');
+        expect(filtersLayoutOf([stage, stage, stage, stage], undefined)).toBe('dropdown');
+        expect([opensFilters('modal'), opensFilters('belowContent')]).toEqual([true, false]);
+        expect([
+            sidebarSide('beforeContentCollapsible'),
+            sidebarSide('afterContent'),
+            sidebarSide('aboveContent'),
+        ]).toEqual(['start', 'end', null]);
+        expect([isCollapsible('aboveContentCollapsible'), isCollapsible('beforeContent')]).toEqual([true, false]);
+    });
+
+    it('wait for Apply behind a Filters button, unless the table says otherwise', () => {
+        expect(defersFilters({}, 'dropdown')).toBe(true);
+        expect(defersFilters({}, 'modal')).toBe(true);
+        expect(defersFilters({}, 'beforeContent')).toBe(false);
+        expect(defersFilters({ deferFilters: true }, 'beforeContent')).toBe(true);
+        expect(defersFilters({ deferFilters: false }, 'dropdown')).toBe(false);
+        expect(changedFilters({ stage: ['pitch'], a: '1' }, { stage: ['pitch'], b: '1' })).toBe(2);
+        expect(
+            changedFilters({ builder: { '0': { constraint: 'x' } } }, { builder: { '0': { constraint: 'x' } } }),
+        ).toBe(0);
+    });
+
+    it('show those always on, set or added once one is always on', () => {
+        const status: Filter = { ...stage, name: 'status', alwaysOn: true };
+        const confirmed: Filter = { ...stage, name: 'confirmed' };
+        const created: Filter = { ...stage, name: 'created' };
+        const filters = [confirmed, status, created];
+        expect(shownFilters([confirmed, created], {}, [])).toEqual([confirmed, created]);
+        expect(shownFilters(filters, {}, [])).toEqual([status]);
+        expect(shownFilters(filters, { created: 'x' }, ['confirmed'])).toEqual(filters);
+    });
+
+    it('lay out the parts of the filters form, then the filters no part names', () => {
+        const a: Filter = { ...stage, name: 'a' };
+        const b: Filter = { ...stage, name: 'b' };
+        const c: Filter = { ...stage, name: 'c' };
+        const section = { kind: 'section' as const, heading: 'B and A', filters: ['b', 'a'] };
+        const grid = { kind: 'grid' as const, columns: { sm: 2 }, filters: ['gone'] };
+        expect(filtersFormParts([a, b, c], [section, grid])).toEqual([
+            { part: section, filters: [b, a] },
+            { part: null, filters: [c] },
+        ]);
+        expect(filtersFormParts([a], undefined)).toEqual([{ part: null, filters: [a] }]);
+    });
+
+    it('take a custom filter’s form values as text, leaving out the empty ones', () => {
+        expect(formFilterValue({ min: 5, max: null, exact: '', tags: ['a', null], on: true })).toEqual({
+            min: '5',
+            tags: ['a'],
+            on: 'true',
+        });
+        expect(formFilterValue({ min: null })).toBeUndefined();
+        expect(formFilterRecord({ min: '5' })).toEqual({ min: '5' });
+        expect(formFilterRecord('5')).toEqual({});
+    });
+
+    it('travel in the query string by nested keys', () => {
+        expect(filterParams('filter[status]', 'draft')).toEqual([['filter[status]', 'draft']]);
+        expect(filterParams('filter[stage]', ['pitch', 'ready'])).toEqual([
+            ['filter[stage][]', 'pitch'],
+            ['filter[stage][]', 'ready'],
+        ]);
+        expect(filterParams('filter[builder]', { '0': { constraint: 'email', value: ['a'] } })).toEqual([
+            ['filter[builder][0][constraint]', 'email'],
+            ['filter[builder][0][value][]', 'a'],
+        ]);
     });
 
     it('list a select filter’s options after its empty choice', () => {
@@ -65,31 +134,6 @@ describe('filters', () => {
         expect(chosenSummary(stage, ['pitch', 'ready'], labels, t)).toBe('table.filters.selected count=2');
     });
 
-    it('read and write a date range with open ends and times', () => {
-        expect(dateRange('2026-01-01..')).toEqual(['2026-01-01', '']);
-        expect(dateRange(undefined)).toEqual(['', '']);
-        expect(toDateRange('', '')).toBeUndefined();
-        expect(toDateRange('2026-01-01T09:00', '2026-01-02')).toBe('2026-01-01T09:00..2026-01-02');
-        expect(splitEnd('2026-01-01T09:00')).toEqual({ date: '2026-01-01', time: '09:00' });
-        expect(splitEnd('')).toEqual({ date: null, time: null });
-        expect(joinEnd('2026-01-01', '09:00:00')).toBe('2026-01-01T09:00');
-        expect(joinEnd('2026-01-01', null)).toBe('2026-01-01');
-        expect(joinEnd(null, '09:00')).toBe('');
-    });
-
-    it('compute the presets from today in the panel’s zone', () => {
-        const now = new Date('2026-03-01T20:00:00Z');
-        expect(todayIn('UTC', now)).toBe('2026-03-01');
-        expect(todayIn('Asia/Ho_Chi_Minh', now)).toBe('2026-03-02');
-        expect(presetRange('today', '2026-03-01')).toEqual(['2026-03-01', '2026-03-01']);
-        expect(presetRange('yesterday', '2026-03-01')).toEqual(['2026-02-28', '2026-02-28']);
-        expect(presetRange('last_7_days', '2026-03-01')).toEqual(['2026-02-23', '2026-03-01']);
-        expect(presetRange('last_30_days', '2026-03-01')).toEqual(['2026-01-31', '2026-03-01']);
-        expect(presetRange('this_month', '2026-03-15')).toEqual(['2026-03-01', '2026-03-15']);
-        expect(presetRange('last_month', '2026-01-15')).toEqual(['2025-12-01', '2025-12-31']);
-        expect(presetRange('this_year', '2026-03-15')).toEqual(['2026-01-01', '2026-03-15']);
-    });
-
     it('say what each chip keeps', () => {
         const received: Filter = { component: 'DateFilter', name: 'created_at', label: 'Received' };
         expect(indicatorOf(received, '2026-01-01T09:00..2026-01-02', {}, t)).toBe(
@@ -100,6 +144,10 @@ describe('filters', () => {
         );
         expect(indicatorOf(stage, ['pitch', 'gone'], { pitch: 'Pitch' }, t)).toBe(
             'table.filters.indicator label=Stage value=Pitch, gone',
+        );
+        const segment: Filter = { component: 'QueryBuilder', name: 'builder', label: 'Segment' };
+        expect(indicatorOf(segment, { '0': { constraint: 'email', operator: 'contains', value: 'a' } }, {}, t)).toBe(
+            'Segment',
         );
     });
 });

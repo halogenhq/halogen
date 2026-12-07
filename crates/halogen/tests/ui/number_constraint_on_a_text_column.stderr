@@ -1,0 +1,29 @@
+error[E0277]: a number modifier or constraint can't apply to a column of type `String`
+ --> tests/ui/number_constraint_on_a_text_column.rs:9:64
+  |
+9 |         QueryBuilder::new().constraints((NumberConstraint::new(Subscriber::email),)),
+  |                                          --------------------- ^^^^^^^^^^^^^^^^^ this column isn't a number
+  |                                          |
+  |                                          required by a bound introduced by this call
+  |
+  = help: the trait `halogen::Numeric` is not implemented for `String`
+  = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
+  = help: the following other types implement trait `halogen::Numeric`:
+            Option<T>
+            f32
+            f64
+            i16
+            i32
+            i64
+            i8
+            laravel::numeric::Decimal
+          and $N others
+note: required by a bound in `NumberConstraint::<M>::new`
+ --> src/table/filters/query_builder.rs
+  |
+  | impl<M> NumberConstraint<M> {
+  |     /// The constraint on `column`.
+  |     pub fn new<C>(column: C) -> Self
+...
+  |         C::Value: Numeric,
+  |                   ^^^^^^^ required by this bound in `NumberConstraint::<M>::new`

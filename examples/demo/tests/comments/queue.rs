@@ -1,5 +1,6 @@
-//! The queue: its tabs and their counts, newest first, the exact-phrase search, the post and date
-//! filters, its empty state and polling, its rows' Markdown and reader's email, and the pending
+//! The queue: its tabs and their counts, newest first, the older comments that load as it scrolls,
+//! the exact-phrase search, the post and date filters, its empty state and polling that a moderator
+//! may pause, its rows' Markdown and reader's email, and the pending
 //! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
 //! tinted, and the status that approves on a click.
 
@@ -31,13 +32,17 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
         .equals(
             "resource.table.tabs",
             json!([
-                { "name": "pending", "label": "Pending", "icon": "clock", "badgeCount": true },
+                { "name": "pending", "label": "Pending", "icon": "clock", "badgeCount": true, "badgeColor": "warning" },
                 { "name": "approved", "label": "Approved", "icon": "check" },
-                { "name": "spam", "label": "Spam", "icon": "shield-x", "badgeCount": true },
+                { "name": "spam", "label": "Spam", "icon": "shield-x", "badgeCount": true, "badgeColor": "danger" },
             ]),
         )
         .equals(
             "resource.table.defaultSort",
+            json!({ "column": "created_at", "descending": true }),
+        )
+        .equals(
+            "resource.table.defaultGroup",
             json!({ "column": "created_at", "descending": true }),
         )
         .equals("query.filters.tab", "pending")
@@ -195,6 +200,107 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
 }
 
 #[laravel::test]
+async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators_zone(
+    app: Application,
+) -> laravel::Result<()> {
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    // In Hanoi, 20:00 UTC on 4 March is already 5 March, the day of the 23:00 comment too.
+    let mut received = Vec::new();
+    for at in ["2026-03-04T08:00:00Z", "2026-03-04T20:00:00Z", "2026-03-04T23:00:00Z"] {
+        let created_at: Timestamp = at.parse()?;
+        received.push(
+            create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: created_at }).await?,
+        );
+    }
+    let hanoi = staff(Role::Moderator).await?;
+    let berlin = create!(User::factory().moderator() { timezone: Some("Europe/Berlin") }).await?;
+
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&hanoi)
+        .await
+        .assert_halogen()
+        .equals("query.group", json!({ "name": "created_at", "descending": true }))
+        .equals("records.data.0.id", received[2].id)
+        .equals("records.data.2.id", received[0].id)
+        .equals(
+            "groups",
+            json!([
+                { "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 2 },
+                { "key": "2026-03-04", "title": "2026-03-04", "start": 2, "count": 1 },
+            ]),
+        );
+    app.halogen()
+        .index::<CommentResource>()
+        .acting_as(&berlin)
+        .await
+        .assert_halogen()
+        .equals(
+            "groups.0",
+            json!({ "key": "2026-03-05", "title": "2026-03-05", "start": 0, "count": 1 }),
+        )
+        .equals(
+            "groups.1",
+            json!({ "key": "2026-03-04", "title": "2026-03-04", "start": 1, "count": 2 }),
+        );
+    // An empty `group` lists the queue ungrouped, and a group the table lacks is ignored.
+    for group in ["", "body"] {
+        app.halogen()
+            .query([("group", group)])
+            .index::<CommentResource>()
+            .acting_as(&hanoi)
+            .await
+            .assert_halogen()
+            .equals("query.group", Value::Null)
+            .equals("groups", Value::Null);
+    }
+    Ok(())
+}
+
+/// The queue loads the older comments as a moderator scrolls past the last one: each page carries the
+/// cursor of the next, and its rows, with what each allows, join those above them.
+#[laravel::test]
+async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    for _ in 0..11 {
+        pending_comment(&post).await?;
+    }
+    let list = |cursor: Option<&str>| {
+        let list = app.halogen();
+        match cursor {
+            Some(cursor) => list.query([("cursor", cursor)]),
+            None => list,
+        }
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+    };
+
+    let first = list(None).await.assert_halogen();
+    first
+        .has_count("records.data", 10)
+        .missing("records.total")
+        .equals("resource.table.infiniteScroll", true);
+    let metadata = &first.page().metadata;
+    for merged in ["records.data", "can", "recordActions", "bulkActions", "groups"] {
+        assert!(
+            metadata.merge_props.iter().any(|prop| prop == merged),
+            "{merged} merges"
+        );
+    }
+    let scroll = &metadata.scroll_props["records"].metadata;
+    assert_eq!(scroll.page_name, "cursor");
+    let next = scroll
+        .next_page
+        .as_ref()
+        .and_then(Value::as_str)
+        .expect("an older page")
+        .to_owned();
+    list(Some(&next)).await.assert_halogen().has_count("records.data", 1);
+    Ok(())
+}
+
+#[laravel::test]
 async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
 
@@ -210,6 +316,7 @@ async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel:
         )
         .equals("resource.table.emptyStateIcon", "message-square")
         .equals("resource.table.pollingInterval", 30_000)
+        .equals("resource.table.pollingToggle", true)
         .equals("resource.table.maxSelectableRecords", 500)
         .assert_count_table_records(0);
     Ok(())

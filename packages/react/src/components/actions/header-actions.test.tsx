@@ -35,8 +35,9 @@ const resource = {
 } as unknown as Resource;
 const query: TableQuery = {
     search: null,
-    sort: null,
-    descending: false,
+    searchColumns: {},
+    sort: [],
+    group: null,
     page: 1,
     cursor: null,
     perPage: 10,
@@ -121,10 +122,12 @@ describe('DataTableBulkBar', () => {
         selected,
         table = resource.table,
         allMatching = false,
+        narrowed = query,
     }: {
         selected: string[];
         table?: Resource['table'];
         allMatching?: boolean;
+        narrowed?: TableQuery;
     }) {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
@@ -132,18 +135,20 @@ describe('DataTableBulkBar', () => {
                 table={{
                     getSelectedRowIds: () => selected,
                     getIsAllPageRowsSelected: () => false,
-                    toggleAllPageRowsSelected: () => {},
                 }}
                 selection={{
                     rowSelection: {},
                     onRowSelectionChange: () => {},
+                    toggle: () => {},
                     allMatching,
-                    setAllMatching: () => {},
+                    selectAll: () => {},
+                    except: [],
+                    selection: allMatching ? { all: true, except: [] } : { keys: selected },
                     clear: () => {},
                 }}
                 resource={{ ...resource, table }}
                 records={allMatching ? { ...records, total: 40 } : records}
-                query={query}
+                query={narrowed}
                 base="/admin/posts"
                 runner={runner}
                 states={{ 'sync-partner-feed': {} }}
@@ -205,6 +210,25 @@ describe('DataTableBulkBar', () => {
         render(<Toolbar selected={['1', '2']} table={table} allMatching />);
         const all = within(screen.getByRole('region', { name: 'Selected posts' }));
         expect(all.getByRole('button', { name: 'Publish selected' }).getAttribute('aria-disabled')).toBe('true');
+    });
+
+    it("runs a bulk action on every match of the list's search, column searches and filters", () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const narrowed: TableQuery = {
+            ...query,
+            search: 'rust',
+            searchColumns: { email: 'example.com' },
+            filters: { status: ['published'] },
+        };
+        render(<Toolbar selected={['1', '2']} allMatching narrowed={narrowed} />);
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        fireEvent.click(within(bar).getByRole('button', { name: 'Publish selected' }));
+        const [url, data] = post.mock.calls[0] ?? [];
+        const params = new URL(String(url), 'http://localhost').searchParams;
+        expect(params.get('search')).toBe('rust');
+        expect(params.get('search_columns[email]')).toBe('example.com');
+        expect(params.getAll('filter[status][]')).toEqual(['published']);
+        expect(data).toEqual({ all: true, except: [], input: {} });
     });
 
     it('takes the bulk actions into the selection bar, as two buttons and a menu once there are more than three', () => {

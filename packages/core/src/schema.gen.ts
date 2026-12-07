@@ -272,14 +272,28 @@ bulkActions?: BulkActionNames | null,
  */
 recordVersions?: RecordVersions | null,
 /**
- * The table's search, sort, filters, tab and page.
+ * The groups of the page's records, in order, when the query groups them.
+ */
+groups?: Array<RecordGroup> | null,
+/**
+ * The table's search, sort, group, filters, tab and page.
  */
 query: TableQuery,
+/**
+ * What the custom filters that the query sets keep, by filter name, as their `indicators`
+ * say: none for a filter without them, whose chip shows its label.
+ */
+filterIndicators?: { [key in string]: Array<FilterIndicator> },
 /**
  * How many records each tab with a badge keeps, by name, which load after the page: none
  * when no tab counts.
  */
 tabCounts?: { [key in string]: number } | null,
+/**
+ * The views of the list that the user may apply, which the panel's `saved_views` keeps: none
+ * for a panel without them and for a table `without_saved_views`.
+ */
+savedViews: SavedViews | null,
 /**
  * Whether the user may create a record.
  */
@@ -539,12 +553,16 @@ bulkActions: BulkActionNames,
  */
 recordVersions?: RecordVersions | null,
 /**
- * The table's search, sort, filters, tab and page.
+ * The groups of the page's records, in order, when the query groups them.
+ */
+groups?: Array<RecordGroup> | null,
+/**
+ * The table's search, sort, group, filters, tab and page.
  */
 query: TableQuery, };
 
 /**
- * A table's search, sort, filters, tab and page, as its query string sets them.
+ * A table's search, sort, group, filters, tab and page, as its query string sets them.
  */
 export type TableQuery = {
 /**
@@ -552,13 +570,20 @@ export type TableQuery = {
  */
 search: string | null,
 /**
- * The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
+ * The searches of the columns that search on their own, by column name,
+ * `?search_columns[email]=..`.
  */
-sort: string | null,
+searchColumns: { [key in string]: string },
 /**
- * Whether the sort is descending.
+ * The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
+ * records that the ones before it order alike.
  */
-descending: boolean,
+sort: Array<SortLevel>,
+/**
+ * The group that keeps the records together, which orders them before the sort, `?group=stage`
+ * or `?group=-stage` for the groups from the highest value down.
+ */
+group: SortLevel | null,
 /**
  * The page, `?page=..`.
  */
@@ -577,10 +602,158 @@ perPage: number | null,
 filters: { [key in string]: FilterValue }, };
 
 /**
- * A filter's value in the query string: one for `filter[name]`, or a list for a repeated
- * `filter[name][]`.
+ * The views of a list that a user may apply: their own, then those that others share with the
+ * team, each in name order.
  */
-export type FilterValue = string | Array<string>;
+export type SavedViews = {
+/**
+ * The views.
+ */
+views: Array<SavedView>,
+/**
+ * Whether the resource's policy lets the user share their views with the team.
+ */
+canShare: boolean, };
+
+/**
+ * A list's state saved under a name, which its owner applies, renames, updates, shares or
+ * deletes, and others apply or copy once it is shared.
+ */
+export type SavedView = {
+/**
+ * The view's key, a ULID.
+ */
+id: string,
+/**
+ * The view's name.
+ */
+name: string,
+/**
+ * What the view applies, through the table's whitelist as it stands.
+ */
+state: TableState,
+/**
+ * Whether the team sees the view.
+ */
+shared: boolean,
+/**
+ * Whether a visit to the list without a query applies the view, for its owner.
+ */
+isDefault: boolean,
+/**
+ * Whether the view is the user's own, which only they change.
+ */
+isOwn: boolean, };
+
+/**
+ * The state of a list that a saved view keeps: its query and the layout of its columns.
+ */
+export type TableState = {
+/**
+ * The list's query string without its `?`, as its URL holds it: the search, the filters, the
+ * sort, the group, the tab and the page size, without the page.
+ */
+query: string,
+/**
+ * How the view lays the table's columns out, or none to leave the viewer's layout as it is.
+ */
+layout: TableLayout | null, };
+
+/**
+ * How a viewer lays a table out: which columns show, in which order, which stay pinned at the
+ * start while the rest scroll, how wide the columns they resized are, in pixels, and how dense
+ * the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
+ * its query. It names the table's columns only.
+ */
+export type TableLayout = {
+/**
+ * Whether each toggleable column shows, by column name.
+ */
+columnVisibility: Record<string, boolean>,
+/**
+ * The columns in the viewer's order, which the others follow in the table's.
+ */
+columnOrder: Array<string>,
+/**
+ * The columns pinned at the start, in order.
+ */
+pinned: Array<string>,
+/**
+ * The width of each column that the viewer resized, in pixels, by column name.
+ */
+columnSizing: Record<string, number>,
+/**
+ * How much room the rows take.
+ */
+density: TableDensity, };
+
+/**
+ * A level of a table's sort, or its group, and its direction: `name` in the query string, or
+ * `-name` from the highest value down.
+ */
+export type SortLevel = {
+/**
+ * The column or the group.
+ */
+name: string,
+/**
+ * Whether it runs from the highest value down.
+ */
+descending: boolean, };
+
+/**
+ * The records of one group on a page of a grouped list: they follow each other from `start`, and a
+ * group goes on to the next page when the page ends inside it.
+ */
+export type RecordGroup = {
+/**
+ * The group's value as text, which tells the groups apart, or none for the records without a
+ * value.
+ */
+key: string | null,
+/**
+ * What the group's row says: the value's label, a related record's title or a day in ISO 8601,
+ * or none for the records without a value.
+ */
+title: string | null,
+/**
+ * The index on the page of the group's first record.
+ */
+start: number,
+/**
+ * How many of the page's records the group holds.
+ */
+count: number,
+/**
+ * The group's summaries, by column name, which the columns' summarizers fill.
+ */
+summaries?: { [key in string]: JsonValue }, };
+
+/**
+ * A filter's value in the query string: one for `filter[name]`, a list for a repeated
+ * `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
+ * custom filter's form and a query builder's rules send them.
+ */
+export type FilterValue = string | Array<string> | { [key in string]: FilterValue };
+
+/**
+ * A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
+ * for its value.
+ */
+export type FilterIndicator = {
+/**
+ * What the chip says.
+ */
+label: string,
+/**
+ * Whether the chip offers to remove what it says: the field it names, or else the whole
+ * filter.
+ */
+removable?: boolean,
+/**
+ * The field of the filter's form that removing the chip clears.
+ */
+field?: string | null, };
 
 /**
  * What the user may do to a record, as the `can` props name it.
@@ -617,14 +790,15 @@ export type BulkActionNames = { [key in string]: Array<string> };
 export type RecordVersions = Record<string, number | string>;
 
 /**
- * The labels of the records that a record's relationship fields have chosen, by field, which the
- * edit and View pages preload.
+ * The labels of the records that a record's relationship fields have chosen, by field, or for a
+ * select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+ * preload.
  */
 export type OptionLabels = { [key in string]: OptionLabel };
 
 /**
- * What a relationship field has chosen: a record's label, or a `belongs_to_many` field's records
- * as options.
+ * What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
+ * field's records, or the records that a select in a list's items chose across the items.
  */
 export type OptionLabel = string | Array<SelectOption>;
 
@@ -2705,6 +2879,11 @@ optionGroups?: Array<OptionGroup>,
  * The values of the options that are shown but can't be chosen.
  */
 disabledOptions?: Array<string>,
+/**
+ * Whether, in a list's items, the options that another item of the list chose are shown but
+ * can't be chosen.
+ */
+disableOptionsWhenSelectedInSiblingRepeaterItems?: boolean,
 /**
  * Whether the options are `true` and `false`, which the renderer labels with the catalog's
  * `values.true` and `values.false` and sends as booleans.
@@ -5325,6 +5504,14 @@ minItems?: number | null,
  */
 maxItems?: number | null,
 /**
+ * Whether the user may reorder the tags, by dragging their chips or with the keyboard.
+ */
+reorderable?: boolean,
+/**
+ * Whether each chip of a reorderable list also has buttons that move it back and forth.
+ */
+reorderableWithButtons?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -6606,9 +6793,13 @@ export type FileUpload = {
  */
 multiple?: boolean,
 /**
- * Whether the user may reorder the files of a list.
+ * Whether the user may reorder the files of a list, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each file of a reorderable list also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
 /**
  * Whether the files are images, which the field previews.
  */
@@ -7442,7 +7633,8 @@ export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "headin
 /**
  * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
  * is a JSON array of objects, each the values of an item's fields by name, and an item's errors
- * are keyed by its path, such as `members.0.name`.
+ * are keyed by its path, such as `members.0.name`. The items show as cards, one under another or
+ * in its `grid`, as the rows of its `table`, or, `simple`, as their one field each.
  */
 export type Repeater = {
 /**
@@ -7450,9 +7642,13 @@ export type Repeater = {
  */
 columns: Breakpoints<number>,
 /**
- * The fewest items the list takes.
+ * The fewest items the list takes, which a form without a value starts with.
  */
 minItems?: number | null,
+/**
+ * How many items a form without a value starts with, when more than `min_items`.
+ */
+defaultItems?: number | null,
 /**
  * The most items the list takes, past which it can't add one.
  */
@@ -7462,9 +7658,25 @@ maxItems?: number | null,
  */
 itemLabel?: string | null,
 /**
+ * Whether each item's heading starts with its position in the list.
+ */
+itemNumbers?: boolean,
+/**
+ * Whether a long heading of an item is cut to one line, as it is unless the repeater says not.
+ */
+truncateItemLabel?: boolean,
+/**
  * The label of the button that adds an item. The renderer's default is the catalog's.
  */
 addActionLabel?: string | null,
+/**
+ * Where the button that adds an item sits under the list: at its start unless set.
+ */
+addActionAlignment?: Alignment | null,
+/**
+ * Whether a button between two items adds one there.
+ */
+addBetween?: boolean,
 /**
  * Whether the user may add items.
  */
@@ -7474,9 +7686,17 @@ addable?: boolean,
  */
 deletable?: boolean,
 /**
- * Whether the user may move items up and down.
+ * Whether the user may move items, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each item also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
+/**
+ * Whether deleting an item asks the user to confirm first.
+ */
+requiresDeleteConfirmation?: boolean,
 /**
  * Whether the user may add a copy of an item after it.
  */
@@ -7489,6 +7709,27 @@ collapsible?: boolean,
  * Whether collapsible items start collapsed.
  */
 collapsed?: boolean,
+/**
+ * Whether the items take less room: tighter cards, or a table's tighter cells.
+ */
+compact?: boolean,
+/**
+ * The columns that the cards of the items are laid out in, one under another when unset.
+ */
+grid?: Breakpoints<number> | null,
+/**
+ * The columns of the table whose rows are the items, each heading the cell of the component
+ * of `children` in the same place. Empty for cards.
+ */
+table?: Array<RepeaterColumn>,
+/**
+ * Whether each item shows its one field alone, without a card or a heading.
+ */
+simple?: boolean,
+/**
+ * The actions on each item beside its own buttons, which the browser runs on the item's values.
+ */
+extraItemActions?: Array<FormAction>,
 /**
  * The fields and layouts of each item.
  */
@@ -7646,6 +7887,35 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
+ * A column of a [`Repeater`]'s `table`, which heads the cells of one of its components.
+ */
+export type RepeaterColumn = {
+/**
+ * The header, which screen readers read out even when it is hidden.
+ */
+label: string,
+/**
+ * Whether the header is hidden from sight.
+ */
+hiddenHeaderLabel?: boolean,
+/**
+ * Whether the header carries the required mark.
+ */
+required?: boolean,
+/**
+ * Whether a long header wraps onto more lines.
+ */
+wrapHeader?: boolean,
+/**
+ * How the header and its cells align.
+ */
+alignment?: Alignment | null,
+/**
+ * The column's width, as a CSS length.
+ */
+width?: string | null, };
+
+/**
  * A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
  * JSON array of `{ "type": .., "data": .. }` objects, `data` holding the values of the block's
  * fields by name, and a block's errors are keyed by its path, such as `content.0.data.title`.
@@ -7668,6 +7938,14 @@ maxItems?: number | null,
  */
 addActionLabel?: string | null,
 /**
+ * Where the button that adds a block sits under the list: at its start unless set.
+ */
+addActionAlignment?: Alignment | null,
+/**
+ * Whether a button between two blocks adds one there.
+ */
+addBetween?: boolean,
+/**
  * Whether the user may add blocks.
  */
 addable?: boolean,
@@ -7676,9 +7954,17 @@ addable?: boolean,
  */
 deletable?: boolean,
 /**
- * Whether the user may move blocks up and down.
+ * Whether the user may move blocks, by dragging them or with the keyboard.
  */
 reorderable?: boolean,
+/**
+ * Whether each block also has buttons that move it up and down.
+ */
+reorderableWithButtons?: boolean,
+/**
+ * Whether deleting a block asks the user to confirm first.
+ */
+requiresDeleteConfirmation?: boolean,
 /**
  * Whether the user may add a copy of a block after it.
  */
@@ -7691,6 +7977,35 @@ collapsible?: boolean,
  * Whether collapsible blocks start collapsed.
  */
 collapsed?: boolean,
+/**
+ * The columns that the picker of the types of block lays them out in, one when unset.
+ */
+blockPickerColumns?: Breakpoints<number> | null,
+/**
+ * How wide the picker of the types of block is at most.
+ */
+blockPickerWidth?: Width | null,
+/**
+ * Whether the picker filters the types of block by label as the user types.
+ */
+searchable?: boolean,
+/**
+ * Whether each block's heading carries its position in the list.
+ */
+blockNumbers?: boolean,
+/**
+ * Whether a long heading of a block is cut to one line, as it is unless the builder says not.
+ */
+truncateBlockLabel?: boolean,
+/**
+ * Whether each block's heading carries its type's icon, which the picker shows anyway.
+ */
+blockIcons?: boolean,
+/**
+ * Whether each block shows its values as a View page would, and its form only once the user
+ * edits it.
+ */
+blockPreviews?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -7856,6 +8171,19 @@ name: string,
  * The block's name in the menu that adds one, and on its items.
  */
 label: string,
+/**
+ * The icon beside the block's name in the picker, and with `blockIcons`, on its items.
+ */
+icon?: Icon | null,
+/**
+ * The heading of the picker's group that offers the block, none for the blocks that the picker
+ * offers first, under no heading.
+ */
+group?: string | null,
+/**
+ * The most blocks of this type the list takes, past which the picker no longer offers it.
+ */
+maxItems?: number | null,
 /**
  * The columns that each block lays its children out in.
  */
@@ -8811,6 +9139,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -8880,6 +9212,11 @@ live?: Live | null,
  */
 defaultSort?: DefaultSort | null,
 /**
+ * The levels of the default sort after `defaultSort`, which order the records that it orders
+ * alike, in turn.
+ */
+defaultSortThen?: Array<DefaultSort>,
+/**
  * Whether the create page offers "Create & create another".
  */
 createAnother?: boolean,
@@ -8888,6 +9225,39 @@ createAnother?: boolean,
  * search input.
  */
 searchable?: boolean,
+/**
+ * The labels that the search input's default placeholder names, in order, when they aren't
+ * those of the columns marked `searchable`: the table also searches model columns that no
+ * column shows, or, empty, it searches through a method of the resource's.
+ */
+searchLabels?: Array<string> | null,
+/**
+ * The search input's placeholder, in the place of the default that names the searched columns.
+ */
+searchPlaceholder?: string | null,
+/**
+ * How long the search input waits after the last keystroke before it searches, in
+ * milliseconds: 500 without one.
+ */
+searchDebounce?: number | null,
+/**
+ * Whether the search input searches only as it loses the focus or the user presses Enter,
+ * rather than as the user types.
+ */
+searchOnBlur?: boolean,
+/**
+ * The groups that the user may group the records by, `group=name`, each of which keeps its
+ * records together under a row of its own.
+ */
+groups?: Array<TableGroup>,
+/**
+ * The group of a list whose query names none.
+ */
+defaultGroup?: DefaultSort | null,
+/**
+ * The tab that is open until the user opens another, rather than the first.
+ */
+defaultTab?: string | null,
 /**
  * The import that writes the list's records from a CSV file, which the built-in `import` action
  * opens wherever the resource places it.
@@ -8916,6 +9286,30 @@ maxSelectableRecords: number,
  */
 selectCurrentPageOnly?: boolean,
 /**
+ * Whether the per-page selector offers "All", the page size of `maxSelectableRecords`, which
+ * `paginationPageOptions` then holds.
+ */
+allPaginationPageOption?: boolean,
+/**
+ * Whether the list shows its records on one page, of up to `maxSelectableRecords`, with no
+ * page sizes, and previous and next only when more records match.
+ */
+withoutPagination?: boolean,
+/**
+ * Whether the pages' links lead to the first and the last page as well.
+ */
+extremePaginationLinks?: boolean,
+/**
+ * Whether the list pages by cursor and loads the next page as its end scrolls into view, the
+ * records of each joining those above them.
+ */
+infiniteScroll?: boolean,
+/**
+ * Whether the browser sorts and searches the records, which the list receives all at once, up
+ * to `maxSelectableRecords`, while its filters and tabs still ask the server.
+ */
+clientSide?: boolean,
+/**
  * Whether the rows can be selected without a bulk action that allows them, for the record
  * actions that read the selection.
  */
@@ -8925,6 +9319,10 @@ selectable?: boolean,
  * it, rather than returning to them.
  */
 withoutQueryPersistence?: boolean,
+/**
+ * Whether the list offers no Views menu, though the panel keeps saved views.
+ */
+withoutSavedViews?: boolean,
 /**
  * How dense the rows are until the viewer chooses, compact without one.
  */
@@ -8944,15 +9342,34 @@ columnManagerColumns?: number | null,
 tabs?: Array<TableTab>,
 /**
  * Where the filters show. Without a layout, up to three show above the table, and more in a
- * popover.
+ * popover. Below `md`, every layout is a Filters button that opens a sheet.
  */
 filtersLayout?: FiltersLayout | null,
 /**
  * How many columns of equal width the filters take at each breakpoint, each with its label
- * above its control. Without it, filters above the table take two from `sm` up and four from
- * `lg` up, and the popover's take one.
+ * above its control. Without it, filters above or below the table take two from `sm` up and
+ * four from `lg` up, and those of a popover, a modal, a sheet or a sidebar take one.
  */
 filtersFormColumns?: Breakpoints<number> | null,
+/**
+ * Whether the filters wait for an Apply button rather than filtering the list as each changes.
+ * Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
+ * don't.
+ */
+deferFilters?: boolean | null,
+/**
+ * How wide the filters' popover or modal is, as wide as its columns without it.
+ */
+filtersFormWidth?: Width | null,
+/**
+ * How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
+ */
+filtersFormMaxHeight?: string | null,
+/**
+ * How the filters form lays the filters out in grids and sections, by name. The filters that
+ * no part names follow them, in the form's own columns.
+ */
+filtersFormSchema?: Array<FiltersFormComponent>,
 /**
  * What the list says when it has no records at all, rather than none that match.
  */
@@ -8969,6 +9386,11 @@ emptyStateIcon?: Icon | null,
  * How often the list reloads its records, in milliseconds.
  */
 pollingInterval?: number | null,
+/**
+ * Whether the list offers its viewer to pause and resume the polling, which the browser keeps
+ * per user.
+ */
+pollingToggle?: boolean,
 /**
  * Where the row actions show, after the other columns without one.
  */
@@ -9136,12 +9558,89 @@ icon?: Icon | null,
 /**
  * Whether the tab shows how many records it keeps, which the list page's `tabCounts` holds.
  */
-badgeCount?: boolean, };
+badgeCount?: boolean,
+/**
+ * The color of the tab's badge, gray without one.
+ */
+badgeColor?: Color | null, };
 
 /**
- * Where a table shows its filters.
+ * A group that a table's records may be grouped by: its records follow each other, in the group's
+ * order, under a row that names their group.
  */
-export type FiltersLayout = "dropdown" | "aboveContent";
+export type TableGroup = {
+/**
+ * The group's value in the `group` query string.
+ */
+name: string,
+/**
+ * The group's text in the list's grouping control, as in "Stage".
+ */
+label: string,
+/**
+ * Whether each group's row collapses and expands its records.
+ */
+collapsible?: boolean,
+/**
+ * Whether the groups are days, whose titles are ISO 8601 dates that the renderer shows in the
+ * panel's locale.
+ */
+date?: boolean,
+/**
+ * Whether choosing the group orders the groups from the highest value down, as the days of a
+ * queue newest first.
+ */
+descending?: boolean, };
+
+/**
+ * Where a table shows its filters, under Filament's names. Below `md`, every layout is a Filters
+ * button that counts the active filters and opens a sheet, while the active filters' chips stay
+ * above the list.
+ */
+export type FiltersLayout = "dropdown" | "modal" | "aboveContent" | "aboveContentCollapsible" | "belowContent" | "beforeContent" | "afterContent" | "beforeContentCollapsible" | "afterContentCollapsible";
+
+/**
+ * A part of a table's filters form, which lays out the filters it names.
+ */
+export type FiltersFormComponent = { "kind": "grid" } & FiltersFormGrid | { "kind": "section" } & FiltersFormSection;
+
+/**
+ * A grid of a table's filters.
+ */
+export type FiltersFormGrid = {
+/**
+ * How many columns the filters take at each breakpoint.
+ */
+columns: Breakpoints<number>,
+/**
+ * The names of the filters, in order.
+ */
+filters: Array<string>, };
+
+/**
+ * A section of a table's filters, under a heading.
+ */
+export type FiltersFormSection = {
+/**
+ * The section's heading.
+ */
+heading: string,
+/**
+ * The text under the heading.
+ */
+description?: string | null,
+/**
+ * How many columns the filters take at each breakpoint, one without it.
+ */
+columns?: Breakpoints<number> | null,
+/**
+ * Whether the heading folds the section away.
+ */
+collapsible?: boolean,
+/**
+ * The names of the filters, in order.
+ */
+filters: Array<string>, };
 
 /**
  * How much room a table's rows take.
@@ -9252,11 +9751,12 @@ export type Live = {
 auto?: boolean, };
 
 /**
- * The column a table is sorted by when its query asks for no sort, and the direction.
+ * A column a table is sorted by when its query asks for no sort, or the group it is grouped by
+ * when its query names none, and the direction.
  */
 export type DefaultSort = {
 /**
- * The name of the column the table is sorted by.
+ * The name of the column the table is sorted by, or of the group.
  */
 column: string,
 /**
@@ -9292,6 +9792,10 @@ sortable: boolean,
  * Whether the table's search looks in the column.
  */
 searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
 /**
  * Whether the user can hide and show the column.
  */
@@ -9355,6 +9859,10 @@ sortable: boolean,
  * Whether the table's search looks in the column.
  */
 searchable: boolean,
+/**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
 /**
  * Whether the user can hide and show the column.
  */
@@ -9595,6 +10103,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9744,6 +10256,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9869,6 +10385,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9935,6 +10455,10 @@ sortable: boolean,
  */
 searchable: boolean,
 /**
+ * Whether the column has a search of its own under its header, `search_columns[name]=..`.
+ */
+searchableIndividually?: boolean,
+/**
  * Whether the user can hide and show the column.
  */
 toggleable: boolean,
@@ -9988,6 +10512,65 @@ name: string,
  * The filter's label.
  */
 label: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+
+/**
+ * The props of a `QueryBuilder` filter, whose rules the query string carries as
+ * `filter[name][..]`: rules keyed by position, each either a constraint's rule,
+ * `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
+ * are rules of their own. An operator ending in `.inverse` keeps the records that the operator
+ * doesn't.
+ */
+export type QueryBuilderProps = {
+/**
+ * What the rules may constrain, in the order the builder offers them.
+ */
+constraints: Array<QueryConstraint>,
+/**
+ * The most rules that the tree holds, counting each constraint's rule but not the blocks.
+ */
+maxRules: number,
+/**
+ * How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
+ * groups one deeper.
+ */
+maxDepth: number, };
+
+/**
+ * A constraint that a query builder's rule may apply, on a column of the table's model or a
+ * relation.
+ */
+export type QueryConstraint = {
+/**
+ * The constraint's name in a rule's `constraint`.
+ */
+name: string,
+/**
+ * What the builder calls it.
+ */
+label: string,
+/**
+ * What kind of value the constraint compares, which picks its input.
+ */
+kind: QueryConstraintKind,
+/**
+ * The operators that a rule may apply, in the order the builder offers them.
+ */
+operators: Array<QueryOperator>,
+/**
+ * The choices of a select constraint, in order.
+ */
+options?: Array<SelectOption>, };
+
+/**
+ * What kind of value a query builder's constraint compares.
+ */
+export type QueryConstraintKind = "text" | "number" | "date" | "boolean" | "select" | "relationship";
+
+/**
+ * An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
+ * which keeps the records that the operator doesn't.
+ */
+export type QueryOperator = "contains" | "starts_with" | "ends_with" | "equals" | "is_min" | "is_max" | "is_after" | "is_before" | "is_date" | "is_month" | "is_year" | "is_true" | "is" | "is_filled";
 
 /**
  * An action a user can run, on a record, on the selected records or on a page. `name` is its wire

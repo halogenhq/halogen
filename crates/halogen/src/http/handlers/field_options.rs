@@ -4,7 +4,7 @@ use laravel::str::Str;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
-use crate::form::{OptionFormGrant, file_urls};
+use crate::form::{OptionFormGrant, file_urls, located};
 use crate::http::PanelUser;
 use crate::resource::{FormRecord, SavedRecord, Update};
 use crate::schema::{self, Operation, OptionForm, SelectOption};
@@ -21,9 +21,15 @@ use crate::{Panel, Resource};
 ///   [`Select::options_from`](crate::form::Select::options_from)) gets them for those fields' values:
 ///   `?parent=3` for one, or `?parent[]=3&parent[]=en` for several, in order. The user must be allowed
 ///   to `view_any` or `create` the resource's records.
+/// - A select in a list's items is at its path in the form, as `sections.story.post_id` for a
+///   builder's story blocks or `speakers.track` for a repeater's items. A relationship select's
+///   options come from the resource of its related model in the panel, which must allow the user to
+///   `view_any`, and a dependent select's from its own item's values, which the page sends as
+///   `parent`.
 ///
 /// A field hidden from the user (`visible_to`), or a relationship select they may not change
-/// (`editable_by`), is a `403`. Any other field is a `404`.
+/// (`editable_by`), is a `403`, as is any select of an item that the user may not change. Any other
+/// field is a `404`.
 pub async fn index<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -40,6 +46,29 @@ pub async fn index<U: PanelUser>(
     let (_, access) = resource.form_for(&user).await?;
     if access.is_hidden(&field) {
         return Err(laravel::abort(403));
+    }
+    if field.contains('.') {
+        let fields = resource.form_fields();
+        let (item, locked) = located(fields, &access, &field).ok_or_else(|| laravel::abort(404))?;
+        if item.relationship().is_none() && item.options_from().is_none() {
+            return Err(laravel::abort(404));
+        }
+        if locked {
+            return Err(laravel::abort(403));
+        }
+        if let Some(options) = item.relationship() {
+            let related = options.model().and_then(|model| panel.resource_of(model));
+            let Some(related) = related else {
+                return Err(laravel::abort(403));
+            };
+            if !related.can_view_any(&user).await? {
+                return Err(laravel::abort(403));
+            }
+            let mut options = options.clone();
+            options.set_search(query("search").as_deref());
+            options.set_except(query("record").as_deref());
+            return Ok(Json(related.record_options(&user, &options).await?));
+        }
     }
     if resource.relationships().iter().any(|(name, _)| *name == field) {
         // A read-only select shows its choice from the page's option labels and never searches.

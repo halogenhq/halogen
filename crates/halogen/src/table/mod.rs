@@ -4,9 +4,13 @@ mod column;
 pub(crate) mod columns;
 mod filter;
 pub(crate) mod filters;
+mod group;
 mod layout;
 mod pagination;
+pub(crate) mod saved_view;
 pub(crate) mod search;
+pub(crate) mod sort;
+mod source;
 mod tab;
 
 pub(crate) use column::column;
@@ -15,21 +19,33 @@ pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
-pub(crate) use filter::filter;
-pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
+pub use filter::{
+    Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
+    MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
+};
+pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
+pub use filters::custom::{FilterForm, Indicator};
 pub use filters::date_filter::DateFilter;
+pub use filters::query_builder::{
+    BooleanConstraint, BuilderConstraint, DateConstraint, DateOperator, IntoConstraints, MAX_DEPTH, MAX_RULES,
+    NumberConstraint, NumberOperator, QueryBuilder, RelationshipConstraint, SelectConstraint, TextConstraint,
+    TextOperator,
+};
 pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
 pub use filters::ternary_filter::TernaryFilter;
+pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
-pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
-pub use tab::Tab;
+pub use pagination::{MAX_CLIENT_SIDE_RECORDS, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
+pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
+pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
+pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{
     Alignment, Breakpoint, Breakpoints, ColumnManagerLayout, DateStyle, FiltersLayout, FontFamily, FontWeight,
-    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment,
+    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment, Width,
 };
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
@@ -54,13 +70,16 @@ use serde_json::{Map, Value};
 use crate::action::ActionName;
 use crate::entries::{Infolist, InfolistAccess};
 use crate::form::{OPTIONS_LIMIT, tuples};
+use crate::i18n::Label;
 #[cfg(feature = "custom-components")]
 use crate::render_hook::HookComponent;
 use crate::resource::{BoxAbility, PageHeaders, TableQuery};
+use crate::schema::props::SortLevel;
 use crate::schema::{ActionItem, Color, ColumnLayout, EntryStates, Icon};
 use crate::url::is_safe_url;
 use crate::{IntoModelColumns, ModelColumn, schema};
 use pagination::Pagination;
+use sort::DefaultLevel;
 
 /// A column of a `Table<M>`.
 #[diagnostic::on_unimplemented(
@@ -111,6 +130,30 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     /// What the query-string value asks of the list query, or `None` to ignore a value the filter
     /// doesn't understand.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint>;
+
+    /// What the filter asks of the list query while the query string sets no value of it: nothing,
+    /// unless its method also runs on either choice.
+    fn blank_constraint(&self) -> Option<Constraint> {
+        None
+    }
+
+    /// The resource's `#[ternary(name)]` method that applies the filter, if any.
+    fn ternary_method(&self) -> Option<&'static str> {
+        None
+    }
+
+    /// The form that collects the filter's value, which validates it before the list reads it: a
+    /// custom [`QueryFilter`]'s. None by default.
+    fn form(&self) -> Option<&dyn FilterForm> {
+        None
+    }
+
+    /// The filter without what it offers on the model columns that `withheld` names, which the
+    /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
+    /// constraints, so that its rules can't probe their values.
+    fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        None
+    }
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -151,6 +194,22 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         (**self).constraint(value)
     }
+
+    fn blank_constraint(&self) -> Option<Constraint> {
+        (**self).blank_constraint()
+    }
+
+    fn ternary_method(&self) -> Option<&'static str> {
+        (**self).ternary_method()
+    }
+
+    fn form(&self) -> Option<&dyn FilterForm> {
+        (**self).form()
+    }
+
+    fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        (**self).without_columns(withheld)
+    }
 }
 
 /// The list page of the model `M`.
@@ -187,18 +246,28 @@ pub struct Table<M> {
     /// The model columns that `searchable` adds to the search.
     searched_columns: Vec<&'static str>,
     split_search_terms: bool,
+    search_method: Option<&'static str>,
+    search_placeholder: Option<Label>,
+    search_debounce: Option<Duration>,
+    search_on_blur: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
     filters_layout: Option<FiltersLayout>,
     filters_form_columns: Option<Breakpoints<u8>>,
+    filters_form: FiltersForm,
     tabs: Vec<Tab<M>>,
+    default_tab: Option<&'static str>,
     pagination: Pagination,
-    default_sort: Option<(&'static str, SortDirection)>,
+    default_sort: Vec<DefaultLevel>,
+    groups: Vec<GroupSpec>,
+    default_group: Option<&'static str>,
     record_url: RowLink<M>,
     create_another: bool,
     empty_state: EmptyState,
     poll: Option<Duration>,
+    poll_toggle: bool,
     selectable: bool,
     without_query_persistence: bool,
+    pub(crate) without_saved_views: bool,
     density: Option<TableDensity>,
     column_manager_layout: Option<ColumnManagerLayout>,
     column_manager_columns: Option<u8>,
@@ -246,15 +315,6 @@ enum ReadOnly {
     Checked(bool),
 }
 
-/// The direction of a sort.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SortDirection {
-    /// From the lowest value up.
-    Asc,
-    /// From the highest value down.
-    Desc,
-}
-
 /// Where a row of the list leads, which [`Table::record_url_of`] tells.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecordUrl {
@@ -294,18 +354,28 @@ impl<M: 'static> Table<M> {
             relation_keys: Vec::new(),
             searched_columns: Vec::new(),
             split_search_terms: true,
+            search_method: None,
+            search_placeholder: None,
+            search_debounce: None,
+            search_on_blur: false,
             filters: Vec::new(),
             filters_layout: None,
             filters_form_columns: None,
+            filters_form: FiltersForm::default(),
             tabs: Vec::new(),
+            default_tab: None,
             pagination: Pagination::default(),
-            default_sort: None,
+            default_sort: Vec::new(),
+            groups: Vec::new(),
+            default_group: None,
             record_url: RowLink::Page,
             create_another: true,
             empty_state: EmptyState::default(),
             poll: None,
+            poll_toggle: false,
             selectable: false,
             without_query_persistence: false,
+            without_saved_views: false,
             density: None,
             column_manager_layout: None,
             column_manager_columns: None,
@@ -582,7 +652,8 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets where the filters show. Without a layout, up to three show above the table, and more in
-    /// a popover behind a Filters button.
+    /// a popover behind a Filters button. Below `md`, every layout is a Filters button, which counts
+    /// the active filters and opens a sheet, while their chips stay above the list.
     pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
         self.filters_layout = Some(layout);
         self
@@ -590,10 +661,58 @@ impl<M: 'static> Table<M> {
 
     /// Lays the filters out in `columns` of equal width from each breakpoint up, as in
     /// `filters_form_columns(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`,
-    /// each with its label above its control. Without it, filters above the table take two columns
-    /// from `sm` up and four from `lg` up, and the popover's take one.
+    /// each with its label above its control. Without it, filters above or below the table take two
+    /// columns from `sm` up and four from `lg` up, and those of a popover, a modal, a sheet or a
+    /// sidebar take one.
     pub fn filters_form_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
         self.filters_form_columns = Some(columns.into());
+        self
+    }
+
+    /// Makes the filters wait for an Apply button, which filters the list once with every change,
+    /// in a layout beside the list, whose filters apply as each changes otherwise. The filters of a
+    /// popover, a modal and a sheet wait by default, as Filament's do.
+    pub fn defer_filters(mut self) -> Self {
+        self.filters_form.defer = Some(true);
+        self
+    }
+
+    /// Applies each filter as it changes, in a popover, a modal or a sheet too, without an Apply
+    /// button.
+    pub fn without_deferred_filters(mut self) -> Self {
+        self.filters_form.defer = Some(false);
+        self
+    }
+
+    /// Sets how wide the filters' popover or modal is, rather than as wide as its columns.
+    pub fn filters_form_width(mut self, width: Width) -> Self {
+        self.filters_form.width = Some(width);
+        self
+    }
+
+    /// Sets how tall the filters' popover or modal grows before it scrolls, a CSS length such as
+    /// `"32rem"` or `"70vh"`.
+    ///
+    /// # Panics
+    ///
+    /// When `height` isn't a positive number of `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
+    #[track_caller]
+    pub fn filters_form_max_height(mut self, height: impl Into<String>) -> Self {
+        let height = height.into();
+        assert!(
+            filter::is_css_length(&height),
+            "a filters form's max height is a CSS length such as `32rem`, not `{height}`"
+        );
+        self.filters_form.max_height = Some(height);
+        self
+    }
+
+    /// Lays the filters form out in grids and sections of the filters they name, a tuple of up to 8
+    /// [`FiltersGrid`]s and [`FiltersSection`]s. The filters that no part names follow them, in the
+    /// form's columns. The panel fails to boot when a part names a filter that the table hasn't, or
+    /// one that another part names.
+    pub fn filters_form_schema(mut self, parts: impl IntoFiltersFormParts) -> Self {
+        self.filters_form.parts = parts.into_parts();
         self
     }
 
@@ -601,6 +720,39 @@ impl<M: 'static> Table<M> {
     /// records it matches. The first is open until the user opens another.
     pub fn tabs(mut self, tabs: impl IntoIterator<Item = Tab<M>>) -> Self {
         self.tabs.extend(tabs);
+        self
+    }
+
+    /// Opens the tab named `name` until the user opens another, rather than the first.
+    ///
+    /// # Panics
+    ///
+    /// When the table has no tab named `name`, as its schema is built, so that the panel fails to
+    /// boot.
+    pub fn default_tab(mut self, name: &'static str) -> Self {
+        self.default_tab = Some(name);
+        self
+    }
+
+    /// Adds groups that the user may group the records by, `group=name`, after the ones the table
+    /// already has: the group's value orders the records before the sort, and each group's records
+    /// follow each other under a row that names it. Pass a tuple of up to 32 to mix column types, or
+    /// an array or `Vec` of one type.
+    pub fn groups(mut self, groups: impl IntoGroups<M>) -> Self {
+        for group in groups.into_specs() {
+            self.groups.retain(|known| known.name() != group.name());
+            self.groups.push(group);
+        }
+        self
+    }
+
+    /// Groups the records by `group` while the query names no group, and offers it first among the
+    /// table's groups. An empty `group=` lists the records ungrouped.
+    pub fn default_group<V>(mut self, group: Group<M, V>) -> Self {
+        let group = group.into_spec();
+        self.default_group = Some(group.name());
+        self.groups.retain(|known| known.name() != group.name());
+        self.groups.insert(0, group);
         self
     }
 
@@ -637,6 +789,14 @@ impl<M: 'static> Table<M> {
         self
     }
 
+    /// Lets each viewer pause the [polling](Self::poll) and resume it, from a switch above the
+    /// list, which the browser keeps per user (D22): a moderator who reads a long comment stops the
+    /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
+    pub fn with_polling_toggle(mut self) -> Self {
+        self.poll_toggle = true;
+        self
+    }
+
     /// The table as `user` sees it, without the columns whose `visible_when` denies them. Check it
     /// on each request, and build the page's schema and query from it.
     ///
@@ -669,14 +829,25 @@ impl<M: 'static> Table<M> {
             (Some(infolist), None) => Some(infolist.access(user).await?),
             (_, checked) => checked.clone(),
         };
-        Ok(Self {
+        let mut table = Self {
             columns,
             withheld,
             visibility_checked: true,
             read_only,
             expansion_access,
             ..self.clone()
-        })
+        };
+        let filters = table
+            .filters
+            .iter()
+            .map(|filter| {
+                filter
+                    .without_columns(&|name| table.is_withheld(name))
+                    .unwrap_or_else(|| Arc::clone(filter))
+            })
+            .collect();
+        table.filters = filters;
+        Ok(table)
     }
 
     /// Adds model columns to the search, whether or not the table shows them, as in
@@ -704,7 +875,55 @@ impl<M: 'static> Table<M> {
     /// Sorts the list by `column` while its query asks for no sort, and shows the sort in the header.
     /// The table may then be sorted by `column`, whether or not one of its columns is `sortable()`.
     pub fn default_sort<C: ModelColumn<M>>(mut self, column: C, direction: SortDirection) -> Self {
-        self.default_sort = Some((column.name(), direction));
+        let level = match direction {
+            SortDirection::Asc => Sort::asc(column),
+            SortDirection::Desc => Sort::desc(column),
+        };
+        self.default_sort = vec![level.level()];
+        self
+    }
+
+    /// Sorts the list by `levels` in turn while its query asks for no sort, each of which orders the
+    /// records that the ones before it order alike, as in
+    /// `default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])`. The table may
+    /// then be sorted by each level's column, and by each `Sort::using` method, which a query asks
+    /// for by its name.
+    pub fn default_sort_by(mut self, levels: impl IntoIterator<Item = Sort<M>>) -> Self {
+        self.default_sort = levels.into_iter().map(|level| level.level()).collect();
+        self
+    }
+
+    /// Searches the list through the resource's `#[search(name)]` method, which receives the query
+    /// and the search, rather than in the searchable columns: a search that no column's text holds,
+    /// such as a full-text index. The table shows its search input without a searchable column.
+    ///
+    /// ```ignore
+    /// #[search("full_text")]
+    /// fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post> { .. }
+    /// ```
+    pub fn search_using(mut self, name: &'static str) -> Self {
+        self.search_method = Some(name);
+        self
+    }
+
+    /// The search input's placeholder, which names the searched columns without one, as in
+    /// "Search title or slug".
+    pub fn search_placeholder(mut self, placeholder: impl Into<Label>) -> Self {
+        self.search_placeholder = Some(placeholder.into());
+        self
+    }
+
+    /// How long the search input waits after the last keystroke before it searches: 500 ms by
+    /// default.
+    pub fn search_debounce(mut self, debounce: Duration) -> Self {
+        self.search_debounce = Some(debounce);
+        self
+    }
+
+    /// Searches only as the search input loses the focus or the user presses Enter, rather than as
+    /// the user types, for a search that costs the database much.
+    pub fn search_on_blur(mut self) -> Self {
+        self.search_on_blur = true;
         self
     }
 
@@ -839,25 +1058,85 @@ impl<M: 'static> Table<M> {
             .map(|filter| &**filter)
     }
 
-    /// The table's default sort, unless it is on a withheld column.
-    fn shown_default_sort(&self) -> Option<(&'static str, SortDirection)> {
-        self.default_sort.filter(|(column, _)| !self.is_withheld(column))
+    /// The levels of the table's default sort, but those on a withheld column.
+    fn shown_default_sort(&self) -> impl Iterator<Item = &DefaultLevel> {
+        self.default_sort
+            .iter()
+            .filter(|level| level.method || !self.is_withheld(level.name))
     }
 
-    /// The columns a search looks in: the searchable columns, then those that
-    /// [`searchable`](Self::searchable) adds, but the withheld ones.
+    /// The columns a search looks in: those of the searchable columns, then those that
+    /// [`searchable`](Self::searchable) adds, but the withheld ones. A table searched
+    /// [`search_using`](Self::search_using) a method looks in none.
     pub fn searchable_columns(&self) -> Vec<&'static str> {
-        let mut columns: Vec<_> = self
+        if self.search_method.is_some() {
+            return Vec::new();
+        }
+        let mut columns: Vec<&'static str> = Vec::new();
+        let searched = self
             .iter_columns()
             .filter(|column| column.is_searchable())
-            .map(Column::name)
-            .collect();
-        for &name in &self.searched_columns {
+            .flat_map(Column::search_columns)
+            .chain(self.searched_columns.iter().copied());
+        for name in searched {
             if !columns.contains(&name) && !self.is_withheld(name) {
                 columns.push(name);
             }
         }
         columns
+    }
+
+    /// The labels that the search input's default placeholder names, when they aren't those of the
+    /// columns marked searchable, which the renderer names otherwise: with the model columns that
+    /// [`Table::searchable`] adds and no column shows, or none for a [`Table::search_using`]
+    /// method.
+    fn search_labels(&self) -> Option<Vec<String>> {
+        if self.search_method.is_some() {
+            return Some(Vec::new());
+        }
+        let unshown: Vec<String> = self
+            .searched_columns
+            .iter()
+            .filter(|&&name| !self.is_withheld(name) && !self.iter_columns().any(|column| column.name() == name))
+            .map(|&name| crate::model_column::label_for(name))
+            .collect();
+        if unshown.is_empty() {
+            return None;
+        }
+        let mut labels: Vec<String> = self
+            .iter_columns()
+            .filter(|column| column.is_searchable())
+            .map(Column::label)
+            .collect();
+        labels.extend(unshown);
+        labels.dedup();
+        Some(labels)
+    }
+
+    /// The resource's `#[search(name)]` method that searches the table, if any.
+    pub fn search_method(&self) -> Option<&'static str> {
+        self.search_method
+    }
+
+    /// The searches of the columns searched on their own that `query` asks for, each with the
+    /// model columns it looks in: only the shown columns that are
+    /// [`searchable_individually`](TextColumn::searchable_individually).
+    pub fn individual_searches<'q>(&self, query: &'q TableQuery) -> Vec<(Vec<&'static str>, &'q str)> {
+        query
+            .search_columns
+            .iter()
+            .filter_map(|(name, search)| {
+                let column = self
+                    .iter_columns()
+                    .find(|column| column.is_searchable_individually() && column.name() == name)?;
+                let columns: Vec<_> = column
+                    .search_columns()
+                    .into_iter()
+                    .filter(|name| !self.is_withheld(name))
+                    .collect();
+                (!columns.is_empty() && !search.trim().is_empty()).then_some((columns, search.as_str()))
+            })
+            .collect()
     }
 
     /// Whether the search ignores case and accents in the searchable column `name`, as it does
@@ -908,23 +1187,91 @@ impl<M: 'static> Table<M> {
             .filter(|column| column.is_sortable())
             .map(Column::name)
             .collect();
-        if let Some((column, _)) = self.shown_default_sort()
-            && !columns.contains(&column)
-        {
-            columns.push(column);
+        for level in self.shown_default_sort().filter(|level| !level.method) {
+            if !columns.contains(&level.name) {
+                columns.push(level.name);
+            }
         }
         columns
+    }
+
+    /// The `#[sort(name)]` methods that the table may be sorted by, which its
+    /// [`default_sort_by`](Self::default_sort_by) names.
+    pub fn sort_methods(&self) -> Vec<&'static str> {
+        self.default_sort
+            .iter()
+            .filter(|level| level.method)
+            .map(|level| level.name)
+            .collect()
     }
 
     /// The model columns that a sort by `sort`, one of the [`sortable_columns`](Self::sortable_columns),
     /// orders by in turn: the column itself, or those that a computed column is `sortable_by`. None
     /// when the table can't be sorted by `sort`.
     pub fn sort_columns(&self, sort: &str) -> Option<Vec<&'static str>> {
-        match (self.sorted_column(sort), self.shown_default_sort()) {
-            (Some(column), _) => Some(column.sort_columns()),
-            (None, Some((column, _))) if column == sort => Some(vec![column]),
-            _ => None,
+        match self.sorted_column(sort) {
+            Some(column) => Some(column.sort_columns()),
+            None => self
+                .shown_default_sort()
+                .find(|level| !level.method && level.name == sort)
+                .map(|level| vec![level.name]),
         }
+    }
+
+    /// What a sort by `sort` orders the records by: the columns of
+    /// [`sort_columns`](Self::sort_columns), or one of the [`sort_methods`](Self::sort_methods).
+    /// None when the table can't be sorted by `sort`.
+    pub fn sort_target(&self, sort: &str) -> Option<SortTarget> {
+        match self.sort_columns(sort) {
+            Some(columns) => Some(SortTarget::Columns(columns)),
+            None => self
+                .sort_methods()
+                .into_iter()
+                .find(|&method| method == sort)
+                .map(SortTarget::Method),
+        }
+    }
+
+    /// The groups that the table offers: those on a column it doesn't withhold.
+    fn shown_groups(&self) -> impl Iterator<Item = &GroupSpec> {
+        self.groups.iter().filter(|group| !self.is_withheld(group.name()))
+    }
+
+    /// The group that `query` groups the records by, among the groups the table offers, and
+    /// whether its groups run from the highest value down.
+    fn query_group(&self, query: &TableQuery) -> Option<(&GroupSpec, bool)> {
+        let level = query.group.as_ref()?;
+        let group = self.shown_groups().find(|group| group.name() == level.name)?;
+        Some((group, level.descending))
+    }
+
+    /// How `query`'s group orders the records before the sort, when it names one of the table's
+    /// groups.
+    pub fn group_order(&self, query: &TableQuery) -> Option<GroupOrder> {
+        self.query_group(query)
+            .map(|(group, descending)| group.order(descending))
+    }
+
+    /// Whether the table has groups.
+    pub fn has_groups(&self) -> bool {
+        !self.groups.is_empty()
+    }
+
+    /// The columns of the groups that the table offers, each with whether labels order its groups.
+    pub fn group_columns(&self) -> Vec<(&'static str, bool)> {
+        self.shown_groups()
+            .map(|group| (group.name(), group.is_labelled()))
+            .collect()
+    }
+
+    /// The groups of a page's records, whose values of `query`'s group's column are `values`, in
+    /// order, or none when `query` groups no records.
+    pub fn record_groups(
+        &self,
+        query: &TableQuery,
+        values: impl IntoIterator<Item = Value>,
+    ) -> Option<Vec<schema::props::RecordGroup>> {
+        self.query_group(query).map(|(group, _)| group.record_groups(values))
     }
 
     /// Where a sort by `sort` puts the records without a value: the column's
@@ -995,18 +1342,33 @@ impl<M: 'static> Table<M> {
         &self,
         values: impl IntoIterator<Item = (K, V)>,
     ) -> Vec<Constraint> {
-        let mut tab = self.tabs.first();
+        let mut tab = self.open_tab();
         let mut constraints = Vec::new();
+        let mut set: Vec<&str> = Vec::new();
         for (name, value) in values {
             let (name, value) = (name.as_ref(), value.borrow());
             if name == TAB {
                 tab = self.tab_named(value).or(tab);
-            } else if let Some(constraint) = self.filter_named(name).and_then(|filter| filter.constraint(value)) {
-                constraints.push(constraint);
+            } else if let Some(filter) = self.filter_named(name) {
+                set.push(filter.filter().name());
+                constraints.extend(filter.constraint(value).or_else(|| filter.blank_constraint()));
+            }
+        }
+        for filter in self.shown_filters() {
+            if !set.contains(&filter.filter().name()) {
+                constraints.extend(filter.blank_constraint());
             }
         }
         constraints.extend(tab.into_iter().flat_map(|tab| tab.constraints().iter().cloned()));
         constraints
+    }
+
+    /// The tab that is open until the user opens another: the [`default_tab`](Self::default_tab), or
+    /// the first.
+    fn open_tab(&self) -> Option<&Tab<M>> {
+        self.default_tab
+            .and_then(|name| self.tabs.iter().find(|tab| tab.name() == name))
+            .or(self.tabs.first())
     }
 
     fn tab_named(&self, value: &FilterValue) -> Option<&Tab<M>> {
@@ -1019,8 +1381,56 @@ impl<M: 'static> Table<M> {
     pub fn query_filters(&self) -> Vec<&'static str> {
         self.filters
             .iter()
-            .filter(|filter| filter.filter().column().is_none())
+            .filter(|filter| filter.filter().is_query() && filter.ternary_method().is_none())
             .map(|filter| filter.filter().name())
+            .collect()
+    }
+
+    /// The resource's `#[ternary(name)]` methods that the table's [`TernaryFilter::query`] filters
+    /// run.
+    pub fn ternary_methods(&self) -> Vec<&'static str> {
+        self.filters
+            .iter()
+            .filter_map(|filter| filter.ternary_method())
+            .collect()
+    }
+
+    /// The resource's `#[tab(name)]` methods that the table's [`Tab::query`] tabs run.
+    pub fn tab_methods(&self) -> Vec<&'static str> {
+        self.tabs.iter().flat_map(Tab::methods).collect()
+    }
+
+    /// `filters`, a query's filters' values, without the custom filters' values that their forms'
+    /// rules reject, so that the list isn't filtered by them.
+    pub(crate) async fn validate_filters(
+        &self,
+        mut filters: std::collections::BTreeMap<String, FilterValue>,
+    ) -> laravel::Result<std::collections::BTreeMap<String, FilterValue>> {
+        for filter in &self.filters {
+            let (Some(form), name) = (filter.form(), filter.filter().name()) else {
+                continue;
+            };
+            if let Some(value) = filters.get(name)
+                && !form.is_valid(value).await?
+            {
+                filters.remove(name);
+            }
+        }
+        Ok(filters)
+    }
+
+    /// The chips of the custom filters that `filters`, a query's validated filters' values, set, by
+    /// filter name, as their `indicators` give them.
+    pub fn filter_indicators(
+        &self,
+        filters: &std::collections::BTreeMap<String, FilterValue>,
+    ) -> std::collections::BTreeMap<String, Vec<schema::FilterIndicator>> {
+        self.shown_filters()
+            .filter_map(|filter| {
+                let name = filter.filter().name();
+                let indicators = filter.form()?.indicators(filters.get(name)?);
+                (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
+            })
             .collect()
     }
 
@@ -1075,23 +1485,42 @@ impl<M: 'static> Table<M> {
 
     /// The table's schema.
     pub fn to_schema(&self) -> schema::Table {
-        schema::Table {
+        let mut table = schema::Table {
             columns: self.shown_columns().map(|column| column.to_schema()).collect(),
             filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
-            default_sort: self
+            default_sort: self.shown_default_sort().next().copied().map(DefaultLevel::to_schema),
+            default_sort_then: self
                 .shown_default_sort()
-                .map(|(column, direction)| schema::DefaultSort {
-                    column: column.into(),
-                    descending: direction == SortDirection::Desc,
-                }),
+                .skip(1)
+                .copied()
+                .map(DefaultLevel::to_schema)
+                .collect(),
             create_another: self.create_another,
-            searchable: !self.searchable_columns().is_empty(),
-            pagination_page_options: self.pagination_page_options().to_vec(),
-            default_pagination_page_option: self.default_per_page(),
-            max_selectable_records: self.pagination.max_selectable_records,
-            select_current_page_only: self.pagination.select_current_page_only,
+            searchable: self.search_method.is_some() || !self.searchable_columns().is_empty(),
+            search_labels: self.search_labels(),
+            search_placeholder: self.search_placeholder.as_ref().map(Label::text),
+            search_debounce: self
+                .search_debounce
+                .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
+            search_on_blur: self.search_on_blur,
+            groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
+            default_group: self
+                .default_group
+                .and_then(|name| self.shown_groups().find(|group| group.name() == name))
+                .map(|group| schema::DefaultSort {
+                    column: group.name().into(),
+                    descending: group.to_schema().descending,
+                }),
+            default_tab: self.default_tab.map(|name| {
+                assert!(
+                    self.tabs.iter().any(|tab| tab.name() == name),
+                    "the table's `default_tab` names `{name}`, which isn't one of its tabs"
+                );
+                name.to_owned()
+            }),
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
+            without_saved_views: self.without_saved_views,
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
@@ -1099,12 +1528,17 @@ impl<M: 'static> Table<M> {
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
             filters_form_columns: self.filters_form_columns,
+            defer_filters: self.filters_form.defer,
+            filters_form_width: self.filters_form.width,
+            filters_form_max_height: self.filters_form.max_height.clone(),
+            filters_form_schema: self.filters_form.parts.clone(),
             empty_state_heading: self.empty_state.heading.clone(),
             empty_state_description: self.empty_state.description.clone(),
             empty_state_icon: self.empty_state.icon,
             polling_interval: self
                 .poll
                 .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+            polling_toggle: self.poll_toggle && self.poll.is_some(),
             heading: self.heading.clone(),
             description: self.description.clone(),
             striped: self.striped,
@@ -1137,7 +1571,22 @@ impl<M: 'static> Table<M> {
             }),
             expand_single: self.expand_single,
             ..schema::Table::default()
+        };
+        self.pagination_schema(&mut table);
+        table
+    }
+
+    /// What the table asks of its list that it can't have, which `owner`'s boot check refuses: pages
+    /// that it can't have, as a page larger than a selection, and a polling toggle on a table that
+    /// doesn't poll.
+    pub fn list_problems(&self, owner: &str) -> Vec<String> {
+        let mut problems = self.pagination_problems(owner);
+        if self.poll_toggle && self.poll.is_none() {
+            problems.push(format!(
+                "{owner}'s `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"
+            ));
         }
+        problems
     }
 
     /// Whether the table shows a column named `name`.
@@ -1188,18 +1637,28 @@ impl<M> Clone for Table<M> {
             relation_keys: self.relation_keys.clone(),
             searched_columns: self.searched_columns.clone(),
             split_search_terms: self.split_search_terms,
+            search_method: self.search_method,
+            search_placeholder: self.search_placeholder.clone(),
+            search_debounce: self.search_debounce,
+            search_on_blur: self.search_on_blur,
             filters: self.filters.clone(),
             filters_layout: self.filters_layout,
             filters_form_columns: self.filters_form_columns,
+            filters_form: self.filters_form.clone(),
             tabs: self.tabs.clone(),
+            default_tab: self.default_tab,
             pagination: self.pagination.clone(),
-            default_sort: self.default_sort,
+            default_sort: self.default_sort.clone(),
+            groups: self.groups.clone(),
+            default_group: self.default_group,
             record_url: self.record_url.clone(),
             create_another: self.create_another,
             empty_state: self.empty_state.clone(),
             poll: self.poll,
+            poll_toggle: self.poll_toggle,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
+            without_saved_views: self.without_saved_views,
             density: self.density,
             column_manager_layout: self.column_manager_layout,
             column_manager_columns: self.column_manager_columns,
@@ -1228,23 +1687,49 @@ impl TableQuery {
     /// that the page shows what the list does:
     ///
     /// - sorted by the table's default sort when it asks for no sort;
-    /// - on the table's first tab when it names none of its tabs;
+    /// - grouped by the table's default group when it names none, unless an empty `group=` asks for
+    ///   no group;
+    /// - on the table's default tab, or else its first, when it names none of its tabs;
     /// - filtered by the filters' defaults when the query string sets none of the table's filters,
     ///   as when the list first opens. A list whose filters the user cleared sends an empty
     ///   `filter[]`, which sets none.
     pub fn with_defaults(mut self, table: &schema::Table, query_string: &str) -> Self {
-        if let (None, Some(sort)) = (&self.sort, &table.default_sort) {
-            self.sort = Some(sort.column.clone());
-            self.descending = sort.descending;
+        if self.sort.is_empty() {
+            self.sort = table
+                .default_sort
+                .iter()
+                .chain(&table.default_sort_then)
+                .map(|level| SortLevel {
+                    name: level.column.clone(),
+                    descending: level.descending,
+                })
+                .collect();
         }
-        if let Some(first) = table.tabs.first() {
+        let keys: Vec<String> = form_urlencoded::parse(query_string.as_bytes())
+            .map(|(key, _)| key.into_owned())
+            .collect();
+        if let (None, Some(group)) = (&self.group, &table.default_group)
+            && !keys.iter().any(|key| key == "group")
+        {
+            self.group = Some(SortLevel {
+                name: group.column.clone(),
+                descending: group.descending,
+            });
+        }
+        let default_tab = table
+            .default_tab
+            .as_ref()
+            .and_then(|name| table.tabs.iter().find(|tab| tab.name == *name))
+            .or(table.tabs.first());
+        if let Some(default_tab) = default_tab {
             let named = self.filters.get(TAB).and_then(FilterValue::as_str);
             if !table.tabs.iter().any(|tab| Some(tab.name.as_str()) == named) {
-                self.filters.insert(TAB.into(), first.name.as_str().into());
+                self.filters.insert(TAB.into(), default_tab.name.as_str().into());
             }
         }
-        let sets_filters = form_urlencoded::parse(query_string.as_bytes())
-            .any(|(key, _)| key.starts_with("filter[") && key != "filter[tab]");
+        let sets_filters = keys
+            .iter()
+            .any(|key| key.starts_with("filter[") && key != "filter[tab]");
         if !sets_filters {
             for filter in &table.filters {
                 let default = match filter.props.get("default") {
@@ -1454,6 +1939,20 @@ mod tests {
     }
 
     #[test]
+    fn the_search_names_its_labels_only_where_the_columns_cant() {
+        assert_eq!(table().to_schema().search_labels, None);
+        let added = table().searchable((Post::ID, Post::VIEWS));
+        assert_eq!(
+            added.to_schema().search_labels,
+            Some(vec!["Title".into(), "Body".into(), "Views".into()])
+        );
+        assert_eq!(
+            table().search_using("full_text").to_schema().search_labels,
+            Some(Vec::new())
+        );
+    }
+
+    #[test]
     fn an_added_search_column_that_the_table_withholds_isnt_searched() {
         let table = rated().searchable((Post::RATING, Post::ID));
         assert_eq!(table.searchable_columns(), ["title", "id"]);
@@ -1551,15 +2050,20 @@ mod tests {
         );
 
         let query = TableQuery::parse("search=x").with_defaults(&schema, "search=x");
-        assert_eq!((query.sort.as_deref(), query.descending), (Some("published_at"), true));
+        assert_eq!(sort_param(&query.sort), "-published_at");
         let query = TableQuery::parse("sort=title").with_defaults(&schema, "sort=title");
-        assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
+        assert_eq!(sort_param(&query.sort), "title");
 
         let sorted = table().default_sort(Post::TITLE, SortDirection::Asc);
         assert_eq!(sorted.sortable_columns(), ["id", "title", "created_at"]);
         let query = TableQuery::parse("").with_defaults(&sorted.to_schema(), "");
-        assert_eq!((query.sort.as_deref(), query.descending), (Some("title"), false));
-        assert_eq!(TableQuery::parse("").with_defaults(&table().to_schema(), "").sort, None);
+        assert_eq!(sort_param(&query.sort), "title");
+        assert!(
+            TableQuery::parse("")
+                .with_defaults(&table().to_schema(), "")
+                .sort
+                .is_empty()
+        );
     }
 
     #[test]
@@ -1854,9 +2358,29 @@ mod tests {
             ]
         );
         let plain = serde_json::to_value(table().to_schema()).unwrap();
-        for key in ["tabs", "filtersLayout", "emptyStateHeading", "pollingInterval"] {
+        for key in [
+            "tabs",
+            "filtersLayout",
+            "emptyStateHeading",
+            "pollingInterval",
+            "pollingToggle",
+        ] {
             assert!(plain.get(key).is_none(), "{key}");
         }
+    }
+
+    #[test]
+    fn a_polling_toggle_needs_a_poll() {
+        let toggled = table().poll(Duration::from_secs(30)).with_polling_toggle();
+        assert_eq!(
+            serde_json::to_value(toggled.to_schema()).unwrap()["pollingToggle"],
+            json!(true)
+        );
+        assert!(toggled.list_problems("Comments").is_empty());
+        assert_eq!(
+            table().with_polling_toggle().list_problems("Comments"),
+            ["Comments's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table"]
+        );
     }
 
     #[test]

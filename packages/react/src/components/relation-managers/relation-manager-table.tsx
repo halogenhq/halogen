@@ -138,6 +138,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                 bulkActions={table.bulkActions}
                 recordVersions={table.recordVersions ?? undefined}
                 query={table.query}
+                groups={table.groups}
                 embedded={{ namespace: name, prop, recordUrl: relatedUrl, runnerFor, url, runner }}
             />
             {rowRunner.modal}

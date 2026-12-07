@@ -1,8 +1,11 @@
 import { errorId, type Color, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { cn } from 'cn';
-import { useState, type KeyboardEvent } from 'react';
+import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
+import { useId, useState, type KeyboardEvent } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
+import { Button } from '@/components/ui/button';
 import {
     Combobox,
     ComboboxChip,
@@ -37,8 +40,10 @@ const chipColors: Record<Color, string> = {
  * text left in it is added as the focus leaves or a press lands outside, as on Tab or a click on Save, and only Escape
  * drops it. A text column's `separator` also adds the tags typed or pasted before it, as each of the field's
  * `splitKeys` does, Tab only while the input holds text. Each chip shows the tag between the field's `tagPrefix` and
- * `tagSuffix`, in its `color`, and once `maxItems` tags are added, the input takes no more. The value is the list of
- * tags, without blanks or repeats.
+ * `tagSuffix`, in its `color`, and once `maxItems` tags are added, the input takes no more. In a `reorderable` field,
+ * the user drags a tag by the handle in its chip, or moves it with the handle's keys, which screen readers announce,
+ * and with `reorderableWithButtons`, with the chip's back and forward buttons too. The value is the list of tags,
+ * without blanks or repeats.
  */
 export function TagsInputField(props: FieldProps<TagsInput>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
@@ -48,6 +53,9 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
     const anchor = useComboboxAnchor();
     const tags = Array.isArray(value) ? value.map(String) : [];
     const [query, setQuery] = useState('');
+    const editable = !disabled && !readOnly;
+    const sortable = editable && !!component.reorderable;
+    const instructions = useId();
 
     /** Adds the tags in `typed`, split at the separator, and keeps `rest` in the input. */
     const add = (typed: string, rest = '') => {
@@ -88,21 +96,75 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
             >
                 <ComboboxChips ref={anchor}>
                     <ComboboxValue>
-                        {(chosen: string[]) =>
-                            chosen.map((tag) => (
+                        {(chosen: string[]) => {
+                            const move = (index: number, to: number) => {
+                                const next = [...chosen];
+                                next.splice(to, 0, ...next.splice(index, 1));
+                                onChange(next);
+                            };
+                            const chip = (tag: string, index: number) => (
                                 <ComboboxChip
                                     key={tag}
                                     value={tag}
-                                    showRemove={!disabled && !readOnly}
+                                    showRemove={editable}
                                     removeLabel={t('forms.fields.tags.remove', { label: tag })}
-                                    className={cn(component.color && chipColors[component.color])}
+                                    className={cn(component.color && chipColors[component.color], sortable && 'ps-0')}
+                                    render={sortable ? <SortableItem value={tag} /> : undefined}
                                 >
+                                    {sortable && (
+                                        <SortableHandle
+                                            value={tag}
+                                            label={tag}
+                                            instructions={instructions}
+                                            size="icon-xs"
+                                        />
+                                    )}
                                     {tagPrefix}
                                     {tag}
                                     {tagSuffix}
+                                    {sortable && component.reorderableWithButtons && (
+                                        <>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                disabled={index === 0}
+                                                aria-label={t('forms.fields.tags.move_back', {
+                                                    label: tag,
+                                                })}
+                                                onClick={() => move(index, index - 1)}
+                                            >
+                                                <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                disabled={index === chosen.length - 1}
+                                                aria-label={t('forms.fields.tags.move_forward', {
+                                                    label: tag,
+                                                })}
+                                                onClick={() => move(index, index + 1)}
+                                            >
+                                                <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                                            </Button>
+                                        </>
+                                    )}
                                 </ComboboxChip>
-                            ))
-                        }
+                            );
+                            if (!sortable) return chosen.map(chip);
+                            return (
+                                <SortableList
+                                    keys={chosen}
+                                    onReorder={onChange}
+                                    labelOf={(tag) => tag}
+                                    orientation="grid"
+                                    className="contents"
+                                >
+                                    {(order) => order.map((tag) => chip(tag, chosen.indexOf(tag)))}
+                                </SortableList>
+                            );
+                        }}
                     </ComboboxValue>
                     <ComboboxChipsInput
                         id={id}
@@ -125,6 +187,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                     </ComboboxList>
                 </ComboboxContent>
             </Combobox>
+            {sortable && <SortableInstructions id={instructions} />}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>

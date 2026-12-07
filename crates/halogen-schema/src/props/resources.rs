@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, EntryStates, Filter, Icon, NavigationBadge, RecordActionState, Resource, SelectOption,
-    Widget,
+    ActionItem, ActionModal, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge, RecordActionState, Resource,
+    SelectOption, TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -51,14 +51,25 @@ pub struct ResourcesIndexProps {
     /// The version of each record that a bulk action requiring versions may select.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_versions: Option<RecordVersions>,
-    /// The table's search, sort, filters, tab and page.
+    /// The groups of the page's records, in order, when the query groups them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<RecordGroup>>,
+    /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
+    /// What the custom filters that the query sets keep, by filter name, as their `indicators`
+    /// say: none for a filter without them, whose chip shows its label.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// How many records each tab with a badge keeps, by name, which load after the page: none
     /// when no tab counts.
     #[serde(default)]
     #[cfg_attr(test, ts(optional = nullable))]
     pub tab_counts: Option<BTreeMap<String, u64>>,
+    /// The views of the list that the user may apply, which the panel's `saved_views` keeps: none
+    /// for a panel without them and for a table `without_saved_views`.
+    #[serde(default)]
+    pub saved_views: Option<SavedViews>,
     /// Whether the user may create a record.
     #[serde(default)]
     pub can_create: bool,
@@ -338,21 +349,32 @@ pub struct RelationManagerTable {
     /// The version of each record that a toolbar action requiring versions may select.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub record_versions: Option<RecordVersions>,
-    /// The table's search, sort, filters, tab and page.
+    /// The groups of the page's records, in order, when the query groups them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub groups: Option<Vec<RecordGroup>>,
+    /// The table's search, sort, group, filters, tab and page.
     pub query: TableQuery,
 }
 
-/// A table's search, sort, filters, tab and page, as its query string sets them.
+/// A table's search, sort, group, filters, tab and page, as its query string sets them.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TableQuery {
     /// The search, `?search=..`.
     pub search: Option<String>,
-    /// The column to sort by, `?sort=name`, or `?sort=-name` for a descending sort.
-    pub sort: Option<String>,
-    /// Whether the sort is descending.
-    pub descending: bool,
+    /// The searches of the columns that search on their own, by column name,
+    /// `?search_columns[email]=..`.
+    #[serde(default)]
+    pub search_columns: BTreeMap<String, String>,
+    /// The columns to sort by, in turn, `?sort=-published_at,title`: each later one orders the
+    /// records that the ones before it order alike.
+    #[serde(default)]
+    pub sort: Vec<SortLevel>,
+    /// The group that keeps the records together, which orders them before the sort, `?group=stage`
+    /// or `?group=-stage` for the groups from the highest value down.
+    #[serde(default)]
+    pub group: Option<SortLevel>,
     /// The page, `?page=..`.
     pub page: Option<u64>,
     /// The page of a cursor-paginated table, `?cursor=..`.
@@ -363,8 +385,109 @@ pub struct TableQuery {
     pub filters: BTreeMap<String, FilterValue>,
 }
 
-/// A filter's value in the query string: one for `filter[name]`, or a list for a repeated
-/// `filter[name][]`.
+/// The views of a list that a user may apply: their own, then those that others share with the
+/// team, each in name order.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedViews {
+    /// The views.
+    pub views: Vec<SavedView>,
+    /// Whether the resource's policy lets the user share their views with the team.
+    pub can_share: bool,
+}
+
+/// A list's state saved under a name, which its owner applies, renames, updates, shares or
+/// deletes, and others apply or copy once it is shared.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SavedView {
+    /// The view's key, a ULID.
+    pub id: String,
+    /// The view's name.
+    pub name: String,
+    /// What the view applies, through the table's whitelist as it stands.
+    pub state: TableState,
+    /// Whether the team sees the view.
+    pub shared: bool,
+    /// Whether a visit to the list without a query applies the view, for its owner.
+    pub is_default: bool,
+    /// Whether the view is the user's own, which only they change.
+    pub is_own: bool,
+}
+
+/// The state of a list that a saved view keeps: its query and the layout of its columns.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableState {
+    /// The list's query string without its `?`, as its URL holds it: the search, the filters, the
+    /// sort, the group, the tab and the page size, without the page.
+    pub query: String,
+    /// How the view lays the table's columns out, or none to leave the viewer's layout as it is.
+    #[serde(default)]
+    pub layout: Option<TableLayout>,
+}
+
+/// How a viewer lays a table out: which columns show, in which order, which stay pinned at the
+/// start while the rest scroll, how wide the columns they resized are, in pixels, and how dense
+/// the rows are. The browser keeps it per user, panel and resource, and a saved view keeps it with
+/// its query. It names the table's columns only.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TableLayout {
+    /// Whether each toggleable column shows, by column name.
+    #[cfg_attr(test, ts(type = "Record<string, boolean>"))]
+    pub column_visibility: BTreeMap<String, bool>,
+    /// The columns in the viewer's order, which the others follow in the table's.
+    pub column_order: Vec<String>,
+    /// The columns pinned at the start, in order.
+    pub pinned: Vec<String>,
+    /// The width of each column that the viewer resized, in pixels, by column name.
+    #[cfg_attr(test, ts(type = "Record<string, number>"))]
+    pub column_sizing: BTreeMap<String, u32>,
+    /// How much room the rows take.
+    pub density: TableDensity,
+}
+
+/// A level of a table's sort, or its group, and its direction: `name` in the query string, or
+/// `-name` from the highest value down.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct SortLevel {
+    /// The column or the group.
+    pub name: String,
+    /// Whether it runs from the highest value down.
+    pub descending: bool,
+}
+
+/// The records of one group on a page of a grouped list: they follow each other from `start`, and a
+/// group goes on to the next page when the page ends inside it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RecordGroup {
+    /// The group's value as text, which tells the groups apart, or none for the records without a
+    /// value.
+    pub key: Option<String>,
+    /// What the group's row says: the value's label, a related record's title or a day in ISO 8601,
+    /// or none for the records without a value.
+    pub title: Option<String>,
+    /// The index on the page of the group's first record.
+    pub start: u64,
+    /// How many of the page's records the group holds.
+    pub count: u64,
+    /// The group's summaries, by column name, which the columns' summarizers fill.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub summaries: BTreeMap<String, Value>,
+}
+
+/// A filter's value in the query string: one for `filter[name]`, a list for a repeated
+/// `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
+/// custom filter's form and a query builder's rules send them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
@@ -373,6 +496,8 @@ pub enum FilterValue {
     One(String),
     /// A list of values.
     Many(Vec<String>),
+    /// The values of the filter's fields, by key.
+    Fields(BTreeMap<String, FilterValue>),
 }
 
 /// What the user may do to a record, as the `can` props name it.
@@ -417,14 +542,15 @@ pub struct BulkActionNames(pub BTreeMap<String, Vec<String>>);
 #[cfg_attr(test, derive(TS))]
 pub struct RecordVersions(#[cfg_attr(test, ts(type = "Record<string, number | string>"))] pub BTreeMap<String, Value>);
 
-/// The labels of the records that a record's relationship fields have chosen, by field, which the
-/// edit and View pages preload.
+/// The labels of the records that a record's relationship fields have chosen, by field, or for a
+/// select in a list's items, by its path, as `sections.story.post_id`, which the edit and View pages
+/// preload.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 pub struct OptionLabels(pub BTreeMap<String, OptionLabel>);
 
-/// What a relationship field has chosen: a record's label, or a `belongs_to_many` field's records
-/// as options.
+/// What a relationship field has chosen: a record's label, or as options, a `belongs_to_many`
+/// field's records, or the records that a select in a list's items chose across the items.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
@@ -452,7 +578,7 @@ mod tests {
         let table = json!({
             "resource": serde_json::to_value(crate::tests::resource()).unwrap(), "optionLabels": {}, "records": { "data": [] }, "can": {},
             "recordActions": {}, "bulkActions": {},
-            "query": { "search": null, "sort": null, "descending": false, "page": null, "cursor": null,
+            "query": { "search": null, "searchColumns": {}, "sort": [], "group": null, "page": null, "cursor": null,
                 "perPage": null, "filters": {} },
         });
         let page = json!({

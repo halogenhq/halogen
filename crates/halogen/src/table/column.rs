@@ -19,6 +19,10 @@ pub struct Column {
     label: Option<Label>,
     sortable: bool,
     searchable: bool,
+    searchable_individually: bool,
+    globally_searched: bool,
+    /// The model columns that a search of this column looks in, when they aren't the column itself.
+    search_columns: Vec<&'static str>,
     toggleable: bool,
     toggled_hidden_by_default: bool,
     alignment: Option<Alignment>,
@@ -106,6 +110,9 @@ impl Column {
             label: None,
             sortable: false,
             searchable: false,
+            searchable_individually: false,
+            globally_searched: true,
+            search_columns: Vec::new(),
             toggleable: false,
             toggled_hidden_by_default: false,
             alignment: None,
@@ -143,7 +150,21 @@ impl Column {
 
     /// Whether the table's search looks in the column.
     pub fn is_searchable(&self) -> bool {
-        self.searchable
+        self.searchable && self.globally_searched
+    }
+
+    /// Whether the column has a search of its own under its header, `search_columns[name]=..`.
+    pub fn is_searchable_individually(&self) -> bool {
+        self.searchable && self.searchable_individually
+    }
+
+    /// The model columns that a search of the column looks in: the column itself, or those that a
+    /// computed column is `searchable_by`.
+    pub fn search_columns(&self) -> Vec<&'static str> {
+        match self.search_columns.is_empty() {
+            true => vec![self.name],
+            false => self.search_columns.clone(),
+        }
     }
 
     /// Whether the table's search ignores case and accents in the column, as it does unless
@@ -197,7 +218,8 @@ impl Column {
             name: self.name.into(),
             label: self.label(),
             sortable: self.sortable,
-            searchable: self.searchable,
+            searchable: self.is_searchable(),
+            searchable_individually: self.is_searchable_individually(),
             toggleable: self.toggleable,
             toggled_hidden_by_default: self.toggled_hidden_by_default,
             alignment: self.alignment,
@@ -272,6 +294,20 @@ impl Column {
 
     pub(crate) fn set_searchable(&mut self) {
         self.searchable = true;
+    }
+
+    pub(crate) fn add_search_columns(&mut self, columns: impl IntoIterator<Item = &'static str>) {
+        self.searchable = true;
+        self.search_columns.extend(columns);
+    }
+
+    pub(crate) fn set_searchable_individually(&mut self) {
+        self.searchable = true;
+        self.searchable_individually = true;
+    }
+
+    pub(crate) fn set_without_global_search(&mut self) {
+        self.globally_searched = false;
     }
 
     pub(crate) fn set_search_folded(&mut self, folded: bool) {

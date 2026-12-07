@@ -26,7 +26,7 @@ Each entry is tied to a typed column of the model, `Post::title` for example, ju
 
 A resource that declares no infolist shows its form's fields as values on its [View page](resources.md#the-view-page) (see [A View page without an infolist](#a-view-page-without-an-infolist)). Declaring `fn infolist` hands the page to the infolist's entries, and the page then receives the values of those entries and nothing else. At The Forge, colleagues read a post that way: the title as a headline, the author and tags fetched through their relations, the stage as a badge, and the article in full:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{IconEntry, ImageEntry, Infolist, TextEntry};
 use halogen::form::{Form, Section, TextInput};
@@ -147,7 +147,7 @@ Five groups of options shape the text:
 
 `TextEntry::state` names a value that a closure works out from the record, such as the number of words in a post. A subscriber's View page lists the newsletter editions that they receive this way, and gives their confirmation as how long ago it happened, with the date on hover:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, TextInput};
@@ -224,7 +224,7 @@ The View page fetches each relation that its entries show in a single query, thr
 
 A venue's View page lays out the venue's details and the meetups it hosts, with the address and the capacity set beside their labels:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{ImageEntry, Infolist, KeyValueEntry, RepeatableEntry, TextEntry};
 use halogen::form::{Form, TextInput};
@@ -288,7 +288,7 @@ impl VenueResource {
 
 `table([..])` turns the items into the rows of a table, with a `TableColumn` heading each component of the schema, in the same order. A column accepts `hidden_header_label()`, which leaves its header to screen readers alone, `wrap_header()`, `alignment(..)` and `width("6rem")`. A meetup's guest speakers read as its running order this way:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::schema::Alignment;
@@ -330,7 +330,7 @@ The panel fails to boot when the table's columns don't pair off one for one with
 
 An infolist arranges its entries with the same layouts as a form: `Section`, `Grid`, `Fieldset`, `Group` and `Tabs` (see [Layouts](fields.md#layouts)). When `visible_to` or `visible` leaves a layout with no entry for the user to see, the layout goes too. `Section::lazy()` defers a section's entries until the section scrolls into view, instead of loading them with the record, so a post's comments never slow its page down. A lazy section inside another one defers its own entries in turn.
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{Infolist, RepeatableEntry, TextEntry};
 use halogen::form::{Form, Section, TextInput};
@@ -378,7 +378,7 @@ Two options of an infolist's entries choose who sees them, and the server applie
 
 Each post earns its contributor a fee. At The Forge only the admins, who pay it, see the fee on a post's View page, and every other member of staff opens the same page without it:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{Infolist, TextEntry};
 
@@ -408,7 +408,7 @@ Some actions belong to one value rather than to the whole page, and an entry can
 
 A draft post offers Publish beside its publishing date, and its canonical URL opens the syndication partner's original:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::{Infolist, TextEntry};
 use halogen::form::Section;
@@ -455,7 +455,7 @@ Relationship, repeatable and image entries rely on what the View page loads with
 
 A post's edit page shows, among its fields, when the post was created and how many words it has:
 
-```rust
+```rust,standalone_crate
 # use app::*;
 use halogen::entries::TextEntry;
 use halogen::form::{Form, Operation, TextInput};

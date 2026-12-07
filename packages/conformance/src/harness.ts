@@ -13,13 +13,13 @@ export type Message = { message: MessageKey; replace?: Record<string, string> };
 
 /**
  * What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a
- * control by its label, or a text; or an element that carries one of the renderer contract's `data-halogen-*` hooks,
+ * control by its label, or a text, its own or the panel's; or an element that carries one of the renderer contract's `data-halogen-*` hooks,
  * with `text` as its whole text, where the hook itself is what the case checks.
  */
 export type Query =
     | { role: ByRoleMatcher; name?: string | Message }
     | { label: string }
-    | { text: string }
+    | { text: string | Message }
     | { hook: `data-halogen-${string}`; text: string };
 
 /** A query by role, which is what a case clicks. */
@@ -53,7 +53,8 @@ export function find(query: Query): Promise<HTMLElement[]> {
             return found;
         }, wait);
     }
-    return screen.findAllByText(query.text, undefined, wait);
+    const { text } = query;
+    return screen.findAllByText(typeof text === 'object' ? message(text) : text, undefined, wait);
 }
 
 /**

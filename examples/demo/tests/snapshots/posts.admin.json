@@ -970,6 +970,45 @@
         "name": "mine",
         "label": "My posts",
         "toggle": true
+      },
+      {
+        "component": "TernaryFilter",
+        "name": "has_comments",
+        "label": "Has comments"
+      },
+      {
+        "component": "QueryFilter",
+        "name": "reading_time",
+        "label": "Reading time",
+        "form": {
+          "columns": {
+            "sm": 2
+          },
+          "components": [
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "min",
+              "label": "From",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            },
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "max",
+              "label": "To",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            }
+          ]
+        }
       }
     ],
     "recordActions": [
@@ -1107,8 +1146,26 @@
       }
     ],
     "headerActions": [],
+    "defaultSort": {
+      "column": "stage",
+      "descending": false
+    },
+    "defaultSortThen": [
+      {
+        "column": "published_at",
+        "descending": true
+      }
+    ],
     "createAnother": true,
     "searchable": true,
+    "searchPlaceholder": "Search title, author, slug or ID",
+    "groups": [
+      {
+        "name": "stage",
+        "label": "Stage",
+        "collapsible": true
+      }
+    ],
     "importer": {
       "columns": [
         {
@@ -1233,11 +1290,54 @@
     "selectable": true,
     "columnManagerLayout": "modal",
     "columnManagerColumns": 2,
+    "tabs": [
+      {
+        "name": "all",
+        "label": "All"
+      },
+      {
+        "name": "needs_review",
+        "label": "Needs review",
+        "icon": "scan-eye",
+        "badgeCount": true,
+        "badgeColor": "warning"
+      },
+      {
+        "name": "scheduled",
+        "label": "Scheduled",
+        "icon": "clock",
+        "badgeCount": true
+      }
+    ],
     "filtersLayout": "aboveContent",
-    "filtersFormColumns": {
-      "sm": 2,
-      "lg": 3
-    },
+    "filtersFormSchema": [
+      {
+        "kind": "grid",
+        "columns": {
+          "sm": 2,
+          "lg": 3,
+          "xl": 6
+        },
+        "filters": [
+          "published",
+          "cover",
+          "stage",
+          "user",
+          "category",
+          "mine"
+        ]
+      },
+      {
+        "kind": "grid",
+        "columns": {
+          "sm": 2
+        },
+        "filters": [
+          "has_comments",
+          "reading_time"
+        ]
+      }
+    ],
     "columnGroups": [
       {
         "label": "Publishing",

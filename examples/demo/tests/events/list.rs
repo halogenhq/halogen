@@ -1,5 +1,5 @@
-//! The meetups list: organisers plan ahead, so it shows the upcoming meetups first, by start, and
-//! tells which have no programme yet.
+//! The meetups list: organisers plan ahead, so it shows the upcoming meetups first, by their next
+//! occurrence, and tells which have no programme yet.
 
 use app::admin::resources::MeetupResource;
 use app::models::{Meetup, Role, Venue};
@@ -43,6 +43,10 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         .assert_table_filter_exists("upcoming")
         .assert_can_see_table_records([sooner.id, later.id])
         .assert_can_not_see_table_records([past.id])
+        .equals(
+            "query.sort",
+            json!([{ "name": "next_occurrence", "descending": false }]),
+        )
         .equals("records.data.0.title", "Sooner")
         .equals("records.data.0.agenda_items_exists", true)
         .equals("records.data.1.agenda_items_exists", false)
@@ -61,7 +65,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         (&json!("IconColumn"), &json!("Agenda"), &json!(true))
     );
 
-    // Turning the filter off lists the past meetups too.
+    // Turning the filter off lists the past meetups too, after the upcoming ones.
     app.halogen()
         .filter_named("upcoming", false)
         .index::<MeetupResource>()
@@ -69,7 +73,9 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
         .await
         .assert_halogen()
         .assert_count_table_records(3)
-        .equals("records.data.0.title", "Past");
+        .equals("records.data.0.title", "Sooner")
+        .equals("records.data.1.title", "Later")
+        .equals("records.data.2.title", "Past");
     Ok(())
 }
 

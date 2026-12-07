@@ -1,17 +1,31 @@
-import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord, Translator } from '@halogenhq/core';
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import type {
+    CursorPaginator,
+    Paginator,
+    PaginatorLink,
+    Records,
+    ResourceRecord,
+    Table,
+    Translator,
+} from '@halogenhq/core';
+import { extremePages, leavesPagesOut, typedPage, type PageChange as PaginationChanges } from '@halogenhq/core/table';
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
-/** The query-string changes of a page visit. `undefined` drops a parameter. */
-type PaginationChanges = { page?: number; per_page?: number; cursor?: string };
-
 type Props = {
     records: Records;
-    /** The page sizes that the table offers, `paginationPageOptions` in its schema. */
-    options: number[];
+    /** The table's schema, whose page sizes, links and pages the footer follows. */
+    table: Pick<
+        Table,
+        | 'paginationPageOptions'
+        | 'allPaginationPageOption'
+        | 'maxSelectableRecords'
+        | 'withoutPagination'
+        | 'extremePaginationLinks'
+    >;
     onChange: (changes: PaginationChanges) => void;
 };
 
@@ -43,14 +57,23 @@ export function paginationSummary(records: Records, t: Translator): string {
 }
 
 /**
- * The footer of a table: the range of records it shows, the page sizes it offers, and the previous, next and numbered
- * pages. It shows nothing under an empty result, which has no other page. A page turned through it brings the table's
- * top into view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't
- * open at its bottom.
+ * The footer of a table: the range of records it shows, the page sizes it offers, with "All" for the table's
+ * `allPaginationPageOption`, and the previous, next and numbered pages, with the first and the last for its
+ * `extremePaginationLinks` and a field to type a page's number in when the numbered pages leave some out. A table
+ * `withoutPagination` offers no page sizes, and previous and next only when more records match than its one page holds.
+ * It shows nothing under an empty result, which has no other page. A page turned through it brings the table's top into
+ * view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't open at
+ * its bottom.
  */
-export function DataTablePagination({ records, options, onChange }: Props) {
+export function DataTablePagination({ records, table, onChange }: Props) {
     const t = useTranslator();
-    const items = options.map((size) => ({ value: String(size), label: String(size) }));
+    const items = table.paginationPageOptions.map((size) => ({
+        value: String(size),
+        label:
+            table.allPaginationPageOption && size === table.maxSelectableRecords
+                ? t('table.pagination.all')
+                : String(size),
+    }));
     const root = useRef<HTMLDivElement>(null);
     const turning = useRef(false);
     const turn = (changes: PaginationChanges) => {
@@ -81,12 +104,14 @@ export function DataTablePagination({ records, options, onChange }: Props) {
         next = records.next_page_url ? { page: records.current_page + 1 } : null;
     }
     if (records.data.length === 0 && !previous) return null;
+    const extremes = table.extremePaginationLinks ? extremePages(records) : { first: null, last: null };
+    const pager = !table.withoutPagination || previous || next;
 
     return (
         <div ref={root} className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>{paginationSummary(records, t)}</span>
             <div className="flex flex-wrap items-center gap-2">
-                {items.length > 1 && (
+                {!table.withoutPagination && items.length > 1 && (
                     <>
                         <span>{t('table.pagination.per_page')}</span>
                         <Select
@@ -109,27 +134,59 @@ export function DataTablePagination({ records, options, onChange }: Props) {
                         </Select>
                     </>
                 )}
-                <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
-                    <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && turn(previous)}>
-                        <ChevronLeftIcon />
-                        {t('table.pagination.previous')}
-                    </Button>
-                    {numbered && (
-                        <>
-                            <span className="px-1 sm:hidden">
-                                {t('table.pagination.page', {
-                                    page: numbered.current_page,
-                                    pages: Math.max(numbered.last_page, 1),
-                                })}
-                            </span>
-                            <PageLinks links={numbered.links} onChange={turn} />
-                        </>
-                    )}
-                    <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
-                        {t('table.pagination.next')}
-                        <ChevronRightIcon />
-                    </Button>
-                </nav>
+                {pager && (
+                    <nav aria-label={t('table.pagination.label')} className="flex flex-wrap items-center gap-1">
+                        {table.extremePaginationLinks && (
+                            <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label={t('table.pagination.first')}
+                                disabled={!extremes.first}
+                                onClick={() => extremes.first && turn(extremes.first)}
+                            >
+                                <ChevronsLeftIcon />
+                            </Button>
+                        )}
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!previous}
+                            onClick={() => previous && turn(previous)}
+                        >
+                            <ChevronLeftIcon />
+                            {t('table.pagination.previous')}
+                        </Button>
+                        {numbered && (
+                            <>
+                                <span className="px-1 sm:hidden">
+                                    {t('table.pagination.page', {
+                                        page: numbered.current_page,
+                                        pages: Math.max(numbered.last_page, 1),
+                                    })}
+                                </span>
+                                <PageLinks links={numbered.links} onChange={turn} />
+                            </>
+                        )}
+                        <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
+                            {t('table.pagination.next')}
+                            <ChevronRightIcon />
+                        </Button>
+                        {table.extremePaginationLinks && 'last_page' in records && (
+                            <Button
+                                variant="outline"
+                                size="icon-sm"
+                                aria-label={t('table.pagination.last')}
+                                disabled={!extremes.last}
+                                onClick={() => extremes.last && turn(extremes.last)}
+                            >
+                                <ChevronsRightIcon />
+                            </Button>
+                        )}
+                        {numbered && leavesPagesOut(numbered.links) && (
+                            <PageJump lastPage={numbered.last_page} onChange={turn} />
+                        )}
+                    </nav>
+                )}
             </div>
         </div>
     );
@@ -167,5 +224,34 @@ function PageLinks({ links, onChange }: { links: PaginatorLink[]; onChange: (cha
                 );
             })}
         </ul>
+    );
+}
+
+/**
+ * A field to type the number of a page in, from `sm` up, which the pager offers when its numbered pages leave some out:
+ * Enter goes to that page, when the list has it.
+ */
+function PageJump({ lastPage, onChange }: { lastPage: number; onChange: (changes: PaginationChanges) => void }) {
+    const t = useTranslator();
+    const [text, setText] = useState('');
+    return (
+        <Input
+            type="number"
+            inputMode="numeric"
+            min={1}
+            max={lastPage}
+            value={text}
+            placeholder={t('table.pagination.jump')}
+            aria-label={t('table.pagination.jump')}
+            className="hidden h-(--control-h-sm) w-28 sm:block"
+            onValueChange={setText}
+            onKeyDown={(event) => {
+                if (event.key !== 'Enter') return;
+                const page = typedPage(text, lastPage);
+                if (page === null) return;
+                setText('');
+                onChange({ page });
+            }}
+        />
     );
 }

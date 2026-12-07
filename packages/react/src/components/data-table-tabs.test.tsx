@@ -10,7 +10,7 @@ afterEach(cleanup);
 
 const tabs = [
     { name: 'all', label: 'All' },
-    { name: 'drafts', label: 'Drafts', badgeCount: true },
+    { name: 'drafts', label: 'Drafts', badgeCount: true, badgeColor: 'warning' },
     { name: 'scheduled', label: 'Scheduled' },
 ] as TableTab[];
 
@@ -41,6 +41,7 @@ describe('DataTableTabs', () => {
         expect(screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected')).toBe('true');
         const drafts = screen.getByRole('tab', { name: /^Drafts/ });
         expect(drafts.textContent).toBe('Drafts4');
+        expect(screen.getByText('4').className).toContain('text-warning-text');
         fireEvent.click(drafts);
         expect(onChange).toHaveBeenCalledWith('drafts');
         expect(drafts.getAttribute('aria-selected')).toBe('true');

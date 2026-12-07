@@ -1,17 +1,4 @@
-import type { Column, TableDensity } from './schema.gen';
-
-/**
- * How a viewer lays a table out: which columns show, in which order, which stay pinned at the start while the rest
- * scrolls, how wide the columns they resized are, in pixels, and how dense the rows are. The browser keeps it per panel
- * and resource, and it names the schema's columns only.
- */
-export type TableLayout = {
-    columnVisibility: Record<string, boolean>;
-    columnOrder: string[];
-    pinned: string[];
-    columnSizing: Record<string, number>;
-    density: TableDensity;
-};
+import type { Column, TableDensity, TableLayout } from './schema.gen';
 
 /** The narrowest and widest a viewer may make a column, in pixels. */
 export const MIN_COLUMN_WIDTH = 48;

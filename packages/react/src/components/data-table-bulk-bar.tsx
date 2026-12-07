@@ -7,10 +7,12 @@ import type {
     Resource,
     TableQuery,
 } from '@halogenhq/core';
+import { filterParams } from '@halogenhq/core/filters';
+import { selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
 import { ActionTrigger } from '@/components/actions/action-trigger';
@@ -26,7 +28,6 @@ import { toast } from '@/lib/toast';
 type SelectableTable = {
     getSelectedRowIds: () => string[];
     getIsAllPageRowsSelected: () => boolean;
-    toggleAllPageRowsSelected: (value?: boolean) => void;
 };
 
 type Props = {
@@ -60,7 +61,8 @@ const SHOWN_BULK_ACTIONS = 3;
  * a row never moves the rows: it floats over the table's top and stays in view as the page scrolls, and on a touch
  * screen or a phone it sits at the bottom of the screen. It counts the selection, offers to extend a selected page to
  * every matching record, unless the table selects the current page only or more records match than it may select, and
- * shows two or three bulk actions as buttons, with the rest in a menu. The server runs a bulk action record by record,
+ * shows two or three bulk actions as buttons, with the rest in a menu. A row deselected once every matching record is
+ * selected stays out of the run, which sends the deselected rows' keys as `except`. The server runs a bulk action record by record,
  * rejecting those it doesn't allow, and flashes how many it ran on and which it didn't.
  *
  * A bulk action that requires versions sends each selected row's version as its page showed it, so that the server
@@ -82,13 +84,13 @@ export function DataTableBulkBar({
     const t = useTranslator();
     const plural = new Intl.PluralRules(usePage().props.panel.locale);
     const resourceActions = useResourceActions(resource, runner);
-    const { allMatching, setAllMatching, clear } = selection;
+    const { allMatching, selectAll, except, clear } = selection;
     const selected = table.getSelectedRowIds();
     // The versions of the rows of each page the selection went through, which a selection on another page keeps.
     const seen = useRef<RecordVersions>({});
     Object.assign(seen.current, versions);
     const total = recordsTotal(records);
-    const count = allMatching && total !== null ? total : selected.length;
+    const count = selectionCount(selection.selection, total, selected.length);
     // The model's labels are its singular and its plural, so a locale's other plural forms take the plural.
     const label = (count: number) =>
         t('table.records', {
@@ -96,17 +98,12 @@ export function DataTableBulkBar({
             label: plural.select(count) === 'one' ? resource.modelLabel : resource.pluralModelLabel,
         });
 
-    useEffect(() => {
-        if (allMatching && !table.getIsAllPageRowsSelected()) table.toggleAllPageRowsSelected(true);
-    }, [allMatching, records.data]);
-
-    // With every matching record selected, the search and filters of the query string pick the records.
+    // With every matching record selected, the searches and filters of the query string pick the records.
     const params = new URLSearchParams();
     if (query.search) params.set('search', query.search);
-    for (const [name, value] of Object.entries(query.filters)) {
-        if (Array.isArray(value)) for (const item of value) params.append(`filter[${name}][]`, item);
-        else params.set(`filter[${name}]`, value);
-    }
+    for (const [name, value] of Object.entries(query.searchColumns)) params.set(`search_columns[${name}]`, value);
+    for (const [name, value] of Object.entries(query.filters))
+        for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
     const url = (action: Action) => {
         const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
         return allMatching && params.size ? `${url}?${params}` : url;
@@ -119,14 +116,14 @@ export function DataTableBulkBar({
         }
         // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
         if (builtinName(action) === 'export') {
-            return resourceActions.exportSelection(allMatching ? { count } : { keys: selected, count });
+            return resourceActions.exportSelection(allMatching ? { except, count } : { keys: selected, count });
         }
         const keys = { keys: selected };
         const chosen = action.requiresVersion
             ? { ...keys, versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))) }
             : keys;
         const options: RunOptions = {
-            selection: allMatching ? { all: true } : chosen,
+            selection: allMatching ? { all: true, except } : chosen,
             // A modal without a heading of its own names what the action runs on, and the built-in delete what goes.
             heading: action.modalHeading
                 ? undefined
@@ -226,12 +223,14 @@ export function DataTableBulkBar({
                         )}
                     >
                         <span role="status" className="font-medium tabular-nums">
-                            {allMatching
-                                ? t('table.selection.all_matching', { records: label(count) })
-                                : t('table.selection.count', { count })}
+                            {!allMatching
+                                ? t('table.selection.count', { count })
+                                : except.length && total !== null
+                                  ? t('table.selection.all_matching_except', { count, records: label(total) })
+                                  : t('table.selection.all_matching', { records: label(count) })}
                         </span>
                         {canSelectAll && (
-                            <Button variant="link" size="sm" className="px-0" onClick={() => setAllMatching(true)}>
+                            <Button variant="link" size="sm" className="px-0" onClick={selectAll}>
                                 {t('table.selection.select_all', { records: label(total ?? 0) })}
                             </Button>
                         )}

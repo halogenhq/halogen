@@ -141,7 +141,7 @@ pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
-pub use repeater::Repeater;
+pub use repeater::{Repeater, RepeaterColumn};
 pub use rich_editor::{
     MergeTag, RichEditor, RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool,
     RichEditorToolbarItem, TextColor, ToolbarButtonGroup,

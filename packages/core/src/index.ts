@@ -7,8 +7,12 @@
  * Every module that this entry exports joins the panel's shell chunk, so the code that only a lazy component runs is
  * an entry of its own: the registry of the host's components is `@halogenhq/core/registry`, a file field's uploads are
  * `@halogenhq/core/upload`, what the browser does to an image before a file field uploads it is
- * `@halogenhq/core/image`, how a chart widget reads its buckets and comparisons is `@halogenhq/core/chart`, and how an
- * import's dialog reads a file's header row is `@halogenhq/core/import`.
+ * `@halogenhq/core/image`, how a chart widget reads its buckets and comparisons is `@halogenhq/core/chart`, how an
+ * import's dialog reads a file's header row is `@halogenhq/core/import`, how a list's table writes its sort, runs its
+ * rows under their groups and names its search is `@halogenhq/core/table`, how a list field's items are reordered is
+ * `@halogenhq/core/sortable`, a table's filters and their form are `@halogenhq/core/filters`, a date filter's presets
+ * and range ends are `@halogenhq/core/date-filter`, and the rules of a table's query builder are
+ * `@halogenhq/core/query-builder`.
  */
 
 export * from './schema.gen';
@@ -23,7 +27,6 @@ export * from './derive';
 export * from './errors';
 export * from './expr';
 export * from './field-text';
-export * from './filters';
 export * from './form-store';
 export * from './format';
 export * from './i18n';

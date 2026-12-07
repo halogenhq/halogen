@@ -39,6 +39,7 @@ mod resource;
 mod resource_url;
 pub mod rich_content;
 mod routes;
+mod saved_views;
 pub mod table;
 pub mod testing;
 mod trace;
@@ -51,8 +52,8 @@ pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, database_notification, page,
-    relation_manager, resource,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, database_notification, page,
+    relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -76,6 +77,7 @@ pub use render_hook::RenderHook;
 pub use renderer::Renderer;
 pub use resource::{ModelResource, RecordAbility, Resource, ResourceAbility};
 pub use resource_url::{RedirectPage, ResourcePage};
+pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 

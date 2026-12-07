@@ -163,6 +163,36 @@ fn no_rust_sample_is_ignored() {
     assert!(ignored.is_empty(), "every Rust sample compiles: {ignored:?}");
 }
 
+/// A sample is written as code in the reader's own crate (`use crate::models::…`), which can't resolve once rustdoc
+/// merges the samples into one crate, and that failed merge costs rustc far longer than the samples themselves.
+#[test]
+fn every_rust_sample_is_its_own_crate() {
+    let merged: Vec<_> = pages()
+        .iter()
+        .flat_map(|page| {
+            let markdown = fs::read_to_string(page).unwrap();
+            let name = file_name(page);
+            markdown
+                .lines()
+                .enumerate()
+                .filter(|(_, line)| {
+                    let info = line.trim_start().trim_start_matches("```");
+                    line.trim_start().starts_with("```")
+                        && info.starts_with("rust")
+                        && !info
+                            .split(',')
+                            .any(|attr| matches!(attr, "standalone_crate" | "test_harness"))
+                })
+                .map(|(number, _)| format!("{name}:{}", number + 1))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    assert!(
+        merged.is_empty(),
+        "mark these samples `rust,standalone_crate` (or `rust,no_run,test_harness`): {merged:?}"
+    );
+}
+
 #[test]
 fn the_links_between_the_pages_resolve() {
     let broken: Vec<_> = pages()

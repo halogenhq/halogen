@@ -1,0 +1,5 @@
+error: `halogen::Row` derives on a struct with named fields, one of them `#[row(key)]`, such as `struct CrawlError { #[row(key)] url: String, clicks: i64 }`
+ --> tests/ui/row_without_a_key.rs:4:12
+  |
+4 | pub struct CrawlError {
+  |            ^^^^^^^^^^

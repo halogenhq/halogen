@@ -251,8 +251,9 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
     })
 }
 
-/// The panel's defaults that are unsafe outside development, `local` and `testing`, the table of
-/// notifications that the database lacks, and the files disk that the panel can't write to.
+/// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
+/// notifications and saved views that the database lacks, and the files disk that the panel can't
+/// write to.
 async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
@@ -289,6 +290,16 @@ async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
                 "The database has no table of notifications, which the bell reads: run its migration.".to_owned(),
             ),
             Err(error) => findings.push(format!("The table of notifications can't be read: {error}")),
+        }
+    }
+    if let Some(store) = &panel.saved_views {
+        match store.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(
+                "The database has no table of saved views, which the lists' Views menus read: run its migration."
+                    .to_owned(),
+            ),
+            Err(error) => findings.push(format!("The table of saved views can't be read: {error}")),
         }
     }
     if let Err(error) = probe(panel.files_disk.as_deref()).await {

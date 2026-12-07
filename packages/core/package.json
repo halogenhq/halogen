@@ -45,10 +45,35 @@
             "types": "./dist/chart.d.ts",
             "import": "./dist/chart.js"
         },
+        "./filters": {
+            "@halogenhq/source": "./src/filters.ts",
+            "types": "./dist/filters.d.ts",
+            "import": "./dist/filters.js"
+        },
+        "./date-filter": {
+            "@halogenhq/source": "./src/date-filter.ts",
+            "types": "./dist/date-filter.d.ts",
+            "import": "./dist/date-filter.js"
+        },
+        "./query-builder": {
+            "@halogenhq/source": "./src/query-builder.ts",
+            "types": "./dist/query-builder.d.ts",
+            "import": "./dist/query-builder.js"
+        },
         "./import": {
             "@halogenhq/source": "./src/import.ts",
             "types": "./dist/import.d.ts",
             "import": "./dist/import.js"
+        },
+        "./sortable": {
+            "@halogenhq/source": "./src/sortable.ts",
+            "types": "./dist/sortable.d.ts",
+            "import": "./dist/sortable.js"
+        },
+        "./table": {
+            "@halogenhq/source": "./src/table.ts",
+            "types": "./dist/table.d.ts",
+            "import": "./dist/table.js"
         },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
