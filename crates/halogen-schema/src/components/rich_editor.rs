@@ -12,6 +12,11 @@ use crate::Icon;
 /// column takes it and the editor is empty. An image the user attaches uploads as a file upload's
 /// does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
 /// image node) until the save stores the file under a path.
+///
+/// A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
+/// `customBlock` node with `id` and `config`), whose form and preview the server gives under the
+/// field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
+/// tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -59,9 +64,70 @@ pub struct RichEditor {
     /// The names of the plugins whose TipTap extensions the editor loads from the registry.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub plugins: Vec<String>,
+    /// The custom blocks that the user inserts, in the order the custom blocks tool lists them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub custom_blocks: Vec<RichEditorBlock>,
+    /// Whether the user mentions records by typing `@`, which the server searches at
+    /// `{resource}/fields/{name}/mentions?search=..`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub mentions: bool,
+    /// The merge tags that the user inserts by typing `{{` or from the merge tags tool, in order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub merge_tags: Vec<MergeTag>,
 }
 
 builtin!(RichEditor);
+
+/// A custom block that an editor declares. Its form, which the user fills as they insert or edit
+/// the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
+/// values answers its config and preview ([`RichEditorBlockPreview`]).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RichEditorBlock {
+    /// What the content stores as the block's `data-id`.
+    pub id: String,
+    /// What the custom blocks tool and the block's frame call it.
+    pub label: String,
+    /// The icon beside its label in the custom blocks tool.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+}
+
+/// The form of a custom block, which its modal shows.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RichEditorBlockForm {
+    /// The modal's heading: the block's label.
+    pub heading: String,
+    /// The block's form.
+    pub form: crate::Form,
+}
+
+/// A custom block's config as the server validated it, and the HTML that the editor previews it
+/// with, which the block renders.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct RichEditorBlockPreview {
+    /// The config, which the content stores as the block's `data-config`.
+    #[cfg_attr(test, ts(type = "Record<string, unknown>"))]
+    pub config: serde_json::Value,
+    /// The block's preview, HTML that the application renders and trusts.
+    pub preview: String,
+}
+
+/// A merge tag, which the content stores by its name and the application replaces as it renders it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct MergeTag {
+    /// The name that the content stores.
+    pub name: String,
+    /// What the editor shows for it, written `{{ label }}`.
+    pub label: String,
+}
 
 /// A button of the toolbar, or a dropdown of buttons.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -221,6 +287,10 @@ pub enum RichEditorTool {
     GridDelete,
     /// Files attached into the content, which upload before the save.
     AttachFiles,
+    /// A menu of the custom blocks, each of which opens its form and inserts the block.
+    CustomBlocks,
+    /// A menu of the merge tags, each of which inserts its tag.
+    MergeTags,
     /// Removes the selection's formatting.
     ClearFormatting,
     /// Undoes the last change.
@@ -274,6 +344,9 @@ mod tests {
             "linkProtocols",
             "textColors",
             "plugins",
+            "customBlocks",
+            "mentions",
+            "mergeTags",
         ] {
             assert!(html.get(absent).is_none(), "{absent}");
         }
@@ -324,6 +397,38 @@ mod tests {
                 &content["withoutStickyToolbar"]
             ),
             (&json!("12rem"), &json!("40rem"), &json!(true))
+        );
+    }
+
+    #[test]
+    fn round_trips_its_blocks_mentions_and_merge_tags() {
+        let content = round_trip(BuiltinComponent::RichEditor(RichEditor {
+            field: field("content"),
+            toolbar_buttons: vec![vec![
+                RichEditorTool::CustomBlocks.into(),
+                RichEditorTool::MergeTags.into(),
+            ]],
+            custom_blocks: vec![RichEditorBlock {
+                id: "meetup-card".into(),
+                label: "Meetup card".into(),
+                icon: Some(Icon::CalendarDays),
+            }],
+            mentions: true,
+            merge_tags: vec![MergeTag {
+                name: "first_name".into(),
+                label: "First name".into(),
+            }],
+            ..RichEditor::default()
+        }));
+        assert_eq!(content["toolbarButtons"], json!([["customBlocks", "mergeTags"]]));
+        assert_eq!(
+            content["customBlocks"],
+            json!([{ "id": "meetup-card", "label": "Meetup card", "icon": "calendar-days" }])
+        );
+        assert_eq!(content["mentions"], json!(true));
+        assert_eq!(
+            content["mergeTags"],
+            json!([{ "name": "first_name", "label": "First name" }])
         );
     }
 }

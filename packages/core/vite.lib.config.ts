@@ -7,8 +7,9 @@ import pkg from './package.json' with { type: 'json' };
 
 // The library build of `@halogenhq/core`, into `dist/`: `src/index.ts`, `src/registry.ts` for asset modules as
 // `@halogenhq/core/registry`, `src/upload.ts`, a file field's uploads, as `@halogenhq/core/upload`, `src/image.ts`, a
-// file field's image preparation, as `@halogenhq/core/image`, and `src/chart.ts`, a chart widget's buckets and
-// comparisons, as `@halogenhq/core/chart`. Every renderer's panel bundle compiles core from its sources instead. The
+// file field's image preparation, as `@halogenhq/core/image`, `src/chart.ts`, a chart widget's buckets and
+// comparisons, as `@halogenhq/core/chart`, and `src/rich-content.ts`, the editors' mentions, custom blocks and
+// Markdown images, as `@halogenhq/core/rich-content`. Every renderer's panel bundle compiles core from its sources instead. The
 // host provides Inertia, so that its code and the panel share one router, and installs the other dependencies beside
 // the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
@@ -58,6 +59,7 @@ export default defineConfig({
                 upload: 'src/upload.ts',
                 image: 'src/image.ts',
                 chart: 'src/chart.ts',
+                'rich-content': 'src/rich-content.ts',
             },
             formats: ['es'],
         },

@@ -1,11 +1,16 @@
+use std::borrow::Cow;
 use std::marker::PhantomData;
 
+use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
+use super::rich_editor::Content;
+use crate::branding::css_length;
 use crate::form::rules::text_rules;
 use crate::form::{Field, field};
 use crate::model_column::{ModelColumn, Text};
 use crate::schema::{self, MarkdownEditorTool};
 
-/// The toolbar of a Markdown editor that sets none, as Filament's without its attachments.
+/// The toolbar of a Markdown editor that sets none, as Filament's without its attachments, which a
+/// toolbar takes by holding [`MarkdownEditorTool::AttachFiles`].
 const DEFAULT_TOOLBAR: &[&[MarkdownEditorTool]] = {
     use MarkdownEditorTool::*;
     &[
@@ -17,29 +22,71 @@ const DEFAULT_TOOLBAR: &[&[MarkdownEditorTool]] = {
     ]
 };
 
+/// The images a Markdown editor attaches by default, as Filament's.
+const ACCEPTED_FILE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/gif", "image/webp"];
+const MAX_SIZE_KB: u32 = 12_288;
+
 /// A Markdown editor for a text column: a textarea whose toolbar inserts Markdown, and a preview.
 ///
 /// The column holds the Markdown as written, which may hold raw HTML: as in Filament, it is
 /// sanitized when it is rendered, as the preview renders it, rather than when it is saved. Sanitize
 /// it wherever you render it too.
+///
+/// While its toolbar holds [`MarkdownEditorTool::AttachFiles`], which the default toolbar leaves out,
+/// the user attaches images, which upload as a [`FileUpload`](crate::form::FileUpload)'s files do and take its
+/// tamper protection: the editor inserts each as `![name](token)`, and the save stores the file on the
+/// public disk and writes its URL in the token's place. An image whose URL is on the attachments'
+/// disk must be one that the record already holds, or the save is a `422`, and the images that the
+/// text no longer holds are deleted once the save commits. Markdown keeps its images' URLs, so the
+/// attachments' disk serves public URLs.
+///
+/// ```ignore
+/// MarkdownEditor::new(Comment::body)
+///     .toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::Link], &[MarkdownEditorTool::AttachFiles]])
+///     .file_attachments_directory("comments")
+///     .max_height("24rem")
+/// ```
 pub struct MarkdownEditor<M> {
     field: Field,
     toolbar_buttons: Vec<Vec<MarkdownEditorTool>>,
+    attachments: Upload,
+    min_height: Option<Cow<'static, str>>,
+    max_height: Option<Cow<'static, str>>,
     model: PhantomData<fn() -> M>,
 }
 
 impl<M> MarkdownEditor<M> {
-    /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets another.
+    /// A Markdown editor that writes `column`, labelled from the column's name unless `label` sets
+    /// another, whose attachments are images of up to 12 MB on the `public` disk, at its root.
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
         C::Value: Text,
     {
-        Self {
+        let mut storage = FileStorage::default();
+        storage.set_disk("public".to_owned());
+        storage.set_visibility(FileVisibility::Public);
+        let mut editor = Self {
             field: Field::of(&column, <C::Value as Text>::NULLABLE),
             toolbar_buttons: DEFAULT_TOOLBAR.iter().map(|group| group.to_vec()).collect(),
+            attachments: Upload {
+                storage,
+                directory: String::new(),
+                rules: FileRules {
+                    image: true,
+                    accepted_file_types: ACCEPTED_FILE_TYPES.map(String::from).into(),
+                    max_size: Some(MAX_SIZE_KB),
+                    ..FileRules::default()
+                },
+                content: Some(Content::markdown()),
+                ..Upload::default()
+            },
+            min_height: None,
+            max_height: None,
             model: PhantomData,
-        }
+        };
+        editor.settle_attachments();
+        editor
     }
 
     /// Sets the value the create page starts with, which a create also writes when the input leaves
@@ -67,6 +114,7 @@ impl<M> MarkdownEditor<M> {
     /// `toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::Italic], &[MarkdownEditorTool::Link]])`.
     pub fn toolbar_buttons(mut self, groups: &[&[MarkdownEditorTool]]) -> Self {
         self.toolbar_buttons = groups.iter().map(|group| group.to_vec()).collect();
+        self.settle_attachments();
         self
     }
 
@@ -76,17 +124,85 @@ impl<M> MarkdownEditor<M> {
             group.retain(|tool| !tools.contains(tool));
         }
         self.toolbar_buttons.retain(|group| !group.is_empty());
+        self.settle_attachments();
         self
+    }
+
+    /// Stores the attached images on the disk named `disk`, as `config/filesystems` configures it,
+    /// which serves them at public URLs: `public` unless set.
+    pub fn file_attachments_disk(mut self, disk: impl Into<String>) -> Self {
+        self.attachments.storage.set_disk(disk.into());
+        self.settle_attachments();
+        self
+    }
+
+    /// Stores the attached images in `directory` of the disk, such as `"comments"`.
+    pub fn file_attachments_directory(mut self, directory: &str) -> Self {
+        self.attachments.directory = directory.trim_matches('/').to_owned();
+        self.settle_attachments();
+        self
+    }
+
+    /// Takes only images of these MIME types, which the `mimes` rule checks by the file's content.
+    pub fn file_attachments_accepted_file_types<S: Into<String>>(mut self, types: impl IntoIterator<Item = S>) -> Self {
+        self.attachments.rules.accepted_file_types = types.into_iter().map(Into::into).collect();
+        self.settle_attachments();
+        self
+    }
+
+    /// Takes images of at most `kilobytes` kilobytes of 1,024 bytes. An upload request also stays
+    /// under the server's upload limit, 16 MB unless `LimitUploads` raises it.
+    pub fn file_attachments_max_size_kb(mut self, kilobytes: u32) -> Self {
+        self.attachments.rules.max_size = Some(kilobytes);
+        self.settle_attachments();
+        self
+    }
+
+    /// Sets the editor's least height, a CSS length such as `"16rem"`, which is `10rem` unless set.
+    #[track_caller]
+    pub fn min_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.min_height = Some(css_length(height.into()));
+        self
+    }
+
+    /// Sets the editor's greatest height, a CSS length such as `"40rem"`, past which its text
+    /// scrolls.
+    #[track_caller]
+    pub fn max_height(mut self, height: impl Into<Cow<'static, str>>) -> Self {
+        self.max_height = Some(css_length(height.into()));
+        self
+    }
+
+    fn attaches_files(&self) -> bool {
+        self.toolbar_buttons
+            .iter()
+            .flatten()
+            .any(|tool| *tool == MarkdownEditorTool::AttachFiles)
+    }
+
+    /// Gives the field its attachments' upload while the toolbar attaches files, and none otherwise.
+    fn settle_attachments(&mut self) {
+        match self.attaches_files() {
+            true => self.field.set_upload(self.attachments.clone()),
+            false => _ = self.field.take_upload(),
+        }
     }
 
     fn to_builtin(&self) -> schema::MarkdownEditor {
         let rules = self.field.field_rules();
+        let attachments = self.field.upload().map(Upload::rules);
         schema::MarkdownEditor {
             field: self.field.base(),
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
             min_length: rules.min_length_hint(),
             toolbar_buttons: self.toolbar_buttons.clone(),
+            file_attachments_accepted_file_types: attachments
+                .map(|rules| rules.accepted_file_types.clone())
+                .unwrap_or_default(),
+            file_attachments_max_size: attachments.and_then(|rules| rules.max_size),
+            min_height: self.min_height.as_deref().map(str::to_owned),
+            max_height: self.max_height.as_deref().map(str::to_owned),
         }
     }
 }
@@ -113,6 +229,10 @@ mod tests {
         assert_eq!(body["nullable"], json!(true));
         assert_eq!(body["maxLength"], json!(10_000));
         assert_eq!(body["toolbarButtons"][0], json!(["bold", "italic", "strike", "link"]));
+        assert!(
+            body.get("fileAttachmentsAcceptedFileTypes").is_none(),
+            "the toolbar attaches nothing"
+        );
 
         let title = schema(
             MarkdownEditor::new(Post::TITLE)
@@ -121,6 +241,34 @@ mod tests {
         );
         assert!(title.get("nullable").is_none());
         assert_eq!(title["toolbarButtons"], json!([["bold"]]));
+    }
+
+    #[test]
+    fn an_editor_attaches_images_while_its_toolbar_does() {
+        let body = MarkdownEditor::new(Post::BODY)
+            .toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::AttachFiles]])
+            .file_attachments_directory("/comments/")
+            .file_attachments_max_size_kb(512)
+            .min_height("12rem")
+            .max_height("24rem");
+        let upload = body.field.upload().expect("the toolbar attaches files");
+        assert!(upload.storage.is_public());
+        assert_eq!(upload.directory, "comments");
+        assert!(upload.content().is_some_and(Content::is_markdown));
+        let described = schema(body);
+        assert_eq!(
+            described["fileAttachmentsAcceptedFileTypes"],
+            json!(ACCEPTED_FILE_TYPES)
+        );
+        assert_eq!(described["fileAttachmentsMaxSize"], json!(512));
+        assert_eq!(
+            (&described["minHeight"], &described["maxHeight"]),
+            (&json!("12rem"), &json!("24rem"))
+        );
+
+        let plain = MarkdownEditor::new(Post::BODY).disable_toolbar_buttons(&[MarkdownEditorTool::AttachFiles]);
+        assert!(plain.field.upload().is_none(), "nothing uploads without the tool");
+        assert!(schema(plain).get("fileAttachmentsAcceptedFileTypes").is_none());
     }
 
     #[test]

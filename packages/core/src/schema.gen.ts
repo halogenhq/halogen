@@ -6864,6 +6864,11 @@ export type PanelLayout = "list" | "grid";
  * column takes it and the editor is empty. An image the user attaches uploads as a file upload's
  * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
  * image node) until the save stores the file under a path.
+ *
+ * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
+ * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
+ * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
+ * tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
  */
 export type RichEditor = {
 /**
@@ -6921,6 +6926,19 @@ textColors?: Array<TextColor>,
  * The names of the plugins whose TipTap extensions the editor loads from the registry.
  */
 plugins?: Array<string>,
+/**
+ * The custom blocks that the user inserts, in the order the custom blocks tool lists them.
+ */
+customBlocks?: Array<RichEditorBlock>,
+/**
+ * Whether the user mentions records by typing `@`, which the server searches at
+ * `{resource}/fields/{name}/mentions?search=..`.
+ */
+mentions?: boolean,
+/**
+ * The merge tags that the user inserts by typing `{{` or from the merge tags tool, in order.
+ */
+mergeTags?: Array<MergeTag>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -7076,7 +7094,7 @@ suffixActions?: Array<FormAction>, };
 /**
  * A button of a rich editor's toolbar, named as Filament's.
  */
-export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "highlight" | "textColor" | "small" | "paragraph" | "lead" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "details" | "table" | "tableAddColumnBefore" | "tableAddColumnAfter" | "tableDeleteColumn" | "tableAddRowBefore" | "tableAddRowAfter" | "tableDeleteRow" | "tableMergeCells" | "tableSplitCell" | "tableToggleHeaderRow" | "tableToggleHeaderCell" | "tableDelete" | "grid" | "gridAddColumnBefore" | "gridAddColumnAfter" | "gridDeleteColumn" | "gridDelete" | "attachFiles" | "clearFormatting" | "undo" | "redo";
+export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "highlight" | "textColor" | "small" | "paragraph" | "lead" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "details" | "table" | "tableAddColumnBefore" | "tableAddColumnAfter" | "tableDeleteColumn" | "tableAddRowBefore" | "tableAddRowAfter" | "tableDeleteRow" | "tableMergeCells" | "tableSplitCell" | "tableToggleHeaderRow" | "tableToggleHeaderCell" | "tableDelete" | "grid" | "gridAddColumnBefore" | "gridAddColumnAfter" | "gridDeleteColumn" | "gridDelete" | "attachFiles" | "customBlocks" | "mergeTags" | "clearFormatting" | "undo" | "redo";
 
 /**
  * A button of the toolbar, or a dropdown of buttons.
@@ -7128,8 +7146,69 @@ color: string,
 darkColor: string, };
 
 /**
+ * A custom block that an editor declares. Its form, which the user fills as they insert or edit
+ * the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
+ * values answers its config and preview ([`RichEditorBlockPreview`]).
+ */
+export type RichEditorBlock = {
+/**
+ * What the content stores as the block's `data-id`.
+ */
+id: string,
+/**
+ * What the custom blocks tool and the block's frame call it.
+ */
+label: string,
+/**
+ * The icon beside its label in the custom blocks tool.
+ */
+icon?: Icon | null, };
+
+/**
+ * The form of a custom block, which its modal shows.
+ */
+export type RichEditorBlockForm = {
+/**
+ * The modal's heading: the block's label.
+ */
+heading: string,
+/**
+ * The block's form.
+ */
+form: Form, };
+
+/**
+ * A custom block's config as the server validated it, and the HTML that the editor previews it
+ * with, which the block renders.
+ */
+export type RichEditorBlockPreview = {
+/**
+ * The config, which the content stores as the block's `data-config`.
+ */
+config: Record<string, unknown>,
+/**
+ * The block's preview, HTML that the application renders and trusts.
+ */
+preview: string, };
+
+/**
+ * A merge tag, which the content stores by its name and the application replaces as it renders it.
+ */
+export type MergeTag = {
+/**
+ * The name that the content stores.
+ */
+name: string,
+/**
+ * What the editor shows for it, written `{{ label }}`.
+ */
+label: string, };
+
+/**
  * A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is
- * the Markdown as written, which the preview sanitizes when it renders it.
+ * the Markdown as written, which the preview sanitizes when it renders it. An image that the user
+ * attaches uploads as a file upload's does, and goes in as `![name](token)` until the save stores
+ * the file and puts its public URL in the token's place.
  */
 export type MarkdownEditor = {
 /**
@@ -7148,6 +7227,22 @@ minLength?: number | null,
  * The toolbar's buttons, in groups.
  */
 toolbarButtons: Array<Array<MarkdownEditorTool>>,
+/**
+ * The MIME types of the images the user may attach. The server checks each upload's content.
+ */
+fileAttachmentsAcceptedFileTypes?: Array<string>,
+/**
+ * The largest image the user may attach, in kilobytes of 1,024 bytes.
+ */
+fileAttachmentsMaxSize?: number | null,
+/**
+ * The editor's least height, a CSS length, `10rem` unless set.
+ */
+minHeight?: string | null,
+/**
+ * The editor's greatest height, a CSS length, past which its text scrolls.
+ */
+maxHeight?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -7303,7 +7398,7 @@ suffixActions?: Array<FormAction>, };
 /**
  * A button of a Markdown editor's toolbar, named as Filament's.
  */
-export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "heading" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "table" | "undo" | "redo";
+export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "heading" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "table" | "attachFiles" | "undo" | "redo";
 
 /**
  * A list of items that each fill the form of its `children`, laid out in its `columns`. The value

@@ -20,6 +20,7 @@ use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::renderer::namespace;
+use crate::rich_content;
 use crate::{Panel, Renderer, csp};
 
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
@@ -208,6 +209,15 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.patch(
                     "/{resource}/fields/{field}/option-form/{key}",
                     field_options::update::<U>,
+                );
+                route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U>);
+                route.get(
+                    "/{resource}/fields/{field}/blocks/{block}",
+                    rich_content::block_form::<U>,
+                );
+                route.post(
+                    "/{resource}/fields/{field}/blocks/{block}",
+                    rich_content::block_preview::<U>,
                 );
                 route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));

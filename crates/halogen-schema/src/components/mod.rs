@@ -142,7 +142,10 @@ pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::Repeater;
-pub use rich_editor::{RichEditor, RichEditorTool, RichEditorToolbarItem, TextColor, ToolbarButtonGroup};
+pub use rich_editor::{
+    MergeTag, RichEditor, RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool,
+    RichEditorToolbarItem, TextColor, ToolbarButtonGroup,
+};
 pub use section::{Section, SectionAction, SectionFooterAction};
 pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
 pub use slider::Slider;

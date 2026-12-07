@@ -862,6 +862,10 @@ impl Field {
         self.upload = Some(upload);
     }
 
+    pub(crate) fn take_upload(&mut self) -> Option<Upload> {
+        self.upload.take()
+    }
+
     /// The items of a list of items, such as a repeater's, that each fill a form of their own.
     pub(crate) fn items(&self) -> Option<&Items> {
         self.items.as_ref()

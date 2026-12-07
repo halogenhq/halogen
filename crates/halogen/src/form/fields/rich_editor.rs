@@ -1,10 +1,13 @@
+use std::any::TypeId;
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::fmt;
 use std::marker::PhantomData;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 
 use ammonia::Builder;
 use ammonia::url::{ParseError, Url};
+use serde::Serialize;
 use serde_json::{Map, Value, json};
 
 use super::file_upload::{FileRules, FileStorage, FileVisibility, Upload};
@@ -12,6 +15,7 @@ use crate::branding::css_length;
 use crate::form::{Field, field};
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, RichContent};
+use crate::rich_content::{Block, BlockType, CustomBlock, MentionSearch, Mentions, markdown};
 use crate::schema::{self, Icon, RichEditorTool};
 use crate::url::SCHEMES;
 
@@ -89,6 +93,9 @@ const STYLES: [&str; 4] = ["text-align", "color", "width", "min-width"];
 /// The values of a `<div>`'s `data-type`: a collapsible section's content, a grid and its columns.
 const DIV_TYPES: [&str; 3] = ["detailsContent", "grid", "gridColumn"];
 
+/// The attributes of a custom block's `<div>`, and of a mention's or a merge tag's `<span>`.
+const NODE_ATTRIBUTES: [&str; 3] = ["data-id", "data-config", "data-label"];
+
 /// The nodes and marks of TipTap's JSON document that the editor writes without attributes, beside
 /// those whose attributes the sanitizer checks.
 const BLOCKS: [&str; 12] = [
@@ -117,11 +124,12 @@ const MARKS: [&str; 9] = [
     "small",
 ];
 
-/// How a rich editor's column holds its content.
+/// How a rich editor's column holds its content, or for a Markdown editor's attachments, Markdown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum ContentFormat {
     Html,
     Json,
+    Markdown,
 }
 
 /// A plugin of rich editors: TipTap extensions, which the renderer loads from the registry under the
@@ -157,18 +165,87 @@ pub trait RichEditorPlugin: 'static {
 /// Elements, nodes or marks by name, each with the attributes it keeps.
 type Allowed = &'static [(&'static str, &'static [&'static str])];
 
-/// What an editor's sanitizer keeps beside the editor's own output: the keys of its text colors, its
-/// links' other schemes, and its plugins' elements, nodes and marks.
-#[derive(Debug, Default)]
-struct Rules {
-    colors: Vec<String>,
-    schemes: Vec<String>,
-    elements: Vec<Allowed>,
-    nodes: Vec<Allowed>,
-    marks: Vec<Allowed>,
+/// What an editor's sanitizer, or a renderer's, keeps beside the editor's own output: the keys of its
+/// text colors, its links' other schemes, its plugins' elements, nodes and marks, its custom blocks,
+/// whether it takes mentions, and the names of its merge tags.
+#[derive(Default)]
+pub(crate) struct Rules {
+    pub(crate) colors: Vec<String>,
+    pub(crate) schemes: Vec<String>,
+    pub(crate) elements: Vec<Allowed>,
+    pub(crate) nodes: Vec<Allowed>,
+    pub(crate) marks: Vec<Allowed>,
+    pub(crate) blocks: Vec<Arc<dyn BlockType>>,
+    pub(crate) mentions: bool,
+    /// What the mentions search, for an editor's.
+    pub(crate) mention_search: Option<Arc<MentionSearch>>,
+    pub(crate) merge_tags: Vec<String>,
+    /// Whether every merge tag is kept, as a renderer keeps them for its values to replace.
+    pub(crate) every_merge_tag: bool,
+}
+
+impl fmt::Debug for Rules {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Rules")
+            .field("colors", &self.colors)
+            .field("schemes", &self.schemes)
+            .field(
+                "blocks",
+                &self.blocks.iter().map(|block| block.id()).collect::<Vec<_>>(),
+            )
+            .field("mentions", &self.mentions)
+            .field("merge_tags", &self.merge_tags)
+            .finish_non_exhaustive()
+    }
 }
 
 impl Rules {
+    /// The declared custom block whose ID is `id`.
+    pub(crate) fn block(&self, id: &str) -> Option<&Arc<dyn BlockType>> {
+        self.blocks.iter().find(|block| block.id() == id)
+    }
+
+    /// Declares the custom block `B`, once.
+    pub(crate) fn add_block<B: CustomBlock>(&mut self) {
+        if self.block(B::ID).is_none() {
+            self.blocks.push(Arc::new(Block::<B>::new()));
+        }
+    }
+
+    /// Keeps the plugin `P`'s elements, nodes and marks.
+    pub(crate) fn add_plugin<P: RichEditorPlugin>(&mut self) {
+        self.elements.push(P::ELEMENTS);
+        self.nodes.push(P::NODES);
+        self.marks.push(P::MARKS);
+    }
+
+    /// Lets links take the URL schemes `protocols` beside the panel's.
+    #[track_caller]
+    pub(crate) fn set_link_protocols(&mut self, protocols: impl IntoIterator<Item = &'static str>) {
+        self.schemes = protocols
+            .into_iter()
+            .map(|scheme| {
+                let valid = scheme.starts_with(|first: char| first.is_ascii_lowercase())
+                    && scheme
+                        .chars()
+                        .all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || "+-.".contains(char));
+                assert!(
+                    valid && !["javascript", "vbscript", "data", "blob", "file"].contains(&scheme),
+                    "`{scheme}` isn't a link protocol that a rich editor takes"
+                );
+                scheme.to_owned()
+            })
+            .collect();
+    }
+
+    fn is_merge_tag(&self, name: &str) -> bool {
+        self.every_merge_tag || self.merge_tags.iter().any(|tag| tag == name)
+    }
+
+    fn has_merge_tags(&self) -> bool {
+        self.every_merge_tag || !self.merge_tags.is_empty()
+    }
+
     fn is_link(&self, url: &str) -> bool {
         match Url::parse(url) {
             Ok(url) => SCHEMES.contains(&url.scheme()) || self.schemes.iter().any(|scheme| scheme == url.scheme()),
@@ -182,6 +259,14 @@ impl Rules {
             .flat_map(|allowed| allowed.iter())
             .find_map(|(allowed, attributes)| (*allowed == name).then_some(*attributes))
     }
+
+    /// Whether a plugin's element `name` takes the attribute `attribute`.
+    fn element_takes(elements: &[Allowed], name: &str, attribute: &str) -> bool {
+        elements
+            .iter()
+            .flat_map(|allowed| allowed.iter())
+            .any(|(element, attributes)| *element == name && attributes.contains(&attribute))
+    }
 }
 
 /// The rich content that a rich editor's file upload holds its attachments in: its format, and the
@@ -193,12 +278,51 @@ pub(crate) struct Content {
 }
 
 impl Content {
-    pub(crate) fn attachment_ids(&self, value: &Value) -> Vec<String> {
-        attachment_ids(self.format, &self.rules(), value)
+    /// The attachments of a Markdown editor, whose images are Markdown's.
+    pub(crate) fn markdown() -> Self {
+        Self {
+            format: ContentFormat::Markdown,
+            rules: Arc::default(),
+        }
     }
 
-    pub(crate) fn attach(&self, value: &mut Value, resolve: impl Fn(&str) -> Option<(String, Option<String>)>) {
-        attach(self.format, &self.rules(), value, resolve);
+    pub(crate) fn is_markdown(&self) -> bool {
+        self.format == ContentFormat::Markdown
+    }
+
+    /// The paths and tokens of the attachments that `value` holds. Markdown holds a stored image by
+    /// its URL, which starts with `base`, the URL of the disk's root.
+    pub(crate) fn attachment_ids(&self, value: &Value, base: Option<&str>) -> Vec<String> {
+        match (self.format, value) {
+            (ContentFormat::Markdown, Value::String(text)) => markdown::attachment_ids(text, base.unwrap_or_default()),
+            (ContentFormat::Markdown, _) => Vec::new(),
+            (format, value) => attachment_ids(format, &self.rules(), value),
+        }
+    }
+
+    pub(crate) fn attach(
+        &self,
+        value: &mut Value,
+        base: Option<&str>,
+        resolve: impl Fn(&str) -> Option<(String, Option<String>)>,
+    ) {
+        match (self.format, value) {
+            (ContentFormat::Markdown, Value::String(text)) => {
+                markdown::attach(text, base.unwrap_or_default(), resolve);
+            }
+            (ContentFormat::Markdown, _) => {}
+            (format, value) => attach(format, &self.rules(), value, resolve),
+        }
+    }
+
+    /// The custom block of the editor whose ID is `id`.
+    pub(crate) fn block(&self, id: &str) -> Option<Arc<dyn BlockType>> {
+        self.rules().block(id).cloned()
+    }
+
+    /// What the editor's mentions search, when it takes mentions.
+    pub(crate) fn mention_search(&self) -> Option<Arc<MentionSearch>> {
+        self.rules().mention_search.clone()
     }
 
     fn rules(&self) -> std::sync::RwLockReadGuard<'_, Rules> {
@@ -403,6 +527,15 @@ impl TextColor {
         .collect()
     }
 
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The CSS color of the text in either mode, as the editor styles it.
+    pub(crate) fn css(&self) -> String {
+        format!("light-dark({}, {})", self.color, self.dark_color)
+    }
+
     fn to_schema(&self) -> schema::TextColor {
         schema::TextColor {
             name: self.name.to_owned(),
@@ -442,6 +575,13 @@ fn css_color(color: &'static str) -> &'static str {
 /// [`TextColor::defaults`] unless [`text_colors`](Self::text_colors) sets others, and a plugin adds
 /// TipTap extensions with the elements that the sanitizer then keeps (see [`RichEditorPlugin`]).
 ///
+/// A [custom block](Self::custom_block) is a typed block with a form, which the content stores with
+/// its config, and which the server previews in the editor and renders with
+/// [`rich_content::render`](crate::rich_content::render). [`mentions`](Self::mentions) lets the user
+/// mention records as they type `@`, from a search on the server, and
+/// [`merge_tags`](Self::merge_tags) inserts typed placeholders that the renderer fills. The
+/// sanitizer keeps only the blocks, mentions and merge tags that the editor declares.
+///
 /// ```ignore
 /// RichEditor::new(Post::body).file_attachments_disk("public").file_attachments_directory("attachments")
 /// RichEditor::new(Post::content).toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic]])
@@ -457,6 +597,7 @@ pub struct RichEditor<M, V> {
     max_height: Option<Cow<'static, str>>,
     resizable_images: bool,
     plugins: Vec<&'static str>,
+    merge_tags: Vec<(String, String)>,
     rules: Arc<RwLock<Rules>>,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -515,6 +656,7 @@ impl<M, V> RichEditor<M, V> {
             max_height: None,
             resizable_images: false,
             plugins: Vec::new(),
+            merge_tags: Vec::new(),
             rules,
             model: PhantomData,
         };
@@ -613,21 +755,7 @@ impl<M, V> RichEditor<M, V> {
     /// `data`, `blob` and `file`.
     #[track_caller]
     pub fn link_protocols(mut self, protocols: impl IntoIterator<Item = &'static str>) -> Self {
-        let schemes = protocols
-            .into_iter()
-            .map(|scheme| {
-                let valid = scheme.starts_with(|first: char| first.is_ascii_lowercase())
-                    && scheme
-                        .chars()
-                        .all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || "+-.".contains(char));
-                assert!(
-                    valid && !["javascript", "vbscript", "data", "blob", "file"].contains(&scheme),
-                    "`{scheme}` isn't a link protocol that a rich editor takes"
-                );
-                scheme.to_owned()
-            })
-            .collect();
-        self.rules_mut().schemes = schemes;
+        self.rules_mut().set_link_protocols(protocols);
         self
     }
 
@@ -635,11 +763,51 @@ impl<M, V> RichEditor<M, V> {
     pub fn plugin<P: RichEditorPlugin>(mut self) -> Self {
         if !self.plugins.contains(&P::NAME) {
             self.plugins.push(P::NAME);
-            let mut rules = self.rules_mut();
-            rules.elements.push(P::ELEMENTS);
-            rules.nodes.push(P::NODES);
-            rules.marks.push(P::MARKS);
+            self.rules_mut().add_plugin::<P>();
         }
+        self
+    }
+
+    /// Lets the user insert the custom block `B` from the custom blocks tool, which the toolbar
+    /// needs: [`RichEditorTool::CustomBlocks`]. The content keeps a block of a type that the editor
+    /// declares, with a config that decodes into it, and drops any other.
+    pub fn custom_block<B: CustomBlock>(mut self) -> Self {
+        self.rules_mut().add_block::<B>();
+        self
+    }
+
+    /// Lets the user mention a record of `R` by typing `@`, from the records that `mentions`
+    /// searches on the server: those of `R`'s resource in the panel, in its query scope, when its
+    /// policy allows the user to `view_any` them. The content stores a mention as the record's key
+    /// and its label at the time.
+    pub fn mentions<R: 'static>(mut self, mentions: Mentions<R>) -> Self {
+        let mut rules = self.rules_mut();
+        rules.mentions = true;
+        rules.mention_search = Some(Arc::new(MentionSearch {
+            model: TypeId::of::<R>(),
+            options: mentions.into_options(),
+        }));
+        drop(rules);
+        self
+    }
+
+    /// Lets the user insert `tags` by typing `{{` or from the merge tags tool
+    /// ([`RichEditorTool::MergeTags`]), each a value of a type whose serde form is its name, with its
+    /// label, as `merge_tags(SubscriberTag::options())` gives them. The content stores a tag by its
+    /// name, and keeps only these; the renderer replaces each with its value (see
+    /// [`RichContentRenderer::merge_tags`](crate::rich_content::RichContentRenderer::merge_tags)).
+    ///
+    /// # Panics
+    ///
+    /// When a tag doesn't serialize as a string.
+    #[track_caller]
+    pub fn merge_tags<T: Serialize, L: Into<String>>(mut self, tags: impl IntoIterator<Item = (T, L)>) -> Self {
+        self.merge_tags = tags
+            .into_iter()
+            .map(|(tag, label)| (merge_tag_name(&tag), label.into()))
+            .collect();
+        let names = self.merge_tags.iter().map(|(name, _)| name.clone()).collect();
+        self.rules_mut().merge_tags = names;
         self
     }
 
@@ -738,11 +906,41 @@ impl<M, V> RichEditor<M, V> {
                 .clone(),
             text_colors: self.colors().iter().map(TextColor::to_schema).collect(),
             plugins: self.plugins.iter().map(|name| (*name).to_owned()).collect(),
+            custom_blocks: self
+                .rules
+                .read()
+                .unwrap_or_else(PoisonError::into_inner)
+                .blocks
+                .iter()
+                .map(|block| schema::RichEditorBlock {
+                    id: block.id().to_owned(),
+                    label: block.label(),
+                    icon: block.icon(),
+                })
+                .collect(),
+            mentions: self.rules.read().unwrap_or_else(PoisonError::into_inner).mentions,
+            merge_tags: self
+                .merge_tags
+                .iter()
+                .map(|(name, label)| schema::MergeTag {
+                    name: name.clone(),
+                    label: label.clone(),
+                })
+                .collect(),
         }
     }
 }
 
 field!(RichEditor<V>);
+
+/// The name that the content stores a merge tag by: its serde form, which must be a string.
+#[track_caller]
+pub(crate) fn merge_tag_name<T: Serialize>(tag: &T) -> String {
+    match serde_json::to_value(tag) {
+        Ok(Value::String(name)) if !name.is_empty() => name,
+        _ => panic!("a merge tag must serialize as a name, such as a unit variant of an enum"),
+    }
+}
 
 /// The content a save writes for `value`: sanitized, or for an empty editor, `null`, or an empty
 /// string for a text column that doesn't take `null`. A JSON value that isn't a document is reset to
@@ -751,14 +949,14 @@ fn sanitize(format: ContentFormat, rules: &Rules, nullable: bool, value: Value) 
     match (format, value) {
         (_, Value::Null) => Value::Null,
         (ContentFormat::Html, Value::String(html)) => {
-            let html = html_builder(rules).clean(&html).to_string();
+            let html = settle_nodes(&html_builder(rules).clean(&html).to_string(), rules);
             match is_blank_html(&html) {
                 true if nullable => Value::Null,
                 true => Value::String(String::new()),
                 false => Value::String(html),
             }
         }
-        (ContentFormat::Html, value) => value,
+        (ContentFormat::Html | ContentFormat::Markdown, value) => value,
         (ContentFormat::Json, value) => {
             let document = sanitize_document(&value, rules);
             if is_blank_node(&document) {
@@ -790,7 +988,7 @@ fn attachment_ids(format: ContentFormat, rules: &Rules, value: &Value) -> Vec<St
             builder.clean(html);
             std::mem::take(&mut *ids.lock().unwrap_or_else(PoisonError::into_inner))
         }
-        (ContentFormat::Html, _) => Vec::new(),
+        (ContentFormat::Html | ContentFormat::Markdown, _) => Vec::new(),
         (ContentFormat::Json, value) => {
             let mut ids = Vec::new();
             visit_images(value, 0, &mut |attrs| {
@@ -840,7 +1038,7 @@ fn attach(
             });
             *html = builder.clean(&rewritten).to_string();
         }
-        (ContentFormat::Html, _) => {}
+        (ContentFormat::Html | ContentFormat::Markdown, _) => {}
         (ContentFormat::Json, value) => visit_images_mut(value, 0, &mut |attrs| {
             let Some(Value::String(id)) = attrs.remove("id") else {
                 return;
@@ -863,7 +1061,7 @@ static HTML: LazyLock<Builder<'static>> = LazyLock::new(|| html_builder(&DEFAULT
 /// `html` with only what the editor's allow-list keeps, as a field's Markdown hint and helper text and a
 /// notification's Markdown body reach the browser.
 pub(crate) fn sanitize_html(html: &str) -> String {
-    HTML.clean(html).to_string()
+    settle_nodes(&HTML.clean(html).to_string(), &DEFAULT_RULES)
 }
 
 /// The allow-list of the editor's HTML: its elements, their attributes, the styles of `STYLES`, and
@@ -871,8 +1069,11 @@ pub(crate) fn sanitize_html(html: &str) -> String {
 /// editor's link protocols. A `<div>` keeps only the `lead` class and the `data-type`s of
 /// `DIV_TYPES`, a grid at most 12 columns, and a `<span>` only the `data-color` of the editor's text
 /// colors. A `<script>` or a `<style>` is dropped with its content, and links open without access to
-/// the page. A plugin's elements keep the attributes it names.
-fn html_builder(rules: &Rules) -> Builder<'_> {
+/// the page. A plugin's elements keep the attributes it names. A `<div>` and a `<span>` keep the
+/// `data-type`s of the custom blocks, mentions and merge tags only where the rules declare them, and
+/// every `<div>` and `<span>` keeps their `data-id`, `data-config` and `data-label`, which
+/// [`settle_nodes`] then checks.
+pub(crate) fn html_builder(rules: &Rules) -> Builder<'_> {
     static GRID_COLUMNS: LazyLock<Vec<String>> =
         LazyLock::new(|| (1..=MAX_GRID_COLUMNS).map(|columns| columns.to_string()).collect());
     let styled = || HashSet::from(["style"]);
@@ -896,6 +1097,20 @@ fn html_builder(rules: &Rules) -> Builder<'_> {
         ("th", HashSet::from(["colspan", "rowspan", "colwidth"])),
         ("td", HashSet::from(["colspan", "rowspan", "colwidth"])),
     ]);
+    let mut div_types = HashSet::from(DIV_TYPES);
+    let mut span_types = HashSet::new();
+    if !rules.blocks.is_empty() {
+        div_types.insert("customBlock");
+    }
+    if rules.mentions {
+        span_types.insert("mention");
+    }
+    if rules.has_merge_tags() {
+        span_types.insert("mergeTag");
+    }
+    // Kept for `settle_nodes`, which tells a node that the editor doesn't declare by them.
+    attributes.insert("div", HashSet::from(NODE_ATTRIBUTES));
+    attributes.entry("span").or_default().extend(NODE_ATTRIBUTES);
     let mut tags = HashSet::from(TAGS);
     for (element, allowed) in rules.elements.iter().flat_map(|allowed| allowed.iter()) {
         tags.insert(element);
@@ -913,13 +1128,20 @@ fn html_builder(rules: &Rules) -> Builder<'_> {
             (
                 "div",
                 HashMap::from([
-                    ("data-type", HashSet::from(DIV_TYPES)),
+                    ("data-type", div_types),
                     ("data-cols", GRID_COLUMNS.iter().map(String::as_str).collect()),
                 ]),
             ),
             (
                 "span",
-                HashMap::from([("data-color", rules.colors.iter().map(String::as_str).collect())]),
+                HashMap::from([
+                    ("data-color", rules.colors.iter().map(String::as_str).collect()),
+                    ("data-type", span_types),
+                    (
+                        "data-mention-suggestion-char",
+                        HashSet::from_iter(rules.mentions.then_some("@")),
+                    ),
+                ]),
             ),
         ]))
         .allowed_classes(HashMap::from([("div", HashSet::from(["lead"]))]))
@@ -934,12 +1156,12 @@ fn html_builder(rules: &Rules) -> Builder<'_> {
 ///
 /// Ammonia's serializer escapes `<` and `>` in text and in attribute values, so every `<` starts a
 /// tag that the next `>` ends, and it quotes every attribute value with `"`, which it escapes.
-enum Piece<'a> {
+pub(crate) enum Piece<'a> {
     Text(&'a str),
     Tag(&'a str),
 }
 
-fn pieces(mut html: &str) -> impl Iterator<Item = Piece<'_>> {
+pub(crate) fn pieces(mut html: &str) -> impl Iterator<Item = Piece<'_>> {
     std::iter::from_fn(move || {
         if html.is_empty() {
             return None;
@@ -960,7 +1182,7 @@ fn pieces(mut html: &str) -> impl Iterator<Item = Piece<'_>> {
 }
 
 /// Whether the tag is an opening tag of the element `name`.
-fn is_tag(tag: &str, name: &str) -> bool {
+pub(crate) fn is_tag(tag: &str, name: &str) -> bool {
     tag.strip_prefix('<')
         .and_then(|tag| tag.strip_prefix(name))
         .is_some_and(|rest| rest.starts_with([' ', '>']))
@@ -970,23 +1192,25 @@ fn is_tag(tag: &str, name: &str) -> bool {
 fn is_blank_html(html: &str) -> bool {
     pieces(html).all(|piece| match piece {
         Piece::Text(text) => text.replace("&nbsp;", " ").trim().is_empty(),
-        Piece::Tag(tag) => !is_tag(tag, "img") && !is_tag(tag, "hr"),
+        Piece::Tag(tag) => !is_tag(tag, "img") && !is_tag(tag, "hr") && node_type(tag) != Some("customBlock"),
     })
 }
 
 /// Rewrites the attributes of each `<img>` of HTML that ammonia serialized with `rewrite`.
-fn rewrite_images(html: &str, mut rewrite: impl FnMut(&mut Vec<(String, String)>)) -> String {
+pub(crate) fn rewrite_images(html: &str, rewrite: impl FnMut(&mut Vec<(String, String)>)) -> String {
+    rewrite_tags(html, &["img"], rewrite)
+}
+
+/// Rewrites the attributes of each opening tag of the elements `names` of HTML that ammonia
+/// serialized with `rewrite`.
+fn rewrite_tags(html: &str, names: &[&str], mut rewrite: impl FnMut(&mut Vec<(String, String)>)) -> String {
     let mut rewritten = String::with_capacity(html.len());
     for piece in pieces(html) {
         match piece {
-            Piece::Tag(tag) if is_tag(tag, "img") => match image_attributes(tag) {
-                Some(mut attributes) => {
+            Piece::Tag(tag) if names.iter().any(|name| is_tag(tag, name)) => match tag_attributes(tag) {
+                Some((name, mut attributes)) => {
                     rewrite(&mut attributes);
-                    rewritten.push_str("<img");
-                    for (name, value) in attributes {
-                        rewritten.push_str(&format!(" {name}=\"{}\"", escape(&value)));
-                    }
-                    rewritten.push('>');
+                    rewritten.push_str(&opening_tag(name, &attributes));
                 }
                 None => rewritten.push_str(tag),
             },
@@ -996,9 +1220,116 @@ fn rewrite_images(html: &str, mut rewrite: impl FnMut(&mut Vec<(String, String)>
     rewritten
 }
 
-/// The attributes of an `<img>` tag that ammonia serialized, unescaped.
-fn image_attributes(tag: &str) -> Option<Vec<(String, String)>> {
-    let mut rest = tag.strip_prefix("<img")?.strip_suffix('>')?;
+/// An opening tag of the element `name` with `attributes`, escaped as ammonia escapes them.
+pub(crate) fn opening_tag(name: &str, attributes: &[(String, String)]) -> String {
+    let mut tag = format!("<{name}");
+    for (name, value) in attributes {
+        tag.push_str(&format!(" {name}=\"{}\"", escape(value)));
+    }
+    tag.push('>');
+    tag
+}
+
+/// The `data-type` of an opening tag that ammonia serialized.
+pub(crate) fn node_type(tag: &str) -> Option<&str> {
+    let (_, rest) = tag.split_once(" data-type=\"")?;
+    rest.split_once('"').map(|(kind, _)| kind)
+}
+
+/// Checks the custom blocks, mentions and merge tags of HTML that ammonia serialized with `rules`.
+/// A block stays when its type is declared and its config decodes into it, with the config as the
+/// block writes it, and is dropped otherwise, with whatever it holds: a block holds nothing, and a
+/// `<div>` with a config but no type is a block whose type ammonia didn't keep. A mention or a merge
+/// tag that the editor doesn't declare becomes plain text, and no other element keeps a node's
+/// attributes, unless a plugin's element takes them.
+pub(crate) fn settle_nodes(html: &str, rules: &Rules) -> String {
+    let mut settled = String::with_capacity(html.len());
+    // How deep the reader is in a dropped block.
+    let mut dropped = 0_usize;
+    for piece in pieces(html) {
+        let tag = match piece {
+            Piece::Tag(tag) if dropped > 0 => {
+                if tag.starts_with("</div") {
+                    dropped -= 1;
+                } else if is_tag(tag, "div") {
+                    dropped += 1;
+                }
+                continue;
+            }
+            Piece::Text(_) if dropped > 0 => continue,
+            Piece::Tag(tag) if is_tag(tag, "div") || is_tag(tag, "span") => tag,
+            Piece::Tag(text) | Piece::Text(text) => {
+                settled.push_str(text);
+                continue;
+            }
+        };
+        let Some((name, mut attributes)) = tag_attributes(tag) else {
+            settled.push_str(tag);
+            continue;
+        };
+        match settle_node(name, &mut attributes, rules) {
+            true => settled.push_str(&opening_tag(name, &attributes)),
+            false => dropped = 1,
+        }
+    }
+    settled
+}
+
+/// Settles the node attributes of a `<div>` or `<span>`, and answers whether the element stays.
+fn settle_node(name: &str, attributes: &mut Vec<(String, String)>, rules: &Rules) -> bool {
+    let take = |attributes: &mut Vec<(String, String)>, key: &str| {
+        let position = attributes.iter().position(|(attribute, _)| attribute == key)?;
+        Some(attributes.remove(position).1)
+    };
+    let kind = take(attributes, "data-type");
+    let [id, config, label] = NODE_ATTRIBUTES.map(|key| take(attributes, key));
+    let node = match (name, kind.as_deref()) {
+        ("div", Some("customBlock")) => {
+            let settled = id.zip(config).and_then(|(id, config)| {
+                let config = rules.block(&id)?.config(&serde_json::from_str(&config).ok()?)?;
+                Some((id, config.to_string()))
+            });
+            let Some((id, config)) = settled else {
+                return false;
+            };
+            vec![("data-id", id), ("data-config", config)]
+        }
+        ("div", None) if config.is_some() && !Rules::element_takes(&rules.elements, name, "data-config") => {
+            return false;
+        }
+        ("span", Some("mention")) => match id.zip(label) {
+            Some((id, label)) => vec![("data-id", id), ("data-label", label)],
+            None => {
+                take(attributes, "data-mention-suggestion-char");
+                Vec::new()
+            }
+        },
+        ("span", Some("mergeTag")) => match id.filter(|id| rules.is_merge_tag(id)) {
+            Some(id) => vec![("data-id", id)],
+            None => Vec::new(),
+        },
+        _ => NODE_ATTRIBUTES
+            .into_iter()
+            .zip([id, config, label])
+            .filter(|(key, _)| Rules::element_takes(&rules.elements, name, key))
+            .filter_map(|(key, value)| Some((key, value?)))
+            .collect(),
+    };
+    let kind = kind.filter(|kind| !node.is_empty() || !matches!(kind.as_str(), "mention" | "mergeTag"));
+    let node = kind
+        .map(|kind| ("data-type", kind))
+        .into_iter()
+        .chain(node)
+        .map(|(key, value)| (key.to_owned(), value));
+    attributes.splice(0..0, node);
+    true
+}
+
+/// The element and the attributes of an opening tag that ammonia serialized, unescaped.
+pub(crate) fn tag_attributes(tag: &str) -> Option<(&str, Vec<(String, String)>)> {
+    let tag = tag.strip_prefix('<')?.strip_suffix('>')?;
+    let end = tag.find(' ').unwrap_or(tag.len());
+    let (name, mut rest) = tag.split_at(end);
     let mut attributes = Vec::new();
     while let Some(attribute) = rest.strip_prefix(' ') {
         let (name, value) = attribute.split_once("=\"")?;
@@ -1006,7 +1337,7 @@ fn image_attributes(tag: &str) -> Option<Vec<(String, String)>> {
         attributes.push((name.to_owned(), unescape(value)));
         rest = after;
     }
-    rest.is_empty().then_some(attributes)
+    rest.is_empty().then_some((name, attributes))
 }
 
 fn unescape(value: &str) -> String {
@@ -1018,7 +1349,7 @@ fn unescape(value: &str) -> String {
         .replace("&amp;", "&")
 }
 
-fn escape(value: &str) -> String {
+pub(crate) fn escape(value: &str) -> String {
     value
         .replace('&', "&amp;")
         .replace('"', "&quot;")
@@ -1119,6 +1450,30 @@ fn sanitize_node(node: &Value, depth: usize, rules: &Rules) -> Option<Value> {
             }
         }
         "hardBreak" => {}
+        "customBlock" => {
+            let id = attr("id")?.as_str()?;
+            let config = rules.block(id)?.config(attr("config")?)?;
+            attrs.insert("id".to_owned(), Value::String(id.to_owned()));
+            attrs.insert("config".to_owned(), config);
+        }
+        "mention" if rules.mentions => {
+            let id = match attr("id")? {
+                Value::String(id) => id.clone(),
+                Value::Number(id) => id.to_string(),
+                _ => return None,
+            };
+            attrs.insert("id".to_owned(), Value::String(id));
+            if let Some(Value::String(label)) = attr("label") {
+                attrs.insert("label".to_owned(), Value::String(label.clone()));
+            }
+            if attr("mentionSuggestionChar").and_then(Value::as_str) == Some("@") {
+                attrs.insert("mentionSuggestionChar".to_owned(), Value::String("@".to_owned()));
+            }
+        }
+        "mergeTag" => {
+            let id = attr("id")?.as_str().filter(|id| rules.is_merge_tag(id))?;
+            attrs.insert("id".to_owned(), Value::String(id.to_owned()));
+        }
         kind if BLOCKS.contains(&kind) => {}
         kind => {
             let allowed = Rules::plugin_attributes(&rules.nodes, kind)?;
@@ -1196,7 +1551,7 @@ fn plugin_attrs(attrs: Option<&Value>, allowed: &[&str]) -> Map<String, Value> {
 fn is_blank_node(node: &Value) -> bool {
     match node.get("type").and_then(Value::as_str) {
         Some("text") => node["text"].as_str().is_none_or(|text| text.trim().is_empty()),
-        Some("image" | "horizontalRule") => false,
+        Some("image" | "horizontalRule" | "customBlock" | "mention" | "mergeTag") => false,
         _ => node
             .get("content")
             .and_then(Value::as_array)
@@ -1240,6 +1595,7 @@ mod tests {
     use super::*;
     use crate::form::FormComponent;
     use crate::model_column::fixtures::Post;
+    use crate::rich_content::tests::Quote;
 
     fn schema<V: 'static>(field: RichEditor<Post, V>) -> Value {
         serde_json::to_value(FormComponent::<Post>::to_schema(&field)).unwrap()
@@ -1653,5 +2009,107 @@ mod tests {
                 { "type": "callout", "attrs": { "tone": "info" }, "content": [text("C")] },
             ] })
         );
+    }
+
+    fn content_rules() -> Rules {
+        let mut rules = Rules {
+            mentions: true,
+            merge_tags: vec!["first_name".to_owned()],
+            ..Rules::default()
+        };
+        rules.add_block::<Quote>();
+        rules
+    }
+
+    #[test]
+    fn html_keeps_only_the_blocks_mentions_and_merge_tags_it_declares() {
+        let content = concat!(
+            r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;,&quot;x&quot;:1}" onclick="x()"></div>"#,
+            r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;year&quot;:1}"></div>"#,
+            r#"<div data-type="customBlock" data-id="video" data-config="{}"></div>"#,
+            r#"<p><span data-type="mention" data-id="7" data-label="Ann" data-mention-suggestion-char="@">@Ann</span> "#,
+            r#"<span data-type="mergeTag" data-id="first_name">{{ First name }}</span> "#,
+            r#"<span data-type="mergeTag" data-id="password">{{ password }}</span></p>"#,
+        );
+        assert_eq!(
+            sanitize(ContentFormat::Html, &content_rules(), true, json!(content)),
+            json!(concat!(
+                r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;,&quot;year&quot;:null}"></div>"#,
+                r#"<p><span data-type="mention" data-id="7" data-label="Ann" data-mention-suggestion-char="@">@Ann</span> "#,
+                r#"<span data-type="mergeTag" data-id="first_name">{{ First name }}</span> "#,
+                r#"<span>{{ password }}</span></p>"#,
+            ))
+        );
+        assert_eq!(
+            html(content),
+            json!("<p><span>@Ann</span> <span>{{ First name }}</span> <span>{{ password }}</span></p>"),
+            "an editor that declares none keeps none, and drops the blocks"
+        );
+        assert_eq!(
+            sanitize(
+                ContentFormat::Html,
+                &content_rules(),
+                true,
+                json!(
+                    r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;}"></div>"#
+                )
+            ),
+            json!(
+                r#"<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;,&quot;year&quot;:null}"></div>"#
+            ),
+            "a block alone is content"
+        );
+    }
+
+    #[test]
+    fn json_keeps_only_the_blocks_mentions_and_merge_tags_it_declares() {
+        let document = json!({ "type": "doc", "content": [
+            { "type": "customBlock", "attrs": { "id": "quote", "config": { "source": "Ada", "x": 1 } } },
+            { "type": "customBlock", "attrs": { "id": "quote", "config": { "year": 1 } } },
+            { "type": "customBlock", "attrs": { "id": "video", "config": {} } },
+            { "type": "paragraph", "content": [
+                { "type": "mention", "attrs": { "id": 7, "label": "Ann", "mentionSuggestionChar": "@", "x": 1 } },
+                { "type": "mergeTag", "attrs": { "id": "first_name" } },
+                { "type": "mergeTag", "attrs": { "id": "password" } },
+            ] },
+        ] });
+        assert_eq!(
+            sanitize(ContentFormat::Json, &content_rules(), true, document.clone()),
+            json!({ "type": "doc", "content": [
+                { "type": "customBlock", "attrs": { "id": "quote", "config": { "source": "Ada", "year": null } } },
+                { "type": "paragraph", "content": [
+                    { "type": "mention", "attrs": { "id": "7", "label": "Ann", "mentionSuggestionChar": "@" } },
+                    { "type": "mergeTag", "attrs": { "id": "first_name" } },
+                ] },
+            ] })
+        );
+        assert_eq!(
+            sanitize(ContentFormat::Json, &DEFAULT_RULES, true, document),
+            Value::Null,
+            "an editor that declares none keeps none"
+        );
+    }
+
+    #[test]
+    fn an_editor_describes_its_blocks_mentions_and_merge_tags() {
+        #[derive(Serialize)]
+        #[serde(rename_all = "snake_case")]
+        enum Tag {
+            FirstName,
+        }
+        let content = schema(
+            RichEditor::new(Post::BODY)
+                .custom_block::<Quote>()
+                .custom_block::<Quote>()
+                .mentions(Mentions::<Post>::new(Post::TITLE))
+                .merge_tags([(Tag::FirstName, "First name")]),
+        );
+        assert_eq!(content["customBlocks"], json!([{ "id": "quote", "label": "Quote" }]));
+        assert_eq!(content["mentions"], json!(true));
+        assert_eq!(
+            content["mergeTags"],
+            json!([{ "name": "first_name", "label": "First name" }])
+        );
+        assert!(schema(RichEditor::new(Post::BODY)).get("mentions").is_none());
     }
 }

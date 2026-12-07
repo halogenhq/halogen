@@ -144,11 +144,28 @@ impl Upload {
         self.names
     }
 
+    /// The rich content whose attachments the files are, for an editor.
+    pub(crate) fn content(&self) -> Option<&Content> {
+        self.content.as_ref()
+    }
+
+    /// The URL of the disk's root, which Markdown holds its stored images under, as their URLs
+    /// start with it; `None` for any other field.
+    async fn base(&self) -> laravel::Result<Option<String>> {
+        match &self.content {
+            Some(content) if content.is_markdown() => {
+                let url = self.storage.url("_").await?;
+                Ok(Some(url.strip_suffix('_').unwrap_or(&url).to_owned()))
+            }
+            _ => Ok(None),
+        }
+    }
+
     /// The paths or tokens of the files that the field's JSON `value` holds, or `None` when it holds
     /// something else.
-    fn items(&self, value: &Value) -> Option<Vec<String>> {
+    fn items(&self, value: &Value, base: Option<&str>) -> Option<Vec<String>> {
         if let Some(content) = &self.content {
-            return Some(content.attachment_ids(value));
+            return Some(content.attachment_ids(value, base));
         }
         match value {
             Value::Null => Some(Vec::new()),
@@ -159,18 +176,24 @@ impl Upload {
     }
 
     /// The paths of the files that a stored record's `value` holds.
-    fn paths(&self, value: &Value) -> BTreeSet<String> {
+    fn paths(&self, value: &Value, base: Option<&str>) -> BTreeSet<String> {
         match &self.content {
-            Some(content) => content.attachment_ids(value).into_iter().collect(),
+            Some(content) => content.attachment_ids(value, base).into_iter().collect(),
             None => paths(value).into_iter().map(str::to_owned).collect(),
         }
     }
 
     /// Puts in `value` the path that `settled` gives each of its paths and tokens, and for rich
     /// content, the URL that `urls` gives each path.
-    fn settle(&self, value: &mut Value, settled: &BTreeMap<String, String>, urls: &BTreeMap<String, String>) {
+    fn settle(
+        &self,
+        value: &mut Value,
+        base: Option<&str>,
+        settled: &BTreeMap<String, String>,
+        urls: &BTreeMap<String, String>,
+    ) {
         if let Some(content) = &self.content {
-            content.attach(value, |id| {
+            content.attach(value, base, |id| {
                 settled.get(id).map(|path| (path.clone(), urls.get(path).cloned()))
             });
             return;
@@ -916,7 +939,8 @@ impl Settling<'_> {
                 None => _ = errors.add(error_key, format!("The selected {label} is invalid.")),
             }
         };
-        let Some(items) = upload.items(value) else {
+        let base = upload.base().await?;
+        let Some(items) = upload.items(value, base.as_deref()) else {
             invalid(&mut self.errors, None);
             return Ok(());
         };
@@ -971,7 +995,7 @@ impl Settling<'_> {
                 urls.insert(path.clone(), upload.storage.url(path).await?);
             }
         }
-        upload.settle(value, &settled, &urls);
+        upload.settle(value, base.as_deref(), &settled, &urls);
         if let Some(column) = upload.names {
             let previous = container.get(column).cloned().unwrap_or(Value::Null);
             let settled = container.get(field.name()).cloned().unwrap_or(Value::Null);
@@ -1041,8 +1065,9 @@ pub(crate) async fn store_files<M: 'static>(
                 values.insert(column.to_owned(), held);
             }
             if values.contains_key(field.name()) {
+                let base = upload.base().await?;
                 let stored = record
-                    .map(|record| upload.paths(&record[field.name()]))
+                    .map(|record| upload.paths(&record[field.name()], base.as_deref()))
                     .unwrap_or_default();
                 let mut kept = BTreeSet::new();
                 settling
@@ -1060,10 +1085,11 @@ pub(crate) async fn store_files<M: 'static>(
         let stored_items = record.and_then(|record| record[field.name()].as_array());
         for item_field in item_fields {
             let upload = item_field.upload().expect("`item_uploads` keeps file fields");
+            let base = upload.base().await?;
             let stored: BTreeSet<String> = stored_items
                 .into_iter()
                 .flatten()
-                .flat_map(|item| upload.paths(&item[item_field.name()]))
+                .flat_map(|item| upload.paths(&item[item_field.name()], base.as_deref()))
                 .collect();
             let mut kept = BTreeSet::new();
             let path = format!("{}.{}", field.name(), item_field.name());
@@ -1185,15 +1211,21 @@ pub(crate) async fn file_urls<'a>(
     for field in fields {
         let mut found: Vec<(String, &Upload, BTreeSet<String>)> = Vec::new();
         if let Some(upload) = field.upload() {
-            found.push((field.name().to_owned(), upload, upload.paths(&record[field.name()])));
+            let base = upload.base().await?;
+            found.push((
+                field.name().to_owned(),
+                upload,
+                upload.paths(&record[field.name()], base.as_deref()),
+            ));
         }
         for item_field in item_uploads(field).into_iter().flatten() {
             let upload = item_field.upload().expect("`item_uploads` keeps file fields");
+            let base = upload.base().await?;
             let paths = record[field.name()]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .flat_map(|item| upload.paths(&item[item_field.name()]))
+                .flat_map(|item| upload.paths(&item[item_field.name()], base.as_deref()))
                 .collect();
             found.push((format!("{}.{}", field.name(), item_field.name()), upload, paths));
         }

@@ -1,5 +1,15 @@
-import { cspNonce, errorId, proseClass, type FieldProps, type RichEditor, type TextColor } from '@halogenhq/core';
+import {
+    cspNonce,
+    errorId,
+    proseClass,
+    type FieldProps,
+    type MergeTag,
+    type RichEditor,
+    type RichEditorBlock,
+    type TextColor,
+} from '@halogenhq/core';
 import { registeredEditorExtensions } from '@halogenhq/core/registry';
+import { editorUrl } from '@halogenhq/core/rich-content';
 import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
@@ -14,12 +24,23 @@ import { Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, type Editor, type JSONContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { cn } from 'cn';
-import { use, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
+import { CustomBlock, type BlockEdit } from './custom-block';
 import { AttachedImage, Grid, GridColumn, Lead, Small, TextColorMark } from './extensions';
+import {
+    mentionExtension,
+    mergeTagExtension,
+    SuggestionList,
+    type OpenSuggestion,
+    type SuggestionBridge,
+} from './suggestions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf, ToolsProvider } from './toolbar';
+
+/** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
+const BlockDialog = lazy(() => import('./block-dialog'));
 
 type Props = FieldProps<RichEditor> & {
     /** What an attachment uploads for, which its token binds to. Without it, the editor attaches no file. */
@@ -30,6 +51,8 @@ type Props = FieldProps<RichEditor> & {
     urls?: Record<string, string>;
     /** Counts an upload as pending in the form store, until the returned function ends it. */
     trackUpload?: () => () => void;
+    /** The URL of the resource whose form holds the editor, under which it searches mentions and previews blocks. */
+    resourceUrl?: string;
 };
 
 /** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
@@ -100,6 +123,7 @@ function EditorField({
     path,
     urls,
     trackUpload,
+    resourceUrl,
     plugins,
 }: Props & { plugins: AnyExtension[] }) {
     const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
@@ -112,6 +136,16 @@ function EditorField({
     const [failure, setFailure] = useState<string>();
     const picker = useRef<HTMLInputElement>(null);
     const box = useRef<HTMLDivElement>(null);
+    const [blockEdit, setBlockEdit] = useState<BlockEdit | null>(null);
+    const [suggestion, setSuggestion] = useState<OpenSuggestion | null>(null);
+    const suggestionRef = useRef<OpenSuggestion | null>(null);
+    const [bridge] = useState<SuggestionBridge>(() => ({
+        show: (next) => {
+            suggestionRef.current = next;
+            setSuggestion(next);
+        },
+        current: () => suggestionRef.current,
+    }));
 
     // Kept across renders while the settings hold: the editor compares its options on each render, and new extensions
     // would differ.
@@ -122,8 +156,15 @@ function EditorField({
         resizableImages: !!component.resizableImages,
         expand: t('forms.fields.editor.details_expand'),
         collapse: t('forms.fields.editor.details_collapse'),
+        url: resourceUrl ? editorUrl(resourceUrl, name) : '',
+        blocks: component.customBlocks ?? [],
+        mentions: !!component.mentions,
+        mergeTags: component.mergeTags ?? [],
     } satisfies Settings);
-    const extensions = useMemo(() => editorExtensions(JSON.parse(settings) as Settings, plugins), [settings, plugins]);
+    const extensions = useMemo(
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit),
+        [settings, plugins, bridge],
+    );
     const editor = useEditor({
         extensions,
         // TipTap's own stylesheet, which the panel's `style-src-elem` takes only with its nonce.
@@ -212,6 +253,9 @@ function EditorField({
                             tools={tools}
                             colors={component.textColors ?? []}
                             onAttach={() => picker.current?.click()}
+                            blocks={component.customBlocks ?? []}
+                            onInsertBlock={(block) => setBlockEdit({ block })}
+                            mergeTags={component.mergeTags ?? []}
                         >
                             <RichEditorToolbar
                                 groups={toolbarButtons}
@@ -225,7 +269,38 @@ function EditorField({
                         <EditorContent editor={editor} />
                     )}
                 </div>
+                {editor && suggestion && (
+                    <SuggestionList suggestion={suggestion} editorElement={editor.view.dom} container={box} />
+                )}
             </div>
+            {editor && blockEdit && resourceUrl && (
+                <Suspense>
+                    <BlockDialog
+                        url={editorUrl(resourceUrl, name)}
+                        resourceUrl={resourceUrl}
+                        edit={blockEdit}
+                        onSaved={(config) => {
+                            const attrs = { id: blockEdit.block.id, config };
+                            const { pos } = blockEdit;
+                            if (pos === undefined) {
+                                // After the selection, so that a block that the user selected stays.
+                                const at = editor.state.selection.to;
+                                editor.chain().focus().insertContentAt(at, { type: 'customBlock', attrs }).run();
+                            } else {
+                                editor
+                                    .chain()
+                                    .focus()
+                                    .command(({ tr }) => {
+                                        tr.setNodeMarkup(pos, undefined, attrs);
+                                        return true;
+                                    })
+                                    .run();
+                            }
+                        }}
+                        onClosed={() => setBlockEdit(null)}
+                    />
+                </Suspense>
+            )}
             <input
                 ref={picker}
                 type="file"
@@ -273,10 +348,29 @@ type Settings = {
     resizableImages: boolean;
     expand: string;
     collapse: string;
+    /** The editor's own routes, or `''` outside a resource's form, where it takes no mention or block. */
+    url: string;
+    blocks: RichEditorBlock[];
+    mentions: boolean;
+    mergeTags: MergeTag[];
 };
 
-/** The editor's extensions: the nodes and marks that the server's allow-list keeps, with the field's options. */
-function editorExtensions(settings: Settings, plugins: AnyExtension[]): AnyExtension[] {
+/**
+ * The editor's extensions: the nodes and marks that the server's allow-list keeps, with the field's options, and the
+ * custom blocks, mentions and merge tags that it declares.
+ */
+function editorExtensions(
+    settings: Settings,
+    plugins: AnyExtension[],
+    bridge: SuggestionBridge,
+    edit: (edit: BlockEdit) => void,
+): AnyExtension[] {
+    const declared: AnyExtension[] = [];
+    if (settings.url && settings.blocks.length > 0) {
+        declared.push(CustomBlock.configure({ url: settings.url, blocks: settings.blocks, edit }));
+    }
+    if (settings.url && settings.mentions) declared.push(mentionExtension(settings.url, bridge));
+    if (settings.mergeTags.length > 0) declared.push(mergeTagExtension(settings.mergeTags, bridge));
     return [
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
@@ -304,6 +398,7 @@ function editorExtensions(settings: Settings, plugins: AnyExtension[]): AnyExten
             settings.resizableImages ? { resize: { enabled: true, alwaysPreserveAspectRatio: true } } : {},
         ),
         Placeholder.configure({ placeholder: settings.placeholder }),
+        ...declared,
         ...plugins,
     ];
 }

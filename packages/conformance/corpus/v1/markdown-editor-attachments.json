@@ -1,0 +1,55 @@
+{
+    "description": "A MarkdownEditor's attached images and heights.",
+    "cases": [
+        {
+            "name": "attached images and heights",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "MarkdownEditor",
+                        "maxHeight": "24rem",
+                        "name": "body",
+                        "label": "Body",
+                        "required": false,
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "link"
+                            ],
+                            [
+                                "attachFiles"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ],
+                        "fileAttachmentsMaxSize": 12288,
+                        "minHeight": "12rem"
+                    }
+                ]
+            },
+            "record": {
+                "body": "See ![the error](https://forge.test/storage/comments/error.png)."
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Body"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.attach_files"
+                    }
+                }
+            ]
+        }
+    ]
+}

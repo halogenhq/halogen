@@ -733,11 +733,22 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                     path={path}
                     urls={files?.urls?.[path]}
                     trackUpload={store.trackUpload}
+                    resourceUrl={resourceUrl}
                 />
             );
         }
-        case 'MarkdownEditor':
-            return <MarkdownEditorField component={component} {...props} />;
+        case 'MarkdownEditor': {
+            const path = uploadFieldPath(context.idPrefix, name);
+            return (
+                <MarkdownEditorField
+                    component={component}
+                    {...props}
+                    target={files?.target}
+                    path={path}
+                    trackUpload={store.trackUpload}
+                />
+            );
+        }
         case 'Repeater': {
             const columns = grid.gridColumns(component.columns);
             return (
