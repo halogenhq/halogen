@@ -4,7 +4,7 @@ import {
     type ActionGroup,
     type ActionSize,
     type ActionView,
-    type Breakpoint,
+    type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
 } from '@halogenhq/core';
@@ -49,12 +49,19 @@ const SIZES: Record<
     lg: { label: 'lg', icon: 'icon-lg' },
 };
 
-/** The classes that show a label from a breakpoint up, and hide it below. */
-const LABELED_FROM: Record<Breakpoint, string> = {
-    sm: 'hidden sm:inline',
-    md: 'hidden md:inline',
-    lg: 'hidden lg:inline',
-    xl: 'hidden xl:inline',
+/** The classes that show a label from a size of the trigger's container up, and hide it in a narrower one. */
+const LABELED_FROM: Record<ContainerSize, string> = {
+    xs: 'hidden @xs:inline',
+    sm: 'hidden @sm:inline',
+    md: 'hidden @md:inline',
+    lg: 'hidden @lg:inline',
+    xl: 'hidden @xl:inline',
+    '2xl': 'hidden @2xl:inline',
+    '3xl': 'hidden @3xl:inline',
+    '4xl': 'hidden @4xl:inline',
+    '5xl': 'hidden @5xl:inline',
+    '6xl': 'hidden @6xl:inline',
+    '7xl': 'hidden @7xl:inline',
 };
 
 /** `action` as `state` shows it on its record: with the record's own label, icon, color and badge. */
@@ -127,7 +134,7 @@ export function triggerButton(
 
 /**
  * What a trigger shows: its icon, before or after its label, the label unless the trigger is an icon button, or only
- * from `labeledFrom` up, and its count badge on the corner.
+ * once its container is as wide as `labeledFrom`, and its count badge on the corner.
  */
 export function TriggerContent({
     view,

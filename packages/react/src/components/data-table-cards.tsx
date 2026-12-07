@@ -1,10 +1,10 @@
 import type {
     Alignment,
-    Breakpoint,
-    Breakpoints,
     Column,
     ColumnLayout,
+    ContainerSize,
     ResourceRecord,
+    Responsive,
     SortLevel,
 } from '@halogenhq/core';
 import { levelParam } from '@halogenhq/core/table';
@@ -16,12 +16,19 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
-/** A split lays its parts side by side from its breakpoint up, and stacks them below it. */
-const SPLIT_FROM: Record<Breakpoint, string> = {
-    sm: 'flex-col sm:flex-row sm:items-center',
-    md: 'flex-col md:flex-row md:items-center',
-    lg: 'flex-col lg:flex-row lg:items-center',
-    xl: 'flex-col xl:flex-row xl:items-center',
+/** A split lays its parts side by side once its card is as wide as its container size, and stacks them below it. */
+const SPLIT_FROM: Record<ContainerSize, string> = {
+    xs: 'flex-col @xs:flex-row @xs:items-center',
+    sm: 'flex-col @sm:flex-row @sm:items-center',
+    md: 'flex-col @md:flex-row @md:items-center',
+    lg: 'flex-col @lg:flex-row @lg:items-center',
+    xl: 'flex-col @xl:flex-row @xl:items-center',
+    '2xl': 'flex-col @2xl:flex-row @2xl:items-center',
+    '3xl': 'flex-col @3xl:flex-row @3xl:items-center',
+    '4xl': 'flex-col @4xl:flex-row @4xl:items-center',
+    '5xl': 'flex-col @5xl:flex-row @5xl:items-center',
+    '6xl': 'flex-col @6xl:flex-row @6xl:items-center',
+    '7xl': 'flex-col @7xl:flex-row @7xl:items-center',
 };
 
 const STACK_ALIGNMENTS: Record<Alignment, string> = {
@@ -31,7 +38,7 @@ const STACK_ALIGNMENTS: Record<Alignment, string> = {
 };
 
 /** One column at every width, unless the table sets a grid. */
-const ONE_COLUMN: Breakpoints<number> = { default: 1 };
+const ONE_COLUMN: Responsive<number> = { default: 1 };
 
 type Props = {
     /** The list's name, for assistive technology. */
@@ -42,8 +49,8 @@ type Props = {
     columns: Column[];
     /** The table's columns layout, which lays each card out; without one, a card lists its columns' labels and values. */
     layout: ColumnLayout[];
-    /** How many cards sit side by side at each breakpoint. */
-    grid?: Breakpoints<number> | null;
+    /** How many cards sit side by side at each size of the list's container. */
+    grid?: Responsive<number> | null;
     /** The column that names each record, which holds its link and leads a card without a layout. */
     linkColumn: string | undefined;
     cell: (column: Column, record: ResourceRecord) => ReactNode;
@@ -62,8 +69,8 @@ type Props = {
 /**
  * The records as cards rather than rows: on a phone, where a row of every column would scroll sideways, or at every
  * width for a table with a columns layout, in the table's content grid. A card holds the record's selection, its
- * columns, as its layout arranges them or as label and value pairs, and its actions, and a click on it does what a
- * click on its row would.
+ * columns, as its layout arranges them or else by the places that the columns take on it, and its actions, and a click
+ * on it does what a click on its row would. Each card is a container, whose own width splits its layout's parts.
  */
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
@@ -89,7 +96,7 @@ export function DataTableCards(props: Props) {
                         onMouseUp={(event) => props.onClick(event, record)}
                         onClick={(event) => props.onClick(event, record)}
                         className={cn(
-                            'flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
+                            '@container flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
                             className,
                         )}
                     >
@@ -106,6 +113,13 @@ export function DataTableCards(props: Props) {
                                             cell={props.cell}
                                         />
                                     ))
+                                ) : columns.some((column) => column.card) ? (
+                                    <Placed
+                                        columns={columns}
+                                        linkColumn={linkColumn}
+                                        record={record}
+                                        cell={props.cell}
+                                    />
                                 ) : (
                                     <>
                                         {title && (
@@ -135,6 +149,67 @@ export function DataTableCards(props: Props) {
                 );
             })}
         </grid.GridLayout>
+    );
+}
+
+/**
+ * A card by the places that its columns take: the title, beside the badge, then the description, and the meta as
+ * label and value pairs. A column without a place stays off the card, but the one that holds the record's link, which
+ * shows among the meta when another column is the title.
+ */
+function Placed({
+    columns,
+    linkColumn,
+    record,
+    cell,
+}: {
+    columns: Column[];
+    linkColumn: string | undefined;
+    record: ResourceRecord;
+    cell: (column: Column, record: ResourceRecord) => ReactNode;
+}) {
+    const title = columns.find((column) => column.card === 'title') ?? columns.find(({ name }) => name === linkColumn);
+    const badge = columns.find((column) => column.card === 'badge');
+    const description = columns.find((column) => column.card === 'description');
+    const meta = columns.filter(
+        (column) => column !== title && (column.card === 'meta' || (column.name === linkColumn && !column.card)),
+    );
+    return (
+        <>
+            {(title || badge) && (
+                <div className="flex min-w-0 items-start gap-2">
+                    {title && (
+                        <div data-column={title.name} className="min-w-0 flex-1 font-medium">
+                            {cell(title, record)}
+                        </div>
+                    )}
+                    {badge && (
+                        <div data-column={badge.name} className="ms-auto shrink-0">
+                            <span className="sr-only">{badge.label}: </span>
+                            {cell(badge, record)}
+                        </div>
+                    )}
+                </div>
+            )}
+            {description && (
+                <div data-column={description.name} className="min-w-0 text-muted-foreground">
+                    <span className="sr-only">{description.label}: </span>
+                    {cell(description, record)}
+                </div>
+            )}
+            {meta.length > 0 && (
+                <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                    {meta.map((column) => (
+                        <div key={column.name} className="contents">
+                            <dt className="text-muted-foreground">{column.label}</dt>
+                            <dd data-column={column.name} className="min-w-0 break-words">
+                                {cell(column, record)}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            )}
+        </>
     );
 }
 

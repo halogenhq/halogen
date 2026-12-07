@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -42,9 +43,10 @@
                     },
                     {
                         "component": "DateTimePicker",
-                        "required": false,
+                        "inputWidth": "10rem",
                         "name": "published_at",
-                        "label": "Published at"
+                        "label": "Published at",
+                        "required": false
                     },
                     {
                         "component": "Callout",

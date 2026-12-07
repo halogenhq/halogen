@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, is_false};
+use super::{ColumnSpan, Responsive, is_false};
 use crate::{Component, Expr, Operation};
 
 /// Lays out components in its own columns, without any chrome: one unless `columns` sets more.
@@ -11,15 +11,18 @@ use crate::{Component, Expr, Operation};
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Group {
-    /// The number of columns at each breakpoint, one below the first breakpoint that sets them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    /// The number of columns at each size of their container, one below the first size that sets them.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// How many of its parent's grid columns the group spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the group starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the group is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -28,7 +31,7 @@ pub struct Group {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
-    /// otherwise, from the `sm` breakpoint up.
+    /// otherwise, from the `sm` container size up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
     /// The fields and layouts inside the group.
@@ -85,7 +88,7 @@ mod tests {
             ..Group::default()
         }));
         assert_eq!(group["component"], json!("Group"));
-        assert_eq!(group["columns"], json!({ "sm": 2 }));
+        assert_eq!(group["columns"], json!({ "default": 2 }));
         assert_eq!(group["hiddenOn"], json!(["create"]));
         assert_eq!(group["visibleWhen"], json!({ "op": "isTrue", "field": "published" }));
         assert_eq!(group["children"][0]["name"], json!("title"));

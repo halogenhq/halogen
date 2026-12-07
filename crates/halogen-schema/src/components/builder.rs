@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::repeater::{allowed, is_allowed};
-use super::{Alignment, Breakpoints, FieldBase, is_false};
+use super::{Alignment, FieldBase, Responsive, is_false};
 use crate::{Component, Icon, Width};
 
 /// A list of blocks, each of one of its `blocks`' types and filling that block's form. The value is a
@@ -60,7 +60,7 @@ pub struct Builder {
     pub collapsed: bool,
     /// The columns that the picker of the types of block lays them out in, one when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub block_picker_columns: Option<Breakpoints<u8>>,
+    pub block_picker_columns: Option<Responsive<u8>>,
     /// How wide the picker of the types of block is at most.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub block_picker_width: Option<Width>,
@@ -134,7 +134,7 @@ pub struct BuilderBlock {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_items: Option<u32>,
     /// The columns that each block lays its children out in.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// The fields and layouts of each block of this type.
     pub children: Vec<Component>,
 }
@@ -192,14 +192,14 @@ mod tests {
                     "icon": "heading-2",
                     "group": "Text",
                     "maxItems": 1,
-                    "columns": { "sm": 2 },
+                    "columns": { "default": 2 },
                     "children": [{ "component": "TextInput", "name": "content", "label": "Label", "required": false }],
                 }],
                 "maxItems": 5,
                 "addActionLabel": "Add block",
                 "deletable": false,
                 "collapsed": true,
-                "blockPickerColumns": { "sm": 2 },
+                "blockPickerColumns": { "default": 2 },
                 "blockPickerWidth": "2xl",
                 "searchable": true,
                 "blockNumbers": false,

@@ -1,19 +1,12 @@
 import {
-    type Breakpoints,
+    type Responsive,
     type Filter,
     type FiltersFormSection,
     type FiltersLayout,
     type FilterValue,
     type Table,
 } from '@halogenhq/core';
-import {
-    changedFilters,
-    defersFilters,
-    filtersFormParts,
-    isCollapsible,
-    shownFilters,
-    sidebarSide,
-} from '@halogenhq/core/filters';
+import { changedFilters, defersFilters, filtersFormParts, isCollapsible, shownFilters } from '@halogenhq/core/filters';
 import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -66,12 +59,6 @@ export type FiltersProps = {
     onReset: () => void;
 };
 
-/** The columns of the filters above or below the table without `filtersFormColumns`. */
-const INLINE_COLUMNS: Breakpoints<number> = { sm: 2, lg: 4 };
-
-/** The columns of the filters in a dropdown, a modal, a sheet or a sidebar without `filtersFormColumns`. */
-export const STACKED_COLUMNS: Breakpoints<number> = { default: 1 };
-
 /** How long, in milliseconds, a live list waits for the user to stop writing a rule or a form's field. */
 const WRITING_DELAY = 500;
 
@@ -82,10 +69,9 @@ const WRITING_DELAY = 500;
 export function FiltersPanel(props: FiltersProps) {
     const t = useTranslator();
     const [open, setOpen] = useState(true);
-    const columns = sidebarSide(props.layout) ? STACKED_COLUMNS : INLINE_COLUMNS;
     const form = (
         <div role="group" aria-label={t('table.filters.label')}>
-            <FiltersForm {...props} deferred={defersFilters(props.table, props.layout)} defaultColumns={columns} />
+            <FiltersForm {...props} deferred={defersFilters(props.table, props.layout)} />
         </div>
     );
     if (!isCollapsible(props.layout)) return form;
@@ -103,8 +89,6 @@ export function FiltersPanel(props: FiltersProps) {
 type FormProps = FiltersProps & {
     /** Whether a change waits for Apply, which then runs one list query for every change. */
     deferred: boolean;
-    /** The columns of the filters that no part of `filtersFormSchema` lays out, without `filtersFormColumns`. */
-    defaultColumns: Breakpoints<number>;
     /** Called once Apply visits the list, as a dropdown closes then. */
     onApplied?: () => void;
 };
@@ -114,16 +98,7 @@ type FormProps = FiltersProps & {
  * menu for the others once one is always on, and with deferred filters, an Apply button that counts the changes it
  * applies. A live form applies each change as it comes, after the user stops writing a rule or a form's field.
  */
-export function FiltersForm({
-    table,
-    values,
-    labels,
-    optionsUrl,
-    onApply,
-    deferred,
-    defaultColumns,
-    onApplied,
-}: FormProps) {
+export function FiltersForm({ table, values, labels, optionsUrl, onApply, deferred, onApplied }: FormProps) {
     const t = useTranslator();
     const [draft, setDraft] = useState(values);
     const [added, setAdded] = useState<string[]>([]);
@@ -174,16 +149,16 @@ export function FiltersForm({
         >
             <div className={cn('flex flex-col gap-4', maxHeight && 'overflow-y-auto')} style={{ maxHeight }}>
                 {filtersFormParts(shown, table.filtersFormSchema).map(({ part, filters }, index) => {
-                    const grid = (columns: Breakpoints<number>) => (
+                    const grid = (columns: Responsive<number>) => (
                         <GridLayout columns={gridColumns(columns)} className="gap-x-4 gap-y-3">
                             {filters.map(control)}
                         </GridLayout>
                     );
-                    if (!part) return <div key={index}>{grid(table.filtersFormColumns ?? defaultColumns)}</div>;
+                    if (!part) return <div key={index}>{grid(table.filtersFormColumns)}</div>;
                     if (part.kind === 'grid') return <div key={index}>{grid(part.columns)}</div>;
                     return (
                         <FiltersSection key={index} section={part}>
-                            {grid(part.columns ?? table.filtersFormColumns ?? defaultColumns)}
+                            {grid(part.columns ?? table.filtersFormColumns)}
                         </FiltersSection>
                     );
                 })}

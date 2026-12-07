@@ -32,4 +32,4 @@ pub use widget::CustomWidget;
 pub use widget::{Context, Data, Widget, WidgetConfiguration, WidgetContent, WidgetOptions, WidgetPage, Widgets};
 pub(crate) use widget::{Location, name, placement_problems, prop_name, props, resource_props};
 
-pub use crate::schema::{Breakpoint, ChartType, Curve, Interval};
+pub use crate::schema::{ChartType, Columns, ContainerSize, Curve, Interval, Responsive};

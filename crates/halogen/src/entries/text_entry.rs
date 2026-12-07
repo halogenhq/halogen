@@ -568,7 +568,7 @@ mod tests {
                 "hiddenOn": ["create"],
                 "placeholder": "Not saved yet",
                 "columnSpan": { "default": "full" },
-                "columnStart": { "sm": 2 },
+                "columnStart": { "default": 2 },
             })
         );
         let words = TextEntry::state("word_count", |_: &Post| 3).label("Words");

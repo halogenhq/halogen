@@ -27,6 +27,11 @@ pub(super) struct Modal {
 }
 
 impl Modal {
+    /// The width that the definition sets, before the schema's default for what the modal shows.
+    pub(super) fn width(&self) -> Option<Width> {
+        self.width
+    }
+
     /// Sets the modal's keys of the action's schema.
     pub(super) fn apply(&self, action: &mut schema::Action) {
         action.modal_heading = self.heading.clone();

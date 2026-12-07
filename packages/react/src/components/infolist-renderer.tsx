@@ -43,7 +43,7 @@ type Context = {
     values: Record<string, unknown>;
     urls: Record<string, string>;
     lazyEntries: Record<string, EntryStates>;
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
 };
 
@@ -64,7 +64,7 @@ export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {}
 }
 
 /**
- * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
  * from its `columnStart`. An infolist holds no fields, so a field shows nothing.
  */
 function Items({
@@ -74,7 +74,7 @@ function Items({
     context,
 }: {
     components: AnyComponent[];
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
 }) {
@@ -147,7 +147,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             <Items components={children} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );
-    const ownColumns = (children: AnyComponent[], columns: grid.Responsive<number>) => (
+    const ownColumns = (children: AnyComponent[], columns: grid.PerSize<number>) => (
         <grid.GridLayout columns={columns}>
             <Items components={children} columns={columns} fallback={1} context={context} />
         </grid.GridLayout>

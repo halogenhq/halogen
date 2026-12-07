@@ -35,7 +35,7 @@ const field: FormScene = {
     operation: 'edit',
     record,
     form: {
-        columns: {},
+        columns: { default: 1, md: 2 },
         components: [
             {
                 component: names.field,
@@ -65,7 +65,7 @@ const resource: Resource = {
     navigationLabel: 'Posts',
     recordRouteKeyName: 'id',
     recordTitleAttribute: 'headline',
-    form: { columns: {}, components: [] },
+    form: { columns: { default: 1, md: 2 }, components: [] },
     table: {
         columns: [
             {
@@ -80,6 +80,9 @@ const resource: Resource = {
             },
         ],
         filters: [],
+        filtersLayout: 'dropdown',
+        filtersFormColumns: { default: 1, md: 2, '2xl': 3, '4xl': 4 },
+        filtersFormWidth: 'sm',
         recordActions: [],
         toolbarActions: [],
         headerActions: [],
@@ -94,7 +97,7 @@ const column: ListScene = { resource, records: [record] };
 const entry: InfolistScene = {
     record,
     infolist: {
-        columns: {},
+        columns: { default: 1, md: 2 },
         components: [{ component: names.entry, custom: 'entry', props: null, name: 'headline', label: 'Headline' }],
     },
 };

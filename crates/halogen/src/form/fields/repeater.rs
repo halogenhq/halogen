@@ -12,7 +12,7 @@ use super::repeater_relationship::{HasMany, Relation};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, Input};
 use crate::form::expr::FieldStates;
-use crate::form::{Breakpoints, Field, FieldAccess, Form, FormComponent, FormValue, Operation, RuleKind, field};
+use crate::form::{Field, FieldAccess, Form, FormComponent, FormValue, Operation, Responsive, RuleKind, field};
 use crate::i18n::Label;
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
@@ -90,7 +90,7 @@ pub struct Repeater<M, I> {
     collapsible: bool,
     collapsed: bool,
     compact: bool,
-    grid: Option<Breakpoints<u8>>,
+    grid: Option<Responsive<u8>>,
     table: Vec<TableColumn>,
     simple: bool,
     extra_item_actions: Vec<FormActionEntry>,
@@ -214,8 +214,8 @@ impl<M, I: 'static> Repeater<M, I> {
     }
 
     /// Lays the cards of the items out in `columns`, as in `grid(2)`, rather than one under another.
-    pub fn grid(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.grid = Some(columns.into());
+    pub fn grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.grid = Some(columns.into().into_responsive());
         self
     }
 
@@ -1350,7 +1350,7 @@ mod tests {
             (&schema["component"], &schema["name"], &schema["default"]),
             (&json!("Repeater"), &json!("members"), &json!([]))
         );
-        assert_eq!(schema["columns"], json!({ "sm": 2 }));
+        assert_eq!(schema["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(
             (&schema["minItems"], &schema["maxItems"], &schema["itemLabel"]),
             (&json!(1), &json!(3), &json!("name"))
@@ -1600,7 +1600,7 @@ mod tests {
         );
         assert_eq!(
             (&schema["compact"], &schema["grid"], &schema["defaultItems"]),
-            (&json!(true), &json!({ "sm": 2 }), &json!(2))
+            (&json!(true), &json!({ "default": 1, "md": 2 }), &json!(2))
         );
         assert_eq!(
             (&schema["itemNumbers"], &schema["truncateItemLabel"]),

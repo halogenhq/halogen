@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -95,7 +96,14 @@
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
                     "filtersLayout": "beforeContentCollapsible",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
                     "deferFilters": true,
+                    "filtersFormWidth": "sm",
                     "filtersFormSchema": [
                         {
                             "kind": "section",
@@ -209,7 +217,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -224,7 +233,8 @@
                             "label": "Reading time",
                             "form": {
                                 "columns": {
-                                    "sm": 2
+                                    "default": 1,
+                                    "md": 2
                                 },
                                 "components": [
                                     {
@@ -262,11 +272,18 @@
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
                     "filtersLayout": "belowContent",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
                     "filtersFormSchema": [
                         {
                             "kind": "grid",
                             "columns": {
-                                "sm": 1
+                                "default": 1
                             },
                             "filters": [
                                 "reading_time"
@@ -355,7 +372,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -388,6 +406,12 @@
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
                     "filtersLayout": "modal",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
                     "filtersFormWidth": "xl",
                     "filtersFormMaxHeight": "24rem"
                 }

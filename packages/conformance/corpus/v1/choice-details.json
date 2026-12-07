@@ -6,7 +6,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -31,7 +32,8 @@
                             }
                         ],
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "gridDirection": "column",
                         "searchable": true,
@@ -64,7 +66,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -90,7 +93,9 @@
                             }
                         ],
                         "columns": {
-                            "sm": 3
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
                         }
                     },
                     {
@@ -145,7 +150,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

@@ -4,7 +4,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoint, is_false};
+use super::{Alignment, ContainerSize, is_false};
 
 /// The key under which a list's row carries the [`Color`](crate::Color) that its table's
 /// `record_color` gives the record, which tints the row. No model column can be named so.
@@ -25,9 +25,9 @@ pub enum ColumnLayout {
     Split {
         /// The parts, in order.
         components: Vec<ColumnLayout>,
-        /// The breakpoint from which the parts sit side by side. Without one, they always do.
+        /// The size of their container from which the parts sit side by side. Without one, they always do.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        from: Option<Breakpoint>,
+        from: Option<ContainerSize>,
     },
     /// Its parts one above the other.
     Stack {
@@ -126,7 +126,7 @@ mod tests {
                         alignment: Some(Alignment::End),
                     },
                 ],
-                from: Some(Breakpoint::Md),
+                from: Some(ContainerSize::Md),
             },
             ColumnLayout::Panel {
                 components: vec![ColumnLayout::Column { name: "email".into() }],

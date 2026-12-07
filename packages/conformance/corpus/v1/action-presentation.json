@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -53,7 +54,7 @@
                             "color": "warning",
                             "view": "button",
                             "tooltip": "Move to the archive",
-                            "labeledFrom": "md",
+                            "labeledFrom": "lg",
                             "requiresConfirmation": false
                         },
                         {
@@ -77,7 +78,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -143,7 +152,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -162,7 +172,8 @@
                                             "name": "unpublish",
                                             "label": "Unpublish",
                                             "color": "danger",
-                                            "requiresConfirmation": true
+                                            "requiresConfirmation": true,
+                                            "modalWidth": "md"
                                         }
                                     ],
                                     "label": "Danger zone"
@@ -183,7 +194,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -249,7 +268,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -286,7 +306,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

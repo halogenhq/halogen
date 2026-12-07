@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": true,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -31,7 +32,8 @@
                             "label": "Status",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         },
                         {
                             "component": "TextColumn",
@@ -41,6 +43,7 @@
                             "searchable": false,
                             "toggleable": false,
                             "grow": true,
+                            "card": "meta",
                             "suffix": " min"
                         },
                         {
@@ -65,6 +68,14 @@
                     ],
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
                     "columnsLayout": [
                         {
                             "type": "split",
@@ -87,7 +98,7 @@
                                     "name": "reading_time"
                                 }
                             ],
-                            "from": "md"
+                            "from": "sm"
                         },
                         {
                             "type": "panel",
@@ -102,6 +113,7 @@
                         }
                     ],
                     "contentGrid": {
+                        "default": 1,
                         "md": 2
                     }
                 }
@@ -187,7 +199,8 @@
                             "label": "Title",
                             "sortable": true,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -195,7 +208,8 @@
                             "label": "Status",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         },
                         {
                             "component": "TextColumn",
@@ -205,6 +219,7 @@
                             "searchable": false,
                             "toggleable": false,
                             "grow": true,
+                            "card": "meta",
                             "suffix": " min"
                         },
                         {
@@ -229,6 +244,14 @@
                     ],
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
                     "columnsLayout": [
                         {
                             "type": "split",
@@ -251,7 +274,7 @@
                                     "name": "reading_time"
                                 }
                             ],
-                            "from": "md"
+                            "from": "sm"
                         },
                         {
                             "type": "panel",
@@ -266,6 +289,7 @@
                         }
                     ],
                     "contentGrid": {
+                        "default": 1,
                         "md": 2
                     }
                 }

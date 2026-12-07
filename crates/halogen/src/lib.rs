@@ -61,8 +61,8 @@ pub use halogen_macros::{
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
-    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status,
-    SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
+    Color, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, ScreenSize,
+    Status, SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{

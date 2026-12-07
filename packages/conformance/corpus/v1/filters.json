@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -70,7 +71,14 @@
                     ],
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
-                    "filtersLayout": "aboveContent"
+                    "filtersLayout": "aboveContent",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -151,7 +159,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -187,7 +196,14 @@
                     ],
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
-                    "filtersLayout": "dropdown"
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

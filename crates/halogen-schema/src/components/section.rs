@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, FormAction, Visibility, is_false};
+use super::{ColumnSpan, FormAction, Responsive, Visibility, is_false};
 use crate::{Component, Icon};
 
 /// A titled group of components, which the user can collapse when it is `collapsible`. Its
@@ -22,10 +22,10 @@ pub struct Section {
     pub icon: Option<Icon>,
     /// The columns that the section lays its components out in. Without them, it lays them out in
     /// its form's or infolist's.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// Whether the heading and the description sit beside the components, from the `md`
-    /// breakpoint up, rather than above them.
+    /// container size up, rather than above them.
     #[serde(default, skip_serializing_if = "is_false")]
     pub aside: bool,
     /// Whether the section is drawn tighter, as one in a narrow column is.
@@ -45,11 +45,14 @@ pub struct Section {
     #[serde(default, skip_serializing_if = "is_false")]
     pub persist_collapsed: bool,
     /// How many of its parent's grid columns the section spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the section starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the section sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// The key of an infolist's lazy section, whose entries' states the View page loads as the prop
     /// `lazyEntries.<key>` once the section becomes visible.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -68,7 +71,7 @@ pub struct Section {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grow: Option<bool>,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
-    /// otherwise, from the `sm` breakpoint up.
+    /// otherwise, from the `sm` container size up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
     /// The fields, entries and layouts inside the section.
@@ -103,6 +106,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ContainerSize;
     use crate::components::field::field;
     use crate::tests::round_trip;
     use crate::{Action, BuiltinComponent, Expr, Operation, TextInput, Toggle};
@@ -147,10 +151,7 @@ mod tests {
 
         let plain = round_trip(BuiltinComponent::Section(Section {
             heading: "Details".into(),
-            column_start: Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            },
+            column_start: Responsive::default().at(ContainerSize::Md, 2),
             ..Section::default()
         }));
         assert_eq!(
@@ -203,7 +204,7 @@ mod tests {
             ..Section::default()
         }));
         assert_eq!(section["icon"], json!("eye"));
-        assert_eq!(section["columns"], json!({ "sm": 2 }));
+        assert_eq!(section["columns"], json!({ "default": 2 }));
         for flag in ["aside", "compact", "secondary", "persistCollapsed"] {
             assert_eq!(section[flag], json!(true), "{flag}");
         }

@@ -483,7 +483,7 @@ describe('ActionTrigger', () => {
         expect(badge.className).toContain('bg-warning-subtle');
     });
 
-    it('shows the label from `labeledFrom` up, and names the trigger by it below', () => {
+    it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', () => {
         render(
             <ActionTrigger
                 action={{ ...archive, icon: 'pencil', labeledFrom: 'md' }}
@@ -494,7 +494,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: 'Archive' });
-        expect(trigger.querySelector('span')?.className).toBe('hidden md:inline');
+        expect(trigger.querySelector('span')?.className).toBe('hidden @md:inline');
     });
 
     it("words, draws and colors the trigger as the record's state says", () => {

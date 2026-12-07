@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -17,7 +18,8 @@
                         "required": false,
                         "withoutSeconds": true,
                         "timezone": "Europe/Paris",
-                        "prefixIcon": "calendar"
+                        "prefixIcon": "calendar",
+                        "inputWidth": "10rem"
                     },
                     {
                         "component": "DateTimePicker",
@@ -26,6 +28,7 @@
                         "label": "Embargo on",
                         "required": false,
                         "withoutTime": true,
+                        "inputWidth": "10rem",
                         "firstDayOfWeek": 1,
                         "disabledDates": [
                             "2026-12-25"
@@ -38,7 +41,8 @@
                         "name": "created_at",
                         "label": "Created at",
                         "required": false,
-                        "disabled": true
+                        "disabled": true,
+                        "inputWidth": "10rem"
                     }
                 ]
             },
@@ -72,15 +76,17 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
                         "component": "DateTimePicker",
-                        "withoutTimezone": true,
+                        "inputWidth": "10rem",
                         "name": "launch_party_at",
                         "label": "Launch party at",
-                        "required": false
+                        "required": false,
+                        "withoutTimezone": true
                     }
                 ]
             },

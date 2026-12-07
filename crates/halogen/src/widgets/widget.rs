@@ -21,7 +21,7 @@ use crate::http::PanelUser;
 use crate::model_column::HasQuery;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::resource::{BoxAbility, BoxFuture, TableQuery};
-use crate::schema::{self, Breakpoint, Breakpoints, ColumnSpan};
+use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
 use crate::{Panel, Resource};
 
 /// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
@@ -105,8 +105,8 @@ pub trait WidgetContent: sealed::Sealed + Send + 'static {
     }
 
     /// The columns of the page's grid that it spans unless its options set them: one by default.
-    fn column_span() -> Breakpoints<ColumnSpan> {
-        Breakpoints::default()
+    fn column_span() -> Responsive<ColumnSpan> {
+        Responsive::default()
     }
 
     /// What the page receives of it.
@@ -293,10 +293,10 @@ pub struct WidgetOptions<U> {
     poll: Option<Duration>,
     cache: Option<(Span, Span)>,
     eager: bool,
-    column_span: Breakpoints<ColumnSpan>,
+    column_span: Responsive<ColumnSpan>,
     placeholder_height: Option<u32>,
     pages: Vec<WidgetPage>,
-    visible_from: Option<Breakpoint>,
+    visible_from: Option<ContainerSize>,
 }
 
 impl<U: Send + Sync + 'static> WidgetOptions<U> {
@@ -312,10 +312,10 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
         self
     }
 
-    /// Shows the widget from the breakpoint `breakpoint` up, such as a wide chart from `lg`, so that
-    /// a phone leaves it out of its grid.
-    pub fn visible_from(mut self, breakpoint: Breakpoint) -> Self {
-        self.visible_from = Some(breakpoint);
+    /// Shows the widget only once the dashboard's grid is `size` wide, such as a wide chart from
+    /// `ContainerSize::Xl3`, so that a narrow dashboard leaves it out.
+    pub fn visible_from(mut self, size: ContainerSize) -> Self {
+        self.visible_from = Some(size);
         self
     }
 
@@ -359,16 +359,16 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
         self
     }
 
-    /// How many of the page's widget columns the widget spans: a number from the `sm` breakpoint up,
-    /// [`ColumnSpan::Full`], or [`Breakpoints`] of them.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// How many of the page's widget columns the widget spans: a number at every container size,
+    /// [`ColumnSpan::Full`], or [`Responsive`] of them.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every widget column, on every screen.
     pub fn column_span_full(self) -> Self {
-        self.column_span(Breakpoints::all(ColumnSpan::Full))
+        self.column_span(Responsive::all(ColumnSpan::Full))
     }
 }
 

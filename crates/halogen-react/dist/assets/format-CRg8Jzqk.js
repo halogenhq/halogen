@@ -1,0 +1,1 @@
+import{C as e}from"./app-Bp4TAR3z.js";function t(){return e().props.panel.timezone}export{t};

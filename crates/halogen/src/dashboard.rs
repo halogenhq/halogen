@@ -21,7 +21,7 @@ use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
 use crate::resource::{BoxFuture, RecordOptions, Resource};
 use crate::schema::props::{OptionLabel, OptionLabels};
-use crate::schema::{self, Breakpoints, Icon, SelectOption, Version};
+use crate::schema::{self, Columns, Icon, SelectOption, Version};
 use crate::widgets::{Location, WidgetConfiguration, Widgets, filters, props};
 
 /// A dashboard: widgets in a grid, which read the dashboard's filters, under the panel's layout, with
@@ -113,12 +113,12 @@ pub trait Dashboard: PanelPage {
         async { Ok(Access::allow()) }
     }
 
-    /// The columns that the widgets lay out in: two from the `md` breakpoint up, unless set.
-    fn columns() -> Breakpoints<u8> {
-        Breakpoints {
-            md: Some(2),
-            ..Breakpoints::default()
-        }
+    /// The columns that the widgets lay out in: unless set, two, which sit side by side once each
+    /// keeps 14rem in the dashboard's width (see [`Columns`]). A dashboard that wants other steps
+    /// returns them as a [`Responsive`](crate::schema::Responsive), as in
+    /// `Responsive::new(1).at(ContainerSize::Xl3, 3).into()`.
+    fn columns() -> Columns {
+        2.into()
     }
 
     /// The form of the filters, built on `form`. None by default.
@@ -235,7 +235,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             v: Version,
             title: D::TITLE.unwrap_or_default().into(),
             url: String::new(),
-            columns: D::columns(),
+            columns: D::columns().into_responsive(),
             filters: (!form.components.is_empty()).then_some(form),
             persist_filters: D::SHOULD_PERSIST_FILTERS,
             filters_in_modal: D::HAS_FILTERS_IN_MODAL,

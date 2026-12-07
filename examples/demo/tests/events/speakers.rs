@@ -56,7 +56,7 @@ async fn a_repeater_describes_its_item_form_to_the_page(app: Application) -> lar
     );
     assert_eq!(
         (&speakers["cloneable"], &speakers["collapsible"], &speakers["columns"]),
-        (&json!(true), &json!(true), &json!({ "sm": 2 }))
+        (&json!(true), &json!(true), &json!({ "default": 1, "md": 2 }))
     );
     assert!(
         speakers.get("reorderable").is_none(),

@@ -7,7 +7,7 @@ use super::{Entry, EntryRelation, SuffixAction, entry_states, resolve_states};
 use crate::ModelResource;
 use crate::action::Actions;
 use crate::form::{IntoComponents, LayoutChild, tuples};
-use crate::schema::{self, Breakpoints, Operation, Visibility};
+use crate::schema::{self, Operation, Responsive, Visibility};
 
 /// A component of an `Infolist<M>`: an entry, or a layout that holds entries.
 #[diagnostic::on_unimplemented(
@@ -88,7 +88,7 @@ impl<M: 'static> LayoutChild for dyn InfolistComponent<M> {
 /// that the page loads with the record. Its relation's name comes from its path in the `infolist()`
 /// of a `#[halogen::resource]`, which builds the infolist with [`with_relations`](Self::with_relations).
 pub struct Infolist<M> {
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     relations: Vec<EntryRelation<M>>,
     components: Vec<Box<dyn InfolistComponent<M>>>,
 }
@@ -113,7 +113,7 @@ impl<M: 'static> Infolist<M> {
     /// An infolist with no entries.
     pub fn new() -> Self {
         Self {
-            columns: 2.into(),
+            columns: schema::Columns::from(2).into_responsive(),
             relations: Vec::new(),
             components: Vec::new(),
         }
@@ -144,8 +144,8 @@ impl<M: 'static> Infolist<M> {
 
     /// Sets the columns that the infolist lays its components out in, as
     /// [`Form::columns`](crate::form::Form::columns) does.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = columns.into().map(|columns| columns.max(1));
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -474,7 +474,7 @@ mod tests {
     #[test]
     fn an_infolist_serializes_its_layouts_and_entries() {
         let schema = serde_json::to_value(infolist().to_schema()).unwrap();
-        assert_eq!(schema["columns"], json!({ "sm": 3 }));
+        assert_eq!(schema["columns"], json!({ "default": 1, "md": 2, "2xl": 3 }));
         let components = &schema["components"];
         assert_eq!(
             components[0],

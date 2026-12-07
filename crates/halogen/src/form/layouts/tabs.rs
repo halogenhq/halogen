@@ -1,7 +1,7 @@
 use laravel::str::Str;
 
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
 use crate::action::form_action::FormActionEntry;
@@ -9,7 +9,7 @@ use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction, relation_name};
 use crate::model_column::HasRelation;
-use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon, Visibility};
+use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Visibility};
 
 /// Tabs that show one tab's components at a time. The page keeps the open tab in the `tab` query
 /// string, by the slug of its label, and marks each tab that holds a field with an error, so that
@@ -29,8 +29,9 @@ pub struct Tabs<C: ?Sized> {
     active_tab: Option<usize>,
     contained: bool,
     persist_tab: bool,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     inline_label: bool,
     shown: Shown,
     tabs: Vec<Tab<C>>,
@@ -44,16 +45,17 @@ impl<C: ?Sized> Tabs<C> {
             active_tab: None,
             contained: true,
             persist_tab: false,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             inline_label: false,
             shown: Shown::default(),
             tabs: Vec::new(),
         }
     }
 
-    /// Lists the tabs beside their components rather than above them, from the `md` breakpoint
-    /// up. Below it, they read across in a strip that scrolls.
+    /// Lists the tabs beside their components rather than above them, from the window's `md`
+    /// breakpoint up. Below it, they read across in a strip that scrolls.
     pub fn vertical(mut self) -> Self {
         self.vertical = true;
         self
@@ -81,30 +83,38 @@ impl<C: ?Sized> Tabs<C> {
         self
     }
 
-    /// Sets how many of its parent's grid columns the tabs spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the tabs spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
-    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
         self.inline_label = true;
         self
     }
 
-    /// Starts the tabs at a column of its parent's grid: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the tabs at a column of its parent's grid: a number at every container size,
+    /// or [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -122,6 +132,7 @@ impl<C: ?Sized> Tabs<C> {
             persist_tab: self.persist_tab,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.shown.visibility.clone(),
             inline_label: self.inline_label,
             children: tabs.into_iter().map(|(_, tab)| tab.into()).collect(),
@@ -166,7 +177,7 @@ pub struct Tab<C: ?Sized> {
     badge: Option<String>,
     badge_count: Option<&'static str>,
     badge_color: Option<Color>,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     shown: Shown,
     components: Vec<Box<C>>,
 }
@@ -180,7 +191,7 @@ impl<C: ?Sized> Tab<C> {
             badge: None,
             badge_count: None,
             badge_color: None,
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             shown: Shown::default(),
             components: Vec::new(),
         }
@@ -204,11 +215,11 @@ impl<C: ?Sized> Tab<C> {
         self
     }
 
-    /// Lays the tab's components out in columns of its own: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them, each at least one. Each component then spans one column unless
-    /// it sets its `column_span`.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    /// Lays the tab's components out in columns of its own: a number, of which the container
+    /// shows as many as keep 14rem each, or [`Responsive`] of them, each at least one. Each component
+    /// then spans one column unless it sets its `column_span`.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -397,7 +408,7 @@ mod tests {
         let tabs = &schema["components"][0];
         assert_eq!(tabs["component"], json!("Tabs"));
         assert_eq!(tabs["vertical"], json!(true));
-        assert_eq!(tabs["columnSpan"], json!({ "sm": 1 }));
+        assert_eq!(tabs["columnSpan"], json!({ "default": 1 }));
         assert_eq!(
             (&tabs["children"][0]["component"], &tabs["children"][0]["key"]),
             (&json!("Tab"), &json!("details"))
@@ -469,7 +480,7 @@ mod tests {
         );
         let tab = &schema["children"][0];
         assert_eq!((&tab["badge"], &tab["badgeColor"]), (&json!("New"), &json!("primary")));
-        assert_eq!(tab["columns"], json!({ "sm": 2 }));
+        assert_eq!(tab["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(tab["visibleWhen"], json!({ "op": "isTrue", "field": "published" }));
         let title = &tab["children"][0];
         assert_eq!(title["hiddenOn"], json!(["view"]));

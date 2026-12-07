@@ -1002,6 +1002,11 @@ userMenu?: UserMenu | null,
  */
 defaultThemeMode?: ThemeMode,
 /**
+ * How much room the controls, rows and sections take: `comfortable` unless the panel sets
+ * `compact`.
+ */
+density: Density,
+/**
  * Whether the user menu leaves out the theme choice, so that every page has the default theme.
  */
 withoutThemeSwitcher?: boolean,
@@ -1257,13 +1262,19 @@ isCollapsed?: boolean,
 /**
  * The breakpoint below which it opens over the page, or the renderer's, `lg`.
  */
-breakpoint?: Breakpoint | null, };
+breakpoint?: ScreenSize | null, };
 
 /**
  * How the sidebar collapses on a wide screen. On a narrow one, below its breakpoint, it opens over
  * the page.
  */
 export type SidebarCollapsible = "icon" | "offcanvas" | "none";
+
+/**
+ * One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
+ * the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
+ */
+export type ScreenSize = "sm" | "md" | "lg" | "xl";
 
 /**
  * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
@@ -1324,6 +1335,12 @@ color?: Color | null, };
  * The theme of the panel's pages, which the user menu's theme choice picks among.
  */
 export type ThemeMode = "light" | "dark" | "system";
+
+/**
+ * How much room the panel's controls, rows and sections take, as one set of the design system's
+ * tokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.
+ */
+export type Density = "comfortable" | "compact";
 
 /**
  * A place in the panel's layout where a component of an asset module renders, as Filament's
@@ -1736,7 +1753,7 @@ url: string,
 /**
  * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The form of the dashboard's filters, when it has any.
  */
@@ -1785,7 +1802,7 @@ description?: string | null,
 /**
  * How many of the page's widget columns it spans, one unless set.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * How often its data reloads, in milliseconds.
  */
@@ -1800,9 +1817,9 @@ eager?: boolean,
  */
 whenVisible?: boolean,
 /**
- * The breakpoint from which the widget shows, so that a smaller screen leaves it out.
+ * The size of the dashboard's grid from which the widget shows, so that a narrower one leaves it out.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * The height in pixels of the placeholder that holds the widget's place while its data loads,
  * rather than the one its component takes.
@@ -2107,7 +2124,7 @@ export type Form = {
  * The columns that the form lays its components out in. Each spans all of them unless it sets
  * its `columnSpan`.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * How wide the form is at most. Without it, the form fills the page's content width.
  */
@@ -2136,7 +2153,7 @@ export type Infolist = {
  * The columns that the infolist lays its components out in. Each spans all of them unless it
  * sets its `columnSpan`.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The infolist's entries and layouts, in order.
  */
@@ -2265,7 +2282,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -2283,11 +2300,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -2437,9 +2458,10 @@ size?: ActionSize | null,
  */
 iconPosition?: IconPosition | null,
 /**
- * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ * The size of its container from which the trigger shows its label: below it, it is an icon
+ * button.
  */
-labeledFrom?: Breakpoint | null,
+labeledFrom?: ContainerSize | null,
 /**
  * The badge on the trigger's corner, such as a count.
  */
@@ -2495,8 +2517,9 @@ modalSubmitActionLabel?: string | null,
  */
 modalIcon?: Icon | null,
 /**
- * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
- * fields.
+ * How wide the modal is at most, set on every action that opens one: unless the action sets
+ * another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
+ * footer actions (see [`Action::default_modal_width`]).
  */
 modalWidth?: Width | null,
 /**
@@ -2601,40 +2624,66 @@ using: Derive, } | { "type": "copy",
 field: string, };
 
 /**
- * A value that follows the width of the screen. Each value holds from its breakpoint up, until the
- * next one sets another: `default` below `sm`, then Tailwind's `sm` (40rem), `md` (48rem), `lg`
- * (64rem) and `xl` (80rem).
- *
- * A plain value converts into one that holds from `sm` up, which is how a grid of `columns(3)`
- * keeps one column on phones.
+ * A value that follows the width of the component's container: `Responsive::new(1).at(ContainerSize::Md,
+ * 2)` holds 1 in a container narrower than 28rem and 2 from there up. Each value holds from its size up,
+ * until a wider size sets another, and the value of [`new`](Self::new) holds below the first size.
  */
-export type Breakpoints<T> = {
+export type Responsive<T> = {
 /**
- * The value below `sm`, and from there up when no breakpoint sets another.
+ * The value below the first size that sets one, and at every size when none does.
  */
 default?: T,
 /**
- * The value from `sm` (40rem) up.
+ * The value from `xs` (20rem) up.
+ */
+xs?: T,
+/**
+ * The value from `sm` (24rem) up.
  */
 sm?: T,
 /**
- * The value from `md` (48rem) up.
+ * The value from `md` (28rem) up.
  */
 md?: T,
 /**
- * The value from `lg` (64rem) up.
+ * The value from `lg` (32rem) up.
  */
 lg?: T,
 /**
- * The value from `xl` (80rem) up.
+ * The value from `xl` (36rem) up.
  */
-xl?: T, };
+xl?: T,
+/**
+ * The value from `2xl` (42rem) up.
+ */
+"2xl"?: T,
+/**
+ * The value from `3xl` (48rem) up.
+ */
+"3xl"?: T,
+/**
+ * The value from `4xl` (56rem) up.
+ */
+"4xl"?: T,
+/**
+ * The value from `5xl` (64rem) up.
+ */
+"5xl"?: T,
+/**
+ * The value from `6xl` (72rem) up.
+ */
+"6xl"?: T,
+/**
+ * The value from `7xl` (80rem) up.
+ */
+"7xl"?: T, };
 
 /**
- * One of Tailwind's breakpoints, from which something holds: `sm` (40rem), `md` (48rem), `lg`
- * (64rem) or `xl` (80rem).
+ * One of Tailwind's container sizes, from which a [`Responsive`] value holds in the space that the
+ * component's container gives it, whatever the window's width: a section in a modal and the same
+ * section on a page each lay out by their own width.
  */
-export type Breakpoint = "sm" | "md" | "lg" | "xl";
+export type ContainerSize = "xs" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl" | "5xl" | "6xl" | "7xl";
 
 /**
  * How a column's header and cells align their content: at the start of the line, which is the
@@ -2812,7 +2861,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -2830,11 +2879,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -3035,7 +3088,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -3053,11 +3106,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -3316,7 +3373,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -3334,11 +3391,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -3598,7 +3659,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -3616,11 +3677,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -3779,7 +3844,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -3797,11 +3862,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -3890,6 +3959,11 @@ prefixIcon?: Icon | null,
  * The icon after the input.
  */
 suffixIcon?: Icon | null,
+/**
+ * How wide the date's input is at most, a CSS length that fits a date rather than the whole
+ * column: `10rem`, or `11rem` with a suffix icon. A narrower container narrows it.
+ */
+inputWidth: string,
 /**
  * Whether the input is the browser's own date and time input rather than the calendar.
  */
@@ -4004,7 +4078,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -4022,11 +4096,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -4164,7 +4242,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -4182,11 +4260,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -4261,9 +4343,9 @@ boolean?: boolean,
  */
 inline?: boolean,
 /**
- * How many columns the options are laid out in at each breakpoint. One below the first.
+ * How many columns the options are laid out in at each size of their container. One below the first.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * The order the options fill the columns in. It defaults to across, row by row.
  */
@@ -4354,7 +4436,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -4372,11 +4454,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -4512,7 +4598,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -4530,11 +4616,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -4630,11 +4720,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -4823,11 +4917,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -4926,11 +5024,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -4991,11 +5093,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -5098,11 +5204,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -5118,11 +5228,11 @@ export type RepeatableEntry = {
 /**
  * The columns that each item lays its children out in.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The columns that the items are laid out in. Without any, they stack.
  */
-grid?: Breakpoints<number>,
+grid?: Responsive<number>,
 /**
  * The entries and layouts that each item shows.
  */
@@ -5179,11 +5289,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -5270,11 +5384,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -5336,11 +5454,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -5367,10 +5489,10 @@ icon?: Icon | null,
  * The columns that the section lays its components out in. Without them, it lays them out in
  * its form's or infolist's.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * Whether the heading and the description sit beside the components, from the `md`
- * breakpoint up, rather than above them.
+ * container size up, rather than above them.
  */
 aside?: boolean,
 /**
@@ -5397,11 +5519,15 @@ persistCollapsed?: boolean,
 /**
  * How many of its parent's grid columns the section spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the section starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the section sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The key of an infolist's lazy section, whose entries' states the View page loads as the prop
  * `lazyEntries.<key>` once the section becomes visible.
@@ -5422,7 +5548,7 @@ footerActions?: Array<SectionFooterAction>,
 grow?: boolean | null,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
- * otherwise, from the `sm` breakpoint up.
+ * otherwise, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -5454,26 +5580,30 @@ export type SectionAction = "saveSection";
 export type SectionFooterAction = SectionAction | FormAction;
 
 /**
- * Lays out components in as many columns as `columns` sets for the width of the screen, and in one
- * column below its first breakpoint. Each component spans one column unless it sets its
+ * Lays out components in as many columns as `columns` sets for the width of its container, and in
+ * one column below the first size that sets them. Each component spans one column unless it sets its
  * `columnSpan`.
  */
 export type Grid = {
 /**
  * The columns that the grid lays its children out in.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * How many of its parent's grid columns the grid spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the grid starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the grid sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
- * otherwise, from the `sm` breakpoint up.
+ * otherwise, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -5529,10 +5659,10 @@ multiple?: boolean,
  */
 grouped?: boolean,
 /**
- * How many columns the buttons are laid out in at each breakpoint. Without any, they sit in a
+ * How many columns the buttons are laid out in at each size of their container. Without any, they sit in a
  * row that wraps.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * The order the buttons fill the columns in. It defaults to across, row by row.
  */
@@ -5641,7 +5771,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -5659,11 +5789,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -5839,7 +5973,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -5857,11 +5991,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -6032,7 +6170,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6050,11 +6188,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -6206,7 +6348,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6224,11 +6366,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -6390,7 +6536,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6408,11 +6554,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -6471,9 +6621,9 @@ export type CheckboxList = {
  */
 options?: Array<SelectOption>,
 /**
- * How many columns the checkboxes are laid out in at each breakpoint. One below the first.
+ * How many columns the checkboxes are laid out in at each size of their container. One below the first.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * The order the options fill the columns in. It defaults to across, row by row.
  */
@@ -6588,7 +6738,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6606,11 +6756,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -6674,7 +6828,7 @@ label: string,
 /**
  * The columns that the fieldset lays its children out in.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * Whether the fieldset has its border. Without it, the legend still heads its components.
  */
@@ -6682,14 +6836,18 @@ contained?: boolean,
 /**
  * How many of its parent's grid columns the fieldset spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the fieldset starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the fieldset sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
- * otherwise, from the `sm` breakpoint up.
+ * otherwise, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6714,17 +6872,21 @@ hiddenWhen?: Expr | null, };
  */
 export type Group = {
 /**
- * The number of columns at each breakpoint, one below the first breakpoint that sets them.
+ * The number of columns at each size of their container, one below the first size that sets them.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * How many of its parent's grid columns the group spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the group starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * `false` when the group keeps the fixed width of an aside in its `Flex` row, rather than
  * taking the room that the row leaves.
@@ -6732,7 +6894,7 @@ columnStart?: Breakpoints<number>,
 grow?: boolean | null,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
- * otherwise, from the `sm` breakpoint up.
+ * otherwise, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6800,11 +6962,15 @@ color?: Color | null,
 /**
  * How many of its parent's grid columns the callout spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the callout starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the callout sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The form actions under the description.
  */
@@ -6834,7 +7000,7 @@ hiddenWhen?: Expr | null, };
 export type Tabs = {
 /**
  * Whether the tabs read down a list beside their content, rather than across above it. Below
- * the `md` breakpoint they read across, in a strip that scrolls.
+ * the `md` container size they read across, in a strip that scrolls.
  */
 vertical?: boolean,
 /**
@@ -6853,14 +7019,18 @@ persistTab?: boolean,
 /**
  * How many of its parent's grid columns the tabs span. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the tabs start at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the tabs sit in their parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * Whether the fields inside put their labels beside their inputs, unless a nested layout says
- * otherwise, from the `sm` breakpoint up.
+ * otherwise, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -6914,7 +7084,7 @@ badgeColor?: Color | null,
  * The columns that the tab lays its components out in. Without them, it lays them out in its
  * form's.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * The fields, entries and layouts of the tab.
  */
@@ -6959,11 +7129,15 @@ completedIcon?: Icon | null,
 /**
  * How many of its parent's grid columns the wizard spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the wizard starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the wizard sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The steps: `Step` components.
  */
@@ -7006,7 +7180,7 @@ icon?: Icon | null,
  * The columns that the step lays its components out in. Without them, it lays them out in its
  * form's.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * The fields and layouts of the step.
  */
@@ -7224,7 +7398,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -7242,11 +7416,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -7495,7 +7673,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -7513,11 +7691,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -7801,7 +7983,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -7819,11 +8001,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -7886,7 +8072,7 @@ export type Repeater = {
 /**
  * The columns that each item lays its children out in.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The fewest items the list takes, which a form without a value starts with.
  */
@@ -7962,7 +8148,7 @@ compact?: boolean,
 /**
  * The columns that the cards of the items are laid out in, one under another when unset.
  */
-grid?: Breakpoints<number> | null,
+grid?: Responsive<number> | null,
 /**
  * The columns of the table whose rows are the items, each heading the cell of the component
  * of `children` in the same place. Empty for cards.
@@ -8062,7 +8248,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -8080,11 +8266,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -8226,7 +8416,7 @@ collapsed?: boolean,
 /**
  * The columns that the picker of the types of block lays them out in, one when unset.
  */
-blockPickerColumns?: Breakpoints<number> | null,
+blockPickerColumns?: Responsive<number> | null,
 /**
  * How wide the picker of the types of block is at most.
  */
@@ -8334,7 +8524,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -8352,11 +8542,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -8433,7 +8627,7 @@ maxItems?: number | null,
 /**
  * The columns that each block lays its children out in.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The fields and layouts of each block of this type.
  */
@@ -8451,11 +8645,15 @@ actions: Array<FormAction>,
 /**
  * How many of its parent's grid columns the row spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the row starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the row sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -8487,11 +8685,15 @@ helperText?: string | null,
 /**
  * How many of its parent's grid columns the range spans.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the range starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the range sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The picker of the start, then the picker of the end.
  */
@@ -8618,7 +8820,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -8636,11 +8838,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -8783,7 +8989,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -8801,11 +9007,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -8859,23 +9069,27 @@ suffixActions?: Array<FormAction>, };
 export type Language = "json";
 
 /**
- * Lays out its components in a row from the breakpoint `from` up, and under one another below it.
+ * Lays out its components in a row once its container is `from` wide, and under one another below it.
  * In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
  * share the room that is left, as a main column and a sidebar do.
  */
 export type Flex = {
 /**
- * The breakpoint from which the components sit in a row. Without it, they always do.
+ * The size of its container from which the components sit in a row. Without it, they always do.
  */
-from?: Breakpoint | null,
+from?: ContainerSize | null,
 /**
  * How many of its parent's grid columns the row spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the row starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the row sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The components of the row, in order.
  */
@@ -8904,18 +9118,22 @@ export type FusedGroup = {
  */
 label: string,
 /**
- * The columns that the fields share, at each breakpoint. Without them, the fields share one
+ * The columns that the fields share, at each size of their container. Without them, the fields share one
  * row.
  */
-columns?: Breakpoints<number>,
+columns?: Responsive<number>,
 /**
  * How many of its parent's grid columns the group spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the group starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The fused fields.
  */
@@ -8953,11 +9171,15 @@ icon?: Icon | null,
 /**
  * How many of its parent's grid columns the placeholder spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the placeholder starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the placeholder sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -8986,11 +9208,15 @@ color?: Color | null,
 /**
  * How many of its parent's grid columns the text spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the text starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the text sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -9024,11 +9250,15 @@ label?: string | null,
 /**
  * How many of its parent's grid columns the icon spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the icon starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the icon sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -9066,11 +9296,15 @@ imageHeight?: number | null,
 /**
  * How many of its parent's grid columns the image spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the image starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the image sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -9095,11 +9329,15 @@ items: Array<string>,
 /**
  * How many of its parent's grid columns the list spans. It defaults to all of them.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its parent's grid that the list starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the list sits in its parent's grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The pages that leave the layout out.
  */
@@ -9212,7 +9450,7 @@ hintIconTooltip?: string | null,
  */
 hiddenLabel?: boolean,
 /**
- * Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
  */
 inlineLabel?: boolean,
 /**
@@ -9230,11 +9468,15 @@ autofocus?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The value the create page starts with.
  */
@@ -9341,11 +9583,15 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * How many of its grid's columns the component spans, which defaults to what its grid sets.
  */
-columnSpan?: Breakpoints<ColumnSpan>,
+columnSpan?: Responsive<ColumnSpan>,
 /**
  * The column of its grid that the component starts at.
  */
-columnStart?: Breakpoints<number>,
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
 /**
  * The action whose button follows the value.
  */
@@ -9405,9 +9651,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -9423,7 +9669,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * The list page of a resource.
@@ -9596,16 +9848,16 @@ columnManagerColumns?: number | null,
  */
 tabs?: Array<TableTab>,
 /**
- * Where the filters show. Without a layout, up to three show above the table, and more in a
- * popover. Below `md`, every layout is a Filters button that opens a sheet.
+ * Where the filters show: behind a Filters button that counts the active ones and opens a
+ * popover, a bottom sheet on a phone, unless the table sets another layout.
  */
-filtersLayout?: FiltersLayout | null,
+filtersLayout: FiltersLayout,
 /**
- * How many columns of equal width the filters take at each breakpoint, each with its label
- * above its control. Without it, filters above or below the table take two from `sm` up and
- * four from `lg` up, and those of a popover, a modal, a sheet or a sidebar take one.
+ * How many columns of equal width the filters take at each size of their container, each with
+ * its label above its control. Unless the table sets them, as many of four columns as keep 14rem
+ * each: one in a popover, a sheet or an aside, and up to four above a wide table.
  */
-filtersFormColumns?: Breakpoints<number> | null,
+filtersFormColumns: Responsive<number>,
 /**
  * Whether the filters wait for an Apply button rather than filtering the list as each changes.
  * Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
@@ -9613,7 +9865,9 @@ filtersFormColumns?: Breakpoints<number> | null,
  */
 deferFilters?: boolean | null,
 /**
- * How wide the filters' popover or modal is, as wide as its columns without it.
+ * How wide the filters' popover or modal is at most, set on every table: unless the table sets a
+ * width, `sm` for a popover and `lg` for a modal. The filters' columns follow the width it
+ * leaves them.
  */
 filtersFormWidth?: Width | null,
 /**
@@ -9677,9 +9931,9 @@ withoutStackedOnMobile?: boolean,
  */
 columnsLayout?: Array<ColumnLayout>,
 /**
- * How many cards of the columns layout show side by side at each breakpoint, one without it.
+ * How many cards of the columns layout show side by side at each size of their container, one without it.
  */
-contentGrid?: Breakpoints<number> | null,
+contentGrid?: Responsive<number> | null,
 /**
  * The headings over groups of the columns.
  */
@@ -9848,9 +10102,9 @@ date?: boolean,
 descending?: boolean, };
 
 /**
- * Where a table shows its filters, under Filament's names. Below `md`, every layout is a Filters
- * button that counts the active filters and opens a sheet, while the active filters' chips stay
- * above the list.
+ * Where a table shows its filters, under Filament's names. Where the table's container is too
+ * narrow for a layout beside or above the records, the layout becomes the Filters button, while the
+ * active filters' chips stay above the list.
  */
 export type FiltersLayout = "dropdown" | "modal" | "aboveContent" | "aboveContentCollapsible" | "belowContent" | "beforeContent" | "afterContent" | "beforeContentCollapsible" | "afterContentCollapsible";
 
@@ -9864,9 +10118,9 @@ export type FiltersFormComponent = { "kind": "grid" } & FiltersFormGrid | { "kin
  */
 export type FiltersFormGrid = {
 /**
- * How many columns the filters take at each breakpoint.
+ * How many columns the filters take at each size of their container.
  */
-columns: Breakpoints<number>,
+columns: Responsive<number>,
 /**
  * The names of the filters, in order.
  */
@@ -9885,9 +10139,9 @@ heading: string,
  */
 description?: string | null,
 /**
- * How many columns the filters take at each breakpoint, one without it.
+ * How many columns the filters take at each size of their container, one without it.
  */
-columns?: Breakpoints<number> | null,
+columns?: Responsive<number> | null,
 /**
  * Whether the heading folds the section away.
  */
@@ -9931,9 +10185,9 @@ name: string, } | { "type": "split",
  */
 components: Array<ColumnLayout>,
 /**
- * The breakpoint from which the parts sit side by side. Without one, they always do.
+ * The size of their container from which the parts sit side by side. Without one, they always do.
  */
-from?: Breakpoint | null, } | { "type": "stack",
+from?: ContainerSize | null, } | { "type": "stack",
 /**
  * The parts, in order.
  */
@@ -10073,9 +10327,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10091,7 +10345,11 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+grow?: boolean,
+/**
+ * The place the column takes on a record's card, or none to leave it off the card.
+ */
+card?: CardRole | null, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
 
 /**
  * A column that Halogen ships, with typed props. It converts into the open [`Column`] that a table
@@ -10140,9 +10398,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10158,7 +10416,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * The color of the cells whose value is `value`, the column's value as the record carries it.
@@ -10207,6 +10471,12 @@ icon?: Icon | null,
  * The text shown, smaller, below the value.
  */
 description?: string | null, };
+
+/**
+ * The place a column takes on a record's card, which shows the few values that tell records apart,
+ * so that a phone shows five to seven of them at once.
+ */
+export type CardRole = "title" | "description" | "badge" | "meta";
 
 /**
  * A column that shows its value as text, or as a badge, a number in the viewer's locale and a
@@ -10383,9 +10653,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10401,7 +10671,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * How a [`TextColumn`] shows a timestamp or a date.
@@ -10536,9 +10812,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10554,7 +10830,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * The icon of the cells whose value is `value`, the column's value as the record carries it.
@@ -10665,9 +10947,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10683,7 +10965,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A column that shows its value, a CSS color such as `#2563eb`, as a swatch named by the color. A
@@ -10735,9 +11023,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10753,7 +11041,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A column whose cell is an on/off switch that writes the record's boolean column, through the
@@ -10817,9 +11111,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10835,7 +11129,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A column whose cell is a checkbox that writes the record's boolean column, through the
@@ -10883,9 +11183,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10901,7 +11201,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A column whose cell is a select that writes the record's column, through the column-update
@@ -10973,9 +11279,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -10991,7 +11297,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A column whose cell is a single-line input that writes the record's column, through the
@@ -11084,9 +11396,9 @@ alignment?: Alignment | null,
  */
 width?: string | null,
 /**
- * The breakpoint from which the column shows. Below it, the column is hidden.
+ * The size of the table's container from which the column shows. Below it, the column is hidden.
  */
-visibleFrom?: Breakpoint | null,
+visibleFrom?: ContainerSize | null,
 /**
  * Text shown on hover or focus of the header.
  */
@@ -11102,7 +11414,13 @@ verticalAlignment?: VerticalAlignment | null,
 /**
  * Whether the column takes the width that the others leave, in the table and in a split.
  */
-grow?: boolean, };
+grow?: boolean,
+/**
+ * The place the column takes on the card that shows a record where the table's container is
+ * too narrow for its rows. Without one, the card leaves the column out, and the record's page
+ * shows it.
+ */
+card?: CardRole | null, };
 
 /**
  * A table filter, read from `filter[name]=value`. `component` names the renderer, for example
@@ -11225,9 +11543,10 @@ size?: ActionSize | null,
  */
 iconPosition?: IconPosition | null,
 /**
- * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ * The size of its container from which the trigger shows its label: below it, it is an icon
+ * button.
  */
-labeledFrom?: Breakpoint | null,
+labeledFrom?: ContainerSize | null,
 /**
  * The badge on the trigger's corner, such as a count.
  */
@@ -11283,8 +11602,9 @@ modalSubmitActionLabel?: string | null,
  */
 modalIcon?: Icon | null,
 /**
- * How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
- * fields.
+ * How wide the modal is at most, set on every action that opens one: unless the action sets
+ * another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
+ * footer actions (see [`Action::default_modal_width`]).
  */
 modalWidth?: Width | null,
 /**
@@ -11452,9 +11772,10 @@ size?: ActionSize | null,
  */
 iconPosition?: IconPosition | null,
 /**
- * The breakpoint from which the trigger shows its label: below it, it is an icon button.
+ * The size of its container from which the trigger shows its label: below it, it is an icon
+ * button.
  */
-labeledFrom?: Breakpoint | null,
+labeledFrom?: ContainerSize | null,
 /**
  * The badge on the trigger's corner, such as a count.
  */

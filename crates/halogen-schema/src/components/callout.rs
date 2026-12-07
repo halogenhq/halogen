@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, FormAction, Visibility};
+use super::{ColumnSpan, FormAction, Responsive, Visibility};
 use crate::{Color, Icon, Status};
 
 /// A notice among a form's components, such as a warning about what saving does, with actions of
@@ -28,11 +28,14 @@ pub struct Callout {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color: Option<Color>,
     /// How many of its parent's grid columns the callout spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the callout starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the callout sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the callout is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,

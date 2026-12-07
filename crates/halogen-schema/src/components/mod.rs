@@ -46,7 +46,6 @@ macro_rules! builtin_column {
 
 mod actions;
 mod alignment;
-mod breakpoints;
 mod builder;
 mod callout;
 mod checkbox;
@@ -85,6 +84,7 @@ mod panel_user;
 mod radio;
 mod repeatable_entry;
 mod repeater;
+mod responsive;
 mod rich_editor;
 mod section;
 mod select;
@@ -110,7 +110,6 @@ mod wizard;
 
 pub use actions::Actions;
 pub use alignment::Alignment;
-pub use breakpoints::{Breakpoint, Breakpoints};
 pub use builder::{Builder, BuilderBlock};
 pub use callout::Callout;
 pub use checkbox::Checkbox;
@@ -121,7 +120,7 @@ pub use code_entry::CodeEntry;
 pub use color_column::ColorColumn;
 pub use color_entry::ColorEntry;
 pub use color_picker::{ColorFormat, ColorPicker};
-pub use column::{CELL_STATES, CellState, ColumnBase, ValueColor, ValueLabel};
+pub use column::{CELL_STATES, CardRole, CellState, ColumnBase, ValueColor, ValueLabel};
 pub use custom::{Custom, CustomColumn, CustomEntry, CustomField};
 pub use date_range_picker::DateRangePicker;
 pub use date_time_picker::DateTimePicker;
@@ -147,6 +146,7 @@ pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::{Repeater, RepeaterColumn};
+pub use responsive::{COLUMN_FLOOR_REM, Columns, ContainerSize, Responsive};
 pub use rich_editor::{
     MergeTag, RichEditor, RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool,
     RichEditorToolbarItem, TextColor, ToolbarButtonGroup,

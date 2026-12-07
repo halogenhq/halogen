@@ -6,7 +6,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -64,7 +65,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -91,7 +93,9 @@
                             }
                         ],
                         "columns": {
-                            "sm": 3
+                            "default": 1,
+                            "md": 2,
+                            "2xl": 3
                         },
                         "columnSpan": {
                             "default": "full"
@@ -102,28 +106,31 @@
                         "children": [
                             {
                                 "component": "DateTimePicker",
+                                "inputWidth": "10rem",
+                                "name": "published_at",
+                                "label": "Published at",
+                                "required": false,
                                 "visibleWhen": {
                                     "op": "isTrue",
                                     "field": "published"
-                                },
-                                "name": "published_at",
-                                "label": "Published at",
-                                "required": false
+                                }
                             },
                             {
                                 "component": "DateTimePicker",
-                                "withoutTime": true,
+                                "inputWidth": "10rem",
                                 "name": "embargo_on",
                                 "label": "Embargo on",
                                 "required": false,
                                 "visibleWhen": {
                                     "op": "isTrue",
                                     "field": "published"
-                                }
+                                },
+                                "withoutTime": true
                             }
                         ],
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "visibleWhen": {
                             "op": "isTrue",
@@ -149,7 +156,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -173,7 +181,8 @@
                         ],
                         "label": "Contact",
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         }
                     },
                     {
@@ -188,7 +197,8 @@
                         ],
                         "label": "Profile",
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "contained": false
                     }
@@ -215,7 +225,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -276,7 +287,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -361,7 +373,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -422,7 +435,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -489,7 +503,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

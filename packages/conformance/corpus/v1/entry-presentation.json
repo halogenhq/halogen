@@ -5,7 +5,8 @@
             "name": "rendered rich text, a headline, a monospace slug with an icon after it, a cut excerpt, split keywords, an expandable list and dates in a zone",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -109,7 +110,8 @@
             "name": "a color with its copy button, and code",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -155,7 +157,8 @@
             "name": "icons named by their values' labels, beside them or alone",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -221,7 +224,8 @@
             "name": "square images, stacked with a ring and an overlap, that wrap",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -256,7 +260,8 @@
             "name": "a list column's items as the rows of a table, without a container",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -265,7 +270,7 @@
                         "name": "credits",
                         "label": "Credits",
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         },
                         "children": [
                             {

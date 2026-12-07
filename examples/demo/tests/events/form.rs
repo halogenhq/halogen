@@ -67,7 +67,7 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     );
     assert_eq!(
         (&audiences["columns"], &audiences["bulkToggleable"]),
-        (&json!({ "sm": 2 }), &json!(true))
+        (&json!({ "default": 1, "md": 2 }), &json!(true))
     );
     assert_eq!(audiences["descriptions"]["students"], "At university or a bootcamp.");
     assert_eq!(create.form_field("paid")["boolean"], true);
@@ -131,7 +131,7 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         .collect();
     assert_eq!(layouts, ["Group", "Group", "Fieldset"]);
     let times = &components[3];
-    assert_eq!(times["columns"], json!({ "sm": 2 }));
+    assert_eq!(times["columns"], json!({ "default": 1, "md": 2 }));
     let when = &times["children"][0];
     assert_eq!(
         (&when["component"], &when["label"]),

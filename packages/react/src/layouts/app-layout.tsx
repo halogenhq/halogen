@@ -97,7 +97,7 @@ export default function AppLayout({
                 <NetworkStatus />
                 <div
                     className={cn(
-                        'mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',
+                        '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',
                         MAX_WIDTHS[maxContentWidth ?? panel.maxContentWidth ?? '7xl'],
                     )}
                 >

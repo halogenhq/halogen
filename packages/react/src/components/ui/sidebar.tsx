@@ -1,4 +1,4 @@
-import type { Breakpoint } from '@halogenhq/core';
+import type { ScreenSize } from '@halogenhq/core';
 import * as React from 'react';
 import { mergeProps, renderElement, type RenderProp } from '@ui-sdk/react/primitive';
 import { cva, type VariantProps } from 'class-variance-authority';
@@ -53,7 +53,7 @@ function SidebarProvider({
     ...props
 }: React.ComponentProps<'div'> & {
     defaultOpen?: boolean;
-    breakpoint?: Breakpoint;
+    breakpoint?: ScreenSize;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }) {

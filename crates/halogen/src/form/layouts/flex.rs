@@ -5,16 +5,16 @@ use super::{
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoint, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, ContainerSize, Responsive, Visibility};
 
-/// Lays out its components in a row, from the breakpoint of [`from`](Self::from) up, and under one
-/// another below it. In the row, a [`Section`](crate::form::Section) or a
+/// Lays out its components in a row, from the container size of [`from`](Self::from) up, and under
+/// one another below it. In the row, a [`Section`](crate::form::Section) or a
 /// [`Group`](crate::form::Group) set [`without_grow`](crate::form::Section::without_grow) keeps the
 /// fixed width of an aside, and the others share the room that is left, as a main column and a
 /// sidebar do.
 ///
 /// ```ignore
-/// Flex::new().from(Breakpoint::Lg).schema((
+/// Flex::new().from(ContainerSize::Lg).schema((
 ///     Group::new().schema((TextInput::new(Post::title), MarkdownEditor::new(Post::body))),
 ///     Group::new().without_grow().schema((
 ///         Section::new("Publishing").schema((Toggle::new(Post::published),)),
@@ -27,9 +27,10 @@ use crate::schema::{self, Breakpoint, Breakpoints, ColumnSpan, Visibility};
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
 /// where the row is.
 pub struct Flex<C: ?Sized> {
-    from: Option<Breakpoint>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    from: Option<ContainerSize>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     shown: Shown,
     components: Vec<Box<C>>,
 }
@@ -40,30 +41,40 @@ impl<C: ?Sized> Flex<C> {
     pub fn new() -> Self {
         Self {
             from: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             shown: Shown::default(),
             components: Vec::new(),
         }
     }
 
-    /// Puts the components in a row from `breakpoint` up, and under one another below it.
-    pub fn from(mut self, breakpoint: Breakpoint) -> Self {
-        self.from = Some(breakpoint);
+    /// Puts the components in a row once the container is `size` wide, and under one another below
+    /// it, so that a main column and an aside sit side by side only where the region holds both.
+    pub fn from(mut self, size: ContainerSize) -> Self {
+        self.from = Some(size);
         self
     }
 
-    /// Sets how many of its parent's grid columns the row spans: a number from the `sm` breakpoint
-    /// up, or [`Breakpoints`] of numbers or `ColumnSpan`s. It spans all of them unless set.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the row spans: a number at every container
+    /// size, or [`Responsive`] of numbers or `ColumnSpan`s. It spans all of them unless set.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
-    /// Starts the row at a column of its parent's grid: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the row at a column of its parent's grid: a number at every container size, or
+    /// [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -72,6 +83,7 @@ impl<C: ?Sized> Flex<C> {
             from: self.from,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.shown.visibility.clone(),
             children,
         }
@@ -168,9 +180,9 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     #[test]
-    fn a_flex_puts_a_main_column_beside_an_aside_from_its_breakpoint() {
+    fn a_flex_puts_a_main_column_beside_an_aside_from_its_size() {
         let form =
-            Form::<Post>::new().components((Flex::new().from(Breakpoint::Lg).hidden_on(Operation::View).schema((
+            Form::<Post>::new().components((Flex::new().from(ContainerSize::Lg).hidden_on(Operation::View).schema((
                 Group::new().schema((TextInput::new(Post::TITLE),)),
                 Section::new("Publishing")
                     .without_grow()

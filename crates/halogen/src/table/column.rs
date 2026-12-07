@@ -8,7 +8,7 @@ use crate::form::FileStorage;
 use crate::i18n::Label;
 use crate::model_column::{RelationKey, RelationSource, RelationValue, label_for};
 use crate::resource::BoxAbility;
-use crate::schema::{self, Alignment, Breakpoint, VerticalAlignment};
+use crate::schema::{self, Alignment, CardRole, ContainerSize, VerticalAlignment};
 
 /// What every table column shares: the value it shows, its label, whether users can sort, search
 /// and hide it, and who sees it. The list query reads it to whitelist sorting and searching.
@@ -27,11 +27,12 @@ pub struct Column {
     toggled_hidden_by_default: bool,
     alignment: Option<Alignment>,
     width: Option<String>,
-    visible_from: Option<Breakpoint>,
+    visible_from: Option<ContainerSize>,
     header_tooltip: Option<String>,
     wrap_header: bool,
     vertical_alignment: Option<VerticalAlignment>,
     grow: bool,
+    card: Option<CardRole>,
     hidden: bool,
     /// The `BoxAbility<U>` of `visible_when`. The table isn't generic over the user, so it is checked
     /// against the user type that [`Table::visible_to`](super::Table::visible_to) is called with.
@@ -123,6 +124,7 @@ impl Column {
             wrap_header: false,
             vertical_alignment: None,
             grow: false,
+            card: None,
             hidden: false,
             visible_when: None,
             sort_columns: Vec::new(),
@@ -237,6 +239,7 @@ impl Column {
             wrap_header: self.wrap_header,
             vertical_alignment: self.vertical_alignment,
             grow: self.grow,
+            card: self.card,
         }
     }
 
@@ -348,8 +351,8 @@ impl Column {
         self.width = Some(width);
     }
 
-    pub(crate) fn set_visible_from(&mut self, breakpoint: Breakpoint) {
-        self.visible_from = Some(breakpoint);
+    pub(crate) fn set_visible_from(&mut self, size: ContainerSize) {
+        self.visible_from = Some(size);
     }
 
     pub(crate) fn set_header_tooltip(&mut self, tooltip: String) {
@@ -362,6 +365,10 @@ impl Column {
 
     pub(crate) fn set_vertical_alignment(&mut self, alignment: VerticalAlignment) {
         self.vertical_alignment = Some(alignment);
+    }
+
+    pub(crate) fn set_card(&mut self, role: CardRole) {
+        self.card = Some(role);
     }
 
     pub(crate) fn set_grow(&mut self) {
@@ -451,9 +458,36 @@ macro_rules! column {
                 self
             }
 
-            /// Shows the column only on screens from `breakpoint` up, as in `Breakpoint::Md`.
-            pub fn visible_from(mut self, breakpoint: $crate::schema::Breakpoint) -> Self {
-                self.column.set_visible_from(breakpoint);
+            /// Shows the column only once the table's container is `size` wide, as in
+            /// `ContainerSize::Xl3`, and hides it in a narrower one.
+            pub fn visible_from(mut self, size: $crate::schema::ContainerSize) -> Self {
+                self.column.set_visible_from(size);
+                self
+            }
+
+            /// Makes the column the heading of the record's card, which shows the record where the
+            /// table's container is too narrow for its rows. Once a column of the table takes a place
+            /// on the card, the card shows only the columns that take one.
+            pub fn card_title(mut self) -> Self {
+                self.column.set_card($crate::schema::CardRole::Title);
+                self
+            }
+
+            /// Shows the column as a line of text under the title of the record's card.
+            pub fn card_description(mut self) -> Self {
+                self.column.set_card($crate::schema::CardRole::Description);
+                self
+            }
+
+            /// Shows the column as the badge beside the title of the record's card.
+            pub fn card_badge(mut self) -> Self {
+                self.column.set_card($crate::schema::CardRole::Badge);
+                self
+            }
+
+            /// Shows the column among the short facts at the foot of the record's card.
+            pub fn card_meta(mut self) -> Self {
+                self.column.set_card($crate::schema::CardRole::Meta);
                 self
             }
 

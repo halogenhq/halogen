@@ -5,7 +5,9 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Alignment, Breakpoint, Color, Component, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width};
+use crate::{
+    Alignment, Color, Component, ContainerSize, EntryStates, Icon, Infolist, KeyBinding, NavigationBadge, Width,
+};
 
 /// An action a user can run, on a record, on the selected records or on a page. `name` is its wire
 /// ID, which the server derives from the action's type, such as `publish-selected` for
@@ -40,9 +42,10 @@ pub struct Action {
     /// Where the trigger's icon sits beside its label, which defaults to before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_position: Option<IconPosition>,
-    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    /// The size of its container from which the trigger shows its label: below it, it is an icon
+    /// button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub labeled_from: Option<Breakpoint>,
+    pub labeled_from: Option<ContainerSize>,
     /// The badge on the trigger's corner, such as a count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<NavigationBadge>,
@@ -83,8 +86,9 @@ pub struct Action {
     /// The icon beside the heading, which a confirmation defaults to a warning sign.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_icon: Option<Icon>,
-    /// How wide the modal is at most: `md` for a confirmation or a slide-over, `2xl` for a modal with
-    /// fields.
+    /// How wide the modal is at most, set on every action that opens one: unless the action sets
+    /// another, `md` for a confirmation or a slide-over and `2xl` for a modal with fields, content or
+    /// footer actions (see [`Action::default_modal_width`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_width: Option<Width>,
     /// The color of the icon beside the heading, which defaults to the action's own.
@@ -154,6 +158,24 @@ pub struct Action {
     /// its state's `version`, a bulk action's per selected row in the list's `recordVersions`.
     #[serde(default, skip_serializing_if = "is_false")]
     pub requires_version: bool,
+}
+
+impl Action {
+    /// How wide the action's modal is unless the action sets a width: `md` for a confirmation or a
+    /// slide-over, `2xl` for a dialog with fields, content or footer actions, and `None` for an
+    /// action that opens no modal.
+    pub fn default_modal_width(&self) -> Option<Width> {
+        let has_form = self.schema.as_ref().is_some_and(|schema| !schema.is_empty())
+            || self.modal_content.is_some()
+            || !self.extra_footer_actions.is_empty();
+        if self.slide_over || (self.requires_confirmation && !has_form) {
+            Some(Width::Medium)
+        } else if has_form {
+            Some(Width::TwoExtraLarge)
+        } else {
+            None
+        }
+    }
 }
 
 /// The side of the page that a slide-over enters from: its start, the left in a left-to-right
@@ -380,9 +402,10 @@ pub struct ActionGroup {
     /// Where the trigger's icon sits beside its label, which defaults to before it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon_position: Option<IconPosition>,
-    /// The breakpoint from which the trigger shows its label: below it, it is an icon button.
+    /// The size of its container from which the trigger shows its label: below it, it is an icon
+    /// button.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub labeled_from: Option<Breakpoint>,
+    pub labeled_from: Option<ContainerSize>,
     /// The badge on the trigger's corner, such as a count.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub badge: Option<NavigationBadge>,
@@ -712,7 +735,7 @@ mod tests {
             outlined: true,
             size: Some(ActionSize::Large),
             icon_position: Some(IconPosition::After),
-            labeled_from: Some(Breakpoint::Md),
+            labeled_from: Some(ContainerSize::Md),
             badge: Some(NavigationBadge {
                 label: "3".into(),
                 color: Some(Color::Warning),

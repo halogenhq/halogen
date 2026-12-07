@@ -18,7 +18,7 @@ import {
     writeStorage,
     type ActionItem,
     type Alignment,
-    type Breakpoint,
+    type ContainerSize,
     type BulkActionNames,
     type Color,
     type RecordVersions,
@@ -336,12 +336,19 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
 /** The cells of a table with borders between its columns. */
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
-/** A column shown from a breakpoint up is hidden below it. */
-const VISIBLE_FROM: Record<Breakpoint, string> = {
-    sm: 'hidden sm:table-cell',
-    md: 'hidden md:table-cell',
-    lg: 'hidden lg:table-cell',
-    xl: 'hidden xl:table-cell',
+/** A column shown from a container size up is hidden in a narrower table. */
+const VISIBLE_FROM: Record<ContainerSize, string> = {
+    xs: 'hidden @xs:table-cell',
+    sm: 'hidden @sm:table-cell',
+    md: 'hidden @md:table-cell',
+    lg: 'hidden @lg:table-cell',
+    xl: 'hidden @xl:table-cell',
+    '2xl': 'hidden @2xl:table-cell',
+    '3xl': 'hidden @3xl:table-cell',
+    '4xl': 'hidden @4xl:table-cell',
+    '5xl': 'hidden @5xl:table-cell',
+    '6xl': 'hidden @6xl:table-cell',
+    '7xl': 'hidden @7xl:table-cell',
 };
 
 /**
@@ -1262,11 +1269,14 @@ function ListTable({
                         )}
                     </RowsContext>
                 ) : (
-                    /* Its own stacking context, which keeps the pinned cells and the header under the page's top bar. */
+                    /*
+                     * Its own stacking context, which keeps the pinned cells and the header under the page's top bar,
+                     * and the container whose size shows the columns that show from one.
+                     */
                     <div
                         ref={frame}
                         data-density={layout.density}
-                        className="group/table relative isolate overflow-hidden rounded-lg border"
+                        className="group/table @container relative isolate overflow-hidden rounded-lg border"
                     >
                         {!startEdge && <ScrollShadow side="start" />}
                         {!endEdge && <ScrollShadow side="end" />}
@@ -1543,18 +1553,20 @@ function ListTable({
             )}
         </>
     );
-    // A sidebar of filters sits before or after the list from `lg` up, and above it on a narrower screen.
+    // A sidebar of filters sits before or after the list where its region holds both, and above it in a narrower one.
     const list = filtersSide ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <aside
-                aria-label={t('table.filters.label')}
-                className={cn('shrink-0 lg:w-72', filtersSide === 'end' && 'lg:order-last')}
-            >
-                <Suspense fallback={filtersLoading}>
-                    <FiltersPanel {...filterProps} />
-                </Suspense>
-            </aside>
-            <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
+        <div className="@container">
+            <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+                <aside
+                    aria-label={t('table.filters.label')}
+                    className={cn('shrink-0 @4xl:w-72', filtersSide === 'end' && '@4xl:order-last')}
+                >
+                    <Suspense fallback={filtersLoading}>
+                        <FiltersPanel {...filterProps} />
+                    </Suspense>
+                </aside>
+                <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
+            </div>
         </div>
     ) : (
         listBody
@@ -1940,7 +1952,7 @@ function isDocumentLoad() {
 }
 
 /**
- * The classes of a column's header and cells: its alignment, from which breakpoint it shows, and the width that a
+ * The classes of a column's header and cells: its alignment, from which container size it shows, and the width that a
  * column that grows takes from the others.
  */
 function columnClassName(column: Column | undefined) {

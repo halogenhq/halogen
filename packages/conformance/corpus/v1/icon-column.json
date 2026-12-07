@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "IconColumn",
@@ -32,6 +33,7 @@
                             "sortable": true,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "boolean": true
                         },
                         {
@@ -41,6 +43,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "boolean": true,
                             "trueIcon": "star",
                             "falseColor": "gray"
@@ -82,7 +85,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

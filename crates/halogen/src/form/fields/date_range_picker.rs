@@ -7,7 +7,7 @@ use super::date_time_picker::{Date, DateTimePicker};
 use crate::form::{Condition, Field, FieldAccess, FormComponent, FormValue, Operation, RuleKind, hide_within};
 use crate::i18n::Label;
 use crate::model_column::{DateTime, ModelColumn};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Calls a picker's modifier on both ends of `$range`.
 macro_rules! both {
@@ -37,8 +37,9 @@ macro_rules! both {
 pub struct DateRangePicker<M, S, E> {
     label: Option<Label>,
     helper_text: Option<String>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     start: DateTimePicker<M, S>,
     end: DateTimePicker<M, E>,
@@ -73,8 +74,9 @@ where
         let mut range = Self {
             label: None,
             helper_text: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             start,
             end,
@@ -207,22 +209,30 @@ impl<M, S, E> DateRangePicker<M, S, E> {
         both!(self, seconds_step(step))
     }
 
-    /// Sets how many of its grid's columns the range spans: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its grid's columns the range spans: a number at every container size,
+    /// or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Starts the range at a column of its grid.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -278,6 +288,7 @@ impl<M, S, E> DateRangePicker<M, S, E> {
             helper_text: self.helper_text.clone(),
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
             children: vec![start, end],
         }

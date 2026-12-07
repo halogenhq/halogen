@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": true,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -31,7 +32,8 @@
                             "label": "Status",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -64,6 +66,14 @@
                             "badgeCount": true
                         }
                     ],
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
                     "pollingInterval": 30000
                 }
             },
@@ -147,7 +157,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -163,6 +174,14 @@
                     ],
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm",
                     "emptyStateHeading": "No posts yet",
                     "emptyStateDescription": "Write the first one.",
                     "emptyStateIcon": "file-text"
@@ -200,7 +219,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -243,7 +263,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

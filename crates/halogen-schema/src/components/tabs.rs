@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility, is_false};
+use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::{Color, Component, Icon};
 
 /// Tabs that show one of their `Tab`s' components at a time, with the tabs listed above them, or
@@ -14,7 +14,7 @@ use crate::{Color, Component, Icon};
 #[serde(rename_all = "camelCase")]
 pub struct Tabs {
     /// Whether the tabs read down a list beside their content, rather than across above it. Below
-    /// the `md` breakpoint they read across, in a strip that scrolls.
+    /// the `md` container size they read across, in a strip that scrolls.
     #[serde(default, skip_serializing_if = "is_false")]
     pub vertical: bool,
     /// The `key` of the tab that opens when the URL names none. It defaults to the first.
@@ -28,16 +28,19 @@ pub struct Tabs {
     #[serde(default, skip_serializing_if = "is_false")]
     pub persist_tab: bool,
     /// How many of its parent's grid columns the tabs span. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the tabs start at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the tabs sit in their parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the tabs are hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
-    /// otherwise, from the `sm` breakpoint up.
+    /// otherwise, from the `sm` container size up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
     /// The tabs: `Tab` components.
@@ -51,8 +54,9 @@ impl Default for Tabs {
             active_tab: None,
             contained: true,
             persist_tab: false,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             inline_label: false,
             children: Vec::new(),
@@ -95,8 +99,8 @@ pub struct Tab {
     pub badge_color: Option<Color>,
     /// The columns that the tab lays its components out in. Without them, it lays them out in its
     /// form's.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// When the tab is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -119,7 +123,7 @@ mod tests {
     fn round_trips_with_its_tabs() {
         let tabs = BuiltinComponent::Tabs(Tabs {
             vertical: true,
-            column_span: Breakpoints::all(ColumnSpan::Columns(2)),
+            column_span: Responsive::all(ColumnSpan::Columns(2)),
             inline_label: true,
             children: vec![
                 Tab {
@@ -210,7 +214,7 @@ mod tests {
             (&tab["badge"], &tab["badgeCount"], &tab["badgeColor"]),
             (&json!("New"), &json!("categories"), &json!("primary"))
         );
-        assert_eq!(tab["columns"], json!({ "sm": 2 }));
+        assert_eq!(tab["columns"], json!({ "default": 2 }));
         assert_eq!(tab["hiddenOn"], json!(["create"]));
     }
 }

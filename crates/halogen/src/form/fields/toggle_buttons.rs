@@ -9,7 +9,7 @@ use serde_json::Value;
 use super::radio::choice;
 use crate::form::{Field, FormValue, List, field};
 use crate::model_column::{Boolean, ModelColumn};
-use crate::schema::{self, ActionSize, Breakpoints, Color, GridDirection, Icon, SelectOption};
+use crate::schema::{self, ActionSize, Color, GridDirection, Icon, Responsive, SelectOption};
 
 /// A choice among options shown as buttons, each with its own color and icon, bound to a column of
 /// type `V` that a form can write (see [`FormValue`]) and that serializes. On a list column, such as
@@ -32,7 +32,7 @@ pub struct ToggleButtons<M, V, Tip = Untipped> {
     boolean: bool,
     multiple: bool,
     grouped: bool,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
     disabled: Option<Arc<DisabledFn>>,
     tooltips: BTreeMap<String, String>,
@@ -62,7 +62,7 @@ impl<M, V: FormValue> ToggleButtons<M, V> {
             boolean: false,
             multiple: V::LIST,
             grouped: false,
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             grid_direction: None,
             disabled: None,
             tooltips: BTreeMap::new(),
@@ -285,10 +285,10 @@ impl<M, V, Tip> ToggleButtons<M, V, Tip> {
         self
     }
 
-    /// Lays the buttons out in `columns` columns, as `columns(3)` from the `sm` breakpoint up, or
-    /// `Breakpoints { md: Some(4), .. }` for others, rather than in a row that wraps.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = columns.into();
+    /// Lays the buttons out in `columns` columns, as `columns(3)`, of which the container shows as
+    /// many as keep 14rem each, or `Responsive::new(1).at(ContainerSize::Md, 4)`, rather than in a row that wraps.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -541,7 +541,12 @@ mod tests {
                 &status["size"],
                 &status["fullWidth"]
             ),
-            (&json!({ "sm": 2 }), &json!("column"), &json!("sm"), &json!(true))
+            (
+                &json!({ "default": 1, "md": 2 }),
+                &json!("column"),
+                &json!("sm"),
+                &json!(true)
+            )
         );
     }
 

@@ -1,13 +1,13 @@
 use laravel::str::Str;
 
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, hide_children, visibility,
+    Layout, LayoutChild, Shown, children_actions, children_entries, children_fields, children_restrictions,
+    children_schema, hide_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Operation, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
 /// A form filled in one step at a time, which submits on its last step.
 ///
@@ -33,8 +33,9 @@ pub struct Wizard<C: ?Sized> {
     start_on_step: Option<usize>,
     submit_label: Option<String>,
     completed_icon: Option<Icon>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     shown: Shown,
     steps: Vec<Step<C>>,
 }
@@ -47,8 +48,9 @@ impl<C: ?Sized> Wizard<C> {
             start_on_step: None,
             submit_label: None,
             completed_icon: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             shown: Shown::default(),
             steps: Vec::new(),
         }
@@ -90,23 +92,31 @@ impl<C: ?Sized> Wizard<C> {
         self
     }
 
-    /// Sets how many of its parent's grid columns the wizard spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the wizard spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
-    /// Starts the wizard at a column of its parent's grid: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the wizard at a column of its parent's grid: a number at every container size,
+    /// or [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -125,6 +135,7 @@ impl<C: ?Sized> Wizard<C> {
             completed_icon: self.completed_icon,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.shown.visibility.clone(),
             children: steps.into_iter().map(|(_, step)| step.into()).collect(),
         }
@@ -167,7 +178,7 @@ pub struct Step<C: ?Sized> {
     label: String,
     description: Option<String>,
     icon: Option<Icon>,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     shown: Shown,
     components: Vec<Box<C>>,
 }
@@ -179,7 +190,7 @@ impl<C: ?Sized> Step<C> {
             label: label.into(),
             description: None,
             icon: None,
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             shown: Shown::default(),
             components: Vec::new(),
         }
@@ -197,11 +208,11 @@ impl<C: ?Sized> Step<C> {
         self
     }
 
-    /// Lays the step's components out in columns of its own: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them, each at least one. Each component then spans one column unless
-    /// it sets its `column_span`.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    /// Lays the step's components out in columns of its own: a number, of which the container
+    /// shows as many as keep 14rem each, or [`Responsive`] of them, each at least one. Each component
+    /// then spans one column unless it sets its `column_span`.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 }
@@ -331,7 +342,7 @@ mod tests {
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let wizard = &schema["components"][0];
         assert_eq!(wizard["component"], json!("Wizard"));
-        assert_eq!(wizard["columnStart"], json!({ "sm": 2 }));
+        assert_eq!(wizard["columnStart"], json!({ "default": 2 }));
         assert_eq!(
             wizard["children"][0],
             json!({
@@ -374,7 +385,7 @@ mod tests {
         assert_eq!(schema["submitLabel"], json!("Publish the post"));
         assert_eq!(schema["completedIcon"], json!("circle-check"));
         let step = &schema["children"][1];
-        assert_eq!(step["columns"], json!({ "sm": 2 }));
+        assert_eq!(step["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(step["hiddenWhen"], json!({ "op": "isTrue", "field": "published" }));
         assert_eq!(
             step["children"][0]["hiddenWhen"],

@@ -6,18 +6,20 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
                         "component": "DateTimePicker",
-                        "withoutSeconds": true,
+                        "inputWidth": "10rem",
                         "name": "launch_party_at",
                         "label": "Launch party at",
                         "required": false,
                         "withoutTimezone": true,
                         "minDate": "2026-01-01",
-                        "maxDate": "2026-12-31"
+                        "maxDate": "2026-12-31",
+                        "withoutSeconds": true
                     }
                 ]
             },

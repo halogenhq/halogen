@@ -88,7 +88,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     let page = response.assert_ok().assert_halogen();
     page.component("Halogen/Dashboard")
         .equals("dashboard.title", "Dashboard")
-        .equals("dashboard.columns", json!({ "md": 2 }))
+        .equals("dashboard.columns", json!({ "default": 1, "md": 2 }))
         .equals("dashboard.widgets.0.component", "StatsOverviewWidget")
         .equals("dashboard.widgets.0.eager", true)
         .equals("dashboard.widgets.0.columnSpan", json!({ "default": "full" }))
@@ -718,7 +718,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .missing("dashboard.persistFilters")
         .equals("dashboard.filters.components.0.component", "DateRangePicker")
         .has_count("dashboard.filters.components", 1)
-        .equals("dashboard.widgets.0.visibleFrom", "md")
+        .equals("dashboard.widgets.0.visibleFrom", "lg")
         .assert_widget_visible::<NewSubscribers>()
         .assert_page_action_visible::<RemoveBouncedReaders>();
     assert_eq!(widget_names(&page), ["new-subscribers", "pending-comments"]);

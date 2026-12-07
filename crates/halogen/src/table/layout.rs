@@ -5,7 +5,7 @@
 #[cfg(feature = "custom-components")]
 use crate::custom::HostColumn;
 use crate::form::tuples;
-use crate::schema::{self, Alignment, Breakpoint, ColumnLayout};
+use crate::schema::{self, Alignment, ColumnLayout, ContainerSize};
 use crate::table::{ColorColumn, Described, IconColumn, ImageColumn, IntoColumns, TableColumn, TextColumn};
 
 /// A part of a table's columns layout: a column, or a [`Split`], a [`Stack`] or a [`Panel`] of parts.
@@ -27,7 +27,7 @@ pub struct Part<M> {
 
 pub(super) enum PartKind<M> {
     Column(Box<dyn TableColumn<M>>),
-    Split(Vec<Part<M>>, Option<Breakpoint>),
+    Split(Vec<Part<M>>, Option<ContainerSize>),
     Stack(Vec<Part<M>>, Option<Alignment>),
     Panel(Vec<Part<M>>, Collapse),
 }
@@ -100,12 +100,12 @@ pub(super) fn shown_layout(layout: &[ColumnLayout], shown: &impl Fn(&str) -> boo
         .collect()
 }
 
-/// Its parts side by side, as a venue's photo beside its name and city, from the breakpoint that
-/// [`from`](Self::from) sets up, and one above the other below it. A part takes the width of its
+/// Its parts side by side, as a venue's photo beside its name and city, once the card is as wide as
+/// [`from`](Self::from) sets, and one above the other below it. A part takes the width of its
 /// content, unless it is a column that [`grow`](TextColumn::grow)s into the width the others leave.
 pub struct Split<M> {
     components: Vec<Part<M>>,
-    from: Option<Breakpoint>,
+    from: Option<ContainerSize>,
 }
 
 impl<M: 'static> Split<M> {
@@ -117,10 +117,10 @@ impl<M: 'static> Split<M> {
         }
     }
 
-    /// Sets the parts side by side only from `breakpoint` up, as in `Breakpoint::Md`, and one above
-    /// the other on smaller screens.
-    pub fn from(mut self, breakpoint: Breakpoint) -> Self {
-        self.from = Some(breakpoint);
+    /// Sets the parts side by side only once the card is `size` wide, as in `ContainerSize::Md`, and
+    /// one above the other in a narrower one.
+    pub fn from(mut self, size: ContainerSize) -> Self {
+        self.from = Some(size);
         self
     }
 }

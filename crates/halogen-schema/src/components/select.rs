@@ -252,7 +252,7 @@ mod tests {
             ..Select::default()
         });
         assert_eq!(author.component, "Select");
-        assert_eq!(author.props["columnSpan"], json!({ "sm": 1 }));
+        assert_eq!(author.props["columnSpan"], json!({ "default": 1 }));
         assert_eq!(author.props["relationship"], json!({ "titleAttribute": "name" }));
         for absent in [
             "nullable",

@@ -1,14 +1,14 @@
-import type { Breakpoint } from '@halogenhq/core';
+import type { ScreenSize } from '@halogenhq/core';
 import { useCallback, useSyncExternalStore } from 'react';
 
-/** Tailwind's breakpoints, which `Breakpoint` names. */
-const BREAKPOINTS: Record<Breakpoint, string> = { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem' };
+/** Tailwind's breakpoints, which `ScreenSize` names. */
+const BREAKPOINTS: Record<ScreenSize, string> = { sm: '40rem', md: '48rem', lg: '64rem', xl: '80rem' };
 
 /**
  * Whether the window is narrower than `breakpoint`, as Tailwind's `max-*` variants match, from the first render on, so
  * that a layout that differs below it never shows the other one first.
  */
-export function useIsMobile(breakpoint: Breakpoint) {
+export function useIsMobile(breakpoint: ScreenSize) {
     const query = `(width < ${BREAKPOINTS[breakpoint]})`;
     const subscribe = useCallback(
         (onChange: () => void) => {

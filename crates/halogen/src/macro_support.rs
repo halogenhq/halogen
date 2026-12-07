@@ -94,6 +94,12 @@ pub fn milliseconds(delay: std::time::Duration) -> u32 {
     u32::try_from(delay.as_millis()).unwrap_or(u32::MAX)
 }
 
+/// The schema of a resource's `table`, whose records' title is the column `title`, which heads each
+/// record's card unless the table places its columns on the card itself.
+pub fn resource_table<M: 'static>(table: &crate::table::Table<M>, title: Option<&str>) -> schema::Table {
+    table.to_titled_schema(title)
+}
+
 /// The record that the edit or View page starts from, typed by its model `M`, for its resource's
 /// `mutate_before_fill`.
 pub fn form_data<M>(record: Map<String, Value>) -> FormData<M> {

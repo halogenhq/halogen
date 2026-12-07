@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, FieldBase, GridDirection, SelectOption, is_false};
+use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
 use crate::{ActionSize, Color, Icon};
 
 /// A choice among options shown as buttons, each with its own color and icon. On a list column it
@@ -40,10 +40,10 @@ pub struct ToggleButtons {
     /// Whether the buttons are joined into one control rather than spaced apart.
     #[serde(default, skip_serializing_if = "is_false")]
     pub grouped: bool,
-    /// How many columns the buttons are laid out in at each breakpoint. Without any, they sit in a
+    /// How many columns the buttons are laid out in at each size of their container. Without any, they sit in a
     /// row that wraps.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// The order the buttons fill the columns in. It defaults to across, row by row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
@@ -139,7 +139,7 @@ mod tests {
                 &amenities["gridDirection"],
                 &amenities["disabledOptions"]
             ),
-            (&json!({ "sm": 2 }), &json!("row"), &json!(["parking"]))
+            (&json!({ "default": 2 }), &json!("row"), &json!(["parking"]))
         );
         assert_eq!(
             (

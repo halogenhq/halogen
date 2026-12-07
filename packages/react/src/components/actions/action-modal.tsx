@@ -339,7 +339,7 @@ function FormModal(props: ModalProps) {
             <Sheet {...root}>
                 <SheetContent
                     side={side}
-                    className={modalWidth(action.modalWidth, 'md')}
+                    className={cn('@container', modalWidth(action.modalWidth, 'md'))}
                     initialFocus={initialFocus}
                     finalFocus={finalFocus}
                 >
@@ -362,7 +362,7 @@ function FormModal(props: ModalProps) {
     return (
         <Dialog {...root}>
             <DialogContent
-                className={modalWidth(action.modalWidth, '2xl')}
+                className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
