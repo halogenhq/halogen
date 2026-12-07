@@ -1,5 +1,5 @@
 import { translator, type MessageKey, type SharedProps } from '@halogenhq/core';
-import { screen, type ByRoleMatcher } from '@testing-library/dom';
+import { screen, waitFor, type ByRoleMatcher } from '@testing-library/dom';
 import axe from 'axe-core';
 import { afterEach, beforeEach, expect, vi, type MockInstance } from 'vitest';
 import translations from '../../../crates/halogen/resources/lang/en.json';
@@ -11,8 +11,16 @@ import type { Mount, Scene, Unmount } from './scene';
  */
 export type Message = { message: MessageKey; replace?: Record<string, string> };
 
-/** What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not. */
-export type Query = { role: ByRoleMatcher; name?: string | Message } | { label: string } | { text: string };
+/**
+ * What a case expects the page to show, as Testing Library queries it: an element of a role, with its name or not, a
+ * control by its label, or a text; or an element that carries one of the renderer contract's `data-halogen-*` hooks,
+ * with `text` as its whole text, where the hook itself is what the case checks.
+ */
+export type Query =
+    | { role: ByRoleMatcher; name?: string | Message }
+    | { label: string }
+    | { text: string }
+    | { hook: `data-halogen-${string}`; text: string };
 
 /** A query by role, which is what a case clicks. */
 export type RoleQuery = Extract<Query, { role: ByRoleMatcher }>;
@@ -35,6 +43,16 @@ export function find(query: Query): Promise<HTMLElement[]> {
         return screen.findAllByRole(query.role, { name: typeof name === 'object' ? message(name) : name }, wait);
     }
     if ('label' in query) return screen.findAllByLabelText(query.label, undefined, wait);
+    if ('hook' in query) {
+        const { hook, text } = query;
+        return waitFor(() => {
+            const found = [...document.querySelectorAll<HTMLElement>(`[${hook}]`)].filter(
+                (element) => element.textContent === text,
+            );
+            if (found.length === 0) throw new Error(`Found no element with ${hook} whose text is "${text}"`);
+            return found;
+        }, wait);
+    }
     return screen.findAllByText(query.text, undefined, wait);
 }
 

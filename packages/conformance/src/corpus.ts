@@ -4,11 +4,11 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { find, stage, type Query, type RoleQuery } from './harness';
-import type { FormScene, InfolistScene, ListScene, Mount } from './scene';
+import type { FormScene, InfolistScene, ListScene, Mount, WidgetsScene } from './scene';
 
 /**
- * A case of the schema corpus (D31): a form, an infolist or a list page that the builders produced, what to click on
- * it, and what it must then show.
+ * A case of the schema corpus (D31): a form, an infolist, a list page or a dashboard's widgets that the builders
+ * produced, what to click on it, and what it must then show.
  */
 export type CorpusCase = {
     name: string;
@@ -18,7 +18,7 @@ export type CorpusCase = {
      * row's menu and then its item.
      */
     click?: RoleQuery | RoleQuery[];
-} & (FormScene | InfolistScene | ListScene);
+} & (FormScene | InfolistScene | ListScene | WidgetsScene);
 
 type Corpus = { description: string; cases: CorpusCase[] };
 

@@ -77,9 +77,13 @@ beforeEach(() => {
 
 afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
 });
 
 async function mount(scene: Scene, container: HTMLElement) {
+    // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size: without
+    // one, Recharts draws at its container's initial size, axis labels included.
+    if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
     let unmount = () => {};
     await act(async () => {
         ({ unmount } = render(<Page scene={scene} />, { container }));
