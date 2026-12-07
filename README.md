@@ -1,8 +1,12 @@
 # Halogen
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA".
+Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com): "Filament, but type-safe and a real SPA". Try it on [the live demo](https://demo.halogenhq.dev).
 
-> **Status:** in development and unpublished. Nothing goes to crates.io or npm until every phase of the [roadmap](docs/roadmap/README.md) is done, and until then any change may break your code.
+> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](docs/roadmap/README.md) lists what comes before 1.0.
+
+```shell
+cargo add halogen halogen-react
+```
 
 A panel is Rust code. Its resources are fluent builders bound to your models' typed columns, so a field on a column that doesn't exist, or a `Toggle` on a text column, fails to compile. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it there. Halogen's renderer is React, from the `halogen-react` crate, which embeds the prebuilt bundle so that your binary serves it. The panel needs no Node, no Vite config and no frontend code in your application.
 
@@ -56,13 +60,13 @@ The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/REA
 - [Upgrade guide](crates/halogen/docs/upgrade.md) and [Version support](crates/halogen/docs/version-support.md)
 - [Contributing](crates/halogen/docs/contributing.md) and [Halogen and its alternatives](crates/halogen/docs/positioning.md)
 
-The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it.
+The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
 
 ## Requirements
 
 - A Laravel for Rust application on `laravel-rust` 0.2.0 or later, below 0.3, with a database driver feature. Halogen is tested on PostgreSQL, MySQL, MariaDB and SQLite.
 - Rust 1.99 or later.
-- Node only for frontend code of your own, such as a custom theme or components written in TypeScript. The panel itself needs none.
+- Node only for frontend code of your own, such as a custom theme or components written in TypeScript, which import `@halogenhq/react` and `@halogenhq/core` from npm. The panel itself needs none.
 
 ## Security
 
