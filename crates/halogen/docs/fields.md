@@ -55,8 +55,8 @@ This page starts with what the fields edit, from a line of text to a list of blo
 | `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `avatar`, `image_editor`, `image_editor_aspect_ratios`, `circle_cropper`, `automatically_crop_to`, `automatically_resize_to_width`, `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `downloadable`, `openable`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout`, `max_parallel_uploads`, `store_file_names_in`, `file_name_using`; on a list, `min_files`, `max_files`, `reorderable`, `append_files` |
-| `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
-| `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, `default_with`, the text rules |
+| `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `floating_toolbars`, `text_colors`, `without_sticky_toolbar`, `min_height`, `max_height`, `resizable_images`, `link_protocols`, `plugin`, `custom_block`, `mentions`, `merge_tags`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
+| `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `min_height`, `max_height`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb`, `default`, `default_with`, the text rules |
 | `CodeEditor` | `String`, `Json<Value>`, or an `Option` of one | `language`, `default` |
 | `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `tag_prefix`, `tag_suffix`, `split_keys`, `color`, `min_items`, `max_items`, `tag_rules`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder`, `without_adding`, `without_deleting`, `without_editing_keys`, `without_editing_values` |
@@ -96,7 +96,7 @@ The input carries the `required` attribute as well, so that assistive technology
 
 ### Hints, helper text and slots
 
-`helper_text` and `hint` accept plain text or a `halogen::form::Text`. With `Text::markdown("Starts with `https://`")`, the server turns Markdown, with its links, emphasis, code and lists, into HTML, and runs that HTML through the [rich editor's](#files-and-rich-content) allow-list before any page receives it, so a `<script>` or a `javascript:` link in it never renders. Markdown of a single paragraph shows as a plain line. `hint_color` colors the hint's text and its icon, and `hint_icon_tooltip` gives the icon a tooltip that the keyboard reaches as well as the pointer. Screen readers read both the helper text and the hint as the input's description.
+`helper_text` and `hint` accept plain text or a `halogen::form::Text`. With `Text::markdown("Starts with `https://`")`, the server turns Markdown, with its links, emphasis, code and lists, into HTML, and runs that HTML through the [rich editor's](#the-rich-editor) allow-list before any page receives it, so a `<script>` or a `javascript:` link in it never renders. Markdown of a single paragraph shows as a plain line. `hint_color` colors the hint's text and its icon, and `hint_icon_tooltip` gives the icon a tooltip that the keyboard reaches as well as the pointer. Screen readers read both the helper text and the hint as the input's description.
 
 Slots, built with `halogen::form::Slot`, add more around a field: `after_label` places one after the label, ahead of the hint, and `below_content` one under the input, after the helper text. Each call adds a slot.
 
@@ -841,7 +841,7 @@ impl PostResource {
 
 ## Files and rich content
 
-A `FileUpload` is a drop zone for a column that holds a file's path, or, on a list column such as `Json<Vec<String>>`, the paths of several files. It works wherever fields do: in a resource's form, in an [action's modal](actions.md#modals-and-input), on a [schema page](panel.md#schema-pages) such as the profile, and in the items of a repeater over a JSON list. A `RichEditor` and a `MarkdownEditor` edit rich content, and the rich editor's images upload as a file field's files do.
+A `FileUpload` is a drop zone for a column that holds a file's path, or, on a list column such as `Json<Vec<String>>`, the paths of several files. It works wherever fields do: in a resource's form, in an [action's modal](actions.md#modals-and-input), on a [schema page](panel.md#schema-pages) such as the profile, and in the items of a repeater over a JSON list. A [`RichEditor`](#the-rich-editor) edits rich content as HTML or TipTap's JSON, with custom blocks, mentions and merge tags, and a [`MarkdownEditor`](#the-markdown-editor) edits Markdown. The images that either editor attaches upload as a file field's files do, and take the same protection.
 
 ### Uploads
 
@@ -866,7 +866,7 @@ Bulk actions, the user menu's actions and a builder's blocks take no uploads, an
 
 ### Images
 
-`image()` takes only images, checked by their content, and shows each one's preview. Before a JPEG, PNG or WebP image uploads, the browser can prepare it, through these options, each of which implies `image()`:
+`image()` takes only JPEG, PNG, GIF, BMP and WebP images, checked by their content, and refuses an SVG, which can carry scripts. It shows each image's preview. Before a JPEG, PNG or WebP image uploads, the browser can prepare it, through these options, each of which implies `image()`:
 
 | Option | What the browser does |
 |---|---|
@@ -877,7 +877,7 @@ Bulk actions, the user menu's actions and a builder's blocks take no uploads, an
 | `automatically_resize_to_width(1600)` | Scales an image wider than 1,600 pixels down to that width. |
 | `avatar()` | A round portrait, such as a person's photo: one square image, cropped about its middle, scaled to 500 pixels and shown in a circle. |
 
-The browser also turns each image upright by its EXIF orientation, so that the server, which reads an image's width and height from its header, checks the image as the user sees it. A GIF, an SVG or another image that the browser doesn't write uploads as it is. The editor loads the first time it opens, and while it loads, the field says that the image is being cropped.
+The browser also turns each image upright by its EXIF orientation, so that the server, which reads an image's width and height from its header, checks the image as the user sees it. A GIF or a BMP, which the browser doesn't write, uploads as it is. The editor loads the first time it opens, and while it loads, the field says that the image is being cropped.
 
 ### The rules of each file
 
@@ -910,20 +910,9 @@ The edit and View pages show each file with its preview, an image's thumbnail or
 
 A stored file has a random name of its own, so that the names users give their files never collide. `store_file_names_in(Meetup::slide_names)` keeps the names that the files had on the user's computer in another field, which the same form must hold, such as a `Hidden` one: a list's names by path in a `Json<BTreeMap<String, String>>`, or one file's name in an `Option<String>`. The save writes that field from the uploads that it takes, whatever the input holds, and the file field shows and downloads each file under its name. A list's names for one file, or one file's name for a list, keeps the panel from booting. `file_name_using(|name| ..)` stores each file under the name that the closure makes of its original name instead, in a random directory of its own, so that two files of one name never meet.
 
-### Rich content
-
-A `RichEditor` is a TipTap editor, which writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column.
-
-- **Sanitizing.** Whatever the browser sends, the server sanitizes every save against the elements, attributes and URL schemes that the editor itself writes, so that a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. A field's [hint, helper text and slots](#hints-helper-text-and-slots) run their Markdown through the same allow-list.
-- **Images.** The editor's images upload as a `FileUpload`'s files do, bound to the editor's field: images of up to 12 MB, on the default disk, unless the `file_attachments_*` options say otherwise. The content keeps each image's path in `data-id`. A save refuses an ID that is neither an upload of the field nor an image that the record already holds, and deletes the images that it removed from the content.
-
-A `MarkdownEditor` stores the Markdown as the user wrote it, raw HTML included. Its preview renders it with marked and sanitizes the HTML with DOMPurify, and wherever your application renders it, sanitize it as well.
-
-`toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic], &[RichEditorTool::Link]])` lays an editor's toolbar out in groups of buttons, and `disable_toolbar_buttons` takes buttons off the default toolbar. A `MarkdownEditor` takes `MarkdownEditorTool`s.
-
 ### Files in The Forge
 
-A post's body images and its licensed cover stay private, and the cover fits the website's 16:9 slot, at least 640 pixels wide. A meetup's blurb and its slides are for the website, and the slides keep the names that the speakers gave them:
+A post's licensed cover stays private and fits the website's 16:9 slot, at least 640 pixels wide. A meetup's blurb and its slides are for the website, so the blurb's images keep their public URLs, and the slides keep the names that the speakers gave them:
 
 ```rust
 # use app::*;
@@ -940,14 +929,6 @@ impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             TextInput::new(Post::title).required().max_length(255),
-            // The title is the page's `h1`, and the images stay on the private `local` disk.
-            RichEditor::new(Post::content)
-                .disable_toolbar_buttons(&[RichEditorTool::H1])
-                .file_attachments_disk("local")
-                .file_attachments_directory("posts")
-                .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                .file_attachments_max_size_kb(4_096)
-                .column_span_full(),
             // The magazine licenses its covers, so they stay private, and their previews are signed.
             FileUpload::new(Post::cover)
                 .image()
@@ -1006,6 +987,340 @@ impl MeetupResource {
 ```
 
 Staff choose their own portrait on the profile, a [schema page](panel.md#schema-pages), whose `avatar()` field crops it square, then round in the editor: `FileUpload::new(Profile::avatar).avatar().circle_cropper().disk("public").directory("avatars")`. A meetup's later decks arrive through an action's modal, whose field uploads for that action alone, as [Actions](actions.md#modals-and-input) shows.
+
+### The rich editor
+
+A `RichEditor` is a TipTap editor, which writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column. An empty editor writes `null`, or an empty string to a text column that doesn't take `null`. The page loads the editor in a chunk of its own the first time that a form shows one, and its height is at least `10rem`, or what `min_height("20rem")` sets, while `max_height("40rem")` makes its content scroll past that height.
+
+**Sanitizing.** Whatever the browser sends, the server sanitizes every save against an allow-list of what the editor itself writes: its marks and blocks, its tables, grids and collapsible sections, their alignments and column widths, the text colors that it offers, and links whose URL scheme is `http`, `https`, `mailto`, `tel` or one of the field's `link_protocols`. A `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database, and a JSON document's nodes nest at most 100 deep. The allow-list widens only with what the field declares: the elements of its [plugins](#plugins), and its [custom blocks, mentions and merge tags](#custom-blocks). A field's [hint, helper text and slots](#hints-helper-text-and-slots) run their Markdown through the same allow-list, and so does [`rich_content::render`](#rendering-rich-content).
+
+**Images.** The `AttachFiles` tool uploads images as a `FileUpload`'s files upload, bound to the editor's field, through the same [routes and tokens](#uploads). Unless the `file_attachments_*` options say otherwise, the editor takes PNG, JPEG, GIF and WebP images of up to 12 MB, and stores them on the default disk, at its root:
+
+- `file_attachments_disk("local")` and `file_attachments_directory("posts")` choose where the images go;
+- `file_attachments_accepted_file_types([..])` and `file_attachments_max_size_kb(4_096)` set what the editor takes, which the server checks by each file's content;
+- `file_attachments_visibility(FileVisibility::Public)` keeps each image's public URL in the content, which the disk named `public` does by default, and a private image shows through a signed URL that lasts 30 minutes;
+- `resizable_images()` lets the user resize an image by its handles, which stores its width and height.
+
+The content keeps each image's path in its `data-id`. A save refuses, with a `422`, an ID that is neither a token that the session uploaded for the field nor an image that the record already holds, stores each upload on the disk inside its transaction, and once it commits, deletes the images that it removed from the content.
+
+### The toolbar
+
+`toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic], &[RichEditorTool::Link]])` lays the toolbar out in groups of buttons, and `disable_toolbar_buttons(&[..])` takes buttons off it. An editor that sets neither shows Bold, Italic, Underline, Strike, Subscript, Superscript and Link; H2 and H3; the three alignments; Blockquote, CodeBlock, BulletList and OrderedList; AttachFiles; and Undo and Redo. The toolbar stays at the top of the view while the user is in the editor, unless `without_sticky_toolbar()` lets it scroll away with the content, and the buttons that don't fit its width move into a menu at its end.
+
+| `RichEditorTool` | What it does |
+|---|---|
+| `Bold`, `Italic`, `Underline`, `Strike`, `Subscript`, `Superscript`, `Code`, `Highlight`, `Small` | Formats the selected text: `Code` as inline code, `Highlight` in a `<mark>`, and `Small` as small print |
+| `Link` | Links the selected text |
+| `TextColor` | Colors the selected text with one of the editor's [text colors](#text-colors) |
+| `Paragraph`, `Lead`, `H1` to `H6` | Turns the block into a paragraph, the lead paragraph that opens an article, or a heading |
+| `AlignStart`, `AlignCenter`, `AlignEnd`, `AlignJustify` | Aligns the block's text |
+| `Blockquote`, `CodeBlock`, `BulletList`, `OrderedList`, `HorizontalRule` | Inserts a quotation, a block of code, a list or a rule |
+| `Details` | Inserts a collapsible section with its summary |
+| `Table`, then `TableAddColumnBefore`, `TableAddColumnAfter`, `TableDeleteColumn`, `TableAddRowBefore`, `TableAddRowAfter`, `TableDeleteRow`, `TableMergeCells`, `TableSplitCell`, `TableToggleHeaderRow`, `TableToggleHeaderCell`, `TableDelete` | Inserts a table of three columns and two rows under a header row, then edits the table that the cursor is in |
+| `Grid`, then `GridAddColumnBefore`, `GridAddColumnAfter`, `GridDeleteColumn`, `GridDelete` | Inserts a grid of two columns, of up to 12, then edits it. Deleting a grid keeps its content. |
+| `AttachFiles` | Attaches images, which upload before the save |
+| `CustomBlocks` | Opens a menu of the editor's [custom blocks](#custom-blocks) |
+| `MergeTags` | Opens a menu of the editor's [merge tags](#mentions-and-merge-tags) |
+| `ClearFormatting`, `Undo`, `Redo` | Clears the selection's formatting, and undoes or redoes a change |
+
+A `ToolbarButtonGroup` puts several tools in a dropdown, as `ToolbarButtonGroup::new("Heading", [RichEditorTool::H2, RichEditorTool::H3])`. Its trigger shows the icon of the tool that is on where the cursor is, or else its first tool's, unless `icon(Icon::Heading2)` fixes one, and `textual_buttons()` lists its tools by their labels beside their icons. A dropdown goes among the tools as a `ToolbarItem`, so a toolbar that holds one names its items' type: `toolbar_buttons::<ToolbarItem>(&[&[RichEditorTool::Bold.into(), group.into()]])`. `disable_toolbar_buttons` takes tools out of the dropdowns too, and drops a dropdown that it empties.
+
+`floating_toolbars([(RichEditorNode::Table, &[RichEditorTool::TableAddRowAfter][..])])` shows tools beside the cursor while it is in a node of a kind: a `Paragraph`, a `Heading`, a `Lead`, a `Blockquote`, a `CodeBlock`, a `BulletList`, an `OrderedList`, an `Image`, `Details`, a `Table` or a `Grid`. Where nodes nest, as a table in a grid, the toolbar of the innermost node shows.
+
+`link_protocols(["ftp"])` lets links take other URL schemes beside `http`, `https`, `mailto` and `tel`. A scheme that runs script or embeds content, `javascript`, `vbscript`, `data`, `blob` or `file`, panics while the panel builds the form, and so does text that isn't a scheme.
+
+A post is written in a toolbar of the magazine's own, whose headings sit in a dropdown, and whose tables and grids show their tools beside the cursor. Its images are the magazine's, so they stay on the private `local` disk:
+
+```rust
+# use app::*;
+use halogen::form::{
+    Form, RichEditor, RichEditorNode, RichEditorTool as Tool, TextInput, ToolbarButtonGroup, ToolbarItem,
+};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Post, PostPolicy};
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            // The title is the page's `h1`, so the content's headings start at `h2`.
+            TextInput::new(Post::title).required().max_length(255),
+            RichEditor::new(Post::content)
+                .toolbar_buttons::<ToolbarItem>(&[
+                    &[
+                        Tool::Bold.into(),
+                        Tool::Italic.into(),
+                        Tool::Strike.into(),
+                        Tool::Code.into(),
+                        Tool::Highlight.into(),
+                        Tool::Small.into(),
+                        Tool::Link.into(),
+                    ],
+                    &[
+                        ToolbarButtonGroup::new("Heading", [Tool::H2, Tool::H3, Tool::H4])
+                            .textual_buttons()
+                            .into(),
+                        Tool::Lead.into(),
+                    ],
+                    &[
+                        Tool::Blockquote.into(),
+                        Tool::CodeBlock.into(),
+                        Tool::BulletList.into(),
+                        Tool::OrderedList.into(),
+                    ],
+                    &[Tool::Table.into(), Tool::Grid.into(), Tool::Details.into(), Tool::AttachFiles.into()],
+                    &[Tool::Undo.into(), Tool::Redo.into()],
+                ])
+                .floating_toolbars([
+                    (
+                        RichEditorNode::Table,
+                        &[
+                            Tool::TableAddColumnAfter,
+                            Tool::TableDeleteColumn,
+                            Tool::TableAddRowAfter,
+                            Tool::TableDeleteRow,
+                            Tool::TableToggleHeaderRow,
+                            Tool::TableDelete,
+                        ][..],
+                    ),
+                    (
+                        RichEditorNode::Grid,
+                        &[Tool::GridAddColumnAfter, Tool::GridDeleteColumn, Tool::GridDelete][..],
+                    ),
+                ])
+                .min_height("20rem")
+                .resizable_images()
+                .file_attachments_disk("local")
+                .file_attachments_directory("posts")
+                .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                .file_attachments_max_size_kb(4_096)
+                .column_span_full(),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+#### Text colors
+
+The `TextColor` tool offers Tailwind's red, orange, amber, green, teal, blue, violet and pink, at their 600 shades in light mode and 400 in dark mode, which the panel names in the user's language. `text_colors([TextColor::new("brand", "Brand", "#0369a1").dark("#7dd3fc")])` offers other colors in their place: each has the key that the content stores, its label, its CSS color, and with `dark`, another color for dark mode. The content keeps only the keys that the editor offers, so a color's CSS can change without touching the text that uses it. A key of anything but ASCII letters, digits, `-` and `_`, or a color that isn't CSS, panics while the panel builds the form. An editor without the tool keeps no color at all.
+
+### Custom blocks
+
+A custom block is content that the application draws: a typed block that the user inserts through a form, which the content stores as the form's values, and which the server previews in the editor and [renders](#rendering-rich-content) on the application's pages. A block is a struct that derives `halogen::Input`, `Serialize` and `Deserialize`, whose fields its form binds to, and that implements `halogen::rich_content::CustomBlock`:
+
+| Item | What it gives |
+|---|---|
+| `const ID` | The block's type, which the content stores, unique among an editor's blocks |
+| `const LABEL` | What the custom blocks tool and the block's modal call it |
+| `fn icon()` | The icon beside its label in the tool, none unless it returns one |
+| `async fn form(form)` | The form that the user fills as they insert or edit the block |
+| `async fn render(&self)` | The block's HTML, which the application trusts, so a view or the code that writes it escapes what the block holds |
+| `async fn preview(&self)` | What the editor shows of the block: its `render` unless it returns other HTML |
+
+The form is built for each request, so its options can come from the database. It takes a form's own fields: one that is `unique`, uploads files, chooses a relationship or carries `visible_to` or `editable_by` makes the form's request a server error, which names the field.
+
+`custom_block::<MeetupCard>()` declares a block on an editor, whose toolbar holds `RichEditorTool::CustomBlocks`. The tool lists the editor's blocks, and the one that the user picks opens its form in a modal. On insert, the browser sends the form's values to the server, which validates them by the form's rules, shows their errors under their fields, and answers the block's config and its preview. The content stores the block as `<div data-type="customBlock" data-id="meetup-card" data-config="{..}">`, or a `customBlock` node in a JSON document, and the editor shows its preview in a frame that names it, from which the user edits or removes it. A block that the content already holds shows its preview in the same way, asked once for each config.
+
+A save keeps a block only when its editor declares the block's type and its config decodes into the block's struct, which then writes it again. Any other block is dropped with whatever it holds: one that a request sends past the editor, and one whose type the editor no longer declares.
+
+The block's form and its preview have two routes: `GET {panel}/{resource}/fields/{field}/blocks/{block}` answers the modal's heading and the form, and a `POST` to the same URL with the form's values answers the config and the preview, or a `422` with the errors by field. Each asks that the user see the field and that the resource's policy allow them `view_any` or `create`, and a block that the editor doesn't declare is a `404`. These routes, and those of the mentions below, serve a resource's create and edit forms, so an editor in an action's modal or on a schema page offers neither custom blocks nor mentions.
+
+Writers invite their readers to the meetups to come with a card, which the website draws from the meetup as it stands, and they ask a colleague to read a passage by mentioning them:
+
+```rust
+# use app::*;
+use halogen::Icon;
+use halogen::form::{Form, RichEditor, RichEditorTool, Select, TextInput};
+use halogen::rich_content::{CustomBlock, Mentions};
+use halogen::table::{Table, TextColumn};
+use laravel::time::Timestamp;
+use laravel::view::{Html, data, view};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Meetup, Post, PostPolicy, User};
+
+/// A card that invites a post's readers to a meetup to come.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct MeetupCard {
+    pub meetup_id: i64,
+}
+
+impl CustomBlock for MeetupCard {
+    const ID: &'static str = "meetup-card";
+    const LABEL: &'static str = "Meetup card";
+
+    fn icon() -> Option<Icon> {
+        Some(Icon::CalendarDays)
+    }
+
+    async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+        let upcoming = Meetup::query()
+            .filter(Meetup::starts_at.ge(Timestamp::now()))
+            .order_by(Meetup::starts_at.asc())
+            .get()
+            .await?;
+        Ok(form.components((Select::new(MeetupCard::meetup_id)
+            .label("Meetup")
+            .options(upcoming.into_iter().map(|meetup| (meetup.id, meetup.title)))
+            .required(),)))
+    }
+
+    /// Nothing once the meetup is deleted.
+    async fn render(&self) -> laravel::Result<Html> {
+        let Some(meetup) = Meetup::find(self.meetup_id).await? else {
+            return Ok(Html::default());
+        };
+        view(
+            "blocks.meetup-card",
+            data! { title => meetup.title, starts_at => meetup.starts_at.to_string() },
+        )
+        .render()
+    }
+}
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            RichEditor::new(Post::content)
+                .toolbar_buttons(&[
+                    &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                    &[RichEditorTool::H2, RichEditorTool::H3],
+                    &[RichEditorTool::AttachFiles, RichEditorTool::CustomBlocks],
+                    &[RichEditorTool::Undo, RichEditorTool::Redo],
+                ])
+                .custom_block::<MeetupCard>()
+                .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+                .column_span_full(),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+### Mentions and merge tags
+
+`mentions(Mentions::new(User::name))` lets the user mention a record by typing `@`. As they type, the editor asks the server for up to 50 records whose title column contains the text, or one of the columns of `searchable_columns([User::name, User::email])`, and `modify_query(|query, user: &User| ..)` narrows the records further. They come from the panel's resource of the mentioned model, within its query scope, and only for a user whom its policy allows `view_any`. The search is a background request to `GET {panel}/{resource}/fields/{field}/mentions?search=..`, which answers the records' keys and labels, and a `403` when the user may not list the mentioned records or the panel has no resource of their model. The content stores a mention as TipTap's `<span data-type="mention" data-id="{key}" data-label="{label}">`, with the record's label at the time, and shows it as `@` and the label.
+
+`merge_tags(SubscriberTag::options())` lets the user insert placeholders that the application fills in as it renders the content, such as a reader's first name in a newsletter. The user types `{{` or picks a tag from the `RichEditorTool::MergeTags` tool, and the editor shows the tag as `{{ First name }}`. The tags are values of a type whose serde form is the tag's name, each with its label, which an enum that derives `halogen::HasLabel` and `halogen::HasOptions` lists with `options()`, and a tag that doesn't serialize as a string panics while the panel builds the form. The content stores a tag by its name, as `<span data-type="mergeTag" data-id="first_name">`, or a `mergeTag` node.
+
+A save keeps the mentions of an editor that declares them and the merge tags that its editor declares. Any other mention or merge tag becomes the plain text that it showed, so a tag that the application doesn't fill, such as one that a request invents, never reaches a reader as a placeholder. The newsletter's editor's note greets each reader, as the [wizard](#wizards) below declares it, and [Rendering rich content](#rendering-rich-content) fills its tags in for each one.
+
+### Plugins
+
+A plugin adds TipTap extensions to an editor, for a node or a mark that the editor doesn't write itself, such as a callout. It implements `halogen::form::RichEditorPlugin`:
+
+- `NAME` is the name that the extensions are registered under;
+- `ELEMENTS` are the HTML elements that the extensions write, each with the attributes that it keeps, where a URL attribute such as `href` keeps only the URLs that the editor's links take;
+- `NODES` and `MARKS` are the JSON nodes and marks that they write, each with its attributes, whose values are strings, numbers or booleans.
+
+`plugin::<Callouts>()` adds the plugin to an editor, whose sanitizer then keeps what the plugin declares, and `rich_content::render(..).plugin::<Callouts>()` keeps it as the page renders the content. The application's asset module registers the extensions with `registerHalogenEditorExtensions("callouts", () => import('./callouts'))` from `@halogenhq/core/registry`. The module's default export is the list of extensions, which import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's own copy.
+
+### Rendering rich content
+
+`halogen::rich_content::render(&post.content)` turns stored content into the HTML that a page of the application shows, such as the website's article, an email or a preview. It takes the content as its column holds it, HTML in a `String` or TipTap's JSON document in a `Json<Value>`, or an `Option` of either, and `to_html().await?` returns a `laravel::view::Html`, which a view takes with `with_html`. A document renders as the HTML that the editor writes for it, and the content is sanitized with the editor's allow-list first, whatever wrote it:
+
+- `custom_block::<MeetupCard>()` renders each block of that type through its `render`, and a block of a type that the renderer doesn't declare is dropped with whatever it holds.
+- `merge_tags(|tag: SubscriberTag| ..)` replaces each merge tag with the text that the closure returns for it, which the HTML escapes. A tag that doesn't decode into the closure's type, and every tag without `merge_tags`, shows as `{{ name }}`.
+- A mention shows as the editor shows it, `@` and its label.
+- `file_attachments_disk("local")` gives each image that holds a path without a URL, as a private disk's do, a URL of that disk, signed for 30 minutes unless `file_attachments_visibility` makes it public.
+- `text_colors`, `link_protocols` and `plugin` keep what the editor that wrote the content keeps beside its own output.
+
+The website renders a post as its editor shows it, meetup cards and private images included, and the newsletter greets each reader through the editor's note:
+
+```rust
+# use app::*;
+use halogen::rich_content;
+use laravel::view::Html;
+
+use crate::admin::blocks::MeetupCard;
+use crate::models::{Issue, Post, Subscriber, SubscriberTag};
+
+/// The post's content as the website shows it.
+async fn article(post: &Post) -> laravel::Result<Html> {
+    rich_content::render(&post.content)
+        .custom_block::<MeetupCard>()
+        .file_attachments_disk("local")
+        .to_html()
+        .await
+}
+
+/// The issue's editor's note, greeting `reader`.
+async fn note(issue: &Issue, reader: &Subscriber) -> laravel::Result<Html> {
+    rich_content::render(&issue.intro)
+        .merge_tags(|tag: SubscriberTag| reader.merge_tag(tag))
+        .to_html()
+        .await
+}
+# fn main() {}
+```
+
+### The Markdown editor
+
+A `MarkdownEditor` is a textarea whose toolbar inserts Markdown, beside a preview. It stores the Markdown as the user wrote it, raw HTML included. Its preview renders it with marked and sanitizes the HTML with DOMPurify, and wherever your application renders it, sanitize it as well. Its height is at least `10rem`, or what `min_height` sets, and `max_height` makes the text scroll past a height.
+
+`toolbar_buttons(&[&[MarkdownEditorTool::Bold, MarkdownEditorTool::Italic], &[MarkdownEditorTool::Link]])` lays its toolbar out in groups, and `disable_toolbar_buttons` takes buttons off it. Its tools are `Bold`, `Italic`, `Strike`, `Link`, `Heading`, `Blockquote`, `CodeBlock`, `BulletList`, `OrderedList`, `Table`, `AttachFiles`, `Undo` and `Redo`, and an editor that sets no toolbar shows every one of them but `AttachFiles`.
+
+A toolbar that holds `AttachFiles` lets the user attach images, which upload as a `FileUpload`'s files do, through the same [routes and tokens](#uploads), and take the same protection:
+
+- The editor inserts each image as `![name](token)`, which the preview shows from the file.
+- The save stores the file on the attachments' disk and writes its URL in the token's place. Markdown keeps its images' URLs, so the disk serves public ones: the `public` disk at its root, unless `file_attachments_disk` and `file_attachments_directory` say otherwise.
+- An image whose URL is on that disk must be one that the record already holds, so a token that the session didn't upload for the field, or another record's image, is a `422`. An image from anywhere else stays as written.
+- Once the save commits, the images that the text no longer holds leave the disk.
+
+The editor takes PNG, JPEG, GIF and WebP images of up to 12 MB, unless `file_attachments_accepted_file_types` and `file_attachments_max_size_kb` say otherwise. Without the tool, the editor uploads nothing, and its images are text like any other.
+
+Readers' comments are Markdown with code blocks and the screenshots of what they ran into, which the website shows from the public disk:
+
+```rust
+# use app::*;
+use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Comment, CommentPolicy, Post};
+
+#[halogen::resource(model = Comment, policy = CommentPolicy, record_title_attribute = Comment::author_name)]
+impl CommentResource {
+    fn form(form: Form<Comment>) -> Form<Comment> {
+        use MarkdownEditorTool::*;
+
+        form.components((
+            Select::relationship(Comment::post_id, Post::title)
+                .label("Post")
+                .searchable()
+                .required(),
+            TextInput::new(Comment::author_name).required().max_length(255),
+            MarkdownEditor::new(Comment::body)
+                .required()
+                .max_length(10_000)
+                .toolbar_buttons(&[
+                    &[Bold, Italic, Link],
+                    &[Blockquote, CodeBlock, BulletList, OrderedList],
+                    &[AttachFiles],
+                    &[Undo, Redo],
+                ])
+                .file_attachments_directory("comments")
+                .max_height("32rem"),
+        ))
+    }
+
+    fn table(table: Table<Comment>) -> Table<Comment> {
+        table.columns((TextColumn::new(Comment::author_name).searchable(),))
+    }
+}
+# fn main() {}
+```
 
 ## Sliders and code
 
@@ -1362,19 +1677,18 @@ A **wizard** takes these:
 
 ### Wizards
 
-A wizard's "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request. The server authorizes it as it would the save, validates those fields alone, and stops before any write, and it throttles Precognition requests to 60 a minute per user. A form with a wizard shows its buttons in the wizard's last step, rather than in the [sticky bar](resources.md#saving-the-form) of the other forms. An editor composes a newsletter issue, then schedules it for a time to come, after the checks that a sent issue can't take back. Only the mailing marks an issue sent, so its status shows that choice without offering it:
+A wizard's "Next" sends the step's fields to the form's own `store` or `update` route as a [Precognition](https://laravel.com/docs/precognition) request. The server authorizes it as it would the save, validates those fields alone, and stops before any write, and it throttles Precognition requests to 60 a minute per user. A form with a wizard shows its buttons in the wizard's last step, rather than in the [sticky bar](resources.md#saving-the-form) of the other forms. An editor composes a newsletter issue, whose note greets each reader by name, then schedules it for a time to come, after the checks that a sent issue can't take back. Only the mailing marks an issue sent, so its status shows that choice without offering it:
 
 ```rust
 # use app::*;
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Step, TextInput, Wizard,
-    field,
+    Callout, Date, DateTimePicker, Form, Operation, Radio, RichEditor, RichEditorTool, Step, TextInput, Wizard, field,
 };
 use halogen::table::{Table, TextColumn};
-use halogen::{Icon, Status};
+use halogen::{HasOptions, Icon, Status};
 
-use crate::models::{Issue, IssuePolicy, IssueStatus};
+use crate::models::{Issue, IssuePolicy, IssueStatus, SubscriberTag};
 
 #[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
 impl IssueResource {
@@ -1392,11 +1706,16 @@ impl IssueResource {
                             .unique()
                             .disabled_on(Operation::Edit),
                         TextInput::new(Issue::subject).required().max_length(150),
-                        // Email clients mangle tables.
-                        MarkdownEditor::new(Issue::intro)
+                        // Email clients mangle tables, and the note greets each reader by name.
+                        RichEditor::new(Issue::intro)
                             .label("Editor's note")
-                            .disable_toolbar_buttons(&[MarkdownEditorTool::Table])
-                            .max_length(2_000),
+                            .toolbar_buttons(&[
+                                &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                                &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                                &[RichEditorTool::MergeTags],
+                                &[RichEditorTool::Undo, RichEditorTool::Redo],
+                            ])
+                            .merge_tags(SubscriberTag::options()),
                     )),
             )
             .step(

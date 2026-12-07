@@ -72,6 +72,10 @@ pub async fn audience() -> laravel::Result<()> {
             ),
             _ => (None, -i64::from(7 - number)),
         };
+        // Each note greets its reader by name.
+        let intro = format!(
+            r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{{{ First name }}}}</span>,</p><p>{intro}</p>"#
+        );
         create!(Issue {
             number,
             subject,

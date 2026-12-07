@@ -23,7 +23,7 @@
 
 This page walks a request from the login page to the browser's history. At each step it names what Halogen guards by itself, what is left to the application, and the page that documents the feature in full.
 
-Halogen's defaults are strict, and many of its rules live in its typed builders, so a mistake fails the build or the boot rather than reaching a user. Whatever the application passes to a builder counts as trusted configuration: a URL action's closure, a custom component's props, a brand color, a font. When a user controls any part of such a value, validate it before the builder sees it.
+Halogen's defaults are strict, and many of its rules live in its typed builders, so a mistake fails the build or the boot rather than reaching a user. Whatever the application passes to a builder counts as trusted configuration: a URL action's closure, a custom component's props, a custom block's HTML, a brand color, a font. When a user controls any part of such a value, validate it before the builder sees it.
 
 ## Panel access
 
@@ -66,7 +66,7 @@ The policy judges the record as it stood before the write. A rule about what the
 
 The panel leaves the Export and Import buttons, and the export's bulk action, out of the pages of a user whom the ability refuses, and asks it again on every request that starts, downloads or runs the work, as [Exports and imports](#exports-and-imports) describes.
 
-**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request too: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would pass: `create` on the create page, and on the edit page `update` of the record, which it looks up within the query scope.
+**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out by their next click. Every page, endpoint and action repeats its own check on each request too: a schema page asks its `policy`, a custom page its `authorize`, a relation manager the related resource's policy, a widget its `can_view`, and a table widget its resource's `view_any`. A [live field](fields.md#live-fields)'s request passes the check that saving its page would pass: `create` on the create page, and on the edit page `update` of the record, which it looks up within the query scope. A rich editor's [custom block](fields.md#custom-blocks) form and preview, and its [mentions](fields.md#mentions-and-merge-tags), ask that the user see the editor's field and that the resource's policy allow them `view_any` or `create`.
 
 **Every action authorizes itself.** An action is a type whose `authorize` method is required, so no action exists without one. Before an action runs, the panel looks its record up within the resource's query scope and confirms that the record offers the action to the user. A [bulk action](actions.md#bulk-actions) asks for each selected record, and passes over those it refuses rather than failing the whole selection. A toast's button that [runs a record action](actions.md#notification-actions) posts to that action's own endpoint, so it passes the checks of the record's own trigger, whoever received the toast.
 
@@ -83,6 +83,7 @@ A relationship whose related model has a resource stays inside that resource's s
 - A relationship select offers only the related records within the user's scope, and a create or update that submits any other key fails on the field, whether or not the user may list the related records.
 - A relationship entry on the View page lists only the related records within that scope, and none at all for a user whom the related resource's policy refuses `view_any`.
 - A relation manager follows the related resource's scope and policy, and so do an import's updates and the related records that its relationship columns look up.
+- A rich editor's mentions search only the mentioned model's records within its resource's scope, and only for a user whom that resource's policy allows `view_any`, so the editor offers no one whom the user couldn't list. A panel without a resource of the mentioned model answers its search with `403`.
 
 No column name travels from the query string to the database: a list sorts, searches and filters only by the columns that its table declares for each.
 
@@ -94,30 +95,41 @@ No page receives a model as it is. For each resource, `#[halogen::resource]` gen
 
 ## Validating user input
 
-The server validates every write with Laravel for Rust's validator and the rules of the form's typed fields; the browser's checks only spare the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is an error on the field and never a write (see [Validation](fields.md#validation)). The forms of the login pages go through the same validation, with the rules of their own fields.
+The server validates every write with Laravel for Rust's validator and the rules of the form's typed fields; the browser's checks only spare the user a round trip. Each field decodes its input as its column's type, so a value of the wrong type is an error on the field and never a write (see [Validation](fields.md#validation)). The forms of the login pages go through the same validation, with the rules of their own fields, and so does a custom block's form, whose values the server validates before it answers the block's config.
 
-Every URL that the panel turns into a link passes a scheme allow-list, once in Rust and once in the browser: a URL action's, a record URL, an entry's, a notification action's, and the links and images of the rich editor. Relative URLs pass, and so do `http`, `https`, `mailto` and `tel`. The list reads a URL the way a browser parses it, so a `javascript:` URL disguised with spaces, tabs or capitals is still refused. It stops script, not foreign hosts: build the links that must stay inside the application from its routes.
+Every URL that the panel turns into a link passes a scheme allow-list, once in Rust and once in the browser: a URL action's, a record URL, an entry's, a notification action's, and the links and images of the rich editor. Relative URLs pass, and so do `http`, `https`, `mailto` and `tel`, beside the schemes that a rich editor's `link_protocols` adds for its own links. Those can never be `javascript`, `vbscript`, `data`, `blob` or `file`, which panic while the panel builds the form. The list reads a URL the way a browser parses it, so a `javascript:` URL disguised with spaces, tabs or capitals is still refused. It stops script, not foreign hosts: build the links that must stay inside the application from its routes.
 
 ## HTML sanitization
 
-The server sanitizes every save of the [rich editor](fields.md#files-and-rich-content) against an allow-list of the elements, attributes and URL schemes that the editor itself produces. Whatever the browser sends, the stored content is safe: no `<script>`, `onerror` attribute or `javascript:` link survives.
+The server sanitizes every save of the [rich editor](fields.md#the-rich-editor), whether it holds HTML or TipTap's JSON, against an allow-list of what the editor itself writes: its marks and blocks, its tables, grids and collapsible sections, their alignments and column widths, the keys of the text colors that the field offers, and its links. Whatever the browser sends, the stored content is safe: no `<script>`, event attribute such as `onerror`, `style` beyond the editor's own properties, or `javascript:` link survives, and a JSON document's nodes nest at most 100 deep.
+
+The allow-list widens only with what the field declares, and checks each declaration's values:
+
+- A [plugin](fields.md#plugins) adds the elements, nodes and marks that it names, each with the attributes that it names, and a URL attribute among them keeps only the URLs that the editor's links take.
+- A [custom block](fields.md#custom-blocks) is kept when the field declares its type and its config decodes into the block's struct, which writes the config again. Any other block is dropped with everything inside it, so a request that sends a block past the editor stores nothing of it.
+- A mention is kept by a field that declares mentions, and a merge tag by a field that declares that tag. Any other mention or tag becomes the plain text that it showed.
+
+[`rich_content::render`](fields.md#rendering-rich-content) runs the same allow-list over stored content before a page of the application shows it, whatever wrote the content, so a row written outside the panel renders as safely as one that the editor saved. Each custom block that the renderer declares renders through its own `render`, and a merge tag's value is text, which the HTML escapes.
 
 Markdown that the panel renders passes the same allow-list on the server before any page receives it:
 
 - a notification's [`markdown_body`](actions.md#results-and-notifications), so a body built from what users wrote, such as a reader's name, can't run script in a toast or in the drawer of notifications;
 - the [`Text::markdown`](fields.md#hints-helper-text-and-slots) of a field's hint or helper text.
 
-The Markdown editor stores Markdown exactly as written, raw HTML included. Its preview passes through DOMPurify, and wherever the application renders that Markdown itself, it sanitizes it there.
+The [Markdown editor](fields.md#the-markdown-editor) stores Markdown exactly as written, raw HTML included. Its preview passes through DOMPurify, and wherever the application renders that Markdown itself, it sanitizes it there.
 
 ## Configuration values
 
 `Panel::colors`, `Panel::font`, `Panel::theme`, `Panel::icons` and the props of custom components and render hooks are configuration. The render hooks of the document and of the login form render for guests as well, so their props are public, and so is everything that a login page's form shows. Everything else reaches only the users whom the panel admits.
 
+A custom block's `render` and `preview` return HTML that the application trusts: the editor shows the preview as it is, and `rich_content::render` writes the block's HTML into the page. Build it with a view, which escapes the values that it prints, or escape whatever the block's config or the database hands it.
+
 The builders refuse values that could break out of the CSS they write:
 
 - A brand color of `Colors` must parse as an opaque CSS color, which the panel writes back as a hex of its own.
-- A `ThemeColor` refuses `;`, `{`, `}`, `<` and `>`.
+- A `ThemeColor` and a rich editor's `TextColor` refuse `;`, `{`, `}`, `<` and `>`, and a text color's key takes only ASCII letters, digits, `-` and `_`.
 - A font family refuses those characters, quotes and backslashes.
+- An editor's `min_height` and `max_height` refuse `;`, `{`, `}`, `<` and `>`.
 
 Each builder panics on a value it refuses, so check a user's colors and fonts against what the application supports before they reach one.
 
@@ -127,19 +139,28 @@ The edit and View pages carry each record's version. An update that finds the re
 
 ## File uploads and rich editor attachments
 
-A file field sends each file to `{panel}/uploads` ahead of the save. The endpoint checks the user's right to write before it checks the file against the field's rules:
+A file field, and a rich or Markdown editor that attaches images, sends each file to `{panel}/uploads` ahead of the save, naming what the upload is for. The endpoint checks the user's right to write there before it checks the file against the field's rules:
 
-- on the create page, the user must pass the policy's `create`;
-- on the edit page, which names its record, the record must be within the user's query scope and the policy's `update` must allow them;
-- on both pages, the user must be one who may change the field.
+| The upload is for | The user must |
+|---|---|
+| A resource's create page | Pass the policy's `create` |
+| A resource's edit page, which names its record | Find the record within their query scope, a `404` otherwise, and pass the policy's `update` of it |
+| The modal of a record action or a resource action | Be offered the action by its record, within their query scope, or for an action on no record, be allowed to run it, and pass its `authorize`, as a run does |
+| A schema page's form, or the modal of one of its header actions | Pass the page's policy, and the action's `authorize` |
 
-So a user who may only read records can't upload anything.
+Wherever it goes, the field must be one that the user sees and may change, or the upload is a `403`, and a path that names no file field is a `404`. So a user who may only read records can't upload anything.
 
-A user uploads at most 60 files a minute. [`Panel::max_pending_upload_bytes(bytes)`](panel.md#requests-and-writes) caps the combined size of a user's uploads that no save has claimed yet, and refuses an upload beyond it with `422`. With the cap set, a lock in the application's cache serializes a user's uploads, so parallel uploads can't each count the same pending bytes.
+**The file's rules.** The upload checks the file against the field's rules, by its content rather than its name: `accepted_file_types`, the size, and for an image, its kind, its dimensions and its shape. An image field takes JPEG, PNG, GIF, BMP and WebP images, and an editor's attachments PNG, JPEG, GIF and WebP ones unless the field narrows them, and both refuse an SVG, which can carry scripts. The save checks the waiting file again, in case the rules changed since it uploaded. An upload request stays under the server's limit, 16 MB unless `LimitUploads` raises it.
 
-The upload answers with a token, which the form submits in place of the file: the upload's path, its field and the session's CSRF token, encrypted with the application's key and valid for 24 hours. A save accepts a token only from its own session and for the same field, or a path that the edited record already holds, so nobody can make a save keep another user's upload or point a field at an arbitrary file on the disk. Uploads wait on the panel's [files disk](#exports-and-imports), and the scheduled `halogen:prune` removes the ones that no save claimed within a day.
+**Pending uploads.** A user uploads at most 60 files a minute. [`Panel::max_pending_upload_bytes(bytes)`](panel.md#requests-and-writes) caps the combined size of a user's uploads that no save has claimed yet, and refuses an upload beyond it with `422`. With the cap set, a lock in the application's cache serializes a user's uploads, so parallel uploads can't each count the same pending bytes. Uploads wait in the user's own directory of the panel's [files disk](#exports-and-imports), and the scheduled `halogen:prune` removes the ones that no save claimed within a day.
 
-Files on a private disk are shown through signed URLs that expire after 30 minutes. The rich editor's images always follow the upload rules: each image's `data-id` must be a token that the session uploaded for that field, or an image that the record already holds, or the save fails with `422`. [Deployment](deployment.md#uploads-and-files) covers where the files live.
+**Tokens.** The upload answers with a token, which the form submits in place of the file: the upload's path, what it is for and the field's path within it, the file's name and the session's CSRF token, encrypted with the application's key and valid for 24 hours. A save, a page's submit or an action's run takes a token only from its own session and for its own field in its own form or modal, so a token uploaded for an action's modal never fills the resource's form, and one uploaded for a lenient field never fills a strict one. Anything else that a file field submits must be a path that the record already holds, or the save fails with `422`, so nobody can make a save keep another user's upload or point a field at an arbitrary file on the disk.
+
+**Rich editor attachments** follow the same rules, always. Each image's `data-id` must be a token that the session uploaded for that editor's field, or the path of an image that the record already holds, or the save fails with `422`. The save stores each upload inside its transaction, and once it commits, deletes the images that the content no longer holds.
+
+**Markdown editor attachments** follow them as well, while the editor's toolbar holds `AttachFiles`. The editor inserts each image as `![name](token)`, and the save stores the file on the attachments' disk and writes its URL in the token's place. An image whose URL lies on that disk must be one that the record already holds, so another record's image, or a token that the session didn't upload for the field, fails the save with `422`, while an image from another host is left as written. Markdown keeps its images' URLs, so its attachments' disk serves public ones, the `public` disk unless the field names another.
+
+Files on a private disk are shown through signed URLs that expire after 30 minutes, and so are a rich editor's private images, both in the editor and where `rich_content::render` shows them. [Deployment](deployment.md#uploads-and-files) covers where the files live.
 
 ## Exports and imports
 
@@ -182,7 +203,7 @@ Each endpoint that a user could call over and over to wear down an account or th
 | An action with `rate_limit(n)` | `n` runs a minute for each user, and for each record on a record action; past it the action doesn't run, and the answer is a `429` with a toast |
 | Export starts | 10 a minute for each user, across the panel's resources; past it a `429` with a toast |
 | Import starts | 5 a minute for each user, across the panel's resources; past it a `429` with a toast |
-| Uploads | 60 a minute for each user; past it a `429` |
+| Uploads, an editor's attachments included | 60 a minute for each user; past it a `429` |
 | [Violation reports](#violation-reports) | 60 a minute from each address, of at most 64 KB each |
 
 The login pages treat a throttled attempt as invalid input instead of answering `429`, so the user stays on the form with what they typed and reads the wait beside the field.
@@ -197,9 +218,11 @@ A single request can ask the panel for only so much work, so a crafted query str
 | Records a page holds | 100 |
 | A search | 1,000 characters, split into at most 50 words |
 | Values of one filter | 1,000 |
+| Records a rich editor's mention search answers | 50 |
 | Items a repeater or builder processes, `max_items_for_processing` | 500 |
 | Values of a multiple select, a `belongs_to_many` select, a checkbox list or a tags input, `max_items_for_processing` | 500; more is a `422` on the field before any value is read. A `belongs_to_many` field's keys are de-duplicated, and those that the record doesn't link yet are checked with one `in (..)` query |
 | Items a repeatable entry processes | 1,000 |
+| Depth of a rich editor's JSON document | 100 levels of nodes; deeper nodes are dropped |
 | Rows a streamed export writes, `ExportAction::max_rows` | 50,000, within the 5 minutes of `timeout`; a longer list is queued, or refused when the panel has no database notifications |
 | Bytes an import file holds, `ImportAction::max_bytes` | 20 MiB; a larger file is refused before it is read, and a form larger than the panel's largest import, plus 1 MiB, is a `413` |
 | Rows an import file holds, `ImportAction::max_rows` | 10,000; a longer file is refused at its first row over the cap, before any row is written |
@@ -220,7 +243,7 @@ font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-ac
 frame-ancestors 'self'
 ```
 
-**Scripts.** A script runs only when it carries the request's nonce, or when a script that carries it loads it, through `'strict-dynamic'`; that is how an [asset module](plugins.md#asset-modules) runs without a source of its own in the policy. There is no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce goes on the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. The middleware of `Panel::middleware` runs once the policy is in place, so it can read the nonce with `laravel::view::csp_nonce()` for a script of its own.
+**Scripts.** A script runs only when it carries the request's nonce, or when a script that carries it loads it, through `'strict-dynamic'`; that is how an [asset module](plugins.md#asset-modules) runs without a source of its own in the policy. There is no `'unsafe-eval'`: the panel evaluates its forms' conditions with an interpreter, never as code. The nonce goes on the bundle's `<script>`, the import map, the module preloads, the colors' `<style>` and a `csp-nonce` meta tag. The middleware of `Panel::middleware` runs once the policy is in place, so it can read the nonce with `laravel::view::csp_nonce()` for a script of its own. A custom block's preview is HTML that the editor inserts, so a `<script>` in it never runs, and neither does an inline event handler.
 
 **Styles.** Stylesheets come from the panel's origin: Halogen's, or the [custom theme](panel.md#custom-theme) that replaces it, the fonts' stylesheet beside it, and those of `Panel::font`. A `<style>` element that the panel adds as it runs carries the nonce that the page's `<meta property="csp-nonce">` holds for the whole document. UI SDK, on which the panel's components are built, reads that tag itself for the CSS its components need, and the panel's script gives the same nonce to the progress bar, Inertia's error dialog, the chart's colors and the rich editor. `'unsafe-inline'` covers `style` attributes alone, in `style-src-attr`: the components use them to position and size what they draw, and a nonce can't apply to an attribute.
 
