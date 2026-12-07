@@ -218,3 +218,58 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
     Ok(())
 }
+
+#[laravel::test]
+async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Application) -> laravel::Result<()> {
+    let mut moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    let comment = pending_comment(&post).await?;
+    let other = pending_comment(&post).await?;
+
+    // Each row says what Approve and Mark as spam write, which it shows while they run, and the
+    // runs carry the row's version.
+    let queue = app.halogen().index::<CommentResource>().acting_as(&moderator).await;
+    let page = queue.assert_halogen();
+    let row = page
+        .prop(&format!("recordActions.{}", comment.id))
+        .expect("the comment's row")
+        .clone();
+    assert_eq!(row["approve"]["optimistic"], json!({ "status": "approved" }));
+    assert_eq!(row["mark-as-spam"]["optimistic"], json!({ "status": "spam" }));
+    let version = row["approve"]["version"].clone();
+    assert!(!version.is_null(), "{row}");
+    let other_version = page
+        .prop(&format!("recordActions.{}.approve.version", other.id))
+        .expect("the other row's version")
+        .clone();
+
+    // A colleague marked the comment as spam since: the approval is refused, and the row shows the
+    // comment as the colleague left it.
+    app.halogen()
+        .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
+        .acting_as(&staff(Role::Editor).await?)
+        .await
+        .assert_redirect();
+    app.halogen()
+        .versions([(comment.id, version)])
+        .call_action::<CommentResource, Approve>(comment.id, ())
+        .acting_as(&moderator)
+        .from("/admin/comments")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The comment changed since you opened it.");
+    assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Spam);
+
+    // A moderator moved to another desk while the queue was open is refused, and the page shows the
+    // refusal as the toast of the row that rolls back.
+    moderator.update().role(Role::Author).await?;
+    app.halogen()
+        .versions([(other.id, other_version)])
+        .call_action::<CommentResource, Approve>(other.id, ())
+        .acting_as(&moderator)
+        .await
+        .assert_forbidden();
+    assert_eq!(Comment::find_or_fail(other.id).await?.status, CommentStatus::Pending);
+    Ok(())
+}
