@@ -124,7 +124,7 @@ pub use empty_state::EmptyState;
 pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
-pub use file_upload::FileUpload;
+pub use file_upload::{AspectRatio, FileUpload, ImageDimensions, PanelLayout};
 pub use flex::Flex;
 pub use fused_group::FusedGroup;
 pub use grid::Grid;
@@ -142,7 +142,10 @@ pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::Repeater;
-pub use rich_editor::{RichEditor, RichEditorTool};
+pub use rich_editor::{
+    MergeTag, RichEditor, RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool,
+    RichEditorToolbarItem, TextColor, ToolbarButtonGroup,
+};
 pub use section::{Section, SectionAction, SectionFooterAction};
 pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};
 pub use slider::Slider;
@@ -157,7 +160,10 @@ pub use time_picker::TimePicker;
 pub use toggle::Toggle;
 pub use toggle_buttons::ToggleButtons;
 pub use tree_select::TreeSelect;
-pub use widget::{Chart, ChartDataset, ChartType, Dashboard, Stat, StatsOverview, Widget};
+pub use widget::{
+    Chart, ChartDataset, ChartFilter, ChartFilterOption, ChartPoint, ChartType, Curve, Dashboard, Interval, Stat,
+    StatComparison, StatsOverview, TableWidgetData, Widget, WidgetEmptyState, WidgetLink,
+};
 pub use wizard::{Step, Wizard};
 
 /// The static content that a form shows among its components, which writes nothing: Filament's primes.
@@ -318,4 +324,8 @@ impl From<BuiltinColumn> for Column {
 
 pub(crate) fn is_false(value: &bool) -> bool {
     !value
+}
+
+pub(crate) fn is_zero(value: &u64) -> bool {
+    *value == 0
 }

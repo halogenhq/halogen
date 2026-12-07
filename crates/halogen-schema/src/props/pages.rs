@@ -7,11 +7,11 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{ResourceRecord, SharedProps, WidgetData};
+use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
 use crate::{Dashboard, Page, RecordActionState};
 
-/// The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
-/// shared ones alone.
+/// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
+/// sends the shared ones alone.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -20,7 +20,7 @@ pub struct DashboardProps {
     #[serde(flatten)]
     #[cfg_attr(test, ts(skip))]
     pub shared: SharedProps,
-    /// The panel's dashboard, with the widgets that the user may see.
+    /// The dashboard, with the widgets and header actions that the user may see.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dashboard: Option<Dashboard>,
     /// The values of the dashboard's filters that the query string sets, by field.
@@ -29,6 +29,9 @@ pub struct DashboardProps {
     /// The errors of the filters' values that their rules refuse, by field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filter_errors: Option<BTreeMap<String, String>>,
+    /// The labels of the records that the filters' relationship selects hold, by field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option_labels: Option<OptionLabels>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,
@@ -55,7 +58,8 @@ pub struct ErrorProps {
 pub struct PageError {
     /// The response's status, such as `404`.
     pub status: u16,
-    /// The error's message, which a `403` shows, since the policy writes it for the user.
+    /// The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+    /// the user.
     pub message: String,
 }
 
@@ -75,6 +79,9 @@ pub struct PagesShowProps {
     /// states, or none when it mounts nothing.
     #[serde(default)]
     pub record: Option<ResourceRecord>,
+    /// The URLs of the files that the mounted data's file fields hold.
+    #[serde(default)]
+    pub file_urls: FileUrls,
     /// The URLs that the entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,

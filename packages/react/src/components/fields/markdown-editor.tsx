@@ -7,10 +7,14 @@ import {
     type MarkdownEditorTool,
     type MessageKey,
 } from '@halogenhq/core';
+import { markdownImage, withImageSources } from '@halogenhq/core/rich-content';
+import { uploadError, uploadFile, type UploadTarget } from '@halogenhq/core/upload';
+import { usePage } from '@inertiajs/react';
 import {
     BoldIcon,
     CodeXmlIcon,
     HeadingIcon,
+    ImagePlusIcon,
     ItalicIcon,
     LinkIcon,
     ListIcon,
@@ -34,8 +38,8 @@ import { useTranslator } from '@/lib/i18n';
 /** A change to the text: `insert` replaces `from..to`, then the selection is `select`. */
 export type Edit = { from: number; to: number; insert: string; select: [number, number] };
 
-/** A tool that edits the text, as the others, undo and redo, run the textarea's own. */
-type MarkdownTool = Exclude<MarkdownEditorTool, 'undo' | 'redo'>;
+/** A tool that edits the text, as the others, undo and redo, run the textarea's own, and attaching opens a picker. */
+type MarkdownTool = Exclude<MarkdownEditorTool, 'undo' | 'redo' | 'attachFiles'>;
 
 type Tool = { icon: LucideIcon; label: MessageKey; key?: string };
 
@@ -50,39 +54,47 @@ const tools: Record<MarkdownEditorTool, Tool> = {
     bulletList: { icon: ListIcon, label: 'forms.fields.editor.bullet_list' },
     orderedList: { icon: ListOrderedIcon, label: 'forms.fields.editor.ordered_list' },
     table: { icon: TableIcon, label: 'forms.fields.editor.table' },
+    attachFiles: { icon: ImagePlusIcon, label: 'forms.fields.editor.attach_files' },
     undo: { icon: Undo2Icon, label: 'forms.fields.editor.undo' },
     redo: { icon: Redo2Icon, label: 'forms.fields.editor.redo' },
 };
 
+type Props = FieldProps<MarkdownEditor> & {
+    /** What an attached image uploads for, which its token binds to. Without it, the editor attaches no image. */
+    target?: UploadTarget;
+    /** The field's path, which the upload names: its name, or in a repeater's items, as `notes.body`. */
+    path?: string;
+    /** Counts an upload as pending in the form store, until the returned function ends it. */
+    trackUpload?: () => () => void;
+};
+
+/** The previews of the images this page attached, by token, which outlive the editor, as a tab that hides it unmounts it. */
+const previews = new Map<string, string>();
+
 /**
  * A Markdown editor: a textarea whose toolbar inserts Markdown around the selection, and a preview tab. Its value is
  * the Markdown as written, or `null` when it is empty and the column takes it. The preview renders it with marked and
- * sanitizes the HTML with DOMPurify, since the server stores it as written.
+ * sanitizes the HTML with DOMPurify, since the server stores it as written. Attaching an image uploads it to
+ * `{panel}/uploads` as a file upload's file, then inserts it as `![name](token)`, which the preview shows from the
+ * file and the save turns into the image's URL; the form doesn't save while it uploads.
  */
-export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
-    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
+export function MarkdownEditorField(props: Props) {
+    const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled, target, path, trackUpload } =
+        props;
     const { name, label, required, placeholder, maxLength, minLength, readOnly, nullable } = component;
+    const { panel } = usePage().props;
     const t = useTranslator();
     const text = value == null ? '' : String(value);
     const locked = disabled || !!readOnly;
     const [tab, setTab] = useState('write');
+    const [uploading, setUploading] = useState(0);
+    const [failure, setFailure] = useState<string>();
     const textarea = useRef<HTMLTextAreaElement>(null);
+    const picker = useRef<HTMLInputElement>(null);
     const write = (next: string) => onChange(nullable && next === '' ? null : next);
 
-    const run = (tool: MarkdownEditorTool) => {
-        const element = textarea.current;
-        if (!element) return;
-        element.focus();
-        if (tool === 'undo' || tool === 'redo') {
-            document.execCommand?.(tool);
-            return;
-        }
-        const { from, to, insert, select } = markdownEdit(
-            element.value,
-            element.selectionStart,
-            element.selectionEnd,
-            tool,
-        );
+    /** Replaces `from..to` with `insert`, then selects `select`, as typing would. */
+    const edit = (element: HTMLTextAreaElement, { from, to, insert, select }: Edit) => {
         element.setSelectionRange(from, to);
         // Typing the change keeps it on the textarea's own undo stack, and fires its input event.
         if (!document.execCommand?.(insert === '' ? 'delete' : 'insertText', false, insert)) {
@@ -90,6 +102,51 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
             write(element.value);
         }
         element.setSelectionRange(...select);
+    };
+
+    const run = (tool: MarkdownEditorTool) => {
+        const element = textarea.current;
+        if (!element) return;
+        if (tool === 'attachFiles') {
+            picker.current?.click();
+            return;
+        }
+        element.focus();
+        if (tool === 'undo' || tool === 'redo') {
+            document.execCommand?.(tool);
+            return;
+        }
+        edit(element, markdownEdit(element.value, element.selectionStart, element.selectionEnd, tool));
+    };
+
+    const attach = async (files: FileList | null) => {
+        if (!target) return;
+        setFailure(undefined);
+        for (const file of Array.from(files ?? [])) {
+            const maxSize = component.fileAttachmentsMaxSize;
+            if (maxSize != null && file.size > maxSize * 1024) {
+                setFailure(t('forms.fields.file_upload.too_large', { size: maxSize }));
+                continue;
+            }
+            const end = trackUpload?.();
+            setUploading((count) => count + 1);
+            try {
+                const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
+                previews.set(token, URL.createObjectURL(file));
+                const element = textarea.current;
+                if (element) {
+                    element.focus();
+                    const at = element.selectionEnd;
+                    const insert = `${at > 0 && element.value[at - 1] !== '\n' ? '\n' : ''}${markdownImage(file.name, token)}\n`;
+                    edit(element, { from: at, to: at, insert, select: [at + insert.length, at + insert.length] });
+                }
+            } catch (failure) {
+                setFailure(uploadError(failure) ?? t('forms.fields.file_upload.failed'));
+            } finally {
+                setUploading((count) => count - 1);
+                end?.();
+            }
+        }
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -126,6 +183,7 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                             groups={component.toolbarButtons}
                             label={t('forms.fields.editor.toolbar', { label })}
                             renderTool={(tool) => {
+                                if (tool === 'attachFiles' && !target) return null;
                                 const { icon: ToolIcon, label: toolLabel } = tools[tool];
                                 return (
                                     <ToolButton key={tool} label={t(toolLabel)} onClick={() => run(tool)}>
@@ -153,22 +211,57 @@ export function MarkdownEditorField(props: FieldProps<MarkdownEditor>) {
                         aria-describedby={ariaDescribedBy}
                         spellCheck
                         className="block min-h-40 w-full resize-y bg-transparent px-3 py-2 font-mono text-sm outline-none field-sizing-content placeholder:text-muted-foreground"
+                        style={{
+                            minHeight: component.minHeight ?? undefined,
+                            maxHeight: component.maxHeight ?? undefined,
+                        }}
                     />
                 </TabsContent>
-                <TabsContent value="preview" className="min-h-40 px-3 py-2">
+                <TabsContent
+                    value="preview"
+                    className="min-h-40 overflow-y-auto px-3 py-2"
+                    style={{ minHeight: component.minHeight ?? undefined, maxHeight: component.maxHeight ?? undefined }}
+                >
                     {tab === 'preview' && <Preview markdown={text} />}
                 </TabsContent>
             </Tabs>
+            {target && (
+                <input
+                    ref={picker}
+                    type="file"
+                    hidden
+                    tabIndex={-1}
+                    multiple
+                    accept={component.fileAttachmentsAcceptedFileTypes?.join(',') || 'image/*'}
+                    onChange={(event) => {
+                        void attach(event.target.files);
+                        event.target.value = '';
+                    }}
+                />
+            )}
+            {uploading > 0 && (
+                <p role="status" className="text-sm text-muted-foreground">
+                    {t('forms.fields.editor.uploading')}
+                </p>
+            )}
+            {failure && (
+                <p role="alert" className="text-sm text-destructive">
+                    {failure}
+                </p>
+            )}
             <FieldHelperText component={component} id={id} value={value} />
             <FieldError id={errorId(id)}>{error}</FieldError>
         </Field>
     );
 }
 
-/** The Markdown rendered with GitHub's flavour, and sanitized, since it may hold any HTML. */
+/**
+ * The Markdown rendered with GitHub's flavour, and sanitized, since it may hold any HTML. An image this page attached
+ * shows from its file, whose local URL goes in after the sanitizer, which drops such URLs.
+ */
 function Preview({ markdown }: { markdown: string }) {
     const t = useTranslator();
-    const html = useMemo(() => renderMarkdown(markdown), [markdown]);
+    const html = useMemo(() => withImageSources(renderMarkdown(markdown), previews), [markdown]);
     if (markdown.trim() === '') {
         return <p className="text-sm text-muted-foreground">{t('forms.fields.editor.nothing_to_preview')}</p>;
     }

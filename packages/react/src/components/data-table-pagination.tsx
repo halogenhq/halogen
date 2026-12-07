@@ -1,5 +1,6 @@
 import type { CursorPaginator, Paginator, PaginatorLink, Records, ResourceRecord, Translator } from '@halogenhq/core';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
@@ -41,9 +42,29 @@ export function paginationSummary(records: Records, t: Translator): string {
         : t('table.pagination.empty');
 }
 
+/**
+ * The footer of a table: the range of records it shows, the page sizes it offers, and the previous, next and numbered
+ * pages. It shows nothing under an empty result, which has no other page. A page turned through it brings the table's
+ * top into view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't
+ * open at its bottom.
+ */
 export function DataTablePagination({ records, options, onChange }: Props) {
     const t = useTranslator();
     const items = options.map((size) => ({ value: String(size), label: String(size) }));
+    const root = useRef<HTMLDivElement>(null);
+    const turning = useRef(false);
+    const turn = (changes: PaginationChanges) => {
+        turning.current = true;
+        onChange(changes);
+    };
+
+    useEffect(() => {
+        if (!turning.current) return;
+        turning.current = false;
+        const table = root.current?.closest<HTMLElement>('[data-halogen-table]');
+        table?.scrollIntoView({ block: 'start' });
+        table?.querySelector<HTMLElement>('caption')?.focus({ preventScroll: true });
+    }, [records]);
 
     let previous: PaginationChanges | null;
     let next: PaginationChanges | null;
@@ -59,9 +80,10 @@ export function DataTablePagination({ records, options, onChange }: Props) {
         previous = records.current_page > 1 ? { page: records.current_page - 1 } : null;
         next = records.next_page_url ? { page: records.current_page + 1 } : null;
     }
+    if (records.data.length === 0 && !previous) return null;
 
     return (
-        <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
+        <div ref={root} className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
             <span>{paginationSummary(records, t)}</span>
             <div className="flex flex-wrap items-center gap-2">
                 {items.length > 1 && (
@@ -88,12 +110,7 @@ export function DataTablePagination({ records, options, onChange }: Props) {
                     </>
                 )}
                 <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!previous}
-                        onClick={() => previous && onChange(previous)}
-                    >
+                    <Button variant="outline" size="sm" disabled={!previous} onClick={() => previous && turn(previous)}>
                         <ChevronLeftIcon />
                         {t('table.pagination.previous')}
                     </Button>
@@ -105,10 +122,10 @@ export function DataTablePagination({ records, options, onChange }: Props) {
                                     pages: Math.max(numbered.last_page, 1),
                                 })}
                             </span>
-                            <PageLinks links={numbered.links} onChange={onChange} />
+                            <PageLinks links={numbered.links} onChange={turn} />
                         </>
                     )}
-                    <Button variant="outline" size="sm" disabled={!next} onClick={() => next && onChange(next)}>
+                    <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
                         {t('table.pagination.next')}
                         <ChevronRightIcon />
                     </Button>

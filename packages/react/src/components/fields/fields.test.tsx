@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
@@ -1291,64 +1291,223 @@ describe('CodeEditorField', () => {
 
 describe('FileUploadField', () => {
     const cover = { ...base, name: 'cover', label: 'Cover', image: true, maxSize: 1 };
+    const posts = { resource: 'posts', record: '7' };
 
-    it('uploads a chosen file and writes its token, which the form waits for', async () => {
+    /** Answers each upload with the token of its file's name, once `release` lets it through. */
+    function serve() {
+        const waiting: (() => void)[] = [];
+        const request = vi.fn(
+            ({ data }: { data: FormData }) =>
+                new Promise((resolve) => {
+                    const file = data.get('file') as File;
+                    waiting.push(() => resolve({ status: 200, data: `{"token":"t-${file.name}"}`, headers: {} }));
+                }),
+        );
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        return { request, release: () => act(async () => waiting.shift()?.()) };
+    }
+
+    function choose(...files: File[]) {
+        fireEvent.change(document.querySelector('input[type=file]')!, { target: { files } });
+    }
+
+    const pdf = (name: string) => new File(['pdf'], name, { type: 'application/pdf' });
+
+    it('uploads a chosen file for its target and writes its token, which the form waits for', async () => {
         const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const end = vi.fn();
         const trackUpload = vi.fn(() => end);
         const { onChange } = controlled(null, (props) => (
-            <FileUploadField component={cover} resource="posts" trackUpload={trackUpload} {...props} />
+            <FileUploadField component={cover} target={posts} trackUpload={trackUpload} {...props} />
         ));
         const file = new File(['png'], 'cover.png', { type: 'image/png' });
-        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
-        expect(input.accept).toBe('image/*');
-        fireEvent.change(input, { target: { files: [file] } });
+        expect(document.querySelector<HTMLInputElement>('input[type=file]')!.accept).toBe('image/*');
+        choose(file);
         await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('tok'));
         const sent = request.mock.calls[0][0] as { url: string; data: FormData };
         expect(sent.url.endsWith('/uploads')).toBe(true);
-        expect([sent.data.get('resource'), sent.data.get('field'), sent.data.get('file')]).toEqual([
-            'posts',
-            'cover',
+        expect(Object.fromEntries(sent.data.entries())).toEqual({
+            resource: 'posts',
+            record: '7',
+            field: 'cover',
             file,
-        ]);
+        });
         expect(trackUpload).toHaveBeenCalledTimes(1);
         expect(end).toHaveBeenCalledTimes(1);
         expect(screen.getByText('cover.png')).toBeTruthy();
         // One file fills the field, until it is removed.
-        expect(screen.queryByRole('button', { name: 'browse' })).toBeNull();
+        expect(screen.queryByText('browse')).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Remove cover.png' }));
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
 
-    it('shows the stored file from its URL, and keeps a file too large from uploading', () => {
+    it("names a repeater item's field by its path, and an action's modal by the action", async () => {
+        const { request, release } = serve();
+        controlled([], (props) => (
+            <FileUploadField
+                component={{ ...base, name: 'slides', multiple: true }}
+                target={{ resource: 'meetups', record: '3', action: 'upload-slides' }}
+                path="sessions.slides"
+                {...props}
+            />
+        ));
+        choose(pdf('deck.pdf'));
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        await release();
+        const sent = request.mock.calls[0][0] as { data: FormData };
+        expect([sent.data.get('action'), sent.data.get('field')]).toEqual(['upload-slides', 'sessions.slides']);
+    });
+
+    it('shows the stored file from its URL, and keeps a file outside its sizes from uploading', async () => {
         const request = vi.fn();
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
         const { set } = controlled('covers/a.png', (props) => (
-            <FileUploadField component={cover} urls={{ 'covers/a.png': 'https://cdn.test/a.png' }} {...props} />
+            <FileUploadField
+                component={{ ...cover, minSize: 1, maxSize: 2 }}
+                target={posts}
+                urls={{ 'covers/a.png': 'https://cdn.test/a.png' }}
+                {...props}
+            />
         ));
         expect(screen.getByText('a.png')).toBeTruthy();
         expect(document.querySelector('img')?.getAttribute('src')).toBe('https://cdn.test/a.png');
         set(null);
-        const large = new File(['x'.repeat(2048)], 'large.png', { type: 'image/png' });
-        fireEvent.change(document.querySelector('input[type=file]')!, { target: { files: [large] } });
-        expect(screen.getByRole('alert').textContent).toBe('The file is larger than 1 KB.');
+        choose(new File(['x'.repeat(4096)], 'large.png', { type: 'image/png' }));
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is larger than 2 KB.');
+        fireEvent.click(screen.getByRole('button', { name: 'Remove large.png' }));
+        choose(new File(['x'], 'small.png', { type: 'image/png' }));
+        expect((await screen.findByRole('alert')).textContent).toBe('The file is smaller than 1 KB.');
         expect(request).not.toHaveBeenCalled();
     });
 
     it('reorders and removes the files of a list, and shows them without buttons when read-only', () => {
         const gallery = { ...base, name: 'gallery', multiple: true, reorderable: true };
         const { onChange } = controlled(['a.pdf', 'b.pdf'], (props) => (
-            <FileUploadField component={gallery} {...props} />
+            <FileUploadField component={gallery} target={posts} {...props} />
         ));
         fireEvent.click(screen.getByRole('button', { name: 'Move b.pdf up' }));
         expect(onChange).toHaveBeenLastCalledWith(['b.pdf', 'a.pdf']);
         fireEvent.click(screen.getByRole('button', { name: 'Remove a.pdf' }));
         expect(onChange).toHaveBeenLastCalledWith(['b.pdf']);
         cleanup();
-        controlled(['a.pdf'], (props) => <FileUploadField component={{ ...gallery, readOnly: true }} {...props} />);
+        controlled(['a.pdf'], (props) => (
+            <FileUploadField component={{ ...gallery, readOnly: true }} target={posts} {...props} />
+        ));
         expect(screen.getByText('a.pdf')).toBeTruthy();
         expect(screen.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('takes no file without a target, as a form that has nothing to upload for', () => {
+        controlled(['a.pdf'], (props) => (
+            <FileUploadField component={{ ...base, name: 'gallery', multiple: true }} {...props} />
+        ));
+        expect(screen.getByText('a.pdf')).toBeTruthy();
+        expect(screen.queryByText('browse')).toBeNull();
+    });
+
+    it('adds new files at the start of a list, or at its end with appendFiles', async () => {
+        const { release } = serve();
+        const photos = { ...base, name: 'photos', multiple: true };
+        const first = controlled(['a.pdf'], (props) => (
+            <FileUploadField component={photos} target={posts} {...props} />
+        ));
+        choose(pdf('b.pdf'));
+        await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Uploading b.pdf' })).toBeTruthy());
+        await release();
+        await waitFor(() => expect(first.onChange).toHaveBeenLastCalledWith(['t-b.pdf', 'a.pdf']));
+        cleanup();
+        const second = controlled(['a.pdf'], (props) => (
+            <FileUploadField component={{ ...photos, appendFiles: true }} target={posts} {...props} />
+        ));
+        choose(pdf('c.pdf'));
+        await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Uploading c.pdf' })).toBeTruthy());
+        await release();
+        await waitFor(() => expect(second.onChange).toHaveBeenLastCalledWith(['a.pdf', 't-c.pdf']));
+    });
+
+    it('takes no more files than maxFiles, and uploads maxParallelUploads of them at once', async () => {
+        const { request, release } = serve();
+        const decks = { ...base, name: 'decks', multiple: true, maxFiles: 3, maxParallelUploads: 1 };
+        const { onChange } = controlled(['a.pdf'], (props) => (
+            <FileUploadField component={decks} target={posts} {...props} />
+        ));
+        expect(screen.getByText('Up to 3 files.')).toBeTruthy();
+        choose(pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf'));
+        expect(screen.queryByText('d.pdf')).toBeNull();
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        // The list is full, so the drop zone is gone while the two upload.
+        expect(screen.queryByText('browse')).toBeNull();
+        await release();
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+        await release();
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(['t-c.pdf', 't-b.pdf', 'a.pdf']));
+    });
+
+    it('uploads a pasted file unless withoutPasting', async () => {
+        const { request, release } = serve();
+        const decks = { ...base, name: 'decks', multiple: true };
+        const paste = () =>
+            fireEvent.paste(screen.getByText('browse'), {
+                clipboardData: { files: [pdf('pasted.pdf')] },
+            });
+        controlled([], (props) => <FileUploadField component={decks} target={posts} {...props} />);
+        paste();
+        await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
+        await release();
+        cleanup();
+        controlled([], (props) => (
+            <FileUploadField component={{ ...decks, withoutPasting: true }} target={posts} {...props} />
+        ));
+        paste();
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        expect(request).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows stored files under their names, with links that download and open them, and no remove button', () => {
+        const slides = {
+            ...base,
+            name: 'slides',
+            multiple: true,
+            downloadable: true,
+            openable: true,
+            withoutDeleting: true,
+            fileNamesField: 'slide_names',
+        };
+        controlled(['slides/x1.pdf'], (props) => (
+            <FileUploadField
+                component={slides}
+                target={posts}
+                urls={{ 'slides/x1.pdf': '/storage/slides/x1.pdf' }}
+                names={{ 'slides/x1.pdf': 'Async Rust.pdf' }}
+                {...props}
+            />
+        ));
+        const download = screen.getByRole('link', { name: 'Download Async Rust.pdf' });
+        expect([download.getAttribute('href'), download.getAttribute('download')]).toEqual([
+            '/storage/slides/x1.pdf',
+            'Async Rust.pdf',
+        ]);
+        const open = screen.getByRole('link', { name: 'Open Async Rust.pdf' });
+        expect([open.getAttribute('target'), open.getAttribute('rel')]).toEqual(['_blank', 'noopener noreferrer']);
+        expect(screen.queryByRole('button', { name: 'Remove Async Rust.pdf' })).toBeNull();
+    });
+
+    it('opens the image editor for an image, whose row holds its place, and skipping it uploads nothing', async () => {
+        const { request } = serve();
+        URL.createObjectURL = vi.fn(() => 'blob:photo');
+        URL.revokeObjectURL = vi.fn();
+        const avatar = { ...base, name: 'avatar', label: 'Avatar', image: true, imageEditor: true, avatar: true };
+        controlled(null, (props) => <FileUploadField component={avatar} target={{ page: 'profile' }} {...props} />);
+        choose(new File(['png'], 'me.png', { type: 'image/png' }));
+        expect(screen.getByRole('status').textContent).toBe('Cropping me.png');
+        const dialog = await screen.findByRole('dialog', { name: 'Crop me.png' });
+        expect(dialog.querySelector('img')?.getAttribute('src')).toBe('blob:photo');
+        fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+        expect(screen.queryByText('Cropping me.png')).toBeNull();
+        expect(screen.getByText('browse')).toBeTruthy();
+        expect(request).not.toHaveBeenCalled();
     });
 
     it('offers the accepted types in the picker', () => {
@@ -1391,7 +1550,7 @@ describe('RichEditorField', () => {
         URL.createObjectURL = vi.fn(() => 'blob:preview');
         const end = vi.fn();
         const { onChange } = controlled(null, (props) => (
-            <RichEditorField component={body} resource="posts" trackUpload={() => end} {...props} />
+            <RichEditorField component={body} target={{ resource: 'posts' }} trackUpload={() => end} {...props} />
         ));
         await screen.findByRole('textbox', { name: 'Body' });
         const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
@@ -1405,6 +1564,153 @@ describe('RichEditorField', () => {
         const sent = request.mock.calls[0][0] as { data: FormData };
         expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['posts', 'body']);
         expect(end).toHaveBeenCalledTimes(1);
+    });
+
+    const article = {
+        ...body,
+        toolbarButtons: [
+            ['bold', { label: 'Heading', tools: ['h2', 'h3'], textualButtons: true }],
+            ['textColor', 'table', 'details'],
+            ['undo'],
+        ],
+        textColors: [{ name: 'red', label: 'Red', color: '#dc2626', darkColor: '#f87171' }],
+    } satisfies RichEditor;
+
+    async function choose(trigger: string, item: string, role = 'menuitem') {
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: trigger })));
+        const option = await screen.findByRole(role, { name: item });
+        await act(async () => fireEvent.click(option));
+    }
+
+    it('runs the tools of a dropdown and colors the text from its menu', async () => {
+        const { onChange } = controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        expect(screen.queryByRole('button', { name: 'Heading 2' })).toBeNull();
+        await choose('Heading', 'Heading 2', 'menuitemcheckbox');
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<h2>Hello</h2>')));
+
+        act(() => {
+            editor.focus();
+            document.getSelection()?.selectAllChildren(editor.querySelector('h2')!);
+            document.dispatchEvent(new Event('selectionchange'));
+        });
+        await choose('Text color', 'Red', 'menuitemradio');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /^<h2><span data-color="red" style="color: light-dark\(.+\);?">Hello<\/span><\/h2>/,
+                ),
+            ),
+        );
+    });
+
+    it('inserts a table and a collapsible section, whose toggle is named', async () => {
+        const { onChange } = controlled(null, (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<table')));
+        expect(screen.getByRole('button', { name: 'Table' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapsible section' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<details>')));
+        const toggle = await screen.findByRole('button', { name: 'Expand the section' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("moves the groups that don't fit the toolbar's width into its overflow menu", async () => {
+        const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return { width: this.dataset.group ? 100 : 32 } as DOMRect;
+        });
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+        expect(screen.getByRole('button', { name: 'Table' })).toBeTruthy();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'More formatting' })));
+        const undo = await screen.findByRole('menuitem', { name: 'Undo' });
+        expect(undo.getAttribute('aria-disabled')).toBe('true');
+        width.mockRestore();
+        room.mockRestore();
+    });
+
+    const letter = {
+        ...body,
+        toolbarButtons: [['bold'], ['customBlocks', 'mergeTags']],
+        customBlocks: [{ id: 'quote', label: 'Quote' }],
+        mentions: true,
+        mergeTags: [{ name: 'first_name', label: 'First name' }],
+    } satisfies RichEditor;
+
+    it('inserts a merge tag from its menu, by its name', async () => {
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        await choose('Insert a merge tag', 'First name');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
+    });
+
+    it('shows a custom block as the server previews it, and inserts one through its form', async () => {
+        const posted: string[] = [];
+        const request = vi.fn(async ({ method, url }: { method: string; url: string }) => {
+            if (method === 'get') {
+                const form = { components: [], columns: null };
+                return { status: 200, data: JSON.stringify({ heading: 'Quote', form }), headers: {} };
+            }
+            posted.push(url);
+            return { status: 200, data: '{"config":{"source":"Ada"},"preview":"<aside>Ada</aside>"}', headers: {} };
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const stored =
+            '<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;}"></div>';
+        const { onChange } = controlled(stored, (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        expect((await screen.findByText('Ada')).tagName).toBe('ASIDE');
+        expect(screen.getByRole('button', { name: 'Edit the Quote' })).toBeTruthy();
+        await choose('Insert a block', 'Quote');
+        const dialog = await screen.findByRole('dialog', { name: 'Quote' });
+        await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: 'Apply' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /(<div data-type="customBlock" data-id="quote" data-config="\{&quot;source&quot;:&quot;Ada&quot;\}"><\/div>.*){2}/,
+                ),
+            ),
+        );
+        // The stored block is previewed as it is, and the inserted one through its form's rules.
+        expect(posted).toEqual([
+            '/admin/posts/fields/body/blocks/quote/preview',
+            '/admin/posts/fields/body/blocks/quote',
+        ]);
+    });
+
+    it('mentions a record that the server finds', async () => {
+        const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const { onChange } = controlled('<p>@an</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        act(() => {
+            editor.focus();
+            document.getSelection()?.collapse(editor.querySelector('p')!.firstChild!, 3);
+            document.dispatchEvent(new Event('selectionchange'));
+        });
+        const option = await screen.findByRole('option', { name: 'Ann' });
+        expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy();
+        await act(async () => fireEvent.mouseDown(option));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('data-type="mention" data-id="7" data-label="Ann"'),
+            ),
+        );
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
     });
 
     it('shows attached images from their URLs', () => {
@@ -1445,6 +1751,44 @@ describe('MarkdownEditorField', () => {
         expect(onChange).toHaveBeenLastCalledWith('Hello world');
         fireEvent.change(textarea, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('attaches an uploaded image as Markdown with its token, which the preview shows from the file', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        URL.createObjectURL = vi.fn(() => 'blob:shot');
+        const end = vi.fn();
+        const attaching = {
+            ...notes,
+            toolbarButtons: [['bold', 'attachFiles']],
+            fileAttachmentsAcceptedFileTypes: ['image/png'],
+        } satisfies MarkdownEditor;
+        const { onChange } = controlled('Look', (props) => (
+            <MarkdownEditorField
+                component={attaching}
+                target={{ resource: 'comments' }}
+                trackUpload={() => end}
+                {...props}
+            />
+        ));
+        const textarea = screen.getByLabelText<HTMLTextAreaElement>('Notes');
+        textarea.setSelectionRange(4, 4);
+        fireEvent.click(screen.getByRole('button', { name: 'Attach images' }));
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        expect(input.accept).toBe('image/png');
+        fireEvent.change(input, { target: { files: [new File(['png'], 'shot.png', { type: 'image/png' })] } });
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('Look\n![shot.png](tok)\n'));
+        const sent = request.mock.calls[0][0] as { data: FormData };
+        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['comments', 'notes']);
+        expect(end).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+        expect((await screen.findByRole('img', { name: 'shot.png' })).getAttribute('src')).toBe('blob:shot');
+    });
+
+    it('attaches nothing without a target', () => {
+        const attaching = { ...notes, toolbarButtons: [['bold', 'attachFiles']] } satisfies MarkdownEditor;
+        controlled('', (props) => <MarkdownEditorField component={attaching} {...props} />);
+        expect(screen.queryByRole('button', { name: 'Attach images' })).toBeNull();
     });
 
     it('previews the Markdown sanitized', async () => {

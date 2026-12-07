@@ -132,6 +132,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => Ok(None),
     };
     let export = list_action("export", "ExportAction")?;
+    // The relation columns that the export adds, which its `columns` names as the table's do.
+    let export_relations = match (&export, function("export")) {
+        (Some(_), Some(export)) => shown_columns(model, export).relations,
+        _ => Vec::new(),
+    };
     let import = list_action("import", "ImportAction")?;
     for name in query_filter_names(table) {
         if !filter_methods.iter().any(|method| method.name.value() == name.value()) {
@@ -656,7 +661,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         counts,
         searches: relation_searches,
         search_keys: relation_search_keys,
-    } = relations(resource, &relation_columns);
+    } = relations(resource, &relation_columns, &export_relations);
     let mut search_columns = table_columns.clone();
     for column in named_columns(model, table, "searchable") {
         if !search_columns.contains(&column) {
@@ -1004,6 +1009,35 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 })
             }
 
+            fn action_upload<'a>(
+                &'a self,
+                user: &'a #user,
+                key: ::core::option::Option<&'a str>,
+                action: &'a str,
+                path: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::form::FileRules> {
+                ::std::boxed::Box::pin(async move {
+                    let ::core::option::Option::Some(key) = key else {
+                        let headers = [&self.index_actions, &self.create_actions, &self.edit_actions, &self.view_actions];
+                        let found = match headers.into_iter().find_map(|actions| actions.find_record_less(action).ok()) {
+                            ::core::option::Option::Some(found) => found,
+                            ::core::option::Option::None => self.toolbar_actions.find_record_less(action)?,
+                        };
+                        return found.upload_rules(user, path).await;
+                    };
+                    let scope = self.current_scope();
+                    // As a run finds it: the rows' actions, or else the edit or View page's header actions.
+                    let first = action.split('.').next().unwrap_or_default();
+                    let actions = [&self.record_actions, &self.edit_actions, &self.view_actions]
+                        .into_iter()
+                        .find(|actions| actions.find(first).is_ok())
+                        .ok_or_else(|| ::laravel::abort(404))?;
+                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), first);
+                    let record = trace.query(find(user, key, scope)).await?;
+                    actions.upload(user, &record, action, path).await
+                })
+            }
+
             fn page_header_for<'a>(
                 &'a self,
                 user: &'a #user,
@@ -1018,6 +1052,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     // The list's states hold its toolbar's too, which run on no record.
                     if page == ::halogen::macro_support::RecordLessPage::Index {
                         states.extend(self.toolbar_actions.record_less_states(user).await?);
+                    }
+                    // The export and the import show to the users whom the policy lets use them.
+                    for (ability, name) in [
+                        (::halogen::ResourceAbility::Export, ::halogen::schema::BuiltinActionName::Export),
+                        (::halogen::ResourceAbility::Import, ::halogen::schema::BuiltinActionName::Import),
+                    ] {
+                        if states.contains_key(name.as_str()) && !::halogen::Resource::<#user>::can(self, user, ability).await? {
+                            states.remove(name.as_str());
+                        }
                     }
                     ::core::result::Result::Ok(::halogen::macro_support::PageHeader {
                         actions: actions.to_schema_for(user).await?,
@@ -1051,7 +1094,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action.name());
                     trace.authorize(action.authorize(user)).await?;
                     action.throttle(user, &self.labels.slug).await?;
-                    let relationships = ::halogen::action::Relationships::new(self, related);
+                    let relationships = ::halogen::action::Relationships::new(self, related).for_action(action.name());
                     trace.write(action.run(user, input, &relationships)).await
                 })
             }
@@ -1205,7 +1248,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         Some(_) => quote!(Bound<'_>),
     };
     let export_action = match &export {
-        Some(name) => quote!(::core::option::Option::Some(Self::#name(::halogen::export::ExportAction::new()))),
+        Some(name) => quote!(::core::option::Option::Some(Self::#name(
+            ::halogen::export::ExportAction::with_relation_keys([#(#relation_keys),*])
+        ))),
         None => quote!(::core::option::Option::None),
     };
     let import_action = match &import {
@@ -1293,7 +1338,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             impl #resource {
                 /// Writes the rows of the queued export's job `chunk`, once the panel's access rule
-                /// and the policy's `view_any` still let `user` in, with the columns they see.
+                /// and the policy's export ability still let `user` in, with the columns they see.
                 async fn export_chunk(
                     &self,
                     user: &#user,
@@ -1306,16 +1351,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     };
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
-                    #authorize_view_any
+                    trace
+                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
                     let table = self.table.visible_to(user).await?;
-                    let sheet = action.sheet(&table);
+                    let sheet = export.sheet(action.sheet(&table))?;
                     let shown = sheet.names();
                     let (offset, limit) = export.records_of(chunk);
+                    let request = export.request();
                     let models = match limit {
                         0 => ::std::vec::Vec::new(),
                         limit => {
-                            let matching = filtered(&table, export.query(), user, scope)?;
-                            let page = eager(sorted(matching, &table, export.query())?, &shown).offset(offset).limit(limit);
+                            let matching = self.exported(&table, request, user, scope)?;
+                            let page = eager(sorted(matching, &table, &request.query)?, &shown).offset(offset).limit(limit);
                             trace.query(page.get()).await?
                         }
                     };
@@ -1329,6 +1378,26 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         })
                         .await
                 }
+
+                /// The records that `request` exports: those that its query's search, filters and
+                /// tab select, or of those, the selected ones.
+                fn exported(
+                    &self,
+                    table: &::halogen::table::Table<#model>,
+                    request: &::halogen::export::ExportRequest,
+                    user: &#user,
+                    scope: Scope<'_>,
+                ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+                    let matching = filtered(table, &request.query, user, scope)?;
+                    let ::core::option::Option::Some(keys) = &request.keys else {
+                        return ::core::result::Result::Ok(matching);
+                    };
+                    let keys = Value::from(::core::clone::Clone::clone(keys));
+                    let wanted: ::std::vec::Vec<RouteKey> =
+                        ::halogen::macro_support::selected_keys(::core::option::Option::Some(keys), self.table.selection_limit())?;
+                    let route_key_name = <ResourceModel as ::laravel::model::Model>::META.route_key;
+                    ::core::result::Result::Ok(matching.filter(column(route_key_name).is_in(wanted)))
+                }
             }
         }
     });
@@ -1337,7 +1406,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn export<'a>(
                 &'a self,
                 user: &'a #user,
-                query: ::halogen::macro_support::TableQuery,
+                request: ::halogen::export::ExportRequest,
             ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::export::Export>> {
                 ::std::boxed::Box::pin(async move {
                     let ::core::option::Option::Some(action) = &self.export else {
@@ -1345,11 +1414,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     };
                     let scope = self.current_scope();
                     let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
-                    #authorize_view_any
+                    trace
+                        .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
+                        .await?
+                        .authorize()?;
                     let table = self.table.visible_to(user).await?;
-                    let sheet = action.sheet(&table);
+                    let (sheet, format) = action.choose::<#user>(&table, &request).await?;
                     let shown = sheet.names();
-                    let matching = filtered(&table, &query, user, scope)?;
+                    let matching = self.exported(&table, &request, user, scope)?;
+                    let query = &request.query;
                     let rows = trace.query(::core::clone::Clone::clone(&matching).count()).await?;
                     // Pages rather than a cursor, which reads no relation and holds its connection
                     // until it ends, so that the relation columns load with each page; each after the
@@ -1357,8 +1430,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     // record before it again.
                     let names = shown.iter().map(|name| ::std::string::String::from(*name)).collect();
                     let slug = ::std::string::String::from(::halogen::Resource::<#user>::slug(self));
-                    let pages = keyset_pages(matching, Sort::of(&table, &query)?, names, slug);
-                    let export = action.prepare(sheet, rows, query, pages, move |model: &ResourceModel| {
+                    let pages = keyset_pages(matching, Sort::of(&table, query)?, names, slug);
+                    let export = action.prepare((sheet, format), rows, request, pages, move |model: &ResourceModel| {
                         let mut record = to_json(model)?;
                         if let Value::Object(attributes) = &mut record {
                             attributes.extend(relation_values(model, &shown)?);
@@ -1371,6 +1444,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             fn export_file_disk(&self) -> ::core::option::Option<&str> {
                 self.export.as_ref().and_then(::halogen::export::ExportAction::file_disk_name)
+            }
+
+            fn has_queued_export(&self) -> bool {
+                self.export.as_ref().is_some_and(::halogen::export::ExportAction::may_queue)
             }
 
             fn queue_export<'a>(
@@ -1396,6 +1473,24 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .catch(finished())
                         .await?;
                     ::core::result::Result::Ok(())
+                })
+            }
+        }
+    });
+    let ability_method = (export.is_some() || import.is_some()).then(|| {
+        quote! {
+            fn can<'a>(
+                &'a self,
+                user: &'a #user,
+                ability: ::halogen::ResourceAbility,
+            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                ::std::boxed::Box::pin(async move {
+                    let is_offered = match ability {
+                        ::halogen::ResourceAbility::Export => self.export.is_some(),
+                        ::halogen::ResourceAbility::Import => self.import.is_some(),
+                    };
+                    let is_update_only = self.import.as_ref().is_some_and(::halogen::import::ImportAction::is_update_only);
+                    ::core::result::Result::Ok(is_offered && resource_access(user, ability, is_update_only).await?.allowed())
                 })
             }
         }
@@ -1457,7 +1552,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 mut input: Map<String, Value>,
                 related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 database_transactions: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                 ::std::boxed::Box::pin(async move {
                     let ::core::option::Option::Some(import) = &self.import else {
                         return ::core::result::Result::Err(::laravel::abort(404));
@@ -1491,13 +1586,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
                                 .await?;
                         }
+                        ::core::option::Option::None if import.is_update_only() => {
+                            return ::core::result::Result::Ok(false);
+                        }
                         ::core::option::Option::None => {
                             importer.fill(&mut input);
                             self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
                                 .await?;
                         }
                     }
-                    ::core::result::Result::Ok(())
+                    ::core::result::Result::Ok(true)
                 })
             }
 
@@ -1878,6 +1976,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     table: ::halogen::schema::Table {
                         #table_actions_schema
                         importer: resource.import.as_ref().map(|import| import.to_schema(&resource.form)),
+                        exporter: resource.export.as_ref().map(|export| export.to_schema(&resource.table)),
                         ..resource.table.to_schema()
                     },
                     max_content_width: #max_content_width,
@@ -1977,11 +2076,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
             }
 
-            /// The page of records that the table's search, filters, sort and page select. A page
-            /// past the last one, which a bulk delete can leave behind, shows the last page.
+            /// The page of records that the table's search, filters, sort and page select, within
+            /// `narrowing`. A page past the last one, which a bulk delete can leave behind, shows the
+            /// last page, and a narrowing's limit reads the first page alone.
             async fn paginate(
                 resource: &#resource,
                 query: ::halogen::macro_support::TableQuery,
+                narrowing: &::halogen::macro_support::Narrowing,
                 user: &#user,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
@@ -1989,10 +2090,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
-                let builder = sorted(eager(filtered(table, &query, user, scope)?, &shown), table, &query)?;
-                let per_page = table.per_page(query.per_page);
+                let builder = sorted(eager(narrowing.narrow(filtered(table, &query, user, scope)?), &shown), table, &query)?;
+                let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
                 // The framework serializes the paginator, around the projected records.
                 let (mut records, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
+                    _ if narrowing.limit().is_some() => {
+                        let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                        let mut rows = rows.into_iter();
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                    }
                     ::halogen::table::PaginationMode::Default => {
                         let page = numbered_page(&builder, per_page, query.page).await?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -3430,12 +3537,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
+                    narrowing: ::halogen::macro_support::Narrowing,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
-                        trace.query(paginate(self, query, user, scope)).await
+                        trace.query(paginate(self, query, &narrowing, user, scope)).await
                     })
                 }
 
@@ -3452,6 +3560,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             record_actions: actions.record_actions,
                             toolbar_actions: actions.toolbar_actions,
                             importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
+                            exporter: self.export.as_ref().map(|export| export.to_schema(&table)),
                             ..table.to_schema()
                         };
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
@@ -3501,6 +3610,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
+                #ability_method
                 #export_method
 
                 #import_methods
@@ -4028,6 +4138,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 #create_ability.await
             }
 
+            async fn check_export(user: &#user) -> ::laravel::Result<::laravel::auth::Access> {
+                resource_access(user, ::halogen::ResourceAbility::Export, false).await
+            }
+
             fn index_url() -> ::laravel::Result<::std::string::String> {
                 #resource::url(::halogen::ResourcePage::Index)
             }
@@ -4090,6 +4204,82 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
         impl<U, R> policy_fallback::PolicyFallback<U, R> for #policy {}
 
+        // The policy's optional `export` and `import`: a method of the policy's own comes first, and
+        // without one, the path names the constant of `PolicyDefaults`, which stands for the
+        // ability's default. The trait is in scope in `resource_access` alone.
+        mod policy_defaults {
+            #[derive(Clone, Copy)]
+            pub struct UseDefault;
+
+            pub struct ByDefault;
+
+            #[allow(non_upper_case_globals, dead_code)]
+            pub trait PolicyDefaults {
+                const export: UseDefault = UseDefault;
+                const import: UseDefault = UseDefault;
+            }
+        }
+
+        impl policy_defaults::PolicyDefaults for #policy {}
+
+        /// A policy method that takes no record, or the default that stands for a missing one.
+        trait PickAbility<M> {
+            fn pick<'a>(
+                self,
+                user: &'a #user,
+                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>;
+        }
+
+        impl<A: ::laravel::auth::Ability<#user, (), M> + 'static, M: 'static> PickAbility<M> for A {
+            fn pick<'a>(
+                self,
+                user: &'a #user,
+                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+                let _ = default;
+                check(self, user)
+            }
+        }
+
+        impl PickAbility<policy_defaults::ByDefault> for policy_defaults::UseDefault {
+            fn pick<'a>(
+                self,
+                user: &'a #user,
+                default: ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access>,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
+                let _ = user;
+                default
+            }
+        }
+
+        /// What the policy says of `ability` on the resource: an export needs `view_any`, then the
+        /// policy's `export`, if any; an import needs the policy's `import`, or else its `create`, or
+        /// its `view_any` for an import that only updates records, whose rows `update` authorizes.
+        async fn resource_access(
+            user: &#user,
+            ability: ::halogen::ResourceAbility,
+            is_update_only: bool,
+        ) -> ::laravel::Result<::laravel::auth::Access> {
+            use policy_defaults::PolicyDefaults as _;
+            match ability {
+                ::halogen::ResourceAbility::Export => {
+                    let listed = #view_any.await?;
+                    if !listed.allowed() {
+                        return ::core::result::Result::Ok(listed);
+                    }
+                    let allowed = ::std::boxed::Box::pin(async {
+                        ::core::result::Result::Ok(::laravel::auth::Access::allow())
+                    });
+                    PickAbility::pick(#policy::export, user, allowed).await
+                }
+                ::halogen::ResourceAbility::Import => {
+                    let default = if is_update_only { #view_any } else { #create_ability };
+                    PickAbility::pick(#policy::import, user, default).await
+                }
+            }
+        }
+
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
@@ -4151,7 +4341,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
-        /// with what the action changed in the form's columns.
+        /// with what the action changed in the form's columns. The files that the run stored
+        /// settle once the run's transaction commits, as a save's do.
         async fn run_record_action(
             resource: &#resource,
             user: &#user,
@@ -4161,22 +4352,26 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             relationships: &::halogen::action::Relationships<'_, #user>,
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
-            let result = action.run(user, record, input, relationships).await?;
+            let (result, files) = action.run(user, record, input, relationships).await?;
             // A download action's first request checked the run, which its link makes.
             if result.is_pending_download() {
                 return ::core::result::Result::Ok(result);
             }
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
-            ::laravel::event::dispatch(::halogen::events::ActionRan {
-                panel,
-                resource: resource.labels.slug.clone(),
-                key: key_value(record)?,
-                actor,
-                action: action.name().into(),
-                changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
-            })
-            .await?;
-            ::core::result::Result::Ok(result)
+            let ran = async {
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::ActionRan {
+                    panel,
+                    resource: resource.labels.slug.clone(),
+                    key: key_value(record)?,
+                    actor,
+                    action: action.name().into(),
+                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+                })
+                .await
+            }
+            .await;
+            settle(files, ran.is_ok()).await?;
+            ran.map(|()| result)
         }
 
         #bulk_items
@@ -4318,6 +4513,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         authorize_create: quote!(trace.authorize(#create_ability).await?.authorize()?;),
         run_bulk_action: bulk_run(database_transactions, user, &quote!(true)),
         run_action: quote! {
+            let name = action;
             // The pages' header actions run here too, such as the edit page's Delete.
             let action = self
                 .record_actions
@@ -4338,7 +4534,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
-            let relationships = ::halogen::action::Relationships::new(self, related);
+            let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);
             let mut input = input;
             // The selected records' keys reach the action only for the records in the scope.
             if let ::core::option::Option::Some(field) = action.selected_records_field() {
@@ -4778,10 +4974,11 @@ struct Relations {
     search_keys: Vec<LitStr>,
 }
 
-/// The code that loads, reads, searches and sorts the table's relation columns. Each column's value
-/// comes from its relation field, as in `post.comments.count()`, so a model's `serde(rename_all)`
-/// doesn't change its key. A column's relation is the field and the relation method of its name.
-fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
+/// The code that loads, reads, searches and sorts the table's relation columns, and loads and reads
+/// the export's `exported` ones, which the table doesn't show. Each column's value comes from its
+/// relation field, as in `post.comments.count()`, so a model's `serde(rename_all)` doesn't change its
+/// key. A column's relation is the field and the relation method of its name.
+fn relations(resource: &Ident, columns: &[RelationColumn], exported: &[RelationColumn]) -> Relations {
     let mut keys = Vec::new();
     let mut loads = Vec::new();
     let mut values = Vec::new();
@@ -4795,7 +4992,14 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
     let mut nullable = Vec::new();
     let mut texts = Vec::new();
     let mut counts = Vec::new();
-    for column in columns {
+    let exported = exported
+        .iter()
+        .filter(|column| columns.iter().all(|shown| shown.key() != column.key()));
+    for (column, is_table) in columns
+        .iter()
+        .map(|column| (column, true))
+        .chain(exported.map(|column| (column, false)))
+    {
         let span = column.span();
         let relation = &column.relation;
         let relation_name = LitStr::new(&relation.unraw().to_string(), span);
@@ -4810,13 +5014,17 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 (
                     quote!(Column(#title)),
                     quote_spanned!(span=> with(ResourceModel::#relation)),
+                    // A relation to many records, such as tags, holds the column of each.
                     quote_spanned!(span=>
-                        ::halogen::macro_support::to_wire(
-                            ::halogen::json::to_value(model.#relation.try_loaded())?
-                                .get(#title)
-                                .cloned()
-                                .unwrap_or(Value::Null),
-                        )
+                        ::halogen::macro_support::to_wire(match ::halogen::json::to_value(model.#relation.try_loaded())? {
+                            Value::Array(related) => Value::Array(
+                                related
+                                    .iter()
+                                    .map(|related| related.get(#title).cloned().unwrap_or(Value::Null))
+                                    .collect(),
+                            ),
+                            related => related.get(#title).cloned().unwrap_or(Value::Null),
+                        })
                     ),
                 )
             }
@@ -4856,6 +5064,9 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
                 values.insert(::std::string::String::from(#key), #read);
             }
         });
+        if !is_table {
+            continue;
+        }
         match &column.value {
             RelationValue::Column(RelatedColumn { model, column }) => {
                 searches.push(quote_spanned!(span=>
@@ -4997,7 +5208,7 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             }
         }
     });
-    let (eager, read) = if columns.is_empty() {
+    let (eager, read) = if loads.is_empty() {
         (
             quote!(let _ = shown;),
             quote! {
@@ -5019,7 +5230,8 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
         )
     };
     let fns = quote! {
-        /// Loads the relations, or their aggregates, of the relation columns that the table shows.
+        /// Loads the relations, or their aggregates, of the relation columns that the table or the
+        /// export shows.
         fn eager(
             builder: ::laravel::db::Builder<ResourceModel>,
             shown: &[&str],
@@ -5028,8 +5240,8 @@ fn relations(resource: &Ident, columns: &[RelationColumn]) -> Relations {
             builder
         }
 
-        /// The values of the relation columns that the table shows, by name, from the record's
-        /// loaded relations.
+        /// The values of the relation columns that the table or the export shows, by name, from the
+        /// record's loaded relations.
         fn relation_values(
             model: &ResourceModel,
             shown: &[&str],

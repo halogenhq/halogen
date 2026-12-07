@@ -130,21 +130,21 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P22](phases/p22-resource-scoping-and-view-page.md) | Query scope, View page, transactions and hooks, table defaults, stale-write protection, write events | M3, M6 | R1, R2, R4 | done |
 | [P23](phases/p23-navigation-and-panel-shell.md) | Navigation groups and badges, branding, shell behaviour | M3, M5 | R2, R4 | review |
 | [P24](phases/p24-table-columns-and-search.md) | Table columns and search | M3, M6 | R3, P22, S5 | done |
-| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3, M6 | R3 | todo |
+| [P25](phases/p25-table-filters-and-pagination.md) | Table filters, pagination and list states | M3, M6 | R3 | done |
 | [P27](phases/p27-field-behaviour-and-authorization.md) | Field behaviour, field authorization and validation | M3, M6 | R4 | done |
 | [P28](phases/p28-relationship-and-choice-inputs.md) | Relationship and choice inputs | M3, M6 | R4, P22 | in progress |
 | [P29](phases/p29-tabs-wizard-and-groups.md) | Tabs, Wizard over Precognition, Fieldset, Group | M3, M6 | R4, P27 | in progress |
-| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | todo |
-| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | todo |
+| [P30](phases/p30-file-upload.md) | FileUpload | M3, M6 | R4, P22 | done |
+| [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | done |
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | todo |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review; T35.6–T35.7 todo |
-| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | todo |
+| [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
 | [P43](phases/p43-reference-demo-app.md) | Reference demo app: one coherent domain that uses every feature, squashed migrations, a deterministic seed for E2E, tests by domain area | M4, M5, M7 | M3, P11, P13, P14 | in progress |
-| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | todo |
+| [P17](phases/p17-import-export.md) | Import/export: streamed CSV export by default; queued XLSX export and import over batches | M4, M6 | P22, P24 (T17.1); P13, P30 (T17.2–T17.3) | in progress |
 | [P36](phases/p36-release-hardening.md) | Release hardening: docs, CI gates, frontend tests, generators, strict CSP, boot validation | M4 | M3 | done |
 | [P18](phases/p18-plugin-api-and-schema-freeze.md) | Typed plugin API, schema corpus and v1 freeze | M4, M6, M7 | P34, P35, P36 | todo |
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |
@@ -185,6 +185,12 @@ Phases in one row own disjoint files and run together in one workflow call.
 What the demo needs that Halogen can't do yet, and that no phase owns. A gap that an existing phase owns goes into that phase's spec as a task instead. Each row names the place in the demo, so the phase that takes it lands it there. A phase that takes a row moves it into its spec and deletes it here. A gap in laravel-rust also gets an upstream ask below.
 
 The maintainer's decisions of 2026-12-04 gave each gap found until then a phase. A new gap becomes a row of a table here: the gap, its place in the demo, and where it was found.
+
+| Gap | Place in the demo | Found |
+|---|---|---|
+| A trend split by a related record in one query: each group's buckets from one `GROUP BY` of the bucket and a foreign key, labelled as a `Partition` is (`Trend::count(posts, Post::published_at).per(Interval::Week).by(Post::category_id).labels(Category::name)`), and a chart of one dataset per group | PostsPerWeek above the posts list, which runs one trend per section | P11 T11.6 |
+| A `Partition` over an enum column: one `GROUP BY` of a `HasOptions` enum's column, each count labelled by its option and a value that no row holds counted as 0, in place of a count query per value | SubscribersByStatus, the pie above the subscribers, which runs one count per status | P11 T11.6, wave M review |
+| A rich editor's custom blocks on a View page: `TextEntry::html()` renders the content as `rich_content::render` does with the blocks that the column's editor declares, where it sanitizes with the editor's default allow-list today, which drops every block | The post's View page, whose Article loses the meetup cards that the post holds | P31 T31.4, wave M review |
 
 Work decided for after v1 that no phase owns yet is listed here too, with its place in the demo, so the phase that takes it lands it there:
 

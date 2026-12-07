@@ -44,7 +44,7 @@ describe('OptionFormDialog', () => {
             resourceUrl: '/admin/venues',
             recordKey: 'toong-hub',
             optionLabels: { city_id: 'Hanoi' },
-            files: { resource: 'venues', urls: venue.fileUrls },
+            files: { target: { resource: 'venues', record: 'toong-hub' }, urls: venue.fileUrls },
         });
     });
 });

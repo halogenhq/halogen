@@ -10,15 +10,15 @@ type Props = ErrorProps;
 /**
  * The page of a visit that failed, such as to a record that doesn't exist or a page the policy denies. A member of the
  * panel sees it inside the panel's layout, under breadcrumbs to the sidebar's item that the URL belongs to; anyone
- * else on a page of its own, which offers a guest the login. A `403` shows the policy's message, which is written for
- * the user.
+ * else on a page of its own, which offers a guest the login. A `403` shows the policy's message, and a `410` what
+ * expired, both written for the user.
  */
 export default function Error({ error }: Props) {
     const props = usePage<SharedProps>().props;
     const t = useTranslator();
     const { title, description } = describeError(t, error.status);
     const member = isMember(props);
-    const message = error.status === 403 && error.message ? error.message : description;
+    const message = (error.status === 403 || error.status === 410) && error.message ? error.message : description;
     const actions = (
         <div className="flex flex-wrap gap-2">
             {window.history.length > 1 && (
@@ -27,7 +27,9 @@ export default function Error({ error }: Props) {
                 </Button>
             )}
             {member ? (
-                <Button render={<Link href={props.panel.path} />}>{t('errors.actions.dashboard')}</Button>
+                <Button render={<Link href={props.panel.homeUrl ?? props.panel.path} />}>
+                    {t('errors.actions.dashboard')}
+                </Button>
             ) : (
                 props.panel?.loginUrl && (
                     <Button render={<a href={props.panel.loginUrl} />}>{t('errors.actions.login')}</Button>

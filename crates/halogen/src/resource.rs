@@ -16,8 +16,8 @@ use serde_json::{Map, Value};
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
 use crate::console::doctor::Inspection;
-use crate::export::{Export, QueuedExport};
-use crate::form::{Field, FieldAccess};
+use crate::export::{Export, ExportRequest, QueuedExport};
+use crate::form::{Field, FieldAccess, FileRules};
 use crate::import::{Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -30,8 +30,8 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Se
 
 /// A model managed by a panel, which `#[halogen::resource]` implements.
 ///
-/// Every method that reads or writes records checks the policy: `view_any` for `index`,
-/// `matching_keys` and `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
+/// Every method that reads or writes records checks the policy: `view_any` for `index` and
+/// `matching_keys`, `view_any` and the optional `export` for `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
 /// `view_record`, `update` for `edit_record` and `update`, and the action's own `authorize` for
 /// `run_action`, `run_record_less_action` and each record of `run_bulk_action`, such as `delete` for
 /// the built-in `DeleteAction` and `DeleteBulkAction`. The relationship methods read the related models' records
@@ -223,8 +223,9 @@ pub trait Resource<U>: Send + Sync {
         user: &'a U,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::Resource>;
-    /// The page of the records that the query's search, filters and tab match, in its sort.
-    fn index<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, IndexRecords>;
+    /// The page of the records that the query's search, filters and tab match, in its sort, within
+    /// what `narrowing` keeps of them, which only a table widget narrows.
+    fn index<'a>(&'a self, user: &'a U, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
     /// listing any. None when the table doesn't count its records, because it pages without a total.
@@ -234,17 +235,27 @@ pub trait Resource<U>: Send + Sync {
     /// of them, in key order. The sort and page are ignored.
     fn matching_keys<'a>(&'a self, user: &'a U, query: TableQuery, limit: u64) -> BoxFuture<'a, Vec<String>>;
 
-    /// The CSV export of the records that the query's search, filters and tab match, in its sort, with
-    /// the table's columns as `user` sees them. None when the resource has no `export`, as a relation
-    /// manager has none.
-    fn export<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, Option<Export>> {
-        let _ = (user, query);
+    /// Whether the policy lets `user` export or import the resource's records, which
+    /// [`ResourceAbility`] tells. False for a resource without the export or the import, as a
+    /// relation manager has neither.
+    fn can<'a>(&'a self, user: &'a U, ability: ResourceAbility) -> BoxFuture<'a, bool> {
+        let _ = (user, ability);
+        Box::pin(async { Ok(false) })
+    }
+
+    /// The export of the records that the request's query selects, in its sort, or of those of the
+    /// selection among them, as the file of the columns and the kind that it chooses of those that
+    /// `user` may see. A `403` when the policy doesn't let `user` export them, and a `422` for a
+    /// column or a kind of file that the export doesn't offer. None when the resource has no
+    /// `export`, as a relation manager has none.
+    fn export<'a>(&'a self, user: &'a U, request: ExportRequest) -> BoxFuture<'a, Option<Export>> {
+        let _ = (user, request);
         Box::pin(async { Ok(None) })
     }
 
     /// Dispatches `export` as a queue batch: one job for each [`CHUNK_SIZE`](crate::export::CHUNK_SIZE)
-    /// records, which checks the panel's access rule and `view_any` again, then a callback that
-    /// writes the file and notifies `user`. A `404` for a resource without `export`.
+    /// records, which checks the panel's access rule and the export's ability again, then a callback
+    /// that writes the file and notifies `user`. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -253,6 +264,12 @@ pub trait Resource<U>: Send + Sync {
     /// The disk that the export's `file_disk` named, if any, which holds its queued files.
     fn export_file_disk(&self) -> Option<&str> {
         None
+    }
+
+    /// Whether the export may run over a queue batch whatever the list's size, as a `queued` export
+    /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.
+    fn has_queued_export(&self) -> bool {
+        false
     }
 
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation
@@ -270,19 +287,21 @@ pub trait Resource<U>: Send + Sync {
     }
 
     /// Writes one row of an import, `input`: updates the record of `user`'s query scope that the
-    /// import's `resolve_record` column finds as [`update`](Self::update) does, with the columns that
-    /// the file has alone, or else creates one with the import's `fill_on_create` values as
-    /// [`store`](Self::store) does, with the same policy checks, validation, hooks and write events.
-    /// The import's columns are written even when the form shows their fields disabled or read-only,
-    /// as a URL "set on import"; a field that the user may not see or change, or that a condition
-    /// hides, still writes nothing. A `404` for a resource without `import`.
+    /// import's `resolve_record` column finds, by the value that its field writes, as
+    /// [`update`](Self::update) does, with the columns that the file has alone, or else creates one
+    /// with the import's `fill_on_create` values as [`store`](Self::store) does, with the same policy
+    /// checks, validation, hooks and write events. The import's columns are written even when the form
+    /// shows their fields disabled or read-only, as a URL "set on import"; a field that the user may
+    /// not see or change, or that a condition hides, still writes nothing. Answers whether it wrote a
+    /// record: an `update_only` import writes nothing when no record matches. A `404` for a resource
+    /// without `import`.
     fn import_row<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
-    ) -> BoxFuture<'a, ()> {
+    ) -> BoxFuture<'a, bool> {
         let _ = (user, input, related, database_transactions);
         Box::pin(async { Err(laravel::abort(404)) })
     }
@@ -418,6 +437,24 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
+    /// The rules of the file field at `path` of the modal of the action named `action`, for which
+    /// `user` uploads a file: a record action's on the record whose route key is `key`, or without
+    /// `key`, one that runs on no record, of a page's header or of the table's toolbar. The record and
+    /// the action are found and authorized as for [`run_action`](Self::run_action) and
+    /// [`run_record_less_action`](Self::run_record_less_action), and a path that names no file field of
+    /// the modal is a `404`. A `404` by default, as for a relation manager, whose actions take no
+    /// uploads.
+    fn action_upload<'a>(
+        &'a self,
+        user: &'a U,
+        key: Option<&'a str>,
+        action: &'a str,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        let _ = (user, key, action, path);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// Runs the bulk action named `action` on the records whose route keys are `keys`, with the
     /// modal's `input`, loading them [`BULK_CHUNK`](crate::macro_support::BULK_CHUNK) at a time. Each record
     /// gets its own transaction, in which it is read again, locked, and checked again against the
@@ -503,12 +540,16 @@ pub struct RecordOptions {
     search: Option<String>,
     except: Option<String>,
     limit: u64,
+    /// The related model, when the builder knows its type, as a dashboard's filters need to find its
+    /// resource without `#[halogen::resource]`.
+    model: Option<TypeId>,
 }
 
 impl RecordOptions {
     /// The first `limit` records, labelled by their `title` column, which the search looks in.
     pub fn new(title: &'static str, limit: u64) -> Self {
         Self {
+            model: None,
             title,
             search_columns: Vec::new(),
             modify_query: None,
@@ -680,6 +721,17 @@ impl RecordOptions {
     pub(crate) fn set_except(&mut self, record: Option<&str>) {
         self.except = record.map(Into::into);
     }
+
+    /// The related model, `R`, whose resource serves the options.
+    pub(crate) fn of_model<R: 'static>(mut self) -> Self {
+        self.model = Some(TypeId::of::<R>());
+        self
+    }
+
+    /// The `TypeId` of the related model, when the builder knew it.
+    pub(crate) fn model(&self) -> Option<TypeId> {
+        self.model
+    }
 }
 
 impl fmt::Debug for RecordOptions {
@@ -761,6 +813,14 @@ pub trait ModelResource: Send + Sync + 'static {
     /// asks.
     fn check_create(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
 
+    /// Whether `user` may export the resource's records, [`ResourceAbility::Export`], which
+    /// [`ExportBulkAction`](crate::export::ExportBulkAction) asks. Denied unless the resource says
+    /// otherwise, as a relation manager's records can't be exported.
+    fn check_export(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
+        let _ = user;
+        async { Ok(Access::deny_as_not_found()) }
+    }
+
     /// The URL of the list.
     fn index_url() -> laravel::Result<String>;
 
@@ -770,6 +830,20 @@ pub trait ModelResource: Send + Sync + 'static {
     /// Deletes `record` through the model, so that its hooks and events run, and dispatches
     /// [`RecordDeleted`](crate::events::RecordDeleted).
     fn delete(user: &Self::User, record: &Self::Model) -> impl Future<Output = laravel::Result<()>> + Send;
+}
+
+/// What a policy lets a user do with a resource's records as a whole, which [`Resource::can`] asks.
+/// Each maps to an optional method of the policy, `pub fn export(user: &User)` or
+/// `pub fn import(user: &User)`, that returns what `view_any` returns; without it, the ability takes
+/// its default.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ResourceAbility {
+    /// Download the list's records, or the selected ones: the policy's `view_any`, then its
+    /// `export`, if any.
+    Export,
+    /// Write records from a file: the policy's `import`, or else its `create`, or its `view_any`
+    /// for an import that only updates records. Each row is authorized again as the save it makes.
+    Import,
 }
 
 /// What a policy lets a user do to a record, which [`ModelResource::check`] asks.
@@ -812,6 +886,48 @@ pub enum RecordPage {
 /// What a user may do to a record, by the names the pages use: `view`, `update` and `delete`, when
 /// the policy allows them.
 pub type Abilities = Vec<&'static str>;
+
+/// What a table widget keeps of its resource's list: the records that its query narrows the list's
+/// to, within the resource's query scope, and at most how many it reads, on one page without a pager.
+/// The list itself narrows nothing.
+#[derive(Default)]
+pub struct Narrowing {
+    query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>,
+    limit: Option<u64>,
+}
+
+impl Narrowing {
+    pub(crate) fn new(query: Option<Box<dyn Fn(ModelQuery) -> ModelQuery + Send + Sync>>, limit: Option<u64>) -> Self {
+        Self { query, limit }
+    }
+
+    /// `query`, a query of the resource's model, narrowed.
+    ///
+    /// # Panics
+    ///
+    /// When `query` is a query of another model than the one the narrowing was written for.
+    pub fn narrow<Q: Send + 'static>(&self, query: Q) -> Q {
+        match &self.query {
+            Some(narrow) => narrow(ModelQuery::new(query)).downcast(),
+            None => query,
+        }
+    }
+
+    /// At most how many records the list reads, on one page without a pager.
+    pub fn limit(&self) -> Option<u64> {
+        self.limit
+    }
+}
+
+impl fmt::Debug for Narrowing {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("Narrowing")
+            .field("query", &self.query.is_some())
+            .field("limit", &self.limit)
+            .finish()
+    }
+}
 
 /// A page of the list, which [`Resource::index`] returns.
 #[derive(Debug, Clone, PartialEq)]

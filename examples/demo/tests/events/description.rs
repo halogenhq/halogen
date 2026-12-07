@@ -62,7 +62,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
     let moderator = staff(Role::Moderator).await?;
     let payload = json!({ "type": "doc", "content": [
         { "type": "paragraph", "attrs": { "onclick": "steal()" }, "content": [
-            { "type": "text", "text": "Welcome", "marks": [{ "type": "bold" }, { "type": "highlight" }] },
+            { "type": "text", "text": "Welcome", "marks": [{ "type": "bold" }, { "type": "comment" }] },
             { "type": "text", "text": "Join", "marks": [{ "type": "link", "attrs": { "href": "javascript:alert(1)" } }] },
         ] },
         { "type": "iframe", "attrs": { "src": "https://evil.test" } },

@@ -1,8 +1,8 @@
 use halogen::action::{Actions, DeleteAction, EditAction};
 use halogen::form::prime::UnorderedList;
 use halogen::form::{
-    Builder, Callout, Date, DateTimePicker, Form, MarkdownEditor, MarkdownEditorTool, Operation, Radio, Step,
-    TextInput, Textarea, ToggleButtons, Wizard, field,
+    Builder, Callout, Date, DateTimePicker, Form, Operation, Radio, RichEditor, RichEditorTool, Step, TextInput,
+    Textarea, ToggleButtons, Wizard, field,
 };
 use halogen::table::{Nulls, SortDirection, Table, TextColumn};
 use halogen::{Color, HasOptions, Icon, Status};
@@ -11,7 +11,9 @@ use laravel::time::{Timestamp, Weekday};
 
 use crate::admin::actions::{SendIssue, SendTestIssue};
 use crate::admin::navigation::Desk;
-use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, User};
+use crate::models::{
+    HeadingBlock, Issue, IssuePolicy, IssueSection, IssueStatus, SponsorBlock, StoryBlock, SubscriberTag, User,
+};
 
 /// The time zone that the newsletter goes out in.
 const SEND_ZONE: &str = "Asia/Ho_Chi_Minh";
@@ -54,11 +56,17 @@ impl IssueResource {
                         TextInput::new(Issue::preheader)
                             .max_length(150)
                             .helper_text("The line that email clients show after the subject."),
-                        // Email clients mangle tables.
-                        MarkdownEditor::new(Issue::intro)
+                        // The note greets each reader by name, which the send fills in. Email clients
+                        // mangle tables, so its toolbar has none.
+                        RichEditor::new(Issue::intro)
                             .label("Editor's note")
-                            .disable_toolbar_buttons(&[MarkdownEditorTool::Table])
-                            .max_length(2_000),
+                            .toolbar_buttons::<RichEditorTool>(&[
+                                &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
+                                &[RichEditorTool::BulletList, RichEditorTool::OrderedList],
+                                &[RichEditorTool::MergeTags],
+                                &[RichEditorTool::Undo, RichEditorTool::Redo],
+                            ])
+                            .merge_tags(SubscriberTag::options()),
                     )),
             )
             .step(

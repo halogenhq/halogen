@@ -13,6 +13,7 @@ use super::stub::MANAGED;
 use crate::renderer::PanelRenderer;
 
 const PANEL: &str = "src/admin/mod.rs";
+pub(super) const DASHBOARD: &str = "src/admin/dashboard.rs";
 const RESOURCES: &str = "src/admin/resources/mod.rs";
 const POLICY: &str = "src/policies/admin.rs";
 const POLICIES: &str = "src/policies/mod.rs";
@@ -35,10 +36,11 @@ const SKILL_SOURCE: &str = include_str!("../../resources/agents/halogen/SKILL.md
 const DOCS_PATH_SCRIPT: &str = include_str!("../../resources/agents/halogen/scripts/docs-path.sh");
 
 /// The panel, drawn by the renderer that the host's code names by `renderer`, its
-/// [`Renderer::PATH`](crate::Renderer::PATH).
+/// [`Renderer::PATH`](crate::Renderer::PATH), with its dashboard.
 fn panel_stub(renderer: &str) -> String {
     format!(
-        "pub mod resources;
+        "pub mod dashboard;
+pub mod resources;
 
 use halogen::Panel;
 
@@ -46,7 +48,9 @@ use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {{
-    Panel::new(AdminPolicy::view_panel).renderer::<{renderer}>()
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<{renderer}>()
+        .dashboard::<dashboard::AdminDashboard>()
 }}
 "
     )
@@ -66,8 +70,9 @@ fn panel_boots() {
 }
 ";
 
-/// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, the
-/// test that it boots and the `make:halogen-user` command, and register the panel in `src/app.rs`.
+/// Scaffold the admin panel with the renderer that `HalogenServiceProvider` names, its policy, its
+/// dashboard, the test that it boots and the `make:halogen-user` command, and register the panel in
+/// `src/app.rs`.
 #[command("halogen:install")]
 pub async fn install(
     renderer: Inject<PanelRenderer>,
@@ -157,7 +162,8 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module.
+    /// Writes `src/admin/mod.rs`, the panel drawn by `renderer`, with an empty `resources` module and
+    /// a dashboard without widgets, which `make:halogen-widget` adds to.
     fn panel(&self, renderer: &PanelRenderer, notes: &mut Vec<Note>) -> Result<(), String> {
         let panel = panel_stub(renderer.path);
         match self.read(PANEL) {
@@ -167,6 +173,10 @@ impl Project<'_> {
                 self.write(PANEL, &panel)?;
                 notes.push(Note::Done(format!("Created the panel in {PANEL}.")));
             }
+        }
+        if !self.exists(DASHBOARD) {
+            self.write(DASHBOARD, &self.stub("dashboard.rs.stub"))?;
+            notes.push(Note::Done(format!("Created the dashboard in {DASHBOARD}.")));
         }
         if !self.exists(RESOURCES) {
             self.write(RESOURCES, "")?;
@@ -866,6 +876,11 @@ pub struct User {
                 .contains(".renderer::<support::renderer::Fixture>()")
         );
         assert_eq!(project.read(RESOURCES), "");
+        // The dashboard, which `make:halogen-widget` adds its widgets to.
+        assert_eq!(
+            project.read(DASHBOARD),
+            super::super::stubs::builtin("dashboard.rs.stub")
+        );
         assert_eq!(project.read(PANEL_TEST), PANEL_TEST_STUB);
         assert_eq!(
             project.read(CONSOLE),

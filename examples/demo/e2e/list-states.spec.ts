@@ -106,9 +106,9 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForURL((url) => !url.search.includes('search='));
     await page.getByRole('tab', { name: /^Pending/ }).click();
     await page.waitForURL(/tab=pending/);
-    await page.getByRole('button', { name: 'Post: All', exact: true }).click();
+    await page.getByRole('button', { name: 'Post All', exact: true }).click();
     // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
-    await expect(page.getByRole('combobox', { name: 'Post', exact: true })).toBeFocused();
+    await expect(page.getByRole('combobox', { name: 'Search Post', exact: true })).toBeFocused();
     await page.keyboard.type('Rust 1.92 in');
     await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);

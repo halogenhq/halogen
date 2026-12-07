@@ -25,16 +25,20 @@ use halogen::entries::{
     TextEntry,
 };
 use halogen::form::FormState;
-use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, SplitKey};
+use halogen::form::{
+    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+};
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
-    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step,
-    Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field, prime,
+    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
+    Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons,
+    ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
+use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
     SelectPosition,
@@ -44,9 +48,10 @@ use halogen::table::{
     ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
     Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
 };
+use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
-    Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasLabel, HasOptions, HasRelation, Icon, ModelResource,
+    RecordAbility, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -125,6 +130,35 @@ support::model!(Staff {
 });
 
 support::model!(Comment { id: i64, body: String });
+
+/// A card of a meetup, which a post's content holds.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct MeetupCard {
+    pub meetup_id: i64,
+}
+
+impl CustomBlock for MeetupCard {
+    const ID: &'static str = "meetup-card";
+    const LABEL: &'static str = "Meetup card";
+
+    fn icon() -> Option<Icon> {
+        Some(Icon::CalendarDays)
+    }
+
+    async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+        Ok(form)
+    }
+
+    async fn render(&self) -> laravel::Result<laravel::view::Html> {
+        Ok(laravel::view::Html::default())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum SubscriberTag {
+    FirstName,
+}
 
 support::model!(Meetup {
     id: i64,
@@ -1205,6 +1239,43 @@ fn file_upload() -> Vec<Value> {
     )]
 }
 
+fn file_upload_handling() -> Vec<Value> {
+    vec![
+        form(
+            "an avatar that the image editor crops round, and a grid of images",
+            Operation::Create,
+            Form::<Post>::new().components((
+                FileUpload::new(Post::cover).avatar().image_editor().circle_cropper(),
+                FileUpload::new(Post::gallery)
+                    .image()
+                    .image_dimensions(ImageDimensions::new().min_width(1200))
+                    .image_aspect_ratio(AspectRatio::new(16, 9))
+                    .image_editor_aspect_ratios([AspectRatio::new(16, 9), AspectRatio::SQUARE])
+                    .automatically_resize_to_width(1920)
+                    .min_size_kb(10)
+                    .max_files(6)
+                    .panel_layout(PanelLayout::Grid)
+                    .append_files()
+                    .max_parallel_uploads(2)
+                    .without_pasting(),
+            )),
+            json!({}),
+            vec![text("Cover"), text("Gallery"), text("Up to 6 files.")],
+        ),
+        form(
+            "stored files that download and open, and that stay",
+            Operation::Edit,
+            Form::<Post>::new().components((FileUpload::new(Post::gallery)
+                .downloadable()
+                .openable()
+                .without_deleting()
+                .without_previews(),)),
+            json!({ "gallery": ["files/agenda.pdf"] }),
+            vec![text("Gallery"), text("agenda.pdf")],
+        ),
+    ]
+}
+
 fn rich_editor() -> Vec<Value> {
     vec![
         form(
@@ -1233,6 +1304,75 @@ fn rich_editor() -> Vec<Value> {
             ],
         ),
     ]
+}
+
+fn rich_editor_tools() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "dropdowns, colors, tables and sections, with a floating toolbar in tables",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons::<ToolbarItem>(&[
+                &[Bold.into(), Highlight.into(), TextColor.into()],
+                &[ToolbarButtonGroup::new("Heading", [H2, H3, H4])
+                    .textual_buttons()
+                    .into()],
+                &[Table.into(), Details.into(), Grid.into()],
+            ])
+            .text_colors([halogen::form::TextColor::new("brand", "Brand", "#b45309").dark("#fbbf24")])
+            .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
+            .without_sticky_toolbar()
+            .min_height("16rem")
+            .max_height("40rem"),)),
+        json!({
+            "content": "<h2>Benchmarks</h2><table><tbody><tr><th><p>Crate</p></th><th><p>Requests/s</p></th></tr><tr><td><p>axum</p></td><td><p>210k</p></td></tr></tbody></table><details><summary>Why Rust?</summary><div data-type=\"detailsContent\"><p>Speed and safety.</p></div></details>"
+        }),
+        vec![
+            role("textbox", "Content"),
+            role("button", "Heading"),
+            role_named("button", "forms.fields.editor.text_color"),
+            role_named("button", "forms.fields.editor.table"),
+        ],
+    )]
+}
+
+fn rich_editor_content() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "custom blocks, mentions and merge tags",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons(&[&[Bold, Italic], &[CustomBlocks, MergeTags]])
+            .custom_block::<MeetupCard>()
+            .mentions(Mentions::new(Staff::name))
+            .merge_tags([(SubscriberTag::FirstName, "First name")]),)),
+        json!({
+            "content": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ First name }}</span>, ask <span data-type=\"mention\" data-id=\"1\" data-label=\"Ann\" data-mention-suggestion-char=\"@\">@Ann</span>.</p>"
+        }),
+        vec![
+            role("textbox", "Content"),
+            role_named("button", "forms.fields.editor.custom_blocks"),
+            role_named("button", "forms.fields.editor.merge_tags"),
+        ],
+    )]
+}
+
+fn markdown_editor_attachments() -> Vec<Value> {
+    use MarkdownEditorTool::*;
+    vec![form(
+        "attached images and heights",
+        Operation::Edit,
+        Form::<Comment>::new().components((MarkdownEditor::new(Comment::body)
+            .toolbar_buttons(&[&[Bold, Link], &[AttachFiles]])
+            .file_attachments_directory("comments")
+            .min_height("12rem")
+            .max_height("24rem"),)),
+        json!({ "body": "See ![the error](https://forge.test/storage/comments/error.png)." }),
+        vec![
+            role("textbox", "Body"),
+            role_named("button", "forms.fields.editor.attach_files"),
+        ],
+    )]
 }
 
 fn markdown_editor() -> Vec<Value> {
@@ -2530,6 +2670,49 @@ fn filters() -> Vec<Value> {
     ]
 }
 
+fn filter_layouts() -> Vec<Value> {
+    let filters = || {
+        (
+            SelectFilter::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published")])
+                .multiple(),
+            DateFilter::new(Post::published_at).time(),
+        )
+    };
+    vec![
+        list(
+            "filters above the table in three columns, one taking times",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::AboveContent)
+                .filters_form_columns(Breakpoints {
+                    sm: Some(2),
+                    lg: Some(3),
+                    ..Breakpoints::default()
+                })
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("group", "table.filters.label"),
+                role("combobox", "Status"),
+                role("group", "Published at"),
+            ],
+        ),
+        list(
+            "a dropdown of filters in two columns",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::Dropdown)
+                .filters_form_columns(2)
+                .to_schema(),
+            posts(),
+            vec![role_named("button", "table.filters.label")],
+        ),
+    ]
+}
+
 fn tables() -> Vec<Value> {
     vec![
         list(
@@ -3084,6 +3267,176 @@ fn tree_select() -> Vec<Value> {
     )]
 }
 
+/// A dashboard's widgets, each with its data, which the page holds under the widget's prop.
+fn widgets(name: &str, widgets: Vec<(&str, &str, &str, Value)>, expect: Vec<Value>) -> Value {
+    let data: serde_json::Map<String, Value> = widgets
+        .iter()
+        .map(|(name, _, _, data)| ((*name).to_owned(), data.clone()))
+        .collect();
+    let widgets: Vec<Value> = widgets
+        .iter()
+        .map(|(name, component, heading, _)| json!({ "name": name, "component": component, "heading": heading }))
+        .collect();
+    json!({ "name": name, "widgets": widgets, "data": data, "expect": expect })
+}
+
+/// What a case expects the page to show: an element that carries the renderer contract's `hook`, with `text` as
+/// its whole text.
+fn hook(hook: &str, text: &str) -> Value {
+    json!({ "hook": hook, "text": text })
+}
+
+/// What a case expects the page to show: an element of `role` named in the panel's own words, by the key of the
+/// message that names it and the message's replacements.
+fn role_named_with(role: &str, message: &str, replace: Value) -> Value {
+    json!({ "role": role, "name": { "message": message, "replace": replace } })
+}
+
+/// A chart's filter in the corpus: the window of the trend that it shows.
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Window {
+    #[default]
+    Quarter,
+    Year,
+}
+
+impl HasLabel for Window {
+    fn label(&self) -> String {
+        match self {
+            Self::Quarter => "Last 12 weeks".into(),
+            Self::Year => "This year".into(),
+        }
+    }
+}
+
+impl HasOptions for Window {
+    const VALUES: &'static [Self] = &[Self::Quarter, Self::Year];
+}
+
+/// The week of a trend that starts on Monday `day` of November 2026.
+fn week(day: i8, aggregate: f64, partial: bool) -> TrendValue {
+    TrendValue {
+        start: civil::date(2026, 11, day).at(0, 0, 0, 0),
+        interval: Interval::Week,
+        aggregate,
+        partial,
+    }
+}
+
+fn chart_widgets() -> Vec<Value> {
+    let news = [week(23, 3.0, false), week(30, 5.0, true)];
+    let heading = json!({ "heading": "Posts per week" });
+    vec![
+        widgets(
+            "A weekly trend stacked by section, with its filter and its collapse, and its week in progress",
+            vec![(
+                "posts-per-week",
+                "ChartWidget",
+                "Posts per week",
+                serde_json::to_value(
+                    ChartWidget::bar()
+                        .trend("News", &news)
+                        .dataset(Dataset::new("Tutorials", [1.0, 2.0]).color(Color::Info))
+                        .stacked()
+                        .curve(Curve::Smooth)
+                        .max_height(240)
+                        .filter(&Window::Quarter)
+                        .collapsible(),
+                )
+                .unwrap(),
+            )],
+            vec![
+                hook("data-halogen-chart-labels", "Nov 23"),
+                hook("data-halogen-chart-labels", "Nov 30"),
+                role_named_with("combobox", "widgets.chart.filter", heading.clone()),
+                role_named_with("button", "widgets.chart.collapse", heading),
+            ],
+        ),
+        widgets(
+            "A partition as a polar area, a radar, and a bubble chart",
+            vec![
+                (
+                    "posts-by-section",
+                    "ChartWidget",
+                    "Posts by section",
+                    serde_json::to_value(
+                        ChartWidget::polar_area()
+                            .labels(["News", "Tutorials"])
+                            .dataset(Dataset::new("Posts", [8.0, 3.0])),
+                    )
+                    .unwrap(),
+                ),
+                (
+                    "reading",
+                    "ChartWidget",
+                    "Reading by section",
+                    serde_json::to_value(
+                        ChartWidget::radar()
+                            .labels(["News", "Tutorials", "Opinion"])
+                            .dataset(Dataset::new("Views", [120.0, 80.0, 40.0])),
+                    )
+                    .unwrap(),
+                ),
+                (
+                    "talks",
+                    "ChartWidget",
+                    "Talks by length and audience",
+                    serde_json::to_value(
+                        ChartWidget::bubble()
+                            .dataset(Dataset::bubbles("Talks", [(20.0, 40.0, 3.0), (45.0, 90.0, 5.0)])),
+                    )
+                    .unwrap(),
+                ),
+            ],
+            vec![
+                text("Posts by section"),
+                text("Reading by section"),
+                text("Talks by length and audience"),
+            ],
+        ),
+        widgets(
+            "A chart without values, which shows its empty state and its action",
+            vec![(
+                "audience-growth",
+                "ChartWidget",
+                "Audience growth",
+                serde_json::to_value(
+                    ChartWidget::line().empty_state(
+                        WidgetEmptyState::new("No subscribers yet")
+                            .description("Readers who subscribe show here.")
+                            .action("Add a subscriber", "/admin/subscribers/create"),
+                    ),
+                )
+                .unwrap(),
+            )],
+            vec![text("No subscribers yet"), role("link", "Add a subscriber")],
+        ),
+        widgets(
+            "Stats with an icon, a link to the records they count, colors and a sparkline",
+            vec![(
+                "posts-overview",
+                "StatsOverviewWidget",
+                "Posts",
+                json!({
+                    "stats": [
+                        Stat::new("Published", 112)
+                            .icon(Icon::Newspaper)
+                            .url("/admin/posts?tab=published")
+                            .description("In the last 30 days")
+                            .color(Color::Success)
+                            .description_color(Color::Gray)
+                            .chart_color(Color::Info)
+                            .chart([3.0, 5.0, 4.0, 8.0]),
+                        Stat::new("Pending comments", 4),
+                    ],
+                }),
+            )],
+            vec![text("Published"), text("112"), any("link"), text("Pending comments")],
+        ),
+    ]
+}
+
 /// The corpus, by file: what each covers, and its cases.
 fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
     vec![
@@ -3149,8 +3502,28 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("slider", "Slider.", slider()),
         ("code-editor", "CodeEditor.", code_editor()),
         ("file-upload", "FileUpload.", file_upload()),
+        (
+            "file-upload-handling",
+            "FileUpload's images, rules and file handling.",
+            file_upload_handling(),
+        ),
         ("rich-editor", "RichEditor.", rich_editor()),
+        (
+            "rich-editor-tools",
+            "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
+            rich_editor_tools(),
+        ),
+        (
+            "rich-editor-content",
+            "A RichEditor's custom blocks, mentions and merge tags.",
+            rich_editor_content(),
+        ),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
+        (
+            "markdown-editor-attachments",
+            "A MarkdownEditor's attached images and heights.",
+            markdown_editor_attachments(),
+        ),
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),
         (
@@ -3214,6 +3587,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             filters(),
         ),
         (
+            "filter-layouts",
+            "A table's filters in its own columns, a DateFilter with times, and a dropdown of them in columns.",
+            filter_layouts(),
+        ),
+        (
             "tables",
             "A table's tabs, sort, search, empty state, poll, live refresh, export and import.",
             tables(),
@@ -3267,6 +3645,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "tree-select",
             "Select::tree, a related record chosen in a tree.",
             tree_select(),
+        ),
+        (
+            "chart-widgets",
+            "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
+            chart_widgets(),
         ),
     ]
 }

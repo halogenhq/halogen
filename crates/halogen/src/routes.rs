@@ -1,7 +1,7 @@
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
-use laravel::http::middleware::{LimitBody, Throttle, ValidateSignature};
+use laravel::http::middleware::{LimitBody, LimitUploads, Throttle, ValidateSignature};
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
@@ -17,8 +17,10 @@ use crate::http::middleware::{
     RequireVerifiedEmail, SCHEME_COOKIE, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
+use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
 use crate::renderer::namespace;
+use crate::rich_content;
 use crate::{Panel, Renderer, csp};
 
 /// The renderer `R`'s bundle, compressed, at `/vendor/halogen-{id}/*`. A route answers before the
@@ -57,6 +59,14 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let verified = RequireVerifiedEmail(panel.clone());
+    // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
+    let largest_import = panel
+        .resources
+        .iter()
+        .filter_map(|resource| resource.importer())
+        .map(Importer::max_bytes);
+    let import_uploads = largest_import.max().unwrap_or(MAX_BYTES).saturating_add(1 << 20);
+    let import_uploads = LimitUploads::bytes(usize::try_from(import_uploads).unwrap_or(usize::MAX));
 
     // Browsers send the reports without the page's cookies or CSRF token, so the route has no session.
     if panel.content_security_policy.reports_to_panel() {
@@ -129,7 +139,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                         action_runs::downloads::show::<U>,
                     )
                     .middleware(ValidateSignature);
-                route.post("/{resource}/import", imports::store::<U>);
+                route
+                    .post("/{resource}/import", imports::store::<U>)
+                    .middleware(import_uploads);
+                route.get("/{resource}/import/example", imports::example::show::<U>);
                 route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
                 route
                     .post("/{resource}", resources::store::<U>)
@@ -196,6 +209,19 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.patch(
                     "/{resource}/fields/{field}/option-form/{key}",
                     field_options::update::<U>,
+                );
+                route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U>);
+                route.get(
+                    "/{resource}/fields/{field}/blocks/{block}",
+                    rich_content::block_form::<U>,
+                );
+                route.post(
+                    "/{resource}/fields/{field}/blocks/{block}",
+                    rich_content::block_preview::<U>,
+                );
+                route.post(
+                    "/{resource}/fields/{field}/blocks/{block}/preview",
+                    rich_content::stored_block_preview::<U>,
                 );
                 route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));

@@ -11,7 +11,7 @@ import { Widgets } from '@/components/widgets/widget';
 // The widget's data never comes, so `<Deferred>` shows its fallback without a page.
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en' }, translations } }),
+    usePage: () => ({ props: { panel: { locale: 'en' }, translations }, rescuedProps: [] }),
     Deferred: ({ fallback }: { fallback: ReactNode }) => fallback,
 }));
 
@@ -47,6 +47,46 @@ describe('Widgets', () => {
         expect(poll.start).toHaveBeenCalledTimes(2);
         expect(options.onBefore?.({} as never)).toBe(true);
     });
+
+    it('asks for a chart once it scrolls into view, after a save in flight', () => {
+        let intersect: (entries: { isIntersecting: boolean }[]) => void = () => {};
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(callback: typeof intersect) {
+                    intersect = callback;
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', whenVisible: true }]} />);
+        expect(screen.getByRole('status')).toBeTruthy();
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('start', 'patch');
+        act(() => intersect([{ isIntersecting: true }]));
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('finish', 'patch');
+        expect(reload).toHaveBeenCalledTimes(1);
+        expect(reload.mock.calls[0][0]).toMatchObject({ only: ['widget:posts'] });
+        vi.unstubAllGlobals();
+    });
+
+    it('leaves a widget out below the breakpoint from which it shows', () => {
+        const { container } = render(
+            <Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', visibleFrom: 'lg' }]} />,
+        );
+        expect(container.querySelector('.max-lg\\:hidden')).not.toBeNull();
+    });
+
+    it('holds the height that a widget sets for its placeholder while its data loads', () => {
+        render(<Widgets widgets={[{ name: 'posts', component: 'ChartWidget', placeholderHeight: 320 }]} />);
+        const status = screen.getByRole('status');
+        expect((status.firstElementChild as HTMLElement).style.blockSize).toBe('320px');
+    });
 });
 
 describe('StatsOverviewWidget', () => {
@@ -65,5 +105,35 @@ describe('StatsOverviewWidget', () => {
             new Intl.NumberFormat(undefined, { style: 'currency', currency: 'VND' }).format(0),
         );
         expect(screen.getByText('Highest fee').nextSibling?.textContent).toBe('—');
+    });
+
+    it('compares a figure with its previous period, and links to the records it counts', () => {
+        render(
+            <StatsOverviewWidget
+                data={{
+                    stats: [
+                        {
+                            label: 'Published',
+                            value: 112,
+                            icon: 'newspaper',
+                            url: '/admin/posts?tab=published',
+                            comparison: { change: 0.12, days: 30 },
+                        },
+                        { label: 'Pending comments', value: 4, comparison: { change: null, days: 30 } },
+                    ],
+                }}
+            />,
+        );
+        const published = screen.getByRole('link', { name: /Published/ });
+        expect(published.getAttribute('href')).toBe('/admin/posts?tab=published');
+        expect(published.querySelector('svg')).toBeTruthy();
+        expect(published.textContent).toContain('+12% vs the previous 30 days');
+        expect(screen.getByText('Pending comments').closest('a')).toBeNull();
+        expect(screen.getAllByText(/vs the previous/)).toHaveLength(1);
+    });
+
+    it('shows its empty state when it has no figures', () => {
+        render(<StatsOverviewWidget data={{ stats: [], emptyState: { heading: 'Nothing to count yet' } }} />);
+        expect(screen.getByText('Nothing to count yet')).toBeTruthy();
     });
 });

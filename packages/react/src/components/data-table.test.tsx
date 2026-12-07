@@ -276,3 +276,50 @@ describe('table options', () => {
         expect(screen.queryByRole('button', { name: 'Other' })).toBeNull();
     });
 });
+
+describe('filters', () => {
+    const stage = {
+        component: 'SelectFilter',
+        name: 'stage',
+        label: 'Stage',
+        multiple: true,
+        options: { pitch: 'Pitch', ready: 'Ready', published: 'Published' },
+    };
+    const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+
+    it('heads the dropdown of filters, with a Reset while a filter filters the table', () => {
+        renderTable(
+            undefined,
+            { filters: [stage, featured], filtersLayout: 'dropdown' } as Partial<Resource['table']>,
+            {
+                query: { ...query, filters: { stage: ['pitch', 'ready'] } },
+            },
+        );
+        fireEvent.click(screen.getByRole('button', { name: /^Filters/ }));
+        const dialog = screen.getByRole('dialog', { name: t('table.filters.label') });
+        expect(within(dialog).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
+        expect(within(dialog).getByRole('combobox', { name: 'Stage' }).textContent).toContain('2 selected');
+        fireEvent.click(within(dialog).getByRole('button', { name: t('table.filters.reset') }));
+        expect(router.get).toHaveBeenCalled();
+    });
+
+    it('lays the filters above the table in the columns that the table sets', () => {
+        renderTable(undefined, { filters: [stage], filtersFormColumns: { sm: 2, lg: 3 } } as Partial<
+            Resource['table']
+        >);
+        const group = screen.getByRole('group', { name: t('table.filters.label') });
+        expect(group.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
+        expect(within(group).getByRole('combobox', { name: 'Stage' }).textContent).toContain(t('table.filters.all'));
+    });
+
+    it('shows no pagination under an empty first page', () => {
+        renderTable(
+            undefined,
+            {},
+            {
+                records: { ...records, data: [], total: 0, from: null, to: null } as unknown as Records,
+            },
+        );
+        expect(screen.queryByRole('navigation', { name: t('table.pagination.label') })).toBeNull();
+    });
+});

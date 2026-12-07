@@ -1,0 +1,260 @@
+{
+    "description": "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
+    "cases": [
+        {
+            "name": "A weekly trend stacked by section, with its filter and its collapse, and its week in progress",
+            "widgets": [
+                {
+                    "name": "posts-per-week",
+                    "component": "ChartWidget",
+                    "heading": "Posts per week"
+                }
+            ],
+            "data": {
+                "posts-per-week": {
+                    "type": "bar",
+                    "labels": [
+                        "2026-11-23",
+                        "2026-11-30"
+                    ],
+                    "datasets": [
+                        {
+                            "label": "News",
+                            "data": [
+                                3.0,
+                                5.0
+                            ]
+                        },
+                        {
+                            "label": "Tutorials",
+                            "data": [
+                                1.0,
+                                2.0
+                            ],
+                            "color": "info"
+                        }
+                    ],
+                    "interval": "week",
+                    "partial": true,
+                    "stacked": true,
+                    "maxHeight": 240,
+                    "collapsible": true,
+                    "curve": "smooth",
+                    "filter": {
+                        "value": "quarter",
+                        "options": [
+                            {
+                                "value": "quarter",
+                                "label": "Last 12 weeks"
+                            },
+                            {
+                                "value": "year",
+                                "label": "This year"
+                            }
+                        ]
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "hook": "data-halogen-chart-labels",
+                    "text": "Nov 23"
+                },
+                {
+                    "hook": "data-halogen-chart-labels",
+                    "text": "Nov 30"
+                },
+                {
+                    "role": "combobox",
+                    "name": {
+                        "message": "widgets.chart.filter",
+                        "replace": {
+                            "heading": "Posts per week"
+                        }
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "widgets.chart.collapse",
+                        "replace": {
+                            "heading": "Posts per week"
+                        }
+                    }
+                }
+            ]
+        },
+        {
+            "name": "A partition as a polar area, a radar, and a bubble chart",
+            "widgets": [
+                {
+                    "name": "posts-by-section",
+                    "component": "ChartWidget",
+                    "heading": "Posts by section"
+                },
+                {
+                    "name": "reading",
+                    "component": "ChartWidget",
+                    "heading": "Reading by section"
+                },
+                {
+                    "name": "talks",
+                    "component": "ChartWidget",
+                    "heading": "Talks by length and audience"
+                }
+            ],
+            "data": {
+                "posts-by-section": {
+                    "type": "polarArea",
+                    "labels": [
+                        "News",
+                        "Tutorials"
+                    ],
+                    "datasets": [
+                        {
+                            "label": "Posts",
+                            "data": [
+                                8.0,
+                                3.0
+                            ]
+                        }
+                    ]
+                },
+                "reading": {
+                    "type": "radar",
+                    "labels": [
+                        "News",
+                        "Tutorials",
+                        "Opinion"
+                    ],
+                    "datasets": [
+                        {
+                            "label": "Views",
+                            "data": [
+                                120.0,
+                                80.0,
+                                40.0
+                            ]
+                        }
+                    ]
+                },
+                "talks": {
+                    "type": "bubble",
+                    "labels": [],
+                    "datasets": [
+                        {
+                            "label": "Talks",
+                            "points": [
+                                {
+                                    "x": 20.0,
+                                    "y": 40.0,
+                                    "r": 3.0
+                                },
+                                {
+                                    "x": 45.0,
+                                    "y": 90.0,
+                                    "r": 5.0
+                                }
+                            ]
+                        }
+                    ]
+                }
+            },
+            "expect": [
+                {
+                    "text": "Posts by section"
+                },
+                {
+                    "text": "Reading by section"
+                },
+                {
+                    "text": "Talks by length and audience"
+                }
+            ]
+        },
+        {
+            "name": "A chart without values, which shows its empty state and its action",
+            "widgets": [
+                {
+                    "name": "audience-growth",
+                    "component": "ChartWidget",
+                    "heading": "Audience growth"
+                }
+            ],
+            "data": {
+                "audience-growth": {
+                    "type": "line",
+                    "labels": [],
+                    "datasets": [],
+                    "emptyState": {
+                        "heading": "No subscribers yet",
+                        "description": "Readers who subscribe show here.",
+                        "action": {
+                            "label": "Add a subscriber",
+                            "url": "/admin/subscribers/create"
+                        }
+                    }
+                }
+            },
+            "expect": [
+                {
+                    "text": "No subscribers yet"
+                },
+                {
+                    "role": "link",
+                    "name": "Add a subscriber"
+                }
+            ]
+        },
+        {
+            "name": "Stats with an icon, a link to the records they count, colors and a sparkline",
+            "widgets": [
+                {
+                    "name": "posts-overview",
+                    "component": "StatsOverviewWidget",
+                    "heading": "Posts"
+                }
+            ],
+            "data": {
+                "posts-overview": {
+                    "stats": [
+                        {
+                            "label": "Published",
+                            "value": 112,
+                            "icon": "newspaper",
+                            "url": "/admin/posts?tab=published",
+                            "description": "In the last 30 days",
+                            "color": "success",
+                            "descriptionColor": "gray",
+                            "chartColor": "info",
+                            "chart": [
+                                3.0,
+                                5.0,
+                                4.0,
+                                8.0
+                            ]
+                        },
+                        {
+                            "label": "Pending comments",
+                            "value": 4
+                        }
+                    ]
+                }
+            },
+            "expect": [
+                {
+                    "text": "Published"
+                },
+                {
+                    "text": "112"
+                },
+                {
+                    "role": "link"
+                },
+                {
+                    "text": "Pending comments"
+                }
+            ]
+        }
+    ]
+}

@@ -9,7 +9,7 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::Resource;
-use crate::form::attribute;
+use crate::form::{UploadTarget, attribute};
 use crate::schema::{self, ActionItem, Component};
 
 /// A relationship select of a form or a modal.
@@ -40,10 +40,12 @@ pub(crate) fn unrelated_selects(schema: &schema::Resource) -> Vec<String> {
 }
 
 /// What a run checks the relationship selects of its action's modal against: the resource that runs
-/// the action, and the related resources by column, as the panel finds them.
+/// the action, and the related resources by column, as the panel finds them. It also names what the
+/// modal's file fields uploaded for, whose tokens the run takes.
 pub struct Relationships<'a, U> {
     resource: Option<&'a dyn Resource<U>>,
     related: &'a [(&'a str, &'a dyn Resource<U>)],
+    uploads: Option<UploadTarget>,
 }
 
 impl<'a, U: 'static> Relationships<'a, U> {
@@ -52,7 +54,31 @@ impl<'a, U: 'static> Relationships<'a, U> {
         Self {
             resource: Some(resource),
             related,
+            uploads: None,
         }
+    }
+
+    /// The relationships of the run of the resource's action named `action`, whose modal's file
+    /// fields take the uploads made for that action, as `publish` or a footer's `publish.schedule-post`.
+    pub fn for_action(mut self, action: &str) -> Self {
+        self.uploads = self
+            .resource
+            .map(|resource| UploadTarget::ResourceAction(resource.slug().to_owned(), action.to_owned()));
+        self
+    }
+
+    /// The relationships of the run of the action named `action` in the header of the page whose slug
+    /// is `page`, which has no resource.
+    pub(crate) fn for_page_action(page: &str, action: &str) -> Self {
+        Self {
+            uploads: Some(UploadTarget::PageAction(page.to_owned(), action.to_owned())),
+            ..Self::none()
+        }
+    }
+
+    /// What the modal's file fields uploaded for, when the run takes uploads.
+    pub(crate) fn upload_target(&self) -> Option<&UploadTarget> {
+        self.uploads.as_ref()
     }
 
     /// No resource to check against, for the actions of a page, and of unit tests, whose modals have
@@ -61,6 +87,7 @@ impl<'a, U: 'static> Relationships<'a, U> {
         Self {
             resource: None,
             related: &[],
+            uploads: None,
         }
     }
 

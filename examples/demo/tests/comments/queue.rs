@@ -379,3 +379,29 @@ async fn spam_is_tinted_and_a_click_on_the_status_approves(app: Application) -> 
         .equals("records.data.0.$color", "danger");
     Ok(())
 }
+
+#[laravel::test]
+async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: Application) -> laravel::Result<()> {
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    // 20:00 UTC on 4 March: 03:00 on 5 March in Hanoi.
+    let received: Timestamp = "2026-03-04T20:00:00Z".parse()?;
+    create!(Comment::factory() { post: &post, status: CommentStatus::Pending, created_at: received }).await?;
+    let moderator = staff(Role::Moderator).await?;
+
+    for (range, count) in [
+        ("2026-03-05T03:00..2026-03-05T03:00", 1),
+        ("2026-03-05T02:30..", 1),
+        ("2026-03-05T03:01..2026-03-05", 0),
+        ("2026-03-05..2026-03-05T02:59", 0),
+    ] {
+        app.halogen()
+            .filter(Comment::created_at, range)
+            .index::<CommentResource>()
+            .acting_as(&moderator)
+            .await
+            .assert_halogen()
+            .equals("resource.table.filters.1.hasTime", true)
+            .assert_count_table_records(count);
+    }
+    Ok(())
+}

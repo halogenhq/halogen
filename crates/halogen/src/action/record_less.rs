@@ -11,9 +11,9 @@ use super::builtin::assert_not_builtin;
 use super::definition::{Authorization, Denied, RecordFn};
 use super::{
     ActionDefinition, ActionName, ActionResult, ActionState, Input, RateLimit, Relationships, check_modal, modal_for,
-    throttle, validate,
+    modal_upload_rules, throttle, validate_with_files,
 };
-use crate::form::Form;
+use crate::form::{FileRules, Form};
 use crate::http::PanelUser;
 use crate::resource::{BoxFuture, ModelResource};
 use crate::schema::{self, BuiltinActionName};
@@ -210,6 +210,14 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         runner.authorize(user).await?.authorize()
     }
 
+    /// The rules of the file field at `path` of the action's modal, for which `user` uploads a file,
+    /// once it checks that the action is offered to them, as [`authorize`](Self::authorize) does.
+    pub async fn upload_rules(&self, user: &U, path: &str) -> laravel::Result<FileRules> {
+        self.authorize(user).await?;
+        let runner = self.runner.as_ref().ok_or_else(|| laravel::abort(404))?;
+        runner.upload_rules(user, path).await
+    }
+
     /// Validates `input` against the action's modal, checks its relationship selects against
     /// `relationships`, decodes it into the action's input and runs the action. Call
     /// [`authorize`](Self::authorize) first.
@@ -252,6 +260,9 @@ pub(super) trait Runner<U>: Send + Sync {
         input: Map<String, Value>,
         relationships: &'a Relationships<'a, U>,
     ) -> BoxFuture<'a, ActionResult>;
+
+    /// The rules of the modal's file field at `path`, for which `user` uploads a file.
+    fn upload_rules<'a>(&'a self, user: &'a U, path: &'a str) -> BoxFuture<'a, FileRules>;
 }
 
 struct Typed<A: ResourceAction<R>, R: ModelResource> {
@@ -275,8 +286,12 @@ impl<A: ResourceAction<R>, R: ModelResource> Runner<R::User> for Typed<A, R> {
         relationships: &'a Relationships<'a, R::User>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
-            A::handle(user, input).await
+            let (input, files) = validate_with_files(self.form.as_ref(), user, input, relationships).await?;
+            files.settle(A::handle(user, input).await).await
         })
+    }
+
+    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules> {
+        Box::pin(modal_upload_rules(self.form.as_ref(), user, path))
     }
 }

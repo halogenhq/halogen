@@ -117,6 +117,10 @@ export function DataTableBulkBar({
             if (denial) return void toast({ status: 'danger', title: denial });
             return resourceActions.run(action, trigger);
         }
+        // The bulk export opens the export's dialog, whose file holds the selection, or every matching record.
+        if (builtinName(action) === 'export') {
+            return resourceActions.exportSelection(allMatching ? { count } : { keys: selected, count });
+        }
         const keys = { keys: selected };
         const chosen = action.requiresVersion
             ? { ...keys, versions: Object.fromEntries(selected.flatMap((key) => versionOf(seen.current, key))) }

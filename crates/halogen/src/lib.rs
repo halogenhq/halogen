@@ -37,6 +37,7 @@ mod render_hook;
 mod renderer;
 mod resource;
 mod resource_url;
+pub mod rich_content;
 mod routes;
 pub mod table;
 pub mod testing;
@@ -60,8 +61,8 @@ pub use halogen_schema::{
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
-    Boolean, Code, DateTime, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent, Searchable,
-    SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
+    Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent,
+    Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
@@ -73,7 +74,7 @@ pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use renderer::Renderer;
-pub use resource::{ModelResource, RecordAbility, Resource};
+pub use resource::{ModelResource, RecordAbility, Resource, ResourceAbility};
 pub use resource_url::{RedirectPage, ResourcePage};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};

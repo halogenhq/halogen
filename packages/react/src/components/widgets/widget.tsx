@@ -1,9 +1,10 @@
 import {
     isWriting,
+    type Breakpoint,
     type Breakpoints,
     type Chart,
-    type RelationManagerTable,
     type StatsOverview,
+    type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
@@ -15,6 +16,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { StatsOverviewWidget } from '@/components/widgets/stats-overview';
+import { WhenShown } from '@/components/when-shown';
 import { TableWidget } from '@/components/widgets/table';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
@@ -32,10 +34,20 @@ export function widgetProp(name: string) {
 /** The dashboard's grid, two columns from `md` up, unless it sets its own. */
 const defaultColumns: Breakpoints<number> = { md: 2 };
 
+/** What hides a widget below the breakpoint from which it shows. */
+const HIDDEN_BELOW: Record<Breakpoint, string> = {
+    sm: 'max-sm:hidden',
+    md: 'max-md:hidden',
+    lg: 'max-lg:hidden',
+    xl: 'max-xl:hidden',
+};
+
 /**
- * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`. Each widget's data is a prop of the
- * page that loads right after it, in a group of its own, unless the widget is eager: a skeleton holds its place until
- * then, and a widget that failed to load says so and offers to load it again, while the others show.
+ * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each from its `visibleFrom`
+ * breakpoint up. Each widget's data is a prop of the page that loads right after it, in a group of its own, or once
+ * the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until then, and a
+ * widget that failed to load says so and offers to load it again, while the others show. A widget that a small screen
+ * leaves out never scrolls into view there, so its chart's data doesn't load.
  */
 export function Widgets({ widgets, columns = defaultColumns }: { widgets: Widget[]; columns?: Breakpoints<number> }) {
     if (widgets.length === 0) return null;
@@ -45,7 +57,15 @@ export function Widgets({ widgets, columns = defaultColumns }: { widgets: Widget
             {widgets.map((widget) => {
                 const span = grid.gridItem(tracks, widget, 1);
                 return (
-                    <div key={widget.name} className={cn('min-w-0', span.className)} style={span.style}>
+                    <div
+                        key={widget.name}
+                        className={cn(
+                            'min-w-0',
+                            span.className,
+                            widget.visibleFrom && HIDDEN_BELOW[widget.visibleFrom],
+                        )}
+                        style={span.style}
+                    >
                         <WidgetCard widget={widget} />
                     </div>
                 );
@@ -59,12 +79,21 @@ function WidgetCard({ widget }: { widget: Widget }) {
     // A stats overview is a row of cards of its own, without one around them, and a table is framed as a table,
     // whose own heading is the widget's.
     const framed = widget.component !== 'StatsOverviewWidget' && widget.component !== 'TableWidget';
+    const content = (
+        <Deferred data={prop} fallback={<Loading widget={widget} />} rescue={<Failed prop={prop} />}>
+            <Content widget={widget} prop={prop} />
+        </Deferred>
+    );
     const body = (
         <>
             {widget.pollingInterval != null && <Poll prop={prop} interval={widget.pollingInterval} />}
-            <Deferred data={prop} fallback={<Loading widget={widget} />} rescue={<Failed prop={prop} />}>
-                <Content widget={widget} prop={prop} />
-            </Deferred>
+            {widget.whenVisible ? (
+                <WhenShown prop={prop} fallback={<Loading widget={widget} />}>
+                    {content}
+                </WhenShown>
+            ) : (
+                content
+            )}
         </>
     );
     if (!framed) {
@@ -114,6 +143,14 @@ function Poll({ prop, interval }: { prop: string; interval: number }) {
 function Loading({ widget }: { widget: Widget }) {
     const t = useTranslator();
     const label = t('widgets.loading', { heading: widget.heading ?? '' }).trim();
+    // A widget that sets its placeholder's height holds that much room, as tall as what it shows once loaded.
+    if (widget.placeholderHeight != null) {
+        return (
+            <div role="status" aria-label={label}>
+                <Skeleton style={{ blockSize: `${widget.placeholderHeight}px` }} />
+            </div>
+        );
+    }
     // A chart's own height, its drawing over its disclosure, so that what follows the widget doesn't move as it shows.
     if (widget.component === 'ChartWidget') {
         return (
@@ -151,13 +188,13 @@ function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode 
         case 'ChartWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
-                    <ChartWidget data={data as Chart} heading={widget.heading} />
+                    <ChartWidget data={data as Chart} name={widget.name} prop={prop} heading={widget.heading} />
                 </Suspense>
             );
         case 'TableWidget':
             return (
                 <TableWidget
-                    data={data as RelationManagerTable}
+                    data={data as TableWidgetData}
                     name={widget.name}
                     prop={prop}
                     heading={widget.heading}

@@ -16,12 +16,13 @@ use crate::http::middleware::note_denial;
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::resource::{
-    FormRecord, IndexRecords, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update, key_segment,
+    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordPage, SavedRecord, TableQuery, Update,
+    key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
-use crate::table::{FilterValue, TAB};
-use crate::widgets::{Location, resource_props};
+use crate::table::{EMPTY_OPTION, FilterValue, TAB};
+use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
@@ -42,7 +43,7 @@ pub async fn index<U: PanelUser>(
     let resource = Arc::clone(panel.find(&slug)?);
     let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
     let query_string = request.uri().query().unwrap_or_default();
-    let query = TableQuery::parse(query_string).with_defaults(&schema.table, query_string);
+    let query = applied(TableQuery::parse(query_string), &schema.table).with_defaults(&schema.table, query_string);
     if !resource.can_view_any(&user).await? {
         // Listing the records fails with the policy's denial and its message.
         records(&resource, &user, &query).await?;
@@ -87,8 +88,8 @@ pub async fn index<U: PanelUser>(
                 false => records_prop(page, |page| page.record_versions.clone()),
             },
             query => inertia::lazy({
-                let query = query.clone();
-                async move || query
+                let (query, page) = (query.clone(), records(&resource, &user, &query));
+                async move || page.await.map(|page| with_current_page(query, &page))
             }),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
@@ -99,6 +100,65 @@ pub async fn index<U: PanelUser>(
     };
     let props = props.into_iter().chain(widgets).collect::<Props>();
     Ok(inertia::render(PageComponent::ResourcesIndex, props).without_ssr())
+}
+
+/// What the list applies of the query that the request asks for, which the `query` prop returns,
+/// so that the list shows what its records hold rather than what the query string said: a sort by
+/// a column that the table sorts by, a page size that the table offers or else its default, a search
+/// of a table that searches, and the filters that the table has, a select filter with only the
+/// options it offers.
+fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
+    let sorts = |name: &str| {
+        table
+            .columns
+            .iter()
+            .any(|column| column.sortable && column.name == name)
+            || table.default_sort.as_ref().is_some_and(|sort| sort.column == name)
+    };
+    if !query.sort.as_deref().is_some_and(sorts) {
+        query.sort = None;
+        query.descending = false;
+    }
+    query.per_page = query
+        .per_page
+        .map(|size| match table.pagination_page_options.contains(&size) {
+            true => size,
+            false => table.default_pagination_page_option,
+        });
+    if !table.searchable {
+        query.search = None;
+    }
+    query.filters.retain(|name, value| {
+        if name == TAB {
+            return true;
+        }
+        let Some(filter) = table.filters.iter().find(|filter| filter.name == *name) else {
+            return false;
+        };
+        let (Some(Value::Object(options)), None) = (filter.props.get("options"), filter.props.get("relationship"))
+        else {
+            return true;
+        };
+        let empty = filter.props.get("emptyOption") == Some(&Value::Bool(true));
+        let offered = |value: &String| options.contains_key(value) || (empty && value == EMPTY_OPTION);
+        match value {
+            FilterValue::One(one) => offered(one),
+            FilterValue::Many(many) => {
+                many.retain(offered);
+                !many.is_empty()
+            }
+        }
+    });
+    query
+}
+
+/// `query` with the page that the list's records show, which a page past the last one leaves for
+/// the last, unless the request asks for none.
+fn with_current_page(mut query: TableQuery, page: &IndexRecords) -> TableQuery {
+    if query.page.is_some() {
+        query.page = page.records.get("current_page").and_then(Value::as_u64).or(query.page);
+    }
+    query
 }
 
 /// The page of the list's records that `query` asks for, which a request lists once however many of
@@ -112,7 +172,7 @@ fn records<U: PanelUser>(
     memo::once(
         resource.slug().to_owned(),
         inputs,
-        |(resource, user, query)| async move { resource.index(&user, query).await.map(Arc::new) },
+        |(resource, user, query)| async move { resource.index(&user, query, Narrowing::default()).await.map(Arc::new) },
     )
 }
 
@@ -354,7 +414,11 @@ async fn record_page<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
-    let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;
+    let location = match page {
+        RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
+        RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
+    };
+    let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)

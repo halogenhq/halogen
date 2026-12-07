@@ -52,8 +52,9 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .equals("resource.table.paginationPageOptions", json!([25, 50, 100]))
         .equals("resource.table.defaultPaginationPageOption", 50)
         .equals("resource.table.selectCurrentPageOnly", true)
-        .equals("resource.table.toolbarActions.0.name", "unsubscribe-selected")
-        .equals("resource.table.toolbarActions.0.requiresConfirmation", true);
+        .equals("resource.table.toolbarActions.0.name", "export")
+        .equals("resource.table.toolbarActions.1.name", "unsubscribe-selected")
+        .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
     for role in [Role::Author, Role::Contributor, Role::Viewer] {
         subscribers().acting_as(&staff(role).await?).await.assert_forbidden();
     }
@@ -465,6 +466,52 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
             "widget:subscribers-by-status.datasets.0.data",
             json!([0.0, 2.0, 0.0, 1.0]),
         );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    reader("ann@example.com", SubscriberStatus::Subscribed).await?;
+    let growth = async |query: &str| {
+        let version = version(&app, &moderator).await;
+        app.get(format!(
+            "{}?{query}",
+            app.halogen::<User>().index_url::<SubscriberResource>()
+        ))
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "widget:audience-growth")
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+    };
+
+    growth("")
+        .await
+        .equals("widget:audience-growth.interval", "month")
+        .has_count("widget:audience-growth.labels", 12)
+        .equals("widget:audience-growth.partial", true)
+        .equals(
+            "widget:audience-growth.filter",
+            json!({
+                "value": "last_year",
+                "options": [
+                    { "value": "last_year", "label": "Last 12 months" },
+                    { "value": "yearly", "label": "By year" },
+                ],
+            }),
+        );
+    growth("audience-growth[filter]=yearly")
+        .await
+        .equals("widget:audience-growth.interval", "year")
+        .has_count("widget:audience-growth.labels", 10)
+        .equals("widget:audience-growth.filter.value", "yearly");
+    // An option the filter doesn't have reads as its default.
+    growth("audience-growth[filter]=forever")
+        .await
+        .equals("widget:audience-growth.filter.value", "last_year");
     Ok(())
 }
 

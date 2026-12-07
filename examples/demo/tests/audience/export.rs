@@ -1,6 +1,7 @@
 //! The mailing list as a workbook, for the newsletter's mailing service: a workbook can't stream, so
 //! the export runs over a queue batch, and the file reaches only the member of the team who asked for
-//! it, on the panel's private disk, until the schedule's prune deletes it.
+//! it, on the panel's private disk, for the panel's two days of retention, after which its link says
+//! that it expired and the schedule's prune deletes it.
 
 use std::sync::Mutex;
 
@@ -123,7 +124,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
 }
 
 #[laravel::test]
-async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> laravel::Result<()> {
+async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Application) -> laravel::Result<()> {
     let local = storage::fake("local")?;
     let moderator = staff(Role::Moderator).await?;
     create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
@@ -147,14 +148,25 @@ async fn a_workbook_leaves_the_private_disk_after_a_week(app: Application) -> la
         "the workbook alone, once the batch deleted its rows: {files:?}"
     );
 
-    app.travel(6.days());
+    app.travel(1.day());
     app.command("halogen:prune").await.assert_successful();
     app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
 
-    app.travel(8.days());
-    app.command("halogen:prune").await.assert_successful();
+    // Past its retention, the link says that the workbook expired, before the prune deletes it and after.
+    app.travel(3.days());
+    let expired =
+        "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.";
+    for _ in 0..2 {
+        app.get(link.as_str())
+            .acting_as(&moderator)
+            .await
+            .assert_status(410)
+            .assert_halogen()
+            .component("Halogen/Error")
+            .equals("error.message", expired);
+        app.command("halogen:prune").await.assert_successful();
+    }
     local.assert_missing(&files[0]).await;
-    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
     Ok(())
 }
 
@@ -184,5 +196,69 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
     let file = app.get(link.as_str()).acting_as(&moderator).await;
     file.assert_ok().assert_download("subscribers.xlsx");
     assert_eq!(file.text().len(), bytes);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    create!(Subscriber::factory() { email: "bao@example.com", first_name: "Bao" }).await?;
+    let chi = create!(Subscriber::factory() { email: "chi@example.com", first_name: "Chi" }).await?;
+
+    let choice = ExportChoice::new().columns(["email"]).keys([ann.id, chi.id]);
+    let rows = app
+        .halogen()
+        .export_rows_with::<SubscriberResource>(&moderator, choice)
+        .await?;
+    assert_eq!(rows, [["Email"], ["ann@example.com"], ["chi@example.com"]]);
+
+    // The selection's workbook goes over the queue, as the list's does.
+    let queue = queue::fake();
+    app.halogen()
+        .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    queue.assert_export_queued::<SubscriberResource, _>(1);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_admins_and_moderators_export_the_mailing_list(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    let ann = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let queue = queue::fake();
+
+    // An editor helps the community team with the readers, whose list they open but don't export.
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals(
+            &format!("bulkActions.{}", ann.id),
+            json!(["unsubscribe-selected", "email-selected-subscribers", "delete"]),
+        );
+    app.halogen()
+        .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
+        .acting_as(&editor)
+        .await
+        .assert_forbidden();
+    queue.assert_nothing_batched();
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&admin)
+        .await
+        .assert_halogen()
+        .equals(&format!("bulkActions.{}.0", ann.id), "export");
+    app.halogen()
+        .export::<SubscriberResource>()
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    queue.assert_export_queued::<SubscriberResource, _>(1);
     Ok(())
 }

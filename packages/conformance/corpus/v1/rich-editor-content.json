@@ -1,0 +1,75 @@
+{
+    "description": "A RichEditor's custom blocks, mentions and merge tags.",
+    "cases": [
+        {
+            "name": "custom blocks, mentions and merge tags",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RichEditor",
+                        "mergeTags": [
+                            {
+                                "name": "first_name",
+                                "label": "First name"
+                            }
+                        ],
+                        "name": "content",
+                        "label": "Content",
+                        "required": false,
+                        "nullable": true,
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "italic"
+                            ],
+                            [
+                                "customBlocks",
+                                "mergeTags"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ],
+                        "fileAttachmentsMaxSize": 12288,
+                        "customBlocks": [
+                            {
+                                "id": "meetup-card",
+                                "label": "Meetup card",
+                                "icon": "calendar-days"
+                            }
+                        ],
+                        "mentions": true
+                    }
+                ]
+            },
+            "record": {
+                "content": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ First name }}</span>, ask <span data-type=\"mention\" data-id=\"1\" data-label=\"Ann\" data-mention-suggestion-char=\"@\">@Ann</span>.</p>"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Content"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.custom_blocks"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.merge_tags"
+                    }
+                }
+            ]
+        }
+    ]
+}

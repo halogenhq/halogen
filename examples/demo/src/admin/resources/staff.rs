@@ -108,8 +108,10 @@ impl StaffResource {
                         .placeholder("Hanoi, the newsroom's")
                         .helper_text("The panel shows them times in this zone."),
                     // The website shows the portrait too, so it has a public URL.
+                    // A round portrait, which the staff page and the website crop alike.
                     FileUpload::new(User::avatar)
-                        .image()
+                        .avatar()
+                        .circle_cropper()
                         .disk("public")
                         .directory("avatars")
                         .visibility(FileVisibility::Public)

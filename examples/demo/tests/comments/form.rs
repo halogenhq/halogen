@@ -1,10 +1,13 @@
-//! The comment form: the reader's Markdown, stored as written, and the address the website received
-//! it from, which moderators read but don't change.
+//! The comment form: the reader's Markdown, stored as written, with the screenshots it attaches on
+//! the public disk, and the address the website received it from, which moderators read but don't
+//! change.
 
 use app::admin::resources::CommentResource;
 use app::models::{Comment, Role};
 use halogen::testing::prelude::*;
+use laravel::http::client::Attachment;
 use laravel::model::create;
+use laravel::storage;
 use laravel::testing::prelude::*;
 
 use crate::support::{draft, staff};
@@ -29,9 +32,15 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
         json!([
             ["bold", "italic", "link"],
             ["blockquote", "codeBlock", "bulletList", "orderedList"],
+            ["attachFiles"],
             ["undo", "redo"],
         ])
     );
+    assert_eq!(
+        field["fileAttachmentsAcceptedFileTypes"],
+        json!(["image/png", "image/jpeg", "image/gif", "image/webp"])
+    );
+    assert_eq!(field["maxHeight"], "32rem");
 
     let input = |body: String| {
         json!({
@@ -122,5 +131,87 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
     let page = page.assert_halogen();
     assert_eq!(page.form_field("post_id")["default"], json!(post.id));
     page.equals("optionLabels.post_id", "Ownership in practice");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_disk_is_taken(
+    app: Application,
+) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    let moderator = staff(Role::Moderator).await?;
+    let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
+    public.put("comments/other.png", "png").await?;
+
+    let upload = app
+        .post("/admin/uploads")
+        .acting_as(&moderator)
+        .header("accept", "application/json")
+        .form([("resource", "comments"), ("field", "body")])
+        .attach("file", Attachment::fake_image("error.png", 64, 48))
+        .await;
+    upload.assert_ok();
+    let token = upload.json()["token"].as_str().expect("the upload's token").to_owned();
+
+    let input = |body: String| {
+        json!({
+            "post_id": post.id,
+            "author_name": "Ada",
+            "author_email": "ada@example.com",
+            "body": body,
+            "status": "pending",
+        })
+    };
+    app.halogen()
+        .store_raw::<CommentResource>(input(format!(
+            "It fails here:\n\n![error.png]({token})\n\n![their logo](https://example.com/logo.png)"
+        )))
+        .acting_as(&moderator)
+        .with_cookies_from(&upload)
+        .await
+        .assert_redirect_contains("/edit");
+    let saved = Comment::first_where(Comment::author_name.eq("Ada"))
+        .await?
+        .expect("created");
+
+    // The screenshot is stored on the public disk, where the website shows it from its URL, and the
+    // image that the comment links elsewhere stays as written.
+    let url = saved
+        .body
+        .split("![error.png](")
+        .nth(1)
+        .and_then(|rest| rest.split(')').next())
+        .expect("the screenshot's URL")
+        .to_owned();
+    let path = &url[url.find("comments/").expect("in the comments directory")..];
+    public.assert_exists(path).await;
+    assert!(
+        saved.body.ends_with("![their logo](https://example.com/logo.png)"),
+        "{}",
+        saved.body
+    );
+
+    // An image on the disk that the comment doesn't hold, such as another comment's, or a forged token is
+    // refused, and the comment keeps its own.
+    let base = &url[..url.len() - path.len()];
+    for foreign in [format!("{base}comments/other.png"), format!("{}x", token)] {
+        app.halogen()
+            .update_raw::<CommentResource>(saved.id, input(format!("![error.png]({url}) ![x]({foreign})")))
+            .acting_as(&moderator)
+            .header("accept", "application/json")
+            .await
+            .assert_unprocessable()
+            .assert_invalid(&["body"]);
+    }
+    assert_eq!(Comment::find_or_fail(saved.id).await?.body, saved.body);
+
+    // An image the text no longer holds leaves the disk once the save commits.
+    app.halogen()
+        .update_raw::<CommentResource>(saved.id, input("Fixed it myself.".to_owned()))
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    public.assert_missing(path).await;
+    public.assert_exists("comments/other.png").await;
     Ok(())
 }

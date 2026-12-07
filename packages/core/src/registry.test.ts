@@ -3,10 +3,12 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     defineHalogenElement,
     registerHalogenComponent,
+    registerHalogenEditorExtensions,
     registerHalogenElement,
     registerHalogenIcon,
     registerHalogenPage,
     registeredComponent,
+    registeredEditorExtensions,
     registeredElement,
     registeredIcon,
     registeredPage,
@@ -39,6 +41,14 @@ describe('the registry', () => {
         expect(() => registerHalogenPage('Reports', load)).toThrow();
         registerHalogenIcon('forge-hammer', []);
         expect(() => registerHalogenIcon('forge-hammer', [])).toThrow();
+    });
+
+    it("keeps a rich editor plugin's extensions by its name, once", async () => {
+        const extensions = () => Promise.resolve({ default: ['callout'] });
+        registerHalogenEditorExtensions('callouts', extensions);
+        expect(await registeredEditorExtensions('callouts')?.()).toEqual({ default: ['callout'] });
+        expect(registeredEditorExtensions('missing')).toBeUndefined();
+        expect(() => registerHalogenEditorExtensions('callouts', extensions)).toThrow();
     });
 });
 

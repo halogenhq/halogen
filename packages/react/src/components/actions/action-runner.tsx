@@ -69,7 +69,8 @@ type Opened = {
 
 /**
  * The runner of the actions of the resource `slug`, whose relationship selects search under `resourceUrl`. A run
- * invalidates the resource's cached pages, and the server's toast tells how it went.
+ * invalidates the resource's cached pages, and the server's toast tells how it went. The file fields of a modal upload
+ * for the action when `uploads` names who owns it, the resource `slug` or the schema page `slug` at `resourceUrl`.
  *
  * A page whose address names one of its record actions `deepLinks` and a record, as `?action=publish&record=12` does,
  * opens that action's modal on the record once the page has authorized it, as a link in a notification asks. An action
@@ -79,7 +80,12 @@ type Opened = {
  * trigger's cell or take the trigger away. The focus then goes to the first control of the trigger's row, or of the
  * row that took the place of a deleted one, or else to the table's caption.
  */
-export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: ActionItem[]): ActionRunner {
+export function useActionRunner(
+    slug: string,
+    resourceUrl: string,
+    deepLinks?: ActionItem[],
+    uploads?: 'resource' | 'page',
+): ActionRunner {
     const [opened, setOpened] = useState<Opened | null>(null);
     const [open, setOpen] = useState(false);
     const [running, setRunning] = useState<string | null>(null);
@@ -140,6 +146,7 @@ export function useActionRunner(slug: string, resourceUrl: string, deepLinks?: A
                     action={opened.action}
                     resourceUrl={resourceUrl}
                     slug={slug}
+                    uploads={uploads}
                     options={opened.options}
                     {...shared(opened)}
                 />

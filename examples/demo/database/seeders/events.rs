@@ -3,11 +3,12 @@ use std::collections::BTreeMap;
 use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::storage;
+use laravel::time::Timestamp;
 use laravel::time::{ToSpan, civil};
 use serde_json::{Value, json};
 
 use super::at;
-use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Speaker, Venue};
+use crate::models::{AgendaItem, Amenity, Audience, Level, Meetup, MeetupKind, Post, Speaker, Venue};
 
 struct Place {
     name: &'static str,
@@ -129,6 +130,9 @@ const SLIDES: (&str, &[u8]) = (
     "slides/shipping-rust.pdf",
     include_bytes!("media/slides/shipping-rust.pdf"),
 );
+
+/// The name that the first meetup's deck had on its speaker's computer.
+const SLIDES_NAME: &str = "Shipping Rust - Rust in production.pdf";
 
 const MEETUPS: [Event; 8] = [
     Event {
@@ -416,6 +420,11 @@ pub async fn events() -> laravel::Result<()> {
             } else {
                 Vec::new()
             }),
+            slide_names: Json(if index == 0 {
+                BTreeMap::from([(SLIDES.0.to_owned(), SLIDES_NAME.to_owned())])
+            } else {
+                BTreeMap::new()
+            }),
             speakers: Json(event.speakers.iter().map(speaker).collect::<Vec<_>>()),
             created_at: at(event.days.min(0) - 45, 2, 0)?,
         })
@@ -432,6 +441,22 @@ pub async fn events() -> laravel::Result<()> {
             })
             .await?;
         }
+    }
+
+    // The newsroom's latest post invites its readers to the next meetup with its card.
+    let next = Meetup::query()
+        .filter(Meetup::starts_at.ge(Timestamp::now()))
+        .order_by(Meetup::starts_at.asc())
+        .first()
+        .await?;
+    let latest = Post::query().latest(Post::created_at).first().await?;
+    if let Some((meetup, mut post)) = next.zip(latest) {
+        let card = format!(
+            r#"<div data-type="customBlock" data-id="meetup-card" data-config="{{&quot;meetup_id&quot;:{}}}"></div>"#,
+            meetup.id
+        );
+        let content = format!("{}{card}", post.content.as_deref().unwrap_or_default());
+        post.update().content(Some(content)).await?;
     }
 
     Ok(())

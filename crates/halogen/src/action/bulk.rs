@@ -11,8 +11,8 @@ use super::definition::RecordFn;
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, check_modal,
-    find_record_less, modal_for, record_less_states, throttle, validate, version_text,
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, assert_no_uploads,
+    check_modal, find_record_less, modal_for, record_less_states, throttle, validate, version_text,
 };
 use crate::form::Form;
 use crate::http::PanelUser;
@@ -865,9 +865,10 @@ impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
 ///
 /// # Panics
 ///
-/// As [`check_modal`] does.
+/// As [`check_modal`] does, and when the modal has a file field: a bulk action takes no uploads.
 fn checked_schema<M: 'static, I: 'static>(name: &str, definition: &ActionDefinition<M, I>) -> schema::Action {
     check_modal(name, definition.form.as_ref());
+    assert_no_uploads(name, definition.form.as_ref(), "bulk actions");
     definition.to_schema(name)
 }
 

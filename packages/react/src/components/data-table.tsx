@@ -1,5 +1,6 @@
 import {
     defaultLayout,
+    inDropdown,
     isSafeUrl,
     linkCacheTags,
     MAX_COLUMN_WIDTH,
@@ -90,7 +91,7 @@ import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
-import { TableFilters } from '@/components/filters/table-filters';
+import { FiltersDropdown, FiltersGrid } from '@/components/filters/table-filters';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -144,11 +145,13 @@ const helper = createColumnHelper<typeof features, ResourceRecord>();
  * A table that another page embeds, such as a relation manager's under a record's edit page. Its state lives in the
  * page's query string under `namespace`, as `posts[page]`, its visits reload the page's prop `prop` alone, and its
  * rows link nowhere: their actions run under `recordUrl`, through `runnerFor`'s runner, which also renders their
- * modal. Its selection's actions run under `url`, through `runner`.
+ * modal. Its selection's actions run under `url`, through `runner`. A table `withoutPagination` shows its first
+ * records alone, with no pager.
  */
 export type EmbeddedTable = {
     namespace: string;
     prop: string;
+    withoutPagination?: boolean;
     recordUrl: (record: ResourceRecord) => string;
     runnerFor: (record: ResourceRecord) => ActionRunner;
     url: string;
@@ -301,7 +304,12 @@ export function DataTable({
     const frame = useRef<HTMLDivElement>(null);
     const scroller = useRef<HTMLDivElement>(null);
     const head = useRef<HTMLTableSectionElement>(null);
-    const listRunner = useActionRunner(resource.slug, base, embedded ? undefined : resource.table.recordActions);
+    const listRunner = useActionRunner(
+        resource.slug,
+        base,
+        embedded ? undefined : resource.table.recordActions,
+        embedded ? undefined : 'resource',
+    );
     const runnerFor = (record: ResourceRecord) => embedded?.runnerFor(record) ?? listRunner;
 
     // The viewer's layout of the table, which the browser keeps per user, panel and resource (D22), over the table's
@@ -710,6 +718,17 @@ export function DataTable({
     };
 
     const narrowed = !!query.search || Object.keys(filters).length > 0;
+    const filtersInDropdown =
+        resource.table.filters.length > 0 && inDropdown(resource.table.filters, resource.table.filtersLayout);
+    const filterProps = {
+        filters: resource.table.filters,
+        columns: resource.table.filtersFormColumns,
+        values: filters,
+        labels,
+        optionsUrl,
+        onChange: changeFilter,
+        onReset: reset,
+    };
     const visibleColumns = table.getVisibleLeafColumns().length;
     const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
     const emptyActions = actionsOf(headerActions)
@@ -767,9 +786,10 @@ export function DataTable({
                     )}
                 </div>
             )}
-            <div className="flex flex-wrap items-center gap-2">
+            {/* The first row holds the search and the toolbar's controls side by side from `sm` up, whatever the filters. */}
+            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 {resource.table.searchable && (
-                    <div className="relative w-full max-w-sm">
+                    <div className="relative w-full max-w-sm min-w-0">
                         <AliasedIcon
                             alias="tablesSearchField"
                             fallback={SearchIcon}
@@ -785,51 +805,46 @@ export function DataTable({
                         />
                     </div>
                 )}
-                <TableFilters
-                    filters={resource.table.filters}
-                    layout={resource.table.filtersLayout}
-                    values={filters}
-                    labels={labels}
-                    optionsUrl={optionsUrl}
-                    onChange={changeFilter}
-                    onReset={reset}
-                />
-                {/* Cards have no headers to sort by. */}
-                {cards && (
-                    <Suspense>
-                        <CardsSort
-                            columns={shownColumns}
-                            sort={query.sort}
-                            descending={query.descending}
-                            hasDefault={!!resource.table.defaultSort}
-                            onChange={(sort) => visit({ sort, page: undefined })}
-                        />
-                    </Suspense>
-                )}
-                {/* The column manager shows once there is a column to show or hide. */}
-                {resource.table.columns.some((column) => column.toggleable) && (
-                    <Suspense
-                        fallback={
-                            <Button variant="outline" className="ms-auto" onClick={() => setManagerPressed(true)}>
-                                <Columns3Icon />
-                                {t('table.columns')}
-                            </Button>
-                        }
-                    >
-                        <ColumnManager
-                            className="ms-auto"
-                            columns={resource.table.columns}
-                            layout={layout}
-                            defaultLayout={tableLayout}
-                            managerLayout={resource.table.columnManagerLayout ?? undefined}
-                            managerColumns={resource.table.columnManagerColumns ?? undefined}
-                            measure={widthOf}
-                            onApply={setLayout}
-                            defaultOpen={managerPressed}
-                        />
-                    </Suspense>
-                )}
+                <div className="ms-auto flex shrink-0 items-center gap-2">
+                    {filtersInDropdown && <FiltersDropdown {...filterProps} />}
+                    {/* Cards have no headers to sort by. */}
+                    {cards && (
+                        <Suspense>
+                            <CardsSort
+                                columns={shownColumns}
+                                sort={query.sort}
+                                descending={query.descending}
+                                hasDefault={!!resource.table.defaultSort}
+                                onChange={(sort) => visit({ sort, page: undefined })}
+                            />
+                        </Suspense>
+                    )}
+                    {/* The column manager shows once there is a column to show or hide. */}
+                    {resource.table.columns.some((column) => column.toggleable) && (
+                        <Suspense
+                            fallback={
+                                <Button variant="outline" onClick={() => setManagerPressed(true)}>
+                                    <Columns3Icon />
+                                    {t('table.columns')}
+                                </Button>
+                            }
+                        >
+                            <ColumnManager
+                                columns={resource.table.columns}
+                                layout={layout}
+                                defaultLayout={tableLayout}
+                                managerLayout={resource.table.columnManagerLayout ?? undefined}
+                                managerColumns={resource.table.columnManagerColumns ?? undefined}
+                                measure={widthOf}
+                                onApply={setLayout}
+                                defaultOpen={managerPressed}
+                            />
+                        </Suspense>
+                    )}
+                </div>
             </div>
+
+            {!filtersInDropdown && resource.table.filters.length > 0 && <FiltersGrid {...filterProps} />}
 
             <FilterIndicators
                 filters={resource.table.filters}
@@ -1114,7 +1129,13 @@ export function DataTable({
                 </div>
             )}
 
-            <DataTablePagination records={records} options={resource.table.paginationPageOptions} onChange={visit} />
+            {!embedded?.withoutPagination && (
+                <DataTablePagination
+                    records={records}
+                    options={resource.table.paginationPageOptions}
+                    onChange={visit}
+                />
+            )}
         </>
     );
 

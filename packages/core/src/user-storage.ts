@@ -1,6 +1,7 @@
 /**
  * What the browser keeps for the user who is logged in, under `halogen:` in `localStorage`: their lists' last queries,
- * their tables' layouts, the records they opened last and the sidebar's open groups. Each key names the user, so that
+ * their dashboards' last filters, their tables' layouts, the records they opened last and the sidebar's open groups.
+ * Each key names the user, so that
  * another user of the browser never reads it, and a logout forgets them all.
  */
 

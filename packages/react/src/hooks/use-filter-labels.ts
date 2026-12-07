@@ -1,8 +1,15 @@
-import type { Filter, FilterValue } from '@halogenhq/core';
+import {
+    afterWrites,
+    searchesServer,
+    selectOptions,
+    ternaryOptions,
+    toList,
+    type Filter,
+    type FilterOption,
+    type FilterValue,
+} from '@halogenhq/core';
 import { http } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { searchesServer, selectOptions, toList, type FilterOption } from '@/components/filters/filter-select';
-import { ternaryOptions } from '@/components/filters/ternary-filter';
 import { useTranslator } from '@/lib/i18n';
 
 /** Labels by filter name, then by value. */
@@ -10,7 +17,8 @@ export type FilterLabels = Record<string, Record<string, string>>;
 
 /**
  * The labels of the filters' values: the options that the page carries, and the related records that a relationship
- * filter searching the server has chosen, which it asks the filter-options endpoint under `optionsUrl` for.
+ * filter searching the server has chosen, which it asks the filter-options endpoint under `optionsUrl` for once no save
+ * is in flight (see `afterWrites`).
  */
 export function useFilterLabels(filters: Filter[], values: Record<string, FilterValue>, optionsUrl: string) {
     const t = useTranslator();
@@ -30,14 +38,16 @@ export function useFilterLabels(filters: Filter[], values: Record<string, Filter
         const controller = new AbortController();
         for (const [name, keys] of Object.entries(missing)) {
             // Inertia's client, which sends the XSRF token and runs the app's request handlers.
-            http.getClient()
-                .request({
-                    method: 'get',
-                    url: `${optionsUrl}/filters/${encodeURIComponent(name)}/options`,
-                    params: { values: keys },
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                })
+            afterWrites()
+                .then(() =>
+                    http.getClient().request({
+                        method: 'get',
+                        url: `${optionsUrl}/filters/${encodeURIComponent(name)}/options`,
+                        params: { values: keys },
+                        headers: { Accept: 'application/json' },
+                        signal: controller.signal,
+                    }),
+                )
                 .then((response) => {
                     const options = JSON.parse(response.data) as FilterOption[];
                     setFetched((known) => ({

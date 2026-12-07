@@ -4,9 +4,9 @@ error[E0277]: a text entry of type `String` isn't a list
 9 |     let _ = TextEntry::new(Post::title).bulleted();
   |                                         ^^^^^^^^ this entry shows one value
   |
-  = help: the trait `List` is not implemented for `String`
+  = help: the trait `halogen::form::List` is not implemented for `String`
   = note: `list`, `bulleted` and `limit_list` take a list column, such as `Json<Vec<String>>`, a computed list, or a relationship, as in `TextEntry::relationship(Post::tags, Tag::name)`
-help: the following other types implement trait `List`
+help: the following other types implement trait `halogen::form::List`
  --> src/form/input.rs
   |
   | impl<T: FormValue> List for Vec<T> {}

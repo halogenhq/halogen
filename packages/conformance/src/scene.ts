@@ -71,7 +71,7 @@ export type CustomPageScene = {
 
 /**
  * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
- * corpus renders forms, infolists and lists, and the element cases those, widgets, a render hook's components and a
+ * corpus renders forms, infolists, lists and widgets, and the element cases those, a render hook's components and a
  * custom page.
  */
 export type Scene = FormScene | InfolistScene | ListScene | WidgetsScene | RenderHookScene | CustomPageScene;

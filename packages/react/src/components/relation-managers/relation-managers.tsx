@@ -1,13 +1,7 @@
-import {
-    isWriting,
-    type NavigationBadge,
-    type RelationManagerTab,
-    type Resource,
-    type ResourceRecord,
-} from '@halogenhq/core';
-import { router, usePage } from '@inertiajs/react';
+import { type NavigationBadge, type RelationManagerTab, type Resource, type ResourceRecord } from '@halogenhq/core';
+import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { badgeColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
@@ -15,8 +9,8 @@ import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useQueryKey } from '@/hooks/use-query-key';
+import { WhenShown } from '@/components/when-shown';
 import { useTranslator } from '@/lib/i18n';
-import { useIsWriting } from '@/lib/writes';
 
 /** The query string key that names the open manager's tab, whose table the server sends with the page. */
 const RELATION = 'relation';
@@ -170,36 +164,6 @@ function TabBadge({ badge }: { badge: NavigationBadge }) {
             {badge.tooltip && <span className="sr-only"> {badge.tooltip}</span>}
         </Badge>
     );
-}
-
-type WhenShownProps = { prop: string; eager: boolean; fallback: ReactNode; children: ReactNode };
-
-/**
- * `children` once the page has `prop`, and `fallback` until then, which asks for `prop` alone when it shows, or at once
- * when `eager`. Inertia's `<WhenVisible>` does the same, but asks even while a save is in flight, whose flashed toast
- * the two requests then race for (see `isWriting`); this waits for the save to finish.
- */
-function WhenShown({ prop, eager, fallback, children }: WhenShownProps) {
-    const loaded = usePage().props[prop] !== undefined;
-    const writing = useIsWriting();
-    const ref = useRef<HTMLDivElement>(null);
-    const [shown, setShown] = useState(false);
-    const fetching = useRef(false);
-
-    useEffect(() => {
-        if (loaded || eager || !ref.current) return;
-        const observer = new IntersectionObserver(([entry]) => setShown(entry.isIntersecting));
-        observer.observe(ref.current);
-        return () => observer.disconnect();
-    }, [loaded, eager]);
-
-    useEffect(() => {
-        if (loaded || !(shown || eager) || writing || isWriting() || fetching.current) return;
-        fetching.current = true;
-        router.reload({ only: [prop], preserveErrors: true, onFinish: () => (fetching.current = false) });
-    }, [loaded, shown, eager, writing, prop]);
-
-    return loaded ? children : <div ref={ref}>{fallback}</div>;
 }
 
 /** Placeholders in the place of a manager's table, until it loads. */

@@ -159,12 +159,12 @@ export type AuthEmailVerificationPromptProps = {
 email: string, };
 
 /**
- * The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
- * shared ones alone.
+ * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
+ * sends the shared ones alone.
  */
 export type DashboardProps = {
 /**
- * The panel's dashboard, with the widgets that the user may see.
+ * The dashboard, with the widgets and header actions that the user may see.
  */
 dashboard?: Dashboard | null,
 /**
@@ -174,7 +174,11 @@ filters?: { [key in string]: JsonValue } | null,
 /**
  * The errors of the filters' values that their rules refuse, by field.
  */
-filterErrors?: { [key in string]: string } | null, } & WidgetData;
+filterErrors?: { [key in string]: string } | null,
+/**
+ * The labels of the records that the filters' relationship selects hold, by field.
+ */
+optionLabels?: OptionLabels | null, } & WidgetData;
 
 /**
  * The props of the page of a visit that failed, `Halogen/Error`.
@@ -194,7 +198,8 @@ export type PageError = {
  */
 status: number,
 /**
- * The error's message, which a `403` shows, since the policy writes it for the user.
+ * The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+ * the user.
  */
 message: string, };
 
@@ -211,6 +216,10 @@ page: Page,
  * states, or none when it mounts nothing.
  */
 record: ResourceRecord | null,
+/**
+ * The URLs of the files that the mounted data's file fields hold.
+ */
+fileUrls: FileUrls,
 /**
  * The URLs that the entries link to, by name.
  */
@@ -719,6 +728,11 @@ databaseNotifications?: DatabaseNotifications | null,
  * Where a guest logs in, which the error page links to. Only a guest receives it.
  */
 loginUrl?: string | null,
+/**
+ * Where the logo leads, and the panel's own path then sends the user, when it isn't the panel's
+ * path: a panel without a home dashboard has no Dashboard item then.
+ */
+homeUrl?: string | null,
 /**
  * Whether the pages leave out their breadcrumbs.
  */
@@ -1282,7 +1296,7 @@ headerActions?: Array<ActionItem>,
 maxContentWidth?: Width | null, };
 
 /**
- * The panel's dashboard: its widgets, and the form of the filters that they read, which the
+ * A dashboard of the panel: its widgets, and the form of the filters that they read, which the
  * query string carries as `filters[name]`.
  */
 export type Dashboard = {
@@ -1295,6 +1309,11 @@ v: 1,
  */
 title: string,
 /**
+ * The dashboard's URL, the panel's own for its home dashboard, under which its filters' options
+ * load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
+ */
+url: string,
+/**
  * The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
  */
 columns: Breakpoints<number>,
@@ -1302,6 +1321,19 @@ columns: Breakpoints<number>,
  * The form of the dashboard's filters, when it has any.
  */
 filters?: Form | null,
+/**
+ * Whether the browser remembers the filters that the user applied last, which a visit without
+ * filters in its query string returns to.
+ */
+persistFilters?: boolean,
+/**
+ * Whether the filters open in a modal from the page's header, rather than above the widgets.
+ */
+filtersInModal?: boolean,
+/**
+ * The actions in the dashboard's header, which run on no record.
+ */
+headerActions?: Array<ActionItem>,
 /**
  * The widgets, in order.
  */
@@ -1341,7 +1373,52 @@ pollingInterval?: number | null,
 /**
  * Whether its data comes with the page rather than right after it.
  */
-eager?: boolean, };
+eager?: boolean,
+/**
+ * Whether its data loads once the widget scrolls into view, as a chart's does, rather than right
+ * after the page.
+ */
+whenVisible?: boolean,
+/**
+ * The breakpoint from which the widget shows, so that a smaller screen leaves it out.
+ */
+visibleFrom?: Breakpoint | null,
+/**
+ * The height in pixels of the placeholder that holds the widget's place while its data loads,
+ * rather than the one its component takes.
+ */
+placeholderHeight?: number | null, };
+
+/**
+ * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * manager's tab receives them, with the record actions that the widget offers, and whether the
+ * table has a pager.
+ */
+export type TableWidgetData = {
+/**
+ * The resource, as the user may see it, with the columns that the widget shows.
+ */
+resource: Resource,
+/**
+ * The page of records that the widget's query asks for.
+ */
+records: Records,
+/**
+ * What the user may do to each record of the page.
+ */
+can: RecordAbilities,
+/**
+ * What each record action is on each record of the page, when the widget offers them.
+ */
+recordActions: RecordActionStates,
+/**
+ * The table's search, sort, filters, tab and page.
+ */
+query: TableQuery,
+/**
+ * Whether the table pages its records, rather than showing the first of them alone.
+ */
+paginated: boolean, };
 
 /**
  * The data of a `StatsOverviewWidget`.
@@ -1350,7 +1427,11 @@ export type StatsOverview = {
 /**
  * The stats, in order.
  */
-stats: Array<Stat>, };
+stats: Array<Stat>,
+/**
+ * What shows in their place when there are none.
+ */
+emptyState?: WidgetEmptyState | null, };
 
 /**
  * One labelled figure of a stats overview.
@@ -1369,6 +1450,14 @@ value: number | string | null,
  */
 numeric?: NumberFormat | null,
 /**
+ * The icon beside the label.
+ */
+icon?: Icon | null,
+/**
+ * The page that the stat leads to, such as the list of the records it counts.
+ */
+url?: string | null,
+/**
  * The text under the value.
  */
 description?: string | null,
@@ -1377,17 +1466,30 @@ description?: string | null,
  */
 descriptionIcon?: Icon | null,
 /**
- * The color of the description, its icon and the sparkline.
+ * The color of the description and of the sparkline, unless they set their own.
  */
 color?: Color | null,
 /**
+ * The color of the description and its icon.
+ */
+descriptionColor?: Color | null,
+/**
+ * The color of the sparkline.
+ */
+chartColor?: Color | null,
+/**
  * The points of a sparkline under the figure.
  */
-chart?: Array<number>, };
+chart?: Array<number>,
+/**
+ * How the value compares with the one of the period before it.
+ */
+comparison?: StatComparison | null, };
 
 /**
- * The data of a `ChartWidget`: a value of each dataset per label. A pie or doughnut chart shows
- * its first dataset, a slice per label.
+ * The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble
+ * chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset, a
+ * slice per label.
  */
 export type Chart = {
 /**
@@ -1395,21 +1497,64 @@ export type Chart = {
  */
 type: ChartType,
 /**
- * The labels along the x axis, or of the slices of a pie.
+ * The labels along the category axis, around a radar, or of a pie's slices.
  */
 labels: Array<string>,
 /**
  * The series of values, each a line, a set of bars or a pie.
  */
-datasets: Array<ChartDataset>, };
+datasets: Array<ChartDataset>,
+/**
+ * When the labels are the starts of buckets of time, the span of each bucket. The labels are
+ * then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
+ * `2026-12-03T10:00:00Z`, which the renderer writes in the page's locale and time zone.
+ */
+interval?: Interval | null,
+/**
+ * Whether the last label's bucket is still in progress, as today's is, which the renderer
+ * marks.
+ */
+partial?: boolean,
+/**
+ * Whether the datasets' values stack on each other rather than stand side by side.
+ */
+stacked?: boolean,
+/**
+ * Whether the bars lie along the horizontal axis, with the labels down the side.
+ */
+horizontal?: boolean,
+/**
+ * How the value axis writes its numbers.
+ */
+yAxis?: NumberFormat | null,
+/**
+ * The tallest the drawing grows, in pixels.
+ */
+maxHeight?: number | null,
+/**
+ * Whether the viewer may collapse the chart's drawing.
+ */
+collapsible?: boolean,
+/**
+ * How a line or an area joins its values: with straight lines unless set.
+ */
+curve?: Curve,
+/**
+ * The chart's filter, whose options the viewer picks from to reload the chart.
+ */
+filter?: ChartFilter | null,
+/**
+ * What shows in the drawing's place when there are no values.
+ */
+emptyState?: WidgetEmptyState | null, };
 
 /**
  * The kind of a `ChartWidget`'s chart.
  */
-export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut";
+export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut" | "radar" | "polarArea" | "scatter" | "bubble";
 
 /**
- * A series of a chart, with a value per label.
+ * A series of a chart, with a value per label, or with points.
  */
 export type ChartDataset = {
 /**
@@ -1419,11 +1564,120 @@ label: string,
 /**
  * The values, one for each label.
  */
-data: Array<number>,
+data?: Array<number>,
+/**
+ * The points of a scatter or bubble chart.
+ */
+points?: Array<ChartPoint>,
 /**
  * Its color, or the next of the theme's chart colors.
  */
 color?: Color | null, };
+
+/**
+ * A point of a scatter or bubble chart.
+ */
+export type ChartPoint = {
+/**
+ * Its value along the horizontal axis.
+ */
+x: number,
+/**
+ * Its value along the vertical axis.
+ */
+y: number,
+/**
+ * A bubble's size, relative to the other bubbles'.
+ */
+r?: number | null, };
+
+/**
+ * A chart's filter: the option that the chart shows, and the options that the viewer picks from,
+ * which the query string carries as `{widget}[filter]=value`.
+ */
+export type ChartFilter = {
+/**
+ * The value of the option that the chart shows.
+ */
+value: string,
+/**
+ * The options, in order.
+ */
+options: Array<ChartFilterOption>, };
+
+/**
+ * An option of a chart's filter.
+ */
+export type ChartFilterOption = {
+/**
+ * What the query string carries.
+ */
+value: string,
+/**
+ * What the viewer reads.
+ */
+label: string, };
+
+/**
+ * The span of time that each value of a chart over time counts, from the start of the bucket that
+ * its label names.
+ */
+export type Interval = "minute" | "hour" | "day" | "week" | "month" | "year";
+
+/**
+ * How a line or an area joins its values.
+ */
+export type Curve = "linear" | "smooth" | "step";
+
+/**
+ * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
+ * `days` before them, which the renderer words as "+12% vs the previous 30 days".
+ */
+export type StatComparison = {
+/**
+ * The change as a fraction of the previous value, as `0.12` for 12% more, or none when the
+ * previous value was zero or none.
+ */
+change: number | null,
+/**
+ * How many days each of the two periods spans.
+ */
+days: number, };
+
+/**
+ * What a widget shows when it has nothing to show: a heading, with a description, an icon and a
+ * link to where its data comes from.
+ */
+export type WidgetEmptyState = {
+/**
+ * What has nothing to show, as in "No meetups held yet".
+ */
+heading: string,
+/**
+ * The text under the heading, such as what to do next.
+ */
+description?: string | null,
+/**
+ * The icon above the heading.
+ */
+icon?: Icon | null,
+/**
+ * The link under the description.
+ */
+action?: WidgetLink | null, };
+
+/**
+ * A link of a widget to a page of the panel.
+ */
+export type WidgetLink = {
+/**
+ * The link's text.
+ */
+label: string,
+/**
+ * Where it leads.
+ */
+url: string, };
 
 /**
  * The create and edit form of a resource.
@@ -6341,6 +6595,10 @@ hiddenWhen?: Expr | null, };
  * A drop zone that uploads files as they are chosen. Each upload answers an opaque token, which the
  * field submits in the file's place; a file the record already holds is submitted as its stored
  * path. The value is a path or a token, or `null`, or with `multiple`, a list of them.
+ *
+ * An image may pass through the browser before it uploads: turned upright by its EXIF orientation,
+ * cropped by the user in the image editor or to `automaticallyCropTo`, and scaled down to
+ * `automaticallyResizeToWidth`.
  */
 export type FileUpload = {
 /**
@@ -6356,14 +6614,97 @@ reorderable?: boolean,
  */
 image?: boolean,
 /**
+ * Whether the field is a round portrait: one image, shown in a circle, which a square crop
+ * fills.
+ */
+avatar?: boolean,
+/**
  * The MIME types, such as `application/pdf` or `image/*`, or the extensions, such as `pdf`, that
  * the file picker offers. The server checks each upload's content against them.
  */
 acceptedFileTypes?: Array<string>,
 /**
+ * The smallest file the field takes, in kilobytes of 1,024 bytes.
+ */
+minSize?: number | null,
+/**
  * The largest file the field takes, in kilobytes of 1,024 bytes.
  */
 maxSize?: number | null,
+/**
+ * How many files a list holds at least.
+ */
+minFiles?: number | null,
+/**
+ * How many files a list holds at most.
+ */
+maxFiles?: number | null,
+/**
+ * The bounds of an image's width and height, in pixels.
+ */
+imageDimensions?: ImageDimensions | null,
+/**
+ * The shape that an image must have.
+ */
+imageAspectRatio?: AspectRatio | null,
+/**
+ * Whether the user crops, turns and flips an image before it uploads.
+ */
+imageEditor?: boolean,
+/**
+ * The shapes that the image editor offers, the first chosen at first. Empty, the crop is free,
+ * unless the field has an `imageAspectRatio`, which the editor then keeps.
+ */
+imageEditorAspectRatios?: Array<AspectRatio>,
+/**
+ * Whether the image editor crops a circle, which leaves the image's corners transparent.
+ */
+circleCropper?: boolean,
+/**
+ * The shape that the browser crops an image to, about its middle, before it uploads.
+ */
+automaticallyCropTo?: AspectRatio | null,
+/**
+ * The width that the browser scales a wider image down to before it uploads, in pixels.
+ */
+automaticallyResizeToWidth?: number | null,
+/**
+ * Whether each stored file offers a link that downloads it.
+ */
+downloadable?: boolean,
+/**
+ * Whether each stored file offers a link that opens it in a new tab.
+ */
+openable?: boolean,
+/**
+ * Whether the field shows its files by name alone, without an image's preview.
+ */
+withoutPreviews?: boolean,
+/**
+ * Whether the user can't remove a file once it is chosen, only replace one or add others.
+ */
+withoutDeleting?: boolean,
+/**
+ * Whether pasting a file into the drop zone leaves it alone, rather than uploading it.
+ */
+withoutPasting?: boolean,
+/**
+ * How the files are laid out: a list, unless set.
+ */
+panelLayout?: PanelLayout | null,
+/**
+ * Whether new files join the end of a list rather than its start.
+ */
+appendFiles?: boolean,
+/**
+ * How many files of the field upload at once at most; the others wait their turn.
+ */
+maxParallelUploads?: number | null,
+/**
+ * The field of the form whose value holds the names that the files had on the user's
+ * computer, by path, which the field shows and downloads them under.
+ */
+fileNamesField?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6517,10 +6858,54 @@ prefixActions?: Array<FormAction>,
 suffixActions?: Array<FormAction>, };
 
 /**
+ * A shape, as its width over its height, such as 16:9.
+ */
+export type AspectRatio = {
+/**
+ * The width's share.
+ */
+width: number,
+/**
+ * The height's share.
+ */
+height: number, };
+
+/**
+ * The bounds of an image's width and height, in pixels, each optional.
+ */
+export type ImageDimensions = {
+/**
+ * How wide the image is at least.
+ */
+minWidth?: number | null,
+/**
+ * How wide the image is at most.
+ */
+maxWidth?: number | null,
+/**
+ * How tall the image is at least.
+ */
+minHeight?: number | null,
+/**
+ * How tall the image is at most.
+ */
+maxHeight?: number | null, };
+
+/**
+ * How a file upload lays out its files.
+ */
+export type PanelLayout = "list" | "grid";
+
+/**
  * A rich text editor. Its value is HTML, or with `json`, TipTap's JSON document, or `null` when the
  * column takes it and the editor is empty. An image the user attaches uploads as a file upload's
  * does, and the editor submits its token as the image's `data-id` (the `id` attribute of a JSON
  * image node) until the save stores the file under a path.
+ *
+ * A custom block is a `<div data-type="customBlock" data-id="{id}" data-config="{json}">` (a
+ * `customBlock` node with `id` and `config`), whose form and preview the server gives under the
+ * field's URL; a mention is TipTap's `<span data-type="mention" data-id data-label>`; and a merge
+ * tag is a `<span data-type="mergeTag" data-id="{name}">` (a `mergeTag` node with `id`).
  */
 export type RichEditor = {
 /**
@@ -6532,9 +6917,10 @@ nullable?: boolean,
  */
 json?: boolean,
 /**
- * The toolbar's buttons, in groups.
+ * The toolbar's buttons and dropdowns, in groups. The tools that don't fit the toolbar's width
+ * move into an overflow menu at its end.
  */
-toolbarButtons: Array<Array<RichEditorTool>>,
+toolbarButtons: Array<Array<RichEditorToolbarItem>>,
 /**
  * The MIME types of the images the user may attach. The server checks each upload's content.
  */
@@ -6543,6 +6929,53 @@ fileAttachmentsAcceptedFileTypes: Array<string>,
  * The largest image the user may attach, in kilobytes of 1,024 bytes.
  */
 fileAttachmentsMaxSize?: number | null,
+/**
+ * Whether the toolbar scrolls away with the content rather than staying at the top of the view
+ * while the editor is in it.
+ */
+withoutStickyToolbar?: boolean,
+/**
+ * The tools that show beside the cursor while it is in a node, by the node's TipTap name, such as
+ * `table` or `paragraph`, in the order they apply.
+ */
+floatingToolbars?: { [key in string]: Array<RichEditorTool> },
+/**
+ * The editor's least height, a CSS length, `10rem` unless set.
+ */
+minHeight?: string | null,
+/**
+ * The editor's greatest height, a CSS length, past which its content scrolls.
+ */
+maxHeight?: string | null,
+/**
+ * Whether the user resizes an image by its handles, which stores its width and height.
+ */
+resizableImages?: boolean,
+/**
+ * The URL schemes a link may take beside `http`, `https`, `mailto` and `tel`, such as `ftp`.
+ */
+linkProtocols?: Array<string>,
+/**
+ * The colors that the text color tool offers, in order.
+ */
+textColors?: Array<TextColor>,
+/**
+ * The names of the plugins whose TipTap extensions the editor loads from the registry.
+ */
+plugins?: Array<string>,
+/**
+ * The custom blocks that the user inserts, in the order the custom blocks tool lists them.
+ */
+customBlocks?: Array<RichEditorBlock>,
+/**
+ * Whether the user mentions records by typing `@`, which the server searches at
+ * `{resource}/fields/{name}/mentions?search=..`.
+ */
+mentions?: boolean,
+/**
+ * The merge tags that the user inserts by typing `{{` or from the merge tags tool, in order.
+ */
+mergeTags?: Array<MergeTag>,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6698,11 +7131,123 @@ suffixActions?: Array<FormAction>, };
 /**
  * A button of a rich editor's toolbar, named as Filament's.
  */
-export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "paragraph" | "h1" | "h2" | "h3" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "attachFiles" | "clearFormatting" | "undo" | "redo";
+export type RichEditorTool = "bold" | "italic" | "underline" | "strike" | "subscript" | "superscript" | "code" | "link" | "highlight" | "textColor" | "small" | "paragraph" | "lead" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "alignStart" | "alignCenter" | "alignEnd" | "alignJustify" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "horizontalRule" | "details" | "table" | "tableAddColumnBefore" | "tableAddColumnAfter" | "tableDeleteColumn" | "tableAddRowBefore" | "tableAddRowAfter" | "tableDeleteRow" | "tableMergeCells" | "tableSplitCell" | "tableToggleHeaderRow" | "tableToggleHeaderCell" | "tableDelete" | "grid" | "gridAddColumnBefore" | "gridAddColumnAfter" | "gridDeleteColumn" | "gridDelete" | "attachFiles" | "customBlocks" | "mergeTags" | "clearFormatting" | "undo" | "redo";
+
+/**
+ * A button of the toolbar, or a dropdown of buttons.
+ */
+export type RichEditorToolbarItem = RichEditorTool | ToolbarButtonGroup;
+
+/**
+ * A dropdown of the toolbar, as Filament's `ToolbarButtonGroup`: a trigger that shows the icon of
+ * its active tool, or `icon`, and opens its tools.
+ */
+export type ToolbarButtonGroup = {
+/**
+ * What the trigger is named.
+ */
+label: string,
+/**
+ * The tools that the dropdown holds.
+ */
+tools: Array<RichEditorTool>,
+/**
+ * The trigger's icon, which stays as the active tool changes.
+ */
+icon?: Icon | null,
+/**
+ * Whether the dropdown lists its tools by their labels beside their icons.
+ */
+textualButtons?: boolean, };
+
+/**
+ * A color of the text color tool, stored as the text's `data-color`.
+ */
+export type TextColor = {
+/**
+ * The key that the content stores.
+ */
+name: string,
+/**
+ * What the tool names the color, or for one of the default colors, which the panel names in
+ * its own words, nothing.
+ */
+label?: string,
+/**
+ * The CSS color in light mode.
+ */
+color: string,
+/**
+ * The CSS color in dark mode.
+ */
+darkColor: string, };
+
+/**
+ * A custom block that an editor declares. Its form, which the user fills as they insert or edit
+ * the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
+ * values answers its config and preview ([`RichEditorBlockPreview`]). A `POST` to
+ * `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
+ * preview without the form's rules.
+ */
+export type RichEditorBlock = {
+/**
+ * What the content stores as the block's `data-id`.
+ */
+id: string,
+/**
+ * What the custom blocks tool and the block's frame call it.
+ */
+label: string,
+/**
+ * The icon beside its label in the custom blocks tool.
+ */
+icon?: Icon | null, };
+
+/**
+ * The form of a custom block, which its modal shows.
+ */
+export type RichEditorBlockForm = {
+/**
+ * The modal's heading: the block's label.
+ */
+heading: string,
+/**
+ * The block's form.
+ */
+form: Form, };
+
+/**
+ * A custom block's config as the server validated it, and the HTML that the editor previews it
+ * with, which the block renders.
+ */
+export type RichEditorBlockPreview = {
+/**
+ * The config, which the content stores as the block's `data-config`.
+ */
+config: Record<string, unknown>,
+/**
+ * The block's preview, HTML that the application renders and trusts.
+ */
+preview: string, };
+
+/**
+ * A merge tag, which the content stores by its name and the application replaces as it renders it.
+ */
+export type MergeTag = {
+/**
+ * The name that the content stores.
+ */
+name: string,
+/**
+ * What the editor shows for it, written `{{ label }}`.
+ */
+label: string, };
 
 /**
  * A Markdown editor: a textarea with a toolbar that inserts Markdown, and a preview. Its value is
- * the Markdown as written, which the preview sanitizes when it renders it.
+ * the Markdown as written, which the preview sanitizes when it renders it. An image that the user
+ * attaches uploads as a file upload's does, and goes in as `![name](token)` until the save stores
+ * the file and puts its public URL in the token's place.
  */
 export type MarkdownEditor = {
 /**
@@ -6721,6 +7266,22 @@ minLength?: number | null,
  * The toolbar's buttons, in groups.
  */
 toolbarButtons: Array<Array<MarkdownEditorTool>>,
+/**
+ * The MIME types of the images the user may attach. The server checks each upload's content.
+ */
+fileAttachmentsAcceptedFileTypes?: Array<string>,
+/**
+ * The largest image the user may attach, in kilobytes of 1,024 bytes.
+ */
+fileAttachmentsMaxSize?: number | null,
+/**
+ * The editor's least height, a CSS length, `10rem` unless set.
+ */
+minHeight?: string | null,
+/**
+ * The editor's greatest height, a CSS length, past which its text scrolls.
+ */
+maxHeight?: string | null,
 /**
  * The column the field writes, which is also the input's key.
  */
@@ -6876,7 +7437,7 @@ suffixActions?: Array<FormAction>, };
 /**
  * A button of a Markdown editor's toolbar, named as Filament's.
  */
-export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "heading" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "table" | "undo" | "redo";
+export type MarkdownEditorTool = "bold" | "italic" | "strike" | "link" | "heading" | "blockquote" | "codeBlock" | "bulletList" | "orderedList" | "table" | "attachFiles" | "undo" | "redo";
 
 /**
  * A list of items that each fill the form of its `children`, laid out in its `columns`. The value
@@ -8333,6 +8894,11 @@ searchable?: boolean,
  */
 importer?: Importer | null,
 /**
+ * The export of the list's records, or of the selected ones, which the built-in `export`
+ * action's dialog chooses the columns and the kind of file of.
+ */
+exporter?: Exporter | null,
+/**
  * The page sizes that the per-page selector offers, the only ones a request may ask for.
  */
 paginationPageOptions: Array<number>,
@@ -8381,6 +8947,12 @@ tabs?: Array<TableTab>,
  * popover.
  */
 filtersLayout?: FiltersLayout | null,
+/**
+ * How many columns of equal width the filters take at each breakpoint, each with its label
+ * above its control. Without it, filters above the table take two from `sm` up and four from
+ * `lg` up, and the popover's take one.
+ */
+filtersFormColumns?: Breakpoints<number> | null,
 /**
  * What the list says when it has no records at all, rather than none that match.
  */
@@ -8466,8 +9038,9 @@ expansion?: Infolist | null,
 expandSingle?: boolean, };
 
 /**
- * An import of a list's records from a CSV file, whose dialog maps the file's columns to the
- * importer's.
+ * An import of a list's records from a CSV file or an Excel workbook, whose dialog maps the file's
+ * columns to the importer's. `GET {panel}/{resource}/import/example` downloads a CSV file of its
+ * columns' labels and examples.
  */
 export type Importer = {
 /**
@@ -8477,7 +9050,12 @@ columns: Array<ImportColumn>,
 /**
  * The most rows that a file may hold.
  */
-maxRows: number, };
+maxRows: number,
+/**
+ * The rows above the header, such as a sheet's title, which the dialog skips as the import does
+ * before it reads the header's cells. Blank rows count for nothing.
+ */
+headerOffset?: number, };
 
 /**
  * A column that an import writes, which the dialog maps to a column of the file.
@@ -8494,7 +9072,50 @@ label: string,
 /**
  * Whether the import needs a column of the file for it.
  */
-isMappingRequired?: boolean, };
+isMappingRequired?: boolean,
+/**
+ * More headers that the dialog maps to the column, beside its label and name, ignoring case.
+ */
+guesses?: Array<string>,
+/**
+ * The value that the example CSV file shows for the column.
+ */
+example?: string | null, };
+
+/**
+ * An export of a list's records, whose dialog chooses its columns and its kind of file.
+ */
+export type Exporter = {
+/**
+ * The columns that the file may have, in its order.
+ */
+columns: Array<ExportColumn>,
+/**
+ * The kinds of file that the dialog offers, the first chosen until the user picks another.
+ */
+formats: Array<ExportFormat>, };
+
+/**
+ * A column that an export may write, which the dialog offers as a checkbox.
+ */
+export type ExportColumn = {
+/**
+ * The column's name, which the request's `columns` lists.
+ */
+name: string,
+/**
+ * The column's header in the file.
+ */
+label: string,
+/**
+ * Whether the dialog starts with the column checked.
+ */
+isSelected?: boolean, };
+
+/**
+ * A kind of file that an export writes.
+ */
+export type ExportFormat = "csv" | "xlsx";
 
 /**
  * A tab above a list, which keeps the records that its filters match.

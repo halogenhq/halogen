@@ -1,4 +1,5 @@
 import {
+    recordKey,
     recordUrl,
     type EntryAction,
     type EntryStates,
@@ -51,7 +52,7 @@ function RecordInfolist({
 }: RecordViewProps & { infolist: Infolist }) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
-    const runner = useActionRunner(resource.slug, base);
+    const runner = useActionRunner(resource.slug, base, undefined, 'resource');
     const renderSuffixAction = ({ action, state }: EntryAction) =>
         state && (
             <RecordActions
@@ -90,7 +91,7 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls }: R
             optionLabels={optionLabels}
             entryUrls={entryUrls}
             columns={resource.form.columns}
-            files={{ resource: resource.slug, urls: fileUrls }}
+            files={{ target: { resource: resource.slug, record: recordKey(resource, record) }, urls: fileUrls }}
             tableOfContents={resource.form.tableOfContents}
             fillsPage
         />
