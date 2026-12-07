@@ -78,10 +78,10 @@ function BlockView({ node, extension, getPos, deleteNode, editor }: ReactNodeVie
     return (
         <NodeViewWrapper
             data-drag-handle=""
-            className="my-2 rounded-lg border border-input-border bg-background"
+            className="my-2 rounded-lg border border-input bg-background"
             contentEditable={false}
         >
-            <div className="flex items-center gap-2 border-b border-input-border px-2 py-1 text-sm font-medium">
+            <div className="flex items-center gap-2 border-b border-input px-2 py-1 text-sm font-medium">
                 {block.icon && <Icon name={block.icon} aria-hidden="true" className="size-4 text-muted-foreground" />}
                 <span className="min-w-0 flex-1 truncate">{block.label}</span>
                 {editor.isEditable && (

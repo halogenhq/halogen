@@ -2,5 +2,6 @@
     "$schema": "../../node_modules/oxfmt/configuration_schema.json",
     "printWidth": 120,
     "tabWidth": 4,
-    "singleQuote": true
+    "singleQuote": true,
+    "ignorePatterns": ["src/components/ui/**", "src/hooks/use-mobile.ts"]
 }

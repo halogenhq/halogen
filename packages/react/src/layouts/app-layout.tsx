@@ -70,7 +70,6 @@ export default function AppLayout({
             data-halogen-layout=""
             // As the user left it on their last visit, which its cookie tells the server.
             defaultOpen={!panel.sidebar?.isCollapsed}
-            breakpoint={panel.sidebar?.breakpoint ?? undefined}
             style={
                 {
                     ...(panel.sidebar?.width && { '--sidebar-width': panel.sidebar.width }),
@@ -153,12 +152,13 @@ function ContentBreadcrumbs({
     withToggle: boolean;
 }) {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const { isMobile } = useSidebar();
     const toggle = withToggle && (isMobile || panel.sidebar?.collapsible !== 'none');
 
     return (
         <div className="-mb-2 flex min-h-(--control-h) min-w-0 items-center gap-2 empty:hidden">
-            {toggle && <SidebarTrigger className="-ms-1" />}
+            {toggle && <SidebarTrigger className="-ms-1" aria-label={t('layout.sidebar.toggle')} />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
         </div>
     );

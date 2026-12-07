@@ -384,37 +384,39 @@ function RepeaterTable({
 }) {
     const t = useTranslator();
     return (
-        <Table className={cn(component.compact && 'text-sm')} containerClassName="rounded-lg border">
-            <TableHeader>
-                <TableRow>
-                    {can.reorder && (
-                        <TableHead className="w-0 pe-0">
-                            <span className="sr-only">{t('forms.fields.sortable.column')}</span>
+        <div className="overflow-hidden rounded-lg border">
+            <Table className={cn(component.compact && 'text-sm')}>
+                <TableHeader>
+                    <TableRow>
+                        {can.reorder && (
+                            <TableHead className="w-0 pe-0">
+                                <span className="sr-only">{t('forms.fields.sortable.column')}</span>
+                            </TableHead>
+                        )}
+                        {component.table?.map((column, index) => (
+                            <ColumnHead key={index} column={column} />
+                        ))}
+                        <TableHead className="w-0">
+                            <span className="sr-only">{t('table.actions.label')}</span>
                         </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <ItemList
+                    keys={keys}
+                    instructions={instructions}
+                    reorderable={can.reorder}
+                    onReorder={onReorder}
+                    labelOf={labelOf}
+                    render={<TableBody />}
+                >
+                    {(index, key, handle, sortable) => (
+                        <ListItem key={key} value={key} sortable={sortable} render={<TableRow />}>
+                            {row(index, handle)}
+                        </ListItem>
                     )}
-                    {component.table?.map((column, index) => (
-                        <ColumnHead key={index} column={column} />
-                    ))}
-                    <TableHead className="w-0">
-                        <span className="sr-only">{t('table.actions.label')}</span>
-                    </TableHead>
-                </TableRow>
-            </TableHeader>
-            <ItemList
-                keys={keys}
-                instructions={instructions}
-                reorderable={can.reorder}
-                onReorder={onReorder}
-                labelOf={labelOf}
-                render={<TableBody />}
-            >
-                {(index, key, handle, sortable) => (
-                    <ListItem key={key} value={key} sortable={sortable} render={<TableRow />}>
-                        {row(index, handle)}
-                    </ListItem>
-                )}
-            </ItemList>
-        </Table>
+                </ItemList>
+            </Table>
+        </div>
     );
 }
 

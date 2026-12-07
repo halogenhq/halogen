@@ -15,7 +15,7 @@ import {
 } from '@/components/fields/date-time-picker';
 import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
-import { CalendarMonths } from '@/components/ui/calendar';
+import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 
@@ -131,10 +131,7 @@ export function DateRangePickerField({
                     )}
                 </div>
                 <DatePickerContent className={POPUP}>
-                    <CalendarMonths
-                        previousLabel={t('forms.fields.date.previous_month')}
-                        nextLabel={t('forms.fields.date.next_month')}
-                    />
+                    <CalendarMonths />
                 </DatePickerContent>
             </DatePicker>
             {component.helperText && <FieldDescription id={helperId}>{component.helperText}</FieldDescription>}

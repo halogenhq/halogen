@@ -13,7 +13,7 @@ import { useMemo, useState, type ChangeEvent } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
-import { CalendarMonths } from '@/components/ui/calendar';
+import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -218,10 +218,7 @@ function CalendarPicker(props: CalendarPickerProps) {
                 </DatePickerTrigger>
             </div>
             <DatePickerContent className={POPUP}>
-                <CalendarMonths
-                    previousLabel={t('forms.fields.date.previous_month')}
-                    nextLabel={t('forms.fields.date.next_month')}
-                />
+                <CalendarMonths />
             </DatePickerContent>
         </DatePicker>
     );
@@ -241,7 +238,7 @@ export function calendarProps(component: DateTimePicker, zone: string) {
 
 /** The box of a typed input, as Precision's `Input` draws it. */
 export const INPUT =
-    'h-(--control-h) w-full min-w-0 rounded-lg border border-input-border bg-input px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
+    'h-(--control-h) w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
 
 /** A time input's segments, each as wide as two digits, which take the focus one by one. */
 export const TIME_SEGMENTS =

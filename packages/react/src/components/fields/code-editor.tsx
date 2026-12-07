@@ -86,7 +86,7 @@ export function CodeEditorField(props: FieldProps<CodeEditor>) {
             <FieldHeading component={component} id={id} />
             <div
                 ref={host}
-                className="min-h-32 overflow-hidden rounded-lg border border-input-border bg-input text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-danger"
+                className="min-h-32 overflow-hidden rounded-lg border border-input bg-transparent dark:bg-input/30 text-sm focus-within:border-ring focus-within:ring-1 focus-within:ring-ring data-[invalid=true]:border-danger"
                 data-invalid={!!error}
             />
             <FieldHelperText component={component} id={id} value={value} />
