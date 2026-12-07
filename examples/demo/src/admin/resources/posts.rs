@@ -10,7 +10,6 @@ use halogen::form::{
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
-use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
@@ -20,7 +19,7 @@ use halogen::table::{
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
     Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
-    Width,
+    SubNavigation, Width,
 };
 use laravel::db::Builder;
 use laravel::event::{Event, listener};
@@ -36,7 +35,8 @@ use crate::admin::actions::{
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
-use crate::admin::relation_managers::TagsRelationManager;
+use crate::admin::pages::SeoPreviewPage;
+use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
@@ -736,8 +736,15 @@ impl PostResource {
         widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
     }
 
-    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
-        managers.add::<TagsRelationManager>()
+    /// A post's pages: the article, its editing, the readers' comments that the moderators work
+    /// through, its tags, and how search engines list it.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+            .view()
+            .edit()
+            .relation::<CommentsRelationManager>()
+            .relation::<TagsRelationManager>()
+            .page::<SeoPreviewPage>()
     }
 }
 
