@@ -881,7 +881,9 @@ struct Pending {
 /// holds, and the errors of the values it refuses.
 struct Settling<'a> {
     target: &'a UploadTarget,
-    session: String,
+    /// The session's CSRF token, which binds its uploads; none outside a session, as in an import's
+    /// job, which takes no upload.
+    session: Option<String>,
     errors: InvalidInput,
     pending: Vec<Pending>,
     replaced: Vec<(FileStorage, String)>,
@@ -927,9 +929,9 @@ impl Settling<'_> {
                 settled.insert(item.clone(), item);
                 continue;
             }
-            let token = laravel::crypt::decrypt::<Token>(&item)
-                .ok()
-                .filter(|token| token.binding == binding && token.session == self.session && token.expires >= now());
+            let token = laravel::crypt::decrypt::<Token>(&item).ok().filter(|token| {
+                token.binding == binding && self.session.as_ref() == Some(&token.session) && token.expires >= now()
+            });
             let Some(token) = token else {
                 invalid(&mut self.errors, None);
                 break;
@@ -1026,7 +1028,7 @@ pub(crate) async fn store_files<M: 'static>(
     }
     let mut settling = Settling {
         target,
-        session: laravel::session::csrf_token()?,
+        session: laravel::session::csrf_token().ok(),
         errors: InvalidInput::new(),
         pending: Vec::new(),
         replaced: Vec::new(),
