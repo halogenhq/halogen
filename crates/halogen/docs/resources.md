@@ -1164,7 +1164,7 @@ The import's dialog takes a file and maps its headers to the import's columns. A
 - a CSV file's cells are separated by the commas, semicolons, tabs or bars that its header holds most, and a file is UTF-8 or UTF-16 by its byte order mark, UTF-8 when it reads as UTF-8, and Windows-1252 otherwise, as Excel saves a CSV file on Windows;
 - an Excel workbook, `.xlsx`, reads its first sheet through the `xlsx` feature, a date as `2026-12-07`, a whole number without a trailing `.0` and a formula as its last result;
 - `header_offset(n)` skips the `n` rows above the header, such as a sheet's title, and blank rows count for nothing;
-- the file is refused with a `422`, before any row is written, at the first cap that it reaches: `max_bytes` (20 MiB), `max_rows` (10,000), 200 columns, or 32 KiB in a cell. The route takes uploads of the largest `max_bytes` of the panel's imports.
+- the file is refused with a `422`, before any row is written, at the first cap that it reaches: `max_bytes` (20 MiB), `max_rows` (10,000), 200 columns, 32 KiB in a cell, or, for a workbook, files that unpack to more than ten times `max_bytes`, which the panel reads from the archive's directory before it opens a sheet. The route takes uploads of the largest `max_bytes` of the panel's imports.
 
 Each row goes through the resource's form, as a write from the create or the edit page does:
 
@@ -1189,7 +1189,7 @@ A cell becomes the value that its field sends, as a query string's text does: `"
 | `.example("ann@example.com")` | The value of the column's cell in the example file. |
 | `.label(..)` | The column's name in the dialog, which defaults to its form field's label. |
 
-With `resolve_record(Post::canonical_url)`, a row updates the record whose column matches its value, or creates one when none does. `update_only()` updates the records that it finds and creates none: a row that finds no record fails. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others. The import runs over a queue batch, in chunks of `chunk_size` rows (100), and notifies the user when it finishes, with a CSV of the rows that failed and why. The panel won't boot with an import and without database notifications.
+With `resolve_record(Post::canonical_url)`, a row updates the record whose column holds the value that the row's field writes, after its `cast`, or creates one when none does. `update_only()` updates the records that it finds and creates none: a row that finds no record fails. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others. The import runs over a queue batch, in chunks of `chunk_size` rows (100), and notifies the user when it finishes, with a CSV of the rows that failed and why. The panel won't boot with an import and without database notifications.
 
 `GET {panel}/{resource}/import/example` downloads an example CSV file: a header of the columns' labels, and a row of their examples, each cell kept from running as a formula. `laravel make:halogen-importer Post` writes an `fn import` with a column for each of the form's fields.
 
