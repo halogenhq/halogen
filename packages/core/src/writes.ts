@@ -36,7 +36,10 @@ export function isWriting(): boolean {
     return writes > 0;
 }
 
-/** Whether any request through Inertia, a visit or a request of its `http` client, is in flight. */
+/**
+ * Whether any request through Inertia, a visit or a request of its `http` client, is in flight, or a write that
+ * `afterRequests` let go is about to send its own.
+ */
 export function isRequesting(): boolean {
     return requests > 0;
 }
@@ -59,14 +62,24 @@ export function afterWrites(): Promise<void> {
     });
 }
 
-/** Resolves once no request is in flight, as a write waits for (see `isRequesting`): at once when none is. */
+/**
+ * Resolves once no request is in flight, as a write waits for (see `isRequesting`): at once when none is. The writes
+ * that wait go one at a time: the turn that it gives counts as a request in flight until the waiter's own request has
+ * started, a task later, so that of the writes that waited for the same request, the next goes only once the one
+ * before it has finished, and two writes that start together don't overlap either.
+ */
 export function afterRequests(): Promise<void> {
-    if (!isRequesting()) return Promise.resolve();
     return new Promise((resolve) => {
-        const unsubscribe = subscribeToRequests(() => {
-            if (isRequesting()) return;
-            unsubscribe();
+        const take = () => {
+            if (isRequesting()) return false;
+            track({ requests: 1 });
+            setTimeout(() => track({ requests: -1 }));
             resolve();
+            return true;
+        };
+        if (take()) return;
+        const unsubscribe = subscribeToRequests(() => {
+            if (take()) unsubscribe();
         });
     });
 }
