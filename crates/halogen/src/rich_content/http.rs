@@ -1,5 +1,5 @@
 //! The routes of a resource form's rich editor: the records that its mentions search, and the form
-//! and the preview of each of its custom blocks.
+//! and the previews of each of its custom blocks.
 
 use laravel::prelude::*;
 use serde_json::{Map, Value};
@@ -83,4 +83,21 @@ pub(crate) async fn block_preview<U: PanelUser>(
     let content = editor(&panel, &user, &slug, &field).await?;
     let block = content.block(&block).ok_or_else(|| laravel::abort(404))?;
     Ok(Json(block.preview(values).await?))
+}
+
+/// The preview of a custom block that the content already holds: `POST
+/// {panel}/{resource}/fields/{field}/blocks/{block}/preview` with the block's stored config answers
+/// the config as a save keeps it and the HTML that the editor shows. The config isn't checked
+/// against the block's form, whose rules are for a block as the user inserts it, so a meetup card
+/// keeps its preview once its meetup has started. A config that doesn't decode into the block is a
+/// `422`, and a block that the editor doesn't declare is a `404`.
+pub(crate) async fn stored_block_preview<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, field, block)): Params<(String, String, String)>,
+    Json(config): Json<Value>,
+) -> laravel::Result<Json<RichEditorBlockPreview>> {
+    let content = editor(&panel, &user, &slug, &field).await?;
+    let block = content.block(&block).ok_or_else(|| laravel::abort(404))?;
+    Ok(Json(block.stored_preview(&config).await?))
 }

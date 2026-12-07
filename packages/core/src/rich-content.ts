@@ -83,13 +83,18 @@ const previews = new Map<string, Promise<string>>();
 
 /**
  * The preview of a block that the content holds, with the config it stores: the server's, once for each editor, block
- * and config, so that the editor shows the block as the application renders it.
+ * and config, so that the editor shows the block as the application renders it. The server doesn't check a stored
+ * config against the block's form, so a card whose meetup has started since keeps its preview.
  */
 export function storedBlockPreview(url: string, block: string, config: Record<string, unknown>): Promise<string> {
     const key = JSON.stringify([url, block, config]);
     let preview = previews.get(key);
     if (!preview) {
-        preview = previewBlock(url, block, config).then((answer) => answer.preview);
+        preview = request<RichEditorBlockPreview>({
+            method: 'post',
+            url: `${url}/blocks/${encodeURIComponent(block)}/preview`,
+            data: config,
+        }).then((answer) => answer.preview);
         // A failed preview is asked for again the next time, rather than kept.
         preview.catch(() => previews.delete(key));
         previews.set(key, preview);

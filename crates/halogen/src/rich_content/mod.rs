@@ -38,7 +38,7 @@ use laravel::view::Html;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 
-pub(crate) use self::http::{block_form, block_preview, mentions};
+pub(crate) use self::http::{block_form, block_preview, mentions, stored_block_preview};
 use crate::action::Input;
 use crate::form::fields::rich_editor::{
     Piece, Rules, escape, html_builder, is_tag, node_type, pieces, rewrite_images, settle_nodes, tag_attributes,
@@ -101,6 +101,11 @@ pub(crate) trait BlockType: Send + Sync {
     /// preview of the block that they make. Invalid values are a `422`.
     fn preview(&self, values: Map<String, Value>) -> BoxFuture<'_, schema::RichEditorBlockPreview>;
 
+    /// The preview of the block whose config is `config`, as stored content holds it: decoded as a
+    /// save keeps it, without the form's rules, which check a block as the user inserts it. A config
+    /// that doesn't decode into the block is a `422`.
+    fn stored_preview<'a>(&'a self, config: &'a Value) -> BoxFuture<'a, schema::RichEditorBlockPreview>;
+
     /// The HTML of the block whose config is `config`, which the content holds as checked.
     fn render<'a>(&'a self, config: &'a Value) -> BoxFuture<'a, Html>;
 }
@@ -162,6 +167,17 @@ impl<B: CustomBlock> BlockType for Block<B> {
             form.validate_resolved(Operation::Create, &states, &mut values, rules, unique)
                 .await?;
             let block = B::decode(values)?;
+            let preview = block.preview().await?;
+            Ok(schema::RichEditorBlockPreview {
+                config: serde_json::to_value(&block)?,
+                preview: preview.into_string(),
+            })
+        })
+    }
+
+    fn stored_preview<'a>(&'a self, config: &'a Value) -> BoxFuture<'a, schema::RichEditorBlockPreview> {
+        Box::pin(async move {
+            let block = serde_json::from_value::<B>(config.clone()).map_err(|_| laravel::abort(422))?;
             let preview = block.preview().await?;
             Ok(schema::RichEditorBlockPreview {
                 config: serde_json::to_value(&block)?,

@@ -219,6 +219,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     "/{resource}/fields/{field}/blocks/{block}",
                     rich_content::block_preview::<U>,
                 );
+                route.post(
+                    "/{resource}/fields/{field}/blocks/{block}/preview",
+                    rich_content::stored_block_preview::<U>,
+                );
                 route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));
             });

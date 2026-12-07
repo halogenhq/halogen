@@ -7185,7 +7185,9 @@ darkColor: string, };
 /**
  * A custom block that an editor declares. Its form, which the user fills as they insert or edit
  * the block, is at `{resource}/fields/{field}/blocks/{id}`, and a `POST` there with the form's
- * values answers its config and preview ([`RichEditorBlockPreview`]).
+ * values answers its config and preview ([`RichEditorBlockPreview`]). A `POST` to
+ * `{resource}/fields/{field}/blocks/{id}/preview` with a config that the content holds answers its
+ * preview without the form's rules.
  */
 export type RichEditorBlock = {
 /**

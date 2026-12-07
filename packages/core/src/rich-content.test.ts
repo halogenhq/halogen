@@ -85,6 +85,13 @@ describe('previewBlock', () => {
         const second = storedBlockPreview('/admin/posts/fields/content', 'quote', { source: 'A' });
         await expect(Promise.all([first, second])).resolves.toEqual(['<p>A</p>', '<p>A</p>']);
         expect(request).toHaveBeenCalledTimes(1);
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                method: 'post',
+                url: '/admin/posts/fields/content/blocks/quote/preview',
+                data: '{"source":"A"}',
+            }),
+        );
     });
 });
 

@@ -1656,12 +1656,13 @@ describe('RichEditorField', () => {
     });
 
     it('shows a custom block as the server previews it, and inserts one through its form', async () => {
+        const posted: string[] = [];
         const request = vi.fn(async ({ method, url }: { method: string; url: string }) => {
             if (method === 'get') {
                 const form = { components: [], columns: null };
                 return { status: 200, data: JSON.stringify({ heading: 'Quote', form }), headers: {} };
             }
-            expect(url).toBe('/admin/posts/fields/body/blocks/quote');
+            posted.push(url);
             return { status: 200, data: '{"config":{"source":"Ada"},"preview":"<aside>Ada</aside>"}', headers: {} };
         });
         vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
@@ -1682,6 +1683,8 @@ describe('RichEditorField', () => {
                 ),
             ),
         );
+        // The stored block is previewed as it is, and the inserted one through its form's rules.
+        expect(posted).toEqual(['/admin/posts/fields/body/blocks/quote/preview', '/admin/posts/fields/body/blocks/quote']);
     });
 
     it('mentions a record that the server finds', async () => {
