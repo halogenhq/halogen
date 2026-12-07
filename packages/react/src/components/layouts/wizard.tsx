@@ -103,11 +103,11 @@ function SteppedWizard({ component, operation, steps, renderStep, validate, vali
     return (
         <div className="flex flex-col gap-6">
             <nav aria-label={t('forms.wizard.steps')}>
-                <p className="text-sm font-medium md:hidden">
+                <p className="text-sm font-medium @2xl:hidden">
                     {t('forms.wizard.progress', { current: index + 1, total: steps.length })}
                     <span className="text-muted-foreground"> · {steps[index].step.label}</span>
                 </p>
-                <ol className="hidden items-center gap-3 md:flex">
+                <ol className="hidden items-center gap-3 @2xl:flex">
                     {steps.map(({ step, errors }, position) => (
                         <Fragment key={step.key}>
                             {position > 0 && <li aria-hidden="true" className="h-px min-w-4 flex-1 bg-border" />}

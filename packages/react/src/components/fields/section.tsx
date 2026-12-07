@@ -135,12 +135,12 @@ export function SectionLayout({ component, invalid, onSave, saving = false, nest
                     <div
                         role="group"
                         aria-labelledby={headingId}
-                        className="grid min-w-0 gap-4 md:grid-cols-3 md:items-start md:gap-6"
+                        className="grid min-w-0 gap-4 @3xl:grid-cols-3 @3xl:items-start @3xl:gap-6"
                     />
                 }
             >
                 {header}
-                <Card size={size} className={cn(card, 'md:col-span-2')}>
+                <Card size={size} className={cn(card, '@3xl:col-span-2')}>
                     {content}
                 </Card>
             </Collapsible>

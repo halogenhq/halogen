@@ -24,7 +24,7 @@ use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::expr::{all_of, any_of};
 use crate::form::field::FieldAbility;
 use crate::form::{Field, FieldAccess, FormComponent, Restriction};
-use crate::schema::{self, Breakpoints, Expr, Operation, Visibility};
+use crate::schema::{self, Expr, Operation, Visibility};
 
 /// The schemas of a layout's components as one user may see them, by their `access`. `None` when
 /// it hides every one of them, so that the layout isn't shown empty.
@@ -59,11 +59,6 @@ fn children_restrictions<M: 'static>(components: &[Box<dyn FormComponent<M>>]) -
         .iter()
         .flat_map(|component| component.restrictions())
         .collect()
-}
-
-/// `columns` with each breakpoint's number of columns at least one.
-pub(super) fn at_least_one(columns: Breakpoints<u8>) -> Breakpoints<u8> {
-    columns.map(|columns| columns.max(1))
 }
 
 /// Hides each of `components` wherever `layout` hides the layout that holds them.
@@ -241,24 +236,32 @@ macro_rules! content {
     };
     ($ty:ident, $what:literal, { $($none:item)* }) => {
         impl<M> $ty<M> {
-            #[doc = concat!("Sets how many of its parent's grid columns the ", $what, " spans: a number from the `sm`")]
-            /// breakpoint up, or [`Breakpoints`](crate::form::Breakpoints) of numbers or
+            #[doc = concat!("Sets how many of its parent's grid columns the ", $what, " spans: a number at every")]
+            /// container size, or [`Responsive`](crate::form::Responsive) of numbers or
             /// `ColumnSpan`s. It spans all of them unless set.
-            pub fn column_span(mut self, span: impl Into<$crate::schema::Breakpoints<$crate::schema::ColumnSpan>>) -> Self {
+            pub fn column_span(mut self, span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>) -> Self {
                 self.column_span = span.into();
                 self
             }
 
             /// Spans every column of its parent's grid, on every screen.
             pub fn column_span_full(mut self) -> Self {
-                self.column_span = $crate::schema::Breakpoints::all($crate::schema::ColumnSpan::Full);
+                self.column_span = $crate::schema::Responsive::all($crate::schema::ColumnSpan::Full);
                 self
             }
 
-            #[doc = concat!("Starts the ", $what, " at a column of its parent's grid: a number from the `sm`")]
-            /// breakpoint up, or [`Breakpoints`](crate::form::Breakpoints) of them.
-            pub fn column_start(mut self, start: impl Into<$crate::schema::Breakpoints<u8>>) -> Self {
+            #[doc = concat!("Starts the ", $what, " at a column of its parent's grid: a number at every")]
+            /// container size, or [`Responsive`](crate::form::Responsive) of them.
+            pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
                 self.column_start = start.into();
+                self
+            }
+
+            /// Places it in its grid's order at every size, before the components without one below zero and
+            /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+            /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+            pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
+                self.column_order = order.into();
                 self
             }
 

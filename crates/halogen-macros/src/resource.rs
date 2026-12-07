@@ -2081,7 +2081,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             toolbar_actions: actions.toolbar_actions,
                             importer: self.import.as_ref().map(|import| import.to_schema(&self.form)),
                             exporter: self.export.as_ref().map(|export| export.to_schema(&table)),
-                            ..table.to_schema()
+                            ..::halogen::macro_support::resource_table(&table, #title_column)
                         };
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
                             schema.infolist = ::core::option::Option::Some(infolist.to_schema_for(&infolist.access(user).await?));
@@ -2777,7 +2777,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #table_actions_schema
                         importer: resource.import.as_ref().map(|import| import.to_schema(&resource.form)),
                         exporter: resource.export.as_ref().map(|export| export.to_schema(&resource.table)),
-                        ..resource.table.to_schema()
+                        ..::halogen::macro_support::resource_table(&resource.table, #title_column)
                     },
                     max_content_width: #max_content_width,
                     form_actions_are_sticky: #form_actions_are_sticky,

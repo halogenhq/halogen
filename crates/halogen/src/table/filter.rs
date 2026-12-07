@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 
 use crate::i18n::Label;
 use crate::model_column::label_for;
-use crate::schema::{self, Breakpoints};
+use crate::schema::{self, Responsive};
 
 /// What every table filter shares: the `filter[name]` key it reads, the column it constrains, and
 /// its label.
@@ -369,16 +369,17 @@ pub(crate) struct FiltersForm {
 /// ```
 #[derive(Debug, Clone)]
 pub struct FiltersGrid {
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     filters: Vec<&'static str>,
 }
 
 impl FiltersGrid {
-    /// A grid of `columns` of equal width at each breakpoint, as in
-    /// `FiltersGrid::new(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`.
-    pub fn new(columns: impl Into<Breakpoints<u8>>) -> Self {
+    /// A grid of `columns` of equal width: a number, of which the container shows as many as keep 14rem each, or
+    /// [`Responsive`](crate::schema::Responsive) of them, as in
+    /// `FiltersGrid::new(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Lg, 4))`.
+    pub fn new(columns: impl Into<crate::schema::Columns>) -> Self {
         Self {
-            columns: columns.into(),
+            columns: columns.into().into_responsive(),
             filters: Vec::new(),
         }
     }
@@ -399,7 +400,7 @@ impl FiltersGrid {
 pub struct FiltersSection {
     heading: String,
     description: Option<String>,
-    columns: Option<Breakpoints<u8>>,
+    columns: Option<Responsive<u8>>,
     collapsible: bool,
     filters: Vec<&'static str>,
 }
@@ -422,9 +423,9 @@ impl FiltersSection {
         self
     }
 
-    /// Lays the section's filters out in `columns` of equal width at each breakpoint.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = Some(columns.into());
+    /// Lays the section's filters out in `columns` of equal width, as [`FiltersGrid::new`] does.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = Some(columns.into().into_responsive());
         self
     }
 

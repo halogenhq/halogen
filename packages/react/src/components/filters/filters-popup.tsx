@@ -1,19 +1,15 @@
 import { MAX_WIDTHS, type FilterValue } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { cn } from 'cn';
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
-import { gridColumns } from '@/components/fields/grid';
+import { useId, useState, type ReactNode } from 'react';
 import { FiltersButton } from '@/components/filters/filters-button';
-import { FiltersForm, STACKED_COLUMNS, type FiltersProps } from '@/components/filters/table-filters';
+import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
-
-/** How wide each column of the dropdown's filters is, in rem, without `filtersFormWidth`. */
-const DROPDOWN_COLUMN_REM = 18;
 
 /** The Filters button and what it opens: a modal under `FiltersLayout::Modal` or a sheet on a phone, else a dropdown. */
 export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
@@ -26,14 +22,13 @@ export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolea
 
 /**
  * The filters in a dropdown behind the Filters button, headed "Filters", with a Reset beside the heading once a filter
- * applies. They take `filtersFormWidth`, or else as many columns of equal width as the form's grid has.
+ * applies. It is `filtersFormWidth` wide, and its form's columns follow that width.
  */
 function FiltersDropdown(props: FiltersProps) {
     const t = useTranslator();
     const heading = useId();
     const [open, setOpen] = useState(false);
-    const { filtersFormColumns, filtersFormWidth } = props.table;
-    const widest = Math.max(...Object.values(gridColumns(filtersFormColumns ?? STACKED_COLUMNS)));
+    const { filtersFormWidth } = props.table;
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger render={<FiltersButton values={props.values} sheet={false} />} />
@@ -41,12 +36,9 @@ function FiltersDropdown(props: FiltersProps) {
                 align="end"
                 aria-labelledby={heading}
                 className={cn(
-                    'gap-3 p-4',
-                    filtersFormWidth
-                        ? cn('w-[calc(100vw-var(--spacing)*4)]', MAX_WIDTHS[filtersFormWidth])
-                        : 'w-[min(var(--filters-width),calc(100vw-var(--spacing)*4))]',
+                    '@container gap-3 p-4',
+                    filtersFormWidth && cn('w-[calc(100vw-var(--spacing)*4)]', MAX_WIDTHS[filtersFormWidth]),
                 )}
-                style={{ '--filters-width': `${widest * DROPDOWN_COLUMN_REM}rem` } as CSSProperties}
             >
                 <FiltersHeading
                     title={
@@ -60,7 +52,6 @@ function FiltersDropdown(props: FiltersProps) {
                 <FiltersForm
                     {...props}
                     deferred={defersFilters(props.table, props.layout)}
-                    defaultColumns={STACKED_COLUMNS}
                     onApplied={() => setOpen(false)}
                 />
             </PopoverContent>
@@ -85,12 +76,7 @@ function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
                 onReset={props.onReset}
                 className="pe-8"
             />
-            <FiltersForm
-                {...props}
-                deferred={defersFilters(props.table, 'modal')}
-                defaultColumns={STACKED_COLUMNS}
-                onApplied={() => setOpen(false)}
-            />
+            <FiltersForm {...props} deferred={defersFilters(props.table, 'modal')} onApplied={() => setOpen(false)} />
         </>
     );
     const trigger = (

@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -37,13 +38,15 @@
                                                 "label": "Keywords",
                                                 "required": false,
                                                 "columnSpan": {
-                                                    "sm": 2
+                                                    "default": 2
                                                 }
                                             }
                                         ],
                                         "label": "Slug and keywords",
                                         "columns": {
-                                            "sm": 3
+                                            "default": 1,
+                                            "md": 2,
+                                            "2xl": 3
                                         }
                                     }
                                 ]
@@ -69,7 +72,8 @@
                                             {
                                                 "name": "check-links",
                                                 "label": "Check links",
-                                                "requiresConfirmation": true
+                                                "requiresConfirmation": true,
+                                                "modalWidth": "md"
                                             }
                                         ]
                                     },
@@ -93,7 +97,7 @@
                                 "grow": false
                             }
                         ],
-                        "from": "lg"
+                        "from": "4xl"
                     }
                 ]
             },
@@ -140,7 +144,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -168,7 +173,8 @@
                         "heading": "Money",
                         "description": "What the post costs.",
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "aside": true
                     }
@@ -193,7 +199,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -246,7 +253,8 @@
                             {
                                 "name": "check-links",
                                 "label": "Check links",
-                                "requiresConfirmation": true
+                                "requiresConfirmation": true,
+                                "modalWidth": "md"
                             }
                         ]
                     }
@@ -295,7 +303,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -322,7 +331,8 @@
                                 "badge": "New",
                                 "badgeColor": "success",
                                 "columns": {
-                                    "sm": 2
+                                    "default": 1,
+                                    "md": 2
                                 }
                             },
                             {
@@ -368,7 +378,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -393,7 +404,8 @@
                                 "key": "draft",
                                 "label": "Draft",
                                 "columns": {
-                                    "sm": 2
+                                    "default": 1,
+                                    "md": 2
                                 }
                             },
                             {
@@ -460,7 +472,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "maxWidth": "4xl",
                 "tableOfContents": true,

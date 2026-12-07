@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoints, EntryBase, is_false};
+use super::{Alignment, EntryBase, Responsive, is_false};
 use crate::Component;
 
 /// An entry that repeats its `children`, entries and layouts of them, once for each item: each record
@@ -18,10 +18,10 @@ pub struct RepeatableEntry {
     #[serde(flatten)]
     pub entry: EntryBase,
     /// The columns that each item lays its children out in.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// The columns that the items are laid out in. Without any, they stack.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub grid: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub grid: Responsive<u8>,
     /// The entries and layouts that each item shows.
     pub children: Vec<Component>,
     /// The columns of the table that the items are the rows of, one for each child in order.
@@ -61,6 +61,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ContainerSize;
     use crate::components::entry;
     use crate::tests::round_trip;
     use crate::{BuiltinComponent, TextEntry};
@@ -69,14 +70,8 @@ mod tests {
     fn round_trips_with_its_children() {
         let comments = round_trip(BuiltinComponent::RepeatableEntry(RepeatableEntry {
             entry: entry("comments"),
-            columns: Breakpoints {
-                sm: Some(2),
-                ..Breakpoints::default()
-            },
-            grid: Breakpoints {
-                lg: Some(2),
-                ..Breakpoints::default()
-            },
+            columns: Responsive::default().at(ContainerSize::Sm, 2),
+            grid: Responsive::default().at(ContainerSize::Lg, 2),
             children: vec![
                 TextEntry {
                     entry: entry("body"),

@@ -1,4 +1,5 @@
 import {
+    colorClass,
     describeError,
     failed,
     resourceCacheTag,
@@ -20,7 +21,6 @@ import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
-import { badgeColor } from '@/components/columns/color';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { InfolistRenderer } from '@/components/infolist-renderer';
@@ -244,8 +244,7 @@ function ConfirmationModal(props: ModalProps) {
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        variant={danger ? 'destructive' : 'default'}
-                        color={danger ? undefined : (action.color ?? undefined)}
+                        className={action.color ? colorClass(action.color, 'solid') : undefined}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
@@ -339,7 +338,7 @@ function FormModal(props: ModalProps) {
             <Sheet {...root}>
                 <SheetContent
                     side={side}
-                    className={modalWidth(action.modalWidth, 'md')}
+                    className={cn('@container', modalWidth(action.modalWidth, 'md'))}
                     initialFocus={initialFocus}
                     finalFocus={finalFocus}
                 >
@@ -362,7 +361,7 @@ function FormModal(props: ModalProps) {
     return (
         <Dialog {...root}>
             <DialogContent
-                className={modalWidth(action.modalWidth, '2xl')}
+                className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
@@ -503,8 +502,7 @@ function ActionForm(props: ActionFormProps) {
             ))}
             <SubmitButton
                 ref={submitButton}
-                variant={action.color === 'danger' ? 'destructive' : 'default'}
-                color={action.color === 'danger' ? undefined : (action.color ?? undefined)}
+                className={action.color ? colorClass(action.color, 'solid') : undefined}
                 pending={store.processing}
                 disabled={busy}
             >
@@ -609,7 +607,7 @@ function ModalIcon({ action }: { action: Action }) {
         <span
             className={cn(
                 'inline-flex size-10 shrink-0 items-center justify-center rounded-full',
-                action.modalIconColor ? badgeColor(action.modalIconColor) : 'bg-muted',
+                action.modalIconColor ? colorClass(action.modalIconColor, 'subtle') : 'bg-muted',
             )}
             aria-hidden
         >

@@ -1,21 +1,21 @@
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
-/// Lays out its components in columns: two from the `sm` breakpoint up unless set with
-/// [`columns`](Self::columns), and one below the first breakpoint that sets them. Each component
-/// spans one column unless it sets its `column_span`.
+/// Lays out its components in columns: as many of two as keep 14rem each in its container, unless
+/// [`columns`](Self::columns) sets them. Each component spans one column unless it sets its
+/// `column_span`.
 ///
 /// ```ignore
 /// Grid::new()
-///     .columns(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })
+///     .columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
 ///     .schema((
-///         TextInput::new(Post::title).column_span(Breakpoints { xl: Some(2), ..Breakpoints::default() }),
+///         TextInput::new(Post::title).column_span(Responsive::default().at(ContainerSize::Xl, 2)),
 ///         Select::new(Post::status),
 ///     ))
 /// ```
@@ -24,9 +24,10 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
 /// where the grid is.
 pub struct Grid<C: ?Sized> {
-    columns: Breakpoints<u8>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    columns: Responsive<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     inline_label: bool,
     shown: Shown,
     components: Vec<Box<C>>,
@@ -36,46 +37,55 @@ impl<C: ?Sized> Grid<C> {
     /// A grid with no children.
     pub fn new() -> Self {
         Self {
-            columns: 2.into(),
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            columns: schema::Columns::from(2).into_responsive(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             inline_label: false,
             shown: Shown::default(),
             components: Vec::new(),
         }
     }
 
-    /// Sets the number of columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
-    /// them. Each is at least one.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    /// Sets the number of columns: a number, of which the container shows as many as keep 14rem each,
+    /// or [`Responsive`] of them. Each is at least one.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
-    /// Sets how many of its parent's grid columns the grid spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the grid spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
-    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
         self.inline_label = true;
         self
     }
 
-    /// Starts the grid at a column of its parent's grid: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the grid at a column of its parent's grid: a number at every container size, or
+    /// [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -84,6 +94,7 @@ impl<C: ?Sized> Grid<C> {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.shown.visibility.clone(),
             inline_label: self.inline_label,
             children,
@@ -180,6 +191,7 @@ mod tests {
     use crate::form::layouts::section::Section;
     use crate::form::{Form, Operation, TextInput, Textarea, Toggle, field};
     use crate::model_column::fixtures::Post;
+    use crate::schema::ContainerSize;
 
     type PostGrid = Grid<dyn FormComponent<Post>>;
 
@@ -187,10 +199,7 @@ mod tests {
     fn a_grid_lays_out_nested_components_in_its_columns() {
         let form = Form::<Post>::new().components((Grid::new().columns(3).schema((
             TextInput::new(Post::TITLE).required().column_span(2),
-            Toggle::new(Post::PUBLISHED).column_start(Breakpoints {
-                lg: Some(3),
-                ..Breakpoints::default()
-            }),
+            Toggle::new(Post::PUBLISHED).column_start(Responsive::default().at(ContainerSize::Lg, 3)),
             Section::new("More").schema([Textarea::new(Post::BODY)]),
         )),));
         assert_eq!(form.writable(Operation::Edit), ["title", "published", "body"]);
@@ -199,47 +208,43 @@ mod tests {
         let schema = serde_json::to_value(form.to_schema()).unwrap();
         let grid = &schema["components"][0];
         assert_eq!(grid["component"], json!("Grid"));
-        assert_eq!(grid["columns"], json!({ "sm": 3 }));
+        assert_eq!(grid["columns"], json!({ "default": 1, "md": 2, "2xl": 3 }));
         assert!(grid.get("columnSpan").is_none() && grid.get("columnStart").is_none());
-        assert_eq!(grid["children"][0]["columnSpan"], json!({ "sm": 2 }));
+        assert_eq!(grid["children"][0]["columnSpan"], json!({ "default": 2 }));
         assert_eq!(grid["children"][1]["columnStart"], json!({ "lg": 3 }));
         assert_eq!(grid["children"][2]["children"][0]["name"], json!("body"));
     }
 
     #[test]
-    fn a_grid_has_two_columns_from_sm_unless_set_and_at_least_one() {
+    fn a_grid_has_as_many_of_two_columns_as_fit_unless_set() {
         let schema = |grid: PostGrid| serde_json::to_value(grid.to_schema()).unwrap();
-        assert_eq!(schema(Grid::new())["columns"], json!({ "sm": 2 }));
-        assert_eq!(schema(Grid::new().columns(0))["columns"], json!({ "sm": 1 }));
-        let responsive = Grid::new().columns(Breakpoints {
-            md: Some(2),
-            xl: Some(0),
-            ..Breakpoints::default()
-        });
+        assert_eq!(schema(Grid::new())["columns"], json!({ "default": 1, "md": 2 }));
+        assert_eq!(schema(Grid::new().columns(0))["columns"], json!({ "default": 1 }));
+        let responsive = Grid::new().columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 0));
         assert_eq!(schema(responsive)["columns"], json!({ "md": 2, "xl": 1 }));
     }
 
     #[test]
-    fn a_grid_spans_and_starts_at_its_parents_columns_by_breakpoint() {
+    fn a_grid_spans_and_starts_at_its_parents_columns_by_size() {
         let schema = |grid: PostGrid| serde_json::to_value(grid.to_schema()).unwrap();
         assert_eq!(
             schema(Grid::new().column_span_full())["columnSpan"],
             json!({ "default": "full" })
         );
         let placed = Grid::new()
-            .column_span(Breakpoints {
-                md: Some(ColumnSpan::Columns(2)),
-                lg: Some(ColumnSpan::Full),
-                ..Breakpoints::default()
-            })
+            .column_span(
+                Responsive::default()
+                    .at(ContainerSize::Md, ColumnSpan::Columns(2))
+                    .at(ContainerSize::Lg, ColumnSpan::Full),
+            )
             .column_start(2);
         assert_eq!(schema(placed)["columnSpan"], json!({ "md": 2, "lg": "full" }));
-        let numbers = Grid::new().column_span(Breakpoints {
-            md: Some(2),
-            ..Breakpoints::default()
-        });
+        let numbers = Grid::new().column_span(Responsive::default().at(ContainerSize::Md, 2));
         assert_eq!(schema(numbers)["columnSpan"], json!({ "md": 2 }));
-        assert_eq!(schema(Grid::new().column_start(2))["columnStart"], json!({ "sm": 2 }));
+        assert_eq!(
+            schema(Grid::new().column_start(2))["columnStart"],
+            json!({ "default": 2 })
+        );
     }
 
     #[test]

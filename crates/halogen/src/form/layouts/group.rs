@@ -1,11 +1,11 @@
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Holds components without any chrome, to lay them out in its own columns, place them in its
 /// parent's grid or [`Flex`](crate::form::Flex) row, or show and hide them together. It lays them
@@ -26,9 +26,10 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// and [`dyn InfolistComponent<M>`](InfolistComponent) in an `Infolist<M>`, which Rust infers from
 /// where the group is. Only a form's group has conditions, which read the form's live values.
 pub struct Group<C: ?Sized> {
-    columns: Breakpoints<u8>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    columns: Responsive<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     inline_label: bool,
     grow: Option<bool>,
     shown: Shown,
@@ -39,9 +40,10 @@ impl<C: ?Sized> Group<C> {
     /// A group with no children.
     pub fn new() -> Self {
         Self {
-            columns: Breakpoints::default(),
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            columns: Responsive::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             inline_label: false,
             grow: None,
             shown: Shown::default(),
@@ -49,37 +51,45 @@ impl<C: ?Sized> Group<C> {
         }
     }
 
-    /// Sets the number of columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
-    /// them. Each is at least one.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    /// Sets the number of columns: a number, of which the container shows as many as keep 14rem each,
+    /// or [`Responsive`] of them. Each is at least one.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
-    /// Sets how many of its parent's grid columns the group spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the group spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
-    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
         self.inline_label = true;
         self
     }
 
-    /// Starts the group at a column of its parent's grid: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the group at a column of its parent's grid: a number at every container size, or
+    /// [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -95,6 +105,7 @@ impl<C: ?Sized> Group<C> {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             inline_label: self.inline_label,
             visibility: self.shown.visibility.clone(),
             grow: self.grow,
@@ -244,8 +255,8 @@ mod tests {
             schema["components"][0],
             json!({
                 "component": "Group",
-                "columns": { "sm": 2 },
-                "columnSpan": { "sm": 1 },
+                "columns": { "default": 1, "md": 2 },
+                "columnSpan": { "default": 1 },
                 "children": [
                     { "component": "TextInput", "name": "title", "label": "Title", "required": true },
                     { "component": "Toggle", "name": "published", "label": "Published", "required": false, "default": false },
@@ -254,7 +265,7 @@ mod tests {
         );
         let plain = Group::<dyn FormComponent<Post>>::new().columns(0).without_grow();
         let plain = serde_json::to_value(plain.to_schema()).unwrap();
-        assert_eq!(plain["columns"], json!({ "sm": 1 }));
+        assert_eq!(plain["columns"], json!({ "default": 1 }));
         assert_eq!(plain["grow"], json!(false));
     }
 

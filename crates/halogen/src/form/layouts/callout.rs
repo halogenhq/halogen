@@ -4,7 +4,7 @@ use super::content;
 use super::section::hide_action;
 use crate::action::form_action::FormActionEntry;
 use crate::form::Actions;
-use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon, Status, Visibility};
+use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, Status, Visibility};
 
 /// A notice among a form's components, such as a warning about what saving does. It writes
 /// nothing. Its `status` gives it a color and an icon, which [`color`](Self::color) and
@@ -23,8 +23,9 @@ pub struct Callout<M> {
     status: Option<Status>,
     icon: Option<Icon>,
     color: Option<Color>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     footer_actions: Vec<FormActionEntry>,
     control_actions: Vec<FormActionEntry>,
@@ -40,8 +41,9 @@ impl<M> Callout<M> {
             status: None,
             icon: None,
             color: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             footer_actions: Vec::new(),
             control_actions: Vec::new(),
@@ -83,6 +85,7 @@ impl<M> Callout<M> {
             color: self.color,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
             footer_actions: self.footer_actions.iter().map(FormActionEntry::to_schema).collect(),
             control_actions: self.control_actions.iter().map(FormActionEntry::to_schema).collect(),
@@ -161,7 +164,7 @@ mod tests {
             .hidden_when(field(Post::PUBLISHED).is_true());
         let tip = serde_json::to_value(FormComponent::<Post>::to_schema(&tip)).unwrap();
         assert_eq!((&tip["icon"], &tip["color"]), (&json!("info"), &json!("primary")));
-        assert_eq!(tip["columnSpan"], json!({ "sm": 1 }));
+        assert_eq!(tip["columnSpan"], json!({ "default": 1 }));
         assert_eq!(tip["hiddenWhen"], json!({ "op": "isTrue", "field": "published" }));
     }
 }

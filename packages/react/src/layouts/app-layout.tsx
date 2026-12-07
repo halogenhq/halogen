@@ -96,7 +96,7 @@ export default function AppLayout({
                 <NetworkStatus />
                 <div
                     className={cn(
-                        'mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',
+                        '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-6 p-6',
                         MAX_WIDTHS[maxContentWidth ?? panel.maxContentWidth ?? '7xl'],
                     )}
                 >
@@ -153,12 +153,18 @@ function ContentBreadcrumbs({
 }) {
     const { panel } = usePage().props;
     const t = useTranslator();
-    const { isMobile } = useSidebar();
+    const { isMobile, open, openMobile } = useSidebar();
     const toggle = withToggle && (isMobile || panel.sidebar?.collapsible !== 'none');
 
     return (
         <div className="-mb-2 flex min-h-(--control-h) min-w-0 items-center gap-2 empty:hidden">
-            {toggle && <SidebarTrigger className="-ms-1" aria-label={t('layout.sidebar.toggle')} />}
+            {toggle && (
+                <SidebarTrigger
+                    className="-ms-1"
+                    aria-label={t('layout.sidebar.toggle')}
+                    aria-expanded={isMobile ? openMobile : open}
+                />
+            )}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
         </div>
     );

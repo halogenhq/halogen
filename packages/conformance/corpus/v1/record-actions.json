@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -45,7 +46,8 @@
                             "label": "Delete",
                             "icon": "trash",
                             "color": "danger",
-                            "requiresConfirmation": true
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
                         }
                     ],
                     "toolbarActions": [],
@@ -58,7 +60,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -131,7 +141,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -141,7 +152,8 @@
                             "label": "Delete",
                             "icon": "trash",
                             "color": "danger",
-                            "requiresConfirmation": true
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
                         }
                     ],
                     "toolbarActions": [],
@@ -154,7 +166,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -220,7 +240,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -243,7 +264,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -309,7 +338,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -353,7 +383,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -420,7 +458,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -433,15 +472,17 @@
                             "schema": [
                                 {
                                     "component": "DateTimePicker",
-                                    "required": false,
+                                    "inputWidth": "10rem",
                                     "name": "published_at",
-                                    "label": "Publish at"
+                                    "label": "Publish at",
+                                    "required": false
                                 }
                             ],
                             "modalHeading": "Publish the post",
                             "modalDescription": "Readers see it at once.",
                             "modalSubmitActionLabel": "Publish now",
-                            "modalIcon": "send"
+                            "modalIcon": "send",
+                            "modalWidth": "2xl"
                         }
                     ],
                     "toolbarActions": [],
@@ -454,7 +495,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -521,7 +570,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -552,7 +602,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -612,7 +670,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -623,7 +682,8 @@
                                     "name": "unpublish",
                                     "label": "Unpublish",
                                     "color": "danger",
-                                    "requiresConfirmation": true
+                                    "requiresConfirmation": true,
+                                    "modalWidth": "md"
                                 },
                                 {
                                     "name": "duplicate",
@@ -649,7 +709,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

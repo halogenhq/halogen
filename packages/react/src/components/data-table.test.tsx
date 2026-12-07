@@ -106,7 +106,7 @@ afterEach(() => {
 const t = (key: keyof typeof translations) => translations[key];
 
 describe('the table’s chrome', () => {
-    it('tints a selected row and shows a minus on the header checkbox while some rows are selected', () => {
+    it('tints a selected row and marks the header checkbox mixed while some rows are selected', () => {
         const table = renderTable();
         const [first, second] = within(table).getAllByRole('row').slice(1);
         expect(first.getAttribute('aria-selected')).toBe('false');
@@ -117,7 +117,7 @@ describe('the table’s chrome', () => {
         expect(second.dataset.state).toBeUndefined();
         const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
         expect(page.getAttribute('aria-checked')).toBe('mixed');
-        expect(page.querySelector('.lucide-minus')).not.toBeNull();
+        expect(page.hasAttribute('data-indeterminate')).toBe(true);
     });
 
     it('pins the selection, the title and the actions, which come last by default', () => {

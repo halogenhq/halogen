@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -21,7 +22,7 @@
                                 "name": "quote",
                                 "label": "Quote",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -43,7 +44,7 @@
                                 "name": "figure",
                                 "label": "Figure caption",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -87,7 +88,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -102,7 +104,7 @@
                                 "name": "figure",
                                 "label": "Figure caption",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {

@@ -190,10 +190,6 @@ impl FieldRules {
         self.required_on.contains(&operation)
     }
 
-    pub(crate) fn required_on(&self) -> &[Operation] {
-        &self.required_on
-    }
-
     pub(crate) fn max_length_hint(&self) -> Option<usize> {
         self.max_length
     }

@@ -445,7 +445,9 @@ describe('ActionTrigger', () => {
     });
 
     it('outlines a button without a color on the card', () => {
-        expect(triggerClasses(archive, 'button')).toContain('border-border bg-card');
+        const classes = triggerClasses(archive, 'button');
+        expect(classes).toContain('border-border');
+        expect(classes).toContain('bg-card');
     });
 
     it.each(COLORS)('colors the text of a link and an icon button in %s', (color) => {
@@ -475,7 +477,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: /Archive/ });
-        expect(trigger.className).toContain('h-(--control-h-lg)');
+        expect(trigger.className).toContain('h-9');
         expect(trigger.firstElementChild?.textContent).toBe('Archive');
         expect(trigger.children[1].tagName.toLowerCase()).toBe('svg');
         const badge = trigger.lastElementChild as HTMLElement;
@@ -483,7 +485,7 @@ describe('ActionTrigger', () => {
         expect(badge.className).toContain('bg-warning-subtle');
     });
 
-    it('shows the label from `labeledFrom` up, and names the trigger by it below', () => {
+    it('shows the label once its container is as wide as `labeledFrom`, and names the trigger by it below', () => {
         render(
             <ActionTrigger
                 action={{ ...archive, icon: 'pencil', labeledFrom: 'md' }}
@@ -494,7 +496,7 @@ describe('ActionTrigger', () => {
             />,
         );
         const trigger = screen.getByRole('button', { name: 'Archive' });
-        expect(trigger.querySelector('span')?.className).toBe('hidden md:inline');
+        expect(trigger.querySelector('span')?.className).toBe('hidden @md:inline');
     });
 
     it("words, draws and colors the trigger as the record's state says", () => {

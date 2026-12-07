@@ -17,7 +17,7 @@ import {
     shownFields,
     siblingChoices,
     type AnyComponent,
-    type Breakpoints,
+    type Responsive,
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
@@ -69,8 +69,8 @@ type Props = {
     optionLabels?: OptionLabels;
     /** The URLs that the record's entries link to, by name. */
     entryUrls?: Record<string, string>;
-    /** The form's `columns`, two from the `sm` breakpoint up unless set. */
-    columns?: Breakpoints<number>;
+    /** The form's `columns`, or for components without a form's schema, as an action's modal, `formColumns`. */
+    columns?: Responsive<number>;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
     /**
@@ -84,9 +84,9 @@ type Props = {
     fillsPage?: boolean;
 };
 
-/** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
+/** What every component of the form renders with, inside layouts or not: its columns at each container size. */
 type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOfContents' | 'fillsPage'>> & {
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     recordKey?: string;
     files?: Props['files'];
     /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
@@ -109,7 +109,11 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOf
     fused?: boolean;
 };
 
-const formColumns: Breakpoints<number> = { sm: 2 };
+/**
+ * The columns of components that come without a form's schema, as an action's modal does: those that a bare
+ * `columns(2)` gives a form, as many of two as keep 14rem each.
+ */
+const formColumns: Responsive<number> = { default: 1, md: 2 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
@@ -245,7 +249,7 @@ export function FormRenderer({
 }
 
 /**
- * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
  * from its `columnStart`. In the row of a `flex`, each takes its place in the row instead.
  */
 function Items({
@@ -256,7 +260,7 @@ function Items({
     flex: row,
 }: {
     components: AnyComponent[];
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
     flex?: Flex;
@@ -382,7 +386,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     const { operation, errors } = context.store;
     const laidOut = (
         children: AnyComponent[],
-        own: Breakpoints<number> | undefined,
+        own: Responsive<number> | undefined,
         context: Context,
         className?: string,
     ) => {
@@ -398,7 +402,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             </grid.GridLayout>
         );
     };
-    const ownColumns = (children: AnyComponent[], columns: Breakpoints<number> | undefined, inner = context) => {
+    const ownColumns = (children: AnyComponent[], columns: Responsive<number> | undefined, inner = context) => {
         const all = grid.gridColumns(columns ?? {});
         return (
             <grid.GridLayout columns={all}>
@@ -896,16 +900,16 @@ function isHiddenByConditions(component: LayoutComponent | ContentComponent, val
 }
 
 /**
- * From the `sm` breakpoint up, the classes that put a field's label beside its control when the field or a layout
+ * Once its grid is `sm` wide, the classes that put a field's label beside its control when the field or a layout
  * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
  * other two, under one another. A popup that renders in place keeps out of the grid.
  */
 function inlineLabel(component: FormField, context: Context) {
     if (!component.inlineLabel && !context.inlineLabel) return undefined;
     return cn(
-        'sm:[&>[role=group]]:grid sm:[&>[role=group]]:grid-cols-3 sm:[&>[role=group]]:items-start sm:[&>[role=group]]:gap-x-4',
-        'sm:[&>[role=group]>:not([popover])]:col-span-2 sm:[&>[role=group]>:not([popover])]:col-start-2',
-        'sm:[&>[role=group]>:first-child]:col-span-1 sm:[&>[role=group]>:first-child]:col-start-1 sm:[&>[role=group]>:first-child]:row-start-1 sm:[&>[role=group]>:first-child]:pt-2',
+        '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3 @sm:[&>[role=group]]:items-start @sm:[&>[role=group]]:gap-x-4',
+        '@sm:[&>[role=group]>:not([popover])]:col-span-2 @sm:[&>[role=group]>:not([popover])]:col-start-2',
+        '@sm:[&>[role=group]>:first-child]:col-span-1 @sm:[&>[role=group]>:first-child]:col-start-1 @sm:[&>[role=group]>:first-child]:row-start-1 @sm:[&>[role=group]>:first-child]:pt-2',
     );
 }
 
@@ -954,7 +958,7 @@ function ControlPlaceholder() {
     return (
         <div
             aria-hidden="true"
-            className="h-(--control-h) animate-pulse rounded-lg border border-input-border bg-muted/40 motion-reduce:animate-none"
+            className="h-(--control-h) animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
         />
     );
 }
@@ -990,9 +994,9 @@ function EditorPlaceholder({ component, id }: { component: FieldBase; id: string
             <FieldHeading component={component} id={id} />
             <div
                 role="status"
-                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input-border bg-muted/40"
+                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input bg-muted/40"
             >
-                <div className="h-9 border-b border-input-border" />
+                <div className="h-9 border-b border-input" />
                 <div className="min-h-40" />
                 <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
             </div>

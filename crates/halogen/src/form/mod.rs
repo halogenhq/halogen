@@ -83,9 +83,9 @@ use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
 pub use crate::schema::{
-    ActionSize, AspectRatio, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive,
-    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, RichEditorTool, SplitKey,
-    Width,
+    ActionSize, AspectRatio, Autocapitalize, Autocomplete, ColorFormat, ColumnSpan, Columns, ContainerSize, Derive,
+    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, Responsive, RichEditorTool,
+    SplitKey, Width,
 };
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.
@@ -176,7 +176,7 @@ impl<M: 'static> FormComponent<M> for Box<dyn FormComponent<M>> {
 /// ))
 /// ```
 pub struct Form<M> {
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     max_width: Option<Width>,
     table_of_contents: bool,
     components: Vec<Box<dyn FormComponent<M>>>,
@@ -187,7 +187,7 @@ impl<M: 'static> Form<M> {
     /// A form with no fields.
     pub fn new() -> Self {
         Self {
-            columns: 2.into(),
+            columns: schema::Columns::from(2).into_responsive(),
             max_width: None,
             table_of_contents: false,
             components: Vec::new(),
@@ -232,15 +232,15 @@ impl<M: 'static> Form<M> {
         self
     }
 
-    /// Sets the columns that the form lays its components out in: two from the `sm` breakpoint up
-    /// unless set, and one below the first breakpoint that sets them. Each component spans all of
-    /// them unless it sets its `column_span`.
+    /// Sets the columns that the form lays its components out in: a number, of which the container
+    /// shows as many as keep 14rem each, or [`Responsive`] of them, and as many of two as fit unless
+    /// set. Each component spans all of them unless it sets its `column_span`.
     ///
     /// ```ignore
-    /// form.columns(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })
+    /// form.columns(Responsive::default().at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
     /// ```
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = layouts::at_least_one(columns.into());
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -672,7 +672,7 @@ mod tests {
         assert_eq!(schema["components"][2]["type"], json!("password"));
         assert_eq!(schema["components"][2]["hiddenOn"], json!(["edit"]));
         assert_eq!(schema["components"][3]["component"], json!("Toggle"));
-        assert_eq!(schema["components"][3]["columnSpan"], json!({ "sm": 1 }));
+        assert_eq!(schema["components"][3]["columnSpan"], json!({ "default": 1 }));
         assert_eq!(schema["components"][4]["label"], json!("Published at"));
         assert_eq!(
             schema["components"][5]["relationship"],
@@ -993,14 +993,10 @@ mod tests {
     }
 
     #[test]
-    fn a_form_has_two_columns_from_sm_unless_set() {
+    fn a_form_has_as_many_of_two_columns_as_fit_unless_set() {
         let columns = |form: Form<Post>| serde_json::to_value(form.to_schema()).unwrap()["columns"].clone();
-        assert_eq!(columns(Form::new()), json!({ "sm": 2 }));
-        let responsive = Form::new().columns(Breakpoints {
-            default: Some(0),
-            lg: Some(3),
-            ..Breakpoints::default()
-        });
+        assert_eq!(columns(Form::new()), json!({ "default": 1, "md": 2 }));
+        let responsive = Form::new().columns(Responsive::new(0).at(ContainerSize::Lg, 3));
         assert_eq!(columns(responsive), json!({ "default": 1, "lg": 3 }));
     }
 }

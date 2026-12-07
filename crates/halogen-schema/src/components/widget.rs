@@ -4,7 +4,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoint, Breakpoints, ColumnSpan, NumberFormat, is_false};
+use super::{ColumnSpan, ContainerSize, NumberFormat, Responsive, is_false};
 use crate::props::{RecordAbilities, RecordActionStates, TableQuery};
 use crate::{ActionItem, Color, Form, Icon, Resource, Version};
 
@@ -23,7 +23,7 @@ pub struct Dashboard {
     /// load (`{url}/fields/{field}/options`) and its header actions run (`{url}/actions/{name}`).
     pub url: String,
     /// The columns that the widgets lay out in. Each spans one unless it sets its `columnSpan`.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// The form of the dashboard's filters, when it has any.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters: Option<Form>,
@@ -60,8 +60,8 @@ pub struct Widget {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// How many of the page's widget columns it spans, one unless set.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// How often its data reloads, in milliseconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub polling_interval: Option<u64>,
@@ -72,9 +72,9 @@ pub struct Widget {
     /// after the page.
     #[serde(default, skip_serializing_if = "is_false")]
     pub when_visible: bool,
-    /// The breakpoint from which the widget shows, so that a smaller screen leaves it out.
+    /// The size of the dashboard's grid from which the widget shows, so that a narrower one leaves it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub visible_from: Option<Breakpoint>,
+    pub visible_from: Option<ContainerSize>,
     /// The height in pixels of the placeholder that holds the widget's place while its data loads,
     /// rather than the one its component takes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -391,11 +391,11 @@ mod tests {
             component: "ChartWidget".into(),
             heading: Some("Posts".into()),
             description: Some("Per day".into()),
-            column_span: Breakpoints::all(ColumnSpan::Full),
+            column_span: Responsive::all(ColumnSpan::Full),
             polling_interval: Some(10_000),
             eager: true,
             when_visible: true,
-            visible_from: Some(Breakpoint::Lg),
+            visible_from: Some(ContainerSize::Lg),
             placeholder_height: Some(320),
         };
         assert_eq!(
@@ -554,12 +554,12 @@ mod tests {
             v: Version,
             title: "Dashboard".into(),
             url: "/admin".into(),
-            columns: Breakpoints::from(2),
+            columns: Responsive::from(2),
             ..Dashboard::default()
         };
         assert_eq!(
             round_trip(dashboard.clone()),
-            json!({ "v": 1, "title": "Dashboard", "url": "/admin", "columns": { "sm": 2 }, "widgets": [] })
+            json!({ "v": 1, "title": "Dashboard", "url": "/admin", "columns": { "default": 2 }, "widgets": [] })
         );
         let remembered = Dashboard {
             persist_filters: true,
@@ -572,7 +572,7 @@ mod tests {
                 "v": 1,
                 "title": "Dashboard",
                 "url": "/admin",
-                "columns": { "sm": 2 },
+                "columns": { "default": 2 },
                 "persistFilters": true,
                 "filtersInModal": true,
                 "widgets": [],

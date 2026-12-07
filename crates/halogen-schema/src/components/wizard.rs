@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility};
+use super::{ColumnSpan, Responsive, Visibility};
 use crate::{Component, Icon, Operation};
 
 /// A form filled in one `Step` at a time. The server validates each step's fields before the next
@@ -28,11 +28,14 @@ pub struct Wizard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_icon: Option<Icon>,
     /// How many of its parent's grid columns the wizard spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the wizard starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the wizard sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the wizard is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -60,8 +63,8 @@ pub struct Step {
     pub icon: Option<Icon>,
     /// The columns that the step lays its components out in. Without them, it lays them out in its
     /// form's.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// When the step is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -76,6 +79,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::ContainerSize;
     use crate::components::field::field;
     use crate::tests::round_trip;
     use crate::{BuiltinComponent, Expr, TextInput};
@@ -83,10 +87,7 @@ mod tests {
     #[test]
     fn round_trips_with_its_steps() {
         let wizard = BuiltinComponent::Wizard(Wizard {
-            column_start: Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            },
+            column_start: Responsive::default().at(ContainerSize::Md, 2),
             children: vec![
                 Step {
                     key: "account".into(),
@@ -161,7 +162,7 @@ mod tests {
             (&wizard["startStep"], &wizard["submitLabel"], &wizard["completedIcon"]),
             (&json!("schedule"), &json!("Schedule the issue"), &json!("circle-check"))
         );
-        assert_eq!(wizard["children"][0]["columns"], json!({ "sm": 2 }));
+        assert_eq!(wizard["children"][0]["columns"], json!({ "default": 2 }));
         assert_eq!(
             wizard["children"][0]["hiddenWhen"],
             json!({ "op": "isTrue", "field": "sent" })

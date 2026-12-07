@@ -883,7 +883,7 @@ mod tests {
     use crate::HasOptions;
     use crate::model_column::fixtures::{Comment, Post, User};
     use crate::options::fixtures::Status;
-    use crate::schema::Breakpoint;
+    use crate::schema::ContainerSize;
     use crate::table::{RelationKey, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
@@ -1018,7 +1018,7 @@ mod tests {
                 .tooltip("The post's body")
                 .header_tooltip("Markdown")
                 .width("20rem")
-                .visible_from(Breakpoint::Md)
+                .visible_from(ContainerSize::Md)
                 .toggleable_hidden_by_default(),
         );
         assert_eq!((&body["prefix"], &body["suffix"]), (&json!("~"), &json!("words")));

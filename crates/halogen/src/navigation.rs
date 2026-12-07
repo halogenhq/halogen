@@ -20,7 +20,7 @@ use crate::http::PanelUser;
 use crate::page::{AnyPage, PanelPage};
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{
-    self, Breakpoint, Color, DatabaseNotificationsPosition, Icon, SidebarCollapsible, SubNavigationPosition,
+    self, Color, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition,
     UserMenuPosition,
 };
 use crate::{HasLabel, Panel, Resource};
@@ -212,7 +212,7 @@ pub struct Sidebar {
     collapsible: SidebarCollapsible,
     width: Option<Cow<'static, str>>,
     collapsed_width: Option<Cow<'static, str>>,
-    breakpoint: Option<Breakpoint>,
+    breakpoint: Option<ScreenSize>,
 }
 
 impl Sidebar {
@@ -257,10 +257,10 @@ impl Sidebar {
     }
 
     /// The breakpoint below which the sidebar opens over the page, from its toggle, rather than beside
-    /// it, as in `breakpoint(Breakpoint::Md)` with [`halogen::table::Breakpoint`](crate::table::Breakpoint).
-    /// It defaults to [`Breakpoint::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
+    /// it, as in `breakpoint(ScreenSize::Md)` with [`halogen::ScreenSize`](crate::ScreenSize).
+    /// It defaults to [`ScreenSize::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
     /// width for the page.
-    pub fn breakpoint(mut self, breakpoint: Breakpoint) -> Self {
+    pub fn breakpoint(mut self, breakpoint: ScreenSize) -> Self {
         self.breakpoint = Some(breakpoint);
         self
     }
@@ -1632,8 +1632,8 @@ mod tests {
     fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
         assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
         assert_eq!(
-            Sidebar::new().breakpoint(Breakpoint::Md).to_schema(false).breakpoint,
-            Some(Breakpoint::Md)
+            Sidebar::new().breakpoint(ScreenSize::Md).to_schema(false).breakpoint,
+            Some(ScreenSize::Md)
         );
     }
 

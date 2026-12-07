@@ -5,7 +5,7 @@ use std::marker::PhantomData;
 use super::{Field, FormComponent};
 use crate::action::form_action::FormActionEntry;
 use crate::action::{ClientAction, FormAction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// A row of actions among the components of a form of the model `M`, such as "Locate on map" under
 /// a venue's address, which no one field owns:
@@ -23,8 +23,9 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// hide it as they hide their fields.
 pub struct Actions<M> {
     actions: Vec<FormActionEntry>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -34,8 +35,9 @@ impl<M: Send + Sync + 'static> Actions<M> {
     pub fn new() -> Self {
         Self {
             actions: Vec::new(),
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -54,14 +56,22 @@ impl<M: Send + Sync + 'static> Actions<M> {
     }
 
     /// Sets how many grid columns the row spans: all of them unless set.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Starts the row at a grid column.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -83,6 +93,7 @@ impl<M: Send + Sync + 'static> FormComponent<M> for Actions<M> {
             actions: self.actions.iter().map(FormActionEntry::to_schema).collect(),
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
         .into()

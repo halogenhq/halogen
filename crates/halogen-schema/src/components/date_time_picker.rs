@@ -43,6 +43,10 @@ pub struct DateTimePicker {
     /// The icon after the input.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_icon: Option<Icon>,
+    /// How wide the date's input is at most, a CSS length that fits a date rather than the whole
+    /// column: `10rem`, or `11rem` with a suffix icon. A narrower container narrows it.
+    #[serde(default)]
+    pub input_width: String,
     /// Whether the input is the browser's own date and time input rather than the calendar.
     #[serde(default, skip_serializing_if = "is_false")]
     pub native: bool,

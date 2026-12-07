@@ -6,7 +6,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, is_false};
+use super::{Responsive, is_false};
 use crate::{Action, Color, Expr, Icon, Operation};
 
 /// The props every built-in field has.
@@ -73,7 +73,7 @@ pub struct FieldBase {
     /// Whether the label is only read out to screen readers.
     #[serde(default, skip_serializing_if = "is_false")]
     pub hidden_label: bool,
-    /// Whether the label sits beside the input rather than above it, from the `sm` breakpoint up.
+    /// Whether the label sits beside the input rather than above it, from the `sm` container size up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
     /// What the label's row shows after the label, before the hint.
@@ -86,11 +86,14 @@ pub struct FieldBase {
     #[serde(default, skip_serializing_if = "is_false")]
     pub autofocus: bool,
     /// How many of its grid's columns the component spans, which defaults to what its grid sets.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its grid that the component starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the component sits in its grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,

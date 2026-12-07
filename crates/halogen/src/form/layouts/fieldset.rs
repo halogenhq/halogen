@@ -2,10 +2,10 @@ use super::group::Group;
 use super::{Layout, LayoutChild, Shown, visibility};
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
-/// A [`Group`] with a legend, in a border: it lays out its components in two columns from the `sm`
-/// breakpoint up unless [`columns`](Self::columns) sets them, and one below.
+/// A [`Group`] with a legend, in a border: it lays out its components in as many of two columns as
+/// keep 14rem each in its container, unless [`columns`](Self::columns) sets them.
 ///
 /// ```ignore
 /// Fieldset::new("Address")
@@ -38,16 +38,16 @@ impl<C: ?Sized> Fieldset<C> {
         self
     }
 
-    /// Sets the number of columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
-    /// them. Each is at least one.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+    /// Sets the number of columns: a number, of which the container shows as many as keep 14rem each,
+    /// or [`Responsive`] of them. Each is at least one.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
         self.group = self.group.columns(columns);
         self
     }
 
-    /// Sets how many of its parent's grid columns the fieldset spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the fieldset spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.group = self.group.column_span(span);
         self
     }
@@ -59,16 +59,24 @@ impl<C: ?Sized> Fieldset<C> {
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
-    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
         self.group = self.group.inline_label();
         self
     }
 
-    /// Starts the fieldset at a column of its parent's grid: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the fieldset at a column of its parent's grid: a number at every container size,
+    /// or [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.group = self.group.column_start(start);
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.group = self.group.column_order(order);
         self
     }
 
@@ -80,6 +88,7 @@ impl<C: ?Sized> Fieldset<C> {
             contained: self.contained,
             column_span: group.column_span,
             column_start: group.column_start,
+            column_order: group.column_order,
             inline_label: group.inline_label,
             visibility: group.visibility,
             children: group.children,
@@ -182,7 +191,7 @@ mod tests {
         let fieldset = &schema["components"][1];
         assert_eq!(fieldset["component"], json!("Fieldset"));
         assert_eq!(fieldset["label"], json!("Stats"));
-        assert_eq!(fieldset["columns"], json!({ "sm": 2 }));
+        assert_eq!(fieldset["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(fieldset["hiddenOn"], json!(["create"]));
         assert!(fieldset.get("contained").is_none());
         for child in fieldset["children"].as_array().unwrap() {
@@ -199,7 +208,7 @@ mod tests {
             json!({
                 "component": "Fieldset",
                 "label": "Plain",
-                "columns": { "sm": 3 },
+                "columns": { "default": 1, "md": 2, "2xl": 3 },
                 "contained": false,
                 "columnSpan": { "default": "full" },
                 "children": [],

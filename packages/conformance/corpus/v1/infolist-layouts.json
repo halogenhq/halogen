@@ -5,7 +5,8 @@
             "name": "entries in sections, a lazy section, a fieldset, a grid, a group and tabs",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -45,7 +46,8 @@
                         ],
                         "label": "Money",
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         }
                     },
                     {
@@ -63,7 +65,8 @@
                             }
                         ],
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         }
                     },
                     {

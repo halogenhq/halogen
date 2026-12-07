@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -19,7 +20,8 @@
                                 "label": "Starts at",
                                 "required": true,
                                 "withoutSeconds": true,
-                                "timezone": "Asia/Ho_Chi_Minh"
+                                "timezone": "Asia/Ho_Chi_Minh",
+                                "inputWidth": "10rem"
                             },
                             {
                                 "component": "DateTimePicker",
@@ -28,7 +30,8 @@
                                 "label": "Ends at",
                                 "required": true,
                                 "withoutSeconds": true,
-                                "timezone": "Asia/Ho_Chi_Minh"
+                                "timezone": "Asia/Ho_Chi_Minh",
+                                "inputWidth": "10rem"
                             }
                         ],
                         "label": "When",

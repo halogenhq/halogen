@@ -6,7 +6,7 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoints, ColumnSpan, is_false};
+use super::{Alignment, ColumnSpan, Responsive, is_false};
 use crate::{Action, Operation, RecordActionState};
 
 /// The props every built-in entry has. An entry shows a value of the record and writes nothing: the
@@ -44,11 +44,14 @@ pub struct EntryBase {
     #[serde(default, skip_serializing_if = "is_false")]
     pub should_open_url_in_new_tab: bool,
     /// How many of its grid's columns the component spans, which defaults to what its grid sets.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its grid that the component starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the component sits in its grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// The action whose button follows the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub suffix_action: Option<Box<EntryAction>>,

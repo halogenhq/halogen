@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, FieldBase, GridDirection, SelectOption, is_false};
+use super::{FieldBase, GridDirection, Responsive, SelectOption, is_false};
 
 /// A choice of one option among radio buttons, all shown at once.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -32,9 +32,9 @@ pub struct Radio {
     /// Whether the options are laid out in a row rather than stacked.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline: bool,
-    /// How many columns the options are laid out in at each breakpoint. One below the first.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    /// How many columns the options are laid out in at each size of their container. One below the first.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// The order the options fill the columns in. It defaults to across, row by row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
@@ -118,7 +118,7 @@ mod tests {
         }));
         assert_eq!(
             (&status["columns"], &status["gridDirection"], &status["disabledOptions"]),
-            (&json!({ "sm": 3 }), &json!("column"), &json!(["sent"]))
+            (&json!({ "default": 3 }), &json!("column"), &json!(["sent"]))
         );
     }
 }

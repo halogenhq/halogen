@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility, is_false};
+use super::{ColumnSpan, Responsive, Visibility, is_false};
 use crate::Component;
 
 /// A labelled group of components in a border, laid out in its own columns.
@@ -14,21 +14,24 @@ pub struct Fieldset {
     /// The legend, on the border.
     pub label: String,
     /// The columns that the fieldset lays its children out in.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// Whether the fieldset has its border. Without it, the legend still heads its components.
     #[serde(default = "contained", skip_serializing_if = "is_contained")]
     pub contained: bool,
     /// How many of its parent's grid columns the fieldset spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the fieldset starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the fieldset sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the fieldset is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
     /// Whether the fields inside put their labels beside their inputs, unless a nested layout says
-    /// otherwise, from the `sm` breakpoint up.
+    /// otherwise, from the `sm` container size up.
     #[serde(default, skip_serializing_if = "is_false")]
     pub inline_label: bool,
     /// The fields and layouts inside the fieldset.
@@ -59,15 +62,16 @@ mod tests {
             label: "Address".into(),
             columns: 2.into(),
             contained: true,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             inline_label: false,
             children: Vec::new(),
         };
         assert_eq!(
             round_trip(BuiltinComponent::Fieldset(fieldset.clone())),
-            json!({ "component": "Fieldset", "label": "Address", "columns": { "sm": 2 }, "children": [] })
+            json!({ "component": "Fieldset", "label": "Address", "columns": { "default": 2 }, "children": [] })
         );
         let plain = round_trip(BuiltinComponent::Fieldset(Fieldset {
             contained: false,

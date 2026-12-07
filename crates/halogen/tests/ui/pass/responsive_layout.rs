@@ -2,40 +2,25 @@
 mod support;
 
 use halogen::entries::TextEntry;
-use halogen::form::{Breakpoints, ColumnSpan, Form, Grid, Section, TextInput, Toggle};
+use halogen::form::{ColumnSpan, ContainerSize, Form, Grid, Responsive, Section, TextInput, Toggle};
 
 support::model!(Post { id: i64, title: String, published: bool });
 
 fn main() {
     let _ = Form::<Post>::new()
-        .columns(Breakpoints {
-            md: Some(2),
-            xl: Some(3),
-            ..Breakpoints::default()
-        })
+        .columns(Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3))
         .components((
             Grid::new()
-                .columns(Breakpoints {
-                    md: Some(2),
-                    ..Breakpoints::default()
-                })
+                .columns(2)
                 .column_span_full()
                 .schema((
-                    TextInput::new(Post::title).column_span(Breakpoints {
-                        default: Some(ColumnSpan::Full),
-                        lg: Some(ColumnSpan::Columns(1)),
-                        ..Breakpoints::default()
-                    }),
-                    Toggle::new(Post::published).column_start(Breakpoints {
-                        md: Some(2),
-                        ..Breakpoints::default()
-                    }),
+                    TextInput::new(Post::title)
+                        .column_span(Responsive::new(ColumnSpan::Full).at(ContainerSize::Lg, ColumnSpan::Columns(1)))
+                        .column_order(Responsive::new(1).at(ContainerSize::Lg, -1)),
+                    Toggle::new(Post::published).column_start(Responsive::new(1).at(ContainerSize::Md, 2)),
                 )),
             Section::new("Details")
-                .column_span(Breakpoints {
-                    xl: Some(2),
-                    ..Breakpoints::default()
-                })
+                .column_span(Responsive::new(1).at(ContainerSize::Xl, 2))
                 .column_start(2)
                 .schema([TextEntry::new(Post::title).column_span(2)]),
             Grid::new().columns(3).column_span(ColumnSpan::Full).schema([Toggle::new(Post::published)]),

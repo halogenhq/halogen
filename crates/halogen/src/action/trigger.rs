@@ -1,5 +1,5 @@
 use crate::i18n::Label;
-use crate::schema::{self, ActionSize, ActionView, Breakpoint, IconPosition};
+use crate::schema::{self, ActionSize, ActionView, ContainerSize, IconPosition};
 use crate::{Badge, Color, Icon};
 
 /// How an action's or a group's trigger shows: its label, icon and color, as a button, a link, an
@@ -14,7 +14,7 @@ pub(crate) struct Trigger {
     pub(crate) outlined: bool,
     pub(crate) size: Option<ActionSize>,
     pub(crate) icon_position: Option<IconPosition>,
-    pub(crate) labeled_from: Option<Breakpoint>,
+    pub(crate) labeled_from: Option<ContainerSize>,
     pub(crate) badge: Option<Badge>,
 }
 
@@ -131,10 +131,10 @@ macro_rules! trigger_style_methods {
             self
         }
 
-        /// Shows the trigger's label from `breakpoint` up, and only its icon below, named by the
-        /// label for assistive technology, as a phone has room for.
-        pub fn labeled_from(mut self, breakpoint: $crate::schema::Breakpoint) -> Self {
-            self.trigger.labeled_from = Some(breakpoint);
+        /// Shows the trigger's label once its container is `size` wide, and only its icon below,
+        /// named by the label for assistive technology, as a narrow region has room for.
+        pub fn labeled_from(mut self, size: $crate::schema::ContainerSize) -> Self {
+            self.trigger.labeled_from = Some(size);
             self
         }
 

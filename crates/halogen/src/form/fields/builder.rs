@@ -7,7 +7,7 @@ use sqlx::types::Json;
 
 use super::repeater::{AnyForm, ItemForm, ItemKind, Items, MAX_ITEMS_FOR_PROCESSING, check_item_form};
 use crate::action::Input;
-use crate::form::{Breakpoints, Field, FieldAccess, Form, FormValue, Operation, RuleKind, Width, field};
+use crate::form::{Field, FieldAccess, Form, FormValue, Operation, Responsive, RuleKind, Width, field};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
 use crate::schema::Alignment;
@@ -73,7 +73,7 @@ pub struct Builder<M, E> {
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
-    block_picker_columns: Option<Breakpoints<u8>>,
+    block_picker_columns: Option<Responsive<u8>>,
     block_picker_width: Option<Width>,
     searchable: bool,
     block_numbers: bool,
@@ -271,8 +271,8 @@ impl<M, E> Builder<M, E> {
 
     /// Lays the picker's types of block out in `columns`, as in `block_picker_columns(2)`, rather
     /// than one under another. Groups stay whole, each in one column.
-    pub fn block_picker_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.block_picker_columns = Some(columns.into());
+    pub fn block_picker_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.block_picker_columns = Some(columns.into().into_responsive());
         self
     }
 
@@ -714,8 +714,8 @@ mod tests {
                 .map(|block| (&block["name"], &block["label"], &block["columns"]))
                 .collect::<Vec<_>>(),
             [
-                (&json!("heading"), &json!("Heading"), &json!({ "sm": 2 })),
-                (&json!("spacer"), &json!("Spacer"), &json!({ "sm": 1 })),
+                (&json!("heading"), &json!("Heading"), &json!({ "default": 1, "md": 2 })),
+                (&json!("spacer"), &json!("Spacer"), &json!({ "default": 1 })),
             ]
         );
         assert_eq!(
@@ -790,7 +790,7 @@ mod tests {
                 &schema["blockPreviews"],
             ),
             (
-                &json!({ "sm": 2 }),
+                &json!({ "default": 1, "md": 2 }),
                 &json!("2xl"),
                 &json!(true),
                 &json!(false),

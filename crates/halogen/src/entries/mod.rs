@@ -14,7 +14,7 @@ use crate::i18n::Label;
 use crate::model_column::label_for;
 use crate::resource::BoxFuture;
 pub use crate::schema::Alignment;
-use crate::schema::{self, Breakpoints, ColumnSpan, Operation, Visibility};
+use crate::schema::{self, ColumnSpan, Operation, Responsive, Visibility};
 use crate::url::is_safe_url;
 
 mod code_entry;
@@ -167,8 +167,9 @@ pub(crate) struct EntryBase<M> {
     alignment: Option<Alignment>,
     url: Option<Box<UrlFn<M>>>,
     open_url_in_new_tab: bool,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     state: Option<State<M>>,
     suffix: Option<Suffix<M>>,
 }
@@ -191,8 +192,9 @@ impl<M> EntryBase<M> {
             alignment: None,
             url: None,
             open_url_in_new_tab: false,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             state: None,
             suffix: None,
         }
@@ -276,12 +278,16 @@ impl<M> EntryBase<M> {
         self.open_url_in_new_tab = true;
     }
 
-    pub(crate) fn set_column_span(&mut self, span: Breakpoints<ColumnSpan>) {
+    pub(crate) fn set_column_span(&mut self, span: Responsive<ColumnSpan>) {
         self.column_span = span;
     }
 
-    pub(crate) fn set_column_start(&mut self, start: Breakpoints<u8>) {
+    pub(crate) fn set_column_start(&mut self, start: Responsive<u8>) {
         self.column_start = start;
+    }
+
+    pub(crate) fn set_column_order(&mut self, order: Responsive<i16>) {
+        self.column_order = order;
     }
 
     pub(crate) fn set_suffix_action<A: ActionName>(&mut self) {
@@ -375,6 +381,7 @@ impl<M> EntryBase<M> {
             should_open_url_in_new_tab: self.open_url_in_new_tab,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             suffix_action: None,
         }
     }
@@ -538,11 +545,11 @@ macro_rules! entry {
                 self
             }
 
-            /// Sets how many grid columns the entry spans: a number from the `sm` breakpoint up, or
-            /// [`Breakpoints`](crate::schema::Breakpoints) of numbers or `ColumnSpan`s.
+            /// Sets how many grid columns the entry spans: a number at every container size, or
+            /// [`Responsive`](crate::schema::Responsive) of numbers or `ColumnSpan`s.
             pub fn column_span(
                 mut self,
-                span: impl Into<$crate::schema::Breakpoints<$crate::schema::ColumnSpan>>,
+                span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>,
             ) -> Self {
                 self.entry.set_column_span(span.into());
                 self
@@ -551,14 +558,22 @@ macro_rules! entry {
             /// Spans every grid column, on every screen.
             pub fn column_span_full(mut self) -> Self {
                 self.entry
-                    .set_column_span($crate::schema::Breakpoints::all($crate::schema::ColumnSpan::Full));
+                    .set_column_span($crate::schema::Responsive::all($crate::schema::ColumnSpan::Full));
                 self
             }
 
-            /// Starts the entry at a grid column: a number from the `sm` breakpoint up, or
-            /// [`Breakpoints`](crate::schema::Breakpoints) of them.
-            pub fn column_start(mut self, start: impl Into<$crate::schema::Breakpoints<u8>>) -> Self {
+            /// Starts the entry at a grid column: a number at every container size, or
+            /// [`Responsive`](crate::schema::Responsive) of them.
+            pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
                 self.entry.set_column_start(start.into());
+                self
+            }
+
+            /// Places it in its grid's order at every size, before the components without one below zero and
+            /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+            /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+            pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
+                self.entry.set_column_order(order.into());
                 self
             }
         }

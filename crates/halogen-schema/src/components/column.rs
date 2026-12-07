@@ -4,7 +4,7 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoint, VerticalAlignment, is_false};
+use super::{Alignment, ContainerSize, VerticalAlignment, is_false};
 use crate::{Color, Icon};
 
 /// The props every built-in column has.
@@ -34,9 +34,9 @@ pub struct ColumnBase {
     /// The column's CSS width, as in `"1%"` or `"12rem"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
-    /// The breakpoint from which the column shows. Below it, the column is hidden.
+    /// The size of the table's container from which the column shows. Below it, the column is hidden.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub visible_from: Option<Breakpoint>,
+    pub visible_from: Option<ContainerSize>,
     /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
@@ -49,6 +49,27 @@ pub struct ColumnBase {
     /// Whether the column takes the width that the others leave, in the table and in a split.
     #[serde(default, skip_serializing_if = "is_false")]
     pub grow: bool,
+    /// The place the column takes on the card that shows a record where the table's container is
+    /// too narrow for its rows. Without one, the card leaves the column out, and the record's page
+    /// shows it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<CardRole>,
+}
+
+/// The place a column takes on a record's card, which shows the few values that tell records apart,
+/// so that a phone shows five to seven of them at once.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum CardRole {
+    /// The card's heading, which opens the record.
+    Title,
+    /// A line of text under the title.
+    Description,
+    /// A badge at the card's end, beside the title.
+    Badge,
+    /// A short value in the row of facts at the card's foot.
+    Meta,
 }
 
 /// The key under which a list's row carries its cells' [`CellState`]s, by column name. No model

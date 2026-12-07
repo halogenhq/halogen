@@ -2,7 +2,7 @@
 import {
     resolveForm,
     type AnyComponent,
-    type Breakpoints,
+    type Responsive,
     type FormStore,
     type FormStoreValues,
     type ResourceRecord,
@@ -33,7 +33,7 @@ const components = [
 function renderForm(
     record?: ResourceRecord,
     schema: AnyComponent[] = components,
-    columns?: Breakpoints<number>,
+    columns?: Responsive<number>,
     draft?: FormStoreValues,
 ) {
     const store: { current?: FormStore } = {};
@@ -203,21 +203,22 @@ describe('FormRenderer layout', () => {
         return screen.getByLabelText(label).closest<HTMLElement>('[data-slot="grid"] > *')!;
     }
 
-    it('lays the form out in two columns from sm up, which each component spans unless it sets its span', () => {
+    it('lays components without columns out in two columns from an md container up, which each spans unless it sets its span', () => {
         renderForm();
         const form = document.querySelector<HTMLElement>('[data-slot="grid"]')!;
-        expect(form.className).toContain('grid-cols-(--grid-columns) sm:grid-cols-(--grid-columns-sm)');
-        expect(form.className).not.toContain('md:');
+        expect(form.parentElement!.className).toBe('@container');
+        expect(form.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
+        expect(form.className).not.toContain('@sm:');
         expect(properties(form)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
-            '--grid-columns-sm': 'repeat(2, minmax(0, 1fr))',
+            '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
         });
         expect(item('Title').className).toBe('min-w-0 col-(--grid-column)');
         expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
     });
 
-    it("sets the form's columns at the breakpoints where they change", () => {
-        renderForm(undefined, components.slice(0, 1), { md: 2, xl: 3 });
+    it("sets the form's columns at the container sizes where they change", () => {
+        renderForm(undefined, components.slice(0, 1), { default: 1, md: 2, xl: 3 });
         expect(properties(document.querySelector<HTMLElement>('[data-slot="grid"]')!)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
@@ -226,7 +227,7 @@ describe('FormRenderer layout', () => {
         expect(properties(item('Title'))).toEqual({ '--grid-column': '1 / -1' });
     });
 
-    it("places a grid's components by breakpoint, within its columns", () => {
+    it("places and orders a grid's components by container size, within its columns", () => {
         const schema = [
             {
                 component: 'Grid',
@@ -241,13 +242,20 @@ describe('FormRenderer layout', () => {
                         columnSpan: { default: 'full', lg: 1 },
                         columnStart: { md: 2 },
                     },
-                    { component: 'TextInput', name: 'code', label: 'Code', required: false, columnSpan: { sm: 5 } },
+                    {
+                        component: 'TextInput',
+                        name: 'code',
+                        label: 'Code',
+                        required: false,
+                        columnSpan: { sm: 5 },
+                        columnOrder: { md: -1 },
+                    },
                 ],
             },
         ] as AnyComponent[];
         renderForm(undefined, schema);
         const grid = item('Title').parentElement!;
-        expect(grid.className).toContain('grid-cols-(--grid-columns) md:grid-cols-(--grid-columns-md)');
+        expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
         expect(properties(grid)).toEqual({
             '--grid-columns': 'repeat(1, minmax(0, 1fr))',
             '--grid-columns-md': 'repeat(2, minmax(0, 1fr))',
@@ -257,9 +265,13 @@ describe('FormRenderer layout', () => {
             '--grid-column': '1 / -1',
             '--grid-column-md': 'span 1 / span 1',
         });
-        expect(item('Slug').className).toBe('min-w-0 col-(--grid-column) md:col-(--grid-column-md)');
+        expect(item('Slug').className).toBe('min-w-0 col-(--grid-column) @md:col-(--grid-column-md)');
         expect(properties(item('Slug'))).toEqual({ '--grid-column': '1 / -1', '--grid-column-md': '2 / span 1' });
-        expect(properties(item('Code'))).toEqual({ '--grid-column': '1 / -1' });
+        expect(properties(item('Code'))).toEqual({
+            '--grid-column': '1 / -1',
+            '--grid-order': '0',
+            '--grid-order-md': '-1',
+        });
     });
 
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
@@ -274,7 +286,7 @@ describe('FormRenderer layout', () => {
             },
         ] as AnyComponent[];
         renderForm(undefined, schema);
-        const inline = 'sm:[&>[role=group]]:grid sm:[&>[role=group]]:grid-cols-3';
+        const inline = '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3';
         expect(item('Title').className).not.toContain(inline);
         expect(item('Slug').className).toContain(inline);
         expect(item('Email').className).toContain(inline);

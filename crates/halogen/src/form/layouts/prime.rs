@@ -5,7 +5,7 @@
 use std::marker::PhantomData;
 
 use super::content;
-use crate::schema::{self, Breakpoints, Color, ColumnSpan, Visibility};
+use crate::schema::{self, Color, ColumnSpan, Responsive, Visibility};
 
 /// A line of text among a form's components, in the muted text's color unless
 /// [`color`](Self::color) sets one.
@@ -16,8 +16,9 @@ use crate::schema::{self, Breakpoints, Color, ColumnSpan, Visibility};
 pub struct Text<M> {
     content: String,
     color: Option<Color>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -28,8 +29,9 @@ impl<M> Text<M> {
         Self {
             content: content.into(),
             color: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -47,6 +49,7 @@ impl<M> Text<M> {
             color: self.color,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
     }
@@ -64,8 +67,9 @@ pub struct Icon<M> {
     icon: schema::Icon,
     color: Option<Color>,
     label: Option<String>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -77,8 +81,9 @@ impl<M> Icon<M> {
             icon,
             color: None,
             label: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -103,6 +108,7 @@ impl<M> Icon<M> {
             label: self.label.clone(),
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
     }
@@ -122,8 +128,9 @@ pub struct Image<M> {
     alt: Option<String>,
     width: Option<u32>,
     height: Option<u32>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -145,8 +152,9 @@ impl<M> Image<M> {
             alt,
             width: None,
             height: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -172,6 +180,7 @@ impl<M> Image<M> {
             image_height: self.height,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
     }
@@ -186,8 +195,9 @@ content!(Image, "image");
 /// ```
 pub struct UnorderedList<M> {
     items: Vec<String>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -197,8 +207,9 @@ impl<M> UnorderedList<M> {
     pub fn new<I: Into<String>>(items: impl IntoIterator<Item = I>) -> Self {
         Self {
             items: items.into_iter().map(Into::into).collect(),
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -209,6 +220,7 @@ impl<M> UnorderedList<M> {
             items: self.items.clone(),
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
     }

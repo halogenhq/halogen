@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::components::is_false;
-use crate::{Action, Breakpoint, Color, Icon, Live};
+use crate::{Action, Color, Icon, Live};
 
 /// A group of the panel's sidebar. The items without a group form one group without a label.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -91,6 +91,22 @@ pub enum SidebarCollapsible {
     None,
 }
 
+/// One of Tailwind's breakpoints, a width of the window: the shell alone lays out by it, while what
+/// the pages hold follows the width of its own container (see [`ContainerSize`](crate::ContainerSize)).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum ScreenSize {
+    /// `sm`, 40rem.
+    Sm,
+    /// `md`, 48rem.
+    Md,
+    /// `lg`, 64rem.
+    Lg,
+    /// `xl`, 80rem.
+    Xl,
+}
+
 /// The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
 /// this user.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -111,7 +127,7 @@ pub struct Sidebar {
     pub is_collapsed: bool,
     /// The breakpoint below which it opens over the page, or the renderer's, `lg`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub breakpoint: Option<Breakpoint>,
+    pub breakpoint: Option<ScreenSize>,
 }
 
 impl SidebarCollapsible {
@@ -216,6 +232,19 @@ impl ThemeMode {
     pub(crate) fn is_system(&self) -> bool {
         *self == Self::System
     }
+}
+
+/// How much room the panel's controls, rows and sections take, as one set of the design system's
+/// tokens. Whatever the density, a control on a touch screen keeps a hit area of at least 44px.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "lowercase")]
+pub enum Density {
+    /// Controls, rows and gaps at their full size, the default.
+    #[default]
+    Comfortable,
+    /// Smaller controls, rows and gaps, which show more of a list or a form at once.
+    Compact,
 }
 
 /// A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
@@ -341,7 +370,7 @@ mod tests {
             width: Some("18rem".into()),
             collapsed_width: Some("4rem".into()),
             is_collapsed: true,
-            breakpoint: Some(Breakpoint::Md),
+            breakpoint: Some(ScreenSize::Md),
         };
         assert_eq!(
             round_trip(sidebar),

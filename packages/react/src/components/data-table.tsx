@@ -1,4 +1,6 @@
 import {
+    COLOR_CLASSES,
+    colorClass,
     defaultLayout,
     isSafeUrl,
     linkCacheTags,
@@ -18,7 +20,7 @@ import {
     writeStorage,
     type ActionItem,
     type Alignment,
-    type Breakpoint,
+    type ContainerSize,
     type BulkActionNames,
     type Color,
     type RecordVersions,
@@ -93,6 +95,7 @@ import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
@@ -103,7 +106,6 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
@@ -336,12 +338,19 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
 /** The cells of a table with borders between its columns. */
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
-/** A column shown from a breakpoint up is hidden below it. */
-const VISIBLE_FROM: Record<Breakpoint, string> = {
-    sm: 'hidden sm:table-cell',
-    md: 'hidden md:table-cell',
-    lg: 'hidden lg:table-cell',
-    xl: 'hidden xl:table-cell',
+/** A column shown from a container size up is hidden in a narrower table. */
+const VISIBLE_FROM: Record<ContainerSize, string> = {
+    xs: 'hidden @xs:table-cell',
+    sm: 'hidden @sm:table-cell',
+    md: 'hidden @md:table-cell',
+    lg: 'hidden @lg:table-cell',
+    xl: 'hidden @xl:table-cell',
+    '2xl': 'hidden @2xl:table-cell',
+    '3xl': 'hidden @3xl:table-cell',
+    '4xl': 'hidden @4xl:table-cell',
+    '5xl': 'hidden @5xl:table-cell',
+    '6xl': 'hidden @6xl:table-cell',
+    '7xl': 'hidden @7xl:table-cell',
 };
 
 /**
@@ -479,8 +488,8 @@ function ListTable({
     // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
     // scrolls through, so it scrolls with them.
-    const narrow = useIsMobile('sm');
-    const phone = useIsMobile('md');
+    const narrow = useIsBelow('sm');
+    const phone = useIsBelow('md');
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
     const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
@@ -952,7 +961,7 @@ function ListTable({
     /** The tint of a row: its record's color, or else every other row's in a striped table. */
     const rowTint = (record: ResourceRecord, index: number) => {
         const color = recordColor(record);
-        if (color) return ROW_TINTS[color];
+        if (color) return colorClass(color, 'tint');
         return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
     };
 
@@ -1262,17 +1271,23 @@ function ListTable({
                         )}
                     </RowsContext>
                 ) : (
-                    /* Its own stacking context, which keeps the pinned cells and the header under the page's top bar. */
+                    /*
+                     * Its own stacking context, which keeps the pinned cells and the header under the page's top bar,
+                     * and the container whose size shows the columns that show from one.
+                     */
                     <div
                         ref={frame}
-                        data-density={layout.density}
-                        className="group/table relative isolate overflow-hidden rounded-lg border"
+                        data-halogen-density={layout.density}
+                        className="group/table @container relative isolate overflow-hidden rounded-lg border"
                     >
                         {!startEdge && <ScrollShadow side="start" />}
                         {!endEdge && <ScrollShadow side="end" />}
                         <Table
-                            ref={tableElement}
-                            containerRef={scroller}
+                            ref={(table) => {
+                                // The registry's table scrolls in the container it wraps itself in.
+                                tableElement.current = table;
+                                scroller.current = table?.parentElement as HTMLDivElement | null;
+                            }}
                             aria-busy={loading}
                             className={cn(resource.table.columnBorders && COLUMN_BORDERS)}
                         >
@@ -1543,18 +1558,20 @@ function ListTable({
             )}
         </>
     );
-    // A sidebar of filters sits before or after the list from `lg` up, and above it on a narrower screen.
+    // A sidebar of filters sits before or after the list where its region holds both, and above it in a narrower one.
     const list = filtersSide ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <aside
-                aria-label={t('table.filters.label')}
-                className={cn('shrink-0 lg:w-72', filtersSide === 'end' && 'lg:order-last')}
-            >
-                <Suspense fallback={filtersLoading}>
-                    <FiltersPanel {...filterProps} />
-                </Suspense>
-            </aside>
-            <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
+        <div className="@container">
+            <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+                <aside
+                    aria-label={t('table.filters.label')}
+                    className={cn('shrink-0 @4xl:w-72', filtersSide === 'end' && '@4xl:order-last')}
+                >
+                    <Suspense fallback={filtersLoading}>
+                        <FiltersPanel {...filterProps} />
+                    </Suspense>
+                </aside>
+                <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
+            </div>
         </div>
     ) : (
         listBody
@@ -1940,7 +1957,7 @@ function isDocumentLoad() {
 }
 
 /**
- * The classes of a column's header and cells: its alignment, from which breakpoint it shows, and the width that a
+ * The classes of a column's header and cells: its alignment, from which container size it shows, and the width that a
  * column that grows takes from the others.
  */
 function columnClassName(column: Column | undefined) {
@@ -2088,21 +2105,8 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
 /** The key under which a row carries the color that the table's `record_color` gives its record. */
 const RECORD_COLOR = '$color';
 
-/**
- * The tint of a row, and of its pinned cells, which cover the cells that scroll under them, by its record's color:
- * each color's subtle token, on which its text and badges hold their contrast.
- */
-const ROW_TINTS: Record<Color, string> = {
-    primary: 'bg-primary-subtle',
-    gray: 'bg-gray-subtle',
-    success: 'bg-success-subtle',
-    warning: 'bg-warning-subtle',
-    danger: 'bg-danger-subtle',
-    info: 'bg-info-subtle',
-};
-
 /** The color that the table's `record_color` gives `record`, if any. */
 function recordColor(record: ResourceRecord): Color | undefined {
     const color = record[RECORD_COLOR];
-    return typeof color === 'string' && Object.hasOwn(ROW_TINTS, color) ? (color as Color) : undefined;
+    return typeof color === 'string' && Object.hasOwn(COLOR_CLASSES, color) ? (color as Color) : undefined;
 }

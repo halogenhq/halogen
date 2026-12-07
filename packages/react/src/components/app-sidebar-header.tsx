@@ -40,7 +40,8 @@ export function AppSidebarHeader({
     place: NavigationPlace;
 }) {
     const { panel } = usePage().props;
-    const { isMobile } = useSidebar();
+    const t = useTranslator();
+    const { isMobile, open, openMobile } = useSidebar();
     // A sidebar that never collapses has its toggle only where it opens over the page.
     const toggle =
         place === 'sidebar' ? isMobile || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && isMobile;
@@ -50,7 +51,11 @@ export function AppSidebarHeader({
         <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-[inherit] border-b bg-background px-4">
             {toggle && (
                 <>
-                    <SidebarTrigger className="-ms-1" />
+                    <SidebarTrigger
+                        className="-ms-1"
+                        aria-label={t('layout.sidebar.toggle')}
+                        aria-expanded={isMobile ? openMobile : open}
+                    />
                     <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
                 </>
             )}
@@ -99,7 +104,7 @@ export function PageBreadcrumbs({ title, breadcrumbs }: { title: string; breadcr
     return (
         <>
             {crumbs.length > 0 && (
-                <Breadcrumb className="hidden min-w-0 sm:block">
+                <Breadcrumb aria-label={t('layout.breadcrumbs')} className="hidden min-w-0 sm:block">
                     <BreadcrumbList className="flex-nowrap">
                         {crumbs.map((crumb, index) => (
                             <Fragment key={index}>
