@@ -15,6 +15,7 @@ import type {
     FieldBase,
     FieldPatch,
     FormAction,
+    FormTransform,
     Operation,
     OptionLabel,
     RecordActionState,
@@ -337,15 +338,61 @@ export function derivedValues(
 
 /**
  * The values the fields start with: the record's, a repeater item's or a block's, or on the create page, the fields'
- * defaults.
+ * defaults. Without a record, a repeater starts with its `defaultItems`, or its `minItems` when that is more, each of
+ * its fields' defaults.
  */
 export function initialValues(fields: FormField[], record?: Record<string, unknown>): FormStoreValues {
     return Object.fromEntries(
         fields.flatMap((component) => {
-            const value = initialValue(component, record ? record[component.name] : component.default);
+            const value = record ? initialValue(component, record[component.name]) : startValue(component);
             return value === undefined ? [] : [[component.name, value]];
         }),
     );
+}
+
+/** The value a field starts with in a form without a record. */
+function startValue(component: FormField): FormDataConvertible | undefined {
+    if (isBuiltin(component) && component.component === 'Repeater') {
+        const count = Math.max(component.defaultItems ?? 0, component.minItems ?? 0);
+        if (count > 0) return Array.from({ length: count }, () => initialValues(shownFields(component.children)));
+    }
+    return initialValue(component, component.default);
+}
+
+/**
+ * Runs a form action's `transform` over a form's `values` and `fields`, as the browser does alone: `set` writes the
+ * value that the field derives from another through `setValue`, unless `isLocked` says the user can't change the
+ * field, and `copy` puts a field's value on the clipboard and tells `copied` whether it did.
+ */
+export function runTransform(
+    transform: FormTransform,
+    form: {
+        fields: FormField[];
+        values: Record<string, FormDataConvertible>;
+        isLocked: (name: string) => boolean;
+        setValue: (name: string, value: FormDataConvertible) => void;
+        copied: (done: boolean) => void;
+    },
+): void {
+    switch (transform.type) {
+        case 'set': {
+            const field = form.fields.find((candidate) => candidate.name === transform.field);
+            const value =
+                field && initialValue(field, derive(transform.using, form.values[transform.from], form.values));
+            if (value !== undefined && !form.isLocked(transform.field)) form.setValue(transform.field, value);
+            return;
+        }
+        case 'copy': {
+            const value = form.values[transform.field];
+            void navigator.clipboard.writeText(value == null ? '' : String(value)).then(
+                () => form.copied(true),
+                () => form.copied(false),
+            );
+            return;
+        }
+        default:
+            throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
+    }
 }
 
 /**

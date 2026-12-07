@@ -10,13 +10,13 @@ import pkg from './package.json' with { type: 'json' };
 // file field's image preparation, as `@halogenhq/core/image`, `src/chart.ts`, a chart widget's buckets and
 // comparisons, as `@halogenhq/core/chart`, `src/import.ts`, how an import's dialog reads a file's header row, as
 // `@halogenhq/core/import`, `src/table.ts`, a list's sort, groups and search, as `@halogenhq/core/table`,
-// `src/filters.ts`, a table's filters and their form, as `@halogenhq/core/filters`, `src/date-filter.ts`, a date
-// filter's presets and range ends, as `@halogenhq/core/date-filter`, `src/query-builder.ts`, a table's query
-// builder's rules, as `@halogenhq/core/query-builder`, and `src/rich-content.ts`, the editors' mentions, custom
-// blocks and Markdown images, as `@halogenhq/core/rich-content`. Every renderer's panel bundle compiles core from
-// its sources instead. The
-// host provides Inertia, so that its code and the panel share one router, and installs the other dependencies beside
-// the package.
+// `src/sortable.ts`, how a list field's items are reordered, as `@halogenhq/core/sortable`, `src/filters.ts`, a
+// table's filters and their form, as `@halogenhq/core/filters`, `src/date-filter.ts`, a date filter's presets and
+// range ends, as `@halogenhq/core/date-filter`, `src/query-builder.ts`, a table's query builder's rules, as
+// `@halogenhq/core/query-builder`, and `src/rich-content.ts`, the editors' mentions, custom blocks and Markdown
+// images, as `@halogenhq/core/rich-content`. Every renderer's panel bundle compiles core from its sources instead.
+// The host provides Inertia, so that its code and the panel share one router, and installs the other dependencies
+// beside the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
 const outDir = fileURLToPath(new URL('./dist', import.meta.url));
@@ -66,6 +66,7 @@ export default defineConfig({
                 chart: 'src/chart.ts',
                 import: 'src/import.ts',
                 table: 'src/table.ts',
+                sortable: 'src/sortable.ts',
                 filters: 'src/filters.ts',
                 'date-filter': 'src/date-filter.ts',
                 'query-builder': 'src/query-builder.ts',

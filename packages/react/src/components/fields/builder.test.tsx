@@ -112,8 +112,19 @@ describe('BuilderField', () => {
         expect(document.getElementById('content.1.data.anchor')?.closest('[hidden]')).not.toBeNull();
     });
 
-    it('moves, clones and deletes blocks, up to its max items', async () => {
+    it('moves a block by the keys on its handle, and announces where it lands', async () => {
         const store = await renderForm({ content: [intro, gap] });
+        expect(screen.queryByRole('button', { name: 'Move Spacer 2 up' })).toBeNull();
+        const handle = screen.getByRole('button', { name: 'Reorder Spacer 2' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        fireEvent.keyDown(handle, { key: 'ArrowUp' });
+        fireEvent.keyDown(handle, { key: ' ' });
+        expect(store.current.values.content).toEqual([gap, intro]);
+        await waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Dropped Spacer 2 at position 1 of 2.'));
+    });
+
+    it('moves, clones and deletes blocks with its buttons, up to its max items', async () => {
+        const store = await renderForm({ content: [intro, gap] }, {}, { ...builder, reorderableWithButtons: true });
         fireEvent.click(screen.getByRole('button', { name: 'Move Spacer 2 up' }));
         expect(store.current.values.content).toEqual([gap, intro]);
         fireEvent.click(screen.getByRole('button', { name: 'Clone Heading 2' }));
@@ -121,6 +132,21 @@ describe('BuilderField', () => {
         expect(screen.queryByRole('button', { name: 'Add to Content' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Delete Spacer 1' }));
         expect(store.current.values.content).toEqual([intro, intro]);
+    });
+
+    it('adds a block between two, and deletes one once the user confirms', async () => {
+        const store = await renderForm(
+            { content: [intro, gap] },
+            {},
+            { ...builder, addBetween: true, requiresDeleteConfirmation: true },
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'Insert after Heading 1' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Spacer' }));
+        expect(store.current.values.content).toEqual([intro, { type: 'spacer', data: { height: 16 } }, gap]);
+        fireEvent.click(screen.getByRole('button', { name: 'Delete Heading 1' }));
+        const dialog = await screen.findByRole('alertdialog', { name: 'Delete Heading 1?' });
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Delete Heading 1' }));
+        expect(store.current.values.content).toEqual([{ type: 'spacer', data: { height: 16 } }, gap]);
     });
 
     it('shows an error under the field of the block it names, and one of a block of no declared type on it', async () => {

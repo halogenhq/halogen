@@ -1,5 +1,4 @@
 import {
-    derive,
     derivedValues,
     failed,
     followers,
@@ -12,6 +11,7 @@ import {
     mergeConflict,
     mergePatches,
     resolveForm,
+    runTransform,
     shownFields,
     type ActionsEndpoint,
     type AnyComponent,
@@ -24,11 +24,11 @@ import {
     type FormStatePatch,
     type FormStore,
     type FormStoreValues,
-    type FormTransform,
     type LiveEndpoint,
     type Operation,
     type RecordActionState,
     type ResourceRecord,
+    type Translator,
 } from '@halogenhq/core';
 import { HttpResponseError, type UseFormSubmitOptions } from '@inertiajs/core';
 import { http, router, useForm } from '@inertiajs/react';
@@ -214,29 +214,16 @@ export function useFormStore(
         return operation === 'view' ? undefined : { disabled: isFieldLocked(transform.field) };
     };
 
-    const runTransform = (transform: FormTransform) => {
-        switch (transform.type) {
-            case 'set': {
-                const field = fields.find((candidate) => candidate.name === transform.field);
-                const value = field && initialValue(field, derive(transform.using, data[transform.from], data));
-                if (value !== undefined && !isFieldLocked(transform.field)) setValue(transform.field, value);
-                return;
-            }
-            case 'copy': {
-                const value = data[transform.field];
-                void navigator.clipboard
-                    .writeText(value == null ? '' : String(value))
-                    .then(() => toast({ status: 'success', title: t('forms.actions.copied') }))
-                    .catch(() => toast({ status: 'danger', title: t('forms.actions.copy_failed') }));
-                return;
-            }
-            default:
-                throw new Error(`Unknown transform ${JSON.stringify(transform satisfies never)}`);
-        }
-    };
-
     const runAction = (action: FormAction) => {
-        if (action.transform) return runTransform(action.transform);
+        if (action.transform) {
+            return runTransform(action.transform, {
+                fields,
+                values: data,
+                isLocked: isFieldLocked,
+                setValue,
+                copied: (done) => copied(t, done),
+            });
+        }
         // A save that runs would race the action for the session, as a live change would.
         if (!actions || runningAction || writing || processing) return;
         const state = actions.states[action.name];
@@ -442,4 +429,13 @@ function responseMessage(failure: HttpResponseError): string | undefined {
     } catch {
         return undefined;
     }
+}
+
+/** Tells the user whether a form action copied a field's value. */
+export function copied(t: Translator, done: boolean) {
+    toast(
+        done
+            ? { status: 'success', title: t('forms.actions.copied') }
+            : { status: 'danger', title: t('forms.actions.copy_failed') },
+    );
 }

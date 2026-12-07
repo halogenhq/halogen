@@ -1,1 +1,0 @@
-import{C as e}from"./app-Dib7c-f-.js";function t(){return e().props.panel.timezone}export{t};
