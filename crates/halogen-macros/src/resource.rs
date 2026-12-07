@@ -64,7 +64,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let user_name = &user.segments.last().expect("a path has a segment").ident;
     let filter_signature = format!(
         "(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>`, or with \
-         a form, `input: &YourInput`"
+         a form, `input: &YourInput"
     );
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
     check_hook_names(&block.items, &filter_methods)?;

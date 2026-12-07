@@ -12,7 +12,7 @@ use crate::schema;
 use crate::table::FilterValue;
 
 /// A chip above the list that says what a custom filter keeps, which the filter's
-/// [`indicators`](super::QueryFilter::indicators) give for its input.
+/// [`indicators`](crate::table::QueryFilter::indicators) give for its input.
 ///
 /// ```ignore
 /// Indicator::new(format!("Reading time from {min} min")).removing(ReadingTime::min)
@@ -60,8 +60,8 @@ impl Indicator {
     }
 }
 
-/// The form of a custom filter, which a [`QueryFilter`](super::QueryFilter)'s
-/// [`schema`](super::QueryFilter::schema) builds over its input.
+/// The form of a custom filter, which a [`QueryFilter`](crate::table::QueryFilter)'s
+/// [`schema`](crate::table::QueryFilter::schema) builds over its input.
 pub trait FilterForm: Send + Sync {
     /// The form's schema.
     fn to_schema(&self) -> schema::Form;

@@ -1,4 +1,4 @@
-error: `QueryFilter::new("mine")` needs a method that applies it: `#[filter("mine")] fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>` in this `impl`
+error: `QueryFilter::new("mine")` needs a method that applies it: `#[filter("mine")] fn mine(query: Builder<Post>, user: &User, value: &FilterValue) -> Builder<Post>`, or with a form, `input: &YourInput` in this `impl`
   --> tests/ui/query_filter_without_a_method.rs:15:41
    |
 15 |         table.filters((QueryFilter::new("mine").toggle(),))
