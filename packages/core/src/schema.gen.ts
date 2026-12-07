@@ -232,7 +232,24 @@ formActions: { [key in string]: RecordActionState },
  * Whether the page is the panel's profile, which the form that changes the user's password
  * follows.
  */
-isProfile: boolean, };
+isProfile: boolean,
+/**
+ * The labels of the records that the form's relationship selects hold, by field.
+ */
+optionLabels?: OptionLabels | null,
+/**
+ * The page's table, under its form, whose state lives under `table` in the query string: none
+ * when the page has no table.
+ */
+table?: TableWidgetData | null,
+/**
+ * The widgets above the page's content that the user may see.
+ */
+headerWidgets: Array<Widget>,
+/**
+ * The widgets below the page's content that the user may see.
+ */
+footerWidgets: Array<Widget>, } & WidgetData;
 
 /**
  * The props of a resource's list, `Halogen/Resources/Index`.
@@ -1453,6 +1470,10 @@ slug: string,
  */
 title: string,
 /**
+ * The line under the page's heading, when it has one.
+ */
+subheading?: string | null,
+/**
  * The page's form, of fields, entries and layouts.
  */
 form: Form,
@@ -1460,6 +1481,11 @@ form: Form,
  * Whether the page submits its form. A page that doesn't shows its form read-only.
  */
 hasSubmit?: boolean,
+/**
+ * Why the user may not submit the page's form, which shows above the form, read-only and without
+ * its submit button, when the page submits but its `authorize_submit` denies the user.
+ */
+submitDenial?: string | null,
 /**
  * The actions in the page's header, which run on no record.
  */

@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 use super::{FileUrls, OptionLabels, ResourceRecord, SharedProps, WidgetData};
-use crate::{Dashboard, Page, RecordActionState};
+use crate::{Dashboard, Page, RecordActionState, TableWidgetData, Widget};
 
 /// The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
 /// sends the shared ones alone.
@@ -66,7 +66,7 @@ pub struct PageError {
 /// The props of a schema page, `Halogen/Pages/Show`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub struct PagesShowProps {
     /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
     #[serde(flatten)]
@@ -92,4 +92,20 @@ pub struct PagesShowProps {
     /// follows.
     #[serde(default)]
     pub is_profile: bool,
+    /// The labels of the records that the form's relationship selects hold, by field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub option_labels: Option<OptionLabels>,
+    /// The page's table, under its form, whose state lives under `table` in the query string: none
+    /// when the page has no table.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table: Option<TableWidgetData>,
+    /// The widgets above the page's content that the user may see.
+    #[serde(default)]
+    pub header_widgets: Vec<Widget>,
+    /// The widgets below the page's content that the user may see.
+    #[serde(default)]
+    pub footer_widgets: Vec<Widget>,
+    /// The data of each widget, under its prop; a prop of any other name is refused.
+    #[serde(flatten)]
+    pub widgets: WidgetData,
 }

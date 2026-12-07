@@ -184,6 +184,47 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
         }
     });
+    // A policy method's decision: a `bool` or an `Access`, or a `laravel::Result` of either.
+    let authorize_submit = function("authorize_submit").map(|authorize| {
+        let call = call(authorize, quote!(user));
+        quote! {
+            async fn authorize_submit(user: &Self::User) -> ::laravel::Result<::laravel::auth::Access> {
+                ::laravel::auth::Decision::into_access(#call)
+            }
+        }
+    });
+    let heading = |name: &str, output: TokenStream| {
+        function(name).map(|function| {
+            let ident = &function.sig.ident;
+            quote! {
+                fn #ident(user: &Self::User, data: ::core::option::Option<&Self::Data>) -> #output {
+                    #page::#ident(user, data)
+                }
+            }
+        })
+    };
+    let title_fn = heading("title", quote!(::std::string::String));
+    let subheading = heading("subheading", quote!(::core::option::Option<::std::string::String>));
+    let widgets = ["header_widgets", "footer_widgets"].map(|name| {
+        function(name).map(|function| {
+            let ident = &function.sig.ident;
+            quote! {
+                fn #ident(
+                    widgets: ::halogen::widgets::Widgets<Self::User>,
+                ) -> ::halogen::widgets::Widgets<Self::User> {
+                    #page::#ident(widgets)
+                }
+            }
+        })
+    });
+    let table = function("table").map(|table| {
+        let ident = &table.sig.ident;
+        quote! {
+            fn #ident() -> ::core::option::Option<::halogen::PageTable<Self::User>> {
+                ::core::option::Option::Some(#page::#ident())
+            }
+        }
+    });
 
     let name = page.to_string();
     let base = name
@@ -233,6 +274,22 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             type User = #user;
 
             const SLUG: &'static str = #slug;
+
+            fn transaction<'a, T: ::core::marker::Send + 'a>(
+                enabled: bool,
+                write: ::core::pin::Pin<
+                    ::std::boxed::Box<
+                        dyn ::core::future::Future<Output = ::laravel::Result<T>> + ::core::marker::Send + 'a,
+                    >,
+                >,
+            ) -> ::core::pin::Pin<
+                ::std::boxed::Box<dyn ::core::future::Future<Output = ::laravel::Result<T>> + ::core::marker::Send + 'a>,
+            > {
+                if !enabled {
+                    return write;
+                }
+                ::std::boxed::Box::pin(::laravel::db::transaction(async move |_| write.await))
+            }
         }
 
         impl ::halogen::Page for #page {
@@ -256,6 +313,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #navigation_badge
             #header_actions
             #submit
+            #authorize_submit
+            #title_fn
+            #subheading
+            #(#widgets)*
+            #table
         }
     })
 }
@@ -331,6 +393,45 @@ mod tests {
         assert!(tokens.contains("const HAS_SUBMIT : bool = true"), "{tokens}");
         assert!(!tokens.contains("fn mount"), "{tokens}");
         assert!(!tokens.contains("MAX_CONTENT_WIDTH"), "{tokens}");
+    }
+
+    #[test]
+    fn the_page_forwards_its_capabilities_and_runs_its_writes_in_the_panels_transaction() {
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view),
+            quote!(
+                impl SettingsPage {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+
+                    fn authorize_submit(user: &User) -> Access {
+                        SettingsPolicy::update(user)
+                    }
+
+                    fn subheading(_user: &User, _data: Option<&Settings>) -> Option<String> {
+                        None
+                    }
+
+                    fn table() -> PageTable<User> {
+                        PageTable::source(Report, Table::new())
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains(":: laravel :: auth :: Decision :: into_access (SettingsPage :: authorize_submit (user))"),
+            "{tokens}"
+        );
+        assert!(tokens.contains("fn subheading"), "{tokens}");
+        assert!(!tokens.contains("fn title"), "{tokens}");
+        assert!(
+            tokens.contains(":: core :: option :: Option :: Some (SettingsPage :: table ())"),
+            "{tokens}"
+        );
+        assert!(tokens.contains(":: laravel :: db :: transaction"), "{tokens}");
     }
 
     #[test]

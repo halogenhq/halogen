@@ -305,11 +305,18 @@ pub struct Page {
     pub slug: String,
     /// The page's heading and title.
     pub title: String,
+    /// The line under the page's heading, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subheading: Option<String>,
     /// The page's form, of fields, entries and layouts.
     pub form: Form,
     /// Whether the page submits its form. A page that doesn't shows its form read-only.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub has_submit: bool,
+    /// Why the user may not submit the page's form, which shows above the form, read-only and without
+    /// its submit button, when the page submits but its `authorize_submit` denies the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub submit_denial: Option<String>,
     /// The actions in the page's header, which run on no record.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub header_actions: Vec<ActionItem>,
