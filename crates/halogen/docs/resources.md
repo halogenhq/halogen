@@ -176,7 +176,7 @@ The block must declare `form` and `table`, and may add any of these functions:
 | `toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` | The table's toolbar, with the [bulk actions](actions.md#bulk-actions) on the selected rows and the actions that run on no record. |
 | `index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions` | The header's actions on the list, the create page, the edit page and the View page, each as an `Actions<Self>` (see [Listing a resource's actions](actions.md#listing-a-resources-actions)). |
 | `relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` | The [relation managers](#relation-managers) of the edit and View pages, in a section under the record or in tabs. |
-| `header_widgets`, `footer_widgets` | The [widgets](panel.md#widgets) above and below the list and the record's pages. |
+| `header_widgets(widgets: Widgets<User>) -> Widgets<User>`, `footer_widgets` | The [widgets](panel.md#placement-and-loading) above and below the list and the record's edit and View pages. Each shows on all three, unless `on(WidgetPage::Index)`, `Edit` or `View` places it on some of them alone, as The Forge's weekly chart of posts heads the list and leaves a post's own pages to the post. |
 | `navigation_badge(user: &User) -> laravel::Result<Option<Badge>>` | The badge on the sidebar's item (see [Labels, URLs and navigation](#labels-urls-and-navigation)). |
 | `export`, `import` | The [export and the import](#exports-and-imports) of the list. |
 | `#[filter("name")]` methods | What a [`QueryFilter`](filters.md#query-filters) of that name does to the query. |
@@ -251,6 +251,7 @@ impl PostResource {
 `query` returns the query without running it, so it isn't `async`. The scope holds wherever the panel reaches the model through a relationship:
 
 - another resource's relationship select or filter offers only the records inside it, and a write that picks one outside it is an error on the field;
+- a dashboard's relationship filter offers only the records inside it, as The Forge's Section offers the categories that the user may see;
 - the edit modal of a select's `edit_option_form()` finds the chosen record within it;
 - a [relationship entry](entries.md#relationships-and-lists) on another resource's View page shows only the records inside it;
 - a relation manager's records keep to the scope of the related model's resource;
@@ -333,7 +334,7 @@ The panel decides the order of the sidebar's groups and the links it adds to the
 
 ## The create and edit pages
 
-The create page, at `/admin/categories/create`, and the edit page, at `/admin/categories/{key}/edit`, both show the resource's form. The form spans the page's content width, which is the resource's `max_content_width` or else the panel's, and draws no card around itself, so its sections are the cards. On the edit page, the [relation managers](#relation-managers) and the [widgets](panel.md#widgets) sit in the same column as the form, with the same left and right edges.
+The create page, at `/admin/categories/create`, and the edit page, at `/admin/categories/{key}/edit`, both show the resource's form. The form spans the page's content width, which is the resource's `max_content_width` or else the panel's, and draws no card around itself, so its sections are the cards. On the edit page, the [relation managers](#relation-managers) and the [widgets](panel.md#placement-and-loading) placed there sit in the same column as the form, with the same left and right edges.
 
 `form.max_width(Width::FourExtraLarge)` narrows a short form whose fields would otherwise stretch across a wide screen, and the edit page's managers narrow with it, so the column keeps one width from the form down to the last manager. The width is the form's own setting rather than the resource's, so a [schema page's](panel.md#schema-pages) form, such as a settings page, takes the same `max_width`, and every renderer reads it from the form's schema. [The form's width and contents](fields.md#the-forms-width-and-contents) covers the form's grid and its table of contents.
 
@@ -347,7 +348,7 @@ A resource that declares `infolist` lays the page out with its [entries](entries
 
 The policy's `update` authorizes the View page, unless the resource sets `view = true`, which hands the decision to the policy's `view(user, record)`. A user whom `view` allows and `update` refuses then opens a record's View page from its row, where everyone else opens its edit page.
 
-Edit is the only action in the View page's header, unless `view_header_actions` lists [others](actions.md#listing-a-resources-actions). The Forge's issues put Send there, since the editor reads an issue through before sending it. A record that holds little can open in a modal over the list rather than on its View page, as a category does through its `ViewAction` with `in_modal()`.
+Edit is the only action in the View page's header, unless `view_header_actions` lists [others](actions.md#listing-a-resources-actions). The Forge's issues put Send there, since the editor reads an issue through before sending it. A record that holds little can open in a modal over the list rather than on its View page, as a category does through its `ViewAction` with `in_modal()`. A venue's View page alone shows the meetups it has held, through a footer widget placed with `on(WidgetPage::View)`.
 
 ## Rules that need the user
 
@@ -1082,7 +1083,7 @@ fn day_first(cell: &str) -> Option<String> {
 # fn main() {}
 ```
 
-A queued export's or import's files stay for a week on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`, until the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes them. Formula injection, the caps on an import's file, who may download the files, and which disks may hold them are covered in [Security](security.md#exports-and-imports).
+A queued export's or import's files live on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`. They stay for the panel's `exports_retention`, a week unless set: past it, the link in the user's notification says that the file expired, and the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes it. Formula injection, the caps on an import's file, who may download the files, and which disks may hold them are covered in [Security](security.md#exports-and-imports).
 
 ### The export
 

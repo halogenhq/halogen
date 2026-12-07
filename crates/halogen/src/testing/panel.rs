@@ -521,9 +521,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         }
     }
 
-    /// The URL of the page `P`, schema or custom, such as `/admin/settings`.
+    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, or the panel's
+    /// own path for the home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        format!("{}/{}", self.path, P::SLUG)
+        match P::SLUG {
+            "" => self.path.clone(),
+            slug => format!("{}/{slug}", self.path),
+        }
+    }
+
+    /// Fetches the options of the relationship select on `field` of the page `P`, such as a
+    /// dashboard's filter, filtered by the [`search`](Self::search).
+    #[track_caller]
+    pub fn page_options<P: PanelPage<User = U>>(&self, field: &str) -> TestRequest {
+        let mut url = format!("{}/fields/{field}/options", self.page_url::<P>());
+        if !self.query.is_empty() {
+            url.push('?');
+            url.push_str(&self.query);
+        }
+        self.app.get(url)
     }
 
     /// Visits the page `P`, schema or custom.

@@ -6,10 +6,6 @@ use crate::Panel;
 use crate::export::DIRECTORY;
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
 
-/// How long the files of exports and imports stay: a queued export's file, the rows that an import
-/// failed on, and the rows that a batch which never finished left behind.
-const FILE_RETENTION_DAYS: i64 = 7;
-
 /// The disks of a panel's files, which `halogen:prune` cleans. `None` is the default disk.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct PanelFiles {
@@ -18,6 +14,9 @@ pub(crate) struct PanelFiles {
     /// The disks of the exports' and imports' files: the panel's, and those that their `file_disk`
     /// names.
     files: Vec<Option<String>>,
+    /// How many seconds the exports' and imports' files stay: a queued export's file, the rows that an
+    /// import failed on, and the rows that a batch which never finished left behind.
+    retention: i64,
 }
 
 impl PanelFiles {
@@ -37,6 +36,7 @@ impl PanelFiles {
         Self {
             uploads: panel.files_disk.clone(),
             files,
+            retention: panel.exports_retention,
         }
     }
 }
@@ -56,8 +56,9 @@ impl Pruned {
 }
 
 /// Delete the panel's stale files: the uploads that no save took within a day, and the files of
-/// exports and imports older than a week. Schedule it, as in `schedule.command("halogen:prune").hourly()`.
-/// A file that can't be deleted is reported, the others are deleted, and the command fails.
+/// exports and imports older than the panel's `exports_retention`, a week unless set. Schedule it,
+/// as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted is reported, the
+/// others are deleted, and the command fails.
 #[command("halogen:prune")]
 pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel::Result<u8> {
     let mut pruned = Pruned::default();
@@ -69,8 +70,8 @@ pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel:
         &mut pruned,
     )
     .await;
-    for files in &files.files {
-        prune_directory(files.as_deref(), DIRECTORY, FILE_RETENTION_DAYS * 86_400, &mut pruned).await;
+    for disk in &files.files {
+        prune_directory(disk.as_deref(), DIRECTORY, files.retention, &mut pruned).await;
     }
     if pruned.failed > 0 {
         console.error(format!(

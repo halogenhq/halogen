@@ -449,8 +449,8 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the header of a page, schema or custom, shows its action `A`, a `PageAction` of the
-    /// page that the user may run.
+    /// Assert that the header of a page, schema, custom or dashboard, shows its action `A`, a
+    /// `PageAction` of the page that the user may run.
     #[track_caller]
     pub fn assert_page_action_visible<A: ActionName>(&self) -> &Self {
         let shown = self.page_actions();
@@ -462,7 +462,7 @@ impl<R> AssertableHalogenPage<R> {
         })
     }
 
-    /// Assert that the header of a page, schema or custom, hides its action `A`: the action's
+    /// Assert that the header of a page, schema, custom or dashboard, hides its action `A`: the action's
     /// `authorize` denies the user, or its `visible` hides it.
     #[track_caller]
     pub fn assert_page_action_hidden<A: ActionName>(&self) -> &Self {
@@ -844,10 +844,13 @@ impl<R> AssertableHalogenPage<R> {
     #[track_caller]
     fn page_actions(&self) -> Vec<&str> {
         let component = Value::String(self.page.page().component.clone());
-        let list = match self.page.prop("page") {
-            Some(_) => "page.headerActions",
-            None if serde_json::from_value::<PageComponent>(component).is_err() => "headerActions",
-            None => self.fail("expected a schema page, with the prop `page`, or a custom page".to_owned()),
+        let list = match (self.page.prop("page"), self.page.prop("dashboard")) {
+            (Some(_), _) => "page.headerActions",
+            (None, Some(_)) => "dashboard.headerActions",
+            (None, None) if serde_json::from_value::<PageComponent>(component).is_err() => "headerActions",
+            (None, None) => {
+                self.fail("expected a schema page, with the prop `page`, a dashboard or a custom page".to_owned())
+            }
         };
         self.page.prop(list).map(action_names).unwrap_or_default()
     }
@@ -861,6 +864,7 @@ impl<R> AssertableHalogenPage<R> {
             "resource.table.headerActions",
             "headerActions",
             "page.headerActions",
+            "dashboard.headerActions",
         ];
         let mut actions = Vec::new();
         for list in lists.into_iter().filter_map(|list| self.page.prop(list)) {

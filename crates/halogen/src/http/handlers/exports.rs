@@ -170,7 +170,9 @@ pub mod streams {
 
 pub mod files {
     use laravel::http::Download;
+    use laravel::inertia::{self, Props};
     use laravel::prelude::*;
+    use laravel::str::Ulid;
 
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
@@ -178,6 +180,8 @@ pub mod files {
     use crate::form::disk;
     use crate::http::PanelUser;
     use crate::resource::ResourceAbility;
+    use crate::schema::PageComponent;
+    use crate::schema::props::PageError;
 
     /// Downloads a file that a queued export wrote: `GET {panel}/{resource}/exports/{file}`, the link
     /// of the notification that the export sent. The file sits in the user's own directory for the
@@ -198,9 +202,13 @@ pub mod files {
         if !resource.can(&user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
+        let path = file_path(&owner(&user), resource.slug(), &file);
+        if let Some(expired) = expired(&panel, &path) {
+            return Ok(expired);
+        }
         let download = download(
             resource.export_file_disk().or(panel.files_disk.as_deref()),
-            &file_path(&owner(&user), resource.slug(), &file),
+            &path,
             format!("{slug}.{}", format.extension()),
         )
         .await?;
@@ -219,6 +227,27 @@ pub mod files {
         id.len() == 26 && id.bytes().all(|byte| byte.is_ascii_alphanumeric())
     }
 
+    /// The error page that says that the file at `path` expired, a `410`, when it is older than the
+    /// panel's `exports_retention`, which its ULID name dates, whether or not `halogen:prune` deleted
+    /// it yet. The framework's error pages tell a `410` by its reason alone, so the panel renders its
+    /// own.
+    pub(crate) fn expired<U: PanelUser>(panel: &Panel<U>, path: &str) -> Option<Response> {
+        if !is_expired(path, panel.exports_retention) {
+            return None;
+        }
+        let days = (panel.exports_retention + 86_399) / 86_400;
+        let error = PageError {
+            status: 410,
+            message: panel.trans("exports.expired", &[("days", &days)]),
+        };
+        Some(
+            inertia::render(PageComponent::Error, Props::new().with("error", error))
+                .with_status(410)
+                .without_ssr()
+                .into_response(),
+        )
+    }
+
     /// The download of the file at `path` of the files disk `files`, named `name`, streamed from the
     /// disk whatever its size. A `404` when there is none.
     pub(crate) async fn download(files: Option<&str>, path: &str, name: String) -> laravel::Result<Download> {
@@ -227,5 +256,21 @@ pub mod files {
             return Err(laravel::abort(404));
         }
         Ok(Download::try_stream(name, disk.read_stream(path).await?.stream))
+    }
+
+    /// Whether the file at `path`, whose name starts with the ULID that the panel named it with, was
+    /// written more than `retention` seconds ago.
+    fn is_expired(path: &str, retention: i64) -> bool {
+        let id = path
+            .rsplit('/')
+            .next()
+            .unwrap_or_default()
+            .get(..26)
+            .unwrap_or_default();
+        let Ok(id) = Ulid::from_string(id) else {
+            return false;
+        };
+        let written = i64::try_from(id.timestamp_ms()).unwrap_or(i64::MAX);
+        laravel::now().timestamp().as_millisecond() - written > retention * 1000
     }
 }

@@ -24,7 +24,7 @@ use serde_json::{Map, Value};
 use crate::Panel;
 #[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
-use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
+use crate::dashboard::{Dashboard, RegisteredDashboard};
 use crate::import::Importer;
 use crate::page::{Page, Registered};
 use crate::plugin::{AssetModule, Target};
@@ -78,6 +78,11 @@ impl BootChecks {
         self.custom_components(name, &schema);
         self.custom_widgets(name, resource.header_widgets());
         self.custom_widgets(name, resource.footer_widgets());
+        self.problems.extend(crate::widgets::placement_problems(
+            name,
+            resource.header_widgets(),
+            resource.footer_widgets(),
+        ));
         self.unlabeled(name, &unlabeled(&schema), "Title");
         self.problems.extend(crate::action::key_binding::resource_problems(
             name,
@@ -156,16 +161,30 @@ impl BootChecks {
         }
     }
 
-    /// Notes the dashboard `D`: its custom widgets, its filters' empty labels and what they need that a
-    /// dashboard hasn't.
+    /// Notes the dashboard `D`: its slug, or for the home dashboard, the paths that its options and
+    /// header actions take at the panel's root, its custom widgets, its filters' and header actions'
+    /// empty labels, their key bindings, and what its filters need that a dashboard hasn't.
     pub(crate) fn dashboard<D: Dashboard>(&mut self, dashboard: &RegisteredDashboard<D>) {
         let name = short_name::<D>();
+        let owner = self.owner(name);
+        match RegisteredDashboard::<D>::is_home() {
+            true => self
+                .slugs
+                .extend(["", "actions", "fields"].map(|slug| (owner.clone(), slug.to_owned()))),
+            false => self.slugs.push((owner, D::SLUG.to_owned())),
+        }
         self.custom_widgets(name, dashboard.widgets());
+        let schema = dashboard.schema();
         let mut unlabeled = Vec::new();
-        for component in dashboard.schema().filters.iter().flat_map(|form| &form.components) {
+        for component in schema.filters.iter().flat_map(|form| &form.components) {
             unlabeled_fields(&component.component, &component.props, "the filters", &mut unlabeled);
         }
+        unlabeled_actions(&schema.header_actions, &mut unlabeled);
         self.unlabeled(name, &unlabeled, "From");
+        self.problems.extend(crate::action::key_binding::page_problems(
+            name,
+            [&schema.header_actions[..]],
+        ));
         self.problems.extend(dashboard.problems(name));
     }
 
@@ -415,6 +434,24 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             self.checks
                 .slug_problems(&[&auth.login, &auth.request_password_reset, &auth.reset_password]),
         );
+        if self.dashboard.is_some() && self.home_url.is_some() {
+            problems.push(
+                "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \
+                 a slug, or drop the `home_url`"
+                    .to_owned(),
+            );
+        }
+        for page in &self.pages {
+            for (field, model) in page.related_models() {
+                if self.resource_of(model).is_none() {
+                    problems.push(format!(
+                        "the `{}` page's `{field}` relates to a model that the panel has no resource for: add that \
+                         model's resource, whose query scope and policy bound the records it offers",
+                        page.slug(),
+                    ));
+                }
+            }
+        }
         for resource in &self.resources {
             for (field, model) in resource.relationships() {
                 if self.resource_of(model).is_none() {
@@ -864,5 +901,21 @@ mod tests {
 
         filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
         assert!(panel().files_disk("loop").files_disk_problems(&filesystems).is_empty());
+    }
+
+    #[test]
+    fn the_exports_retention_is_a_fixed_and_positive_length() {
+        use std::panic::{AssertUnwindSafe, catch_unwind};
+
+        use laravel::time::ToSpan;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert_eq!(panel().exports_retention, 7 * 86_400, "a week unless set");
+        assert_eq!(panel().exports_retention(36.hours()).exports_retention, 36 * 3600);
+        assert_eq!(panel().exports_retention(2.days()).exports_retention, 2 * 86_400);
+        for retention in [1.month(), 0.days(), (-1).days()] {
+            let built = catch_unwind(AssertUnwindSafe(|| panel().exports_retention(retention)));
+            assert!(built.is_err(), "{retention}");
+        }
     }
 }

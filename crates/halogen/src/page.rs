@@ -185,6 +185,12 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     /// `404` for a path that names no file field.
     fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
 
+    /// The related models of the page's relationship selects, by field, whose resources serve their
+    /// options: a dashboard's filters'. A schema page has none.
+    fn related_models(&self) -> Vec<(&'static str, TypeId)> {
+        Vec::new()
+    }
+
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }

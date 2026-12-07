@@ -12,6 +12,7 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
+use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
 use crate::action::PageActions;
@@ -50,6 +51,9 @@ const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
 
+/// How long the files of queued exports and imports stay unless the panel sets it: a week.
+const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
+
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
     pub(crate) path: Cow<'static, str>,
@@ -81,7 +85,11 @@ pub struct Panel<U> {
     pub(crate) admits_any_user: bool,
     pub(crate) resources: Vec<Arc<dyn Resource<U>>>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
+    /// The home dashboard, at the panel's own path, which [`dashboard`](Self::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
+    /// Where the panel's own path and its logo lead without a home dashboard, which
+    /// [`home_url`](Self::home_url) sets.
+    pub(crate) home_url: Option<Cow<'static, str>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
     /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
@@ -133,6 +141,9 @@ pub struct Panel<U> {
     /// The disk of the panel's own files, which [`files_disk`](Self::files_disk) names, or else the
     /// default disk.
     pub(crate) files_disk: Option<String>,
+    /// How many seconds the files of queued exports and imports stay, which
+    /// [`exports_retention`](Self::exports_retention) sets.
+    pub(crate) exports_retention: i64,
     /// Whether the disks of the panel's files may be public, as
     /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
     pub(crate) allows_public_files_disk: bool,
@@ -185,6 +196,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             resources: Vec::new(),
             pages: Vec::new(),
             dashboard: None,
+            home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
             icons: BTreeMap::new(),
@@ -217,6 +229,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
             files_disk: None,
+            exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
         }
@@ -609,19 +622,35 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
-    /// Shows the dashboard `D`, its widgets and their filters, on the panel's home page, rather than
-    /// links to its pages.
+    /// Adds the dashboard `D`, its widgets, filters and header actions: at the panel's own path, its
+    /// home page, when its slug is empty, or else at its slug under the panel, with an item in the
+    /// sidebar unless it opts out. A panel has as many dashboards as it needs.
     ///
-    /// The panel fails to boot when the label of a field of its filters is empty, or its filters'
-    /// form can't be validated (see [`Dashboard`]).
+    /// The panel fails to boot when two dashboards are its home page, when a dashboard's slug is a
+    /// resource's or a page's, or one of the panel's own paths, when a dashboard at a slug of its own
+    /// has no title, when a widget of its is placed with `on`, which only a resource's widget is, when
+    /// the label of a field of its filters or of a header action is empty, when its filters' form
+    /// can't be validated, and when a relationship select among its filters relates to a model that
+    /// the panel has no resource for (see [`Dashboard`]).
     ///
     /// # Panics
     ///
     /// When it lists a widget twice.
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
-        let dashboard = RegisteredDashboard::<D>::new();
-        self.checks.dashboard(&dashboard);
-        self.dashboard = Some(Arc::new(dashboard));
+        let dashboard = Arc::new(RegisteredDashboard::<D>::new());
+        self.checks.dashboard(&*dashboard);
+        if RegisteredDashboard::<D>::is_home() && self.dashboard.is_none() {
+            self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);
+        }
+        self.pages.push(dashboard);
+        self
+    }
+
+    /// Sends the user who opens the panel's own path to `url`, such as `/admin/posts`, and makes the
+    /// panel's logo lead there, as Filament's `homeUrl`, for a panel without a home dashboard: the
+    /// sidebar has no Dashboard item then. The panel fails to boot when a dashboard is its home page.
+    pub fn home_url(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.home_url = Some(url.into());
         self
     }
 
@@ -856,6 +885,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// `halogen:prune`, which the application schedules, deletes the stale files.
     pub fn files_disk(mut self, disk: impl Into<String>) -> Self {
         self.files_disk = Some(disk.into());
+        self
+    }
+
+    /// Keeps the files of queued exports and imports, the downloads that their notifications link to
+    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
+    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
+    /// answers that it expired, even before `halogen:prune` deletes it.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn exports_retention(mut self, retention: Span) -> Self {
+        let seconds = retention
+            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
+            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
+        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+        self.exports_retention = seconds as i64;
         self
     }
 
@@ -1133,6 +1181,7 @@ impl<U> Clone for Panel<U> {
             resources: self.resources.clone(),
             pages: self.pages.clone(),
             dashboard: self.dashboard.clone(),
+            home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
             icons: self.icons.clone(),
@@ -1165,6 +1214,7 @@ impl<U> Clone for Panel<U> {
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,
             files_disk: self.files_disk.clone(),
+            exports_retention: self.exports_retention,
             allows_public_files_disk: self.allows_public_files_disk,
             has_readiness_route: self.has_readiness_route,
         }

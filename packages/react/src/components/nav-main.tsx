@@ -129,7 +129,8 @@ export function NavMain() {
         icon: <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />,
         active: url === path,
     };
-    // The Dashboard leads the unlabelled group, which holds the items without a group.
+    // The Dashboard leads the unlabelled group, which holds the items without a group, unless the panel's home is
+    // elsewhere (`homeUrl`).
     const [ungrouped, grouped] = [
         navigation.filter((group) => !group.label),
         navigation.filter((group) => group.label),
@@ -140,7 +141,10 @@ export function NavMain() {
             <SidebarGroup>
                 <NavLinks
                     path={path}
-                    links={[dashboard, ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true)))]}
+                    links={[
+                        ...(props.panel.homeUrl ? [] : [dashboard]),
+                        ...ungrouped.flatMap((group) => group.items.map((item) => link(item, true))),
+                    ]}
                 />
             </SidebarGroup>
             {grouped.map((group) =>

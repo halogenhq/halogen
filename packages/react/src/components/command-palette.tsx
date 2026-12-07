@@ -130,14 +130,16 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                         </CommandGroup>
                     )}
                     <CommandGroup heading={t('command_palette.navigation')}>
-                        <CommandItem
-                            value={`page:${panel.path}`}
-                            label={t('pages.dashboard.title')}
-                            onSelect={() => visit(panel.path)}
-                        >
-                            <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                            {t('pages.dashboard.title')}
-                        </CommandItem>
+                        {!panel.homeUrl && (
+                            <CommandItem
+                                value={`page:${panel.path}`}
+                                label={t('pages.dashboard.title')}
+                                onSelect={() => visit(panel.path)}
+                            >
+                                <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
+                                {t('pages.dashboard.title')}
+                            </CommandItem>
+                        )}
                         {panel.navigation.flatMap((group) =>
                             group.items.map((item) => (
                                 <CommandItem

@@ -34,7 +34,7 @@ export function AppSidebar() {
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <SidebarMenuButton size="lg" render={<Link href={panel.path} prefetch />}>
+                        <SidebarMenuButton size="lg" render={<Link href={panel.homeUrl ?? panel.path} prefetch />}>
                             {collapsed && panel.brandLogoCollapsed ? (
                                 <img
                                     src={panel.brandLogoCollapsed}

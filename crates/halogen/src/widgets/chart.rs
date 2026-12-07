@@ -193,6 +193,8 @@ impl sealed::Sealed for ChartWidget {}
 impl WidgetContent for ChartWidget {
     const COMPONENT: &'static str = "ChartWidget";
 
+    const WHEN_VISIBLE: bool = true;
+
     fn into_data(self) -> laravel::Result<Data> {
         Data::json(self.0)
     }

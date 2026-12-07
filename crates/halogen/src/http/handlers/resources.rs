@@ -22,7 +22,7 @@ use crate::resource::{
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, TAB};
-use crate::widgets::{Location, resource_props};
+use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
 /// The list: the resource's schema, its filters with their related records, a page of its records
@@ -414,7 +414,11 @@ async fn record_page<U: PanelUser>(
     }
     let query_string = request.uri().query().unwrap_or_default();
     let (tabs, managers) = manager_props(panel, user, resource, key, query_string, page).await?;
-    let widgets = resource_props(panel, user, &**resource, Location::Record(key.to_owned()), query_string).await?;
+    let location = match page {
+        RecordPage::View => Location::Record(WidgetPage::View, key.to_owned()),
+        RecordPage::Edit => Location::Record(WidgetPage::Edit, key.to_owned()),
+    };
+    let widgets = resource_props(panel, user, &**resource, location, query_string).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)
