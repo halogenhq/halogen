@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageKey } from './i18n';
 import type { RecordGroup, Table } from './schema.gen';
-import { groupId, groupParam, groupRows, groupTitle } from './table-group';
+import { groupId, groupParam, groupRows, groupTitle, joinGroups } from './table-group';
 
 const t = (key: MessageKey) => key;
 
@@ -48,5 +48,13 @@ describe('table groups', () => {
         const title = groupTitle(group('2026-03-04', 0, 1), day, t);
         expect(title).toContain('2026');
         expect(title).not.toBe('2026-03-04');
+    });
+
+    it('join the groups of pages that scroll one after another', () => {
+        const day = (key: string, start: number, count: number) => ({ ...group(key, start, count), summaries: {} });
+        expect(
+            joinGroups([day('2026-12-07', 0, 2), day('2026-12-06', 2, 8), day('2026-12-06', 0, 3), group('x', 3, 1)]),
+        ).toEqual([day('2026-12-07', 0, 2), group('2026-12-06', 2, 11), group('x', 13, 1)]);
+        expect(joinGroups(null)).toBeNull();
     });
 });

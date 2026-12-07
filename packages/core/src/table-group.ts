@@ -34,6 +34,33 @@ export function groupRows<T>(rows: T[], groups: RecordGroup[] | null | undefined
     return runs;
 }
 
+/**
+ * The groups of the pages that a list scrolling infinitely shows one after another, whose `groups` hold each page's
+ * groups in turn, each starting from its page's first record: the same groups, starting where their records sit among
+ * every page's, with a group that runs on from one page into the next joined into one. A joined group has no
+ * summaries, which each page sums up alone.
+ */
+export function joinGroups(groups: RecordGroup[] | null | undefined): RecordGroup[] | null {
+    if (!groups) return null;
+    const joined: RecordGroup[] = [];
+    let start = 0;
+    for (const group of groups) {
+        const last = joined.at(-1);
+        if (last && last.key === group.key && last.start + last.count === start) {
+            joined[joined.length - 1] = {
+                key: last.key,
+                title: last.title,
+                start: last.start,
+                count: last.count + group.count,
+            };
+        } else {
+            joined.push({ ...group, start });
+        }
+        start += group.count;
+    }
+    return joined;
+}
+
 /** What tells a group apart from the page's others, the records without a value among them. */
 export function groupId(group: RecordGroup): string {
     return JSON.stringify(group.key);

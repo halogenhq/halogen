@@ -135,7 +135,7 @@ export function ResourceActions({ items, states, actions, view = 'button', class
 }
 
 /** The records that the export's dialog exports: the selected ones, or every matching record without keys. */
-export type ExportSelection = { keys?: string[]; count?: number };
+export type ExportSelection = { keys?: string[]; except?: string[]; count?: number };
 
 /** Runs a resource's actions that run on no record, through a page's action runner. */
 export type ResourceActionRunner = {
@@ -197,6 +197,7 @@ export function useResourceActions(resource: Resource, runner: ActionRunner): Re
                         url={`${base}/exports`}
                         label={resource.pluralModelLabel}
                         keys={exporting.keys}
+                        except={exporting.except}
                         count={exporting.count}
                         open
                         onOpenChange={(open) => !open && setExporting(null)}

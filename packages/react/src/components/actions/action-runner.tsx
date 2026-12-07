@@ -14,9 +14,11 @@ const ViewModal = lazy(() =>
 
 /**
  * The records a bulk action runs on: the selected ones, with their rows' versions for an action that requires them, or
- * every one that the list's search and filters match.
+ * every one that the list's search and filters match but those deselected since, `except`.
  */
-export type Selection = { keys: string[]; versions?: Record<string, number | string> } | { all: true };
+export type Selection =
+    | { keys: string[]; versions?: Record<string, number | string> }
+    | { all: true; except: string[] };
 
 /** How a run goes beyond its action and endpoint. */
 export type RunOptions = {
