@@ -165,13 +165,15 @@ impl MeetupResource {
                     .descriptions(Audience::descriptions())
                     .columns(2)
                     .bulk_toggleable(),
-                // The website shows the blurb, so its images keep their public URLs.
+                // The website shows the blurb, so its images keep their public URLs, and it links the chapter's
+                // calendar feed for subscribers' calendar apps.
                 RichEditor::new(Meetup::description)
                     .toolbar_buttons(&[
                         &[RichEditorTool::Bold, RichEditorTool::Italic, RichEditorTool::Link],
                         &[RichEditorTool::BulletList],
                         &[RichEditorTool::AttachFiles],
                     ])
+                    .link_protocols(["webcal"])
                     .file_attachments_disk("public")
                     .file_attachments_directory("meetups")
                     .file_attachments_visibility(FileVisibility::Public)

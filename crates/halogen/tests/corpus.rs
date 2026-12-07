@@ -31,8 +31,9 @@ use halogen::form::{
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
-    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorTool, Section, Select, Slider, Slot, Step,
-    Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons, Wizard, field, prime,
+    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
+    Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons,
+    ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -1273,6 +1274,36 @@ fn rich_editor() -> Vec<Value> {
             ],
         ),
     ]
+}
+
+fn rich_editor_tools() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "dropdowns, colors, tables and sections, with a floating toolbar in tables",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons::<ToolbarItem>(&[
+                &[Bold.into(), Highlight.into(), TextColor.into()],
+                &[ToolbarButtonGroup::new("Heading", [H2, H3, H4])
+                    .textual_buttons()
+                    .into()],
+                &[Table.into(), Details.into(), Grid.into()],
+            ])
+            .text_colors([halogen::form::TextColor::new("brand", "Brand", "#b45309").dark("#fbbf24")])
+            .floating_toolbars([(RichEditorNode::Table, &[TableAddRowAfter, TableDeleteRow][..])])
+            .without_sticky_toolbar()
+            .min_height("16rem")
+            .max_height("40rem"),)),
+        json!({
+            "content": "<h2>Benchmarks</h2><table><tbody><tr><th><p>Crate</p></th><th><p>Requests/s</p></th></tr><tr><td><p>axum</p></td><td><p>210k</p></td></tr></tbody></table><details><summary>Why Rust?</summary><div data-type=\"detailsContent\"><p>Speed and safety.</p></div></details>"
+        }),
+        vec![
+            role("textbox", "Content"),
+            role("button", "Heading"),
+            role_named("button", "forms.fields.editor.text_color"),
+            role_named("button", "forms.fields.editor.table"),
+        ],
+    )]
 }
 
 fn markdown_editor() -> Vec<Value> {
@@ -2570,6 +2601,49 @@ fn filters() -> Vec<Value> {
     ]
 }
 
+fn filter_layouts() -> Vec<Value> {
+    let filters = || {
+        (
+            SelectFilter::new(Post::status)
+                .options([("draft", "Draft"), ("published", "Published")])
+                .multiple(),
+            DateFilter::new(Post::published_at).time(),
+        )
+    };
+    vec![
+        list(
+            "filters above the table in three columns, one taking times",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::AboveContent)
+                .filters_form_columns(Breakpoints {
+                    sm: Some(2),
+                    lg: Some(3),
+                    ..Breakpoints::default()
+                })
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("group", "table.filters.label"),
+                role("combobox", "Status"),
+                role("group", "Published at"),
+            ],
+        ),
+        list(
+            "a dropdown of filters in two columns",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters(filters())
+                .filters_layout(FiltersLayout::Dropdown)
+                .filters_form_columns(2)
+                .to_schema(),
+            posts(),
+            vec![role_named("button", "table.filters.label")],
+        ),
+    ]
+}
+
 fn tables() -> Vec<Value> {
     vec![
         list(
@@ -3365,6 +3439,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             file_upload_handling(),
         ),
         ("rich-editor", "RichEditor.", rich_editor()),
+        (
+            "rich-editor-tools",
+            "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
+            rich_editor_tools(),
+        ),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),
@@ -3427,6 +3506,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "filters",
             "TernaryFilter, SelectFilter, DateFilter and QueryFilter.",
             filters(),
+        ),
+        (
+            "filter-layouts",
+            "A table's filters in its own columns, a DateFilter with times, and a dropdown of them in columns.",
+            filter_layouts(),
         ),
         (
             "tables",

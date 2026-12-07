@@ -1566,6 +1566,74 @@ describe('RichEditorField', () => {
         expect(end).toHaveBeenCalledTimes(1);
     });
 
+    const article = {
+        ...body,
+        toolbarButtons: [
+            ['bold', { label: 'Heading', tools: ['h2', 'h3'], textualButtons: true }],
+            ['textColor', 'table', 'details'],
+            ['undo'],
+        ],
+        textColors: [{ name: 'red', label: 'Red', color: '#dc2626', darkColor: '#f87171' }],
+    } satisfies RichEditor;
+
+    async function choose(trigger: string, item: string, role = 'menuitem') {
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: trigger })));
+        const option = await screen.findByRole(role, { name: item });
+        await act(async () => fireEvent.click(option));
+    }
+
+    it('runs the tools of a dropdown and colors the text from its menu', async () => {
+        const { onChange } = controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        expect(screen.queryByRole('button', { name: 'Heading 2' })).toBeNull();
+        await choose('Heading', 'Heading 2', 'menuitemcheckbox');
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<h2>Hello</h2>')));
+
+        act(() => {
+            editor.focus();
+            document.getSelection()?.selectAllChildren(editor.querySelector('h2')!);
+            document.dispatchEvent(new Event('selectionchange'));
+        });
+        await choose('Text color', 'Red', 'menuitemradio');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /^<h2><span data-color="red" style="color: light-dark\(.+\);?">Hello<\/span><\/h2>/,
+                ),
+            ),
+        );
+    });
+
+    it('inserts a table and a collapsible section, whose toggle is named', async () => {
+        const { onChange } = controlled(null, (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        fireEvent.click(screen.getByRole('button', { name: 'Table' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<table')));
+        expect(screen.getByRole('button', { name: 'Table' }).getAttribute('aria-disabled')).toBe('true');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapsible section' }));
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith(expect.stringContaining('<details>')));
+        const toggle = await screen.findByRole('button', { name: 'Expand the section' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    it("moves the groups that don't fit the toolbar's width into its overflow menu", async () => {
+        const width = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+            this: HTMLElement,
+        ) {
+            return { width: this.dataset.group ? 100 : 32 } as DOMRect;
+        });
+        const room = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+        controlled('<p>Hello</p>', (props) => <RichEditorField component={article} {...props} />);
+        await screen.findByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+        expect(screen.getByRole('button', { name: 'Table' })).toBeTruthy();
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'More formatting' })));
+        const undo = await screen.findByRole('menuitem', { name: 'Undo' });
+        expect(undo.getAttribute('aria-disabled')).toBe('true');
+        width.mockRestore();
+        room.mockRestore();
+    });
+
     it('shows attached images from their URLs', () => {
         const urls = { 'attachments/a.png': 'https://cdn.test/a.png' };
         expect(toContent('<p><img data-id="attachments/a.png"></p>', urls)).toBe(

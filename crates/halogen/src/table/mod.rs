@@ -189,6 +189,7 @@ pub struct Table<M> {
     split_search_terms: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
     filters_layout: Option<FiltersLayout>,
+    filters_form_columns: Option<Breakpoints<u8>>,
     tabs: Vec<Tab<M>>,
     pagination: Pagination,
     default_sort: Option<(&'static str, SortDirection)>,
@@ -295,6 +296,7 @@ impl<M: 'static> Table<M> {
             split_search_terms: true,
             filters: Vec::new(),
             filters_layout: None,
+            filters_form_columns: None,
             tabs: Vec::new(),
             pagination: Pagination::default(),
             default_sort: None,
@@ -583,6 +585,15 @@ impl<M: 'static> Table<M> {
     /// a popover behind a Filters button.
     pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
         self.filters_layout = Some(layout);
+        self
+    }
+
+    /// Lays the filters out in `columns` of equal width from each breakpoint up, as in
+    /// `filters_form_columns(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`,
+    /// each with its label above its control. Without it, filters above the table take two columns
+    /// from `sm` up and four from `lg` up, and the popover's take one.
+    pub fn filters_form_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
+        self.filters_form_columns = Some(columns.into());
         self
     }
 
@@ -1087,6 +1098,7 @@ impl<M: 'static> Table<M> {
             record_actions_position: self.record_actions_position,
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
+            filters_form_columns: self.filters_form_columns,
             empty_state_heading: self.empty_state.heading.clone(),
             empty_state_description: self.empty_state.description.clone(),
             empty_state_icon: self.empty_state.icon,
@@ -1178,6 +1190,7 @@ impl<M> Clone for Table<M> {
             split_search_terms: self.split_search_terms,
             filters: self.filters.clone(),
             filters_layout: self.filters_layout,
+            filters_form_columns: self.filters_form_columns,
             tabs: self.tabs.clone(),
             pagination: self.pagination.clone(),
             default_sort: self.default_sort,

@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use halogen::Dashboard;
-use halogen::form::{DatePicker, Form, Grid};
+use halogen::form::{DateRangePicker, Form};
 use halogen::widgets::Widgets;
 use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
@@ -39,13 +39,9 @@ impl Dashboard for AdminDashboard {
     type User = User;
     type Filters = DashboardFilters;
 
+    /// The days on one calendar, from and to, which ends no earlier than it starts.
     fn filters(form: Form<DashboardFilters>) -> Form<DashboardFilters> {
-        form.components((Grid::new().columns(2).schema((
-            DatePicker::new(DashboardFilters::from).label("From"),
-            DatePicker::new(DashboardFilters::to)
-                .label("To")
-                .after_or_equal(DashboardFilters::from),
-        )),))
+        form.components((DateRangePicker::new(DashboardFilters::from, DashboardFilters::to).label("Days"),))
     }
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {

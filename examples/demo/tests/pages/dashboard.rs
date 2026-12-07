@@ -96,6 +96,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
         .equals("dashboard.widgets.4.pollingInterval", 30_000)
         .equals("dashboard.widgets.4.placeholderHeight", 320)
         .equals("dashboard.widgets.5.component", "NextMeetup")
+        .equals("dashboard.filters.components.0.component", "DateRangePicker")
         .equals("dashboard.filters.components.0.children.0.name", "from")
         .equals("dashboard.filters.components.0.children.1.name", "to")
         .equals("filterErrors", json!({}))

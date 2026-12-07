@@ -28,6 +28,7 @@ const components = new Map<string, Loader>();
 const pages = new Map<string, Loader>();
 const elements = new Map<string, HalogenElement>();
 const icons = new Map<string, IconNode>();
+const editorExtensions = new Map<string, Loader<unknown[]>>();
 
 /** Whether `name` is a component or page that is registered already. */
 function isRegistered(name: string): boolean {
@@ -92,6 +93,23 @@ export function registerHalogenElement(name: string, tag: string, load: () => Pr
 export function registerHalogenIcon(name: string, icon: IconNode): void {
     if (icons.has(name)) throw new Error(`The Halogen icon ${name} is registered already`);
     icons.set(name, icon);
+}
+
+/**
+ * Registers the TipTap extensions of the rich editor plugin that the server's `RichEditorPlugin::NAME` names, which a
+ * rich editor with `plugin::<P>()` loads beside its own. The module's default export is the list of extensions, which
+ * import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's one copy.
+ *
+ * @throws when `name` is registered already.
+ */
+export function registerHalogenEditorExtensions(name: string, load: Loader<unknown[]>): void {
+    if (editorExtensions.has(name)) throw new Error(`The Halogen editor extensions ${name} are registered already`);
+    editorExtensions.set(name, load);
+}
+
+/** The loader of the rich editor plugin's extensions registered as `name`. */
+export function registeredEditorExtensions(name: string): Loader<unknown[]> | undefined {
+    return editorExtensions.get(name);
 }
 
 /** The loader of the host's component registered as `name`. */

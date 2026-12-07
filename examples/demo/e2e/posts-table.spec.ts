@@ -299,3 +299,29 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
     expect(declared.rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
 });
+
+test('the posts toolbar keeps its search and Columns on its first row with every filter set', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await logIn(page);
+    await page.goto(
+        '/admin/posts?filter[published]=1&filter[cover]=1&filter[stage][]=pitch&filter[stage][]=ready' +
+            '&filter[category]=__empty&filter[mine]=1',
+    );
+    await page.getByRole('combobox', { name: 'Author' }).click();
+    await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
+
+    const filters = page.getByRole('group', { name: 'Filters' });
+    await expect(filters.getByRole('combobox', { name: 'Stage' }), 'the stage filter counts its two stages').toHaveText(
+        /2 selected/,
+    );
+    const search = await page.getByLabel('Search').boundingBox();
+    const columns = await page.getByRole('button', { name: 'Columns' }).boundingBox();
+    const grid = await filters.boundingBox();
+    expect(Math.abs(search!.y - columns!.y), 'the search and Columns share the first row').toBeLessThan(search!.height);
+    expect(grid!.y, 'the filters lie below the first row').toBeGreaterThanOrEqual(search!.y + search!.height);
+    // Two rows of three filters on a desk's screen.
+    const tops = await filters
+        .getByRole('combobox')
+        .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));
+    expect(new Set(tops).size, 'the filters lie in two rows').toBeLessThanOrEqual(2);
+});

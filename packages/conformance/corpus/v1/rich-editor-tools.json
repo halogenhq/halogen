@@ -1,0 +1,95 @@
+{
+    "description": "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
+    "cases": [
+        {
+            "name": "dropdowns, colors, tables and sections, with a floating toolbar in tables",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "RichEditor",
+                        "textColors": [
+                            {
+                                "name": "brand",
+                                "label": "Brand",
+                                "color": "#b45309",
+                                "darkColor": "#fbbf24"
+                            }
+                        ],
+                        "name": "content",
+                        "label": "Content",
+                        "required": false,
+                        "nullable": true,
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "highlight",
+                                "textColor"
+                            ],
+                            [
+                                {
+                                    "label": "Heading",
+                                    "tools": [
+                                        "h2",
+                                        "h3",
+                                        "h4"
+                                    ],
+                                    "textualButtons": true
+                                }
+                            ],
+                            [
+                                "table",
+                                "details",
+                                "grid"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ],
+                        "fileAttachmentsMaxSize": 12288,
+                        "withoutStickyToolbar": true,
+                        "floatingToolbars": {
+                            "table": [
+                                "tableAddRowAfter",
+                                "tableDeleteRow"
+                            ]
+                        },
+                        "minHeight": "16rem",
+                        "maxHeight": "40rem"
+                    }
+                ]
+            },
+            "record": {
+                "content": "<h2>Benchmarks</h2><table><tbody><tr><th><p>Crate</p></th><th><p>Requests/s</p></th></tr><tr><td><p>axum</p></td><td><p>210k</p></td></tr></tbody></table><details><summary>Why Rust?</summary><div data-type=\"detailsContent\"><p>Speed and safety.</p></div></details>"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Content"
+                },
+                {
+                    "role": "button",
+                    "name": "Heading"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.text_color"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.table"
+                    }
+                }
+            ]
+        }
+    ]
+}

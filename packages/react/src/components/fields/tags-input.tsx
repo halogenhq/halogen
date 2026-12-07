@@ -109,7 +109,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                         placeholder={placeholder ?? t('forms.fields.tags.placeholder')}
                         enterKeyHint="enter"
                         onKeyDown={split}
-                        className="placeholder:text-muted-foreground"
+                        className="placeholder:text-muted-foreground max-md:text-base"
                         onBlur={onBlur}
                         aria-invalid={!!error}
                         aria-describedby={ariaDescribedBy}

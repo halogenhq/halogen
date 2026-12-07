@@ -1,20 +1,26 @@
 use std::marker::PhantomData;
 
 use laravel::time::ToSpan;
-use laravel::time::civil::Date;
+use laravel::time::civil::{Date, DateTime, Time};
 use laravel::time::tz::TimeZone;
 use serde_json::Value;
 
 use crate::i18n;
-use crate::model_column::{DateTime, ModelColumn};
+use crate::model_column::{DateTime as DateTimeValue, ModelColumn};
 use crate::schema;
 use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 
-/// Filters a date, date and time, or timestamp column on a range of days: the records from one
-/// day, until another, or both, inclusive. The query string holds the range as `from..until`,
-/// either of which may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
-/// `filter[created_at]=..2026-01-31`. The days of a timestamp column are those of the panel's
-/// [time zone](crate::Panel::timezone), and those of a `civil::DateTime` column are its own wall days.
+/// Filters a date, date and time, or timestamp column on a range: the records from one day, until
+/// another, or both, inclusive. The query string holds the range as `from..until`, either of which
+/// may be left out, as in `filter[created_at]=2026-01-01..2026-01-31` or
+/// `filter[created_at]=..2026-01-31`. With [`time`](Self::time), either end may name a minute too,
+/// as in `filter[created_at]=2026-01-01T09:00..2026-01-01T17:30`, which keeps the records from the
+/// start of the first minute to the end of the last. The days and times of a timestamp column are
+/// those of the panel's [time zone](crate::Panel::timezone), and those of a `civil::DateTime`
+/// column are its own wall days and times.
+///
+/// The renderer draws the range on a calendar with presets, such as the last seven days, with a
+/// time beside each end once the filter takes times.
 ///
 /// ```ignore
 /// DateFilter::new(Post::created_at).label("Created")
@@ -23,6 +29,7 @@ pub struct DateFilter<M> {
     filter: Filter,
     without_time: bool,
     without_timezone: bool,
+    time: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -31,18 +38,81 @@ impl<M> DateFilter<M> {
     pub fn new<C>(column: C) -> Self
     where
         C: ModelColumn<M>,
-        C::Value: DateTime,
+        C::Value: DateTimeValue,
     {
         Self {
             filter: Filter::new(column.name()),
-            without_time: <C::Value as DateTime>::WITHOUT_TIME,
-            without_timezone: <C::Value as DateTime>::WITHOUT_TIMEZONE,
+            without_time: <C::Value as DateTimeValue>::WITHOUT_TIME,
+            without_timezone: <C::Value as DateTimeValue>::WITHOUT_TIMEZONE,
+            time: false,
             model: PhantomData,
         }
+    }
+
+    /// Takes a time of day at either end, to the minute, beside its day.
+    ///
+    /// # Panics
+    ///
+    /// On a column of dates, which holds no time.
+    #[track_caller]
+    pub fn time(mut self) -> Self {
+        assert!(
+            !self.without_time,
+            "DateFilter `{}` takes no time: its column holds dates",
+            self.filter.name()
+        );
+        self.time = true;
+        self.filter.prop("hasTime", true);
+        self
     }
 }
 
 filter!(DateFilter);
+
+/// One end of a range: a day, or on a column with a time, a day and a minute.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum End {
+    Day(Date),
+    Minute(DateTime),
+}
+
+impl End {
+    /// The end that `text` names, `None` for an open end, or an error for text that names neither
+    /// a day nor, on a column with a time, a minute.
+    fn parse(text: &str, with_time: bool) -> Result<Option<Self>, ()> {
+        let text = text.trim();
+        if text.is_empty() {
+            return Ok(None);
+        }
+        let Some((day, time)) = text.split_once('T') else {
+            return text.parse::<Date>().map(|day| Some(Self::Day(day))).map_err(drop);
+        };
+        let day = day.parse::<Date>().map_err(drop)?;
+        let time = time.parse::<Time>().map_err(drop)?;
+        match with_time && time.second() == 0 && time.subsec_nanosecond() == 0 {
+            true => Ok(Some(Self::Minute(day.to_datetime(time)))),
+            false => Err(()),
+        }
+    }
+
+    /// The first moment the end keeps, as a wall date and time.
+    fn first(self) -> DateTime {
+        match self {
+            Self::Day(day) => day.to_datetime(Time::midnight()),
+            Self::Minute(minute) => minute,
+        }
+    }
+
+    /// The last microsecond the end keeps, the precision that laravel-rust stores, as a wall date
+    /// and time.
+    fn last(self) -> Option<DateTime> {
+        let next = match self {
+            Self::Day(day) => day.tomorrow().ok()?.to_datetime(Time::midnight()),
+            Self::Minute(minute) => minute.checked_add(1.minute()).ok()?,
+        };
+        next.checked_sub(1.microsecond()).ok()
+    }
+}
 
 impl<M: 'static> TableFilter<M> for DateFilter<M> {
     fn to_schema(&self) -> schema::Filter {
@@ -53,31 +123,34 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
         &self.filter
     }
 
-    /// A range of valid days keeps the records between them. A range with an invalid day, or
-    /// without any, is ignored.
+    /// A range of valid ends keeps the records between them. A range with an invalid end, with a
+    /// time on a filter that takes none, or without any end, is ignored.
     fn constraint(&self, value: &FilterValue) -> Option<Constraint> {
         let column = self.filter.column()?;
         let (from, until) = value.as_str()?.split_once("..")?;
-        let day = |day: &str| match day.trim() {
-            "" => Ok(None),
-            day => day.parse::<Date>().map(Some),
-        };
-        let (from, until) = (day(from).ok()?, day(until).ok()?);
-        // A date and time is compared with the first and the last moment of each day, and a
-        // timestamp with those of the day in the request's zone.
+        let (from, until) = (End::parse(from, self.time).ok()?, End::parse(until, self.time).ok()?);
         let (from, until) = match (self.without_time, self.without_timezone) {
-            (true, _) => (from.map(|day| day.to_string()), until.map(|day| day.to_string())),
-            (false, true) => (
-                from.map(|day| format!("{day}T00:00:00")),
-                until.map(|day| format!("{day}T23:59:59.999999")),
+            (true, _) => (
+                from.map(|end| end.first().date().to_string()),
+                until.map(|end| end.first().date().to_string()),
             ),
-            (false, false) => {
+            // A date and time is compared with the ends' wall moments, and a timestamp with their
+            // moments in the request's zone.
+            (false, without_timezone) => {
                 let zone = i18n::timezone();
-                let moment = |day: Option<Date>, at: fn(Date, &TimeZone) -> Option<String>| match day {
-                    Some(day) => at(day, &zone).map(Some),
-                    None => Some(None),
+                let at = |moment: DateTime| match without_timezone {
+                    true => Some(moment.to_string()),
+                    false => instant(moment, &zone),
                 };
-                (moment(from, first_moment)?, moment(until, last_moment)?)
+                let from = match from {
+                    Some(end) => Some(at(end.first())?),
+                    None => None,
+                };
+                let until = match until {
+                    Some(end) => Some(at(end.last()?)?),
+                    None => None,
+                };
+                (from, until)
             }
         };
         match (from.map(Value::String), until.map(Value::String)) {
@@ -89,15 +162,13 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
     }
 }
 
-/// The first moment of `day` in `zone`, in RFC 3339.
-fn first_moment(day: Date, zone: &TimeZone) -> Option<String> {
-    i18n::start_of_day(day, zone).map(|start| start.to_string())
-}
-
-/// The last microsecond of `day` in `zone`, the precision that laravel-rust stores, in RFC 3339.
-fn last_moment(day: Date, zone: &TimeZone) -> Option<String> {
-    let next = i18n::start_of_day(day.tomorrow().ok()?, zone)?;
-    next.checked_sub(1.microsecond()).ok().map(|last| last.to_string())
+/// The instant of the wall date and time `moment` in `zone`, in RFC 3339. A time that a change of
+/// the clocks skips is the moment after the gap, as the zone's rules resolve it.
+fn instant(moment: DateTime, zone: &TimeZone) -> Option<String> {
+    moment
+        .to_zoned_datetime(zone.clone())
+        .ok()
+        .map(|zoned| zoned.timestamp().to_string())
 }
 
 #[cfg(test)]
@@ -114,6 +185,11 @@ mod tests {
         assert_eq!(
             serde_json::to_value(filter.to_schema()).unwrap(),
             json!({ "component": "DateFilter", "name": "created_at", "label": "Created" })
+        );
+        assert_eq!(
+            filter.constraint(&"2026-01-01T09:00..".into()),
+            None,
+            "the filter takes no time"
         );
         assert_eq!(
             filter.constraint(&"2026-01-01..2026-01-31".into()),
@@ -134,16 +210,45 @@ mod tests {
     }
 
     #[test]
-    fn a_timestamps_days_are_those_of_the_zone() {
+    fn a_range_of_minutes_keeps_the_timestamps_from_the_first_to_the_end_of_the_last() {
+        let filter = DateFilter::<Post>::new(Post::CREATED_AT).time();
+        assert_eq!(
+            serde_json::to_value(filter.to_schema()).unwrap()["hasTime"],
+            json!(true)
+        );
+        assert_eq!(
+            filter.constraint(&"2026-01-01T09:00..2026-01-01T17:30".into()),
+            Some(Constraint::Between(
+                "created_at",
+                json!("2026-01-01T09:00:00Z"),
+                json!("2026-01-01T17:30:59.999999Z")
+            ))
+        );
+        assert_eq!(
+            filter.constraint(&"2026-01-01T09:00..2026-01-02".into()),
+            Some(Constraint::Between(
+                "created_at",
+                json!("2026-01-01T09:00:00Z"),
+                json!("2026-01-02T23:59:59.999999Z")
+            ))
+        );
+    }
+
+    #[test]
+    fn a_timestamps_days_and_times_are_those_of_the_zone() {
         let hanoi = TimeZone::get("Asia/Ho_Chi_Minh").unwrap();
         assert_eq!(
-            first_moment(civil::date(2026, 1, 1), &hanoi).as_deref(),
+            instant(civil::date(2026, 1, 1).at(0, 0, 0, 0), &hanoi).as_deref(),
             Some("2025-12-31T17:00:00Z")
         );
-        assert_eq!(
-            last_moment(civil::date(2026, 1, 31), &hanoi).as_deref(),
-            Some("2026-01-31T16:59:59.999999Z")
-        );
+        let last = End::Day(civil::date(2026, 1, 31)).last().unwrap();
+        assert_eq!(instant(last, &hanoi).as_deref(), Some("2026-01-31T16:59:59.999999Z"));
+        let minute = End::parse("2026-01-31T09:15", true).unwrap().unwrap();
+        assert_eq!(instant(minute.first(), &hanoi).as_deref(), Some("2026-01-31T02:15:00Z"));
+        // São Paulo skipped midnight to 01:00 on 2018-11-04, where that day starts.
+        let sao_paulo = TimeZone::get("America/Sao_Paulo").unwrap();
+        let first = End::Day(civil::date(2018, 11, 4)).first();
+        assert_eq!(instant(first, &sao_paulo).as_deref(), Some("2018-11-04T03:00:00Z"));
     }
 
     #[test]
@@ -157,11 +262,22 @@ mod tests {
                 json!("2026-01-31")
             ))
         );
+        assert_eq!(
+            filter.constraint(&"2026-01-01T09:00..".into()),
+            None,
+            "a column of dates has no times"
+        );
     }
 
     #[test]
-    fn a_date_and_time_column_is_compared_with_its_own_wall_days() {
-        let filter = DateFilter::<Post>::new(Post::REMIND_AT);
+    #[should_panic(expected = "DateFilter `expires_on` takes no time: its column holds dates")]
+    fn a_column_of_dates_takes_no_time() {
+        let _ = DateFilter::<Post>::new(Post::EXPIRES_ON).time();
+    }
+
+    #[test]
+    fn a_date_and_time_column_is_compared_with_its_own_wall_days_and_times() {
+        let filter = DateFilter::<Post>::new(Post::REMIND_AT).time();
         let Some(Constraint::Between(_, from, until)) = filter.constraint(&"2026-01-01..2026-01-31".into()) else {
             panic!("a range of days is a between");
         };
@@ -171,12 +287,24 @@ mod tests {
         );
         let until: civil::DateTime = serde_json::from_value(until).unwrap();
         assert_eq!(until, civil::date(2026, 1, 31).at(23, 59, 59, 999_999_000));
+        assert_eq!(
+            filter.constraint(&"..2026-01-31T08:45".into()),
+            Some(Constraint::Lte("remind_at", json!("2026-01-31T08:45:59.999999")))
+        );
     }
 
     #[test]
-    fn a_range_without_valid_days_is_ignored() {
-        let filter = DateFilter::<Post>::new(Post::CREATED_AT);
-        for value in ["..", "2026-01-01", "2026-13-01..", "x..2026-01-01", "2026-01-01..soon"] {
+    fn a_range_without_valid_ends_is_ignored() {
+        let filter = DateFilter::<Post>::new(Post::CREATED_AT).time();
+        for value in [
+            "..",
+            "2026-01-01",
+            "2026-13-01..",
+            "x..2026-01-01",
+            "2026-01-01..soon",
+            "2026-01-01T25:00..",
+            "2026-01-01T09:00:30..",
+        ] {
             assert_eq!(filter.constraint(&value.into()), None, "{value:?}");
         }
         assert_eq!(filter.constraint(&["2026-01-01.."].into()), None);
