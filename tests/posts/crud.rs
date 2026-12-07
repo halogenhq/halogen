@@ -88,6 +88,13 @@ async fn the_newsroom_lists_posts_first(app: Application) -> laravel::Result<()>
             "icon": "newspaper",
             "activePattern": "/admin/posts*",
             "sort": 1,
+            "children": [{
+                "label": "Categories",
+                "url": "/admin/categories",
+                "icon": "folder",
+                "activePattern": "/admin/categories*",
+                "sort": 3,
+            }],
         })
     );
     Ok(())
