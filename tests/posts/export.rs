@@ -61,6 +61,10 @@ async fn many_posts(writer: &User, count: usize) -> laravel::Result<u64> {
 }
 
 #[laravel::test]
+#[cfg_attr(
+    feature = "mysql",
+    ignore = "InnoDB's full-text index finds committed rows alone, and each test runs in a transaction that never commits, until U49"
+)]
 async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     app: Application,
 ) -> laravel::Result<()> {
@@ -88,10 +92,11 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     assert!(!column(&all, "Title").contains(&"Zyzzyva elsewhere".to_owned()));
     assert!(column(&all, "Stage").is_sorted(), "the list's order, by stage first");
 
-    // The list's search, and its filters with it.
+    // The list's search and sort, and its filters with them.
     let searched = rows(
         &app.halogen()
             .search("zyzzyva")
+            .sort(Post::stage, SortDirection::Asc)
             .export::<PostResource>()
             .acting_as(&ann)
             .follow_redirects()
@@ -99,7 +104,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
             .assert_ok()
             .text(),
     );
-    // By stage first: the draft pitch before the published notes.
+    // By stage: the draft pitch before the published notes.
     assert_eq!(column(&searched, "ID"), [pitch.id.to_string(), notes.id.to_string()]);
     let published = app
         .halogen()
@@ -425,7 +430,7 @@ async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: App
 async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let colleague = staff(Role::Editor).await?;
-    draft(&editor, "Weekly plan").await?;
+    let plan = draft(&editor, "Weekly plan").await?;
     let queue = queue::fake();
     let events = event::fake();
 
@@ -446,7 +451,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
     // An Inertia visit leaves the list for the link, which the browser downloads.
     let started = app
         .halogen()
-        .search("weekly")
+        .search(&plan.id.to_string())
         .export::<PostResource>()
         .acting_as(&editor)
         .header("x-inertia", "true")

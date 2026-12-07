@@ -1108,7 +1108,14 @@
     ],
     "createAnother": true,
     "searchable": true,
-    "searchPlaceholder": "Search title, author, slug or ID",
+    "searchLabels": [
+      "Title",
+      "Author",
+      "Excerpt",
+      "Content"
+    ],
+    "searchPlaceholder": "Search text, author, slug or ID",
+    "searchMode": "fullText",
     "groups": [
       {
         "name": "stage",

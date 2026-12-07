@@ -79,6 +79,17 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         Ok(visit(list.index::<SubscriberResource>().acting_as(&moderator)))
     })
     .await;
+    // A page deep in the list, turned from the one before it, which carries the total that the list counted.
+    let readers = Subscriber::query().count().await?;
+    run.measure("subscribers: deep page", async |_| {
+        Ok(visit(
+            panel()
+                .query([("page", (readers / 50 / 2).max(1)), ("total", readers)])
+                .index::<SubscriberResource>()
+                .acting_as(&moderator),
+        ))
+    })
+    .await;
 
     // A reader the team adds from a meetup's sign-up sheet, who confirmed there.
     let last: i64 = Subscriber::query().max(Subscriber::id).await?.unwrap_or_default();
@@ -139,6 +150,23 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     run.measure("posts: search", async |_| {
         Ok(visit(
             panel().search("kubernetes").index::<PostResource>().acting_as(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: search an author", async |_| {
+        Ok(visit(
+            panel().search("linh tran").index::<PostResource>().acting_as(&admin),
+        ))
+    })
+    .await;
+    // The oldest posts, on the list's last page, which the list reads from its end.
+    let total = Post::query().count().await?;
+    run.measure("posts: last page", async |_| {
+        Ok(visit(
+            panel()
+                .query([("page", total.div_ceil(10).max(1)), ("total", total)])
+                .index::<PostResource>()
+                .acting_as(&admin),
         ))
     })
     .await;
