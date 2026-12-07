@@ -275,7 +275,7 @@ The theme holds the classes of the renderer's components, so rebuild it after ea
 
 Under its import, the theme may override any token under `:root` and `.dark`, such as `--radius` or `--card`. The panel applies its `colors` and fonts after the theme, so these win for the tokens they set.
 
-The Forge's theme compiles the utilities that its Calendar page and its next-meetup widget use and no Halogen component does, such as the month grid's fixed layout and the height of its days. Those components are plain ES modules in `public/build/halogen`, which the theme names as its source, and `npm run build:theme` builds the theme from them.
+The Forge's theme compiles the utilities that its Calendar page and its next-meetup widget use and no Halogen component does, such as the month grid's fixed layout and the height of its days. Those components are TSX sources in `resources/js/halogen`, which the theme names as its source and Vite builds into its [asset module](plugins.md#building-the-module), and `npm run build:theme` builds the theme from them.
 
 ### UI primitives
 
@@ -999,8 +999,9 @@ Some pages edit no resource's records. A schema page belongs to no resource, and
 
 ```rust,standalone_crate
 # use app::*;
-use halogen::form::{Form, Section, TextInput, Textarea, Toggle};
+use halogen::form::{CodeEditor, Form, Language, Section, TextInput, Toggle};
 use halogen::{ActionResult, Icon, Input};
+use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::navigation::Desk;
@@ -1025,16 +1026,15 @@ pub struct Settings {
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
-            Section::new("Publication").schema((
+            Section::new("Publication").aside().schema((
                 TextInput::new(Settings::site_name).required().max_length(100),
                 TextInput::new(Settings::tagline).max_length(255),
                 TextInput::new(Settings::contact_email).email().required(),
                 Toggle::new(Settings::comments_enabled_by_default).label("Open new posts for comments"),
             )),
-            Section::new("Search engines").schema((Textarea::new(Settings::structured_data)
+            Section::new("Search engines").aside().schema((CodeEditor::new(Settings::structured_data)
                 .label("Structured data")
-                .json()
-                .rows(6),)),
+                .language(Language::Json),)),
         ))
     }
 
@@ -1049,10 +1049,15 @@ impl SettingsPage {
         })
     }
 
-    async fn submit(user: &User, settings: Settings) -> laravel::Result<ActionResult> {
-        if !AdminPolicy::update_settings(user) {
-            return Err(laravel::abort_with(403, "Only editors change the settings."));
+    /// Everyone on the staff reads the settings, and editors change them.
+    fn authorize_submit(user: &User) -> Access {
+        match AdminPolicy::update_settings(user) {
+            true => Access::allow(),
+            false => Access::deny("Only editors change the settings."),
         }
+    }
+
+    async fn submit(_user: &User, settings: Settings) -> laravel::Result<ActionResult> {
         Setting::current()
             .await?
             .update()
@@ -1068,17 +1073,52 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-The page lives at `{panel}/{slug}`, here `{panel}/settings`. The sidebar shows it to the users whom its policy method allows, and anyone else who opens it gets a `403`. The `impl` block may define:
+The page lives at `{panel}/{slug}`, here `{panel}/settings`, and `SettingsPage::url()` gives that URL, following the panel's path, for a navigation item's `url_using` or a notification's link. The sidebar shows the page to the users whom its policy method allows, and anyone else who opens it gets a `403`. The `impl` block may define:
 
 - `components`, the one function it must define, which lays the form out over the page's data: a struct that derives `halogen::Input`, or `()` for a page without data.
 - `mount(user)`, sync or `async`, which loads the data that the form opens with; without it, the form opens on its fields' defaults.
 - `submit(user, data)`, sync or `async`, which receives the data once it passes the fields' rules, with the value from `mount` in each field the user may not change. It returns an [`ActionResult`](actions.md#results-and-notifications): `ActionResult::none()` stays on the page with the toast "Saved.", a result with a toast of its own shows that toast instead, and a result with a `redirect` goes there. A client error, such as `laravel::abort_with(409, "..")`, shows its message in a danger toast and keeps what the user typed. Without `submit`, the page shows its form read-only.
-- `header_actions`, the [page actions](actions.md#page-actions) next to the page's heading.
+- `authorize_submit(user)`, which decides who of the users that may open the page may also submit it, as the next section describes.
+- `title(user, data)` and `subheading(user, data)`, which word the page's heading, and the line under it, for the user and for the data that `mount` gave, such as a heading that names the user's own team. The heading is the macro's `title` unless the function says otherwise, and there is no subheading unless it gives one.
+- `header_actions`, `header_widgets` and `footer_widgets`, which [Header actions and widgets](#header-actions-and-widgets) describes.
+- `table()`, a table under the form, which [A table under the form](#a-table-under-the-form) describes.
 - `navigation_badge(user)`, sync or `async`, which gives the page's sidebar item a badge.
 
-A page with a `submit` may hold [form actions](actions.md#form-actions) in its form, such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` as well (see [Layout](#layout)). The slug and the title come from the type's name without `Page` unless set. `laravel make:halogen-page Settings` writes a schema page.
+A page with a `submit` may hold [form actions](actions.md#form-actions) in its form, such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` as well (see [Layout](#layout)). The slug and the title come from the type's name without `Page` unless set.
 
-A schema page needs no frontend code from the application, so it renders alike under every renderer. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages), whose content a component of the renderer or a custom element renders. A custom page lists its header actions as a schema page and a dashboard do, with the same `PageAction` types, and the layout draws them in the same header (see [Header actions](plugins.md#header-actions)).
+`submit` and the page's actions run in the panel's database transaction when the panel has [`database_transactions()`](#writes), so an error in any of them rolls back every query that it ran.
+
+A schema page needs no frontend code from the application, so it renders alike under every renderer. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages), whose content a component of the renderer or a custom element renders.
+
+### Who may submit
+
+`authorize_submit` returns a `bool` or an `Access`, or a `laravel::Result` of either, as a policy method does, and every user who may open the page may submit it unless it says otherwise. A user whom it denies sees the same page and the same data, with the form read-only and without its submit button, under an alert that gives the denial's message. A submit that such a user sends anyway, outside the form, gets a `403` with that message, and `submit` never runs for them.
+
+The Forge's Settings page is open to the whole staff, since anyone may need the magazine's contact address or its tagline. Viewers and authors read it under "Only editors change the settings.", and editors and admins save it.
+
+### Header actions and widgets
+
+`header_actions` lists the [page actions](actions.md#page-actions) beside the page's heading, the typed actions that a dashboard's header and a [custom page's](plugins.md#header-actions) take as well, and the layout draws them in the same header. `PageActionGroup` gathers several of them into one menu, with a `label`, an `icon` and the trigger's look, such as `button()` and `outlined()`. A group shows the actions that the user may see, and goes away when none is left. The Forge's Settings page keeps the upkeep of the website and its staff in one outlined "Tools" button, `actions.group(PageActionGroup::new().label("Tools").icon(Icon::Wrench).button().outlined().add::<InviteStaff>().add::<PurgeCache>())`, since the editors reach for it less often than for the form. Viewers see neither tool, so the menu leaves their header empty.
+
+`header_widgets` and `footer_widgets` add [widgets](#widgets) above and below the page's content, built on `widgets` as a dashboard's are, such as `widgets.add::<NextMeetup>()`. Each widget shows to the users whom its `can_view` lets see it, and loads after the page, as a dashboard's do. A widget appears once on a page, so the boot refuses a page that shows the same widget in both places.
+
+### A table under the form
+
+`table()` returns a `PageTable`, a table under the page's form, which the page builds for each request:
+
+- `PageTable::resource(TableWidget::<CommentResource>::new().limit(10))` shows a resource's records in the resource's own table, narrowed as a [table widget](#table-widgets) narrows them, to the users whom the resource's policy lets list them;
+- `PageTable::source(source, table)` shows the rows of a [`TableSource`](columns.md#tables-from-other-sources), such as a report that a search engine's API returns, in a `Table` of its `#[derive(halogen::Row)]` rows. The boot refuses a table that sorts, searches or filters in a way that the source doesn't, and a paged table whose source doesn't sort by the row's key, which keeps each row on one page. Its rows have no record pages and no row actions.
+
+The table keeps its search, sort, filters and page in the query string under `table`, as `table[page]=2`, apart from the page's form, and a change to any of them reloads the table alone.
+
+### Generating a page
+
+`laravel make:halogen-page Settings` writes a schema page in `src/admin/pages/settings.rs`, adds it to the panel, and writes its test in `tests/settings_page.rs`, which opens the page:
+
+- `--form` writes a page that edits its data: the data struct with a field, the form with a `TextInput`, `mount` and `submit`, and a test that opens the form and saves it;
+- `--read-only` writes a page that shows its data: the data struct, an entry that shows it, and `mount`, with no `submit`, and the test that opens it;
+- `--profile` writes the user's [profile](#authentication-pages) page, with no test;
+- `--custom` writes a [custom page](plugins.md#generating-the-pieces) and its component instead, with no test.
 
 ## Database notifications
 
