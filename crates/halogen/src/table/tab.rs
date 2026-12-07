@@ -139,8 +139,8 @@ impl<M> Tab<M> {
         self
     }
 
-    /// Shows how many records the tab keeps beside its label. Only a table that counts its records,
-    /// as one paginated by page number does, can count them.
+    /// Shows how many records the tab keeps beside its label: a deferred count query per counted tab,
+    /// however the table pages.
     pub fn badge_count(mut self) -> Self {
         self.badge_count = true;
         self
