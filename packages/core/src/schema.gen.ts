@@ -251,11 +251,13 @@ headerWidgets: Array<Widget>,
  */
 footerWidgets: Array<Widget>,
 /**
- * A record page's breadcrumbs: its resource's list, its record and the page itself.
+ * A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's
+ * page's, the cluster and the page.
  */
 breadcrumbs?: Array<Breadcrumb>,
 /**
- * A record page's sub-navigation: the pages of its record that the user may open.
+ * A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
+ * page's, the cluster's members that the user may open.
  */
 subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
@@ -356,7 +358,23 @@ headerWidgets: Array<Widget>,
  */
 footerWidgets: Array<Widget>,
 /**
- * A nested resource's list: the sub-navigation of its parent record, whose page it is.
+ * Whether the resource is simple: the list creates and edits its records in modals, as it has
+ * no create or edit pages.
+ */
+simple?: boolean,
+/**
+ * What the modal that creates a record of a simple resource, or edits the record that the query
+ * string's `edit` names, starts from, which the page asks for as the modal opens.
+ */
+recordModal?: RecordModal | null,
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The sub-navigation of the page: a nested resource's parent record's, whose page the list is,
+ * or the cluster's that the resource joins.
  */
 subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
@@ -383,7 +401,16 @@ headerActions: Array<ActionItem>,
 /**
  * What each of the header's actions is for the user, by name.
  */
-actionStates: { [key in string]: RecordActionState }, };
+actionStates: { [key in string]: RecordActionState },
+/**
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The sub-navigation of the cluster that the resource joins.
+ */
+subNavigation?: Array<SubNavigationItem>, };
 
 /**
  * The props of a record's edit page, `Halogen/Resources/Edit`.
@@ -451,7 +478,13 @@ headerWidgets: Array<Widget>,
  */
 footerWidgets: Array<Widget>,
 /**
- * The record's sub-navigation: the pages of the record that the user may open.
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The record's sub-navigation, the pages of the record that the user may open, or else the
+ * sub-navigation of the cluster that the resource joins.
  */
 subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
 
@@ -524,7 +557,13 @@ headerWidgets: Array<Widget>,
  */
 footerWidgets: Array<Widget>,
 /**
- * The record's sub-navigation: the pages of the record that the user may open.
+ * What the page shows above its content in place of its title, heading, subheading and last
+ * breadcrumb, as the resource sets them.
+ */
+heading?: PageHeading,
+/**
+ * The record's sub-navigation, the pages of the record that the user may open, or else the
+ * sub-navigation of the cluster that the resource joins.
  */
 subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
 
@@ -1628,6 +1667,53 @@ headerActions?: Array<ActionItem>,
  * How wide the page's content is at most, or the panel's `maxContentWidth`.
  */
 maxContentWidth?: Width | null, };
+
+/**
+ * What a page shows above its content in place of its defaults, each part that is set: the title
+ * of the browser's tab, the heading, which follows the title unless set, the line under the
+ * heading, and the page's own breadcrumb, the last.
+ */
+export type PageHeading = {
+/**
+ * The title of the browser's tab, and the heading unless the heading is set.
+ */
+title?: string | null,
+/**
+ * The page's heading.
+ */
+heading?: string | null,
+/**
+ * The line under the heading.
+ */
+subheading?: string | null,
+/**
+ * The last breadcrumb, which names the page.
+ */
+breadcrumb?: string | null, };
+
+/**
+ * What the modal of a simple resource's list starts from: blank, for a create, with the labels of
+ * the records that its relationship selects start with, or the record that it edits, without the
+ * fields that the user may not see, with the labels and the files that its fields hold, and the
+ * form of a locked record, which the modal shows read-only.
+ */
+export type RecordModal = {
+/**
+ * The record that the modal edits, or none for a create.
+ */
+record?: ResourceRecord | null,
+/**
+ * The labels of the records that the form's relationship fields hold.
+ */
+optionLabels: OptionLabels,
+/**
+ * The URLs of the files that the record's file fields hold.
+ */
+fileUrls: FileUrls,
+/**
+ * The form of a record that the resource's `form_locked` locks, every field read-only.
+ */
+lockedForm?: Form | null, };
 
 /**
  * A dashboard of the panel: its widgets, and the form of the filters that they read, which the

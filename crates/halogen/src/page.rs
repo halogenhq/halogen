@@ -14,6 +14,7 @@ use laravel::routing::Router;
 use serde_json::{Map, Value, json};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
+use crate::cluster::ClusterInfo;
 use crate::form::state::live_fields_problem;
 use crate::form::{
     FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, has_uploads, store_files, upload_rules,
@@ -223,6 +224,12 @@ pub trait PanelPage: Send + Sync + 'static {
     /// The page's path segment under the panel, such as `settings`.
     const SLUG: &'static str;
 
+    /// The [`Cluster`](crate::Cluster) that the page joins, as in `cluster = WebsiteCluster` on
+    /// `#[halogen::page]`: the page lives under the cluster's path, as `{panel}/website/settings`,
+    /// and shows in the cluster's sub-navigation rather than the panel's navigation. Custom pages
+    /// and dashboards join none.
+    const CLUSTER: Option<ClusterInfo> = None;
+
     /// Runs `write`, the page's submit or one of its actions, in a database transaction on the
     /// default connection when `enabled`, which the panel's
     /// [`database_transactions`](crate::Panel::database_transactions) sets, so that an error rolls
@@ -381,7 +388,8 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     fn as_any(&self) -> &dyn Any;
 
-    fn slug(&self) -> &'static str;
+    /// The page's path under the panel: its slug, after its cluster's when it joins one.
+    fn slug(&self) -> &str;
 
     /// Its sidebar item, when it has one, before its group and visibility.
     fn navigation(&self) -> Option<Navigation>;
@@ -410,6 +418,16 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         Vec::new()
     }
 
+    /// The cluster that the page joins, if any.
+    fn cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    /// The cluster that the page is the own page of, which leads to its members, if it is one.
+    fn as_cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }
@@ -424,6 +442,8 @@ pub(crate) struct Navigation {
 
 /// The page `P` with its form, its header actions and its widgets.
 pub(crate) struct Registered<P: Page> {
+    /// The page's path under the panel.
+    path: String,
     form: Form<P::Data>,
     actions: PageActions<P>,
     header_widgets: Vec<WidgetConfiguration<P::User>>,
@@ -434,6 +454,7 @@ impl<P: Page> Registered<P> {
     /// Builds the page's form.
     pub(crate) fn new() -> Self {
         Self {
+            path: P::CLUSTER.map_or_else(|| P::SLUG.to_owned(), |cluster| cluster.path(P::SLUG)),
             form: P::components(Form::new()),
             actions: P::header_actions(PageActions::new()),
             header_widgets: P::header_widgets(Widgets::new()).into_vec(),
@@ -512,7 +533,7 @@ impl<P: Page> Registered<P> {
     pub(crate) fn schema(&self) -> schema::Page {
         schema::Page {
             v: Version,
-            slug: P::SLUG.into(),
+            slug: self.path.clone(),
             title: P::TITLE.into(),
             subheading: None,
             form: self.form.to_schema(),
@@ -572,7 +593,7 @@ impl<P: Page> Registered<P> {
         let stored = mounted.clone().map(Value::Object);
         let files = store_files(
             &self.form,
-            &UploadTarget::Page(P::SLUG.to_owned()),
+            &UploadTarget::Page(self.path.clone()),
             &mut values,
             stored.as_ref(),
         )
@@ -599,8 +620,8 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         self
     }
 
-    fn slug(&self) -> &'static str {
-        P::SLUG
+    fn slug(&self) -> &str {
+        &self.path
     }
 
     fn navigation(&self) -> Option<Navigation> {
@@ -649,8 +670,12 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         })
     }
 
+    fn cluster(&self) -> Option<ClusterInfo> {
+        P::CLUSTER
+    }
+
     fn routes(&self, route: &mut Router) {
-        let path = format!("/{}", P::SLUG);
+        let path = format!("/{}", self.path);
         route.get(&path, pages::show::<P>);
         if P::HAS_SUBMIT {
             route
@@ -1259,7 +1284,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 }
 
 /// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under
-/// `resource`'s: its list, the record, then the page.
+/// `resource`'s: its cluster's, when it joins one, its list, the record, then the page.
 pub(crate) fn record_breadcrumbs<U: PanelUser>(
     panel: &Panel<U>,
     resource: &dyn Resource<U>,
@@ -1269,7 +1294,12 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
 ) -> laravel::Result<Vec<schema::Breadcrumb>> {
     let schema = resource.schema();
     let list = panel.url(&format!("/{}", schema.slug));
-    let mut breadcrumbs = schema.breadcrumbs;
+    let mut breadcrumbs: Vec<_> = resource
+        .cluster()
+        .map(|cluster| cluster.breadcrumb(panel))
+        .into_iter()
+        .chain(schema.breadcrumbs)
+        .collect();
     breadcrumbs.push(schema::Breadcrumb {
         title: schema.navigation_label,
         url: Some(list.clone()),

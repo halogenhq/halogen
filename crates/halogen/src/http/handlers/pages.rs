@@ -13,7 +13,7 @@ use super::{form_action_runs, verification};
 use crate::action::Input;
 use crate::form::{FieldAccess, Form, Operation, file_urls};
 use crate::http::precognition::{self, Precognition};
-use crate::page::{Page, Registered, TABLE};
+use crate::page::{AnyPage, Page, Registered, TABLE};
 use crate::schema::{self, PageComponent, Status};
 use crate::widgets::{Location, props};
 use crate::{ActionResult, Notification, Panel};
@@ -23,7 +23,8 @@ use crate::{ActionResult, Notification, Panel};
 /// the form's fields other than passwords and the states of its entries, and without the fields
 /// hidden from the user, with the URLs of the files that its file fields hold.
 ///
-/// Its heading is the page's `title` and `subheading` for the user and the data. A user whom
+/// Its heading is the page's `title` and `subheading` for the user and the data. A page of a cluster
+/// starts its breadcrumbs with the cluster's and shows the cluster's sub-navigation. A user whom
 /// `authorize_submit` denies sees the form read-only, under the denial's message. The widgets that the
 /// user may see load after the page, and its table under the form reads its own query, `table[..]`,
 /// which a partial reload of `table` asks for alone.
@@ -43,8 +44,22 @@ pub async fn show<P: Page>(
     };
     let operation = Registered::<P>::operation(mounted.is_some(), submit_denial.is_none());
     let form_actions = form_action_runs::pages::states(page, &user, &access, operation).await?;
+    let title = P::title(&user, mounted.as_ref());
+    let cluster = match page.cluster() {
+        Some(cluster) => Some((
+            vec![
+                cluster.breadcrumb(&panel),
+                schema::Breadcrumb {
+                    title: title.clone(),
+                    url: None,
+                },
+            ],
+            crate::cluster::sub_navigation(&panel, &user, cluster.slug, Some(page.slug())).await?,
+        )),
+        None => None,
+    };
     let schema = schema::Page {
-        title: P::title(&user, mounted.as_ref()),
+        title,
         subheading: P::subheading(&user, mounted.as_ref()),
         form,
         has_submit: P::HAS_SUBMIT && submit_denial.is_none(),
@@ -90,12 +105,16 @@ pub async fn show<P: Page>(
         .with("isProfile", panel.is_profile(TypeId::of::<P>()))
         .with("headerWidgets", header)
         .with("footerWidgets", footer);
+    if let Some((breadcrumbs, sub_navigation)) = cluster {
+        props.insert("breadcrumbs", breadcrumbs);
+        props.insert("subNavigation", sub_navigation);
+    }
     if P::table().is_some() {
-        let (panel, user) = (Arc::new((*panel).clone()), user.clone());
+        let (panel, user, path) = (Arc::new((*panel).clone()), user.clone(), page.slug().to_owned());
         props.insert(
             TABLE,
             inertia::lazy(async move || match P::table() {
-                Some(table) => table.data(&panel, &user, P::SLUG, &query_string).await,
+                Some(table) => table.data(&panel, &user, &path, &query_string).await,
                 None => Ok(Value::Null),
             }),
         );
@@ -124,7 +143,7 @@ pub async fn update<P: Page>(
     if Precognition::current().is_some() {
         return precognition::respond(submitted);
     }
-    let url = panel.url(&format!("/{}", P::SLUG));
+    let url = panel.url(&format!("/{}", page.slug()));
     match submitted {
         Ok(result) => {
             let (notification, redirect) = result.into_visit(&*panel)?;

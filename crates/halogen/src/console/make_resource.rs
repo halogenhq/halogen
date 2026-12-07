@@ -11,7 +11,8 @@ use super::stubs::render;
 use super::{edit, make_relation_manager};
 use crate::boot::RESERVED_SLUGS;
 
-/// Create a Halogen resource for a model, or with `--all`, for every model that has none.
+/// Create a Halogen resource for a model, or with `--all`, for every model that has none. With
+/// `--simple`, its list creates and edits the records in modals.
 #[command("make:halogen-resource")]
 pub async fn make_resource(
     /// The model, such as `Post`. Without it, `--model` or `--all`, the command asks for one.
@@ -24,6 +25,10 @@ pub async fn make_resource(
     /// Authorize the View page with the policy's own `view` method, rather than with `update`.
     #[arg(long)]
     view: bool,
+    /// Make a simple resource, whose list creates and edits the records in modals, with no create or
+    /// edit page.
+    #[arg(long)]
+    simple: bool,
     /// Create a resource for each model of the crate that has none yet.
     #[arg(long)]
     all: bool,
@@ -35,6 +40,7 @@ pub async fn make_resource(
         generate: flags.generate,
         record_title_attribute: record_title_attribute.as_deref(),
         view,
+        simple,
         force: flags.force,
         path: flags.path.as_deref(),
     };
@@ -73,6 +79,8 @@ pub(crate) struct Options<'a> {
     pub(crate) record_title_attribute: Option<&'a str>,
     /// Authorize the View page with the policy's `view`.
     pub(crate) view: bool,
+    /// Create and edit the records in modals on the list, with no create or edit page.
+    pub(crate) simple: bool,
     /// Overwrite the resource, its test and its relation managers if they exist.
     pub(crate) force: bool,
     /// The model's file, when the module tree doesn't lead to it.
@@ -118,6 +126,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         generate,
         record_title_attribute,
         view,
+        simple,
         force,
         path,
     } = *options;
@@ -164,6 +173,7 @@ pub(crate) fn make(base: &Path, model: &str, options: &Options) -> Result<Vec<No
         relations: &relations,
         record_title_attribute,
         view,
+        simple,
         managers: &manager_names,
     }
     .render(&project.stub("resource.rs.stub"));
@@ -499,6 +509,7 @@ mod tests {
         generate: true,
         record_title_attribute: None,
         view: false,
+        simple: false,
         force: false,
         path: None,
     };
@@ -506,6 +517,7 @@ mod tests {
         generate: false,
         record_title_attribute: None,
         view: false,
+        simple: false,
         force: true,
         path: None,
     };
@@ -617,6 +629,21 @@ mod tests {
         let project = Scratch::new("missing");
         let error = make(&project.0, "Tag", &GENERATE).unwrap_err();
         assert!(error.starts_with("There's no `#[model] struct Tag`"), "{error}");
+    }
+
+    #[test]
+    fn a_simple_resource_edits_its_records_in_modals() {
+        let project = Scratch::new("simple");
+        project.write("src/models/tag.rs", TAG);
+        let options = Options {
+            simple: true,
+            ..Options::default()
+        };
+
+        make(&project.0, "Tag", &options).unwrap();
+        assert!(project.read("src/admin/resources/tags.rs").contains(
+            "#[halogen::resource(model = Tag, policy = TagPolicy, record_title_attribute = Tag::name, simple)]"
+        ));
     }
 
     #[test]

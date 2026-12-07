@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs, saved_views};
+use crate::cluster::member_sub_navigation;
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
 use crate::http::middleware::note_denial;
@@ -17,8 +18,8 @@ use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::page::{ActivePage, sub_navigation};
 use crate::resource::{
-    FormRecord, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage, SavedRecord,
-    TableQuery, Update, key_segment,
+    FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
+    SavedRecord, TableQuery, Update, key_segment,
 };
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
@@ -54,7 +55,7 @@ async fn list<U: PanelUser>(
     request: &Request,
     sub_navigation: Vec<schema::SubNavigationItem>,
 ) -> laravel::Result<Response> {
-    let (schema, _, schema_prop) = page_schema(&user, &resource).await?;
+    let (schema, _, schema_prop) = page_schema(panel, &user, &resource).await?;
     if let Some(default_view) = saved_views::default_view(panel, &user, &*resource, &schema.table, request).await? {
         return Ok(default_view.into_response());
     }
@@ -84,6 +85,13 @@ async fn list<U: PanelUser>(
     let expansion = expansion_prop(&user, &resource, query_string);
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Index);
     let saved_views = saved_views::prop(panel, &user, &resource, &schema.table);
+    let simple = resource.is_simple();
+    let record_modal = match simple {
+        true => record_modal_prop(panel, &user, &resource, query_string),
+        false => inertia::null(),
+    };
+    let heading = heading_prop(&user, &resource, HeadingPage::Index);
+    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, sub_navigation.is_empty());
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let page = (&resource, &user, &query);
@@ -131,9 +139,14 @@ async fn list<U: PanelUser>(
             actionModal => action_modal,
             expansion => expansion,
             savedViews => saved_views,
+            simple => simple,
+            recordModal => record_modal,
+            heading => heading,
     };
     let mut props = props.into_iter().chain(widgets).collect::<Props>();
-    if !sub_navigation.is_empty() {
+    if let Some(items) = cluster_navigation {
+        props.insert("subNavigation", items);
+    } else if !sub_navigation.is_empty() {
         props.insert("subNavigation", sub_navigation);
     }
     Ok(inertia::render(PageComponent::ResourcesIndex, props)
@@ -301,6 +314,81 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
     )
 }
 
+/// What the page `page` of `resource` shows above its content in place of its defaults for `user`,
+/// as the resource's `page_heading` sets it.
+fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: HeadingPage<'static>) -> Prop {
+    let (user, resource) = (user.clone(), Arc::clone(resource));
+    inertia::lazy(async move || resource.page_heading(&user, page).await)
+}
+
+/// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
+/// sub-navigation of its own (`free`): none for a resource outside a cluster.
+fn cluster_navigation_prop<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    free: bool,
+) -> Option<Prop> {
+    let cluster = resource.cluster().filter(|_| free)?;
+    let (panel, user, path) = (panel.clone(), user.clone(), resource.slug().to_owned());
+    Some(inertia::lazy(async move || {
+        member_sub_navigation(&panel, &user, Some(cluster), &path).await
+    }))
+}
+
+/// What the modal of a simple resource's list starts from: the record that the query string's `edit`
+/// names, under the policy's `update`, or else a blank create, under its `create`. A visit to a URL
+/// that opens the modal, with `edit` or `create`, sends it with the list, and a partial reload asks
+/// for it alone as the modal opens; any other visit leaves it out.
+fn record_modal_prop<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
+    let (mut key, mut opens) = (None, false);
+    for (name, value) in form_urlencoded::parse(query.as_bytes()) {
+        match &*name {
+            "edit" => key = Some(value.into_owned()),
+            "create" => opens = true,
+            _ => {}
+        }
+    }
+    let opens = opens || key.is_some();
+    let (panel, user, resource) = (panel.clone(), user.clone(), Arc::clone(resource));
+    let modal = async move || {
+        let Some(key) = key else {
+            if !resource.can_create(&user).await? {
+                return Err(laravel::abort(403));
+            }
+            let form = resource.create_form_for(&user, Map::new()).await?;
+            let (schema, access) = with_form(&*resource, &user, form).await?;
+            let labels = default_labels(&panel, &user, &*resource, &schema, &access).await?;
+            return Ok(schema::props::RecordModal {
+                option_labels: serde_json::from_value(Value::Object(labels))?,
+                ..schema::props::RecordModal::default()
+            });
+        };
+        let FormRecord {
+            mut record,
+            can_view,
+            locked_form,
+            ..
+        } = resource.edit_record(&user, &key).await?;
+        hydrate_extra_inputs(&resource.form_fields(), &mut record)?;
+        let (schema, access) = visible_schema(&*resource, &user).await?;
+        hide_fields(&access, &mut record);
+        let labels = option_labels(&panel, &user, &*resource, &schema, &record, Operation::Edit).await?;
+        let urls = file_urls(resource.form_fields(), &record, can_view).await?;
+        Ok(schema::props::RecordModal {
+            record: Some(serde_json::from_value(record)?),
+            option_labels: serde_json::from_value(Value::Object(labels))?,
+            file_urls: serde_json::from_value(Value::Object(urls))?,
+            locked_form: locked_form.map(|(form, _)| form),
+        })
+    };
+    if opens {
+        inertia::lazy(modal)
+    } else {
+        inertia::optional(modal)
+    }
+}
+
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
 /// which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
@@ -339,27 +427,34 @@ async fn create_page<U: PanelUser>(
     resource: Arc<dyn Resource<U>>,
     request: &Request,
 ) -> laravel::Result<Page> {
+    // A simple resource creates its records in its list's modal.
+    if resource.is_simple() {
+        return Err(laravel::abort(404));
+    }
     if !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
     let fill = bracketed(request.uri().query().unwrap_or_default(), "fill");
     let form = resource.create_form_for(&user, fill).await?;
-    let (schema, access, schema_prop) = once_schema(with_form(&*resource, &user, form).await?)?;
+    let (schema, access, schema_prop) = once_schema(panel, &*resource, with_form(&*resource, &user, form).await?)?;
     let (header_actions, action_states) = header_props(&resource, &user, RecordLessPage::Create);
     let form_actions = form_action_runs::states(&*resource, &user, Operation::Create, None).await?;
+    let heading = heading_prop(&user, &resource, HeadingPage::Create);
+    let cluster_navigation = cluster_navigation_prop(panel, &user, &resource, true);
     let panel = panel.clone();
     let option_labels = inertia::lazy(async move || default_labels(&panel, &user, &*resource, &schema, &access).await);
-    Ok(inertia::render(
-        PageComponent::ResourcesCreate,
-        props! {
-            resource => schema_prop,
-            optionLabels => option_labels,
-            formActions => form_actions,
-            headerActions => header_actions,
-            actionStates => action_states,
-        },
-    )
-    .without_ssr())
+    let mut props = props! {
+        resource => schema_prop,
+        optionLabels => option_labels,
+        formActions => form_actions,
+        headerActions => header_actions,
+        actionStates => action_states,
+        heading => heading,
+    };
+    if let Some(items) = cluster_navigation {
+        props.insert("subNavigation", items);
+    }
+    Ok(inertia::render(PageComponent::ResourcesCreate, props).without_ssr())
 }
 
 /// The query string of a create: `_another=1` returns to a blank create form, as "Create & create
@@ -400,6 +495,10 @@ async fn store_record<U: PanelUser>(
         return precognition::respond(stored);
     }
     let toast = |saved: &SavedRecord| saved_toast(panel, resource, saved, "resources.notifications.created");
+    // A simple resource's modal saved from the list, which it goes back to, or creates another in.
+    if resource.is_simple() {
+        return respond_with(panel, stored, toast, |_| Redirect::back());
+    }
     respond_with(panel, stored, toast, |saved| {
         Redirect::to(match (query.another, saved.redirect.clone()) {
             (true, _) => panel.url(&format!("/{slug}/create")),
@@ -454,6 +553,10 @@ async fn record_page<U: PanelUser>(
     record: FormRecord,
     operation: Operation,
 ) -> laravel::Result<Page> {
+    // A simple resource edits its records in its list's modal.
+    if operation == Operation::Edit && resource.is_simple() {
+        return Err(laravel::abort(404));
+    }
     let FormRecord {
         mut record,
         entry_urls,
@@ -471,7 +574,7 @@ async fn record_page<U: PanelUser>(
     if infolist.is_some() {
         visible.infolist = infolist;
     }
-    let (schema, access, schema_prop) = once_schema((visible, access))?;
+    let (schema, access, schema_prop) = once_schema(panel, &**resource, (visible, access))?;
     let mut props = Props::new();
     match schema.infolist.as_ref().filter(|_| operation == Operation::View) {
         Some(infolist) => {
@@ -529,6 +632,20 @@ async fn record_page<U: PanelUser>(
             sub_navigation(&panel, &user, &*resource, owner.record(), &key, active).await
         });
         props = props.with("subNavigation", items);
+    } else if let Some(items) = cluster_navigation_prop(panel, user, resource, true) {
+        props = props.with("subNavigation", items);
+    }
+    if resource.has_record_headings() {
+        let (user, resource, key) = (user.clone(), Arc::clone(resource), key.to_owned());
+        let heading = inertia::lazy(async move || {
+            let owner = resource.owner(&user, &key, page).await?;
+            let page = match page {
+                RecordPage::View => HeadingPage::View(owner.record()),
+                RecordPage::Edit => HeadingPage::Edit(owner.record()),
+            };
+            resource.page_heading(&user, page).await
+        });
+        props = props.with("heading", heading);
     }
     let props = props
         .with("resource", schema_prop)
@@ -659,19 +776,26 @@ pub(super) async fn refuse_read_only<U: PanelUser>(
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
 /// schema as a `once` prop (see [`once_schema`]).
 pub(super) async fn page_schema<U: PanelUser>(
+    panel: &Panel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
-    once_schema(visible_schema(&**resource, user).await?)
+    once_schema(panel, &**resource, visible_schema(&**resource, user).await?)
 }
 
 /// The schema, with what the user may do with its fields, and the schema as a `once` prop that the
 /// browser keeps from page to page, under a key that tells apart what each user may see in each
 /// locale with no query: a hash of the visible schema. The list, the create and the record pages
-/// send the same schema, so that a visit between them sends it once.
-fn once_schema(
-    (schema, access): (schema::Resource, FieldAccess),
+/// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
+/// of a cluster start with the cluster's.
+fn once_schema<U: PanelUser>(
+    panel: &Panel<U>,
+    resource: &dyn Resource<U>,
+    (mut schema, access): (schema::Resource, FieldAccess),
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
+    if let Some(cluster) = resource.cluster() {
+        schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
+    }
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());
@@ -876,6 +1000,9 @@ async fn update_record<U: PanelUser>(
         true => None,
         false => saved_toast(panel, resource, saved, "resources.notifications.saved"),
     };
+    if resource.is_simple() {
+        return respond_with(panel, saved, toast, |_| Redirect::back());
+    }
     respond_with(panel, saved, toast, |saved| {
         Redirect::to(match (query.section || query.autosave, saved.redirect.clone()) {
             (true, _) => saved_url(panel, slug, &saved, RedirectPage::Edit),
@@ -1029,7 +1156,8 @@ pub mod nested {
     ) -> laravel::Result<Arc<dyn Resource<U>>> {
         crate::resource::bind_parent(nested.slug(), key);
         let path = format!("{}/{}", parent.slug(), key_segment(key));
-        let breadcrumbs = vec![
+        let cluster = parent.cluster().map(|cluster| cluster.breadcrumb(panel));
+        let breadcrumbs = cluster.into_iter().chain([
             schema::Breadcrumb {
                 title: parent.navigation_label().to_owned(),
                 url: Some(panel.url(&format!("/{}", parent.slug()))),
@@ -1038,11 +1166,11 @@ pub mod nested {
                 title: parent.record_title(owner.record())?,
                 url: Some(panel.url(&format!("/{path}"))),
             },
-        ];
+        ]);
         Arc::clone(nested).nest(ParentRecord {
             record: owner,
             path,
-            breadcrumbs,
+            breadcrumbs: breadcrumbs.collect(),
         })
     }
 

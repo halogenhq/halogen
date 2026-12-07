@@ -30,7 +30,7 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
     await logIn(page);
     await editFirst(page, 'posts', 'Posts');
 
-    const pages = await box(page.getByRole('navigation', { name: 'Record pages' }));
+    const pages = await box(page.getByRole('navigation', { name: 'Pages' }));
     const content = await box(section(page, 'Content'));
     const publishing = await box(section(page, 'Publishing'));
     expect(content.x, "the form starts after the post's sub-navigation").toBeGreaterThanOrEqual(pages.x + pages.width);

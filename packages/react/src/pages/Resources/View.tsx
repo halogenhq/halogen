@@ -1,4 +1,5 @@
 import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
@@ -68,15 +69,20 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
     const { resource, record, panel, headerActions, actionStates } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
-    return {
-        title: t('resources.pages.view.title', { title: name }),
-        maxContentWidth: resource.maxContentWidth,
-        breadcrumbs: [
-            ...breadcrumbItems(resource.breadcrumbs),
-            { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
-            { title: name },
-            { title: t('resources.pages.view.breadcrumb') },
-        ],
-        actions: <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />,
-    };
+    return withHeading(
+        {
+            title: t('resources.pages.view.title', { title: name }),
+            maxContentWidth: resource.maxContentWidth,
+            breadcrumbs: [
+                ...breadcrumbItems(resource.breadcrumbs),
+                { title: resource.navigationLabel, href: `${panel.path}/${resource.slug}` },
+                { title: name },
+                { title: t('resources.pages.view.breadcrumb') },
+            ],
+            actions: (
+                <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />
+            ),
+        },
+        props.heading,
+    );
 };

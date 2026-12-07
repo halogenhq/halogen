@@ -1,5 +1,5 @@
-// Field behaviour: a category's slug follows its name until the user edits the slug, on the create page and on the
-// edit page, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
+// Field behaviour: a category's slug follows its name until the user edits the slug, in the list's create modal and in
+// its edit modal, and the Post form shows its canonical URL disabled, with a hint, and never submits it. It creates two
 // categories named for the run, and saves a seeded syndicated post unchanged.
 import { expect, logIn, records, test } from './support';
 
@@ -9,7 +9,7 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await logIn(page);
 
     // The slug follows the name as the user types it, until the user edits the slug.
-    await page.goto('/admin/categories/create');
+    await page.goto('/admin/categories?create=1');
     await name.pressSequentially(`Rust News ${run}`);
     await expect(slug, 'the slug follows the name').toHaveValue(`rust-news-${run}`);
     await expect(
@@ -20,16 +20,18 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await name.pressSequentially(' Weekly');
     await expect(slug, 'an edited slug no longer follows the name').toHaveValue(`rust-${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    // The category saves with the edited slug.
-    await page.waitForURL(`/admin/categories/rust-${run}/edit`);
+    // The category saves with the edited slug, and the modal closes on the list.
+    await page.waitForURL('/admin/categories');
 
-    // On the edit page, a slug that isn't the name's starts edited, and one that is follows it.
+    // In the edit modal, a slug that isn't the name's starts edited, and one that is follows it.
+    await page.goto(`/admin/categories?edit=rust-${run}`);
     await name.fill(`Renamed ${run}`);
     await expect(slug, "a stored slug that isn't the name's stays").toHaveValue(`rust-${run}`);
-    await page.goto('/admin/categories/create');
+    await page.goto('/admin/categories?create=1');
     await name.fill(`Go ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(`/admin/categories/go-${run}/edit`);
+    await page.waitForURL('/admin/categories');
+    await page.goto(`/admin/categories?edit=go-${run}`);
     await name.fill(`Go Weekly ${run}`);
     await expect(slug, "a stored slug that is the name's follows it").toHaveValue(`go-weekly-${run}`);
 

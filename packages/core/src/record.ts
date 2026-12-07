@@ -19,8 +19,19 @@ export function breadcrumbItems(breadcrumbs: readonly Breadcrumb[] | null | unde
     return (breadcrumbs ?? []).map(({ title, url }) => ({ title, href: url ?? undefined }));
 }
 
-/** The record's `recordTitleAttribute`, or its route key when the resource names none. */
+/**
+ * The key under which a record carries the title that its resource's `record_title` gives it, beside its attributes:
+ * the server's `RECORD_TITLE`.
+ */
+export const RECORD_TITLE = '$title';
+
+/**
+ * The record's title: the one that its resource's `record_title` gives it, or else its `recordTitleAttribute`, or its
+ * route key when the resource names none.
+ */
 export function recordTitle(resource: Resource, record: ResourceRecord) {
+    const title = record[RECORD_TITLE];
+    if (typeof title === 'string') return title;
     return String(record[resource.recordTitleAttribute ?? resource.recordRouteKeyName] ?? '');
 }
 

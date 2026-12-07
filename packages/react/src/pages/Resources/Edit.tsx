@@ -6,6 +6,7 @@ import {
     type SharedProps,
     type ResourcesEditProps,
 } from '@halogenhq/core';
+import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
@@ -68,15 +69,20 @@ Edit.layout = (props: Props & SharedProps): LayoutProps => {
     const t = translator(props);
     const name = recordTitle(resource, record);
     const list = `${panel.path}/${resource.slug}`;
-    return {
-        title: t('resources.pages.edit.title', { title: name }),
-        maxContentWidth: resource.maxContentWidth,
-        breadcrumbs: [
-            ...breadcrumbItems(resource.breadcrumbs),
-            { title: resource.navigationLabel, href: list },
-            { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
-            { title: t('resources.pages.edit.breadcrumb') },
-        ],
-        actions: <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />,
-    };
+    return withHeading(
+        {
+            title: t('resources.pages.edit.title', { title: name }),
+            maxContentWidth: resource.maxContentWidth,
+            breadcrumbs: [
+                ...breadcrumbItems(resource.breadcrumbs),
+                { title: resource.navigationLabel, href: list },
+                { title: name, href: canView ? recordUrl(list, resource, record) : undefined },
+                { title: t('resources.pages.edit.breadcrumb') },
+            ],
+            actions: (
+                <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />
+            ),
+        },
+        props.heading,
+    );
 };

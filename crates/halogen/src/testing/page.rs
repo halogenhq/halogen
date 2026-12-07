@@ -1039,16 +1039,26 @@ impl<R> AssertableHalogenPage<R> {
     /// its fields' conditions settle: the record's values that the fields of that page write.
     #[track_caller]
     pub(super) fn submitted_form(&self, operation: Operation) -> Map<String, Value> {
-        let record = self.page.prop("record").and_then(Value::as_object);
-        FormState::new(self.expect("resource.form.components"), operation, record).submitted
+        FormState::new(self.expect("resource.form.components"), operation, self.form_record()).submitted
     }
 
-    /// The operation of the page: the list carries the form as the create page shows it.
+    /// The record that the page's form starts from: the record page's, or the one that a simple
+    /// resource's list opens its modal on.
+    pub(super) fn form_record(&self) -> Option<&Map<String, Value>> {
+        self.page
+            .prop("record")
+            .or_else(|| self.page.prop("recordModal.record"))
+            .and_then(Value::as_object)
+    }
+
+    /// The operation of the page: the list carries the form as the create page shows it, or as a
+    /// simple resource's edit modal shows it on the record it opens on.
     #[track_caller]
     fn operation(&self) -> Operation {
         match self.page.page().component.as_str() {
             "Halogen/Resources/Edit" => Operation::Edit,
             "Halogen/Resources/View" => Operation::View,
+            "Halogen/Resources/Index" if self.page.prop("recordModal.record").is_some() => Operation::Edit,
             "Halogen/Resources/Create" | "Halogen/Resources/Index" => Operation::Create,
             component => self.fail(format!(
                 "expected a page of a resource's record or list, but it's `{component}`"
@@ -1059,8 +1069,11 @@ impl<R> AssertableHalogenPage<R> {
     /// The page's form as the page starts it, for the assertions on its fields' states.
     #[track_caller]
     fn form_state(&self) -> FormState<'_> {
-        let record = self.page.prop("record").and_then(Value::as_object);
-        FormState::new(self.expect("resource.form.components"), self.operation(), record)
+        FormState::new(
+            self.expect("resource.form.components"),
+            self.operation(),
+            self.form_record(),
+        )
     }
 
     /// The route keys of the records the table shows.

@@ -6,7 +6,11 @@
 - [Authorization](#authorization)
 - [Scoping the records](#scoping-the-records)
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
+  - [A resource in a cluster](#a-resource-in-a-cluster)
+  - [Configured resources](#configured-resources)
+- [Titles and headings](#titles-and-headings)
 - [The create and edit pages](#the-create-and-edit-pages)
+- [Simple resources](#simple-resources)
 - [The View page](#the-view-page)
 - [A record's pages](#a-records-pages)
   - [Record pages](#record-pages)
@@ -22,6 +26,7 @@
 - [After a save](#after-a-save)
 - [Stale saves](#stale-saves)
 - [Transactions and write events](#transactions-and-write-events)
+- [Soft deletes](#soft-deletes)
 - [Relation managers](#relation-managers)
   - [A manager's actions](#a-managers-actions)
   - [Sections, tabs and badges](#sections-tabs-and-badges)
@@ -37,9 +42,9 @@
 
 ## Introduction
 
-A resource puts a model in the panel. You write it as an `impl` block under `#[halogen::resource]`, and the model gets four pages from it: a list, a create page, an edit page and a View page, beside which a record may have pages of its own. The block's functions return typed builders, namely the [form](fields.md), the [table](columns.md), the [infolist](entries.md) and the [actions](actions.md), and the macro writes everything else from them: the handlers behind the resource's routes, a policy check before every read and write, a typed write through the model's setters, and a struct for each page's props. Together the builders make a schema, which the panel's [renderer](renderers.md) draws as pages in the browser, so a resource needs no frontend code of yours.
+A resource puts a model in the panel. You write it as an `impl` block under `#[halogen::resource]`, and the model gets four pages from it: a list, a create page, an edit page and a View page, beside which a record may have pages of its own. A [simple resource](#simple-resources) creates and edits its records in its list's modal instead, with no create or edit page. The block's functions return typed builders, namely the [form](fields.md), the [table](columns.md), the [infolist](entries.md) and the [actions](actions.md), and the macro writes everything else from them: the handlers behind the resource's routes, a policy check before every read and write, a typed write through the model's setters, and a struct for each page's props. Together the builders make a schema, which the panel's [renderer](renderers.md) draws as pages in the browser, so a resource needs no frontend code of yours.
 
-`laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step. This page is about the resource itself: what it declares, which records each user reaches, what happens around each read and write, which widgets its pages carry, and what its list exports and imports. The list's columns, filters, rows and layout, the form's fields and the actions each have a page of their own.
+`laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step; `--simple` writes a simple resource. This page is about the resource itself: what it declares, which records each user reaches, where its pages live and what they are called, what happens around each read and write, which widgets its pages carry, and what its list exports and imports. The list's columns, filters, rows and layout, the form's fields and the actions each have a page of their own.
 
 ## The model
 
@@ -73,11 +78,11 @@ halogen::columns!(Category);
 # fn main() {}
 ```
 
-A column's Rust type decides which fields and table columns may bind to it: a text input to a `String`, a toggle to a `bool`, an optional date and time picker to an `Option<Timestamp>`. A create has to write every column that is neither an `Option` nor `#[default]`, and the [boot check](testing.md#the-boot-check) fails for a form that could leave one of them out. Records are looked up by the model's route key, the slug here, as in `/admin/categories/news/edit`, and a key that doesn't parse as the route key's type answers `404`.
+A column's Rust type decides which fields and table columns may bind to it: a text input to a `String`, a toggle to a `bool`, an optional date and time picker to an `Option<Timestamp>`. A create has to write every column that is neither an `Option` nor `#[default]`, and the [boot check](testing.md#the-boot-check) fails for a form that could leave one of them out. Records are looked up by the model's route key, the slug here, as in `/admin/categories/news`, and a key that doesn't parse as the route key's type answers `404`.
 
 ## Defining a resource
 
-The Forge's categories nest under each other. Their resource declares a form that picks the parent from a tree, a table, and a menu of actions on each row:
+The Forge's categories nest under each other. A category is a few fields, so its resource is simple: the list creates and edits categories in its modal. The resource declares a form that picks the parent from a tree, a table, and a menu of actions on each row:
 
 ```rust,standalone_crate
 # use app::*;
@@ -89,10 +94,11 @@ use halogen::table::{ColorColumn, Table, TextColumn};
 use crate::admin::navigation::Desk;
 use crate::models::{Category, CategoryPolicy};
 
-/// The magazine's sections, in a tree.
+/// The magazine's sections, in a tree, which the list creates and edits in its modal.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
+    simple,
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,
     navigation_sort = 3,
@@ -123,7 +129,8 @@ impl CategoryResource {
         ))
     }
 
-    /// A category holds little, so its row opens it in a modal rather than on a page of its own.
+    /// A category shows little, so its row opens it in a modal rather than on its own page, as its
+    /// edit does.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.group(
             ActionGroup::new()
@@ -140,7 +147,7 @@ From this block the macro declares `pub struct CategoryResource` and implements 
 
 The macro recognizes the block's functions by their names. A name close to one of them, such as `fn rule` beside `rules`, is a compile error that names the function you meant, since a misspelt `query` or `rules` would otherwise drop a scope or a rule without a word. Any other function is the resource's own, there for its code to call. The `Resource` implementation is the macro's to write: its code goes through `halogen::macro_support`, which only Halogen's macros use, and your code implements the traits made for it, such as [`Action`](actions.md) and `HasLabel`.
 
-A page receives only what it shows. Beside the resource, the macro declares a struct for each page's records with the route key, the `record_title_attribute`, and the table's columns or the form's fields, and never a password's value. A column that the resource doesn't show stays on the server, and so does a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, serialized the way the model serializes them (see [Security](security.md#model-attribute-exposure)).
+A page receives only what it shows. Beside the resource, the macro declares a struct for each page's records with the route key, the record's [title](#titles-and-headings), and the table's columns or the form's fields, and never a password's value. A column that the resource doesn't show stays on the server, and so does a model field marked `#[serde(skip)]`. `without_projection` sends whole records instead, serialized the way the model serializes them (see [Security](security.md#model-attribute-exposure)).
 
 The macro takes these arguments, each with what it is when left out:
 
@@ -155,10 +162,13 @@ The macro takes these arguments, each with what it is when left out:
 | `navigation_group` | None. The sidebar group of the resource's item, as `Desk::Newsroom`: a value of the panel's own type of groups, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
 | `navigation_sort` | None. The item's place in its group, lowest first. Items without one come after, in the order the panel registers them. |
 | `navigation` | `true`. `navigation = false` leaves the resource out of the sidebar, and its pages stay reachable by their URLs. |
+| `cluster` | None. A `#[halogen::cluster]` that the resource joins, as `cluster = WebsiteCluster` (see [A resource in a cluster](#a-resource-in-a-cluster)). |
+| `simple` | Off. The list creates and edits the records in its modal, and the resource has no create or edit page (see [Simple resources](#simple-resources)). |
 | `max_content_width` | The panel's [content width](panel.md#layout). A `halogen::Width` for the resource's pages: The Forge's posts, its widest list, take the whole window with `max_content_width = Width::Full`. |
-| `record_title_attribute` | None. The column that names a record in titles, toasts and the command palette's recently opened records, and that attaching and associating search, as `Post::title`. |
+| `record_title_attribute` | None. The column that names a record in titles, toasts and the command palette's recently opened records, and that attaching and associating search, as `Post::title`. A `record_title` function words the title in full (see [Titles and headings](#titles-and-headings)). |
 | `view` | `false`. `view = true` lets the policy's `view` authorize the View page in place of its `update` (see [The View page](#the-view-page)). |
 | `version` | `updated_at`. An integer column that counts the record's saves, as `version = Post::lock_version` (see [Stale saves](#stale-saves)). |
+| `soft_deletes` | None. A nullable time column, as `soft_deletes = Comment::deleted_at`, which puts the records that the resource deletes in the trash (see [Soft deletes](#soft-deletes)). |
 | `database_transactions` | Whatever the panel's [`database_transactions()`](#transactions-and-write-events) says. `true` or `false` decides for this resource alone. |
 | `autosave` | None. A `std::time::Duration`, as `autosave = Duration::from_secs(5)`: the edit page saves once the user has stopped changing the form for that long (see [Saving the form](#saving-the-form)). |
 | `without_sticky_form_actions` | Off. Puts the create and edit forms' buttons under the form instead of in a bar along the bottom of the window. |
@@ -169,10 +179,12 @@ The block must declare `form` and `table`. It may declare any of these functions
 
 | Function | What it declares |
 |---|---|
-| `form(form: Form<M>) -> Form<M>` | The [fields](fields.md) and layouts of the create and edit pages. |
+| `form(form: Form<M>) -> Form<M>` | The [fields](fields.md) and layouts of the create and edit pages, or of a simple resource's modal. |
 | `table(table: Table<M>) -> Table<M>` | The list's [columns](columns.md), [filters](filters.md), tabs and pagination. |
 | `infolist(infolist: Infolist<M>) -> Infolist<M>` | The [entries](entries.md) that the View page shows in place of the read-only form. |
 | `query(query: Builder<M>, user: &User) -> Builder<M>` | The records that the user may reach (see [Scoping the records](#scoping-the-records)). |
+| `record_title(record: &M) -> String` | The record's title, worded from any of its values (see [Titles and headings](#titles-and-headings)). |
+| `page_heading(user: &User, page: HeadingPage) -> PageHeading` | A page's title, heading, subheading and last breadcrumb for the user (see [Titles and headings](#titles-and-headings)). |
 | `rules(user: &User, record: Option<&M>) -> Rules<M>` | Rules besides the fields' own, which may depend on the user and the record (see [Rules that need the user](#rules-that-need-the-user)). |
 | `form_locked(record: &M, user: &User) -> Option<String>` | Why the record's form is locked, or `None` (see [Locking the form](#locking-the-form)). |
 | `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` | The [hooks](#hooks) around a write. |
@@ -189,7 +201,7 @@ The block must declare `form` and `table`. It may declare any of these functions
 | `export`, `import` | The list's [export and import](#exports-and-imports). |
 | `#[filter("name")]` methods | What the [`QueryFilter`](filters.md#query-filters) of that name does to the query. |
 
-Only the functions that may query the database can be `async`: the hooks, the changes to the form's data, `form_locked` and `navigation_badge`. The others describe the resource and run nothing.
+Only the functions that may query the database can be `async`: the hooks, the changes to the form's data, `form_locked`, `page_heading` and `navigation_badge`. The others describe the resource and run nothing.
 
 A page whose actions the resource doesn't list gets the defaults. Each row's menu holds Edit and Delete, and the toolbar a bulk delete that asks the policy's `delete` of every selected record. The list's header holds the import and the export that the resource configures. The edit page's header holds View and Delete, the View page's header holds Edit, and the create page's header stays empty.
 
@@ -200,10 +212,11 @@ A resource asks its policy before every read and every write. It calls the polic
 | Method | What it authorizes |
 |---|---|
 | `view_any(user)` | The list and the resource's sidebar item, with the list's endpoints, such as the search and the filters' options. |
-| `create(user)` | The create page and the write it sends. |
-| `update(user, record)` | The edit page and the write it sends, and also the View page unless the resource sets `view = true`. |
+| `create(user)` | The create page, or a simple resource's create modal, and the write it sends. |
+| `update(user, record)` | The edit page, or a simple resource's edit modal, and the write it sends, and also the View page unless the resource sets `view = true`. |
 | `view(user, record)` | The View page, when the resource sets `view = true`. |
 | `delete(user, record)` | A delete, and each record of a bulk delete. |
+| `restore(user, record)`, `force_delete(user, record)` | Taking a record out of the trash and deleting it for good, when the resource sets [`soft_deletes`](#soft-deletes). |
 | `export(user)`, optional | The list's export and `ExportBulkAction`, when the resource configures an export. |
 | `import(user)`, optional | The list's import, when the resource configures one. |
 
@@ -342,17 +355,93 @@ impl CommentResource {
 
 The order of the sidebar's groups, and the links that the panel adds to them, are the panel's to decide (see [Navigation](panel.md#navigation)).
 
+### A resource in a cluster
+
+A cluster gathers resources and pages that belong together under one item of the navigation, as The Forge's Website cluster holds the website's redirects, its settings and the page that checks where a reader's link leads. `cluster = WebsiteCluster` makes the resource a member of the `#[halogen::cluster]` that it names, and the panel adds the cluster with its first member:
+
+- the resource's pages live under the cluster's path, as `/admin/website/redirects`, and its slug is that whole path, `website/redirects`;
+- the resource has no item in the navigation of its own: the cluster's item stands for it, and is current on each of its pages;
+- its pages start their breadcrumbs with the cluster's, and show the cluster's sub-navigation, an item for each member that the user may open.
+
+A [nested resource](#nested-resources) lives under its parent record and joins no cluster, so the panel won't boot when one does. [Clusters](panel.md#clusters) describes the cluster itself, its item and its path.
+
+### Configured resources
+
+One resource type may stand in the panel more than once, each time with a value that configures it, as The Forge lists its archived posts apart from the posts on the desk. `.configured_resource(PostResource::with(config))` registers the resource with a configuration value, beside the registration that `.resource::<PostResource>()` makes or in its place, and the configuration gives that registration its own slug, labels and query scope. Each registration has its own pages, its own item in the navigation and its own URLs, and `PostResource::url_for(config, page)` builds the URL of one registration's page, as `url` builds the first's (see [Linking to a resource's pages](#linking-to-a-resources-pages)).
+
+The registrations share the resource's form, table, policy and hooks, and the panel won't boot when two of them share a slug. `NavigationItem::resource::<PostResource>()` names the first registration of the type.
+
+## Titles and headings
+
+A record's title names it wherever the panel shows it: the edit and View pages' headings and breadcrumbs, the toasts, the delete confirmation, the command palette's recent records and the pickers that attach and associate it. It is the value of the `record_title_attribute` column, or the record's route key without one. `record_title(record)` words the title from any of the record's values instead, as The Forge titles a comment "Comment by Ann on Async traits land", from its author and its post. The page receives the title with each record, under its `$title` attribute, so the browser never works it out.
+
+Each page of a resource has a title, which the browser's tab shows, a heading, an optional line under the heading and a last breadcrumb, all derived from the resource's labels and the record's title: "Posts" on the list, "Create post" on the create page, "Edit Async traits land" on the edit page. `page_heading(user, page)` words them for the user and the page, which is `HeadingPage::Index`, `Create`, `Edit(record)` or `View(record)`. It returns a `halogen::schema::PageHeading` whose `title`, `heading`, `subheading` and `breadcrumb` each replace their default when set, and it may be `async`, so a subheading can count what the list holds. The Forge's posts list says under its heading what the desk is working on. A [schema page](panel.md#schema-pages) words its own heading with `title` and `subheading`.
+
 ## The create and edit pages
 
-Both the create page, at `/admin/categories/create`, and the edit page, at `/admin/categories/{key}/edit`, show the resource's form. It spans the page's content width, the resource's `max_content_width` or else the panel's, and draws no card around itself, so its sections are the cards. The edit page's [relation managers](#relation-managers) and the [widgets](#widgets-on-a-resources-pages) placed on it share the form's column, with the same left and right edges.
+Both the create page, at `/admin/posts/create`, and the edit page, at `/admin/posts/{key}/edit`, show the resource's form. It spans the page's content width, the resource's `max_content_width` or else the panel's, and draws no card around itself, so its sections are the cards. The edit page's [relation managers](#relation-managers) and the [widgets](#widgets-on-a-resources-pages) placed on it share the form's column, with the same left and right edges.
 
 A short form whose fields would stretch across a wide screen narrows with `form.max_width(Width::FourExtraLarge)`, and the edit page's managers narrow along with it, so the column keeps one width from the form to the last manager. The width belongs to the form, not to the resource, so a [schema page's](panel.md#schema-pages) form, such as a settings page, takes the same `max_width`, and every renderer reads it from the form's schema. The form's grid and its table of contents are covered in [The form's width and contents](fields.md#the-forms-width-and-contents).
 
 A resource's form also serves other resources' forms. A relationship select to this resource's model that sets [`create_option_form()` or `edit_option_form()`](fields.md#creating-and-editing-the-related-record-in-place) shows this form in its modal, as the user may see it, and saves through this resource's policy, rules, hooks and write events (see [Authorization](#authorization)).
 
+## Simple resources
+
+A record of a few fields needs no page to edit it. A `simple` resource's list creates and edits its records in a modal over the list, so an editor fixes a tag's name without leaving the tags. The Forge's tags and categories are simple:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Derive, Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{Tag, TagPolicy};
+
+/// A tag is a name and its hashtag, which the list creates and edits in its modal.
+#[halogen::resource(model = Tag, policy = TagPolicy, simple, record_title_attribute = Tag::name)]
+impl TagResource {
+    fn form(form: Form<Tag>) -> Form<Tag> {
+        form.components((
+            TextInput::new(Tag::name).required().max_length(255).unique(),
+            TextInput::new(Tag::handle)
+                .derive_from(Tag::name, Derive::Lowercase)
+                .prefix("#")
+                .required()
+                .alpha_num()
+                .unique(),
+        ))
+    }
+
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((
+            TextColumn::new(Tag::name).sortable().searchable(),
+            TextColumn::new(Tag::handle).prefix("#"),
+        ))
+    }
+}
+# fn main() {}
+```
+
+The modal has a URL of its own, so the browser's history, a reload and a shared link open it again:
+
+| What opens it | URL |
+|---|---|
+| The list's New button | `/admin/tags?create=1` |
+| A row's click, or its Edit action | `/admin/tags?edit={key}` |
+
+The list's other query values stay in the URL beside the modal's. A visit to such a URL sends what the modal starts from with the list, and a modal that the list opens loads it alone, so the list's own visits never wait for it. Closing the modal drops it from the URL. The resource has no create or edit page: `/admin/tags/create` and `/admin/tags/{key}/edit` answer `404`, and its links to them, from `ResourcePage::Create` and `Edit(&key)` to the toasts' and the notifications', lead to the modal instead. The View page stays.
+
+The modal is the form that a [relation manager](#relation-managers) creates and edits in, with every guard of a page's form:
+
+- the fields validate as the user types, and the save under the form's rules, the resource's `rules`, its hooks and its write events;
+- an edit sends the record's version, so a save that another overtook asks which value to keep, as the edit page does (see [Stale saves](#stale-saves)), and a [locked form](#locking-the-form) shows its fields read-only under its reason;
+- a create offers "Create & create another", which starts the form over in the same modal, unless the table sets `without_create_another()`;
+- the row's `EditAction`, and the list's create action, give the modal their slide-over and width when the resource sets them.
+
+A save closes the modal, shows its toast and reloads the list's records, which stay as the user left them, with their search, filters and page. A save that fails keeps the modal open with the fields' errors. Since a save stays on the list, `create_page_redirect`, `edit_page_redirect` and the panel's redirects play no part, and the modal saves only from its button, never by an `autosave`. The form's code loads the first time a modal opens, so a list that never opens one never downloads it.
+
 ## The View page
 
-The View page, at `/admin/categories/{key}`, shows the record and lets nothing change. A resource without an `infolist` shows its form there, with each field as its value under its label: text as text, a choice as its option's label, a color as its swatch, Markdown and rich content rendered, and a dash for a field without a value, with no hint, placeholder or toolbar. Some fields keep their read-only control, because a bare value would lose what they show: an upload, a repeater, a builder, a slider, a rich editor that stores JSON, and a field with prefix or suffix actions ([A View page without an infolist](entries.md#a-view-page-without-an-infolist) lists every field). The page keeps the form's width, so a form with a `max_width` reads at that width on its View page too.
+The View page, at `/admin/posts/{key}`, shows the record and lets nothing change. A resource without an `infolist` shows its form there, with each field as its value under its label: text as text, a choice as its option's label, a color as its swatch, Markdown and rich content rendered, and a dash for a field without a value, with no hint, placeholder or toolbar. Some fields keep their read-only control, because a bare value would lose what they show: an upload, a repeater, a builder, a slider, a rich editor that stores JSON, and a field with prefix or suffix actions ([A View page without an infolist](entries.md#a-view-page-without-an-infolist) lists every field). The page keeps the form's width, so a form with a `max_width` reads at that width on its View page too.
 
 A resource that declares `infolist` lays the page out with its [entries](entries.md) instead, across the page's content width, and the page receives only the values that those entries show. An entry's `visible_to` and `visible` keep the entry and its value off the page for the users or records they exclude, on the View page and in a View action's modal alike.
 
@@ -362,7 +451,7 @@ The View page's header holds Edit alone, unless `view_header_actions` lists [oth
 
 ## A record's pages
 
-A record that holds a lot reads better on several pages than on one long edit page. `record_sub_navigation` lists the record's pages in their order: its View and edit pages, [record pages](#record-pages) of its own, [relation pages](#relation-pages) that each show one of its relation managers, and the lists of the resources [nested](#nested-resources) under it. Each of those pages shows the list beside its content, the open page marked, and starts its breadcrumbs with the resource's list and the record. The Forge's posts keep their comments, their tags and their listing in search engines on pages of their own:
+A record that holds a lot reads better on several pages than on one long edit page. `record_sub_navigation` lists the record's pages in their order: its View and edit pages, [record pages](#record-pages) of its own, [relation pages](#relation-pages) that each show one of its relation managers, and the lists of the resources [nested](#nested-resources) under it. Each of those pages shows the list, named Pages, beside its content with the open page marked, and starts its breadcrumbs with the resource's list and the record. The Forge's posts keep their comments, their tags and their listing in search engines on pages of their own:
 
 ```rust,standalone_crate
 # use app::*;
@@ -437,9 +526,11 @@ The list shows each user the pages that they may open, and leaves out the rest, 
 
 A user who types the URL of a page left out of their list is refused with a `403`, as the page itself checks the same rules. The Forge's contributors, who open no View page of a post, see the edit page of their own drafts alone, and the comments, the tags and the SEO preview stay the editors', the moderators' and the readers'. The panel won't boot when the list names a page twice, when a record page's slug is one of the record's own routes (`edit`, `actions`, `columns` or `relations`), or when a relation page's manager decides with `is_visible` which owners have it, which only a tab can follow.
 
+The sub-navigation of a [cluster](panel.md#clusters) is drawn the same way, under the same name, and lists the cluster's members.
+
 ### Record pages
 
-A record page is a form of the record's that is neither the edit page nor the View page, at its slug under the record, as `/admin/posts/{key}/seo-preview`. `#[halogen::page(resource = PostResource, record)]` declares one, with the same arguments as a [schema page](panel.md#schema-pages) has, its `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`, and without a sidebar's group or sort, since it shows in the record's list rather than the sidebar. Its block declares:
+A record page is a form of the record's that is neither the edit page nor the View page, at its slug under the record, as `/admin/posts/{key}/seo-preview`. `#[halogen::page(resource = PostResource, record)]` declares one, with the same arguments as a [schema page](panel.md#schema-pages) has, its `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`, and without a sidebar's group or sort, or a cluster, since it shows in the record's list rather than the navigation. Its block declares:
 
 | Function | What it does | Without it |
 |---|---|---|
@@ -657,7 +748,7 @@ impl IssueResource {
 # fn main() {}
 ```
 
-`form_locked` may be `async`, and because it receives the user, a lock can spare an admin. It locks the form and nothing more: the policy still decides who opens the edit page and who deletes the record, and the record's actions run under their own authorization. An [imported](#the-import) row that would update a locked record fails with the reason. A form that locks itself from its own values, with no reason to give, uses [`Form::disabled_when`](fields.md#disabling-the-whole-form), which drops the Save button in the same way. A refusal that depends on what the user changed belongs in a [`before_save`](#hooks) hook.
+`form_locked` may be `async`, and because it receives the user, a lock can spare an admin. It locks the form and nothing more: the policy still decides who opens the edit page and who deletes the record, and the record's actions run under their own authorization. A simple resource's edit modal shows a locked record's fields read-only under the reason, with nothing to save. An [imported](#the-import) row that would update a locked record fails with the reason. A form that locks itself from its own values, with no reason to give, uses [`Form::disabled_when`](fields.md#disabling-the-whole-form), which drops the Save button in the same way. A refusal that depends on what the user changed belongs in a [`before_save`](#hooks) hook.
 
 ## Hooks
 
@@ -671,7 +762,7 @@ A create or an update goes through these steps, and each hook has its own step:
 6. The write's [event](#transactions-and-write-events) is dispatched.
 7. `after_create(record, user)` or `after_save(record, user)` receives the saved record.
 
-On a resource with `input`, the hooks of steps 3, 4 and 7 may take the extra inputs too, just before the user. A delete runs `before_delete(record, user)`, deletes the record, dispatches its event and runs `after_delete(record, user)` with a copy of the record as it was. A bulk delete does the same for each of its records.
+On a resource with `input`, the hooks of steps 3, 4 and 7 may take the extra inputs too, just before the user. A delete runs `before_delete(record, user)`, deletes the record, or puts it in the [trash](#soft-deletes), dispatches its event and runs `after_delete(record, user)` with a copy of the record as it was. A bulk delete does the same for each of its records.
 
 Every hook returns `laravel::Result<()>` and may be `async`. An error stops the write, and inside a [transaction](#transactions-and-write-events) rolls it back. A client error, such as `laravel::abort_with(409, "..")`, returns the user to the form with its message in a danger toast and their input still in place. A bulk delete skips each record whose `before_delete` fails, and its toast counts the records it skipped.
 
@@ -761,7 +852,7 @@ The Forge's posts also use `after_save`, to check that the slug the model derive
 Three hooks rework the form's values as a whole, through a `&mut halogen::form::FormData<M>` that reads and writes each value by its typed column:
 
 - `mutate_before_create(data, user)` and `mutate_before_save(data, record, user)` run after the input is validated and before the model's setters receive it, so they change what the create or the update writes. On a resource with `input`, both may take the [extra inputs](#extra-inputs) before the user.
-- `mutate_before_fill(data, record, user)` runs before the edit and View pages show a record, and changes the values the pages start from, so the user sees the change and a save writes it.
+- `mutate_before_fill(data, record, user)` runs before the edit and View pages, or a simple resource's edit modal, show a record, and changes the values they start from, so the user sees the change and a save writes it.
 
 `data.get(Post::title)` is `None` when the form has no value for the column, and `data.set(Post::title, "..")` takes a value of the column's type. A write takes the form's columns and no others, so a value set on a column that has no field is dropped. Each of these hooks returns `laravel::Result<()>` and may be `async`, and an error stops the write just as any [hook's](#hooks) does. The Forge dates a post that an editor publishes without a date, and opens a post that has no reading time with an estimate from its word count:
 
@@ -823,7 +914,7 @@ A value that depends only on who creates the record needs no hook, since [`Hidde
 
 While a create or edit form runs past the bottom of the window, its buttons stay in a bar along that edge: Create or Save changes, and Cancel. The user can therefore save a long form from anywhere in it, and as soon as a value changes, the bar says "Unsaved changes". ⌘S, or Ctrl+S, saves from inside any field just as the first button does, and the shortcut sheet that `?` opens lists it; the panel won't boot when a header action of the create or edit page binds the same keys. While a save is on its way, its button shows a spinner and can't send the form twice (see [Validation](fields.md#validation)).
 
-`without_sticky_form_actions` puts the buttons under the form. A form with a [wizard](fields.md#wizards) shows its buttons in the wizard's steps, Create or Save on the last step only, and has neither the bar nor the shortcut. A [section that saves alone](fields.md#saving-a-section-alone) adds a Save button of its own under its fields on the edit page, and a [locked form](#locking-the-form) offers no way to save at all.
+`without_sticky_form_actions` puts the buttons under the form. A form with a [wizard](fields.md#wizards) shows its buttons in the wizard's steps, Create or Save on the last step only, and has neither the bar nor the shortcut. A [section that saves alone](fields.md#saving-a-section-alone) adds a Save button of its own under its fields on the edit page, and a [locked form](#locking-the-form) offers no way to save at all. A [simple resource's](#simple-resources) modal keeps its buttons at its foot.
 
 The form holds on to what the user types until it is saved:
 
@@ -870,7 +961,7 @@ After a failed autosave, the next one waits for the user's next change. Whatever
 
 ## After a save
 
-A saved create opens the record it created and a saved edit stays on its record, so both end on the record's edit page. `Panel::resource_create_page_redirect` and `resource_edit_page_redirect` choose another page for every resource of the panel: `RedirectPage::Index`, `Edit` or `View`. When the user may not open the record page chosen, the save goes to the first of the edit page, the View page and the list that the user may open. "Create & create another" returns to an empty create page, and a [section that saves alone](fields.md#saving-a-section-alone) and an [autosave](#saving-the-form) both stay on the edit page.
+A saved create opens the record it created and a saved edit stays on its record, so both end on the record's edit page. `Panel::resource_create_page_redirect` and `resource_edit_page_redirect` choose another page for every resource of the panel: `RedirectPage::Index`, `Edit` or `View`. When the user may not open the record page chosen, the save goes to the first of the edit page, the View page and the list that the user may open. "Create & create another" returns to an empty create page, and a [section that saves alone](fields.md#saving-a-section-alone) and an [autosave](#saving-the-form) both stay on the edit page. A [simple resource's](#simple-resources) modal saves and stays on the list.
 
 `create_page_redirect(record)` and `edit_page_redirect(record)` choose the page for a single resource, returning a `ResourcePage` typed by the model's route key. The Forge's community team adds readers from support requests one after another, so a created subscriber takes the team back to the list:
 
@@ -903,7 +994,7 @@ impl SubscriberResource {
 # fn main() {}
 ```
 
-A save's toast names the model and the record: "Post created" or "Post saved" as its title, the record's `record_title_attribute` as its body, and a View action to the record when the user may view it. The titles come from the panel's catalog, as the messages `resources.notifications.created` and `resources.notifications.saved` (see [Languages](panel.md#languages)).
+A save's toast names the model and the record: "Post created" or "Post saved" as its title, the record's [title](#titles-and-headings) as its body, and a View action to the record when the user may view it. The titles come from the panel's catalog, as the messages `resources.notifications.created` and `resources.notifications.saved` (see [Languages](panel.md#languages)).
 
 `created_notification(record)` and `saved_notification(record)` replace that toast with a `halogen::Notification` of their own, or with none when they return `None`. At The Forge, whoever saves a published post learns that readers see the change straight away:
 
@@ -941,11 +1032,11 @@ impl PostResource {
 # fn main() {}
 ```
 
-Redirects and toasts are plain functions of the saved record, so neither one is `async`. An autosave has neither, since the form's bar already says that it saved. A [relation manager](#relation-managers) saves in a modal and stays on its page, so it declares the toasts but not the redirects. [Testing](testing.md#notifications-and-denied-writes) shows how to assert on a save's toast and on the page it leads to.
+Redirects and toasts are plain functions of the saved record, so neither one is `async`. An autosave has neither, since the form's bar already says that it saved. A [relation manager](#relation-managers) and a simple resource save in a modal and stay on their page, so they declare the toasts but not the redirects. [Testing](testing.md#notifications-and-denied-writes) shows how to assert on a save's toast and on the page it leads to.
 
 ## Stale saves
 
-Two people editing the same record never silently overwrite each other's work. The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the versions, and when another save changed the record in between, it writes nothing. The edit page then takes the record's current values into the form and asks, for each field that both sides changed, which value to keep. A section that saves alone and an autosave send the version as well, and so does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it.
+Two people editing the same record never silently overwrite each other's work. The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the versions, and when another save changed the record in between, it writes nothing. The edit page then takes the record's current values into the form and asks, for each field that both sides changed, which value to keep. A simple resource's edit modal, a section that saves alone and an autosave send the version as well, and so does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it.
 
 The version is, in order of preference, an integer column that `version = Post::lock_version` names and that every save increments; then the model's `updated_at`; and last a hash of the edit page's record, which misses changes to the columns that the form doesn't show. `updated_at` can miss two saves within one second, which a counter catches, so The Forge's posts, on which a writer and an editor work together, count their saves. `without_version_check` turns the check off for a resource, and with it its actions' version.
 
@@ -992,6 +1083,12 @@ pub async fn audit_updated(event: Event<RecordUpdated>) -> laravel::Result<()> {
 ```
 
 Every other listener runs after the transaction commits. A job that a hook dispatches learns who wrote, and in which panel, from the hidden context values `halogen::events::ACTOR` and `PANEL`. [Testing](testing.md#write-events) shows how to assert on the events.
+
+## Soft deletes
+
+A resource that names a nullable time column in `soft_deletes`, as `soft_deletes = Comment::deleted_at`, puts the records that it deletes in the trash rather than deleting their rows: its delete sets the column to the current time through the model. The column must be an `Option<Timestamp>`, or the resource fails to compile, and a [nested resource](#nested-resources) takes no `soft_deletes`. The policy then needs `restore(user, record)` and `force_delete(user, record)` as well, which it fails to compile without.
+
+The list, its counts, a relationship's options and a relation manager's rows leave the trash out, and a [trashed filter](filters.md#trashed-filters) shows it again, while a record's own pages and actions still reach it by its key. The delete skips its confirmation, since its toast offers Restore, and the built-in `RestoreAction`, `ForceDeleteAction` and their bulk forms serve the records in the trash. The Forge's moderators delete comments, its editors restore them and its admins delete them for good. [Soft deletes](actions.md#soft-deletes) describes the actions, the toast and the events.
 
 ## Relation managers
 
@@ -1219,7 +1316,7 @@ impl AgendaItemResource {
 
 The parent record comes first. A request finds it within the parent resource's `query` scope, and needs the user to view it under the parent's policy, before the nested resource's own policy authorizes the list, the record or the write. The nested resource then reaches only the parent record's related records, so a slot asked for under another meetup is a `404`, and a create writes the new slot's `meetup_id` itself, whatever the form sends. The nested resource has no sidebar item, its list being one of the parent record's pages, and its `query` scope, rules, hooks, row actions and the header actions of its edit and View pages work as a resource's do.
 
-Some parts of a resource call the panel back by the resource's slug alone, which names no parent record, and a nested resource can't have them: an export or an import, bulk actions and the list's header actions, relation managers and a sub-navigation of its own, widgets and a navigation badge each fail to compile, and the panel won't boot for a live field, a form action, a file field, a relationship select, a select whose options follow another field or an editable column.
+Some parts of a resource call the panel back by the resource's slug alone, which names no parent record, and a nested resource can't have them: an export or an import, bulk actions and the list's header actions, relation managers and a sub-navigation of its own, widgets, a navigation badge and `soft_deletes` each fail to compile, and the panel won't boot for a live field, a form action, a file field, a relationship select, a select whose options follow another field, an editable column or a cluster.
 
 The `halogen:doctor` command expects a nested list's sort to find an index that leads with the parent's key, such as `agenda_items(meetup_id, position)`, since each of its queries filters by the parent record.
 
@@ -1467,7 +1564,7 @@ pub fn open_the_post(notification: Notification, post: &Post) -> laravel::Result
 # fn main() {}
 ```
 
-Code that can't name the resource's type builds the URL from the panel's user type and the resource's slug instead, as `ResourcePage::Edit(&key).url::<User>("posts")`. A [nested resource's](#nested-resources) pages live under a parent record, so its `url` takes the parent's key first, as `AgendaItemResource::url(&meetup.id, ResourcePage::Index)` for a meetup's Agenda page, and a [record page](#record-pages) builds its URL from the record, as `SeoPreviewPage::url(&post)`. A link to `PostResource::action_url::<Publish>(&post.id)` opens the list with an action's modal open on a record (see [Linking to an action](actions.md#linking-to-an-action)).
+The URL follows the resource wherever it lives: under its [cluster's](#a-resource-in-a-cluster) path, as `/admin/website/redirects`, and, for a [simple resource](#simple-resources), at the list with its modal open, so `TagResource::url(ResourcePage::Edit(&tag.id))` gives `/admin/tags?edit=12`. A [configured](#configured-resources) registration's pages come from `PostResource::url_for(config, page)`. Code that can't name the resource's type builds the URL from the panel's user type and the resource's slug instead, as `ResourcePage::Edit(&key).url::<User>("posts")`. A [nested resource's](#nested-resources) pages live under a parent record, so its `url` takes the parent's key first, as `AgendaItemResource::url(&meetup.id, ResourcePage::Index)` for a meetup's Agenda page, and a [record page](#record-pages) builds its URL from the record, as `SeoPreviewPage::url(&post)`. A link to `PostResource::action_url::<Publish>(&post.id)` opens the list with an action's modal open on a record (see [Linking to an action](actions.md#linking-to-an-action)).
 
 The create page fills its fields from its URL's `fill` query, as in `/admin/comments/create?fill[post_id]=12`, with `fill[tags][]=..` repeated for each item of a list. `create_url_with` builds such a URL from typed values. A post's View page offers "Add comment", a [URL action](actions.md#url-actions) that opens the comment form with the post already chosen:
 
@@ -1492,5 +1589,5 @@ Most surprises make sense once you follow a request along its path:
 1. The panel's own middleware stack receives the request, with its cookies, session, CSRF protection and Inertia, and your `web` middleware never sees it.
 2. `Authenticate` sends a guest to the panel's login page, and answers `403` to a logged-in user whom the panel's access rule refuses. For a user it lets in, it hands the panel's [form defaults](panel.md#form-defaults) to the forms that the request builds.
 3. The resource's handler asks the policy, and finds the record within the resource's `query` scope. A nested resource's handler finds its parent record first, and then the record among the parent's.
-4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, checks its relationship choices, applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses.
-5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).
+4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, checks its relationship choices, applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
+5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, the page's [heading](#titles-and-headings), and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).

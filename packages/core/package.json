@@ -75,6 +75,16 @@
             "types": "./dist/table.d.ts",
             "import": "./dist/table.js"
         },
+        "./heading": {
+            "@halogenhq/source": "./src/heading.ts",
+            "types": "./dist/heading.d.ts",
+            "import": "./dist/heading.js"
+        },
+        "./record-modal": {
+            "@halogenhq/source": "./src/record-modal.ts",
+            "types": "./dist/record-modal.d.ts",
+            "import": "./dist/record-modal.js"
+        },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"

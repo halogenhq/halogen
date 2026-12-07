@@ -4,7 +4,7 @@ use halogen::{Color, HasOptions, Icon};
 use serde_json::Value;
 
 use super::page::path_of;
-use crate::admin::navigation::Desk;
+use crate::admin::navigation::WebsiteCluster;
 use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 
 /// The website's old links and where each leads: those that the plugin keeps as posts are renamed,
@@ -13,7 +13,7 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
     model = Redirect,
     policy = RedirectPolicy,
     navigation_icon = Icon::ArrowRightLeft,
-    navigation_group = Desk::Administration,
+    cluster = WebsiteCluster,
     record_title_attribute = Redirect::from_path
 )]
 impl RedirectResource {

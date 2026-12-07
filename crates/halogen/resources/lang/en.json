@@ -4,7 +4,7 @@
     "layout.breadcrumbs": "Breadcrumb",
     "layout.back": "Back to :title",
     "layout.navigation": "Navigation",
-    "layout.sub_navigation": "Record pages",
+    "layout.sub_navigation": "Pages",
     "layout.sidebar.heading": "Sidebar",
     "layout.sidebar.description": "Displays the mobile sidebar.",
     "layout.sidebar.toggle": "Toggle Sidebar",

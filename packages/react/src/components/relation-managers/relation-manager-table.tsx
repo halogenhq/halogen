@@ -149,7 +149,7 @@ function ManagerTable({ name, owner, record, readOnly, heading, table }: Props &
                     managerUrl={url}
                     record={opened.record}
                     optionLabels={opened.optionLabels}
-                    prop={prop}
+                    only={[prop]}
                     action={opened.action}
                     readOnly={opened.readOnly}
                     lockedForm={opened.lockedForm}

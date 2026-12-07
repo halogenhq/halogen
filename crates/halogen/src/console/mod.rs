@@ -10,6 +10,8 @@ mod install;
 #[cfg(feature = "generators")]
 mod make_action;
 #[cfg(feature = "generators")]
+mod make_cluster;
+#[cfg(feature = "generators")]
 mod make_component;
 #[cfg(feature = "generators")]
 mod make_exporter;

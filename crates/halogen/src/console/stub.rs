@@ -37,6 +37,8 @@ pub struct Resource<'a> {
     pub record_title_attribute: Option<&'a str>,
     /// Whether the policy's `view` authorizes the View page, rather than `update`.
     pub view: bool,
+    /// Whether the list creates and edits the records in modals, with no create or edit page.
+    pub simple: bool,
     /// The relation managers of the model's relations, such as `PostsRelationManager`.
     pub managers: &'a [String],
 }
@@ -58,6 +60,9 @@ impl Resource<'_> {
         }
         if self.view {
             args += ", view = true";
+        }
+        if self.simple {
+            args += ", simple";
         }
         let managers = match self.managers {
             [] => String::new(),
@@ -587,6 +592,7 @@ mod tests {
             relations: &relations,
             record_title_attribute: None,
             view: false,
+            simple: false,
             managers: &["PostsRelationManager".to_owned()],
         };
         let expected = r#"use halogen::form::{DateTimePicker, Form, Operation, Select, TextInput, Toggle};
@@ -649,6 +655,7 @@ impl TagResource {
             relations: &[],
             record_title_attribute: None,
             view: false,
+            simple: false,
             managers: &[],
         };
         let code = resource.render(builtin("resource.rs.stub"));
@@ -693,6 +700,7 @@ impl TagResource {
             relations: &[],
             record_title_attribute: None,
             view: false,
+            simple: false,
             managers: &[],
         };
         let code = resource.render(builtin("resource.rs.stub"));
@@ -725,6 +733,7 @@ impl TagResource {
             relations: &[],
             record_title_attribute: None,
             view: false,
+            simple: false,
             managers: &[],
         };
         let expected = "use halogen::form::Form;
@@ -759,6 +768,7 @@ impl TagResource {
             relations: &[],
             record_title_attribute: None,
             view: false,
+            simple: false,
             managers: &[],
         };
         let code = resource.render(builtin("resource.rs.stub"));
@@ -855,6 +865,7 @@ impl TagResource {
             relations: &[],
             record_title_attribute: Some("code"),
             view: true,
+            simple: false,
             managers: &[],
         };
         assert!(resource.render(builtin("resource.rs.stub")).contains(

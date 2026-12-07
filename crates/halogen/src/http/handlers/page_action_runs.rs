@@ -20,7 +20,7 @@ pub async fn store<P: PanelPage>(
     page.authorize(&user).await?.authorize()?;
     let ran = P::transaction(
         panel.database_transactions,
-        Box::pin(actions.run(&user, &action, input)),
+        Box::pin(actions.run(&user, page.slug(), &action, input)),
     )
     .await;
     respond(&*panel, ran)

@@ -211,9 +211,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.url::<R>("")
     }
 
-    /// The URL of the resource's create page, such as `/admin/posts/create`.
+    /// The URL of the resource's create page, such as `/admin/posts/create`, or, for a simple
+    /// resource, of its list with the create modal open, such as `/admin/tags?create=1`.
     pub fn create_url<R: Resource<U> + Default>(&self) -> String {
-        self.url::<R>("/create")
+        match R::default().is_simple() {
+            true => self.modal_url::<R>("create", "1"),
+            false => self.url::<R>("/create"),
+        }
     }
 
     /// The URL of the View page of the record whose route key is `key`, such as `/admin/posts/1`.
@@ -221,9 +225,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.record_url::<R>(key, "")
     }
 
-    /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`.
+    /// The URL of the edit page of the record whose route key is `key`, such as `/admin/posts/1/edit`,
+    /// or, for a simple resource, of its list with the record's edit modal open, such as
+    /// `/admin/tags?edit=1`.
     pub fn edit_url<R: Resource<U> + Default>(&self, key: impl Display) -> String {
-        self.record_url::<R>(key, "/edit")
+        match R::default().is_simple() {
+            true => self.modal_url::<R>("edit", &key.to_string()),
+            false => self.record_url::<R>(key, "/edit"),
+        }
     }
 
     /// Visits the list page.
@@ -236,7 +245,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.index_url::<R>())
     }
 
-    /// Visits the create page.
+    /// Visits the create page, or a simple resource's list with its create modal open, which sends
+    /// what the modal starts from as `recordModal`.
     #[track_caller]
     pub fn create<R: Resource<U> + Default>(&self) -> TestRequest {
         self.app.get(self.create_url::<R>())
@@ -374,7 +384,8 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.show_url::<R>(key))
     }
 
-    /// Visits the edit page of the record whose route key is `key`.
+    /// Visits the edit page of the record whose route key is `key`, or a simple resource's list with
+    /// the record's edit modal open, which sends the record as `recordModal.record`.
     #[track_caller]
     pub fn edit<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
         self.app.get(self.edit_url::<R>(key))
@@ -649,12 +660,14 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             .json(input.into_values())
     }
 
-    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, or the panel's
-    /// own path for the home dashboard.
+    /// The URL of the page `P`, schema, custom or dashboard, such as `/admin/settings`, under its
+    /// cluster's path when it joins one, as `/admin/website/settings`, or the panel's own path for the
+    /// home dashboard.
     pub fn page_url<P: PanelPage<User = U>>(&self) -> String {
-        match P::SLUG {
-            "" => self.path.clone(),
-            slug => format!("{}/{slug}", self.path),
+        match (P::CLUSTER, P::SLUG) {
+            (_, "") => self.path.clone(),
+            (Some(cluster), slug) => format!("{}/{}", self.path, cluster.path(slug)),
+            (None, slug) => format!("{}/{slug}", self.path),
         }
     }
 
@@ -728,6 +741,20 @@ impl<'a, U, T> TestPanel<'a, U, T> {
 
     fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
         self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
+    }
+
+    /// The URL of a simple resource's list, with its query string, whose modal the query parameter
+    /// `name`, `create` or `edit`, opens.
+    fn modal_url<R: Resource<U> + Default>(&self, name: &str, value: &str) -> String {
+        let mut query = form_urlencoded::Serializer::new(self.query.clone());
+        query.append_pair(name, value);
+        format!(
+            "{}{}/{}?{}",
+            self.path,
+            self.parent,
+            R::default().slug(),
+            query.finish()
+        )
     }
 
     fn url<R: Resource<U> + Default>(&self, path: &str) -> String {

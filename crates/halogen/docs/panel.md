@@ -207,7 +207,7 @@ The form is a Halogen form of one column, with every field and layout that a res
 
 ### Paths and passwords
 
-`login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`, and `request_password_reset_route_slug` and `reset_password_route_slug` move the two password reset pages, so that the emailed link opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. Any other slug fails the boot, as does a resource or page whose slug is one of these, since the login pages would hide its routes.
+`login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`, and `request_password_reset_route_slug` and `reset_password_route_slug` move the two password reset pages, so that the emailed link opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. Any other slug fails the boot, as does a resource, page or cluster whose slug is one of these, since the login pages would hide its routes.
 
 `without_revealable_passwords()` takes the reveal button off the panel's own password inputs: the login's, the reset's new password, and the profile's password change. In the application's forms, a `TextInput` has that button only with its own `revealable()`.
 
@@ -323,7 +323,7 @@ The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](resources.md#relation-managers). |
 | `ExportAction`, `ImportAction` | A resource's [export and import](resources.md#exports-and-imports) actions. |
 
-`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
+`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, a cluster, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
 
 The Forge's anvil is filled, not stroked, in the color of the text around it, like the panel's own icons:
 
@@ -340,7 +340,7 @@ registerHalogenIcon('forge-anvil', [
 
 ### The sidebar
 
-The sidebar opens with the home dashboard, followed by the resources, pages and other dashboards in the order the panel registers them, sorted into the groups that their `navigation_group` names. When the [home page](#the-home-page) is a URL rather than a dashboard, there is no Dashboard item. A group is a value of a type the application owns, usually an enum that derives `halogen::HasLabel`, so a misspelt group fails to compile instead of adding a stray heading. The Forge's groups are its desks, `Desk::Newsroom` to `Desk::Administration`.
+The sidebar opens with the home dashboard, followed by the resources, pages, [clusters](#clusters) and other dashboards in the order the panel registers them, sorted into the groups that their `navigation_group` names. When the [home page](#the-home-page) is a URL rather than a dashboard, there is no Dashboard item. A group is a value of a type the application owns, usually an enum that derives `halogen::HasLabel`, so a misspelt group fails to compile instead of adding a stray heading. The Forge's groups are its desks, `Desk::Newsroom` to `Desk::Administration`.
 
 `navigation_groups([..])` declares the groups in the order they show, each a `NavigationGroup` with an optional `icon`. `collapsible()` lets a group fold under its heading, `collapsed()` starts it folded, and the browser remembers which groups each user folded. A group with an icon shows it beside its heading, and its items then go without theirs. A group that a resource names but `navigation_groups` doesn't declare comes after the declared ones, with no icon. Within a group, the items with a `navigation_sort` come first, the lowest first. `navigation = false` keeps a resource or a page out of the sidebar, and its URLs go on working.
 
@@ -377,6 +377,33 @@ pub fn panel() -> Panel<User> {
 `NavigationItem::resource::<CategoryResource>()` is the item of a resource that the panel registers, and `NavigationItem::page::<SettingsPage>()` that of a page or a dashboard. Added with `navigation_item`, it takes the place of the item that the resource or the page shows by itself, with its label, icon, group, sort and badge unless the item sets its own, and it still shows only to the users whom the resource's `view_any`, or the page's policy, allows. `parent_item::<PostResource>()` puts any item under the item of a resource or a page, whether that item is the resource's own or one that `navigation_item` gives it.
 
 A child sits in its parent's group, and the navigation nests one level, so a parent is under no other item. Each of these fails the boot with the item's name: a parent that the panel doesn't register, a parent in another group, a parent that is itself a child, an item that is its own parent, and two items for one resource or page. A user whom the parent's policy hides it from sees the child in its own place in the group. On the rail of a narrowed sidebar, the children have no room, so the parent shows as current while a child's page is open, and a group's menu lists each parent's children after it.
+
+### Clusters
+
+A cluster gathers resources and pages that belong together under one item of the navigation, with a path, a breadcrumb and a sub-navigation of their own. The Forge's editors look after the website from three places: the redirects that keep its old links working, its settings, and the page that checks where a reader's link leads. They move between the three as one task, so the three share the Website item of the Administration desk:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::Icon;
+
+use crate::admin::navigation::Desk;
+
+/// What keeps the magazine's website working: its redirects, its settings and the link checker.
+#[halogen::cluster(navigation_icon = Icon::Globe, navigation_group = Desk::Administration)]
+pub struct WebsiteCluster;
+# fn main() {}
+```
+
+`#[halogen::cluster]` turns a unit struct into a cluster. Its `slug` and `title` come from the type's name without `Cluster`, `website` and "Website", unless given, and its `navigation_label` and `breadcrumb` are its title unless given. `navigation_icon`, `navigation_group` and `navigation_sort` place its item as a resource's arguments place the resource's. A resource joins it with `#[halogen::resource(cluster = WebsiteCluster)]` and a schema page with `#[halogen::page(cluster = WebsiteCluster)]`, and the cluster needs no registration of its own: the panel adds it with the first member that it registers.
+
+- The cluster's item stands for its members, which have no items of their own. It shows to a user who may open at least one of them, and is current on each of their pages.
+- The cluster's path, `/admin/website`, leads to the first member that the user may open, and answers `403` to a user who may open none.
+- Each member lives under that path, as `/admin/website/redirects` and `/admin/website/settings`. A member resource's slug is that whole path, `website/redirects`, and every URL that the resource or the page builds of itself follows it.
+- Each member's pages start their breadcrumbs with the cluster's, which leads to the cluster's path, and show the cluster's sub-navigation beside their content, named Pages as a record's is, at the place that `sub_navigation_position` gives (see [Layout](#layout)).
+
+The sub-navigation lists the members that the user may open, a resource under its `view_any` and a page under its policy, in the order of their `navigation_sort`, lowest first, and then in the order the panel registers them, the resources before the pages. A member with `navigation = false` stays out of it, and its URLs go on working. The Forge's editors move from the redirects to the settings and to the link checker, while an author, who only reads the settings, finds Settings alone under the Website item.
+
+The panel won't boot when two clusters share a slug, when a cluster's slug is a resource's, a page's or one of the panel's own paths, or when a [nested resource](resources.md#nested-resources) joins a cluster, since it lives under its parent's record. A [record page](resources.md#record-pages) shows in its record's sub-navigation and joins none. `laravel make:halogen-cluster Website` writes `WebsiteCluster` into `src/admin/clusters/website.rs`, declares the module, and prints the arguments that join a resource or a page to it.
 
 ### The navigation in the topbar
 
@@ -436,9 +463,9 @@ Logging out clears what the browser keeps for the panel under `halogen:` in its 
 
 In a wide window, a page's content stays centered under a bar that spans the whole width. `max_content_width` caps how wide the content grows, with a `halogen::Width` from `Width::Small` (24rem) up to `Width::SevenExtraLarge` (80rem, 1280 px), the default, or `Width::Full` for no cap; [modals](actions.md#modals-and-input) take their widths from the same scale. A page can choose its own width: a resource with `#[halogen::resource(max_content_width = Width::Full)]`, a schema page with the same argument to `#[halogen::page]`, and a [custom page](plugins.md#custom-pages) with `const MAX_CONTENT_WIDTH`. The Forge gives the whole window to its posts and its meetups, the lists with the most columns, and to its month calendar. `simple_page_max_content_width` sets the width of the login, password reset and email verification pages, `Width::Small` unless set.
 
-Every page of the layout has the same header: the page's heading, with its actions beside it. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions); the server authorizes them for the user and the renderer draws them, whatever renders the rest of the page.
+Every page of the layout has the same header: the page's heading, with its actions beside it. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions); the server authorizes them for the user and the renderer draws them, whatever renders the rest of the page. A resource words its pages' titles, headings and subheadings for each user, and a schema page its own (see [Titles and headings](resources.md#titles-and-headings)).
 
-`sub_navigation_position(SubNavigationPosition::Top)` says where a record's sub-navigation shows beside its pages, at the start of the content unless set, or at its end or above it. The panel sends the position with its layout, for the record pages that link to each other.
+`sub_navigation_position(SubNavigationPosition::Top)` says where a sub-navigation shows beside its pages, at the start of the content unless set, or at its end or above it. The panel sends the position with its layout, for the pages of a record and the members of a [cluster](#clusters) that link to each other.
 
 The layout adapts from a desktop to a phone:
 
@@ -494,7 +521,7 @@ Toasts stack at the bottom of the window, at its end from `sm` up, which is the 
 
 ### Breadcrumbs
 
-The bar above each page holds the breadcrumbs, a trail that ends at the current page, and the head of the page's content holds them when the bar holds the [navigation](#the-navigation-in-the-topbar) or the panel has [no bar](#the-topbar); on a phone, a link back to the first crumb stands in for them (see [Layout](#layout)). On an edit page, the record's crumb leads to its View page when the user may view it, and a lone crumb that would only repeat the heading is dropped. `without_breadcrumbs()` removes them from every page.
+The bar above each page holds the breadcrumbs, a trail that ends at the current page, and the head of the page's content holds them when the bar holds the [navigation](#the-navigation-in-the-topbar) or the panel has [no bar](#the-topbar); on a phone, a link back to the first crumb stands in for them (see [Layout](#layout)). The pages of a [cluster's](#clusters) members start the trail with the cluster's crumb. On an edit page, the record's crumb leads to its View page when the user may view it, and a lone crumb that would only repeat the heading is dropped. A resource may word a page's last crumb for each user (see [Titles and headings](resources.md#titles-and-headings)). `without_breadcrumbs()` removes them from every page.
 
 ## Drafts and network failures
 
@@ -556,7 +583,7 @@ fn table(table: Table<Post>) -> Table<Post> {
 
 The messages usually live in files, as `en = include_str!("../lang/newsroom/en.json")`. `.catalog::<Newsroom>()` registers the catalog, and the boot checks it against the panel's locales, `en` and those that `translations` adds. The boot fails when the catalog has no messages for one of the locales, when a locale lacks a key's message, or when the messages hold a key that the enum doesn't declare, such as a misspelt one.
 
-Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. The application's own code reaches the same messages, in the request's locale, through a key's `Display` or its `message()`, as it reaches the labels of a `HasLabel` enum, and `message_with(&[("count", &3)])` also fills in `:name` placeholders. Labels that macros and pages take as constants, such as a resource's `model_label` or a dashboard's `TITLE`, stay as written.
+Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. The application's own code reaches the same messages, in the request's locale, through a key's `Display` or its `message()`, as it reaches the labels of a `HasLabel` enum, and `message_with(&[("count", &3)])` also fills in `:name` placeholders. Labels that macros and pages take as constants, such as a resource's `model_label`, a cluster's `title` or a dashboard's `TITLE`, stay as written.
 
 ## Time zones
 
@@ -573,7 +600,7 @@ These options shape how the panel handles its requests, its writes and the files
 ### Writes
 
 - `database_transactions()` runs each write in a database transaction, around the policy check, the validation, the resource's hooks, the relationship syncs and the `at_dispatch` listeners of its write events, so a failure in any of them rolls the whole write back (see [Resources](resources.md#transactions-and-write-events)).
-- `resource_create_page_redirect(RedirectPage::Index)` and `resource_edit_page_redirect(..)` choose where every resource's create and edit pages go after a save, the record's edit page unless set (see [After a save](resources.md#after-a-save)).
+- `resource_create_page_redirect(RedirectPage::Index)` and `resource_edit_page_redirect(..)` choose where every resource's create and edit pages go after a save, the record's edit page unless set (see [After a save](resources.md#after-a-save)). A simple resource's modal stays on its list whatever they say.
 - `unsaved_changes_alerts()` asks the user to confirm before leaving a create or edit form, or an action's modal, that has unsaved changes, whether through a link, by closing the tab, or by reloading it.
 
 ### Middleware and security
@@ -649,7 +676,7 @@ impl Dashboard for AdminDashboard {
 
 `fn widgets` is the only function that a dashboard must write. It lists the widgets in the order they show: `add` takes a widget as it is, and `add_with` sets its options, here who may see it, whether it arrives with the page, how long its data stays cached, how often it reloads and how tall it stands while it loads (see [Placement and loading](#placement-and-loading)). A widget listed twice panics as the panel is built. From the `md` breakpoint up, the widgets lay out in two columns, unless `fn columns()` gives the grid another count. `type Filters` and `fn filters` declare and lay out the [filters](#dashboard-filters); a dashboard without filters declares `type Filters = ()` and leaves `fn filters` out.
 
-A dashboard shows every widget it lists, so the boot fails when one of them is placed on a resource's page with `on`, which only a resource's own widgets take. It also fails when a dashboard's slug is already a resource's, a page's or one of the panel's own paths, when one of its filters' fields or header actions has an empty label, and when two of its header actions share a [key binding](actions.md#key-bindings).
+A dashboard shows every widget it lists, so the boot fails when one of them is placed on a resource's page with `on`, which only a resource's own widgets take. It also fails when a dashboard's slug is already a resource's, a page's, a cluster's or one of the panel's own paths, when one of its filters' fields or header actions has an empty label, and when two of its header actions share a [key binding](actions.md#key-bindings).
 
 ### The home page
 
@@ -1079,7 +1106,7 @@ use halogen::{ActionResult, Icon, Input};
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::navigation::Desk;
+use crate::admin::navigation::WebsiteCluster;
 use crate::models::{Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -1093,11 +1120,7 @@ pub struct Settings {
     pub structured_data: Option<String>,
 }
 
-#[halogen::page(
-    policy = AdminPolicy::view_settings,
-    navigation_icon = Icon::Settings,
-    navigation_group = Desk::Administration
-)]
+#[halogen::page(policy = AdminPolicy::view_settings, navigation_icon = Icon::Settings, cluster = WebsiteCluster)]
 impl SettingsPage {
     fn components(form: Form<Settings>) -> Form<Settings> {
         form.components((
@@ -1148,7 +1171,7 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-The page lives at `{panel}/{slug}`, here `{panel}/settings`, and `SettingsPage::url()` gives that URL, following the panel's path, for a navigation item's `url_using` or a notification's link. The sidebar shows the page to the users whom its policy method allows, and anyone else who opens it gets a `403`. The `impl` block may define:
+The page lives at `{panel}/{slug}`, or under its [cluster's](#clusters) path, here `{panel}/website/settings`, and `SettingsPage::url()` gives that URL, following the panel's path, for a navigation item's `url_using` or a notification's link. The navigation shows the page to the users whom its policy method allows, here in the Website cluster's sub-navigation, and anyone else who opens it gets a `403`. The `impl` block may define:
 
 - `components`, the one function it must define, which lays the form out over the page's data: a struct that derives `halogen::Input`, or `()` for a page without data.
 - `mount(user)`, sync or `async`, which loads the data that the form opens with; without it, the form opens on its fields' defaults.
@@ -1159,7 +1182,7 @@ The page lives at `{panel}/{slug}`, here `{panel}/settings`, and `SettingsPage::
 - `table()`, a table under the form, which [A table under the form](#a-table-under-the-form) describes.
 - `navigation_badge(user)`, sync or `async`, which gives the page's sidebar item a badge.
 
-A page with a `submit` may hold [form actions](actions.md#form-actions) in its form, such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false` and `max_content_width` as well (see [Layout](#layout)). The slug and the title come from the type's name without `Page` unless set.
+A page with a `submit` may hold [form actions](actions.md#form-actions) in its form, such as The Forge's "Send a test email" beside the contact address. The macro requires `policy`, and takes `user`, `slug`, `title`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation = false`, `max_content_width` (see [Layout](#layout)) and `cluster` as well. The slug and the title come from the type's name without `Page` unless set.
 
 `submit` and the page's actions run in the panel's database transaction when the panel has [`database_transactions()`](#writes), so an error in any of them rolls back every query that it ran.
 
@@ -1290,8 +1313,9 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk`, `exports_retention` | [Uploads, exports and imports](#uploads-exports-and-imports). |
 | `dashboard::<AdminDashboard>()` | Adds a [dashboard](#dashboards) and its [widgets](#widgets), the home page when its slug is empty. |
 | `home_url` | Sends the panel's path and its logo to a URL, for a panel without a home dashboard (see [The home page](#the-home-page)). |
-| `resource::<PostResource>()` | Adds a [resource](resources.md), in the order that the sidebar lists them. |
-| `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
+| `resource::<PostResource>()` | Adds a [resource](resources.md), in the order that the sidebar lists them, with its [cluster](#clusters) when it joins one. |
+| `configured_resource(PostResource::with(config))` | Adds a resource again under a configuration value, with its own slug, labels, scope and pages (see [Configured resources](resources.md#configured-resources)). |
+| `page`, `custom_page` | Adds a [schema page](#schema-pages), with its cluster when it joins one, or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
 | `saved_views::<SavedView>()` | Keeps the users' [saved views](#saved-views) and gives every list its Views menu. |
 | `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
@@ -1299,4 +1323,4 @@ A list that nobody returns to in the same state, or whose searches are private i
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, dashboards, login pages, navigation, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, clusters, dashboards, login pages, navigation, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

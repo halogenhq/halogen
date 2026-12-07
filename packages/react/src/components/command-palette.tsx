@@ -1,4 +1,5 @@
 import type { Resource } from '@halogenhq/core';
+import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
@@ -38,7 +39,7 @@ function Detail({ children }: { children: string }) {
  * from the palette too, and its item names them for screen readers through `aria-keyshortcuts`.
  */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
-    const { props } = usePage<{ canCreate?: boolean; resource?: Resource }>();
+    const { props, url } = usePage<{ canCreate?: boolean; resource?: Resource; simple?: boolean }>();
     const { panel, auth } = props;
     const t = useTranslator();
     const bindings = useRegisteredKeyBindings();
@@ -104,7 +105,11 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 <CommandItem
                                     value="create"
                                     label={create}
-                                    onSelect={() => visit(`${panel.path}/${props.resource?.slug}/create`)}
+                                    onSelect={() =>
+                                        props.simple
+                                            ? select(() => router.visit(recordModalUrl(url, null), RECORD_MODAL_VISIT))
+                                            : visit(`${panel.path}/${props.resource?.slug}/create`)
+                                    }
                                 >
                                     <PlusIcon />
                                     {create}

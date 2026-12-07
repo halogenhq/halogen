@@ -33,13 +33,15 @@ struct Args {
     navigation: bool,
     /// A `Width`, such as `Width::Full`, that bounds the page's content.
     max_content_width: Option<Expr>,
+    /// The `halogen::Cluster` that the page joins, such as `WebsiteCluster`.
+    cluster: Option<Path>,
 }
 
 impl Args {
     fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
             (None, None, None, None, None, None);
-        let (mut max_content_width, mut resource, mut record) = (None, None, false);
+        let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
         let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
@@ -57,6 +59,9 @@ impl Args {
             }
             if meta.path.is_ident("resource") {
                 return set(&mut resource, &meta);
+            }
+            if meta.path.is_ident("cluster") {
+                return set(&mut cluster, &meta);
             }
             if meta.path.is_ident("record") {
                 if record {
@@ -100,8 +105,8 @@ impl Args {
             }
             Err(meta.error(
                 "unknown argument; expected `policy`, `user`, `resource`, `record`, `slug`, `title`, \
-                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation` or \
-                 `max_content_width`",
+                 `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
+                 `max_content_width` or `cluster`",
             ))
         });
         parser.parse2(tokens)?;
@@ -110,6 +115,7 @@ impl Args {
             (Some(_), true) => {
                 let sidebar = [
                     ("user", user.is_some()),
+                    ("cluster", cluster.is_some()),
                     ("navigation_group", navigation_group.is_some()),
                     ("navigation_sort", navigation_sort.is_some()),
                     ("navigation", navigation.is_some()),
@@ -148,6 +154,7 @@ impl Args {
             navigation_sort,
             navigation: navigation.is_none_or(|navigation| navigation.value),
             max_content_width,
+            cluster,
         })
     }
 }
@@ -427,6 +434,12 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
         .navigation_sort
         .as_ref()
         .map(|sort| quote!(const NAVIGATION_SORT: ::core::option::Option<i32> = ::core::option::Option::Some(#sort);));
+    let cluster = args.cluster.as_ref().map(|cluster| {
+        quote_spanned!(cluster.span()=>
+            const CLUSTER: ::core::option::Option<::halogen::cluster::ClusterInfo> =
+                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>());
+        )
+    });
     let should_register_navigation = args.navigation;
     let policy = args
         .policy
@@ -450,6 +463,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             type User = #user;
 
             const SLUG: &'static str = #slug;
+            #cluster
 
             #transaction
         }
@@ -507,7 +521,7 @@ fn form_data(components: &ImplItemFn) -> syn::Result<&Type> {
 
 /// A type's name as words in title case, as Laravel's `Str::headline` writes it: `SiteSettings` is
 /// "Site Settings".
-fn headline(name: &str) -> String {
+pub(crate) fn headline(name: &str) -> String {
     let mut words = String::with_capacity(name.len() + 4);
     for (index, c) in name.trim_start_matches("r#").chars().enumerate() {
         if c.is_uppercase() && index > 0 {
@@ -594,6 +608,33 @@ mod tests {
             "{tokens}"
         );
         assert!(tokens.contains(":: laravel :: db :: transaction"), "{tokens}");
+    }
+
+    #[test]
+    fn the_page_joins_its_cluster() {
+        let tokens = expand(
+            quote!(policy = SettingsPolicy::view, cluster = WebsiteCluster),
+            quote!(
+                impl SettingsPage {
+                    fn components(form: Form<Settings>) -> Form<Settings> {
+                        form
+                    }
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains(":: halogen :: cluster :: ClusterInfo :: of :: < WebsiteCluster > ()"),
+            "{tokens}"
+        );
+        let record = expand(
+            quote!(resource = PostResource, record, cluster = WebsiteCluster),
+            quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(record.contains("takes no `cluster`"), "{record}");
     }
 
     #[test]

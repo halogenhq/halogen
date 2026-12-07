@@ -13,7 +13,7 @@ use crate::renderer::PanelRenderer;
 pub(super) const DIRECTORY: &str = "stubs/halogen";
 
 /// Halogen's own templates, by name. A `{{ key }}` is a value that the generator fills in.
-const STUBS: [(&str, &str); 35] = [
+const STUBS: [(&str, &str); 36] = [
     ("action.bulk.rs.stub", include_str!("stubs/action.bulk.rs.stub")),
     (
         "action.bulk.test.rs.stub",
@@ -26,6 +26,7 @@ const STUBS: [(&str, &str); 35] = [
     ),
     ("action.rs.stub", include_str!("stubs/action.rs.stub")),
     ("action.test.rs.stub", include_str!("stubs/action.test.rs.stub")),
+    ("cluster.rs.stub", include_str!("stubs/cluster.rs.stub")),
     ("component.rs.stub", include_str!("stubs/component.rs.stub")),
     (
         "component.widget.rs.stub",
@@ -169,7 +170,7 @@ mod tests {
         assert_eq!(
             notes,
             [Note::Done(
-                "Copied 41 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
+                "Copied 42 templates to stubs/halogen. The `make:halogen-*` commands write from them.".into()
             )]
         );
         // The renderer's, by their contract's names, with a component's and a page's in its extension.
