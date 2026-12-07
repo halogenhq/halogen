@@ -5,7 +5,7 @@ use laravel::url::{self, RouteParam};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::http::handlers::resources;
+use crate::http::handlers::dashboard;
 use crate::resource::key_segment;
 
 /// A page of a resource, whose URL [`ResourcePage::url`] gives. `#[halogen::resource]` types `K`
@@ -24,18 +24,43 @@ pub enum ResourcePage<'a, K: ?Sized> {
 }
 
 impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
-    /// The absolute URL of this page of the resource at `slug`, in the panel of the users `U`. The
-    /// URL follows the panel's path, and the key is one path segment however it reads.
+    /// The absolute URL of this page of the resource at `slug`, in the panel of the users `U`: a
+    /// path under the panel's, `{cluster}/{slug}` for a resource of a cluster, whose routes answer
+    /// under the panel's own path and every cluster's prefix alike. The key is one path segment
+    /// however it reads.
     ///
     /// # Errors
     ///
     /// Fails when no panel of the users `U` is registered.
     pub fn url<U: Authenticatable + Serialize>(&self, slug: &str) -> laravel::Result<String> {
+        let panel = url::route(dashboard::show::<U>, ())?;
+        let index = format!("{}/{slug}", panel.trim_end_matches('/'));
+        Ok(match self {
+            Self::Index => index,
+            Self::Create => format!("{index}/create"),
+            Self::Edit(key) => format!("{index}/{}/edit", key_segment(&key.to_route_param())),
+            Self::View(key) => format!("{index}/{}", key_segment(&key.to_route_param())),
+        })
+    }
+
+    /// The absolute URL of this page of the simple resource at `slug`, whose list creates and edits
+    /// its records in a modal and which has no create or edit page: the list, with `?create=1` for
+    /// the create page and `?edit={key}` for a record's edit page, which open the modal.
+    ///
+    /// # Errors
+    ///
+    /// Fails when no panel of the users `U` is registered.
+    pub fn simple_url<U: Authenticatable + Serialize>(&self, slug: &str) -> laravel::Result<String> {
+        let modal = |name: &str, value: &str| -> laravel::Result<String> {
+            let query = form_urlencoded::Serializer::new(String::new())
+                .append_pair(name, value)
+                .finish();
+            Ok(format!("{}?{query}", ResourcePage::<K>::Index.url::<U>(slug)?))
+        };
         match self {
-            Self::Index => url::route(resources::index::<U>, slug),
-            Self::Create => url::route(resources::create::<U>, slug),
-            Self::Edit(key) => url::route(resources::edit::<U>, (slug, key)),
-            Self::View(key) => url::route(resources::show::<U>, (slug, key)),
+            Self::Index | Self::View(_) => self.url::<U>(slug),
+            Self::Create => modal("create", "1"),
+            Self::Edit(key) => modal("edit", &key.to_route_param()),
         }
     }
 

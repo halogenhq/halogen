@@ -311,6 +311,39 @@ pub struct Resource {
     pub breadcrumbs: Vec<Breadcrumb>,
 }
 
+/// The key under which a record carries its title, as its resource's `record_title` writes it,
+/// beside its attributes, for a resource whose title isn't one attribute. No model column can be
+/// named so.
+pub const RECORD_TITLE: &str = "$title";
+
+/// What a page shows above its content in place of its defaults, each part that is set: the title
+/// of the browser's tab, the heading, which follows the title unless set, the line under the
+/// heading, and the page's own breadcrumb, the last.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PageHeading {
+    /// The title of the browser's tab, and the heading unless the heading is set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The page's heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub heading: Option<String>,
+    /// The line under the heading.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subheading: Option<String>,
+    /// The last breadcrumb, which names the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub breadcrumb: Option<String>,
+}
+
+impl PageHeading {
+    /// Whether no part is set, so that the page shows its defaults.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// A page of the panel besides the resources', such as its settings: a form of fields, entries and
 /// layouts, which it submits when it has a submit handler, and the actions in its header.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]

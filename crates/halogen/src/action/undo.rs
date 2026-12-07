@@ -13,7 +13,6 @@ use laravel::cache;
 use laravel::context::{self, Context};
 use laravel::event::{Event, listener};
 use laravel::prelude::*;
-use laravel::url;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
@@ -21,7 +20,6 @@ use crate::events::{ActionRan, BulkActionRan, FieldChange, MASKED};
 use crate::export::owner;
 use crate::form::save_alone;
 use crate::http::PanelUser;
-use crate::http::handlers::undo;
 use crate::i18n;
 use crate::resource::Update;
 use crate::schema::Status;
@@ -158,7 +156,7 @@ pub(crate) async fn offer<U: PanelUser>(
         records,
     };
     cache::put(&cache_key(&id), pending, LIFETIME_MINUTES.minutes()).await?;
-    let url = url::route(undo::store::<U>, (slug, id))?;
+    let url = panel.url(&format!("/{slug}/undo/{id}"));
     Ok(Some(NotificationAction::undo(
         panel.trans("actions.undo.label", &[]),
         url,

@@ -108,7 +108,7 @@ async fn relation_page<U: PanelUser>(
     let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
     let slug = relation_slug(name);
     let items = sub_navigation(panel, user, &**resource, owner.record(), key, ActivePage::Slug(&slug)).await?;
-    let (schema, _, schema_prop) = page_schema(user, resource).await?;
+    let (schema, _, schema_prop) = page_schema(panel, user, resource).await?;
     let mut record = Map::new();
     record.insert(schema.record_route_key_name.clone(), Value::String(key.to_owned()));
     if let Some(attribute) = &schema.record_title_attribute {

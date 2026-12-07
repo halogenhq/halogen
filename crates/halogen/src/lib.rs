@@ -9,6 +9,7 @@ pub mod action;
 pub mod auth;
 mod boot;
 mod branding;
+pub mod cluster;
 mod console;
 pub mod csp;
 #[cfg(feature = "custom-components")]
@@ -50,12 +51,13 @@ pub use action::{
     Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
 };
 pub use branding::{Colors, Font, ThemeColor};
+pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, database_notification, page,
-    relation_manager, resource, saved_view,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, cluster,
+    database_notification, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -77,7 +79,7 @@ pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use renderer::Renderer;
-pub use resource::{ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility};
+pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

@@ -136,6 +136,8 @@ fn generate() -> String {
         FormActionResult,
         Resource,
         Page,
+        PageHeading,
+        RecordModal,
         Dashboard,
         Widget,
         TableWidgetData,

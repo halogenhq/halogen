@@ -15,6 +15,7 @@ use serde_json::{Map, Value};
 
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
+use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
@@ -541,8 +542,10 @@ pub trait Resource<U>: Send + Sync {
         &[]
     }
 
-    /// The title of `record`, a record of the resource's model: the value of its
-    /// `record_title_attribute`, or its route key. A record of another model is a `500`.
+    /// The title of `record`, a record of the resource's model: what the resource's `record_title`
+    /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
+    /// the value of its `record_title_attribute`, or its route key. A record of another model is a
+    /// `500`.
     fn record_title(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<String> {
         let _ = record;
         Err(laravel::abort(500))
@@ -558,6 +561,57 @@ pub trait Resource<U>: Send + Sync {
     fn nest(self: Arc<Self>, parent: ParentRecord) -> laravel::Result<Arc<dyn Resource<U>>> {
         let _ = parent;
         Err(laravel::abort(404))
+    }
+
+    /// The [`Cluster`](crate::Cluster) that the resource joins, as `cluster = WebsiteCluster` on
+    /// `#[halogen::resource]` sets it, or none. A resource of a cluster has its
+    /// [`slug`](Self::slug) under the cluster's, as `website/redirects`, and shows in the cluster's
+    /// sub-navigation rather than the panel's navigation.
+    fn cluster(&self) -> Option<ClusterInfo> {
+        None
+    }
+
+    /// Whether the resource is simple, as `#[halogen::resource(simple)]` makes it: its list creates
+    /// and edits its records in modals, and it has no create or edit pages, whose URLs are a `404`.
+    fn is_simple(&self) -> bool {
+        false
+    }
+
+    /// What the page `page` of the resource shows above its content for `user` in place of its
+    /// defaults: its title, heading, subheading and last breadcrumb. None by default.
+    fn page_heading<'a>(&'a self, user: &'a U, page: HeadingPage<'a>) -> BoxFuture<'a, schema::PageHeading> {
+        let _ = (user, page);
+        Box::pin(async { Ok(schema::PageHeading::default()) })
+    }
+
+    /// Whether [`page_heading`](Self::page_heading) reads the record on the edit and View pages,
+    /// which those pages then find for it. None does by default.
+    fn has_record_headings(&self) -> bool {
+        false
+    }
+}
+
+/// A page of a resource whose heading [`Resource::page_heading`] sets.
+#[derive(Clone, Copy)]
+pub enum HeadingPage<'a> {
+    /// The list.
+    Index,
+    /// The create page.
+    Create,
+    /// The edit page of the record, a record of the resource's model.
+    Edit(&'a (dyn Any + Send + Sync)),
+    /// The View page of the record, a record of the resource's model.
+    View(&'a (dyn Any + Send + Sync)),
+}
+
+impl fmt::Debug for HeadingPage<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Index => "Index",
+            Self::Create => "Create",
+            Self::Edit(_) => "Edit",
+            Self::View(_) => "View",
+        })
     }
 }
 

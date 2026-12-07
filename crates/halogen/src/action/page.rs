@@ -121,12 +121,13 @@ impl<P: PanelPage> PageActions<P> {
         items_for(&self.entries, user).await
     }
 
-    /// Runs the action named `name` for `user` with the modal's `input`, once it checks that the page
-    /// offers it to `user`: an unknown action is a `404`, and one that is hidden, disabled or denied
-    /// a `403`. A run over the action's rate limit is a `429`.
+    /// Runs the action named `name` for `user` with the modal's `input` on the page at `path`, once it
+    /// checks that the page offers it to `user`: an unknown action is a `404`, and one that is hidden,
+    /// disabled or denied a `403`. A run over the action's rate limit is a `429`.
     pub(crate) async fn run(
         &self,
         user: &P::User,
+        path: &str,
         name: &str,
         input: Map<String, Value>,
     ) -> laravel::Result<ActionResult> {
@@ -134,7 +135,7 @@ impl<P: PanelPage> PageActions<P> {
         action.authorize(user).await?;
         action.throttle(user, &format!("page:{}", P::SLUG)).await?;
         action
-            .run(user, input, &Relationships::for_page_action(P::SLUG, name))
+            .run(user, input, &Relationships::for_page_action(path, name))
             .await
     }
 

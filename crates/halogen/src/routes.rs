@@ -6,6 +6,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
 
+use crate::cluster::InCluster;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications, exports,
@@ -59,6 +60,13 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let has_saved_views = panel.saved_views.is_some();
+    let mut clusters: Vec<&'static str> = panel
+        .resources
+        .iter()
+        .filter_map(|resource| Some(resource.cluster()?.slug))
+        .collect();
+    clusters.sort_unstable();
+    clusters.dedup();
     let verified = RequireVerifiedEmail(panel.clone());
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
@@ -127,134 +135,147 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 for page in &pages {
                     page.routes(route);
                 }
-                route.get("/{resource}", resources::index::<U>);
-                route.get("/{resource}/create", resources::create::<U>);
-                route.post("/{resource}/exports", exports::store::<U>);
-                route
-                    .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
-                    .middleware(ValidateSignature);
-                route.get("/{resource}/exports/{file}", exports::files::show::<U>);
-                route
-                    .get(
-                        "/{resource}/action-downloads/{token}",
-                        action_runs::downloads::show::<U>,
-                    )
-                    .middleware(ValidateSignature);
-                route
-                    .post("/{resource}/import", imports::store::<U>)
-                    .middleware(import_uploads);
-                route.get("/{resource}/import/example", imports::example::show::<U>);
-                if has_saved_views {
-                    route.post("/{resource}/saved-views", saved_views::store::<U>);
-                    route.patch("/{resource}/saved-views/{id}", saved_views::update::<U>);
-                    route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U>);
+                resource_routes::<U>(route, has_saved_views, import_uploads);
+                // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
+                for &slug in &clusters {
+                    route
+                        .prefix(&format!("/{slug}"))
+                        .middleware(InCluster(slug))
+                        .group(|route| resource_routes::<U>(route, has_saved_views, import_uploads));
                 }
-                route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
-                route
-                    .post("/{resource}", resources::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route.post("/{resource}/undo/{id}", undo::store::<U>);
-                route.delete("/{resource}/undo/{id}", undo::destroy::<U>);
-                route
-                    .post("/{resource}/actions/{action}", resource_action_runs::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post("/{resource}/form-state", form_states::store::<U>)
-                    .middleware(precognition::throttle());
-                route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
-                route.get("/{resource}/{key}", resources::show::<U>);
-                route.get("/{resource}/{key}/edit", resources::edit::<U>);
-                route
-                    .patch("/{resource}/{key}", resources::update::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
-                route
-                    .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route.get(
-                    "/{resource}/{key}/relations/{relation}/{related}",
-                    relation_managers::edit::<U>,
-                );
-                route
-                    .patch(
-                        "/{resource}/{key}/relations/{relation}/{related}",
-                        relation_managers::update::<U>,
-                    )
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post(
-                        "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
-                        relation_managers::actions::store::<U>,
-                    )
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post(
-                        "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
-                        relation_managers::bulk_actions::store::<U>,
-                    )
-                    .middleware(HandlePrecognitiveRequests);
-                route.post(
-                    "/{resource}/{key}/relations/{relation}/actions/{action}",
-                    relation_managers::links::store::<U>,
-                );
-                route.get(
-                    "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
-                    relation_managers::links::index::<U>,
-                );
-                route.get(
-                    "/{resource}/{key}/relations/{relation}/fields/{field}/options",
-                    relation_managers::field_options::index::<U>,
-                );
-                // A record's own pages, its relation pages and the lists of the resources nested
-                // under it, whose records' pages and writes follow.
-                route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);
-                route
-                    .patch("/{resource}/{key}/{page}", relation_pages::update::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post("/{resource}/{key}/{page}", resources::nested::store::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U>);
-                route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U>);
-                route.get("/{resource}/{key}/{page}/{record}/edit", resources::nested::edit::<U>);
-                route
-                    .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U>)
-                    .middleware(HandlePrecognitiveRequests);
-                route
-                    .post(
-                        "/{resource}/{key}/{page}/{record}/actions/{action}",
-                        resources::nested::run_action::<U>,
-                    )
-                    .middleware(HandlePrecognitiveRequests);
-                route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
-                route.get("/{resource}/fields/{field}/option-form", field_options::create::<U>);
-                route.post("/{resource}/fields/{field}/option-form", field_options::store::<U>);
-                route.get("/{resource}/fields/{field}/option-form/{key}", field_options::edit::<U>);
-                route.patch(
-                    "/{resource}/fields/{field}/option-form/{key}",
-                    field_options::update::<U>,
-                );
-                route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U>);
-                route.get(
-                    "/{resource}/fields/{field}/blocks/{block}",
-                    rich_content::block_form::<U>,
-                );
-                route.post(
-                    "/{resource}/fields/{field}/blocks/{block}",
-                    rich_content::block_preview::<U>,
-                );
-                route.post(
-                    "/{resource}/fields/{field}/blocks/{block}/preview",
-                    rich_content::stored_block_preview::<U>,
-                );
-                route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
                 route.fallback(async || laravel::abort(404));
             });
         });
+}
+
+/// The routes of the resources' pages and writes, at `/{resource}` under the panel's path or a
+/// cluster's prefix.
+fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
+    route.get("/{resource}", resources::index::<U>);
+    route.get("/{resource}/create", resources::create::<U>);
+    route.post("/{resource}/exports", exports::store::<U>);
+    route
+        .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
+        .middleware(ValidateSignature);
+    route.get("/{resource}/exports/{file}", exports::files::show::<U>);
+    route
+        .get(
+            "/{resource}/action-downloads/{token}",
+            action_runs::downloads::show::<U>,
+        )
+        .middleware(ValidateSignature);
+    route
+        .post("/{resource}/import", imports::store::<U>)
+        .middleware(import_uploads);
+    route.get("/{resource}/import/example", imports::example::show::<U>);
+    if has_saved_views {
+        route.post("/{resource}/saved-views", saved_views::store::<U>);
+        route.patch("/{resource}/saved-views/{id}", saved_views::update::<U>);
+        route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U>);
+    }
+    route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
+    route
+        .post("/{resource}", resources::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route.post("/{resource}/undo/{id}", undo::store::<U>);
+    route.delete("/{resource}/undo/{id}", undo::destroy::<U>);
+    route
+        .post("/{resource}/actions/{action}", resource_action_runs::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post("/{resource}/form-state", form_states::store::<U>)
+        .middleware(precognition::throttle());
+    route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
+    route.get("/{resource}/{key}", resources::show::<U>);
+    route.get("/{resource}/{key}/edit", resources::edit::<U>);
+    route
+        .patch("/{resource}/{key}", resources::update::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
+    route
+        .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route.get(
+        "/{resource}/{key}/relations/{relation}/{related}",
+        relation_managers::edit::<U>,
+    );
+    route
+        .patch(
+            "/{resource}/{key}/relations/{relation}/{related}",
+            relation_managers::update::<U>,
+        )
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post(
+            "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
+            relation_managers::actions::store::<U>,
+        )
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post(
+            "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
+            relation_managers::bulk_actions::store::<U>,
+        )
+        .middleware(HandlePrecognitiveRequests);
+    route.post(
+        "/{resource}/{key}/relations/{relation}/actions/{action}",
+        relation_managers::links::store::<U>,
+    );
+    route.get(
+        "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
+        relation_managers::links::index::<U>,
+    );
+    route.get(
+        "/{resource}/{key}/relations/{relation}/fields/{field}/options",
+        relation_managers::field_options::index::<U>,
+    );
+    // A record's own pages, its relation pages and the lists of the resources nested
+    // under it, whose records' pages and writes follow.
+    route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);
+    route
+        .patch("/{resource}/{key}/{page}", relation_pages::update::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post("/{resource}/{key}/{page}", resources::nested::store::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U>);
+    route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U>);
+    route.get("/{resource}/{key}/{page}/{record}/edit", resources::nested::edit::<U>);
+    route
+        .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U>)
+        .middleware(HandlePrecognitiveRequests);
+    route
+        .post(
+            "/{resource}/{key}/{page}/{record}/actions/{action}",
+            resources::nested::run_action::<U>,
+        )
+        .middleware(HandlePrecognitiveRequests);
+    route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
+    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U>);
+    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U>);
+    route.get("/{resource}/fields/{field}/option-form/{key}", field_options::edit::<U>);
+    route.patch(
+        "/{resource}/fields/{field}/option-form/{key}",
+        field_options::update::<U>,
+    );
+    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U>);
+    route.get(
+        "/{resource}/fields/{field}/blocks/{block}",
+        rich_content::block_form::<U>,
+    );
+    route.post(
+        "/{resource}/fields/{field}/blocks/{block}",
+        rich_content::block_preview::<U>,
+    );
+    route.post(
+        "/{resource}/fields/{field}/blocks/{block}/preview",
+        rich_content::stored_block_preview::<U>,
+    );
+    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
 }

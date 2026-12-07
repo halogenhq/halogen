@@ -22,6 +22,7 @@ use crate::auth::{
 };
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
+use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
@@ -579,13 +580,46 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// and title in the form, whose records it chooses among; when its slug is another resource's or
     /// a page's, or one of the panel's own paths, such as `login` or `verify-email`, whose routes
     /// would shadow it; and when building it found a problem, such as a form field it can't save.
-    pub fn resource<R: Resource<U> + Default + 'static>(mut self) -> Self {
-        let resource = R::default();
+    ///
+    /// A resource that joins a [`Cluster`](crate::Cluster) brings the cluster along: its item in the
+    /// navigation, its page at its path, which leads to its first member that the user may open, and
+    /// its sub-navigation on its members' pages. The panel fails to boot when two clusters share a
+    /// slug, and when a nested resource joins one.
+    pub fn resource<R: Resource<U> + Default + 'static>(self) -> Self {
+        self.configured_resource(R::default())
+    }
+
+    /// Adds `resource`, a resource built with a configuration value, as
+    /// `.configured_resource(PostResource::with(Shelf::Archived))` adds the posts again, under the slug,
+    /// labels and query scope that the configuration gives them, beside those that
+    /// [`resource`](Self::resource) adds. Each registration has its own pages, navigation item and
+    /// URLs, which the resource's `url_for(config, page)` links to.
+    ///
+    /// The panel fails to boot as with [`resource`](Self::resource), and when the configuration's
+    /// slug is another registration's.
+    pub fn configured_resource<R: Resource<U> + 'static>(mut self, resource: R) -> Self {
         self.checks.resource(short_name::<R>(), &resource);
+        // The first registration of a type stands for it, as `NavigationItem::resource::<R>()` names it.
         self.resource_slugs
-            .insert(TypeId::of::<R>(), resource.slug().to_owned());
+            .entry(TypeId::of::<R>())
+            .or_insert_with(|| resource.slug().to_owned());
+        if let Some(cluster) = resource.cluster() {
+            self.join_cluster(cluster);
+        }
         self.resources.push(Arc::new(resource));
         self
+    }
+
+    /// Adds the page of `cluster`, which a resource or a page joins, unless the panel has it.
+    fn join_cluster(&mut self, cluster: ClusterInfo) {
+        let known = self
+            .pages
+            .iter()
+            .any(|page| page.as_cluster().is_some_and(|known| known.slug == cluster.slug));
+        if !known {
+            self.checks.cluster(&cluster);
+            self.pages.push(Arc::new(RegisteredCluster::<U>::new(cluster)));
+        }
     }
 
     /// Adds the schema page `P`, which `#[halogen::page]` declares, at its slug under the panel, with
@@ -598,6 +632,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     pub fn page<P: Page<User = U>>(mut self) -> Self {
         let page = Registered::<P>::new();
         self.checks.page(&page);
+        if let Some(cluster) = P::CLUSTER {
+            self.join_cluster(cluster);
+        }
         self.pages.push(Arc::new(page));
         self
     }
@@ -1073,11 +1110,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 
     /// The resource at `slug`, other than a nested resource, whose pages live under a parent record
-    /// alone.
+    /// alone. Under a cluster's prefix, `slug` is the resource's own under the cluster's: a resource of
+    /// a cluster is found under the cluster's prefix alone, and any other outside every prefix.
     pub(crate) fn find(&self, slug: &str) -> laravel::Result<&Arc<dyn Resource<U>>> {
+        let path = match crate::cluster::current() {
+            Some(cluster) => format!("{cluster}/{slug}"),
+            None => slug.to_owned(),
+        };
         self.resources
             .iter()
-            .find(|r| r.slug() == slug && r.parent_model().is_none())
+            .find(|r| r.slug() == path && r.parent_model().is_none())
             .ok_or_else(|| laravel::abort(404))
     }
 

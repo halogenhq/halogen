@@ -105,10 +105,12 @@ pub struct PagesShowProps {
     /// The widgets below the page's content that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
-    /// A record page's breadcrumbs: its resource's list, its record and the page itself.
+    /// A record page's breadcrumbs, its resource's list, its record and the page itself, or a cluster's
+    /// page's, the cluster and the page.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub breadcrumbs: Vec<Breadcrumb>,
-    /// A record page's sub-navigation: the pages of its record that the user may open.
+    /// A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
+    /// page's, the cluster's members that the user may open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
     /// The data of each widget, under its prop; a prop of any other name is refused.

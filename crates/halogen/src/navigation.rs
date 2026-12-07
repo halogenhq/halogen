@@ -986,7 +986,14 @@ async fn page_entry<U: PanelUser>(panel: &Panel<U>, user: &U, page: &dyn AnyPage
     let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
         return Ok(None);
     };
-    if !page.can_access(user).await? {
+    // A cluster shows to whoever may open one of its members, and is active on each of their pages.
+    let allowed = match page.as_cluster() {
+        Some(cluster) => !crate::cluster::sub_navigation(panel, user, cluster.slug, None)
+            .await?
+            .is_empty(),
+        None => page.can_access(user).await?,
+    };
+    if !allowed {
         return Ok(None);
     }
     let url = page_url(panel, page);
@@ -996,7 +1003,10 @@ async fn page_entry<U: PanelUser>(panel: &Panel<U>, user: &U, page: &dyn AnyPage
         parent: None,
         item: schema::NavigationItem {
             label: navigation.label.into(),
-            active_pattern: url.clone(),
+            active_pattern: match page.as_cluster() {
+                Some(_) => format!("{url}/*"),
+                None => url.clone(),
+            },
             url,
             icon: navigation.icon,
             sort: navigation.sort,
@@ -1080,7 +1090,8 @@ pub(crate) async fn navigation<U: PanelUser>(
         return Ok(group(&builder.groups, entries));
     }
     let mut entries = Vec::new();
-    for resource in &panel.resources {
+    // The members of a cluster show in its sub-navigation rather than here.
+    for resource in panel.resources.iter().filter(|resource| resource.cluster().is_none()) {
         let id = resource_type(panel, &**resource);
         let entry = match id.and_then(|id| own_item(panel, id)) {
             Some(item) => item_entry(panel, user, item).await?,
@@ -1089,7 +1100,7 @@ pub(crate) async fn navigation<U: PanelUser>(
         };
         entries.extend(entry);
     }
-    for page in &panel.pages {
+    for page in panel.pages.iter().filter(|page| page.cluster().is_none()) {
         let entry = match own_item(panel, page.page_type()) {
             Some(item) => item_entry(panel, user, item).await?,
             None => page_entry(panel, user, &**page).await?,
@@ -1214,6 +1225,7 @@ pub(crate) async fn badges<U: PanelUser>(
     }
     for resource in &panel.resources {
         if !resource.should_register_navigation()
+            || resource.cluster().is_some()
             || resource_type(panel, &**resource).is_some_and(|id| own_item(panel, id).is_some())
         {
             continue;
@@ -1229,6 +1241,7 @@ pub(crate) async fn badges<U: PanelUser>(
     }
     for page in &panel.pages {
         if page.navigation().is_none()
+            || page.cluster().is_some()
             || panel.is_profile(page.page_type())
             || own_item(panel, page.page_type()).is_some()
         {
@@ -1268,14 +1281,16 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
             .iter()
             .any(|(_, item)| has_badge(item));
     }
-    panel
-        .resources
-        .iter()
-        .any(|resource| resource.should_register_navigation() && resource.navigation_badge(user).is_some())
-        || panel.pages.iter().any(|page| {
-            page.navigation().is_some() && !panel.is_profile(page.page_type()) && page.navigation_badge(user).is_some()
-        })
-        || panel.navigation_items.iter().any(has_badge)
+    panel.resources.iter().any(|resource| {
+        resource.should_register_navigation()
+            && resource.cluster().is_none()
+            && resource.navigation_badge(user).is_some()
+    }) || panel.pages.iter().any(|page| {
+        page.navigation().is_some()
+            && page.cluster().is_none()
+            && !panel.is_profile(page.page_type())
+            && page.navigation_badge(user).is_some()
+    }) || panel.navigation_items.iter().any(has_badge)
 }
 
 /// What keeps the panel's navigation from showing as set: a shell whose parts leave each other no
