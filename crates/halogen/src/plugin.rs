@@ -626,6 +626,7 @@ mod tests {
     impl CustomPage for ReportsPage {
         type User = User;
         type Props = ();
+        type Query = ();
 
         const COMPONENT: &'static str = "Reports";
         const SLUG: &'static str = "reports";
@@ -635,7 +636,7 @@ mod tests {
             Ok(Access::allow())
         }
 
-        async fn props(_user: &User) -> laravel::Result<()> {
+        async fn props(_user: &User, _query: ()) -> laravel::Result<()> {
             Ok(())
         }
     }

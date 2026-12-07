@@ -1,6 +1,7 @@
-//! The host registry (T34.3): the demo's asset module, which the panel loads with the import map of
-//! its shared modules, and the Calendar, a page that the host's React renders inside the panel's
-//! layout with props typed by `CalendarProps`.
+//! The host registry (T34.3) and custom pages' parameters and handlers (T34.4): the demo's asset
+//! module, which the panel loads with the import map of its shared modules, and the Calendar, a page
+//! that the host's React renders inside the panel's layout with props typed by `CalendarProps`, which
+//! pages from month to month and moves the meetup that an organiser drops on another day.
 
 use app::models::{Meetup, Post, Role, User};
 use halogen::testing::prelude::*;
@@ -249,5 +250,100 @@ async fn the_calendar_counts_the_meetups_of_the_week_in_its_badge(app: Applicati
             "navigationBadges./admin/calendar",
             json!({ "label": "2", "tooltip": "Meetups this week" }),
         );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_calendar_pages_from_month_to_month(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-03-10T12:00:00Z".parse::<Timestamp>()?);
+    let editor = staff(Role::Editor).await?;
+    let starts_at: Timestamp = "2026-01-08T11:00:00Z".parse()?;
+    create!(Meetup::factory() { title: "New Year's Rust", starts_at: starts_at }).await?;
+
+    let page = app
+        .get("/admin/calendar?month=2026-01")
+        .acting_as(&editor)
+        .await
+        .assert_halogen();
+    page.equals("props.month", "2026-01")
+        .equals("props.previousMonth", "2025-12")
+        .equals("props.nextMonth", "2026-02");
+    let titles: Vec<_> = events(&page).iter().map(|event| event["title"].clone()).collect();
+    assert_eq!(titles, [json!("New Year's Rust")]);
+
+    // A month that the calendar can't read shows the current one.
+    app.get("/admin/calendar?month=soon")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("props.month", "2026-03");
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_organiser_drops_a_meetup_on_another_day(app: Application) -> laravel::Result<()> {
+    app.travel_to("2026-03-02T12:00:00Z".parse::<Timestamp>()?);
+    let masthead = Masthead::hire().await?;
+    // 18:00 in Hanoi on 4 March until 20:00, with registration closing at noon.
+    let (starts_at, ends_at, closes_at): (Timestamp, Timestamp, Timestamp) = (
+        "2026-03-04T11:00:00Z".parse()?,
+        "2026-03-04T13:00:00Z".parse()?,
+        "2026-03-04T05:00:00Z".parse()?,
+    );
+    let meetup = create!(Meetup::factory() {
+        title: "Rust Hanoi",
+        starts_at: starts_at,
+        ends_at: Some(ends_at),
+        registration_closes_at: Some(closes_at),
+    })
+    .await?;
+    let url = "http://localhost/admin/calendar/move-meetup";
+
+    let page = app
+        .get("/admin/calendar")
+        .acting_as(&masthead.moderator)
+        .await
+        .assert_halogen();
+    page.equals("props.moveUrl", url);
+    let movable: Vec<_> = events(&page).iter().map(|event| event["meetup"].clone()).collect();
+    assert_eq!(movable, [json!(meetup.id)]);
+
+    app.post(url)
+        .acting_as(&masthead.moderator)
+        .json(json!({ "meetup": meetup.id, "day": "2026-03-10" }))
+        .await
+        .assert_ok()
+        .assert_json_path("message", "Rust Hanoi moves to Tuesday 10 March.");
+    let moved = Meetup::find(meetup.id).await?.expect("the meetup");
+    let week = (6 * 24).hours();
+    assert_eq!(
+        (moved.starts_at, moved.ends_at, moved.registration_closes_at),
+        (starts_at + week, Some(ends_at + week), Some(closes_at + week))
+    );
+
+    app.post(url)
+        .acting_as(&masthead.moderator)
+        .json(json!({ "meetup": meetup.id, "day": "someday" }))
+        .await
+        .assert_status(422);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_the_community_team_moves_meetups(app: Application) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: Timestamp::now() }).await?;
+
+    let page = app.get("/admin/calendar").acting_as(&author).await.assert_halogen();
+    page.equals("props.moveUrl", Value::Null);
+    assert!(events(&page).iter().all(|event| event["meetup"].is_null()));
+    app.post("/admin/calendar/move-meetup")
+        .acting_as(&author)
+        .json(json!({ "meetup": meetup.id, "day": "2026-03-10" }))
+        .await
+        .assert_forbidden()
+        .assert_see("The community team organises meetups.");
+    let kept = Meetup::find(meetup.id).await?.expect("the meetup");
+    assert_eq!(kept.starts_at, meetup.starts_at);
     Ok(())
 }
