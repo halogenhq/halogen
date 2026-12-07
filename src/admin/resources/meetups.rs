@@ -1,7 +1,9 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction};
+use halogen::action::{
+    ActionGroup, Actions, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction, ReplicateAction,
+};
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
-    Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
+    self, Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
     FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
@@ -190,7 +192,9 @@ impl MeetupResource {
                     .column_span_full(),
                 Hidden::new(Meetup::slide_names),
                 // Guest speakers have no account; a keynote speaker leaves an email. No two speakers
-                // share a GitHub account, and the event page shows each one's headshot.
+                // share a GitHub account, and the event page shows each one's headshot. The organisers
+                // drag the speakers into the order they take the stage, which their numbers show, and copy a
+                // keynote speaker's email to write to them about the night.
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
                         speaker.columns(2).components((
@@ -217,20 +221,29 @@ impl MeetupResource {
                         ))
                     })
                     .item_label(Speaker::name)
+                    .item_numbers()
+                    .extra_item_actions([ClientAction::copy("Copy email", Speaker::email)])
                     .add_action_label("Add speaker")
                     .max_items(8)
                     .cloneable()
                     .collapsible()
                     .column_span_full(),
-                // The agenda's slots are records of their own, which the meetup's save writes in order.
+                // The agenda's slots are records of their own, which the meetup's save writes in order. A
+                // slot is three short values, so the agenda reads as a running order: one tight row each.
                 Repeater::has_many(Meetup::agenda_items)
                     .schema(|slot: Form<AgendaItem>| {
-                        slot.columns(3).components((
+                        slot.components((
                             TextInput::new(AgendaItem::title).required().max_length(255),
                             TimePicker::new(AgendaItem::starts_at).required().minutes_step(5),
                             TextInput::new(AgendaItem::minutes).min_value(5).max_value(240),
                         ))
                     })
+                    .table([
+                        form::TableColumn::new("Title").mark_as_required(),
+                        form::TableColumn::new("Starts at").mark_as_required().width("10rem"),
+                        form::TableColumn::new("Minutes").width("8rem"),
+                    ])
+                    .compact()
                     .label("Agenda")
                     .item_label(AgendaItem::title)
                     .add_action_label("Add slot")
