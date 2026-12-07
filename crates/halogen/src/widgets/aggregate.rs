@@ -206,7 +206,15 @@ pub struct StatAggregate<M: HasQuery> {
     query: Option<M::Query>,
     aggregate: Aggregate,
     label: String,
-    comparison: Option<(&'static str, u32, fn(&M::Query) -> M::Query)>,
+    comparison: Option<Comparison<M>>,
+}
+
+/// What a [`StatAggregate`] compares its value with: the same aggregate over the `days` before the
+/// last `days` by the column `date`, over a copy of the stat's query.
+struct Comparison<M: HasQuery> {
+    date: &'static str,
+    days: u32,
+    copy: fn(&M::Query) -> M::Query,
 }
 
 impl Stat {
@@ -295,7 +303,11 @@ impl<M: Aggregates> StatAggregate<M> {
         D::Value: DateTime,
         M::Query: Clone,
     {
-        self.comparison = Some((date.name(), days.max(1), Clone::clone));
+        self.comparison = Some(Comparison {
+            date: date.name(),
+            days: days.max(1),
+            copy: Clone::clone,
+        });
         self
     }
 }
@@ -313,7 +325,7 @@ impl<M: Aggregates> IntoFuture for StatAggregate<M> {
         } = self;
         let query = query.unwrap_or_else(M::query);
         Box::pin(async move {
-            let Some((date, days, copy)) = comparison else {
+            let Some(Comparison { date, days, copy }) = comparison else {
                 let value = M::aggregate(query, aggregate).await?;
                 return Ok(Stat::new(label, zero_for_no_sum(aggregate, value)));
             };
