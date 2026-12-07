@@ -1,5 +1,5 @@
 import type { Translator } from './i18n';
-import type { Filter, FilterValue, FiltersLayout } from './schema.gen';
+import type { Filter, FilterValue, FiltersFormComponent, FiltersLayout, Table } from './schema.gen';
 
 /** A choice of a select or ternary filter. */
 export type FilterOption = { value: string; label: string };
@@ -16,9 +16,89 @@ export const VIRTUALIZE_THRESHOLD = 100;
 /** The most filters that show above the table without a layout; more show in a dropdown. */
 export const MAX_INLINE_FILTERS = 3;
 
-/** Whether a table's filters show in a dropdown behind a Filters button rather than above the table. */
-export function inDropdown(filters: Filter[], layout: FiltersLayout | null | undefined): boolean {
-    return layout === 'dropdown' || (!layout && filters.length > MAX_INLINE_FILTERS);
+/** Where a table's filters show: its `filtersLayout`, or without one, a dropdown past three filters, else above. */
+export function filtersLayoutOf(filters: Filter[], layout: FiltersLayout | null | undefined): FiltersLayout {
+    return layout ?? (filters.length > MAX_INLINE_FILTERS ? 'dropdown' : 'aboveContent');
+}
+
+/** Whether the layout keeps the filters behind a Filters button, in a dropdown or a modal. */
+export function opensFilters(layout: FiltersLayout): boolean {
+    return layout === 'dropdown' || layout === 'modal';
+}
+
+/** The side of the list where a sidebar layout puts the filters, or `null` for a layout that isn't a sidebar. */
+export function sidebarSide(layout: FiltersLayout): 'start' | 'end' | null {
+    if (layout.startsWith('before')) return 'start';
+    return layout.startsWith('after') ? 'end' : null;
+}
+
+/** Whether the user can collapse the filters that the layout puts beside or above the list. */
+export function isCollapsible(layout: FiltersLayout): boolean {
+    return COLLAPSIBLE_LAYOUTS.includes(layout);
+}
+
+const COLLAPSIBLE_LAYOUTS: FiltersLayout[] = [
+    'aboveContentCollapsible',
+    'beforeContentCollapsible',
+    'afterContentCollapsible',
+];
+
+/**
+ * Whether a change of a filter waits for Apply, which runs one list query for every change: the table's `deferFilters`,
+ * or by default, behind a Filters button, as Filament does, while the filters beside the list apply as they change.
+ */
+export function defersFilters(table: Pick<Table, 'deferFilters'>, layout: FiltersLayout): boolean {
+    return table.deferFilters ?? opensFilters(layout);
+}
+
+/** Whether the filter always shows, which `always_on` says. */
+export function isAlwaysOn(filter: Filter): boolean {
+    return filter.alwaysOn === true;
+}
+
+/**
+ * The filters that show: every filter, or once one is always on, those that are, those that filter the list and those
+ * the user added from the "Add filter" menu, in the table's order. The menu offers the others.
+ */
+export function shownFilters(filters: Filter[], values: Record<string, FilterValue>, added: string[]): Filter[] {
+    if (!filters.some(isAlwaysOn)) return filters;
+    return filters.filter(
+        (filter) => isAlwaysOn(filter) || values[filter.name] !== undefined || added.includes(filter.name),
+    );
+}
+
+/** How many filters `draft` sets otherwise than `applied` does, which a deferred form's Apply counts. */
+export function changedFilters(applied: Record<string, FilterValue>, draft: Record<string, FilterValue>): number {
+    const names = new Set([...Object.keys(applied), ...Object.keys(draft)]);
+    return [...names].filter((name) => JSON.stringify(applied[name]) !== JSON.stringify(draft[name])).length;
+}
+
+/** A part of a table's filters form with the filters it lays out, or `null` for the filters that no part names. */
+export type FiltersFormPart = { part: FiltersFormComponent | null; filters: Filter[] };
+
+/**
+ * `filters` as the table's `filtersFormSchema` lays them out: each grid or section with the filters it names, in its
+ * order, then those that no part names, in the table's order. A part without a filter to show is left out.
+ */
+export function filtersFormParts(filters: Filter[], schema: FiltersFormComponent[] | undefined): FiltersFormPart[] {
+    const named = new Set<string>();
+    const parts = (schema ?? []).flatMap((part): FiltersFormPart[] => {
+        part.filters.forEach((name) => named.add(name));
+        const laid = part.filters.flatMap((name) => filters.filter((filter) => filter.name === name));
+        return laid.length ? [{ part, filters: laid }] : [];
+    });
+    const rest = filters.filter((filter) => !named.has(filter.name));
+    return rest.length ? [...parts, { part: null, filters: rest }] : parts;
+}
+
+/**
+ * The query string's pairs for a filter's value: `filter[name]=value`, a list as `filter[name][]`, and a form's or a
+ * query builder's fields by nested keys, as `filter[builder][0][constraint]`, which the server reads back.
+ */
+export function filterParams(key: string, value: FilterValue): [string, string][] {
+    if (typeof value === 'string') return [[key, value]];
+    if (Array.isArray(value)) return value.map((item) => [`${key}[]`, item]);
+    return Object.entries(value).flatMap(([field, item]) => filterParams(`${key}[${field}]`, item));
 }
 
 /** A filter prop that the server sends as a string, such as `placeholder`. */
@@ -32,10 +112,39 @@ export function placeholder(filter: Filter, t: Translator): string {
     return stringProp(filter, 'placeholder') ?? t('table.filters.all');
 }
 
-/** A filter's value as a list: none, its one value, or its values. */
+/**
+ * A custom filter's value from its form's values: each field that holds a value, as the query string carries it, with
+ * numbers and booleans as their text. `undefined` when no field holds one, so that the filter doesn't filter.
+ */
+export function formFilterValue(values: Record<string, unknown>): FilterValue | undefined {
+    const text = (value: unknown): FilterValue | undefined => {
+        if (value === null || value === undefined || value === '') return undefined;
+        if (typeof value === 'string') return value;
+        if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+        if (Array.isArray(value)) {
+            const items = value.map(text).filter((item): item is string => typeof item === 'string');
+            return items.length ? items : undefined;
+        }
+        if (typeof value === 'object') return formFilterValue(value as Record<string, unknown>);
+        return undefined;
+    };
+    const fields = Object.entries(values).flatMap(([name, value]) => {
+        const field = text(value);
+        return field === undefined ? [] : [[name, field] as const];
+    });
+    return fields.length ? Object.fromEntries(fields) : undefined;
+}
+
+/** The values that a custom filter's form starts with: the fields of its value, or none. */
+export function formFilterRecord(value: FilterValue | undefined): Record<string, FilterValue> {
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+}
+
+/** A filter's value as a list: none, its one value, or its values. A form's fields aren't a list. */
 export function toList(value: FilterValue | undefined): string[] {
     if (value === undefined) return [];
-    return Array.isArray(value) ? value : [value];
+    if (typeof value === 'string') return [value];
+    return Array.isArray(value) ? value : [];
 }
 
 /**
@@ -99,77 +208,11 @@ export function dateRange(value: FilterValue | undefined): [string, string] {
     return [from, until];
 }
 
-/** A date filter's value for its ends, `from..until`, or `undefined` when both are open. */
-export function toDateRange(from: string, until: string): FilterValue | undefined {
-    return from || until ? `${from}..${until}` : undefined;
-}
-
-/** An end of a date filter's range, `YYYY-MM-DD` or `YYYY-MM-DDTHH:MM`, as its day and its time, `null` without one. */
-export function splitEnd(end: string): { date: string | null; time: string | null } {
-    if (!end) return { date: null, time: null };
-    const [date, time] = end.split('T');
-    return { date: date || null, time: time ? time.slice(0, 5) : null };
-}
-
-/** An end of a date filter's range from its day and time: the day alone without a time, and empty without a day. */
-export function joinEnd(date: string | null, time: string | null): string {
-    if (!date) return '';
-    return time ? `${date}T${time.slice(0, 5)}` : date;
-}
-
-/** A date filter's preset ranges, by the catalog's names. */
-export const DATE_PRESETS = [
-    'today',
-    'yesterday',
-    'last_7_days',
-    'last_30_days',
-    'this_month',
-    'last_month',
-    'this_year',
-] as const;
-
-export type DatePreset = (typeof DATE_PRESETS)[number];
-
-/** Today's date, `YYYY-MM-DD`, in `timeZone`, as the panel shows dates. */
-export function todayIn(timeZone: string, now: Date = new Date()): string {
-    const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-    }).formatToParts(now);
-    const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((piece) => piece.type === type)?.value ?? '';
-    return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
-/** The days, `[from, until]`, that `preset` names when today is `today`, a `YYYY-MM-DD` date. */
-export function presetRange(preset: DatePreset, today: string): [string, string] {
-    const [year, month, day] = today.split('-').map(Number);
-    const date = (y: number, m: number, d: number) => new Date(Date.UTC(y, m - 1, d)).toISOString().slice(0, 10);
-    switch (preset) {
-        case 'today':
-            return [today, today];
-        case 'yesterday': {
-            const yesterday = date(year, month, day - 1);
-            return [yesterday, yesterday];
-        }
-        case 'last_7_days':
-            return [date(year, month, day - 6), today];
-        case 'last_30_days':
-            return [date(year, month, day - 29), today];
-        case 'this_month':
-            return [date(year, month, 1), today];
-        case 'last_month':
-            return [date(year, month - 1, 1), date(year, month, 0)];
-        case 'this_year':
-            return [date(year, 1, 1), today];
-    }
-}
-
 /** What a filter's chip says it keeps, such as "Status: Draft, Published" or "Created from 2026-01-01". */
 export function indicatorOf(filter: Filter, value: FilterValue, labels: Record<string, string>, t: Translator): string {
     switch (filter.component) {
         case 'QueryFilter':
+        case 'QueryBuilder':
             return filter.label;
         case 'DateFilter': {
             const [from, until] = dateRange(value).map((end) => end.replace('T', ' '));

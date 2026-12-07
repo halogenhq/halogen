@@ -51,7 +51,7 @@ pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, database_notification, page,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, database_notification, page,
     relation_manager, resource,
 };
 pub use halogen_schema as schema;

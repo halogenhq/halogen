@@ -9,6 +9,7 @@ mod layout;
 mod pagination;
 pub(crate) mod search;
 pub(crate) mod sort;
+mod source;
 mod tab;
 
 pub(crate) use column::column;
@@ -17,9 +18,18 @@ pub use columns::color_column::{ColorColumn, Colors};
 pub use columns::icon_column::{IconColumn, ListItems, Listed};
 pub use columns::image_column::{Described, ImageColumn, Undescribed};
 pub use columns::text_column::{Aggregated, Computed, Counted, Related, Stored, TextColumn};
-pub(crate) use filter::filter;
-pub use filter::{Constraint, Filter, FilterValue, MAX_FILTER_VALUES};
+pub use filter::{
+    Constraint, Filter, FilterValue, FiltersFormPart, FiltersGrid, FiltersSection, IntoFiltersFormParts,
+    MAX_FILTER_DEPTH, MAX_FILTER_VALUES,
+};
+pub(crate) use filter::{FiltersForm, filter, filter_modifiers, filters_form_problems, read_filter_key};
+pub use filters::custom::{FilterForm, Indicator};
 pub use filters::date_filter::DateFilter;
+pub use filters::query_builder::{
+    BooleanConstraint, BuilderConstraint, DateConstraint, DateOperator, IntoConstraints, MAX_DEPTH, MAX_RULES,
+    NumberConstraint, NumberOperator, QueryBuilder, RelationshipConstraint, SelectConstraint, TextConstraint,
+    TextOperator,
+};
 pub use filters::query_filter::QueryFilter;
 pub(crate) use filters::select_filter::option_text;
 pub use filters::select_filter::{EMPTY_OPTION, SelectFilter};
@@ -28,12 +38,13 @@ pub use group::{Group, GroupOrder, GroupSpec, IntoGroups};
 pub use layout::{ColumnGroup, IntoLayoutComponents, LayoutComponent, Panel, Part, Split, Stack};
 pub use pagination::{MAX_PER_PAGE, MAX_SELECTABLE_RECORDS, PER_PAGE_OPTIONS, PaginationMode};
 pub use sort::{MAX_SORT_LEVELS, Sort, SortDirection, SortTarget, level_param, sort_param};
+pub use source::{Row, RowField, SourcePage, SourceQuery, TableSource, source_problems};
 pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{
     Alignment, Breakpoint, Breakpoints, ColumnManagerLayout, DateStyle, FiltersLayout, FontFamily, FontWeight,
-    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment,
+    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment, Width,
 };
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
@@ -129,6 +140,19 @@ pub trait TableFilter<M>: Send + Sync + 'static {
     fn ternary_method(&self) -> Option<&'static str> {
         None
     }
+
+    /// The form that collects the filter's value, which validates it before the list reads it: a
+    /// custom [`QueryFilter`]'s. None by default.
+    fn form(&self) -> Option<&dyn FilterForm> {
+        None
+    }
+
+    /// The filter without what it offers on the model columns that `withheld` names, which the
+    /// table withholds from the user, or `None` to keep it as it is: a query builder drops their
+    /// constraints, so that its rules can't probe their values.
+    fn without_columns(&self, _withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        None
+    }
 }
 
 impl<M: 'static> TableColumn<M> for Box<dyn TableColumn<M>> {
@@ -177,6 +201,14 @@ impl<M: 'static> TableFilter<M> for Box<dyn TableFilter<M>> {
     fn ternary_method(&self) -> Option<&'static str> {
         (**self).ternary_method()
     }
+
+    fn form(&self) -> Option<&dyn FilterForm> {
+        (**self).form()
+    }
+
+    fn without_columns(&self, withheld: &dyn Fn(&str) -> bool) -> Option<Arc<dyn TableFilter<M>>> {
+        (**self).without_columns(withheld)
+    }
 }
 
 /// The list page of the model `M`.
@@ -220,6 +252,7 @@ pub struct Table<M> {
     filters: Vec<Arc<dyn TableFilter<M>>>,
     filters_layout: Option<FiltersLayout>,
     filters_form_columns: Option<Breakpoints<u8>>,
+    filters_form: FiltersForm,
     tabs: Vec<Tab<M>>,
     default_tab: Option<&'static str>,
     pagination: Pagination,
@@ -325,6 +358,7 @@ impl<M: 'static> Table<M> {
             filters: Vec::new(),
             filters_layout: None,
             filters_form_columns: None,
+            filters_form: FiltersForm::default(),
             tabs: Vec::new(),
             default_tab: None,
             pagination: Pagination::default(),
@@ -613,7 +647,8 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets where the filters show. Without a layout, up to three show above the table, and more in
-    /// a popover behind a Filters button.
+    /// a popover behind a Filters button. Below `md`, every layout is a Filters button, which counts
+    /// the active filters and opens a sheet, while their chips stay above the list.
     pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
         self.filters_layout = Some(layout);
         self
@@ -621,10 +656,58 @@ impl<M: 'static> Table<M> {
 
     /// Lays the filters out in `columns` of equal width from each breakpoint up, as in
     /// `filters_form_columns(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`,
-    /// each with its label above its control. Without it, filters above the table take two columns
-    /// from `sm` up and four from `lg` up, and the popover's take one.
+    /// each with its label above its control. Without it, filters above or below the table take two
+    /// columns from `sm` up and four from `lg` up, and those of a popover, a modal, a sheet or a
+    /// sidebar take one.
     pub fn filters_form_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
         self.filters_form_columns = Some(columns.into());
+        self
+    }
+
+    /// Makes the filters wait for an Apply button, which filters the list once with every change,
+    /// in a layout beside the list, whose filters apply as each changes otherwise. The filters of a
+    /// popover, a modal and a sheet wait by default, as Filament's do.
+    pub fn defer_filters(mut self) -> Self {
+        self.filters_form.defer = Some(true);
+        self
+    }
+
+    /// Applies each filter as it changes, in a popover, a modal or a sheet too, without an Apply
+    /// button.
+    pub fn without_deferred_filters(mut self) -> Self {
+        self.filters_form.defer = Some(false);
+        self
+    }
+
+    /// Sets how wide the filters' popover or modal is, rather than as wide as its columns.
+    pub fn filters_form_width(mut self, width: Width) -> Self {
+        self.filters_form.width = Some(width);
+        self
+    }
+
+    /// Sets how tall the filters' popover or modal grows before it scrolls, a CSS length such as
+    /// `"32rem"` or `"70vh"`.
+    ///
+    /// # Panics
+    ///
+    /// When `height` isn't a positive number of `px`, `rem`, `em`, `vh`, `dvh` or `svh`.
+    #[track_caller]
+    pub fn filters_form_max_height(mut self, height: impl Into<String>) -> Self {
+        let height = height.into();
+        assert!(
+            filter::is_css_length(&height),
+            "a filters form's max height is a CSS length such as `32rem`, not `{height}`"
+        );
+        self.filters_form.max_height = Some(height);
+        self
+    }
+
+    /// Lays the filters form out in grids and sections of the filters they name, a tuple of up to 8
+    /// [`FiltersGrid`]s and [`FiltersSection`]s. The filters that no part names follow them, in the
+    /// form's columns. The panel fails to boot when a part names a filter that the table hasn't, or
+    /// one that another part names.
+    pub fn filters_form_schema(mut self, parts: impl IntoFiltersFormParts) -> Self {
+        self.filters_form.parts = parts.into_parts();
         self
     }
 
@@ -733,14 +816,25 @@ impl<M: 'static> Table<M> {
             (Some(infolist), None) => Some(infolist.access(user).await?),
             (_, checked) => checked.clone(),
         };
-        Ok(Self {
+        let mut table = Self {
             columns,
             withheld,
             visibility_checked: true,
             read_only,
             expansion_access,
             ..self.clone()
-        })
+        };
+        let filters = table
+            .filters
+            .iter()
+            .map(|filter| {
+                filter
+                    .without_columns(&|name| table.is_withheld(name))
+                    .unwrap_or_else(|| Arc::clone(filter))
+            })
+            .collect();
+        table.filters = filters;
+        Ok(table)
     }
 
     /// Adds model columns to the search, whether or not the table shows them, as in
@@ -1267,7 +1361,7 @@ impl<M: 'static> Table<M> {
     pub fn query_filters(&self) -> Vec<&'static str> {
         self.filters
             .iter()
-            .filter(|filter| filter.filter().column().is_none() && filter.ternary_method().is_none())
+            .filter(|filter| filter.filter().is_query() && filter.ternary_method().is_none())
             .map(|filter| filter.filter().name())
             .collect()
     }
@@ -1284,6 +1378,40 @@ impl<M: 'static> Table<M> {
     /// The resource's `#[tab(name)]` methods that the table's [`Tab::query`] tabs run.
     pub fn tab_methods(&self) -> Vec<&'static str> {
         self.tabs.iter().flat_map(Tab::methods).collect()
+    }
+
+    /// `filters`, a query's filters' values, without the custom filters' values that their forms'
+    /// rules reject, so that the list isn't filtered by them.
+    pub(crate) async fn validate_filters(
+        &self,
+        mut filters: std::collections::BTreeMap<String, FilterValue>,
+    ) -> laravel::Result<std::collections::BTreeMap<String, FilterValue>> {
+        for filter in &self.filters {
+            let (Some(form), name) = (filter.form(), filter.filter().name()) else {
+                continue;
+            };
+            if let Some(value) = filters.get(name)
+                && !form.is_valid(value).await?
+            {
+                filters.remove(name);
+            }
+        }
+        Ok(filters)
+    }
+
+    /// The chips of the custom filters that `filters`, a query's validated filters' values, set, by
+    /// filter name, as their `indicators` give them.
+    pub fn filter_indicators(
+        &self,
+        filters: &std::collections::BTreeMap<String, FilterValue>,
+    ) -> std::collections::BTreeMap<String, Vec<schema::FilterIndicator>> {
+        self.shown_filters()
+            .filter_map(|filter| {
+                let name = filter.filter().name();
+                let indicators = filter.form()?.indicators(filters.get(name)?);
+                (!indicators.is_empty()).then(|| (name.to_owned(), indicators))
+            })
+            .collect()
     }
 
     /// Whether a relationship filter of the relation `relation` loads its options with the page: one
@@ -1383,6 +1511,10 @@ impl<M: 'static> Table<M> {
             tabs: self.tabs.iter().map(Tab::to_schema).collect(),
             filters_layout: self.filters_layout,
             filters_form_columns: self.filters_form_columns,
+            defer_filters: self.filters_form.defer,
+            filters_form_width: self.filters_form.width,
+            filters_form_max_height: self.filters_form.max_height.clone(),
+            filters_form_schema: self.filters_form.parts.clone(),
             empty_state_heading: self.empty_state.heading.clone(),
             empty_state_description: self.empty_state.description.clone(),
             empty_state_icon: self.empty_state.icon,
@@ -1479,6 +1611,7 @@ impl<M> Clone for Table<M> {
             filters: self.filters.clone(),
             filters_layout: self.filters_layout,
             filters_form_columns: self.filters_form_columns,
+            filters_form: self.filters_form.clone(),
             tabs: self.tabs.clone(),
             default_tab: self.default_tab,
             pagination: self.pagination.clone(),

@@ -27,8 +27,7 @@ use crate::table::{Constraint, Filter, FilterValue, TableFilter, filter};
 /// ```
 pub struct DateFilter<M> {
     filter: Filter,
-    without_time: bool,
-    without_timezone: bool,
+    moments: Moments,
     time: bool,
     model: PhantomData<fn() -> M>,
 }
@@ -42,8 +41,7 @@ impl<M> DateFilter<M> {
     {
         Self {
             filter: Filter::new(column.name()),
-            without_time: <C::Value as DateTimeValue>::WITHOUT_TIME,
-            without_timezone: <C::Value as DateTimeValue>::WITHOUT_TIMEZONE,
+            moments: Moments::of::<C::Value>(),
             time: false,
             model: PhantomData,
         }
@@ -57,7 +55,7 @@ impl<M> DateFilter<M> {
     #[track_caller]
     pub fn time(mut self) -> Self {
         assert!(
-            !self.without_time,
+            !self.moments.without_time,
             "DateFilter `{}` takes no time: its column holds dates",
             self.filter.name()
         );
@@ -69,9 +67,48 @@ impl<M> DateFilter<M> {
 
 filter!(DateFilter);
 
+/// How a date column compares with days and minutes: a column of dates with days, a date and time
+/// with its own wall moments, and a timestamp with the moments of the request's time zone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Moments {
+    without_time: bool,
+    without_timezone: bool,
+}
+
+impl Moments {
+    pub(crate) fn of<T: DateTimeValue>() -> Self {
+        Self {
+            without_time: T::WITHOUT_TIME,
+            without_timezone: T::WITHOUT_TIMEZONE,
+        }
+    }
+
+    /// The column's value at the first moment that `end` keeps.
+    pub(crate) fn first(self, end: End) -> Option<Value> {
+        self.at(end.first())
+    }
+
+    /// The column's value at the last moment that `end` keeps.
+    pub(crate) fn last(self, end: End) -> Option<Value> {
+        match self.without_time {
+            true => self.at(end.first()),
+            false => self.at(end.last()?),
+        }
+    }
+
+    fn at(self, moment: DateTime) -> Option<Value> {
+        let text = match (self.without_time, self.without_timezone) {
+            (true, _) => moment.date().to_string(),
+            (false, true) => moment.to_string(),
+            (false, false) => instant(moment, &i18n::timezone())?,
+        };
+        Some(Value::String(text))
+    }
+}
+
 /// One end of a range: a day, or on a column with a time, a day and a minute.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum End {
+pub(crate) enum End {
     Day(Date),
     Minute(DateTime),
 }
@@ -79,7 +116,7 @@ enum End {
 impl End {
     /// The end that `text` names, `None` for an open end, or an error for text that names neither
     /// a day nor, on a column with a time, a minute.
-    fn parse(text: &str, with_time: bool) -> Result<Option<Self>, ()> {
+    pub(crate) fn parse(text: &str, with_time: bool) -> Result<Option<Self>, ()> {
         let text = text.trim();
         if text.is_empty() {
             return Ok(None);
@@ -129,31 +166,15 @@ impl<M: 'static> TableFilter<M> for DateFilter<M> {
         let column = self.filter.column()?;
         let (from, until) = value.as_str()?.split_once("..")?;
         let (from, until) = (End::parse(from, self.time).ok()?, End::parse(until, self.time).ok()?);
-        let (from, until) = match (self.without_time, self.without_timezone) {
-            (true, _) => (
-                from.map(|end| end.first().date().to_string()),
-                until.map(|end| end.first().date().to_string()),
-            ),
-            // A date and time is compared with the ends' wall moments, and a timestamp with their
-            // moments in the request's zone.
-            (false, without_timezone) => {
-                let zone = i18n::timezone();
-                let at = |moment: DateTime| match without_timezone {
-                    true => Some(moment.to_string()),
-                    false => instant(moment, &zone),
-                };
-                let from = match from {
-                    Some(end) => Some(at(end.first())?),
-                    None => None,
-                };
-                let until = match until {
-                    Some(end) => Some(at(end.last()?)?),
-                    None => None,
-                };
-                (from, until)
-            }
+        let from = match from {
+            Some(end) => Some(self.moments.first(end)?),
+            None => None,
         };
-        match (from.map(Value::String), until.map(Value::String)) {
+        let until = match until {
+            Some(end) => Some(self.moments.last(end)?),
+            None => None,
+        };
+        match (from, until) {
             (Some(from), Some(until)) => Some(Constraint::Between(column, from, until)),
             (Some(from), None) => Some(Constraint::Gte(column, from)),
             (None, Some(until)) => Some(Constraint::Lte(column, until)),

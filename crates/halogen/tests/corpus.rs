@@ -44,9 +44,10 @@ use halogen::schema::{
     SelectPosition,
 };
 use halogen::table::{
-    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,
-    ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
-    Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
+    ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FiltersGrid, FiltersSection, FontFamily,
+    FontWeight, IconColumn, IconSize, ImageColumn, Panel, QueryBuilder, QueryFilter, RecordActionsPosition,
+    RecordClick, RelationKey, RelationValue, SelectConstraint, SelectFilter, Split, Stack, Table, TableDensity,
+    TernaryFilter, TextColumn, TextConstraint, TextSize,
 };
 use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
@@ -76,6 +77,12 @@ pub struct Quote {
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Figure {
     pub caption: String,
+}
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct ReadingTime {
+    pub min: Option<i32>,
+    pub max: Option<i32>,
 }
 
 #[derive(halogen::Blocks, Serialize, Deserialize)]
@@ -2713,6 +2720,84 @@ fn filter_layouts() -> Vec<Value> {
     ]
 }
 
+fn filter_forms() -> Vec<Value> {
+    let status = || {
+        SelectFilter::new(Post::status)
+            .options([("draft", "Draft"), ("published", "Published")])
+            .always_on()
+    };
+    vec![
+        list(
+            "a query builder in a collapsible sidebar, in a section, that waits for Apply",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((
+                    status(),
+                    TernaryFilter::new(Post::featured),
+                    QueryBuilder::new().label("Segment").always_on().constraints((
+                        TextConstraint::new(Post::title),
+                        SelectConstraint::new(Post::status).options([("draft", "Draft"), ("published", "Published")]),
+                    )),
+                ))
+                .filters_layout(FiltersLayout::BeforeContentCollapsible)
+                .defer_filters()
+                .filters_form_schema((FiltersSection::new("Rules")
+                    .description("Posts that match every rule.")
+                    .collapsible()
+                    .filters(["builder"]),))
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("complementary", "table.filters.label"),
+                role_named("button", "table.filters.hide"),
+                role("combobox", "Status"),
+                role_named("button", "table.filters.add"),
+                role("button", "Rules"),
+                role_named("button", "table.filters.query_builder.add_rule"),
+                role_named("button", "table.filters.apply"),
+            ],
+        ),
+        list(
+            "a custom filter's form in a grid of its own, below the table",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((
+                    TernaryFilter::new(Post::featured),
+                    QueryFilter::new("reading_time")
+                        .label("Reading time")
+                        .schema(|form: Form<ReadingTime>| {
+                            form.columns(2).components((
+                                TextInput::new(ReadingTime::min).label("From").integer(),
+                                TextInput::new(ReadingTime::max).label("To").integer(),
+                            ))
+                        }),
+                ))
+                .filters_layout(FiltersLayout::BelowContent)
+                .filters_form_schema((FiltersGrid::new(1).filters(["reading_time"]),))
+                .to_schema(),
+            posts(),
+            vec![
+                role_named("group", "table.filters.label"),
+                role("group", "Reading time"),
+                role("spinbutton", "From"),
+                role("spinbutton", "To"),
+            ],
+        ),
+        list(
+            "filters in a modal of their own width",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title),))
+                .filters((status(), TernaryFilter::new(Post::featured)))
+                .filters_layout(FiltersLayout::Modal)
+                .filters_form_width(Width::ExtraLarge)
+                .filters_form_max_height("24rem")
+                .to_schema(),
+            posts(),
+            vec![role_named("button", "table.filters.label")],
+        ),
+    ]
+}
+
 fn tables() -> Vec<Value> {
     vec![
         list(
@@ -3679,6 +3764,12 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "filter-layouts",
             "A table's filters in its own columns, a DateFilter with times, and a dropdown of them in columns.",
             filter_layouts(),
+        ),
+        (
+            "filter-forms",
+            "A table's query builder, a custom filter's form, the filters form's parts, filters always on, deferred \
+             filters, and the sidebar, below and modal layouts.",
+            filter_forms(),
         ),
         (
             "tables",

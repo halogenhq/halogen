@@ -1,5 +1,5 @@
+import { afterWrites } from '@halogenhq/core';
 import {
-    afterWrites,
     chosenSummary,
     EMPTY_OPTION,
     placeholder,
@@ -7,7 +7,7 @@ import {
     toList,
     VIRTUALIZE_THRESHOLD,
     type FilterOption,
-} from '@halogenhq/core';
+} from '@halogenhq/core/filters';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';

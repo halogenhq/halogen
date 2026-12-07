@@ -1,0 +1,442 @@
+{
+    "description": "A table's query builder, a custom filter's form, the filters form's parts, filters always on, deferred filters, and the sidebar, below and modal layouts.",
+    "cases": [
+        {
+            "name": "a query builder in a collapsible sidebar, in a section, that waits for Apply",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "SelectFilter",
+                            "name": "status",
+                            "label": "Status",
+                            "options": {
+                                "draft": "Draft",
+                                "published": "Published"
+                            },
+                            "alwaysOn": true
+                        },
+                        {
+                            "component": "TernaryFilter",
+                            "name": "featured",
+                            "label": "Featured"
+                        },
+                        {
+                            "component": "QueryBuilder",
+                            "name": "builder",
+                            "label": "Segment",
+                            "alwaysOn": true,
+                            "constraints": [
+                                {
+                                    "name": "title",
+                                    "label": "Title",
+                                    "kind": "text",
+                                    "operators": [
+                                        "contains",
+                                        "starts_with",
+                                        "ends_with",
+                                        "equals"
+                                    ]
+                                },
+                                {
+                                    "name": "status",
+                                    "label": "Status",
+                                    "kind": "select",
+                                    "operators": [
+                                        "is"
+                                    ],
+                                    "options": [
+                                        {
+                                            "value": "draft",
+                                            "label": "Draft"
+                                        },
+                                        {
+                                            "value": "published",
+                                            "label": "Published"
+                                        }
+                                    ]
+                                }
+                            ],
+                            "maxRules": 100,
+                            "maxDepth": 5
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "beforeContentCollapsible",
+                    "deferFilters": true,
+                    "filtersFormSchema": [
+                        {
+                            "kind": "section",
+                            "heading": "Rules",
+                            "description": "Posts that match every rule.",
+                            "collapsible": true,
+                            "filters": [
+                                "builder"
+                            ]
+                        }
+                    ]
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "complementary",
+                    "name": {
+                        "message": "table.filters.label"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.hide"
+                    }
+                },
+                {
+                    "role": "combobox",
+                    "name": "Status"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.add"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": "Rules"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.query_builder.add_rule"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.apply"
+                    }
+                }
+            ]
+        },
+        {
+            "name": "a custom filter's form in a grid of its own, below the table",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "TernaryFilter",
+                            "name": "featured",
+                            "label": "Featured"
+                        },
+                        {
+                            "component": "QueryFilter",
+                            "name": "reading_time",
+                            "label": "Reading time",
+                            "form": {
+                                "columns": {
+                                    "sm": 2
+                                },
+                                "components": [
+                                    {
+                                        "component": "TextInput",
+                                        "inputMode": "numeric",
+                                        "name": "min",
+                                        "label": "From",
+                                        "required": false,
+                                        "type": "number",
+                                        "nullable": true
+                                    },
+                                    {
+                                        "component": "TextInput",
+                                        "inputMode": "numeric",
+                                        "name": "max",
+                                        "label": "To",
+                                        "required": false,
+                                        "type": "number",
+                                        "nullable": true
+                                    }
+                                ]
+                            }
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "belowContent",
+                    "filtersFormSchema": [
+                        {
+                            "kind": "grid",
+                            "columns": {
+                                "sm": 1
+                            },
+                            "filters": [
+                                "reading_time"
+                            ]
+                        }
+                    ]
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "group",
+                    "name": {
+                        "message": "table.filters.label"
+                    }
+                },
+                {
+                    "role": "group",
+                    "name": "Reading time"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "From"
+                },
+                {
+                    "role": "spinbutton",
+                    "name": "To"
+                }
+            ]
+        },
+        {
+            "name": "filters in a modal of their own width",
+            "resource": {
+                "v": 1,
+                "slug": "posts",
+                "modelLabel": "post",
+                "pluralModelLabel": "posts",
+                "navigationLabel": "Posts",
+                "recordRouteKeyName": "id",
+                "recordTitleAttribute": "title",
+                "form": {
+                    "columns": {},
+                    "components": []
+                },
+                "table": {
+                    "columns": [
+                        {
+                            "component": "TextColumn",
+                            "name": "title",
+                            "label": "Title",
+                            "sortable": false,
+                            "searchable": false,
+                            "toggleable": false
+                        }
+                    ],
+                    "filters": [
+                        {
+                            "component": "SelectFilter",
+                            "name": "status",
+                            "label": "Status",
+                            "options": {
+                                "draft": "Draft",
+                                "published": "Published"
+                            },
+                            "alwaysOn": true
+                        },
+                        {
+                            "component": "TernaryFilter",
+                            "name": "featured",
+                            "label": "Featured"
+                        }
+                    ],
+                    "recordActions": [],
+                    "toolbarActions": [],
+                    "headerActions": [],
+                    "createAnother": true,
+                    "paginationPageOptions": [
+                        10,
+                        25,
+                        50,
+                        100
+                    ],
+                    "defaultPaginationPageOption": 10,
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "modal",
+                    "filtersFormWidth": "xl",
+                    "filtersFormMaxHeight": "24rem"
+                }
+            },
+            "records": [
+                {
+                    "id": 1,
+                    "title": "Rust in production",
+                    "status": "published",
+                    "published": true,
+                    "featured": true,
+                    "published_at": "2026-11-02T09:30:00Z",
+                    "created_at": "2026-10-30T12:00:00Z",
+                    "embargo_on": "2026-11-01",
+                    "reading_time": 7,
+                    "fee": 1250.5,
+                    "tags": [
+                        "rust",
+                        "ops"
+                    ],
+                    "excerpt": "What a year of Rust services taught us.",
+                    "cover": "/storage/covers/rust.jpg",
+                    "author_id": 3
+                },
+                {
+                    "id": 2,
+                    "title": "Draft: async traits",
+                    "status": "draft",
+                    "published": false,
+                    "featured": false,
+                    "published_at": null,
+                    "created_at": "2026-11-20T08:00:00Z",
+                    "embargo_on": null,
+                    "reading_time": null,
+                    "fee": null,
+                    "tags": [],
+                    "excerpt": null,
+                    "cover": null,
+                    "author_id": 4
+                }
+            ],
+            "expect": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.filters.label"
+                    }
+                }
+            ]
+        }
+    ]
+}

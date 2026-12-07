@@ -8,7 +8,7 @@ use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, Lit
 use crate::args::Args;
 use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
-    ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, shown_columns,
+    ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, is_relationship_constraint, shown_columns,
 };
 use crate::relation_manager::Manager;
 
@@ -62,8 +62,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     } = &args;
     let model_name = &model.segments.last().expect("a path has a segment").ident;
     let user_name = &user.segments.last().expect("a path has a segment").ident;
-    let filter_signature =
-        format!("(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>");
+    let filter_signature = format!(
+        "(query: Builder<{model_name}>, user: &{user_name}, value: &FilterValue) -> Builder<{model_name}>`, or with \
+         a form, `input: &YourInput"
+    );
     let filter_methods = filter_methods(&mut block.items, &filter_signature)?;
     let search_signature =
         format!("(query: Builder<{model_name}>, user: &{user_name}, search: &str) -> Builder<{model_name}>");
@@ -172,7 +174,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     }
     let filter_names: Vec<&LitStr> = filter_methods.iter().map(|method| &method.name).collect();
     let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
-        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
+        quote_spanned!(method.span()=> #name => match ::halogen::macro_support::filter_argument(value) {
+            ::core::option::Option::Some(argument) => #resource::#method(builder, user, &argument),
+            ::core::option::Option::None => builder,
+        },)
     });
     let method_names = |methods: &[FilterMethod]| methods.iter().map(|method| method.name.clone()).collect::<Vec<_>>();
     let (search_names, sort_names, tab_names, ternary_names) = (
@@ -821,9 +826,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         )
     });
-    let unrelated_conditions = relation_filters.iter().map(|Relationship { key, related, .. }| {
+    // A relationship filter's empty option, and a query builder's relationship constraint, keep the
+    // records whose relation relates none.
+    let mut unrelated: Vec<&Ident> = relation_filters.iter().map(|Relationship { key, .. }| key).collect();
+    let constrained = constraint_relations(model, table);
+    for relation in &constrained {
+        if !unrelated.contains(&relation) {
+            unrelated.push(relation);
+        }
+    }
+    let unrelated_conditions = unrelated.iter().map(|key| {
         let name = relation_name(key);
-        quote_spanned!(related.span()=>
+        quote_spanned!(key.span()=>
             if name == #name {
                 return ::core::option::Option::Some(!::laravel::model::Relation::exists(ResourceModel::#key));
             }
@@ -1407,7 +1421,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown = sheet.names();
                     let (offset, limit) = export.records_of(chunk);
-                    let request = export.request();
+                    let mut request = ::core::clone::Clone::clone(export.request());
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
+                    let request = &request;
                     let models = match limit {
                         0 => ::std::vec::Vec::new(),
                         limit => {
@@ -1468,6 +1484,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .authorize()?;
                     let table = self.table.visible_to(user).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
+                    let mut request = request;
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let shown = sheet.names();
                     let matching = self.exported(&table, &request, user, scope)?;
                     let query = &request.query;
@@ -2302,6 +2320,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     bulk_actions,
                     record_versions,
                     groups,
+                    filter_indicators: table.filter_indicators(&query.filters),
                 })
             }
 
@@ -3453,7 +3472,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The condition of a filter's constraint, or `None` for a value that its column can't
-            /// take, and for a `QueryFilter`'s, which its method applies.
+            /// take, and for a `QueryFilter`'s, which its method applies. A query builder's group of
+            /// rules is `None` when one of its rules is.
             fn condition(constraint: ::halogen::table::Constraint) -> ::core::option::Option<::laravel::db::Condition> {
                 use ::halogen::table::Constraint;
                 ::core::option::Option::Some(match constraint {
@@ -3473,8 +3493,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     Constraint::Between(name, low, high) => {
                         column(name).between(literal(name, low)?, literal(name, high)?)
                     }
+                    Constraint::Contains(name, text) => column(name).contains(text),
+                    Constraint::StartsWith(name, text) => column(name).starts_with(text),
+                    Constraint::EndsWith(name, text) => column(name).ends_with(text),
                     Constraint::Related(name, keys) => related_condition(name, &keys)?,
                     Constraint::Unrelated(name) => unrelated_condition(name)?,
+                    Constraint::All(constraints) => ::laravel::db::all(
+                        constraints.into_iter().map(condition).collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Any(constraints) => ::laravel::db::any(
+                        constraints.into_iter().map(condition).collect::<::core::option::Option<::std::vec::Vec<_>>>()?,
+                    ),
+                    Constraint::Not(constraint) => !condition(*constraint)?,
                     Constraint::Query(..) | Constraint::TabQuery(..) | Constraint::TernaryQuery(..) => {
                         return ::core::option::Option::None;
                     }
@@ -3808,6 +3838,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
+                        let query = ::halogen::macro_support::validate_filters(&self.table, query).await?;
                         trace.query(paginate(self, query, &narrowing, user, scope)).await
                     })
                 }
@@ -3849,6 +3880,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         if table.pagination_mode() != ::halogen::table::PaginationMode::Default {
                             return ::core::result::Result::Ok(::core::option::Option::None);
                         }
+                        let query = ::halogen::macro_support::validate_filters(&table, query).await?;
                         let count = trace.query(filtered(&table, &query, user, scope)?.count()).await?;
                         ::core::result::Result::Ok(::core::option::Option::Some(count))
                     })
@@ -3866,6 +3898,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
                         let table = self.table.visible_to(user).await?;
+                        let query = ::halogen::macro_support::validate_filters(&table, query).await?;
                         let records = filtered(&table, &query, user, scope)?
                             .order_by(column(meta.key.name()).order(::laravel::db::Direction::Asc))
                             .limit(limit)
@@ -5865,6 +5898,38 @@ fn query_filter_names(table: &syn::ImplItemFn) -> Vec<LitStr> {
     let mut calls = Calls(Vec::new());
     calls.visit_block(&table.block);
     calls.0
+}
+
+/// The relations of the model `model` that `RelationshipConstraint::new(Model::relation)` calls in
+/// `table()` constrain.
+fn constraint_relations(model: &syn::Path, table: &syn::ImplItemFn) -> Vec<Ident> {
+    struct Calls<'a> {
+        model: &'a Ident,
+        relations: Vec<Ident>,
+    }
+
+    impl<'ast> Visit<'ast> for Calls<'_> {
+        fn visit_expr_call(&mut self, call: &'ast syn::ExprCall) {
+            if is_relationship_constraint(call)
+                && let Some(Expr::Path(argument)) = call.args.first()
+                && let [.., model, relation] = &argument.path.segments.iter().collect::<Vec<_>>()[..]
+                && model.ident == *self.model
+                && !self.relations.contains(&relation.ident)
+            {
+                self.relations.push(relation.ident.clone());
+            }
+            visit::visit_expr_call(self, call);
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut calls = Calls {
+        model: &model.segments.last().expect("a path has a segment").ident,
+        relations: Vec::new(),
+    };
+    calls.visit_block(&table.block);
+    calls.relations
 }
 
 /// A method name for the filter `name`, as `has_comments` for `has-comments`.

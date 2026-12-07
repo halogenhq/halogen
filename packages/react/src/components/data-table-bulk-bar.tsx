@@ -7,6 +7,7 @@ import type {
     Resource,
     TableQuery,
 } from '@halogenhq/core';
+import { filterParams } from '@halogenhq/core/filters';
 import { usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { XIcon } from 'lucide-react';
@@ -103,10 +104,8 @@ export function DataTableBulkBar({
     // With every matching record selected, the search and filters of the query string pick the records.
     const params = new URLSearchParams();
     if (query.search) params.set('search', query.search);
-    for (const [name, value] of Object.entries(query.filters)) {
-        if (Array.isArray(value)) for (const item of value) params.append(`filter[${name}][]`, item);
-        else params.set(`filter[${name}]`, value);
-    }
+    for (const [name, value] of Object.entries(query.filters))
+        for (const [key, item] of filterParams(`filter[${name}]`, value)) params.append(key, item);
     const url = (action: Action) => {
         const url = `${base}/bulk-actions/${encodeURIComponent(action.name)}`;
         return allMatching && params.size ? `${url}?${params}` : url;

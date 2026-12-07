@@ -320,7 +320,7 @@ test('the posts toolbar keeps its search and Columns on its first row with every
     const grid = await filters.boundingBox();
     expect(Math.abs(search!.y - columns!.y), 'the search and Columns share the first row').toBeLessThan(search!.height);
     expect(grid!.y, 'the filters lie below the first row').toBeGreaterThanOrEqual(search!.y + search!.height);
-    // Two rows of three filters on a desk's screen.
+    // Six filters to a row from 1280 px up, and three to a row below it.
     const tops = await filters
         .getByRole('combobox')
         .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));

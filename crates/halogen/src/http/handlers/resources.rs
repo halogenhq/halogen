@@ -92,6 +92,7 @@ pub async fn index<U: PanelUser>(
                 let (query, page) = (query.clone(), records(&resource, &user, &query));
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
+            filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
             headerActions => header_actions,
@@ -163,6 +164,7 @@ fn applied(mut query: TableQuery, table: &schema::Table) -> TableQuery {
                 many.retain(offered);
                 !many.is_empty()
             }
+            FilterValue::Fields(_) => false,
         }
     });
     query

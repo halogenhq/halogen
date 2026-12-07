@@ -280,6 +280,11 @@ groups?: Array<RecordGroup> | null,
  */
 query: TableQuery,
 /**
+ * What the custom filters that the query sets keep, by filter name, as their `indicators`
+ * say: none for a filter without them, whose chip shows its label.
+ */
+filterIndicators?: { [key in string]: Array<FilterIndicator> },
+/**
  * How many records each tab with a badge keeps, by name, which load after the page: none
  * when no tab counts.
  */
@@ -634,10 +639,30 @@ count: number,
 summaries?: { [key in string]: JsonValue }, };
 
 /**
- * A filter's value in the query string: one for `filter[name]`, or a list for a repeated
- * `filter[name][]`.
+ * A filter's value in the query string: one for `filter[name]`, a list for a repeated
+ * `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
+ * custom filter's form and a query builder's rules send them.
  */
-export type FilterValue = string | Array<string>;
+export type FilterValue = string | Array<string> | { [key in string]: FilterValue };
+
+/**
+ * A chip above a list that says what a custom filter keeps, which the filter's `indicators` give
+ * for its value.
+ */
+export type FilterIndicator = {
+/**
+ * What the chip says.
+ */
+label: string,
+/**
+ * Whether the chip offers to remove what it says: the field it names, or else the whole
+ * filter.
+ */
+removable?: boolean,
+/**
+ * The field of the filter's form that removing the chip clears.
+ */
+field?: string | null, };
 
 /**
  * What the user may do to a record, as the `can` props name it.
@@ -9043,15 +9068,34 @@ columnManagerColumns?: number | null,
 tabs?: Array<TableTab>,
 /**
  * Where the filters show. Without a layout, up to three show above the table, and more in a
- * popover.
+ * popover. Below `md`, every layout is a Filters button that opens a sheet.
  */
 filtersLayout?: FiltersLayout | null,
 /**
  * How many columns of equal width the filters take at each breakpoint, each with its label
- * above its control. Without it, filters above the table take two from `sm` up and four from
- * `lg` up, and the popover's take one.
+ * above its control. Without it, filters above or below the table take two from `sm` up and
+ * four from `lg` up, and those of a popover, a modal, a sheet or a sidebar take one.
  */
 filtersFormColumns?: Breakpoints<number> | null,
+/**
+ * Whether the filters wait for an Apply button rather than filtering the list as each changes.
+ * Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
+ * don't.
+ */
+deferFilters?: boolean | null,
+/**
+ * How wide the filters' popover or modal is, as wide as its columns without it.
+ */
+filtersFormWidth?: Width | null,
+/**
+ * How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
+ */
+filtersFormMaxHeight?: string | null,
+/**
+ * How the filters form lays the filters out in grids and sections, by name. The filters that
+ * no part names follow them, in the form's own columns.
+ */
+filtersFormSchema?: Array<FiltersFormComponent>,
 /**
  * What the list says when it has no records at all, rather than none that match.
  */
@@ -9270,9 +9314,54 @@ date?: boolean,
 descending?: boolean, };
 
 /**
- * Where a table shows its filters.
+ * Where a table shows its filters, under Filament's names. Below `md`, every layout is a Filters
+ * button that counts the active filters and opens a sheet, while the active filters' chips stay
+ * above the list.
  */
-export type FiltersLayout = "dropdown" | "aboveContent";
+export type FiltersLayout = "dropdown" | "modal" | "aboveContent" | "aboveContentCollapsible" | "belowContent" | "beforeContent" | "afterContent" | "beforeContentCollapsible" | "afterContentCollapsible";
+
+/**
+ * A part of a table's filters form, which lays out the filters it names.
+ */
+export type FiltersFormComponent = { "kind": "grid" } & FiltersFormGrid | { "kind": "section" } & FiltersFormSection;
+
+/**
+ * A grid of a table's filters.
+ */
+export type FiltersFormGrid = {
+/**
+ * How many columns the filters take at each breakpoint.
+ */
+columns: Breakpoints<number>,
+/**
+ * The names of the filters, in order.
+ */
+filters: Array<string>, };
+
+/**
+ * A section of a table's filters, under a heading.
+ */
+export type FiltersFormSection = {
+/**
+ * The section's heading.
+ */
+heading: string,
+/**
+ * The text under the heading.
+ */
+description?: string | null,
+/**
+ * How many columns the filters take at each breakpoint, one without it.
+ */
+columns?: Breakpoints<number> | null,
+/**
+ * Whether the heading folds the section away.
+ */
+collapsible?: boolean,
+/**
+ * The names of the filters, in order.
+ */
+filters: Array<string>, };
 
 /**
  * How much room a table's rows take.
@@ -10144,6 +10233,65 @@ name: string,
  * The filter's label.
  */
 label: string, } & ({ [key in string]: number | string | boolean | Array<JsonValue> | { [key in string]: JsonValue } | null });
+
+/**
+ * The props of a `QueryBuilder` filter, whose rules the query string carries as
+ * `filter[name][..]`: rules keyed by position, each either a constraint's rule,
+ * `{constraint, operator, value}`, or an "or" block, `{or: {..}}`, whose groups, keyed by position,
+ * are rules of their own. An operator ending in `.inverse` keeps the records that the operator
+ * doesn't.
+ */
+export type QueryBuilderProps = {
+/**
+ * What the rules may constrain, in the order the builder offers them.
+ */
+constraints: Array<QueryConstraint>,
+/**
+ * The most rules that the tree holds, counting each constraint's rule but not the blocks.
+ */
+maxRules: number,
+/**
+ * How deep the tree nests: the builder's own rules are at depth 1, and each "or" block's
+ * groups one deeper.
+ */
+maxDepth: number, };
+
+/**
+ * A constraint that a query builder's rule may apply, on a column of the table's model or a
+ * relation.
+ */
+export type QueryConstraint = {
+/**
+ * The constraint's name in a rule's `constraint`.
+ */
+name: string,
+/**
+ * What the builder calls it.
+ */
+label: string,
+/**
+ * What kind of value the constraint compares, which picks its input.
+ */
+kind: QueryConstraintKind,
+/**
+ * The operators that a rule may apply, in the order the builder offers them.
+ */
+operators: Array<QueryOperator>,
+/**
+ * The choices of a select constraint, in order.
+ */
+options?: Array<SelectOption>, };
+
+/**
+ * What kind of value a query builder's constraint compares.
+ */
+export type QueryConstraintKind = "text" | "number" | "date" | "boolean" | "select" | "relationship";
+
+/**
+ * An operator of a query builder's constraint. Each has its inverse too, `{operator}.inverse`,
+ * which keeps the records that the operator doesn't.
+ */
+export type QueryOperator = "contains" | "starts_with" | "ends_with" | "equals" | "is_min" | "is_max" | "is_after" | "is_before" | "is_date" | "is_month" | "is_year" | "is_true" | "is" | "is_filled";
 
 /**
  * An action a user can run, on a record, on the selected records or on a page. `name` is its wire

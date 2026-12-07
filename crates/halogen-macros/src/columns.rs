@@ -264,6 +264,18 @@ fn is_filter_relationship(call: &ExprCall) -> bool {
     )
 }
 
+/// Whether `call` builds a query builder's relationship constraint, as in
+/// `RelationshipConstraint::new(Post::comments)`, whose argument is a relation.
+pub fn is_relationship_constraint(call: &ExprCall) -> bool {
+    let Expr::Path(function) = &*call.func else {
+        return false;
+    };
+    matches!(
+        function.path.segments.iter().collect::<Vec<_>>()[..],
+        [.., component, constructor] if component.ident == "RelationshipConstraint" && constructor.ident == "new"
+    )
+}
+
 /// The related model and its column that `argument` names, as `User` and `name` in `User::name`.
 fn related_column(argument: Option<&Expr>) -> Option<(Path, Ident)> {
     let Some(Expr::Path(column)) = argument else {
@@ -300,8 +312,8 @@ fn is_date_range(call: &ExprCall) -> bool {
 impl<'ast> Visit<'ast> for Finder<'_> {
     fn visit_expr_call(&mut self, call: &'ast ExprCall) {
         // An entry holds no field, so its arguments, such as a state's closure, bind no column, and a
-        // relation column's arguments are relations and the related model's columns.
-        if is_entry(call) || relation_constructor(call).is_some() {
+        // relation column's and a query builder's relationship constraint's arguments are relations.
+        if is_entry(call) || relation_constructor(call).is_some() || is_relationship_constraint(call) {
             return;
         }
         // A has-many repeater's first argument is a relation, whose records it writes rather than a

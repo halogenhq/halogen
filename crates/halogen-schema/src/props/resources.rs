@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, EntryStates, Filter, Icon, NavigationBadge, RecordActionState, Resource, SelectOption,
-    Widget,
+    ActionItem, ActionModal, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge, RecordActionState, Resource,
+    SelectOption, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -57,6 +57,10 @@ pub struct ResourcesIndexProps {
     /// The table's search, sort, group, filters, tab and page.
     #[serde(default)]
     pub query: TableQuery,
+    /// What the custom filters that the query sets keep, by filter name, as their `indicators`
+    /// say: none for a filter without them, whose chip shows its label.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub filter_indicators: BTreeMap<String, Vec<FilterIndicator>>,
     /// How many records each tab with a badge keeps, by name, which load after the page: none
     /// when no tab counts.
     #[serde(default)]
@@ -410,8 +414,9 @@ pub struct RecordGroup {
     pub summaries: BTreeMap<String, Value>,
 }
 
-/// A filter's value in the query string: one for `filter[name]`, or a list for a repeated
-/// `filter[name][]`.
+/// A filter's value in the query string: one for `filter[name]`, a list for a repeated
+/// `filter[name][]`, or the values of a filter's fields, keyed, for `filter[name][field]`, as a
+/// custom filter's form and a query builder's rules send them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(untagged)]
@@ -420,6 +425,8 @@ pub enum FilterValue {
     One(String),
     /// A list of values.
     Many(Vec<String>),
+    /// The values of the filter's fields, by key.
+    Fields(BTreeMap<String, FilterValue>),
 }
 
 /// What the user may do to a record, as the `can` props name it.

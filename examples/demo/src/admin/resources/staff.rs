@@ -8,7 +8,7 @@ use halogen::form::{
     Textarea,
 };
 use halogen::relation_manager::RelationManagers;
-use halogen::table::{ImageColumn, Table, TernaryFilter, TextColumn};
+use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
 use halogen::{HasOptions, Icon};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
@@ -202,6 +202,7 @@ impl StaffResource {
             .filters([TernaryFilter::new(User::email_verified_at)
                 .name("verified")
                 .label("Email verified")])
+            .filters_layout(FiltersLayout::Dropdown)
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

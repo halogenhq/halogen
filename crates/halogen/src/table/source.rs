@@ -1,0 +1,383 @@
+//! Tables whose rows come from elsewhere than a model's query, such as an API: a [`TableSource`]
+//! fills a [`Table`] of the rows of a `#[derive(halogen::Row)]` struct, and says what it can sort,
+//! search and filter, which the panel checks at boot against the columns that claim it.
+
+use std::collections::BTreeMap;
+use std::future::Future;
+use std::marker::PhantomData;
+
+use serde::Serialize;
+
+use super::{FilterValue, SortDirection, Table};
+use crate::model_column::ModelColumn;
+use crate::resource::TableQuery;
+
+/// A row of a table that a [`TableSource`] fills, which `#[derive(halogen::Row)]` implements.
+pub trait Row: Serialize + Send + Sync + 'static {
+    /// The field that tells the rows apart, marked `#[row(key)]`, with which every sort ends.
+    const KEY: &'static str;
+}
+
+/// The key of a row's field, which `#[derive(halogen::Row)]` gives each field as an associated
+/// constant, and which the table's columns and filters take as their column.
+pub struct RowField<R, T> {
+    name: &'static str,
+    row: PhantomData<fn() -> (R, T)>,
+}
+
+impl<R, T> RowField<R, T> {
+    /// The key of the row's field `name`.
+    pub const fn new(name: &'static str) -> Self {
+        Self { name, row: PhantomData }
+    }
+}
+
+impl<R, T> Clone for RowField<R, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<R, T> Copy for RowField<R, T> {}
+
+impl<R, T: 'static> ModelColumn<R> for RowField<R, T> {
+    type Value = T;
+
+    fn name(&self) -> &'static str {
+        self.name
+    }
+}
+
+/// Where a table's rows come from when no model's query reads them, such as the crawl errors that a
+/// search engine's API reports. It reads one page of rows for the user, as [`SourceQuery`] asks.
+///
+/// The constants say what the source can do, and the panel fails to boot when the table claims
+/// more: a sortable column that [`SORTABLE`](Self::SORTABLE) doesn't name, a search without
+/// [`SEARCHABLE`](Self::SEARCHABLE), or a filter that [`FILTERABLE`](Self::FILTERABLE) doesn't name.
+pub trait TableSource<U>: Send + Sync + 'static {
+    /// The rows that the source reads.
+    type Row: Row;
+
+    /// The fields that the source sorts by. A source that sorts by any also sorts by the row's key,
+    /// with which every sort ends.
+    const SORTABLE: &'static [&'static str] = &[];
+
+    /// Whether the source searches its rows for [`SourceQuery::search`].
+    const SEARCHABLE: bool = false;
+
+    /// The names of the table's filters that the source applies.
+    const FILTERABLE: &'static [&'static str] = &[];
+
+    /// The page of rows that `query` asks for, as `user` may see them.
+    fn records(
+        &self,
+        query: &SourceQuery,
+        user: &U,
+    ) -> impl Future<Output = laravel::Result<SourcePage<Self::Row>>> + Send;
+}
+
+/// What a [`TableSource`] reads: the list's query, of which the table keeps only what it offers.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceQuery {
+    /// The search, trimmed, when the table searches.
+    pub search: Option<String>,
+    /// The fields to sort by in turn, which end with the row's key, so that rows whose sorted values
+    /// tie keep one order from page to page. Empty when the table has no sort.
+    pub sort: Vec<(&'static str, SortDirection)>,
+    /// The values of the table's filters, by filter name.
+    pub filters: BTreeMap<String, FilterValue>,
+    /// The page, from 1.
+    pub page: u64,
+    /// How many rows a page holds, one of those that the table offers.
+    pub per_page: u64,
+}
+
+impl SourceQuery {
+    /// The query that `table` reads from the list's `query`: the levels of its sort by the columns
+    /// that the table sorts by, else the table's default sort, followed by the row's key; its search
+    /// when it searches; the filters it declares; and a page size it offers.
+    pub fn new<R: Row>(table: &Table<R>, query: &TableQuery) -> Self {
+        let direction = |descending| {
+            if descending {
+                SortDirection::Desc
+            } else {
+                SortDirection::Asc
+            }
+        };
+        let sortable = table.sortable_columns();
+        let mut sort: Vec<(&'static str, SortDirection)> = Vec::new();
+        for level in query.sort.iter().take(super::MAX_SORT_LEVELS) {
+            if let Some(&column) = sortable.iter().find(|column| **column == level.name)
+                && !sort.iter().any(|(sorted, _)| *sorted == column)
+            {
+                sort.push((column, direction(level.descending)));
+            }
+        }
+        if sort.is_empty() {
+            sort = table
+                .shown_default_sort()
+                .filter(|level| !level.method)
+                .map(|level| (level.name, level.direction))
+                .collect();
+        }
+        if !sort.is_empty() && !sort.iter().any(|(column, _)| *column == R::KEY) {
+            sort.push((R::KEY, SortDirection::Asc));
+        }
+        let searches = !table.searchable_columns().is_empty();
+        let filters = query
+            .filters
+            .iter()
+            .filter(|(name, _)| {
+                table
+                    .shown_filters()
+                    .any(|filter| filter.filter().name() == name.as_str())
+            })
+            .map(|(name, value)| (name.clone(), value.clone()))
+            .collect();
+        Self {
+            search: query
+                .search
+                .as_deref()
+                .map(str::trim)
+                .filter(|search| searches && !search.is_empty())
+                .map(|search| search.chars().take(super::MAX_SEARCH_LENGTH).collect()),
+            sort,
+            filters,
+            page: query.page.unwrap_or(1).max(1),
+            per_page: table.per_page(query.per_page),
+        }
+    }
+
+    /// How many rows the pages before this one hold.
+    pub fn offset(&self) -> u64 {
+        (self.page - 1).saturating_mul(self.per_page)
+    }
+}
+
+/// A page of a [`TableSource`]'s rows, with the number of rows of every page when the source knows
+/// it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SourcePage<R> {
+    /// The page's rows, in the query's order.
+    pub rows: Vec<R>,
+    /// The number of rows on every page, which the pagination counts its pages from. Without it, the
+    /// pagination offers the next page while this one is full.
+    pub total: Option<u64>,
+}
+
+/// What `table`, a table of `owner` filled by the source `S`, claims that `S` can't do, each as a
+/// sentence that names the column or the filter. The panel refuses to boot with any.
+pub fn source_problems<U, S: TableSource<U>>(owner: &str, table: &Table<S::Row>) -> Vec<String> {
+    let source = std::any::type_name::<S>();
+    let mut problems: Vec<String> = table
+        .sortable_columns()
+        .into_iter()
+        .filter(|column| !S::SORTABLE.contains(column))
+        .map(|column| format!("{owner} sorts by `{column}`, which its source `{source}` doesn't sort by"))
+        .collect();
+    let key = <S::Row as Row>::KEY;
+    if !S::SORTABLE.is_empty() && !S::SORTABLE.contains(&key) {
+        problems.push(format!(
+            "{owner}'s source `{source}` sorts, but not by the row's key `{key}`, with which every sort ends"
+        ));
+    }
+    if !S::SEARCHABLE && !table.searchable_columns().is_empty() {
+        problems.push(format!("{owner} searches, which its source `{source}` doesn't"));
+    }
+    problems.extend(
+        table
+            .shown_filters()
+            .map(|filter| filter.filter().name())
+            .filter(|name| !S::FILTERABLE.contains(name))
+            .map(|name| format!("{owner} has the filter `{name}`, which its source `{source}` doesn't apply")),
+    );
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use super::*;
+    use crate::schema::props::SortLevel;
+    use crate::table::{SelectFilter, TextColumn};
+
+    #[derive(Debug, Clone, PartialEq, Serialize)]
+    struct CrawlError {
+        url: String,
+        clicks: i64,
+    }
+
+    impl CrawlError {
+        #[allow(non_upper_case_globals)]
+        const url: RowField<Self, String> = RowField::new("url");
+        #[allow(non_upper_case_globals)]
+        const clicks: RowField<Self, i64> = RowField::new("clicks");
+    }
+
+    impl Row for CrawlError {
+        const KEY: &'static str = "url";
+    }
+
+    /// A search engine's report, which returns rows whose sorted values tie in whatever order it
+    /// happens to hold them, as an API or a database does without a sort that tells them apart.
+    struct Report {
+        rows: Mutex<Vec<CrawlError>>,
+    }
+
+    impl TableSource<()> for Report {
+        type Row = CrawlError;
+
+        const SORTABLE: &'static [&'static str] = &["clicks", "url"];
+
+        async fn records(&self, query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<CrawlError>> {
+            let mut held = self.rows.lock().unwrap();
+            held.rotate_left(1);
+            let mut rows = held.clone();
+            rows.sort_by(|a, b| {
+                query
+                    .sort
+                    .iter()
+                    .fold(std::cmp::Ordering::Equal, |order, (column, direction)| {
+                        let by = match *column {
+                            "clicks" => a.clicks.cmp(&b.clicks),
+                            _ => a.url.cmp(&b.url),
+                        };
+                        order.then(if *direction == SortDirection::Desc {
+                            by.reverse()
+                        } else {
+                            by
+                        })
+                    })
+            });
+            let start = usize::try_from(query.offset()).unwrap();
+            let rows = rows
+                .into_iter()
+                .skip(start)
+                .take(usize::try_from(query.per_page).unwrap())
+                .collect();
+            Ok(SourcePage {
+                rows,
+                total: Some(u64::try_from(held.len()).unwrap()),
+            })
+        }
+    }
+
+    fn table() -> Table<CrawlError> {
+        Table::new()
+            .columns((
+                TextColumn::new(CrawlError::url),
+                TextColumn::new(CrawlError::clicks).sortable(),
+            ))
+            .paginated([2])
+    }
+
+    #[laravel::test]
+    async fn rows_whose_sorted_values_tie_keep_one_order_across_pages() {
+        let rows = ["/d", "/a", "/c", "/b", "/e"].map(|url| CrawlError {
+            url: url.into(),
+            clicks: if url == "/e" { 9 } else { 3 },
+        });
+        let report = Report {
+            rows: Mutex::new(rows.to_vec()),
+        };
+        let table = table();
+        let mut listed = Vec::new();
+        for page in 1..=3 {
+            let query = SourceQuery::new(
+                &table,
+                &TableQuery {
+                    sort: vec![SortLevel {
+                        name: "clicks".into(),
+                        descending: true,
+                    }],
+                    page: Some(page),
+                    ..TableQuery::default()
+                },
+            );
+            assert_eq!(
+                query.sort,
+                [("clicks", SortDirection::Desc), ("url", SortDirection::Asc)]
+            );
+            let page = report.records(&query, &()).await.unwrap();
+            listed.extend(page.rows.into_iter().map(|row| row.url));
+        }
+        assert_eq!(listed, ["/e", "/a", "/b", "/c", "/d"]);
+    }
+
+    #[test]
+    fn the_query_keeps_what_the_table_offers() {
+        let query = SourceQuery::new(
+            &table(),
+            &TableQuery {
+                search: Some("  404 ".into()),
+                sort: vec![SortLevel {
+                    name: "url".into(),
+                    descending: false,
+                }],
+                per_page: Some(100),
+                filters: BTreeMap::from([("status".into(), FilterValue::from("gone"))]),
+                ..TableQuery::default()
+            },
+        );
+        assert_eq!(
+            query,
+            SourceQuery {
+                search: None,
+                sort: Vec::new(),
+                filters: BTreeMap::new(),
+                page: 1,
+                per_page: 2
+            }
+        );
+    }
+
+    #[test]
+    fn a_source_that_cant_do_what_its_table_claims_fails_the_boot() {
+        struct Unsorted;
+
+        impl TableSource<()> for Unsorted {
+            type Row = CrawlError;
+
+            async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<CrawlError>> {
+                Ok(SourcePage {
+                    rows: Vec::new(),
+                    total: None,
+                })
+            }
+        }
+
+        struct WithoutKey;
+
+        impl TableSource<()> for WithoutKey {
+            type Row = CrawlError;
+
+            const SORTABLE: &'static [&'static str] = &["clicks"];
+            const SEARCHABLE: bool = true;
+
+            async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<CrawlError>> {
+                Ok(SourcePage {
+                    rows: Vec::new(),
+                    total: None,
+                })
+            }
+        }
+
+        let claims = Table::new()
+            .columns((
+                TextColumn::new(CrawlError::url).searchable(),
+                TextColumn::new(CrawlError::clicks).sortable(),
+            ))
+            .filters((SelectFilter::new(CrawlError::url).options([("/a", "A")]),));
+        let problems = source_problems::<(), Unsorted>("The Search Console page", &claims);
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems[0].starts_with("The Search Console page sorts by `clicks`, which its source"));
+        assert!(problems[1].starts_with("The Search Console page searches"));
+        assert!(problems[2].starts_with("The Search Console page has the filter `url`"));
+
+        let problems = source_problems::<(), WithoutKey>("The Search Console page", &table());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].ends_with("sorts, but not by the row's key `url`, with which every sort ends"));
+        assert!(source_problems::<(), Report>("The Search Console page", &table()).is_empty());
+    }
+}
