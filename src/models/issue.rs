@@ -58,7 +58,8 @@ pub struct Issue {
     pub subject: String,
     /// The line that email clients show after the subject.
     pub preheader: Option<String>,
-    /// The editor's note that opens the issue, in Markdown.
+    /// The editor's note that opens the issue, in HTML, which greets each reader through its merge
+    /// tags.
     pub intro: Option<String>,
     #[default]
     pub sections: Json<Vec<IssueSection>>,

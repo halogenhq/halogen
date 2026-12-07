@@ -21,6 +21,7 @@ mod query_counts;
 mod read_only;
 mod redirects;
 mod relation_managers;
+mod rich_content;
 mod scoping;
 mod snapshots;
 mod spans;

@@ -11,6 +11,7 @@ use halogen::form::{
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
+use halogen::rich_content::Mentions;
 use halogen::table::{
     Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight,
     IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
@@ -29,8 +30,9 @@ use serde_json::Value;
 use crate::admin::DONG;
 use crate::admin::actions::{
     ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
-    open_original,
+    open_original, preview_post,
 };
+use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
 use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
@@ -200,7 +202,8 @@ impl PostResource {
                         .column_span_full(),
                     // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
                     // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
-                    // print. Images stay on the private disk.
+                    // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
+                    // colleague to check a passage with an @-mention. Images stay on the private disk.
                     RichEditor::new(Post::content)
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
@@ -232,6 +235,7 @@ impl PostResource {
                                 RichEditorTool::Grid.into(),
                                 RichEditorTool::Details.into(),
                                 RichEditorTool::AttachFiles.into(),
+                                RichEditorTool::CustomBlocks.into(),
                             ],
                             &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
                         ])
@@ -256,6 +260,8 @@ impl PostResource {
                                 ][..],
                             ),
                         ])
+                        .custom_block::<MeetupCard>()
+                        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
                         .min_height("20rem")
                         .resizable_images()
                         .file_attachments_disk("local")
@@ -607,7 +613,7 @@ impl PostResource {
     }
 
     /// The editor publishes, hands over and opens the original of the post they're reading or
-    /// editing, as from its row.
+    /// editing, as from its row, and previews it as the website will show it.
     fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
         Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
     }
@@ -754,7 +760,11 @@ impl PostResource {
 
     /// The actions that the post's edit and View pages both show first.
     fn post_header(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().add::<ChangeAuthor>().add_url(open_original())
+        actions
+            .add::<Publish>()
+            .add::<ChangeAuthor>()
+            .add_url(open_original())
+            .add_url(preview_post())
     }
 
     /// `notification` about `post`, with its title and a link to its edit page, where its writer and

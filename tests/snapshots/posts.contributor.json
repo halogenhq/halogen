@@ -169,7 +169,7 @@
               },
               {
                 "component": "RichEditor",
-                "resizableImages": true,
+                "mentions": true,
                 "name": "content",
                 "label": "Content",
                 "required": false,
@@ -209,7 +209,8 @@
                     "table",
                     "grid",
                     "details",
-                    "attachFiles"
+                    "attachFiles",
+                    "customBlocks"
                   ],
                   [
                     "undo",
@@ -237,7 +238,15 @@
                     "tableDelete"
                   ]
                 },
-                "minHeight": "20rem"
+                "minHeight": "20rem",
+                "resizableImages": true,
+                "customBlocks": [
+                  {
+                    "id": "meetup-card",
+                    "label": "Meetup card",
+                    "icon": "calendar-days"
+                  }
+                ]
               },
               {
                 "component": "FileUpload",

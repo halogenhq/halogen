@@ -1,14 +1,15 @@
 use halogen::{Action, ActionDefinition, ActionResult, Icon};
 use laravel::auth::Access;
-use laravel::mail::{self, Message};
+use laravel::mail;
 use laravel::time::Timestamp;
 
-use super::send_test_issue::text;
+use super::send_test_issue::email;
 use crate::admin::resources::IssueResource;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
 
 /// Sends an issue to every subscribed reader, from its View page, where the editor reads it through
-/// first. Each email waits in the queue for the send to commit, and a sent issue no longer changes.
+/// first. Its note greets each reader by their own name. Each email waits in the queue for the send to
+/// commit, and a sent issue no longer changes.
 #[derive(Action)]
 pub struct SendIssue;
 
@@ -34,9 +35,8 @@ impl Action<IssueResource> for SendIssue {
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;
-        let body = text(issue);
         for reader in &readers {
-            let message = Message::new().subject(issue.subject.clone()).text(body.clone());
+            let message = email(issue, |tag| reader.merge_tag(tag)).await?;
             mail::to(reader.email.as_str()).queue(message).await?;
         }
         issue

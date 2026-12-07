@@ -1,0 +1,9 @@
+<aside class="meetup-card">
+    <p>Meetup</p>
+    <h3>{{ title }}</h3>
+    {% if cancelled %}
+    <p>Called off</p>
+    {% else %}
+    <p><time datetime="{{ starts_at }}">{{ when }}</time>{% if place %} · {{ place }}{% endif %}</p>
+    {% endif %}
+</aside>
