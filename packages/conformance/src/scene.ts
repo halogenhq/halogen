@@ -24,7 +24,8 @@ import type {
  * and the endpoint that a live field sends the form's state to; for a list, what its query applies over the first
  * page and the page size, the groups of its records, how many records each tab with a badge keeps, the numbered
  * page that its records are, as Laravel for Rust's `Paginator` sends it without its `data`, when they aren't all the
- * records on one page, and the user's saved views of it with whether they may share theirs.
+ * records on one page, whether its search engine found more records than the list reads, and the user's saved views
+ * of it with whether they may share theirs.
  */
 export type SceneProps = {
     entryUrls?: Record<string, string>;
@@ -36,6 +37,7 @@ export type SceneProps = {
     groups?: RecordGroup[];
     tabCounts?: Record<string, number>;
     paginator?: Omit<Paginator<ResourceRecord>, 'data'>;
+    searchCapped?: boolean;
     savedViews?: SavedViews;
 };
 

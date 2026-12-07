@@ -110,6 +110,7 @@ pub async fn index<U: PanelUser>(
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
             filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
+            searchCapped => records_prop(page, |page| page.search_capped),
             tabCounts => tab_counts,
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
             headerActions => header_actions,

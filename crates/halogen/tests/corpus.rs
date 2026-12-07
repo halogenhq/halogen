@@ -3355,6 +3355,49 @@ fn table_pagination() -> Vec<Value> {
     ]
 }
 
+fn table_counts() -> Vec<Value> {
+    let capped = |count: &str| {
+        json!({
+            "text": {
+                "message": "table.pagination.capped_range",
+                "replace": { "from": "1", "to": "2", "count": count },
+            }
+        })
+    };
+    let mut refine = on_page(
+        list(
+            "a search that finds more records than the list reads, which asks to be refined",
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::title).searchable(),))
+                .to_schema(),
+            posts(),
+            vec![capped("100"), json!({ "text": { "message": "table.search_capped" } })],
+        ),
+        1,
+        100,
+    );
+    refine["props"]["searchCapped"] = json!(true);
+    vec![
+        on_page(
+            list(
+                "a total past the count limit, which reads as that many and more, on a page with no number of pages",
+                Table::<Post>::new()
+                    .columns((TextColumn::new(Post::title),))
+                    .count_limit(100)
+                    .to_schema(),
+                posts(),
+                vec![
+                    capped("100"),
+                    json!({ "text": { "message": "table.pagination.current_page", "replace": { "page": "1" } } }),
+                ],
+            ),
+            1,
+            101,
+        ),
+        refine,
+    ]
+}
+
 fn saved_views() -> Vec<Value> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
@@ -4138,6 +4181,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "chart-widgets",
             "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
             chart_widgets(),
+        ),
+        (
+            "table-counts",
+            "A table's total past its count limit, and a search that finds more records than the list reads.",
+            table_counts(),
         ),
     ]
 }

@@ -23,6 +23,7 @@ export default function Index({
     query,
     filterIndicators,
     tabCounts,
+    searchCapped,
     canCreate,
     headerActions,
     actionStates,
@@ -52,6 +53,7 @@ export default function Index({
                 groups={groups}
                 filterIndicators={filterIndicators}
                 tabCounts={tabCounts}
+                searchCapped={searchCapped}
                 canCreate={canCreate}
                 queryProps={widgetProps}
             />

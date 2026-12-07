@@ -263,6 +263,7 @@ fn generate() -> String {
         FiltersFormGrid,
         FiltersFormSection,
         TableDensity,
+        SearchMode,
         ColumnManagerLayout,
         RecordActionsPosition,
         ColumnLayout,

@@ -972,6 +972,8 @@ pub struct IndexRecords {
     /// The cursors of the page before and after this one, for a table that loads its pages as the
     /// list scrolls, whose records the list page sends as an infinite scroll prop.
     pub scroll: Option<laravel::inertia::ScrollMetadata>,
+    /// Whether the search engine found more records than the list reads of it.
+    pub search_capped: bool,
 }
 
 /// The record of the edit or View page, which [`Resource::edit_record`] and [`Resource::view_record`]
@@ -1209,6 +1211,10 @@ pub struct TableQuery {
     pub cursor: Option<String>,
     /// The page size, `?per_page=..`.
     pub per_page: Option<u64>,
+    /// The total of records that the list counted before, `?total=..`, which a visit to another of
+    /// its pages carries so that the list doesn't count them again. Only the pager shows it.
+    #[serde(skip)]
+    pub total: Option<u64>,
     /// The filters' values, by filter name: one for `filter[name]`, and a list for a repeated
     /// `filter[name][]`, or fields for `filter[name][key]`, of at most
     /// [`MAX_FILTER_VALUES`](crate::table::MAX_FILTER_VALUES) values, and the open tab under [`TAB`].
@@ -1231,6 +1237,7 @@ impl TableQuery {
                 "page" => table.page = value.parse().ok(),
                 "cursor" => table.cursor = Some(value.to_owned()),
                 "per_page" => table.per_page = value.parse().ok(),
+                "total" => table.total = value.parse().ok(),
                 TAB => {
                     table.filters.insert(TAB.to_owned(), value.into());
                 }

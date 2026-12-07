@@ -578,7 +578,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     let conditions = options
                         .search_columns()
                         .iter()
-                        .map(|name| text_matches(&qualified(name), term, true))
+                        .map(|name| text_matches(&qualified(name), term, true, ::halogen::table::SearchMode::Contains))
                         .collect::<::laravel::Result<::std::vec::Vec<_>>>()?;
                     builder = builder.filter(::laravel::db::any(conditions));
                 }

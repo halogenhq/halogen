@@ -464,6 +464,9 @@ pub struct Table {
     /// rather than as the user types.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub search_on_blur: bool,
+    /// How the search matches the searchable columns, when not by the text that they contain.
+    #[serde(default, skip_serializing_if = "SearchMode::is_contains")]
+    pub search_mode: SearchMode,
     /// The groups that the user may group the records by, `group=name`, each of which keeps its
     /// records together under a row of its own.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -506,6 +509,10 @@ pub struct Table {
     /// Whether the pages' links lead to the first and the last page as well.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub extreme_pagination_links: bool,
+    /// The most records that the list counts: past it, the total reads as this many and more, and
+    /// the list has no last page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub count_limit: Option<u64>,
     /// Whether the list pages by cursor and loads the next page as its end scrolls into view, the
     /// records of each joining those above them.
     #[serde(default, skip_serializing_if = "components::is_false")]
@@ -815,6 +822,38 @@ pub struct FiltersFormSection {
     pub collapsible: bool,
     /// The names of the filters, in order.
     pub filters: Vec<String>,
+}
+
+/// How a table's search matches the searchable columns (D41).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub enum SearchMode {
+    /// Each word of the search is contained in one of the columns, as a `like` that no index can
+    /// help finds it.
+    #[default]
+    Contains,
+    /// As `Contains`, through the trigram indexes of PostgreSQL's `pg_trgm` on the text columns.
+    Trigram,
+    /// The search's words in the full-text index of the text columns, the most relevant records
+    /// first.
+    FullText,
+    /// The keys that the model's search engine finds, of which the list shows those that it holds,
+    /// up to the engine's limit: the totals are approximate.
+    Engine,
+}
+
+impl SearchMode {
+    /// Whether the search matches the text that the columns contain, as it does by default.
+    pub fn is_contains(&self) -> bool {
+        *self == Self::Contains
+    }
+
+    /// Whether a search orders the records that it finds by relevance while the list asks for no
+    /// sort.
+    pub fn orders_by_relevance(self) -> bool {
+        self == Self::FullText
+    }
 }
 
 /// How much room a table's rows take.

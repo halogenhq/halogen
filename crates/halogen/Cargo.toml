@@ -19,6 +19,9 @@ xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip"]
 custom-components = ["dep:ts-rs"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn"]
+# `SearchMode::Engine`, which searches the model's search engine: the host enables laravel-rust's `search` feature
+# and makes the model `#[model(searchable)]`.
+search = ["halogen-macros/search"]
 
 [dependencies]
 halogen-macros = { path = "../halogen-macros", version = "0.1.0" }
