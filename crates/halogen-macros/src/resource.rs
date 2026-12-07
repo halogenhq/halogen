@@ -4180,7 +4180,8 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         }
 
         /// Runs `action` on `record`, which the user may run it on, and dispatches `ActionRan`
-        /// with what the action changed in the form's columns.
+        /// with what the action changed in the form's columns. The files that the run stored
+        /// settle once the run's transaction commits, as a save's do.
         async fn run_record_action(
             resource: &#resource,
             user: &#user,
@@ -4190,22 +4191,26 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             relationships: &::halogen::action::Relationships<'_, #user>,
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
-            let result = action.run(user, record, input, relationships).await?;
+            let (result, files) = action.run(user, record, input, relationships).await?;
             // A download action's first request checked the run, which its link makes.
             if result.is_pending_download() {
                 return ::core::result::Result::Ok(result);
             }
-            let (panel, actor) = ::halogen::macro_support::origin(user)?;
-            ::laravel::event::dispatch(::halogen::events::ActionRan {
-                panel,
-                resource: resource.labels.slug.clone(),
-                key: key_value(record)?,
-                actor,
-                action: action.name().into(),
-                changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
-            })
-            .await?;
-            ::core::result::Result::Ok(result)
+            let ran = async {
+                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                ::laravel::event::dispatch(::halogen::events::ActionRan {
+                    panel,
+                    resource: resource.labels.slug.clone(),
+                    key: key_value(record)?,
+                    actor,
+                    action: action.name().into(),
+                    changes: changes(::core::option::Option::Some(&before), ::core::option::Option::Some(record))?,
+                })
+                .await
+            }
+            .await;
+            settle(files, ran.is_ok()).await?;
+            ran.map(|()| result)
         }
 
         #bulk_items

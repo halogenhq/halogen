@@ -1300,13 +1300,17 @@ impl<R: ModelResource> RecordAction<R> {
     ///
     /// A download action's run, outside its download's link, stops once the input is valid, with
     /// the [pending download](ActionResult::is_pending_download) that the link runs with.
+    ///
+    /// The run stores the uploads that the modal's file fields submit, and returns them with the
+    /// result: the caller commits them once its write transaction commits, as a save does, or
+    /// discards them when the write fails. A run that fails discards them itself.
     pub async fn run(
         &self,
         user: &R::User,
         record: &mut R::Model,
         mut input: Map<String, Value>,
         relationships: &Relationships<'_, R::User>,
-    ) -> laravel::Result<ActionResult> {
+    ) -> laravel::Result<(ActionResult, StoredFiles)> {
         let Kind::Run(runner, _) = &self.kind else {
             return Err(laravel::abort(404));
         };
@@ -1324,7 +1328,7 @@ impl<R: ModelResource> RecordAction<R> {
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            return Ok(ActionResult::pending_download(input));
+            return Ok((ActionResult::pending_download(input), StoredFiles::default()));
         }
         runner.run(user, record, input, selected, relationships).await
     }
@@ -1448,7 +1452,8 @@ trait Runner<R: ModelResource>: Send + Sync {
     ) -> BoxFuture<'a, ()>;
 
     /// Runs the action with `input`, and with `selected`, the field of the input that receives the
-    /// selected records' keys and those keys, for an action that reads them.
+    /// selected records' keys and those keys, for an action that reads them, with the uploads that
+    /// the run stored, which the caller commits.
     fn run<'a>(
         &'a self,
         user: &'a R::User,
@@ -1456,7 +1461,7 @@ trait Runner<R: ModelResource>: Send + Sync {
         input: Map<String, Value>,
         selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ActionResult>;
+    ) -> BoxFuture<'a, (ActionResult, StoredFiles)>;
 
     /// The rules of the modal's file field at `path`, for which `user` uploads a file.
     fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
@@ -1532,7 +1537,7 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         input: Map<String, Value>,
         selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ActionResult> {
+    ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
         Box::pin(async move {
             let mut values = validated(self.form.as_ref(), user, input, relationships).await?;
             let files = store_modal_files(self.form.as_ref(), &mut values, relationships).await?;
@@ -1543,7 +1548,13 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
                 Ok(input) => A::handle(record, user, input).await,
                 Err(error) => Err(error),
             };
-            files.settle(ran).await
+            match ran {
+                Ok(result) => Ok((result, files)),
+                Err(error) => {
+                    files.discard().await;
+                    Err(error)
+                }
+            }
         })
     }
 
@@ -2105,7 +2116,7 @@ mod tests {
         }
         assert_eq!(record.title, "mine");
 
-        ready(publish.run(
+        let _ = ready(publish.run(
             &(),
             &mut record,
             input(json!({ "note": "Done", "extra": 1 })),
@@ -2383,7 +2394,7 @@ mod tests {
         );
 
         let edit = actions.find("edit").unwrap();
-        let result = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
+        let (result, _) = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
         assert_eq!(result.redirect, Some(Redirect::Visit("/notes/mine/edit".into())));
     }
 
@@ -2710,7 +2721,7 @@ mod tests {
         let duplicate = actions.find("rename.duplicate").unwrap();
         assert_eq!(duplicate.name(), "duplicate");
         let mut record = note("draft");
-        ready(duplicate.run(
+        let _ = ready(duplicate.run(
             &(),
             &mut record,
             input(json!({ "title": "Copy" })),
@@ -2756,7 +2767,7 @@ mod tests {
         let mut record = note("draft");
         let error = ready(rewrite.run(&(), &mut record, Map::new(), &Relationships::none())).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
-        ready(rewrite.run(
+        let _ = ready(rewrite.run(
             &(),
             &mut record,
             input(json!({ "note": "Done" })),

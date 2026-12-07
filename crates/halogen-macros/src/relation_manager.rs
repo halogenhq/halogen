@@ -862,7 +862,8 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             relationships: &::halogen::action::Relationships<'_, #user>,
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
-            let result = action.run(user, record, input, relationships).await?;
+            // A relation manager's modal uploads nothing, so its run stores no files.
+            let (result, _) = action.run(user, record, input, relationships).await?;
             if result.is_pending_download() {
                 return ::core::result::Result::Ok(result);
             }
