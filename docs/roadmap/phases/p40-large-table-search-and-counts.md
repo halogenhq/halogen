@@ -1,6 +1,6 @@
 # P40: Large-table search and counts
 
-- **Status:** todo
+- **Status:** review
 - **Effort:** 6 d (+3 d for the v1 audit additions, +2 d for FTS5 on SQLite, the maintainer's decision of 2026-12-04)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 

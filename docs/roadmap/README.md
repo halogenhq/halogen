@@ -138,7 +138,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P31](phases/p31-rich-and-markdown-editors.md) | RichEditor and MarkdownEditor | M3, M6 | R4 | done |
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | in progress |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
-| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | todo |
+| [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | in progress |
 | [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review; T35.6–T35.7 todo |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
@@ -150,11 +150,11 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P12](phases/p12-global-search.md) | Global search: typed searchable columns, policy-checked results, in the command palette | M6 | P22, P24, P8, P42 | todo |
 | [P15](phases/p15-multi-factor-authentication.md) | Multi-factor authentication: TOTP, recovery codes, email codes, a challenge for every session | M6 | P14, P34, P27, P35 | todo |
 | [P16](phases/p16-multiple-panels-and-tenancy.md) | Multiple panels as types; tenancy with fail-closed ownership; billing hooks | M6 | P22, P23, P34, P27, P11, P14; after P12, P15 and P51 | todo |
-| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | todo |
-| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | todo |
+| [P26](phases/p26-inline-editing-and-reordering.md) | Inline-editable columns, reordering, summaries | M6 | P24, P8, P22 | in progress |
+| [P37](phases/p37-soft-deletes.md) | Soft deletes, restore toasts and undo through inverse patches | M6 | P22 | in progress |
 | [P38](phases/p38-realtime-and-performance.md) | Realtime, collaboration and performance evidence | M5, M6 | P25, P13, P22 | in progress |
 | [P39](phases/p39-durable-background-work.md) | Durable background work: queued actions, workflow imports | M6 | P8, P13, P17 | todo |
-| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | todo |
+| [P40](phases/p40-large-table-search-and-counts.md) | Large-table search and counts | M6 | P24, P25, P22, P49 | review |
 | [P41](phases/p41-operability-and-developer-kit.md) | Operability and developer kit: doctor, spans, snapshots, smoke tests | M5 | P36, P18 | in progress |
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | in progress |
 | [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2, D45: Precision); P23 and P35 for the build | in progress |
@@ -163,7 +163,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | in progress |
 | [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | in progress |
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | in progress |
-| [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | todo |
+| [P50](phases/p50-resource-structure-and-navigation.md) | Resource structure and navigation: sub-navigation, relation pages, clusters, nested, simple and configurable resources, record pages | M6 | P8, P9, P22, P23, P34 | in progress |
 | [P51](phases/p51-accounts.md) | Accounts: registration, email change verification, step-up confirmation, social login, impersonation, guest panels | M6 | P14, P15, P34, P27 | todo |
 | [P52](phases/p52-type-coverage-and-diagnostics.md) | Type coverage, diagnostics and API ergonomics: every column type, typed rules and relations, boot checks, diagnostics | M5 | P2, P22, P10 | in progress |
 | [P53](phases/p53-activity-log.md) | Activity log: who did what to which record, a timeline with diffs on View pages, a filterable panel page | M6 | P22, P8, P33, P49, P46 | todo |
@@ -256,6 +256,7 @@ Since the 2026-12-04 decision, some asks gate v1 work: U6 (P37), U14 (P14 T14.8)
 | U47 | A public `Embedded::directory()`, or a read that follows the source directory with `APP_DEBUG` on, as `embed!` does for itself: the directory is `pub(crate)` and `EmbeddedInternals` isn't exported in 0.2.0 (`REG/laravel-rust-core-0.2.0/src/embed.rs:31,49`), so a package that serves an embedded bundle from its own route can't read a watching build from disk | Dropping `Renderer::DIST`, which P63 T63.4 adds so that `crates/halogen/src/http/handlers/assets.rs` reads a renderer's `dist/` with `APP_DEBUG` on for the `npm run watch` loop | todo (search first) |
 | U48 | A JSON path read as a number: a typed or cast read of a JSON column's value, such as `Venue::location`'s `lat`, that a query compares with a number on every engine. `json_read` reads a path as text on PostgreSQL (`->>`) and on MySQL and MariaDB (`json_unquote(json_extract(..))`) in 0.2.0 (`REG/laravel-rust-database-0.2.0/src/db/builder/compile.rs:811-837`), and the builder has no public cast, so `lat >= 10.7` compares text, or fails on PostgreSQL | P49 T49.2: the Meetups list's "Within N km of a venue" custom filter | todo (search first) |
 | U49 | A full-text search that finds the rows of a test's own transaction on MySQL and MariaDB: InnoDB's `FULLTEXT` index holds committed rows alone, and `refresh_database` runs each test in a transaction that never commits, so `MATCH .. AGAINST` finds no row that the test wrote. A `refresh_database` mode that commits and truncates, as Laravel's `DatabaseTruncation`, would let such a test run. No upstream issue or PR asks for it (searched 2026-12-07). | P40 T40.1: the posts' full-text tests on MySQL and MariaDB (`tests/posts/table.rs`, `tests/posts/export.rs`), which skip them until it lands | todo (search first) |
+| U50 | A public way to build a `SimplePaginator` from rows a list pages itself, as `Paginator::new` does for a counted page: its `of` is private, and `simple_paginate_with` isn't exported by `laravel` in 0.2.0 (`REG/laravel-rust-database-0.2.0/src/pagination/mod.rs:411,827-831`), so a page without a count writes the paginator's JSON by hand | P34 T34.4: a page's table over a `TableSource` that counts no rows (`Sourced::data` in `crates/halogen/src/page.rs`), as the Search Console report that T34.4 waits for will be | todo (search first) |
 
 ## Running a phase
 
