@@ -7,7 +7,7 @@ import {
     type FormStoreValues,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
@@ -86,6 +86,24 @@ describe('FormRenderer', () => {
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello!' } });
         expect(store.current.isDirty).toBe(true);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
+        expect(store.current.isDirty).toBe(false);
+    });
+
+    it("opens clean over a rich editor whose HTML the editor reads differently from the record's (B3)", async () => {
+        const description = {
+            component: 'RichEditor',
+            name: 'description',
+            label: 'Description',
+            required: false,
+            nullable: true,
+            toolbarButtons: [['bold', 'link'], ['bulletList']],
+            fileAttachmentsAcceptedFileTypes: [],
+        } as AnyComponent;
+        // The editor reads a list item's text as a paragraph, `<li><p>One</p></li>`.
+        const store = renderForm({ description: '<p>Hello</p><ul><li>One</li></ul>' }, [description]);
+        await screen.findByRole('textbox', { name: 'Description' });
+        await act(async () => {});
+        expect(store.current.values.description).toBe('<p>Hello</p><ul><li>One</li></ul>');
         expect(store.current.isDirty).toBe(false);
     });
 

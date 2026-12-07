@@ -202,7 +202,9 @@ function EditorField({
         editor.commands.setContent(toContent(value, urls), { emitUpdate: false });
     }, [editor, value, urls]);
 
-    useEffect(() => editor?.setEditable(!locked), [editor, locked]);
+    // Without the update that TipTap emits by default, which would write the editor's reading of the value back as an
+    // edit and leave a form that the user never touched unsaved.
+    useEffect(() => editor?.setEditable(!locked, false), [editor, locked]);
 
     const attach = async (files: FileList | null) => {
         if (!editor || !target) return;
