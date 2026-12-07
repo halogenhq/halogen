@@ -588,7 +588,68 @@ A modal's fields behave as a form's do, conditions included, within these limits
 - No field can be `unique`, since an input has no table to check against.
 - A relationship select offers what the resource's form offers in its select of the same column and title, so that both share one scope and one policy, and the resource's form must have that select. Page and user menu actions belong to no resource, so their modals have no relationship select.
 - A modal holds no [live field](fields.md#live-fields) with `after_state_updated` and no [form action](#form-actions), because only a resource's create and edit forms send their state to the server.
-- A modal has no file field, since a file upload belongs to a field of a resource's form.
+- A bulk action's and a user menu action's modal hold no [file field](fields.md#files-and-rich-content), since their runs take no uploads.
+
+A modal's [file fields](fields.md#uploads) upload as a form's do, each file as the user picks it, for the action alone: the upload names the resource and the record, or the page, with the action, and its token fills that action's field and no other, so neither the resource's form nor another action takes it. Only a user to whom the action is offered, and whom its `authorize` admits, may upload for it. A relation manager's actions take no uploads, and show their file fields locked. The run checks each file against the field's rules again and copies it to the field's disk and directory before `handle` receives the stored paths, keeps the copies once `handle` succeeds, and deletes them when it fails. The Forge's "Upload slides" adds the speakers' decks to a meetup after it, with the names they had on the speakers' computers:
+
+```rust
+# use app::*;
+use std::collections::BTreeMap;
+
+use halogen::form::{FileUpload, Hidden};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
+use laravel::auth::Access;
+use laravel::db::Json;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::resources::MeetupResource;
+use crate::models::{Meetup, MeetupPolicy, User};
+
+#[derive(Input, Serialize, Deserialize)]
+pub struct UploadSlidesInput {
+    pub slides: Json<Vec<String>>,
+    #[serde(default)]
+    pub slide_names: Json<BTreeMap<String, String>>,
+}
+
+#[derive(Action)]
+pub struct UploadSlides;
+
+impl Action<MeetupResource> for UploadSlides {
+    type Input = UploadSlidesInput;
+
+    fn definition(
+        definition: ActionDefinition<Meetup, UploadSlidesInput>,
+    ) -> ActionDefinition<Meetup, UploadSlidesInput> {
+        definition.icon(Icon::Presentation).schema((
+            FileUpload::new(UploadSlidesInput::slides)
+                .disk("public")
+                .directory("slides")
+                .accepted_file_types(["application/pdf"])
+                .max_size_kb(20_480)
+                .required()
+                .max_files(8)
+                .store_file_names_in(UploadSlidesInput::slide_names),
+            Hidden::new(UploadSlidesInput::slide_names),
+        ))
+    }
+
+    async fn authorize(user: &User, meetup: &Meetup) -> laravel::Result<Access> {
+        Ok(MeetupPolicy::update(user, meetup))
+    }
+
+    // `slides` holds the stored paths, and `slide_names` their names, which the run wrote itself.
+    async fn handle(meetup: &mut Meetup, _user: &User, input: UploadSlidesInput) -> laravel::Result<ActionResult> {
+        let mut slides = meetup.slides.0.clone();
+        slides.extend(input.slides.0);
+        let mut names = meetup.slide_names.0.clone();
+        names.extend(input.slide_names.0);
+        meetup.update().slides(Json(slides)).slide_names(Json(names)).await?;
+        Ok(ActionResult::success("Slides uploaded."))
+    }
+}
+# fn main() {}
+```
 
 Every action's endpoint answers [Precognition](https://laravel.com/docs/precognition) requests. The server authorizes such a request as it would the run, validates the whole input or only the fields that the request names, and stops before `handle`, answering `204` when the input is valid. The modal sends one before it moves to a wizard's next [step](#steps), and before it opens a [footer action](#footer-actions). A Precognition request runs nothing, so it doesn't count against the action's [rate limit](#rate-limits); Precognition requests have a throttle of their own, 60 a minute for each user.
 

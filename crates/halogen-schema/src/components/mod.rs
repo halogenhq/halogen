@@ -124,7 +124,7 @@ pub use empty_state::EmptyState;
 pub use entry::{EntryAction, EntryBase, EntryStates};
 pub use field::{ColumnSpan, Derive, DeriveFrom, FieldBase, FieldSlot, FormAction, FormTransform, LiveField};
 pub use fieldset::Fieldset;
-pub use file_upload::FileUpload;
+pub use file_upload::{AspectRatio, FileUpload, ImageDimensions, PanelLayout};
 pub use flex::Flex;
 pub use fused_group::FusedGroup;
 pub use grid::Grid;

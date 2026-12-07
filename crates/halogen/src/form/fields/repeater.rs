@@ -116,14 +116,15 @@ impl<M, I: 'static> Repeater<M, I> {
     ///
     /// # Panics
     ///
-    /// When a field of the item form is `unique`, uploads files, chooses related records, takes
-    /// its options from another field, has `visible_to` or `editable_by`, repeats related records
-    /// itself or is live, which only a form's own fields can, or when its conditions read one
-    /// another in a cycle, so that the panel fails to boot.
+    /// When a field of the item form is `unique`, chooses related records, takes its options from
+    /// another field, has `visible_to` or `editable_by`, repeats related records itself or is live,
+    /// which only a form's own fields can, or when its conditions read one another in a cycle, so
+    /// that the panel fails to boot. A file upload is a field of a JSON list's items alone: the items
+    /// of a has-many repeater, which are records of their own, upload nothing.
     #[track_caller]
     pub fn schema(mut self, build: impl FnOnce(Form<I>) -> Form<I>) -> Self {
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()));
+        check_item_form(&form, &format!("`{}` repeater's items", self.field.name()), true);
         self.form = Arc::new(form);
         self.with_items()
     }
@@ -212,7 +213,17 @@ impl<M, I: 'static> Repeater<M, I> {
 
     /// Gives the field the items that the write path resolves and validates, and a has-many
     /// repeater's field what the resource writes them with.
+    #[track_caller]
     pub(super) fn with_items(mut self) -> Self {
+        if self.relation.is_some()
+            && let Some(upload) = self.form.fields().find(|field| field.upload().is_some())
+        {
+            panic!(
+                "the `{}` field of the `{}` repeater's items can't be a file upload: its items are related records",
+                upload.name(),
+                self.field.name(),
+            );
+        }
         let has_many = self.relation.map(|relation| HasMany {
             relation,
             fields: self.form.fields().map(Field::name).collect(),
@@ -257,15 +268,15 @@ impl<M, I: 'static> Repeater<M, I> {
 field!(Repeater<I>);
 
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
-/// as "`members` repeater's items", is one that only a form's own fields can be, when it shows a form
-/// action, which runs on the form's own state, or when its conditions read one another in a cycle,
-/// so that the panel fails to boot.
+/// as "`members` repeater's items", is one that only a form's own fields can be, a file upload among
+/// them unless `uploads`, when it shows a form action, which runs on the form's own state, or when
+/// its conditions read one another in a cycle, so that the panel fails to boot.
 #[track_caller]
-pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
+pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str, uploads: bool) {
     for item in form.fields() {
         let unsupported = if item.is_unique() {
             Some("`unique`")
-        } else if item.upload().is_some() {
+        } else if item.upload().is_some() && !uploads {
             Some("a file upload")
         } else if item.relationship().is_some() {
             Some("a relationship")
@@ -343,6 +354,11 @@ impl Items {
             max_items_for_processing,
             has_many: None,
         }
+    }
+
+    /// The file fields of each item.
+    pub(crate) fn upload_fields(&self) -> Vec<&Field> {
+        self.form.upload_fields()
     }
 
     /// A has-many repeater's relation, whose related records the items are.
@@ -433,6 +449,9 @@ pub(super) trait ItemForm: Send + Sync {
 
     /// `item` as the edit and View pages show it.
     fn format(&self, item: Value) -> laravel::Result<Value>;
+
+    /// The fields of the form that upload files, which a save stores.
+    fn upload_fields(&self) -> Vec<&Field>;
 }
 
 impl<I: 'static> ItemForm for Form<I> {
@@ -472,6 +491,10 @@ impl<I: 'static> ItemForm for Form<I> {
 
     fn format(&self, item: Value) -> laravel::Result<Value> {
         self.format_states(item)
+    }
+
+    fn upload_fields(&self) -> Vec<&Field> {
+        self.fields().filter(|field| field.upload().is_some()).collect()
     }
 }
 

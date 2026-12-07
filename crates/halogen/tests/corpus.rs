@@ -25,7 +25,9 @@ use halogen::entries::{
     TextEntry,
 };
 use halogen::form::FormState;
-use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, SplitKey};
+use halogen::form::{
+    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+};
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
@@ -1203,6 +1205,43 @@ fn file_upload() -> Vec<Value> {
         json!({}),
         vec![text("Cover"), text("Gallery")],
     )]
+}
+
+fn file_upload_handling() -> Vec<Value> {
+    vec![
+        form(
+            "an avatar that the image editor crops round, and a grid of images",
+            Operation::Create,
+            Form::<Post>::new().components((
+                FileUpload::new(Post::cover).avatar().image_editor().circle_cropper(),
+                FileUpload::new(Post::gallery)
+                    .image()
+                    .image_dimensions(ImageDimensions::new().min_width(1200))
+                    .image_aspect_ratio(AspectRatio::new(16, 9))
+                    .image_editor_aspect_ratios([AspectRatio::new(16, 9), AspectRatio::SQUARE])
+                    .automatically_resize_to_width(1920)
+                    .min_size_kb(10)
+                    .max_files(6)
+                    .panel_layout(PanelLayout::Grid)
+                    .append_files()
+                    .max_parallel_uploads(2)
+                    .without_pasting(),
+            )),
+            json!({}),
+            vec![text("Cover"), text("Gallery"), text("Up to 6 files.")],
+        ),
+        form(
+            "stored files that download and open, and that stay",
+            Operation::Edit,
+            Form::<Post>::new().components((FileUpload::new(Post::gallery)
+                .downloadable()
+                .openable()
+                .without_deleting()
+                .without_previews(),)),
+            json!({ "gallery": ["files/agenda.pdf"] }),
+            vec![text("Gallery"), text("agenda.pdf")],
+        ),
+    ]
 }
 
 fn rich_editor() -> Vec<Value> {
@@ -3149,6 +3188,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
         ("slider", "Slider.", slider()),
         ("code-editor", "CodeEditor.", code_editor()),
         ("file-upload", "FileUpload.", file_upload()),
+        (
+            "file-upload-handling",
+            "FileUpload's images, rules and file handling.",
+            file_upload_handling(),
+        ),
         ("rich-editor", "RichEditor.", rich_editor()),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
         ("repeater", "Repeater.", repeater()),

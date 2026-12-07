@@ -26,7 +26,7 @@ use ts_rs::TS;
 use crate::Panel;
 use crate::action::PageActions;
 use crate::entries::{EntryBase, EntryKind, entry, entry_component, form_entry};
-use crate::form::{Field, FormValue, field};
+use crate::form::{Field, FileRules, FormValue, field};
 use crate::http::PanelUser;
 use crate::http::handlers::page_action_runs;
 use crate::http::precognition::HandlePrecognitiveRequests;
@@ -423,6 +423,20 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 
     fn header_actions(&self) -> &dyn Any {
         &self.actions
+    }
+
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: Option<&'a str>,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        Box::pin(async move {
+            P::authorize(user).await?.authorize()?;
+            // A custom page has no form of its own: only its header actions' modals upload.
+            let action = action.ok_or_else(|| laravel::abort(404))?;
+            self.actions.upload_rules(user, action, path).await
+        })
     }
 
     fn routes(&self, route: &mut Router) {

@@ -8,7 +8,7 @@ use serde_json::{Map, Value};
 
 use super::record_less::{RecordLessAction, Runner};
 use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin};
-use crate::form::Form;
+use crate::form::{FileRules, Form};
 use crate::page::PanelPage;
 use crate::resource::BoxFuture;
 use crate::schema;
@@ -140,7 +140,20 @@ impl<P: PanelPage> PageActions<P> {
             .ok_or_else(|| laravel::abort(404))?;
         action.authorize(user).await?;
         action.throttle(user, &format!("page:{}", P::SLUG)).await?;
-        action.run(user, input, &Relationships::none()).await
+        action
+            .run(user, input, &Relationships::for_page_action(P::SLUG, name))
+            .await
+    }
+
+    /// The rules of the file field at `path` of the modal of the action named `name`, for which
+    /// `user` uploads a file, once it checks that the page offers the action to them, as a run does.
+    pub(crate) async fn upload_rules(&self, user: &P::User, name: &str, path: &str) -> laravel::Result<FileRules> {
+        let action = self
+            .actions
+            .iter()
+            .find(|action| action.name() == name)
+            .ok_or_else(|| laravel::abort(404))?;
+        action.upload_rules(user, path).await
     }
 }
 
@@ -171,8 +184,12 @@ impl<A: PageAction<P>, P: PanelPage> Runner<P::User> for Typed<A, P> {
         relationships: &'a Relationships<'a, P::User>,
     ) -> BoxFuture<'a, ActionResult> {
         Box::pin(async move {
-            let input = super::validate::<A::Input, _>(self.form.as_ref(), user, input, relationships).await?;
-            A::handle(user, input).await
+            let (input, files) = super::validate_with_files(self.form.as_ref(), user, input, relationships).await?;
+            files.settle(A::handle(user, input).await).await
         })
+    }
+
+    fn upload_rules<'a>(&'a self, user: &'a P::User, path: &'a str) -> BoxFuture<'a, FileRules> {
+        Box::pin(super::modal_upload_rules(self.form.as_ref(), user, path))
     }
 }

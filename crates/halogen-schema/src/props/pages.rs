@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{ResourceRecord, SharedProps, WidgetData};
+use super::{FileUrls, ResourceRecord, SharedProps, WidgetData};
 use crate::{Dashboard, Page, RecordActionState};
 
 /// The props of the panel's home page, `Halogen/Dashboard`: a panel without a dashboard sends the
@@ -75,6 +75,9 @@ pub struct PagesShowProps {
     /// states, or none when it mounts nothing.
     #[serde(default)]
     pub record: Option<ResourceRecord>,
+    /// The URLs of the files that the mounted data's file fields hold.
+    #[serde(default)]
+    pub file_urls: FileUrls,
     /// The URLs that the entries link to, by name.
     #[serde(default)]
     pub entry_urls: BTreeMap<String, String>,

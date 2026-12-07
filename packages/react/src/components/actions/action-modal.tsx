@@ -1,4 +1,5 @@
 import {
+    actionUploadTarget,
     describeError,
     failed,
     resourceCacheTag,
@@ -71,6 +72,11 @@ export type ActionModalProps = {
     resourceUrl: string;
     /** The resource's slug, whose cached pages a run invalidates. */
     slug: string;
+    /**
+     * Who owns the action, the resource `slug` or the schema page `slug`, for whose action the modal's file fields
+     * upload (see `actionUploadTarget`). Without it, they upload nothing.
+     */
+    uploads?: 'resource' | 'page';
     /** A bulk action's selection, the page's wording of the modal, and what follows a run. */
     options: RunOptions;
     open: boolean;
@@ -426,6 +432,7 @@ function ActionForm(props: ActionFormProps) {
         url,
         resourceUrl,
         slug,
+        uploads,
         options,
         loaded,
         onOpenChange,
@@ -451,6 +458,7 @@ function ActionForm(props: ActionFormProps) {
     const [stackedOpen, setStackedOpen] = useState(false);
     const content = loaded.modal?.content;
     const busy = store.processing || store.validating;
+    const target = uploads && actionUploadTarget(uploads, slug, resourceUrl, url);
     useUnsavedChanges(store.isDirty);
     useEffect(() => {
         dirty.current = store.isDirty;
@@ -538,6 +546,7 @@ function ActionForm(props: ActionFormProps) {
                             resourceUrl={resourceUrl}
                             optionLabels={loaded.modal?.optionLabels as OptionLabels | undefined}
                             columns={{}}
+                            files={target && { target }}
                         />
                     </WizardActions>
                 </FieldGroup>
@@ -555,6 +564,7 @@ function ActionForm(props: ActionFormProps) {
                     url={`${url}.${encodeURIComponent(stacked.action.name)}`}
                     resourceUrl={resourceUrl}
                     slug={slug}
+                    uploads={uploads}
                     options={{
                         only: options.only,
                         onSuccess: () => {

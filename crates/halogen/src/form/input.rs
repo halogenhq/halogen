@@ -14,7 +14,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use sqlx::types::Json;
 
-use super::fields::file_upload::{StoredFiles, store_files};
+use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
 use super::fields::tree_select::nests_under;
 use super::{Form, Operation};
@@ -718,7 +718,13 @@ impl FormInput {
         resource: &str,
         record: Option<&Value>,
     ) -> laravel::Result<StoredFiles> {
-        store_files(form, resource, &mut self.values, record).await
+        store_files(
+            form,
+            &UploadTarget::Resource(resource.to_owned()),
+            &mut self.values,
+            record,
+        )
+        .await
     }
 
     /// The keys that the `#[belongs_to_many]` field `field` adds to those that `record`, the JSON of

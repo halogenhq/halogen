@@ -14,7 +14,7 @@ import { useActionKeyBindings } from '@/hooks/use-key-bindings';
 export function PageHeaderActions({ actions: items }: { actions: ActionItem[] }) {
     const page = usePage<SharedProps>();
     const url = new URL(page.url, window.location.href).pathname;
-    const runner = useActionRunner(url.slice(page.props.panel.path.length + 1), url);
+    const runner = useActionRunner(url.slice(page.props.panel.path.length + 1), url, undefined, 'page');
     const actions = items.filter((item): item is Action => !('group' in item));
     const folded = useFoldedActions(actions, () => true);
     const states = Object.fromEntries(actions.map((action) => [action.name, {}]));

@@ -10,7 +10,7 @@ use serde_json::{Map, Value};
 
 use crate::action::{ActionResult, Input, PageActions, form_action};
 use crate::form::state::live_fields_problem;
-use crate::form::{Form, FormInput, Operation};
+use crate::form::{FileRules, Form, FormInput, Operation, StoredFiles, UploadTarget, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::handlers::{form_action_runs, page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
@@ -179,6 +179,12 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
     /// The actions in the page's header: the [`PageActions`] of the page's type.
     fn header_actions(&self) -> &dyn Any;
 
+    /// The rules of the file field at `path` for which `user` uploads a file: one of the page's form,
+    /// or with `action`, one of the modal of the action of that name in its header. The user must be
+    /// allowed to open the page, to run the action and to change the field: a `403` otherwise, and a
+    /// `404` for a path that names no file field.
+    fn upload_rules<'a>(&'a self, user: &'a U, action: Option<&'a str>, path: &'a str) -> BoxFuture<'a, FileRules>;
+
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }
@@ -207,8 +213,8 @@ impl<P: Page> Registered<P> {
 
     /// What keeps the page from booting, each naming the page `name`: its fields' conditions read one
     /// another in a cycle, or a field needs what only a resource has: a `unique` rule, which needs a
-    /// table, or options or files that a resource's routes serve, as a relationship select, a select
-    /// whose options follow another field, or a file upload.
+    /// table, or options that a resource's routes serve, as a relationship select or a select whose
+    /// options follow another field.
     pub(crate) fn problems(&self, name: &str) -> Vec<String> {
         let mut problems = Vec::new();
         if let Err(error) = self.form.check(&[]) {
@@ -238,16 +244,6 @@ impl<P: Page> Registered<P> {
             problems.push(format!(
                 "{name} can't show `{}`: {need}, which a page hasn't",
                 field.name()
-            ));
-        }
-        let schema = self.form.to_schema();
-        for upload in schema
-            .components
-            .iter()
-            .filter_map(|component| file_upload(&component.component, &component.props))
-        {
-            problems.push(format!(
-                "{name} can't show `{upload}`: a file upload needs a resource to store its files, which a page hasn't"
             ));
         }
         problems
@@ -284,15 +280,17 @@ impl<P: Page> Registered<P> {
         }
     }
 
-    /// Validates `user`'s `input` against the form, as a resource's save does, and decodes it into the
-    /// page's data. `mounted` is the data that the form started from, whose values the fields that the
-    /// user may not change keep. A Precognition request stops once its fields are valid.
+    /// Validates `user`'s `input` against the form, as a resource's save does, stores the uploads that
+    /// its file fields submit, and decodes it into the page's data, with the files that the submit
+    /// commits once it succeeds. `mounted` is the data that the form started from, whose values the
+    /// fields that the user may not change keep, and whose paths its file fields may keep. A
+    /// Precognition request stops once its fields are valid.
     pub(crate) async fn validate(
         &self,
         user: &P::User,
         input: Map<String, Value>,
         mounted: Option<Map<String, Value>>,
-    ) -> laravel::Result<P::Data> {
+    ) -> laravel::Result<(P::Data, StoredFiles)> {
         let operation = Self::operation(mounted.is_some());
         let rules = laravel::validation::Rules::new();
         let unique = |_| -> laravel::validation::Rule { unreachable!("`Registered::new` rejects a unique field") };
@@ -310,10 +308,24 @@ impl<P: Page> Registered<P> {
         .await?;
         Precognition::stop()?;
         let mut values = validated.into_values();
+        let stored = mounted.clone().map(Value::Object);
+        let files = store_files(
+            &self.form,
+            &UploadTarget::Page(P::SLUG.to_owned()),
+            &mut values,
+            stored.as_ref(),
+        )
+        .await?;
         for (name, value) in mounted.into_iter().flatten() {
             values.entry(name).or_insert(value);
         }
-        P::Data::decode(values)
+        match P::Data::decode(values) {
+            Ok(data) => Ok((data, files)),
+            Err(error) => {
+                files.discard().await;
+                Err(error)
+            }
+        }
     }
 }
 
@@ -355,6 +367,26 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         &self.actions
     }
 
+    fn upload_rules<'a>(
+        &'a self,
+        user: &'a P::User,
+        action: Option<&'a str>,
+        path: &'a str,
+    ) -> BoxFuture<'a, FileRules> {
+        Box::pin(async move {
+            P::authorize(user).await?.authorize()?;
+            if let Some(action) = action {
+                return self.actions.upload_rules(user, action, path).await;
+            }
+            if !P::HAS_SUBMIT {
+                return Err(laravel::abort(404));
+            }
+            let operation = Self::operation(P::mount(user).await?.is_some());
+            let fields: Vec<_> = self.form.fields().collect();
+            upload_rules(&fields, &self.form.access(user).await?, path, operation)
+        })
+    }
+
     fn routes(&self, route: &mut Router) {
         let path = format!("/{}", P::SLUG);
         route.get(&path, pages::show::<P>);
@@ -373,17 +405,4 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
             );
         }
     }
-}
-
-/// The name of the first file upload of a form component: the component itself, or one inside it
-/// when it is a layout.
-fn file_upload(component: &str, props: &Map<String, Value>) -> Option<String> {
-    if component == "FileUpload" {
-        return props.get("name").and_then(Value::as_str).map(str::to_owned);
-    }
-    let children = props.get("children").and_then(Value::as_array)?;
-    children.iter().find_map(|child| {
-        let props = child.as_object()?;
-        file_upload(props.get("component")?.as_str()?, props)
-    })
 }

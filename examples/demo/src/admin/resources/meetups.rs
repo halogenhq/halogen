@@ -2,7 +2,7 @@ use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBul
 use halogen::entries::{IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{
     Actions as FormActions, Callout, CheckboxList, DateRangePicker, DateTimePicker, Fieldset, FileUpload,
-    FileVisibility, Form, FormState, Group, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
+    FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
 use halogen::table::{
@@ -15,7 +15,7 @@ use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
 
 use crate::admin::DONG;
-use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream};
+use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
 use crate::models::{AgendaItem, Audience, Level, Meetup, MeetupKind, MeetupPolicy, Speaker, User, Venue};
 
@@ -176,12 +176,17 @@ impl MeetupResource {
                     .file_attachments_directory("meetups")
                     .file_attachments_visibility(FileVisibility::Public)
                     .column_span_full(),
+                // The event page offers each deck under the name its speaker gave it.
                 FileUpload::new(Meetup::slides)
                     .disk("public")
                     .directory("slides")
                     .accepted_file_types(["application/pdf"])
+                    .max_size_kb(20_480)
+                    .store_file_names_in(Meetup::slide_names)
+                    .downloadable()
                     .helper_text("The speakers' decks, after the meetup.")
                     .column_span_full(),
+                Hidden::new(Meetup::slide_names),
                 // Guest speakers have no account; a keynote speaker leaves an email.
                 Repeater::new(Meetup::speakers)
                     .schema(|speaker: Form<Speaker>| {
@@ -375,14 +380,14 @@ impl MeetupResource {
     /// Most meetups come back monthly, so an organiser plans the next one from this one: the same
     /// meetup a month later, without this month's slides.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<AddSpeakers>().group(
+        actions.add::<AddSpeakers>().add::<UploadSlides>().group(
             ActionGroup::new()
                 .add::<EditAction>()
                 .add_with::<ReplicateAction>(|definition| {
                     definition
                         .label("Duplicate as next month's meetup")
                         .modal_description("The copy starts a month later, without this meetup's slides and agenda.")
-                        .excluded_attributes((Meetup::slides,))
+                        .excluded_attributes((Meetup::slides, Meetup::slide_names))
                         .mutate_record_data_using(|data, meetup: &Meetup| {
                             let next_month = |at: Timestamp| at.plus(1.month());
                             data.set(Meetup::starts_at, next_month(meetup.starts_at));

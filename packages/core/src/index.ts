@@ -4,7 +4,8 @@
  * (the components a form holds, the shared props, the paginators), the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts,
  * uploads, the writes in flight, the toasts' queue, the translator, the formatters of dates and numbers, cache tags
- * and safe URLs. The registry of the host's components is `@halogenhq/core/registry`.
+ * and safe URLs. The registry of the host's components is `@halogenhq/core/registry`, and what the browser does to an
+ * image before a file field uploads it is `@halogenhq/core/image`.
  */
 
 export * from './schema.gen';

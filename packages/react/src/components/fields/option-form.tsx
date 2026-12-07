@@ -126,7 +126,10 @@ function OptionFormBody({
                     optionLabels={form.optionLabels}
                     columns={form.form.columns}
                     recordKey={form.recordKey ?? undefined}
-                    files={{ resource: form.resource, urls: form.fileUrls }}
+                    files={{
+                        target: { resource: form.resource, record: form.recordKey ?? undefined },
+                        urls: form.fileUrls,
+                    }}
                 />
             </FieldGroup>
             <DialogFooter>

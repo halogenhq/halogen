@@ -1,0 +1,117 @@
+{
+    "description": "FileUpload's images, rules and file handling.",
+    "cases": [
+        {
+            "name": "an avatar that the image editor crops round, and a grid of images",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "FileUpload",
+                        "automaticallyResizeToWidth": 500,
+                        "name": "cover",
+                        "label": "Cover",
+                        "required": false,
+                        "image": true,
+                        "avatar": true,
+                        "imageAspectRatio": {
+                            "width": 1,
+                            "height": 1
+                        },
+                        "imageEditor": true,
+                        "circleCropper": true,
+                        "automaticallyCropTo": {
+                            "width": 1,
+                            "height": 1
+                        }
+                    },
+                    {
+                        "component": "FileUpload",
+                        "maxParallelUploads": 2,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "required": false,
+                        "default": [],
+                        "multiple": true,
+                        "image": true,
+                        "minSize": 10,
+                        "maxFiles": 6,
+                        "imageDimensions": {
+                            "minWidth": 1200
+                        },
+                        "imageAspectRatio": {
+                            "width": 16,
+                            "height": 9
+                        },
+                        "imageEditor": true,
+                        "imageEditorAspectRatios": [
+                            {
+                                "width": 16,
+                                "height": 9
+                            },
+                            {
+                                "width": 1,
+                                "height": 1
+                            }
+                        ],
+                        "automaticallyResizeToWidth": 1920,
+                        "withoutPasting": true,
+                        "panelLayout": "grid",
+                        "appendFiles": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "text": "Cover"
+                },
+                {
+                    "text": "Gallery"
+                },
+                {
+                    "text": "Up to 6 files."
+                }
+            ]
+        },
+        {
+            "name": "stored files that download and open, and that stay",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "sm": 2
+                },
+                "components": [
+                    {
+                        "component": "FileUpload",
+                        "withoutDeleting": true,
+                        "name": "gallery",
+                        "label": "Gallery",
+                        "required": false,
+                        "default": [],
+                        "multiple": true,
+                        "downloadable": true,
+                        "openable": true,
+                        "withoutPreviews": true
+                    }
+                ]
+            },
+            "record": {
+                "gallery": [
+                    "files/agenda.pdf"
+                ]
+            },
+            "expect": [
+                {
+                    "text": "Gallery"
+                },
+                {
+                    "text": "agenda.pdf"
+                }
+            ]
+        }
+    ]
+}

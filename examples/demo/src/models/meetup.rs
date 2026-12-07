@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
@@ -139,6 +141,9 @@ pub struct Meetup {
     /// The paths of the speakers' decks on the `public` disk, as PDFs, after the meetup.
     #[default]
     pub slides: Json<Vec<String>>,
+    /// The names that the decks had on the speakers' computers, by path, which the downloads keep.
+    #[default]
+    pub slide_names: Json<BTreeMap<String, String>>,
     /// The guest speakers, in the order they take the stage.
     #[default]
     pub speakers: Json<Vec<Speaker>>,

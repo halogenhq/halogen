@@ -5,8 +5,8 @@ import dts from 'unplugin-dts/vite';
 import { defineConfig, type Plugin } from 'vite';
 import pkg from './package.json' with { type: 'json' };
 
-// The library build of `@halogenhq/core`, into `dist/`: `src/index.ts`, and `src/registry.ts` for asset modules as
-// `@halogenhq/core/registry`. Every renderer's panel bundle compiles core from its sources instead. The host provides
+// The library build of `@halogenhq/core`, into `dist/`: `src/index.ts`, `src/registry.ts` for asset modules as
+// `@halogenhq/core/registry`, and `src/image.ts`, a file field's image preparation, as `@halogenhq/core/image`. Every renderer's panel bundle compiles core from its sources instead. The host provides
 // Inertia, so that its code and the panel share one router, and installs the other dependencies beside the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
 
@@ -48,7 +48,7 @@ export default defineConfig({
     build: {
         outDir,
         emptyOutDir: true,
-        lib: { entry: { index: 'src/index.ts', registry: 'src/registry.ts' }, formats: ['es'] },
+        lib: { entry: { index: 'src/index.ts', registry: 'src/registry.ts', image: 'src/image.ts' }, formats: ['es'] },
         rolldownOptions: {
             external: (id) => external.some((dependency) => id === dependency || id.startsWith(`${dependency}/`)),
         },

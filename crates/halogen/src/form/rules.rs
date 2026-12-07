@@ -1050,6 +1050,14 @@ impl<M: 'static> Form<M> {
                     error: error.clone(),
                 });
             }
+            if let Some(names) = field.upload().and_then(|upload| upload.names_field())
+                && !fields.iter().any(|other| other.name() == names)
+            {
+                return Err(SchemaError::MissingFileNames {
+                    field: [field.name()],
+                    names,
+                });
+            }
         }
         // A column that one of its fields gives a value without the user, such as a
         // `Hidden::fill_on_create` beside a select that the create page hides, needs no other.
@@ -1090,6 +1098,13 @@ pub enum SchemaError {
         /// Why it doesn't compile.
         error: String,
     },
+    /// The file field keeps its files' names in a column that no field of the form writes.
+    MissingFileNames {
+        /// The file field.
+        field: [&'static str; 1],
+        /// The column of the names.
+        names: &'static str,
+    },
 }
 
 impl SchemaError {
@@ -1097,7 +1112,7 @@ impl SchemaError {
     pub fn fields(&self) -> &[&'static str] {
         match self {
             Self::RequiredColumns(fields) | Self::ConditionCycle(fields) => fields,
-            Self::InvalidRegex { field, .. } => field,
+            Self::InvalidRegex { field, .. } | Self::MissingFileNames { field, .. } => field,
         }
     }
 }
@@ -1132,6 +1147,12 @@ impl fmt::Display for SchemaError {
             Self::InvalidRegex { field, pattern, error } => {
                 write!(f, "`{}` has an invalid regex `{pattern}`: {error}", field[0])
             }
+            Self::MissingFileNames { field, names } => write!(
+                f,
+                "`{}` keeps its files' names in `{names}`, which no field of the form writes: add \
+                 `Hidden::new(..)` of that column beside it",
+                field[0]
+            ),
         }
     }
 }

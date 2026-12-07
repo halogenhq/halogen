@@ -8,7 +8,8 @@ use serde_json::{Map, Value};
 
 use super::definition::RecordFn;
 use super::{
-    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_not_builtin, check_modal,
+    ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_no_uploads, assert_not_builtin,
+    check_modal,
 };
 use crate::form::Form;
 use crate::http::PanelUser;
@@ -84,6 +85,7 @@ impl<U: PanelUser> MenuAction<U> {
         assert_not_builtin::<A>(A::NAME);
         let definition = A::definition(ActionDefinition::new());
         check_modal(A::NAME, definition.form.as_ref());
+        assert_no_uploads(A::NAME, definition.form.as_ref(), "the user menu's actions");
         if let Some(field) = definition
             .form
             .iter()

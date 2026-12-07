@@ -112,7 +112,7 @@ impl<M, E: Blocks> Builder<M, E> {
             block.name
         );
         let form = build(Form::new().columns(1));
-        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name));
+        check_item_form(&form, &format!("`{name}` builder's `{}` blocks", block.name), false);
         let schema = form.to_schema();
         self.schemas.push(schema::BuilderBlock {
             name: block.name.into(),
@@ -348,6 +348,11 @@ impl ItemForm for BlockForms {
             item.insert("data".into(), data);
         }
         Ok(Value::Object(item))
+    }
+
+    /// None: a block's fields upload nothing, which `Builder::blocks` checks.
+    fn upload_fields(&self) -> Vec<&Field> {
+        Vec::new()
     }
 }
 

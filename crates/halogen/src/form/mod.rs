@@ -24,11 +24,11 @@ pub use fields::code_editor::CodeEditor;
 pub use fields::color_picker::ColorPicker;
 pub use fields::date_range_picker::DateRangePicker;
 pub use fields::date_time_picker::{Date, DatePicker, DateTimePicker};
+pub use fields::file_upload::{FileRules, FileUpload, FileVisibility, StoredFiles};
 pub(crate) use fields::file_upload::{
-    FileRules, FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, file_urls, is_older_than, keep_upload,
-    pending_upload_bytes,
+    FileStorage, TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, UploadTarget, disk, file_urls, has_uploads, is_older_than,
+    keep_upload, pending_upload_bytes, store_files, upload_rules,
 };
-pub use fields::file_upload::{FileUpload, FileVisibility, StoredFiles};
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
@@ -81,8 +81,9 @@ use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
 pub use crate::schema::{
-    ActionSize, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive, GridDirection,
-    Language, MarkdownEditorTool, Operation, RichEditorTool, SplitKey, Width,
+    ActionSize, AspectRatio, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive,
+    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, RichEditorTool, SplitKey,
+    Width,
 };
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.

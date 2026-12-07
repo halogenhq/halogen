@@ -125,7 +125,7 @@ use self::url::{UrlFn, safe_url};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
 use crate::form::state::live_fields_problem;
-use crate::form::{Form, Operation};
+use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 pub use crate::relation_manager::{
@@ -837,6 +837,32 @@ impl<R: ModelResource> Actions<R> {
         action.modal(user, record, &attributes, Some(fill), relationships).await
     }
 
+    /// The rules of the file field at `path` of the modal of the action named `name`, for which `user`
+    /// uploads a file on `record`. The action, and each action on the way to a footer action such as
+    /// `publish.schedule-post`, must be one that the record offers the user, as for its
+    /// [`modal`](Self::modal): a `403` otherwise, and a `404` for a path that names no file field.
+    pub async fn upload(
+        &self,
+        user: &R::User,
+        record: &R::Model,
+        name: &str,
+        path: &str,
+    ) -> laravel::Result<FileRules> {
+        let mut prefix = String::new();
+        for segment in name.split('.') {
+            prefix = if prefix.is_empty() {
+                segment.to_owned()
+            } else {
+                format!("{prefix}.{segment}")
+            };
+            self.find(&prefix)?.authorize(user, record).await?;
+        }
+        let Kind::Run(runner, _) = &self.find(name)?.kind else {
+            return Err(laravel::abort(404));
+        };
+        runner.upload_rules(user, path).await
+    }
+
     /// What each action is on `record` for `user`, by name, as the page receives it beside the
     /// record: the actions that the record hides are left out, and so are the actions that run on no
     /// record and that the user may not run.
@@ -1274,13 +1300,17 @@ impl<R: ModelResource> RecordAction<R> {
     ///
     /// A download action's run, outside its download's link, stops once the input is valid, with
     /// the [pending download](ActionResult::is_pending_download) that the link runs with.
+    ///
+    /// The run stores the uploads that the modal's file fields submit, and returns them with the
+    /// result: the caller commits them once its write transaction commits, as a save does, or
+    /// discards them when the write fails. A run that fails discards them itself.
     pub async fn run(
         &self,
         user: &R::User,
         record: &mut R::Model,
         mut input: Map<String, Value>,
         relationships: &Relationships<'_, R::User>,
-    ) -> laravel::Result<ActionResult> {
+    ) -> laravel::Result<(ActionResult, StoredFiles)> {
         let Kind::Run(runner, _) = &self.kind else {
             return Err(laravel::abort(404));
         };
@@ -1298,7 +1328,7 @@ impl<R: ModelResource> RecordAction<R> {
             if let Some((field, keys)) = selected {
                 input.insert(field.to_owned(), keys);
             }
-            return Ok(ActionResult::pending_download(input));
+            return Ok((ActionResult::pending_download(input), StoredFiles::default()));
         }
         runner.run(user, record, input, selected, relationships).await
     }
@@ -1422,7 +1452,8 @@ trait Runner<R: ModelResource>: Send + Sync {
     ) -> BoxFuture<'a, ()>;
 
     /// Runs the action with `input`, and with `selected`, the field of the input that receives the
-    /// selected records' keys and those keys, for an action that reads them.
+    /// selected records' keys and those keys, for an action that reads them, with the uploads that
+    /// the run stored, which the caller commits.
     fn run<'a>(
         &'a self,
         user: &'a R::User,
@@ -1430,7 +1461,10 @@ trait Runner<R: ModelResource>: Send + Sync {
         input: Map<String, Value>,
         selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ActionResult>;
+    ) -> BoxFuture<'a, (ActionResult, StoredFiles)>;
+
+    /// The rules of the modal's file field at `path`, for which `user` uploads a file.
+    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules>;
 }
 
 struct Typed<A: Action<R>, R: ModelResource> {
@@ -1503,14 +1537,29 @@ impl<A: Action<R>, R: ModelResource> Runner<R> for Typed<A, R> {
         input: Map<String, Value>,
         selected: Option<(&'static str, Value)>,
         relationships: &'a Relationships<'a, R::User>,
-    ) -> BoxFuture<'a, ActionResult> {
+    ) -> BoxFuture<'a, (ActionResult, StoredFiles)> {
         Box::pin(async move {
             let mut values = validated(self.form.as_ref(), user, input, relationships).await?;
+            let files = store_modal_files(self.form.as_ref(), &mut values, relationships).await?;
             if let Some((field, keys)) = selected {
                 values.insert(field.to_owned(), keys);
             }
-            A::handle(record, user, A::Input::decode(values)?).await
+            let ran = match A::Input::decode(values) {
+                Ok(input) => A::handle(record, user, input).await,
+                Err(error) => Err(error),
+            };
+            match ran {
+                Ok(result) => Ok((result, files)),
+                Err(error) => {
+                    files.discard().await;
+                    Err(error)
+                }
+            }
         })
+    }
+
+    fn upload_rules<'a>(&'a self, user: &'a R::User, path: &'a str) -> BoxFuture<'a, FileRules> {
+        Box::pin(modal_upload_rules(self.form.as_ref(), user, path))
     }
 }
 
@@ -1595,6 +1644,67 @@ async fn validated<I: Input, U: Send + Sync + 'static>(
     only(relationships.check(user, &form.to_schema().components, &values).await)?;
     Precognition::stop()?;
     Ok(values)
+}
+
+/// Stores the uploads that the modal `form`'s file fields submit in `values`, its validated input, for
+/// the action that `relationships` names, as a save stores its form's (see
+/// [`FileUpload`](crate::form::FileUpload)). The run commits them once the action succeeds.
+///
+/// A modal with file fields whose run takes no uploads, such as a relation manager's, fails: its
+/// fields upload nothing, so the files that it submits can't be ones that the user uploaded.
+async fn store_modal_files<I: 'static, U: 'static>(
+    form: Option<&Form<I>>,
+    values: &mut Map<String, Value>,
+    relationships: &Relationships<'_, U>,
+) -> laravel::Result<StoredFiles> {
+    let Some(form) = form.filter(|form| has_uploads(form)) else {
+        return Ok(StoredFiles::default());
+    };
+    let target = relationships.upload_target().ok_or_else(|| {
+        laravel::Error::msg("this action's modal uploads files, which only a resource's or a page's actions take")
+    })?;
+    store_files(form, target, values, None).await
+}
+
+/// The rules of the file field at `path` of the modal `form`, for which `user` uploads a file: a
+/// `404` without such a field, and a `403` when `visible_to` or `editable_by` keeps it from the user.
+async fn modal_upload_rules<I: 'static, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+    path: &str,
+) -> laravel::Result<FileRules> {
+    let form = form.ok_or_else(|| laravel::abort(404))?;
+    let fields: Vec<_> = form.fields().collect();
+    upload_rules(&fields, &form.access(user).await?, path, Operation::Create)
+}
+
+/// Validates `input` against the modal `form`, as [`validate`] does, and stores the uploads that its
+/// file fields submit, for an action that runs on no record: its run commits the files once it
+/// succeeds, and discards them when it fails.
+async fn validate_with_files<I: Input, U: Send + Sync + 'static>(
+    form: Option<&Form<I>>,
+    user: &U,
+    input: Map<String, Value>,
+    relationships: &Relationships<'_, U>,
+) -> laravel::Result<(I, StoredFiles)> {
+    let mut values = validated(form, user, input, relationships).await?;
+    let files = store_modal_files(form, &mut values, relationships).await?;
+    match I::decode(values) {
+        Ok(input) => Ok((input, files)),
+        Err(error) => {
+            files.discard().await;
+            Err(error)
+        }
+    }
+}
+
+/// Panics when the modal `form` of the action `name`, which runs where nothing takes uploads, such as
+/// a bulk action or the user menu's, has a file field.
+#[track_caller]
+fn assert_no_uploads<I: 'static>(name: &str, form: Option<&Form<I>>, place: &str) {
+    if form.is_some_and(|form| has_uploads(form)) {
+        panic!("the action `{name}` can't upload files: {place} take no uploads, only a resource's and a page's do");
+    }
 }
 
 /// `fill`, which only a record action whose resource's user is `U` takes, with its user's type
@@ -2006,7 +2116,7 @@ mod tests {
         }
         assert_eq!(record.title, "mine");
 
-        ready(publish.run(
+        let _ = ready(publish.run(
             &(),
             &mut record,
             input(json!({ "note": "Done", "extra": 1 })),
@@ -2284,7 +2394,7 @@ mod tests {
         );
 
         let edit = actions.find("edit").unwrap();
-        let result = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
+        let (result, _) = ready(edit.run(&(), &mut note("mine"), Map::new(), &Relationships::none())).unwrap();
         assert_eq!(result.redirect, Some(Redirect::Visit("/notes/mine/edit".into())));
     }
 
@@ -2611,7 +2721,7 @@ mod tests {
         let duplicate = actions.find("rename.duplicate").unwrap();
         assert_eq!(duplicate.name(), "duplicate");
         let mut record = note("draft");
-        ready(duplicate.run(
+        let _ = ready(duplicate.run(
             &(),
             &mut record,
             input(json!({ "title": "Copy" })),
@@ -2657,7 +2767,7 @@ mod tests {
         let mut record = note("draft");
         let error = ready(rewrite.run(&(), &mut record, Map::new(), &Relationships::none())).unwrap_err();
         assert_eq!(error.status().as_u16(), 422);
-        ready(rewrite.run(
+        let _ = ready(rewrite.run(
             &(),
             &mut record,
             input(json!({ "note": "Done" })),
