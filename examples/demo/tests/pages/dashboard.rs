@@ -577,7 +577,7 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
             "widget:pending-comments.resource.table.recordActions.0.group.0.name",
             "approve",
         )
-        .equals(&state, json!({}));
+        .equals(&format!("{state}.optimistic"), json!({ "status": "approved" }));
     reload(&app, &author, "", "widget:pending-comments")
         .await
         .assert_halogen()

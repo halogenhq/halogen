@@ -23,6 +23,7 @@
             [data-halogen-shell="app"] .brand { display: flex; align-items: center; height: 3rem; padding-inline: 0.5rem; font-weight: 600; color: var(--foreground); }
             [data-halogen-shell="app"] .group { padding: 0.75rem 0.5rem 0.25rem; font-size: 0.75rem; font-weight: 500; color: var(--sidebar-muted); }
             [data-halogen-shell="app"] .item { display: flex; align-items: center; height: var(--nav-item-h); padding-inline: 0.5rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 500; }
+            [data-halogen-shell="app"] .child { padding-inline-start: 1.75rem; font-weight: 400; }
             [data-halogen-shell="app"][data-collapsed] .sidebar { width: var(--shell-width-collapsed, 3rem); }
             [data-halogen-shell="app"][data-collapsed] :is(.brand, .group, .item) { visibility: hidden; }
             [data-halogen-shell="app"] .main { flex: 1; min-width: 0; }
@@ -44,17 +45,20 @@
     <body class="h-full antialiased">
         {{ inertia }}
         {% if shell == "app" %}
-        {% set sidebar = page.props.panel.sidebar or {} %}
+        {% set panel = page.props.panel %}
+        {% set sidebar = panel.sidebar or {} %}
         <div data-halogen-shell="app" data-breakpoint="{{ sidebar.breakpoint or "lg" }}" {% if sidebar.isCollapsed %}data-collapsed{% endif %} aria-hidden="true" style="{% if sidebar.width %}--shell-width: {{ sidebar.width }};{% endif %}{% if sidebar.collapsedWidth %}--shell-width-collapsed: {{ sidebar.collapsedWidth }};{% endif %}">
+            {% if not panel.topNavigation and not panel.withoutNavigation %}
             <div class="sidebar">
-                <div class="brand">{{ page.props.panel.brandName }}</div>
-                {% for group in page.props.panel.navigation or [] %}
+                <div class="brand">{{ panel.brandName }}</div>
+                {% for group in panel.navigation or [] %}
                 {% if group.label %}<div class="group">{{ group.label }}</div>{% endif %}
-                {% for item in group.items %}<div class="item">{{ item.label }}</div>{% endfor %}
+                {% for item in group.items %}<div class="item">{{ item.label }}</div>{% for child in item.children or [] %}<div class="item child">{{ child.label }}</div>{% endfor %}{% endfor %}
                 {% endfor %}
             </div>
+            {% endif %}
             <div class="main">
-                <div class="header"></div>
+                {% if not panel.withoutTopbar %}<div class="header"></div>{% endif %}
                 <div class="content">
                     <div class="bar" style="width: 12rem; height: 2rem"></div>
                     <div class="bar" style="height: 2rem; max-width: 24rem"></div>

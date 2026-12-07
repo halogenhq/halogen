@@ -46,7 +46,9 @@ mod trace;
 mod url;
 pub mod widgets;
 
-pub use action::{Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, Skip};
+pub use action::{
+    Action, ActionDefinition, ActionResult, BulkAction, BulkCollectionAction, Fail, Input, RowPatch, Skip,
+};
 pub use branding::{Colors, Font, ThemeColor};
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
@@ -57,15 +59,15 @@ pub use halogen_macros::{
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
-    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status, ThemeMode,
-    UserMenuPosition, Width,
+    Color, DatabaseNotificationsPosition, Icon, IconAlias, Key, KeyBinding, NotificationsPosition, Status,
+    SubNavigationPosition, ThemeMode, UserMenuPosition, Width,
 };
 pub use http::handlers::passwords::check_current_password;
 pub use model_column::{
     Boolean, Code, DateTime, FileNames, FilePath, HasRelation, IntoModelColumns, ModelColumn, Numeric, RichContent,
     Searchable, SliderValue, Ternary, Text, TextInputValue, TextList, TextMap, Time,
 };
-pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
+pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
 pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};

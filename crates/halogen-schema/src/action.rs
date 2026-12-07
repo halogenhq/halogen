@@ -459,6 +459,11 @@ pub struct RecordActionState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(type = "number | string"))]
     pub version: Option<Value>,
+    /// The values that the record's row shows at once, by column name, as the action runs, until the
+    /// server answers: what the action writes, for an optimistic action. A refused run puts the row
+    /// back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub optimistic: Option<Map<String, Value>>,
 }
 
 /// How a bulk action's run went on each selected record, which the page receives in the run's

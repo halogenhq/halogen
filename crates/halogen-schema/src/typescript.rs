@@ -114,6 +114,7 @@ fn generate() -> String {
         SubNavigationItem,
         Sidebar,
         SidebarCollapsible,
+        SubNavigationPosition,
         UserMenu,
         UserMenuPosition,
         MenuItem,

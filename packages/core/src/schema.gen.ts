@@ -937,6 +937,24 @@ navigation: Array<NavigationGroup>,
  */
 sidebar: Sidebar,
 /**
+ * Whether the navigation shows in the topbar, each group as a menu of its items, rather than in
+ * the sidebar, which then opens over the page only below its breakpoint.
+ */
+topNavigation?: boolean,
+/**
+ * Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages
+ * take the whole width under the topbar.
+ */
+withoutNavigation?: boolean,
+/**
+ * Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
+ */
+withoutTopbar?: boolean,
+/**
+ * Where a record's sub-navigation shows, at the start of the page's content unless set.
+ */
+subNavigationPosition?: SubNavigationPosition,
+/**
  * The user menu of a logged-in member, or none when the panel has none.
  */
 userMenu?: UserMenu | null,
@@ -1097,6 +1115,10 @@ url: string,
  */
 icon?: Icon | null,
 /**
+ * The icon in place of `icon` while the item is active.
+ */
+activeIcon?: Icon | null,
+/**
  * The item is active on the pages whose URL, path and query string, matches this pattern, in
  * which `*` matches any run of characters: `/admin/posts*` covers the list and every page under it.
  */
@@ -1112,7 +1134,11 @@ shouldOpenUrlInNewTab?: boolean,
 /**
  * Refreshes the badge as records change.
  */
-live?: Live | null, };
+live?: Live | null,
+/**
+ * The items under this one, in order, which the navigation nests below it. A child has none.
+ */
+children?: Array<NavigationItem>, };
 
 /**
  * A short text, such as a count, beside a navigation item's label or on the corner of an action's
@@ -1199,6 +1225,12 @@ breakpoint?: Breakpoint | null, };
  * the page.
  */
 export type SidebarCollapsible = "icon" | "offcanvas" | "none";
+
+/**
+ * Where a record's sub-navigation shows beside its pages: its View and Edit pages, its relation
+ * pages and its custom pages.
+ */
+export type SubNavigationPosition = "start" | "end" | "top";
 
 /**
  * The user menu of the logged-in user: where it shows, and its items in groups, which its theme
@@ -11404,7 +11436,13 @@ authorizationNotification?: string | null,
  * The record's version as the page or the row shows it, which the run of an action that
  * requires one sends back as `?version=`: an integer, or text.
  */
-version?: number | string, };
+version?: number | string,
+/**
+ * The values that the record's row shows at once, by column name, as the action runs, until the
+ * server answers: what the action writes, for an optimistic action. A refused run puts the row
+ * back.
+ */
+optimistic?: { [key in string]: JsonValue } | null, };
 
 /**
  * How a bulk action's run went on each selected record, which the page receives in the run's

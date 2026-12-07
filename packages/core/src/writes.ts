@@ -72,19 +72,19 @@ export function afterRequests(): Promise<void> {
 }
 
 /**
- * The page of `records` with `value` as the attribute `name` of the record whose `keyName` is `key`, as a cell that
- * writes the record shows it before the server saved it. The other records, and the page itself, are as they were.
+ * The page of `records` with `patch`'s values over the attributes of the record whose `keyName` is `key`, as a write
+ * shows the record before the server saved it: a cell that writes its value, or an optimistic action that writes what
+ * its `optimistic` state says. The other records, and the page itself, are as they were.
  */
-export function withRecordValue<R extends { data: ResourceRecord[] }>(
+export function withRecordPatch<R extends { data: ResourceRecord[] }>(
     records: R,
     keyName: string,
     key: string,
-    name: string,
-    value: JsonValue,
+    patch: Record<string, JsonValue>,
 ): R {
     return {
         ...records,
-        data: records.data.map((record) => (String(record[keyName]) === key ? { ...record, [name]: value } : record)),
+        data: records.data.map((record) => (String(record[keyName]) === key ? { ...record, ...patch } : record)),
     };
 }
 

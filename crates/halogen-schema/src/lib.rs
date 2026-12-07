@@ -63,7 +63,7 @@ pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
     Breadcrumb, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible,
-    SubNavigationItem, ThemeMode, UserMenu, UserMenuPosition,
+    SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -133,6 +133,20 @@ pub struct Panel {
     /// How the sidebar collapses, and whether it is collapsed.
     #[serde(default)]
     pub sidebar: Sidebar,
+    /// Whether the navigation shows in the topbar, each group as a menu of its items, rather than in
+    /// the sidebar, which then opens over the page only below its breakpoint.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub top_navigation: bool,
+    /// Whether the panel shows no navigation, in neither the sidebar nor the topbar, so that its pages
+    /// take the whole width under the topbar.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_navigation: bool,
+    /// Whether the pages leave out the topbar, whose breadcrumbs then head the page's content.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_topbar: bool,
+    /// Where a record's sub-navigation shows, at the start of the page's content unless set.
+    #[serde(default, skip_serializing_if = "SubNavigationPosition::is_start")]
+    pub sub_navigation_position: SubNavigationPosition,
     /// The user menu of a logged-in member, or none when the panel has none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub user_menu: Option<UserMenu>,

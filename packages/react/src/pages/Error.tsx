@@ -1,6 +1,13 @@
-import { describeError, isMember, translator, type ErrorProps, type SharedProps } from '@halogenhq/core';
+import {
+    describeError,
+    isMember,
+    matches,
+    navigationItems,
+    translator,
+    type ErrorProps,
+    type SharedProps,
+} from '@halogenhq/core';
 import { Head, Link, usePage } from '@inertiajs/react';
-import { matches } from '@/components/nav-main';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -66,8 +73,8 @@ export default function Error({ error, description: own }: Props) {
 Error.layout = (props: Props & SharedProps): LayoutProps => {
     const { title } = describeError(translator(props), props.error.status);
     const url = window.location.pathname + window.location.search;
-    const item = props.panel?.navigation
-        ?.flatMap((group) => group.items)
-        .find((candidate) => candidate.url !== url && matches(candidate.activePattern, url));
+    const item = navigationItems(props.panel?.navigation ?? []).find(
+        (candidate) => candidate.url !== url && matches(candidate.activePattern, url),
+    );
     return { title, breadcrumbs: item ? [{ title: item.label, href: item.url }, { title }] : [{ title }] };
 };

@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [Record actions](#record-actions)
   - [The record as the user saw it](#the-record-as-the-user-saw-it)
+  - [Showing the outcome at once](#showing-the-outcome-at-once)
 - [Listing a resource's actions](#listing-a-resources-actions)
   - [Groups](#groups)
   - [In a table's rows](#in-a-tables-rows)
@@ -133,7 +134,7 @@ The trait `Action<R>` asks for one associated type and three functions:
 Every run takes four steps, in order:
 
 1. It finds the record within the resource's `query` scope, and answers `404` for a key outside it.
-2. It checks that the record offers the action to this user. When `authorize` denies the record, or `visible` hides the action on it, or `disabled` disables it there, the run answers `403` with the denial's message. The page itself never sends such a request, so only a hand-made one reaches this step.
+2. It checks that the record offers the action to this user. When `authorize` denies the record, or `visible` hides the action on it, or `disabled` disables it there, the run answers `403` with the denial's message. The page offers an action only on the records that offer it, so this step refuses a hand-made request, or one from a page that loaded before the user's rights changed.
 3. It validates the modal's input, and answers `422` on each field whose value is invalid.
 4. It decodes the input and hands it to `handle`.
 
@@ -146,6 +147,57 @@ The lock gives a run the record as the database holds it, which is what most act
 Once the locked record is authorized inside the run's transaction, a version other than the one the page showed stops the run before `handle`. Nothing is written, and a danger toast says so in the words of the resource's model label: "The post changed since you opened it." A run that sends no version, such as a script's, goes unchecked, as a save without its version does, and a resource that turns the check off with `without_version_check` has no token, so its actions all run unchecked.
 
 The Forge's `Publish` requires the version. When a writer saves a change after the editor opened the post, the editor's publish stops, and the editor reads the change before publishing. A [bulk action](#each-records-outcome) that requires versions checks each selected row the same way.
+
+### Showing the outcome at once
+
+A moderator who works down the comments queue shouldn't wait on the server after each comment. `optimistic(|record| ..)` shows a run's outcome in the record's row as soon as the user starts it: the row takes the values of the `RowPatch` that the closure returns before the request goes out, the trigger doesn't spin, and a modal, such as Approve's, closes as the run starts. `RowPatch::new().set(Comment::status, CommentStatus::Approved)` names each value by its typed column, so the compiler checks that the value fits the column, and the row receives it as the record's JSON holds it. The patch should say what `handle` writes, so that the row doesn't change again once the server answers:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::entries::{Infolist, TextEntry};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, RowPatch};
+use laravel::auth::Access;
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+#[derive(Action)]
+pub struct Approve;
+
+impl Action<CommentResource> for Approve {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
+        definition
+            .icon(Icon::Check)
+            .color(Color::Success)
+            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .content(Infolist::new().components((TextEntry::new(Comment::body).hidden_label(),)))
+            .modal_submit_action_label("Approve")
+            .visible(|comment| comment.status != CommentStatus::Approved)
+            .optimistic(|_comment| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        comment.update().status(CommentStatus::Approved).await?;
+        Ok(ActionResult::success("Comment approved."))
+    }
+}
+# fn main() {}
+```
+
+Each row that offers the action carries the patch in the action's state, read from its record, and the run is one of Inertia's optimistic visits, which shows the patched row until the server answers and keeps the row that it replaced, to put back. The run:
+
+- waits, as every write does, until no other request is in flight (see [Requests and writes](panel.md#requests-and-writes));
+- sends the row's version, since `optimistic` turns on [`requires_version`](#the-record-as-the-user-saw-it) as well, so that the patch never stands in for a record that another user changed meanwhile. Such a run writes nothing, and the page lands with the record as the colleague left it, under the toast "The comment changed since you opened it.";
+- puts the row back when the server refuses the run, as it refuses a moderator whom an admin moved to the authors' desk while the queue was open. The page stays where it is, rather than showing the error page, and a danger toast gives the refusal;
+- lands, once the run goes through, on the page as the server answers it, with the action's toast and its [Undo](#undoing-a-run), which The Forge's Approve and Mark as spam both offer.
+
+Only a record action without input shows its outcome at once. `optimistic` belongs to a definition whose `Input` is `()`, since a modal with fields stays open until its input is valid, and the panel refuses to boot when a bulk action sets it, as it does for the [per-record options](#on-each-record), since no single row shows its outcome. The patch shows on the rows of the resource's list. A relation manager's rows, a table widget's and the headers of the edit and View pages run the action the same way, with its modal closed at once and a refusal as a toast, and show its outcome when the server answers.
 
 ## Listing a resource's actions
 
