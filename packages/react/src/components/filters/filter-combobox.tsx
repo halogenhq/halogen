@@ -12,7 +12,7 @@ import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
 import { ComboboxList as ListPrimitive, type ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { cn } from 'cn';
-import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { CHECKBOX_ITEM, CheckboxMark, type FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
 import {
@@ -74,6 +74,7 @@ export function FilterCombobox({
     );
     const [query, setQuery] = useState('');
     const [button, setButton] = useState<HTMLButtonElement | null>(null);
+    const summaryId = useId();
     const all: FilterOption = { value: '', label: placeholder(filter, t) };
     const withAll = (choices: FilterOption[]) => (multiple ? choices : [all, ...choices]);
     const items = withAll(
@@ -107,10 +108,10 @@ export function FilterCombobox({
 
     const content = (
         <>
-            {/* A button that the filter's label above names, and that shows what it keeps. */}
+            {/* A button named by the filter's label above and by what it keeps, which it shows. */}
             <ComboboxTrigger
                 ref={setButton}
-                aria-labelledby={labelId}
+                aria-labelledby={`${labelId} ${summaryId}`}
                 render={
                     <Button
                         variant="outline"
@@ -121,7 +122,9 @@ export function FilterCombobox({
                     />
                 }
             >
-                <span className="truncate">{chosenSummary(filter, value, labels, t)}</span>
+                <span id={summaryId} className="truncate">
+                    {chosenSummary(filter, value, labels, t)}
+                </span>
             </ComboboxTrigger>
             <ComboboxContent
                 anchor={button}
