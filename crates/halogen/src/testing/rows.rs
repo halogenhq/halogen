@@ -128,7 +128,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// # Errors
     ///
     /// As the import's request fails: a `404` when `R` has no import, a `403` when `user` may not
-    /// list its records or use the panel, and a validation error when the row lacks a column that the
+    /// import its records or use the panel, and a validation error when the row lacks a column that the
     /// import requires. A server error of the write fails too, rather than becoming the failed row's
     /// reason, so that the test shows its cause.
     pub async fn import_row<'c, R>(
