@@ -21,6 +21,9 @@
 - [Sorting](#sorting)
 - [Grouping](#grouping)
 - [Pagination](#pagination)
+  - [Pages without a count](#pages-without-a-count)
+  - [Infinite scroll](#infinite-scroll)
+- [Client-side tables](#client-side-tables)
 - [Tabs](#tabs)
 - [Empty states and polling](#empty-states-and-polling)
 - [Rows and selection](#rows-and-selection)
@@ -41,7 +44,7 @@ A column names a typed column of the model, such as `Post::title`, and never a s
 
 The URL carries the list's whole query, as in `/admin/posts?search=rust&sort=-published_at,title&group=stage&filter[stage][]=draft&page=2`, so a bookmark or a link that one colleague sends another opens the same filtered list. The server takes from the URL only what the table declares, which is its searchable and sortable columns, its sort methods, its groups, its filters and its tabs, and disregards every other parameter.
 
-The browser also keeps each user's last query on every list. A user who returns to a list without a query, through the sidebar or after a save or a delete, finds that query restored, while a list opened by its address, from a bookmark or a reload, shows what the address asks for. Everything the browser keeps for a user is stored under their ID: their lists' queries, their tables' [layouts](#the-viewers-layout) and the records they opened last. Other people who use the same browser never see it, and logging out erases all of it. A list whose searches are private in themselves calls `.without_query_persistence()` and keeps no query at all: The Forge's staff look subscribers up by email address, and the browser drops those searches as soon as they leave the list.
+The browser also keeps each user's last query on every list. A user who returns to a list without a query, through the sidebar or after a save or a delete, finds that query restored, while a list opened by its address, from a bookmark or a reload, shows what the address asks for. Everything the browser keeps for a user is stored under their ID: their lists' queries, their tables' [layouts](#the-viewers-layout), whether they paused a list's [polling](#empty-states-and-polling) and the records they opened last. Other people who use the same browser never see it, and logging out erases all of it. A list whose searches are private in themselves calls `.without_query_persistence()` and keeps no query at all: The Forge's staff look subscribers up by email address, and the browser drops those searches as soon as they leave the list.
 
 Whenever a search, a filter, a tab, a sort, a group or a page change is loading, the current rows dim but keep their place, and the next rows take over when they arrive. Screen readers hear what the table holds once its records have been still for half a second, through the pagination's summary, such as "Showing 1 to 10 of 12 results", which announces a search typed one letter at a time just once. A long page paints its first 20 rows straight away and the remainder right after them.
 
@@ -358,7 +361,7 @@ The venues list stacks each venue's photos at the top of its card, as [Layouts o
 
 `ColorColumn` shows a CSS color, such as `#2563eb`, as a small swatch next to the color's text in the panel's monospace font. A column of color lists shows one swatch per color, wrapping onto more lines with `wrap()`. `copyable()` adds a copy button, `sortable()` lets users sort by the column, and `searchable()` adds it to the search when it holds text.
 
-Every section of The Forge has an accent color on the website. The categories list shows it on each row, and a designer copies it from there into the website's theme:
+Every section of The Forge has an accent color on the website. The categories list shows it on each row, and a designer copies it from there into the website's theme. The magazine has a handful of sections, so the list holds them all and the browser sorts and searches them (see [Client-side tables](#client-side-tables)):
 
 ```rust
 # use app::*;
@@ -374,11 +377,13 @@ impl CategoryResource {
     }
 
     fn table(table: Table<Category>) -> Table<Category> {
-        table.columns((
-            TextColumn::new(Category::name).sortable().searchable(),
-            ColorColumn::new(Category::color).label("Accent").copyable(),
-            TextColumn::count(Category::posts).label("Posts").sortable(),
-        ))
+        table
+            .columns((
+                TextColumn::new(Category::name).sortable().searchable(),
+                ColorColumn::new(Category::color).label("Accent").copyable(),
+                TextColumn::count(Category::posts).label("Posts").sortable(),
+            ))
+            .client_side()
     }
 }
 # fn main() {}
@@ -412,7 +417,7 @@ The row actions follow every other column, as `RecordActionsPosition::AfterColum
 
 ## Phones and cards
 
-On a phone, a row holding every column would run several screens wide. So beneath the `sm` breakpoint, 640 pixels, each record becomes a card, in the manner of Filament's `stackedOnMobile()`, and Halogen makes this the rule for all tables: any list may be the one someone works through on a phone, as The Forge's moderators clear the comment queue from theirs.
+On a phone, a row holding every column would run several screens wide. So beneath the `sm` breakpoint, 640 pixels, each record becomes a card, in the manner of Filament's `stackedOnMobile()`, and Halogen makes this the rule for all tables: any list may be the one someone works through on a phone, as The Forge's moderators clear the comment queue from theirs, scrolling on through its [older comments](#infinite-scroll).
 
 Each card begins with the record's title, which holds the link to the record (see [Opening a record](#opening-a-record)), followed by the user's other visible columns with their labels above their values. The checkbox sits at the card's start and the row actions at its end, all reachable without sideways scrolling. With no header to click, cards get a sort select above them, listing each sortable column in both directions, plus the default order when the table has no default sort of its own; a sort of [several levels](#sorting) shows there as none of them. A [grouped](#grouping) list heads each group's cards with the group's title. The search, the filters, the tabs, the grouping, the selection bar and the pagination work above the cards as they do above rows.
 
@@ -428,7 +433,7 @@ To keep rows on phones, call `.without_stacked_on_mobile()`; the rows then scrol
 
 Layouts can sit inside one another, each holding a tuple of up to 32 columns and layouts. Columns in a layout drop their visible label, though screen readers still announce it ahead of the value. `.content_grid(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })` arranges that many cards per line from each breakpoint upward, and without it every card takes a full line. Showing and hiding the layout's columns still happens in the column manager, and sorting them in the select above the cards.
 
-Venues are places that one picks by their photos, so The Forge lists them as a grid of cards. A card opens on the venue's stacked photos, puts the name and city next to the capacity, or over it on a phone, and tucks the venue's map location into a panel that an organizer unfolds when working out how to get there:
+Venues are places that one picks by their photos, so The Forge lists them as a grid of cards. A card opens on the venue's stacked photos, puts the name and city next to the capacity, or over it on a phone, and tucks the venue's map location into a panel that an organizer unfolds when working out how to get there. The meetups' venues stay a few dozen, so an organizer sorts and searches them in the browser while planning (see [Client-side tables](#client-side-tables)):
 
 ```rust
 # use app::*;
@@ -473,6 +478,7 @@ impl VenueResource {
                 xl: Some(3),
                 ..Breakpoints::default()
             })
+            .client_side()
     }
 }
 # fn main() {}
@@ -488,7 +494,7 @@ The box's placeholder names what the search looks in, as "Search Title or Author
 
 A column with `searchable_individually()` gets a box of its own beside the list's, which searches that column alone and travels in the URL as `search_columns[email]=..`. The server takes such a search only for a column that the user sees and that searches this way. The column stays in the list's own search too, unless `without_global_search()` keeps it to its box. The Forge's support staff look a reader up by the address that a bounce names, or by the name that a reader signs with, and never want one to find the other, so the subscribers list gives each its own box (see [Pagination](#pagination)).
 
-`.search_using("full_text")` hands the list's search to the resource's method marked `#[search("full_text")]`, as in `fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post>`, for a search that no column's text holds, such as a full-text index. The method then receives the whole search, the searchable columns no longer take part in it, and the placeholder names no column. The columns' own boxes keep searching their columns. The panel refuses to boot when the table names a method that the resource doesn't mark, or the resource marks one that the table never names.
+`.search_using("full_text")` hands the list's search to the resource's method marked `#[search("full_text")]`, as in `fn full_text(query: Builder<Post>, user: &User, search: &str) -> Builder<Post>`, for a search that no column's text holds, such as a full-text index. The method then receives the whole search, the searchable columns take no part in it, and the placeholder names no column. The columns' own boxes keep searching their columns. The panel refuses to boot when the table names a method that the resource doesn't mark, or the resource marks one that the table never names.
 
 Searches are blind to case and accents: "pho" and "PHỞ" each find "Phở", and "huong" turns up Trần Thị Hương's posts through the author column. The databases get there differently:
 
@@ -524,6 +530,8 @@ TextColumn::new(Redirect::from_path)
 # }
 # fn main() {}
 ```
+
+A [client-side table](#client-side-tables) searches in the browser instead, by rules of its own.
 
 ## Sorting
 
@@ -573,7 +581,7 @@ On every database, two rules govern each column that a sort uses, those of `sort
 - Empty values go last, ascending or descending. Drafts at The Forge have no publication date, so sorting by Published at puts them after the published posts both ways. `sort_nulls(Nulls::First)` sends them to the top instead, which the newsletter uses to list unscheduled issues before scheduled ones.
 - Text is ordered alphabetically with upper and lower case mixed together. PostgreSQL, MySQL and MariaDB use the database's collation, which for a UTF-8 database follows the language, and SQLite uses `NOCASE`, which folds only ASCII letters. `sort_collation(Collation::Binary)` orders a text column by code point instead, capitals first, which suits paths and codes.
 
-The records' key ends every sort, in the direction of its last level, so records that every level orders alike keep one order from page to page. A cursor-paginated table pages by comparing the stored values of its sort columns, so its text follows the database's own order.
+The records' key ends every sort, in the direction of its last level, so records that every level orders alike keep one order from page to page. A table that pages [by cursor](#pages-without-a-count) compares the stored values of its sort columns from one page to the next, so its text follows the database's own order.
 
 ## Grouping
 
@@ -585,7 +593,9 @@ The records' key ends every sort, in the direction of its last level, so records
 - `collapsible()` makes each group's row a button that hides its records and shows them again.
 - `descending()` orders the groups from the highest value down when the user picks the group, as a queue shows its newest day first. The select offers every group in both orders.
 
-`.default_group(Group::date(Comment::created_at).label("Received").descending())` groups the list while the URL names no group, and an empty `group=` lists the records ungrouped. A cursor-paginated table pages by its sort's columns alone, so it offers no groups, and the panel refuses to boot with both.
+`.default_group(Group::date(Comment::created_at).label("Received").descending())` groups the list while the URL names no group, and an empty `group=` lists the records ungrouped.
+
+A table that pages by cursor, with [infinite scroll](#infinite-scroll) among them, orders by columns alone, the group's column first, and its cursor can't hold `NULL`. It groups only by a column that never holds `NULL`, with each group titled by its value rather than by `labels`, and the panel refuses to boot with any other group, naming the group's column. A list that scrolls infinitely joins a group that one page ends inside to its continuation from the next page, under one row. A [client-side table](#client-side-tables) has no groups.
 
 The editors' weekly plan at The Forge is the posts list grouped by stage, in the workflow's order from Pitch to Published, with each stage's posts sorted by their publication time; an editor collapses a stage once it is dealt with. The moderation queue under [Tabs](#tabs) works through the comments a day at a time, grouped by the day they arrived:
 
@@ -604,14 +614,13 @@ table
 
 ## Pagination
 
-Unless told otherwise, a table pages by number and reports its total number of records. Users choose 10, 25, 50 or 100 rows per page. `.paginated([25, 50, 100])` changes the sizes offered; a request for a size outside them falls back to the default size, set by `.default_pagination_page_option(50)` or else the first size offered. No page exceeds 100 rows.
+Unless told otherwise, a table pages by number and reports its total number of records. Users choose 10, 25, 50 or 100 rows per page. `.paginated([25, 50, 100])` changes the sizes offered; a request for a size outside them falls back to the default size, set by `.default_pagination_page_option(50)` or else the first size offered. No page holds more records than a [selection](#selecting-records) may, 1,000 unless `max_selectable_records` sets fewer, and the panel refuses to boot with a larger size. `.all_pagination_page_option()` adds "All" after the sizes, a page of as many records as a selection may hold rather than of every record, so that the page stays bounded; past that many records, the pages go on.
 
-On a large table the count itself is slow, so two modes do without it:
+The pager offers the previous and the next page and a button for each page around the current one, with the first and last two, and an ellipsis for the pages it leaves out. Whenever it leaves some out, a "Go to page" field beside it takes the number of a page and goes there on Enter. `.extreme_pagination_links()` adds links to the first and the last page on either side of the pager, for a list that runs to many pages. On a phone, the pager shows the current page of the total in place of the page buttons and the field.
 
-- `.simple_paginate()` gives only previous and next buttons, and loads one more record than the page shows to find out whether there is a next page.
-- `.cursor_paginate()` gives only previous and next as well, but pages from a cursor instead of an offset, so far-off pages load as fast as the first. The cursor stores the sorted columns' values, which can't be `NULL`, so such a table may sort only by columns that never hold `NULL`, `sortable_by` and the default sort included, and never by a `count` or a `Sort::using` method, and it offers no groups. Any other sort keeps the panel from booting, and the error names the sort and the column.
+`.without_pagination()` shows every record on one page, with no page sizes, for a table whose records stay few. That page also holds no more records than a selection may, and when more match, previous and next page past them.
 
-Subscribers at The Forge are many, so their list pages by cursor. Not every reader gives a last name, so the name column sorts by first name, then by the email address that every reader has, and searches both names. The address and the name each have a search box of their own for support. The rows are striped to help the eye stay on one reader, and the list remembers no query, because staff search it by readers' email addresses:
+Subscribers at The Forge run to many pages, so their list links to its first and last pages, where support finds the readers who signed up first and those who signed up last. Not every reader gives a last name, so the name column sorts by first name, then by the email address that every reader has, and searches both names. The address and the name each have a search box of their own for support. The rows are striped to help the eye stay on one reader, and the list remembers no query, because staff search it by readers' email addresses:
 
 ```rust
 # use app::*;
@@ -641,8 +650,7 @@ impl SubscriberResource {
                 TextColumn::new(Subscriber::created_at).label("Subscribed").date().sortable(),
             ))
             .striped()
-            .cursor_paginate()
-            .select_current_page_only()
+            .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
             .without_query_persistence()
@@ -650,6 +658,38 @@ impl SubscriberResource {
 }
 # fn main() {}
 ```
+
+### Pages without a count
+
+On a large table the count itself is slow, so three modes do without it:
+
+- `.simple_paginate()` gives only previous and next buttons, and loads one more record than the page shows to find out whether there is a next page. With `extreme_pagination_links`, it links to the first page alone, since it knows no last page.
+- `.cursor_paginate()` gives only previous and next as well, but pages from a cursor instead of an offset, so far-off pages load as fast as the first. The Forge's talks page through their reviews this way, in the Reviews relation manager.
+- `.infinite_scroll()` pages by cursor too, and loads the next page as the list's end scrolls into view (see [Infinite scroll](#infinite-scroll)).
+
+A cursor stores the sorted columns' values, which can't be `NULL`, so a table that pages by cursor may sort only by columns that never hold `NULL`, `sortable_by` and the default sort included, and never by a `count` or a `Sort::using` method; it groups by such columns alone, as [Grouping](#grouping) says. Any other sort or group keeps the panel from booting, and the error names it and its column. Without a total, a list offers no [selection of every matching record](#selecting-records).
+
+### Infinite scroll
+
+`.infinite_scroll()` has no pager: once the end of the list's rows, or of its cards on a phone, scrolls into view, the next page loads after the cursor, with "Loading more" for screen readers, and its records join those above. The list's address stays as it is, so a reload or a link opens the first page. A change of the search, a filter, the sort, the group or the tab starts again from the first page, and a [selection](#selecting-records) holds rows from every page loaded. A list that [polls](#empty-states-and-polling) refreshes while it shows its first page alone, and holds still once the user has scrolled past it, which would otherwise take the pages below away. A table that another page embeds, a [relation manager's](resources.md#relation-managers) or a [table widget's](panel.md#widgets), pages with previous and next instead.
+
+The moderation queue under [Tabs](#tabs) scrolls this way: moderators read it from the newest comment down, on a phone as often as not, and the older comments come in as they reach the last.
+
+## Client-side tables
+
+`.client_side()` sends every record that the filters and the tab keep at once, as `without_pagination` does, and lets the browser sort and search them without asking the server. A click on a header, or a word in the search box or in a column's own box, reorders or narrows the rows at once, and the URL still records the sort and the searches, so a reload or a link opens the same view. The filters and the tabs still ask the server, which sends every record that they keep.
+
+The browser sorts text without regard to case, and every other value as it compares, which puts ISO 8601 dates and times in time order. It searches the values that the searchable columns hold, without regard to case, for the input as one piece: unlike the server's [search](#search), it doesn't split the input into words and doesn't fold accents, so "pho" misses "Phở".
+
+The browser can't do everything that a server can, so the panel refuses to boot when a client-side table asks it for:
+
+- a group;
+- a sort through a `Sort::using` method, or through columns other than the column's own, as a computed column's `sortable_by` does;
+- a search through `search_using`, or in a model column that no column of the table shows;
+- paging by cursor, as `cursor_paginate` or `infinite_scroll` called after it would;
+- a `max_selectable_records` above the row cap, the 1,000 records that a client-side table sends at most.
+
+Past the row cap, previous and next page past the rest, and the browser sorts and searches the page that it holds. The Forge's categories list (under [Color columns](#color-columns)) and its grid of venues (under [Layouts of cards](#layouts-of-cards)) are client-side: the magazine has a handful of sections and a few dozen venues, which editors and organizers sort and search often.
 
 ## Tabs
 
@@ -661,7 +701,7 @@ Three options keep a tab to some of the records, and a record must satisfy every
 - `constraint(Post::reviewer_id, Is::Null)` keeps the records whose column is as an `Is` says: `Null`, `NotNull`, `Above`, `AtLeast`, `Below` or `AtMost` a value, or `OneOf` several.
 - `query("scheduled")` keeps the records that the resource's method marked `#[tab("scheduled")]` keeps, for a condition that no column holds, such as one on the time of the request. The panel refuses to boot when a tab names a method that the resource doesn't mark, or the resource marks one that no tab names.
 
-`badge_count()` displays the tab's number of records, which only tables paging by number compute, and `badge_color(Color::Warning)` colors the badge, which is gray otherwise.
+`badge_count()` displays the tab's number of records, however the table pages, and `badge_color(Color::Warning)` colors the badge, which is gray otherwise. The counts load after the list, one count query for each tab that shows one, so they never hold the list back.
 
 The posts list gives the editors their queue, "Needs review", of the posts in review that no editor has taken on yet, its count in warning, and "Scheduled", of the posts whose publication time is still to come, which the site will publish by itself:
 
@@ -703,7 +743,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The moderation queue at The Forge gives each comment status a tab, with the pending comments' count in warning and the spam's in danger, and works through the comments a day at a time, grouped by the day they arrived with the newest day and the newest comments first. Every row presents the comment with its reader's formatting, puts the reader's email under their name to expose a spammer posting under several names, and gives the comment's exact time on hover. The comment fills the width the other columns leave, with its status and time aligned to its first line. Clicking a row selects it for the bulk actions, the chevron unfolds the full comment, clicking a pending comment's status approves it, and spam is tinted in danger. The same table also sets the empty state, the polling, the selection's limit, the position of the row actions and the density that other sections of this page describe:
+The moderation queue at The Forge gives each comment status a tab, with the pending comments' count in warning and the spam's in danger, and works through the comments a day at a time, grouped by the day they arrived with the newest day and the newest comments first, scrolling on to the older ones. Every row presents the comment with its reader's formatting, puts the reader's email under their name to expose a spammer posting under several names, and gives the comment's exact time on hover. The comment fills the width the other columns leave, with its status and time aligned to its first line. Clicking a row selects it for the bulk actions, the chevron unfolds the full comment, clicking a pending comment's status approves it, and spam is tinted in danger. The same table also sets the empty state, the polling and its pause, the selection's limit, the position of the row actions and the density that other sections of this page describe:
 
 ```rust
 # use app::*;
@@ -769,7 +809,9 @@ impl CommentResource {
             .empty_state_description("Comments show here once a reader writes one.")
             .empty_state_icon(Icon::MessageSquare)
             .poll(Duration::from_secs(30))
+            .with_polling_toggle()
             .split_search_terms(false)
+            .infinite_scroll()
             .max_selectable_records(500)
             .record_click(RecordClick::Select)
             .record_color(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
@@ -787,7 +829,9 @@ An empty list shows an empty state under a heading built from the resource's plu
 
 `.empty_state_action::<SyncPartnerFeed>()` offers one of the list page's [header actions](actions.md#listing-a-resources-actions) beside the New button, to a user who may run it, as the way to fill an empty list: The Forge's empty posts list offers to sync the syndication partners' feed. The action has to be among the resource's `index_header_actions`, or the panel doesn't boot, and it runs exactly as it does from the header. `.empty_state::<C>(props)` replaces the whole empty state with a component of the application's asset module, a [render hook's](plugins.md#render-hooks) `HookComponent` with its typed props, while a search or a filter that empties the list still gets Reset.
 
-`.poll(Duration::from_secs(30))` refreshes the list's records on that interval while the page is open, so moderators see comments arrive as they work. A refresh keeps the query and the selection, and it waits while a write, such as a save or an action run, is still in progress.
+`.poll(Duration::from_secs(30))` refreshes the list's records on that interval while the page is open, so moderators see comments arrive as they work. A refresh keeps the query and the selection, and it waits while a write, such as a save or an action run, is still in progress. A list that [scrolls infinitely](#infinite-scroll) refreshes while it shows its first page alone.
+
+`.with_polling_toggle()` adds a Pause button above the list, which stops the refreshes for the user who presses it, and turns into Resume, which starts them again. The browser keeps the choice for each user and list, so a moderator who reads a long thread keeps the queue still on later visits too, until they resume it. The panel refuses to boot with a toggle on a table that doesn't poll.
 
 ## Rows and selection
 
@@ -842,11 +886,11 @@ The rows' [actions](actions.md#record-actions) follow one layout in every table.
 
 The table's [toolbar actions](actions.md#listing-a-resources-actions) live in the toolbar above it. An action that runs on no record, such as a [resource action](actions.md#resource-actions) or the export, runs from there just as from a page's header. A [bulk action](actions.md#bulk-actions) stays disabled there, with "Select records first.", until the user selects rows.
 
-Rows are selected for the bulk actions through their checkboxes, and a record gets a checkbox only when one or more bulk actions allow it. A selected row takes a tint of the panel's primary color, readable in light and dark mode, and tells assistive technology that it is selected. The header's checkbox selects or clears the whole page, and shows a minus while the page is partly selected.
+Rows are selected for the bulk actions through their checkboxes, and a record gets a checkbox only when one or more bulk actions allow it. A selected row takes a tint of the panel's primary color, readable in light and dark mode, and tells assistive technology that it is selected. The header's checkbox selects or clears the whole page, and shows a minus while the page is partly selected. A shift-click on a row's checkbox selects, or clears, every row from the row clicked last to this one, in the order they show: a moderator sweeps a wave of spam by ticking its first comment and shift-clicking its last.
 
-A selection is either the rows that the user ticked, across any pages, or every record that the list matches. A change of search, filter or tab empties it, and unticking one row of an "all matching" selection turns it back into the rows that remain ticked. From the first selected row, the [selection bar](actions.md#the-selection-bar) floats over the table, leaving the rows where they are. It stays in view at the table's top while the page scrolls, or at the screen's bottom on a phone or a touch screen, and it counts the selection, offers to extend it to every record that the list matches, and shows two or three bulk actions as buttons, with any others in a "More actions" menu.
+A selection is either the rows that the user ticked, across any pages, or every record that the list matches but the rows that the user unticked since. A change of search, filter or tab empties it. From the first selected row, the [selection bar](actions.md#the-selection-bar) floats over the table, leaving the rows where they are. It stays in view at the table's top while the page scrolls, or at the screen's bottom on a phone or a touch screen. It counts the selection, as "498 of 500 comments matching are selected." once two rows are unticked from every match, offers to extend it to every record that the list matches, and shows two or three bulk actions as buttons, with any others in a "More actions" menu.
 
-A bulk action handles 1,000 records at most, or the number set by `.max_selectable_records(500)`, and refuses a larger selection outright, so the bar offers every matching record only when that many fit under the limit. `.select_current_page_only()` removes that offer and keeps the selection to the rows ticked page by page, which suits a cursor-paginated table, where there is no total to select.
+A bulk action handles 1,000 records at most, or the number set by `.max_selectable_records(500)`, and refuses a larger selection outright. The bar offers every matching record only when the list knows its total, which a table that [pages without a count](#pages-without-a-count) doesn't, and that many fit under the limit. A run sends such a selection as every match but the unticked rows, which the server resolves against the list's search, filters and tab within the resource's scope, under the same limit (see [Bulk actions](actions.md#bulk-actions)). `.select_current_page_only()` removes the offer and keeps the selection to the rows ticked page by page.
 
 `.selectable()` gives the rows checkboxes even on a table without bulk actions, for record actions that read the selection through [`access_selected_records`](actions.md#actions-that-read-the-selection). An editor at The Forge copies a post's category onto the posts selected next to it this way.
 
@@ -873,6 +917,6 @@ Compact and Comfortable, under the list, set the rows' density. Every change wai
 
 The Columns button shows only when some column is `toggleable()`, so a table whose columns always show, such as The Forge's categories list, goes without one. The manager drops down from the button, or opens as a modal with `.column_manager_layout(ColumnManagerLayout::Modal)`, which suits a table of many columns, and `.column_manager_columns(2)` sets its list in that many columns, one to four. Rows are compact until the user picks otherwise, or comfortable with `.density(TableDensity::Comfortable)`, as the moderation queue starts them, for the two lines of each comment and for tapping on a phone.
 
-The browser stores each user's layout per panel and resource, so it survives reloads and later visits until the user logs out, and the server never sees it. A column that a deploy removes or renames falls out of the stored layout, and the rest of the layout holds. A browser that stores nothing, as some private windows don't, shows the declared layout on every visit. Cards follow the layout too, showing the columns that their user shows in the user's order.
+The browser stores each user's layout per panel and resource, so it survives reloads and later visits until the user logs out, and the server never sees it. A column that a deploy removes or renames falls out of the stored layout, and the rest of the layout holds. A browser that stores nothing, as some private windows don't, shows the declared layout on every visit. Cards follow the layout too, showing the columns that their user shows in the user's order. A [saved view](panel.md#saved-views) keeps a layout together with the list's query, under a name that brings both back.
 
 The posts list at The Forge shows what this is for: one editor pins the title to keep it in view while reading across, hides the slug and widens the stage, while each admin keeps the columns they read most at the start.

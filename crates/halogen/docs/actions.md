@@ -27,6 +27,7 @@
   - [Downloads](#downloads)
   - [Partial work and data](#partial-work-and-data)
 - [Bulk actions](#bulk-actions)
+  - [The selection](#the-selection)
   - [The selection bar](#the-selection-bar)
   - [Each record's outcome](#each-records-outcome)
   - [All or nothing](#all-or-nothing)
@@ -325,14 +326,14 @@ fn record_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
 
 Every table lays out its rows' actions by the same rules, so a panel's lists all look alike and each trigger sits where the user found it on the row above:
 
-- **A click on the row opens the record,** at the table's [`record_url`](columns.md#rows-and-selection), so the built-in Edit and View go in the row's menu. A table whose rows open nothing may show them inline: one with `without_record_url`, one whose [`record_click`](columns.md#what-a-click-on-a-row-does) does something else, or a relation manager's.
+- **A click on the row opens the record,** at the table's [`record_url`](columns.md#opening-a-record), so the built-in Edit and View go in the row's menu. A table whose rows open nothing may show them inline: one with `without_record_url`, one whose [`record_click`](columns.md#what-a-click-on-a-row-does) does something else, or a relation manager's.
 - **At most one action shows inline:** the first of the list that isn't a danger action, such as a delete, or a `button_group()` group, such as the comments queue's Approve and Mark as spam.
 - **Every other action waits in the menu at the end of the row,** behind the "Open actions" icon button. When the list is one group, the menu keeps that group's label and sections. A delete, like every danger action, never shows as a link on the row, so a stray click can't start one.
 - **The slots line up.** An action that some of the page's rows show and others hide leaves its slot empty on the rows that hide it, which keeps the triggers aligned down the table.
 
 The actions' column comes after every other column unless the table says otherwise. `.record_actions_position(RecordActionsPosition::BeforeColumns)` places it between the checkboxes and the other columns, as the comments queue does so that moderators act without reading across the row, and `RecordActionsPosition::BeforeCells` places it before every column, checkboxes included. Wherever it is, it stays in view while the table scrolls sideways (see [Wide tables](columns.md#wide-tables)). On a phone, where each row becomes a card, the row's actions close the card (see [Phones and cards](columns.md#phones-and-cards)).
 
-The focus moves from row to row with the keyboard, and an action's [key binding](#key-bindings) runs it on the focused row (see [Rows and selection](columns.md#rows-and-selection)). A user for whom a table is [read-only](columns.md#read-only-tables) gets none of its actions.
+The focus moves from row to row with the keyboard, and an action's [key binding](#key-bindings) runs it on the focused row (see [The keyboard](columns.md#the-keyboard)). A user for whom a table is [read-only](columns.md#read-only-tables) gets none of its actions.
 
 ### Elsewhere on the resource's pages
 
@@ -1218,7 +1219,20 @@ The panel authorizes each selected record on its own. A record that `authorize` 
 
 The run loads the selection 100 records at a time. On a panel that wraps its writes in transactions, each record gets a transaction of its own: the record is read again, locked and authorized again, then `handle` runs, and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some, and a danger when it ran on none.
 
-The selection stays after a run, unless the action says otherwise, so another bulk action can run on the same records; `deselect_records_after_completion()` clears it. A selection larger than the table's [`max_selectable_records`](columns.md#rows-and-selection), 1,000 unless set, runs on nothing, and a toast gives the maximum. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds. A bulk action's modal can't hold a [file field](#file-fields), since its run takes no uploads, and it can't [download](#downloads) a file; `ExportBulkAction` writes the selection's file through the export's own dialog instead (see [The export and the import](#the-export-and-the-import)).
+The selection stays after a run, unless the action says otherwise, so another bulk action can run on the same records; `deselect_records_after_completion()` clears it. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds. A bulk action's modal can't hold a [file field](#file-fields), since its run takes no uploads, and it can't [download](#downloads) a file; `ExportBulkAction` writes the selection's file through the export's own dialog instead (see [The export and the import](#the-export-and-the-import)).
+
+### The selection
+
+A run names its records in one of two ways, which the action's endpoint, `{panel}/{resource}/bulk-actions/{name}`, takes as JSON beside the modal's `input`:
+
+| Selection | Holds |
+|---|---|
+| `{ "keys": [..] }` | The route keys of the rows that the user ticked, on any of the list's pages. A shift-click on a checkbox ticks every row between the row clicked last and this one (see [Selecting records](columns.md#selecting-records)). |
+| `{ "all": true, "except": [..] }` | Every record that the list's search, filters and tab match, read from the run's query string as the list sends them, but the rows that the user unticked after selecting every match. |
+
+The server resolves either one to route keys, within the resource's `query` scope, before it authorizes a single record. A key of `except` that the scope doesn't hold, or that isn't a key at all, is ignored, so a run never tells whether such a record exists. A selection of more records than the table's [`max_selectable_records`](columns.md#selecting-records), 1,000 unless set, runs on none of them, and a danger toast gives the maximum: "Select at most 500 records at once." The selection bar keeps to that limit, offering every match only when the list's total fits under it, and every other client gets the same refusal, so a hand-made request can't run an action on a million records.
+
+The Forge's support team unsubscribes every reader whose address bounced, but for two whose mail server is being fixed: they filter the subscribers by their bounced status, select every match, untick the two, and run Unsubscribe. `halogen::testing` runs the same selection with `call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>([kept.id, other.id], ())`, after the request's `filter` and `search`, as `call_bulk_action_on_matching` runs one on every match and `call_bulk_action` one on its keys (see [Testing](testing.md#actions)).
 
 ### The selection bar
 
@@ -1228,12 +1242,12 @@ Once a row is selected, the bulk actions move from the toolbar to the selection 
 
 - The bar floats over the table rather than taking room in the page, so the rows never shift as the user selects one.
 - As the page scrolls, it stays in view at the table's top, and on a phone or a touch screen it sits at the foot of the screen, where the thumb reaches it.
-- It counts the selection and offers to clear it. When a whole page is selected, and the table allows it, it offers to select every record that the list matches. An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, and only the page's rows carry versions, so while every matching record is selected it stays disabled, with the reason "Runs on the selected rows only."
+- It counts the selection and offers to clear it. When a whole page is selected, and the table allows it, it offers to select every record that the list matches. Rows unticked after that leave the match, and the bar counts what remains, as in "498 of 500 comments matching are selected." An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, and only the page's rows carry versions, so while every matching record is selected it stays disabled, with the reason "Runs on the selected rows only."
 - It shows up to three bulk actions as buttons. With more, it shows the first two and gathers the others in a "More actions" menu, in the order of `toolbar_actions`, so that the actions that a resource lists first stay one click away.
 
 A bulk action's modal names the selection that it runs on, as in "Approve (3 comments)", and the bulk delete's button counts it: "Delete 3 comments".
 
-The Forge's moderators clear the comments queue from a phone in this way: they tick the comments of a spam wave, while Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
+The Forge's moderators clear the comments queue from a phone in this way: they tick the first comment of a spam wave and shift-click its last, while Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
 
 ### Each record's outcome
 
@@ -1310,7 +1324,7 @@ impl BulkAction<MeetupResource> for AddSpeakersToSelected {
 
 A bulk collection action handles the selected records together, in a single call, such as one email to every selected reader. It implements `BulkCollectionAction<R>`, and a resource lists it with `add_collection::<A>()`, in its toolbar or in a `BulkActionGroup`. Its `handle` receives every selected record on which the user may run it, and returns an `ActionResult`, whose toast and redirect take the place of the panel's count; when the result shows no toast of its own, the toast counts the records.
 
-The panel authorizes each record as for a bulk action, within the same limit on the selection. It then reads the allowed records again, locks them, authorizes them again and calls `handle` once, inside one transaction when the panel wraps its writes in them. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` within that transaction rolls every record back. A collection action already runs once for the whole selection, so one that sets `atomic()` panics while it is listed. `halogen::testing` runs one on the records whose route keys it receives, as in `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)).
+The panel resolves the selection and authorizes each record as for a bulk action, within the same limit. It then reads the allowed records again, locks them, authorizes them again and calls `handle` once, inside one transaction when the panel wraps its writes in them. Each record dispatches `BulkActionRan` with what `handle` changed in it, and an error from `handle` within that transaction rolls every record back. A collection action already runs once for the whole selection, so one that sets `atomic()` panics while it is listed. `halogen::testing` runs one on the records whose route keys it receives, as in `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([reader.id], input)` (see [Testing](testing.md#actions)).
 
 The Forge's community team writes to the selected readers in one go, with a single email that holds them all as blind copies:
 
@@ -1373,7 +1387,7 @@ A record action can read the rows that the user selected too, for work that carr
 
 The run drops every key outside the resource's `query` scope, and answers `422` when the list is longer than the table's `max_selectable_records`. A page's header has no selection, so the field arrives empty there. In a row, an action that reads the selection is disabled, with the reason "Select records first.", until the user selects some rows.
 
-Selecting a record authorizes nothing on it, so `handle` must ask the policy about every record that it writes. For such an action, [`selectable()`](columns.md#rows-and-selection) gives checkboxes to a table whose records no bulk action could select. The Forge's editors move a series to another section by selecting its posts and copying the category of one of them:
+Selecting a record authorizes nothing on it, so `handle` must ask the policy about every record that it writes. For such an action, [`selectable()`](columns.md#selecting-records) gives checkboxes to a table whose records no bulk action could select. The Forge's editors move a series to another section by selecting its posts and copying the category of one of them:
 
 ```rust
 # use app::*;
@@ -1943,7 +1957,7 @@ A resource's `fn export` configures its list's export, and its `fn import` the i
 
 The Export button opens a dialog that says how many records the file will hold, lists the export's columns as checkboxes, checked as the table shows them, and offers the kinds of file that `fn export` allows. The file holds the records that the list's search, filters, tab and sort select. A CSV export streams through a link that works once, while a list longer than its `max_rows`, an export marked `queued()` and an Excel workbook run on the queue, and a [database notification](panel.md#database-notifications) brings the user the link to the file.
 
-`ExportBulkAction` exports a selection instead. It is a bulk action named `export`, which a resource lists among its bulk actions, as in `actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()`. Its button on the selection bar opens the same dialog, and the file holds the selected records alone, among those that the list's search, filters and tab select within the resource's `query` scope, or every matching record when the user selected them all. It writes them with the export's columns, formats, row cap and queue, through the export's own endpoint rather than a run. It counts as the list's export: it needs `fn export`, the header leaves out its default Export button when the toolbar holds it, and since both are named `export`, a toolbar lists `add_export()` or `ExportBulkAction`, never both. The Forge's community team sends a sponsor the readers who opted into its edition this way.
+`ExportBulkAction` exports a selection instead. It is a bulk action named `export`, which a resource lists among its bulk actions, as in `actions.add::<ExportBulkAction>().add::<DeleteBulkAction>()`. Its button on the selection bar opens the same dialog, and the file holds the selected records alone, among those that the list's search, filters and tab select within the resource's `query` scope: the rows that the user ticked, or every matching record but the rows unticked since, when the user [selected them all](#the-selection). It writes them with the export's columns, formats, row cap and queue, through the export's own endpoint rather than a run. It counts as the list's export: it needs `fn export`, the header leaves out its default Export button when the toolbar holds it, and since both are named `export`, a toolbar lists `add_export()` or `ExportBulkAction`, never both. The Forge's community team sends a sponsor the readers who opted into its edition this way.
 
 The import's dialog takes a CSV file or an Excel workbook, `.xlsx`, through the `xlsx` feature, which is on by default, and maps the file's headers to the import's columns; it reads a CSV file's header row as the server does, and offers an example file of the columns. Each row goes through the resource's form, its rules, its policy and its hooks, as a write from the create or edit page does.
 
@@ -1954,7 +1968,7 @@ Two abilities of the resource's policy decide who sees them, through `halogen::R
 | `Export` | `view_any`, then the policy's `export`, which allows when the policy has none. It decides the Export button and `ExportBulkAction` alike. |
 | `Import` | The policy's `import`, or without one `create`, or `view_any` for an import that is `update_only()`. |
 
-The list leaves out the buttons and `ExportBulkAction` for a user whom the ability refuses, and the panel asks the ability again when an export or an import starts, before a download, and in every job. The export and the import run at the list's own endpoints, `{panel}/{resource}/exports` and `{panel}/{resource}/import`, under the checks that [Exports and imports](resources.md#exports-and-imports) describes, with the caps on an import's file and the protection against formulas that [Security](security.md#exports-and-imports) covers. `halogen::testing` starts an export with `export::<R>()`, picks the dialog's columns, file and selected keys with `export_with::<R>(choice)`, and checks a queued one with `assert_export_queued` (see [Testing](testing.md#exports-and-imports)).
+The list leaves out the buttons and `ExportBulkAction` for a user whom the ability refuses, and the panel asks the ability again when an export or an import starts, before a download, and in every job. The export and the import run at the list's own endpoints, `{panel}/{resource}/exports` and `{panel}/{resource}/import`, under the checks that [Exports and imports](resources.md#exports-and-imports) describes, with the caps on an import's file and the protection against formulas that [Security](security.md#exports-and-imports) covers. `halogen::testing` starts an export with `export::<R>()`, picks the dialog's columns, file and selection with `export_with::<R>(choice)`, and checks a queued one with `assert_export_queued` (see [Testing](testing.md#exports-and-imports)).
 
 ### Copying a record
 

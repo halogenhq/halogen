@@ -278,8 +278,7 @@ fn header_props<U: PanelUser>(resource: &Arc<dyn Resource<U>>, user: &U, page: R
 }
 
 /// How many records each of `tabs` keeps, by name, which their badges show: one count query each,
-/// which lists no records. A table that doesn't count its records, because it pages without a total,
-/// has none.
+/// which lists no records, however the table pages.
 async fn tab_counts<U: PanelUser>(
     resource: &dyn Resource<U>,
     user: &U,
