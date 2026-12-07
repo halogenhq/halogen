@@ -1,0 +1,225 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { ActionButton } from '@/components/patterns/action-button';
+import { Banner } from '@/components/patterns/banner';
+import { DescriptionList } from '@/components/patterns/description-list';
+import { EmptyState } from '@/components/patterns/empty-state';
+import { FilterTrigger } from '@/components/patterns/filter-trigger';
+import { PageHeader } from '@/components/patterns/page-header';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { Section } from '@/components/patterns/section';
+import { SelectionBar } from '@/components/patterns/selection-bar';
+import { StatusBadge } from '@/components/patterns/status-badge';
+import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
+import { fittingCount, Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
+
+/** A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries. */
+function windowBelow(width: string) {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+            ({
+                matches: query === `(width < ${width})`,
+                media: query,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+            }) as unknown as MediaQueryList,
+    );
+}
+
+const items: ToolbarItem[] = ['Publish', 'Schedule', 'Archive'].map((label) => ({
+    key: label,
+    control: <button type="button">{label}</button>,
+    menuItem: <DropdownMenuItem>{label}</DropdownMenuItem>,
+}));
+
+describe('useIsBelow', () => {
+    it("matches the window against the theme's breakpoint", () => {
+        windowBelow('40rem');
+        expect(renderHook(() => useIsBelow('sm')).result.current).toBe(true);
+        expect(renderHook(() => useIsBelow('md')).result.current).toBe(false);
+    });
+});
+
+/** Whether each of the toolbar's controls is out of its row, in its "More" menu. */
+function outOfRow() {
+    const toolbar = screen.getByRole('group', { name: 'Post actions' });
+    return [...toolbar.querySelectorAll('[data-toolbar-item]')].map((item) => item.hasAttribute('data-overflow'));
+}
+
+describe('Toolbar', () => {
+    it('keeps every control that fits, and reserves the "More" button only when some do not', () => {
+        expect(fittingCount([40, 40, 40], 140, 8, 32)).toBe(3);
+        expect(fittingCount([40, 40, 40], 120, 8, 32)).toBe(1);
+        expect(fittingCount([40, 40, 40], 30, 8, 32)).toBe(0);
+        expect(fittingCount([], 0, 8, 32)).toBe(0);
+    });
+
+    it('moves the controls that do not fit into its "More" menu, by their measured widths', () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: this.hasAttribute('data-toolbar-more') ? 30 : 40 } as DOMRect;
+        });
+        render(<Toolbar items={items} label="Post actions" />);
+        expect(outOfRow()).toEqual([false, true, true]);
+        expect(screen.getByRole('button', { name: 'Archive' }).closest('[inert]')).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
+    });
+
+    it('hides its "More" button while every control fits', () => {
+        render(<Toolbar items={items} label="Post actions" />);
+        expect(outOfRow()).toEqual([false, false, false]);
+        expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeTruthy();
+    });
+});
+
+describe('PageHeader', () => {
+    it('heads the page with its title, description and actions', () => {
+        render(
+            <PageHeader
+                title="Posts"
+                description="Every story of the magazine."
+                actions={items}
+                actionsLabel="Actions"
+            />,
+        );
+        expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy();
+        expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Actions' })).toBeTruthy();
+    });
+});
+
+describe('ActionButton', () => {
+    it("draws a schema colour through the colour map's role for its appearance", () => {
+        render(
+            <>
+                <ActionButton color="success">Publish</ActionButton>
+                <ActionButton color="danger" appearance="outline">
+                    Delete
+                </ActionButton>
+            </>,
+        );
+        expect(screen.getByRole('button', { name: 'Publish' }).className).toContain('bg-success');
+        expect(screen.getByRole('button', { name: 'Delete' }).className).toContain('border-danger');
+    });
+});
+
+describe('StatusBadge and Banner', () => {
+    it("tint a state and a message in their colour's surfaces", () => {
+        render(
+            <>
+                <StatusBadge color="warning">In review</StatusBadge>
+                <Banner tone="danger" title="Not saved">
+                    The post changed since you opened it.
+                </Banner>
+                <Banner tone="info">Drafts are private.</Banner>
+            </>,
+        );
+        expect(screen.getByText('In review').parentElement?.className).toContain('bg-warning-subtle');
+        expect(screen.getByRole('alert').textContent).toContain('Not saved');
+        expect(screen.getByRole('status').className).toContain('bg-info-subtle');
+    });
+});
+
+describe('ResponsiveDialog', () => {
+    it('is a dialog from sm up and a bottom sheet below it, with a close button in the panel’s language', async () => {
+        render(
+            <ResponsiveDialog open>
+                <ResponsiveDialogContent>
+                    <DialogTitle>Schedule</DialogTitle>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>,
+        );
+        expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
+        expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
+        cleanup();
+
+        windowBelow('40rem');
+        render(
+            <ResponsiveDialog open>
+                <ResponsiveDialogContent>
+                    <DialogTitle>Schedule</DialogTitle>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>,
+        );
+        expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
+    });
+});
+
+describe('FilterTrigger', () => {
+    it('counts the active filters and lists each as a chip that removes it', () => {
+        const onRemove = vi.fn();
+        render(
+            <FilterTrigger count={1} chips={[{ key: 'status', label: 'Status: Draft', onRemove }]}>
+                <p>Form</p>
+            </FilterTrigger>,
+        );
+        expect(screen.getByRole('button', { name: 'Filters (1)' })).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Remove Status: Draft' }));
+        expect(onRemove).toHaveBeenCalledOnce();
+    });
+});
+
+describe('SelectionBar', () => {
+    it('holds the count, the offer to select every match and the button that clears the selection', () => {
+        const onClear = vi.fn();
+        const onSelect = vi.fn();
+        render(
+            <SelectionBar
+                count="3 selected"
+                label="Selected posts"
+                selectAll={{ label: 'Select all 40 posts matching', onSelect }}
+                actions={items}
+                onClear={onClear}
+            />,
+        );
+        expect(screen.getByRole('region', { name: 'Selected posts' }).textContent).toContain('3 selected');
+        fireEvent.click(screen.getByRole('button', { name: 'Select all 40 posts matching' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+        expect(onSelect).toHaveBeenCalledOnce();
+        expect(onClear).toHaveBeenCalledOnce();
+    });
+});
+
+describe('Section', () => {
+    it('titles its content, and a collapsible one shows and hides it from its title', async () => {
+        render(
+            <Section title="Publishing" description="When the post goes out." collapsible variant="compact">
+                <p>Body</p>
+            </Section>,
+        );
+        const trigger = screen.getByRole('button', { name: 'Publishing' });
+        expect(trigger.getAttribute('aria-expanded')).toBe('true');
+        expect(trigger.closest('section')?.getAttribute('data-variant')).toBe('compact');
+        await act(async () => fireEvent.click(trigger));
+        expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    });
+});
+
+describe('DescriptionList, EmptyState and StickyActionBar', () => {
+    it('draw their parts', () => {
+        render(
+            <>
+                <DescriptionList items={[{ key: 'author', label: 'Author', value: 'Ada' }]} />
+                <EmptyState title="No posts" description="Write the first one." />
+                <StickyActionBar>
+                    <button type="button">Save</button>
+                </StickyActionBar>
+            </>,
+        );
+        expect(screen.getByRole('term').textContent).toBe('Author');
+        expect(screen.getByRole('definition').textContent).toBe('Ada');
+        expect(screen.getByRole('heading', { name: 'No posts' })).toBeTruthy();
+        expect(screen.getByRole('button', { name: 'Save' }).parentElement?.hasAttribute('data-sticky-action-bar')).toBe(
+            true,
+        );
+    });
+});

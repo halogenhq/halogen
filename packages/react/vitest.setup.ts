@@ -1,4 +1,4 @@
-import { afterEach, vi } from 'vitest';
+import { afterEach, inject, vi } from 'vitest';
 import translations from '../../crates/halogen/resources/lang/en.json';
 
 declare global {
@@ -40,6 +40,10 @@ if (typeof window !== 'undefined') {
         }) as unknown as MediaQueryList;
     document.head.append(
         Object.assign(document.createElement('style'), { textContent: '[popover] { display: block !important }' }),
+    );
+    // The theme's breakpoints (`vitest.config.ts`), which a component that switches with the window reads.
+    document.head.append(
+        Object.assign(document.createElement('style'), { textContent: `:root { ${inject('breakpoints')} }` }),
     );
     // jsdom's ranges have no geometry either, which ProseMirror measures to scroll the rich editor's selection into view.
     Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
