@@ -222,12 +222,12 @@ Since D57 (P63), an asset module is typed by its target, one renderer or `Custom
 On 2026-12-06 the maintainer asked whether a later Vue or Svelte renderer would be easy, extensible and clean and, answered with recommendations, decided that Halogen is fully prepared for other frontend stacks in v1, in the maintainer's words "ko khuyen nghi gi het, can chuan bi san sang het toan bo" (no recommendations, prepare everything fully). Adding a stack takes a renderer and nothing else: nothing in the Rust crates, the schema, the plugin contract, the theme, the generators or the tests is redesigned for it, and a plugin's component can already be written once for every renderer. v1 ships one renderer, React; the Vue and Svelte renderers come after v1, as the roadmap's Backlog records. The research is `docs/research/renderer-neutral-2026-12-06.md`, and the phase is P63.
 
 The contract:
-- **A framework-free core.** `@halogenhq/core` holds what two renderers would otherwise each write: the generated types, the page names, the evaluator and field states, value decoding, URLs, cache tags, the writes queue on `@inertiajs/core`'s router, the translator and formatting, the registry, the props that custom components receive, and Precision's tokens, preset and fonts. It depends on no UI framework and no framework adapter, as `@inertiajs/core` doesn't.
+- **A framework-free core.** `@halogenhq/core` holds what two renderers would otherwise each write: the generated types, the page names, the evaluator and field states, value decoding, URLs, cache tags, the writes queue on `@inertiajs/core`'s router, the translator and formatting, the registry, the props that custom components receive, and the design system's tokens, preset and fonts (D45). It depends on no UI framework and no framework adapter, as `@inertiajs/core` doesn't.
 - **Types from one source.** The shared props and each page's props are Rust types that ts-rs exports into core beside the schema's, and the Inertia page names are a typed `PageComponent`, so a renderer that misses a page or a renamed key fails `tsc`, as Filament's specification asks of a shared frontend. TypeScript is the contract's language: every renderer in view is written in it, and a renderer written in Rust would use `halogen-schema` itself, so v1 generates no JSON Schema of the UI schema.
 - **A renderer is a pair:** an npm package that renders the schema on one framework, and a Rust crate that embeds its built bundle and generator stubs and implements `halogen::Renderer`. In v1 they are `@halogenhq/react` and `halogen-react`, and `halogen` names no framework. A panel chooses by type, `.renderer::<React>()`, and fails to boot without one unless it serves no UI; `HalogenServiceProvider::<React>` gives the installer and the generators the renderer before a panel exists. The renderer selects the bundle, served at `/vendor/halogen-{id}/`, the framework half of the import map, the theme's stylesheet and the stubs. Halogen owns the neutral half of the import map (`@halogenhq/core`, its registry and `@inertiajs/core`).
 - **Plugins** without components of their own run on any renderer; components come in asset modules typed by their renderer (D32). Components and pages register by loaders and custom icons as lucide icon nodes, so a module's registrations read the same on every renderer.
 - **Framework-free components on Custom Elements,** Filament's `JsField` counterpart on the platform's standard: a field, column, entry, widget, render hook or page written as a custom element, in a module typed `CustomElements`, runs on every renderer, which hosts it with properties in and a `halogen-change` event out, in its light DOM. It goes through the plugin boot check and the conformance suite like a renderer's component, and the generators write it with `--element`. A custom page of either kind declares its header actions in Rust with P8's typed page actions, under the same authorization as a schema page's. The Rust side keeps one type per kind; the module decides the technology.
-- **The theme contract** is Tailwind 4 with core's preset, Precision's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
+- **The theme contract** is Tailwind 4 with core's preset, D45's tokens and the frozen `data-halogen-*` hooks (P44 T44.5). A host theme targets nothing else, never `data-slot` or a renderer's classes.
 - **Conformance:** every renderer renders the schema corpus and hosts the suite's custom elements through `@halogenhq/conformance`, runs the demo's E2E scenarios as its own Playwright project, with selectors by role, label and text only and axe, and passes `halogen::testing::assert_renderer_conforms::<R>()`.
 - **A gate** in `npm run check` keeps framework names and imports out of `halogen`, `halogen-schema`, `halogen-macros`, core and the conformance package.
 - **No speculative second renderer.** The contract is proved by core's tests, which run with no framework installed, by a fixture renderer in `halogen`'s own tests, and by the gate, not by a half-built Vue package.
@@ -492,7 +492,7 @@ A visual fix outside P44 lands in two parts:
 - **Layout and semantics land now,** in the phase that owns them: breakpoints, widths, structure and hierarchy, such as the shell's reflow (P23 T23.4), form width and `Flex` (P29 T29.4) and the infolist's label and value hierarchy (P33 T33.4).
 - **Colors, spacing and style wait for P44's tokens** (T44.3). Until then a phase uses today's tokens and adds no color, spacing or style value of its own, and T44.3–T44.4 restyle every page once.
 
-The defaults that shape every page belong to the design system and are chosen with its direction in P44 T44.2: the content width (PNL-02), the default form columns and width (LAY-01), and the breakpoint below which the sidebar goes off-canvas (PNL-03). The tasks that build them, P23 T23.4 and P29 T29.4, depend on T44.2.
+The defaults that shape every page belong to the design system and are set by D45: the content width (PNL-02), the default form columns and width (LAY-01), and the breakpoint below which the sidebar goes off-canvas (PNL-03). They are schema values or core tokens, never a renderer's constants, so every renderer reads the same ones (D57).
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 1, 5 and 6). Nothing is styled on interim values and then styled again, and no default is chosen twice.
 
@@ -502,22 +502,33 @@ Halogen ships no shadcn eject registry, and the planned P20 is dropped. Hosts ch
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decision 15).
 
-### D45: The Precision design direction
+### D45: The design system: shadcn's registry, Halogen's tokens and patterns, container-first layout
 
-Halogen's design system follows the Precision direction (`docs/design/directions/precision.md`, specimen `docs/design/specimens/precision.html`), chosen by the maintainer on 2026-12-04 from the three directions of P44 T44.1 (D39). The other two, Editorial and Glow, stay in `docs/design/` as the record of the choice.
+On 2026-12-08 the maintainer found the panel's UI, UX and responsive behaviour not good enough and asked for a design system and a layout that never breaks, chosen on the evidence as the best for Halogen, with no hacks and no custom machinery, following neither Filament where it is only one option nor the maintainer's own preference. The audit, the inventory, the comparison with Filament and the reasons for each choice are in `docs/research/ui-audit-2026-12-08.md`. P64 builds it, alone, after wave O.
 
-The tokens it fixes for T44.3–T44.6:
-- **Colour:** graphite neutrals at hue 265 and one accent, Forge cobalt: `oklch(0.505 0.2 268)` (`#3654d5`) in light and `#4366e8` in dark. Info moves to cyan so it never reads as the accent. Success, warning, danger and gray are semantic tokens in both themes, with the values and computed contrast ratios in the brief.
-- **Surfaces:** four levels per theme, defined once: chrome, inset, card and popover. The sidebar uses the chrome tone. In dark mode a higher surface is lighter, not shadowed.
-- **Type:** Inter 4 with its optical-size axis and tabular figures for UI text, and JetBrains Mono for code. Both are self-hosted woff2 under OFL 1.1, served behind `Panel::font(..)`.
-- **Shape:** 1 px hairlines separate content, and shadows appear only on floating surfaces. Radius is 4, 6, 8 and 12 px (the 12 px radius only on the bottom drawer's top corners).
-- **Density:** compact, with 13/20 px text, 32 px controls and 44 px table rows on a fine pointer. On a coarse pointer, controls and hit areas grow to 44 px, and nothing is under 24 px.
-- **Motion:** 100–220 ms, off under `prefers-reduced-motion`. Overlays dim without blur.
+It replaces the Precision direction (P44 T44.1–T44.2, chosen on 2026-12-04), whose colours stay and whose brief and specimens go: its type, radius, spacing and layout values were never tokens, and the code drifted from them.
 
-The layout defaults it fixes (D39):
-- **Content width (PNL-02):** 1280 px.
-- **Forms (LAY-01):** a main column of sections and a 320 px aside, filling the content width. Below 1100 px the aside moves under the main column, and below `sm` every grid is one column.
-- **Sidebar breakpoint (PNL-03):** below `lg` (1024 px) the sidebar is an off-canvas sheet.
+**The layers.**
+- **Primitives:** shadcn's `ui-sdk-nova` components on UI SDK (D54), exactly as the pinned shadcn CLI writes them. `components/ui/**` is never edited; `shadcn add --diff` reports no change, in `npm run check`.
+- **Tokens:** shadcn's token names, with Halogen's additions for type roles, spacing and layout, layers, density, motion, the semantic colours and the surfaces, in `packages/core/css`. Halogen's components use no arbitrary values.
+- **Patterns:** one of each, its look in core's CSS and its behaviour in the renderer: page header, section, toolbar with priority-plus overflow, filter trigger with chips, selection bar, empty state, banner, description list, sticky action bar, status badge, and one colour map.
+- **Page templates:** list, form, View, dashboard, auth, error and custom pages, each made of the patterns.
+
+**The values.**
+- **Colour:** graphite neutrals at hue 265 and Forge cobalt, `oklch(0.505 0.2 268)` (`#3654d5`) in light and `#4366e8` in dark; info in cyan; success, warning, danger and gray as semantic tokens; four surfaces per theme (chrome, inset, card, popover), a higher surface lighter in dark mode. Every pair is checked for contrast in both themes and both densities.
+- **Type:** Inter with tabular figures and JetBrains Mono, self-hosted, behind `Panel::font(..)`. Body text is 14/20 px, the registry's `text-sm`; small 12/16; section titles 16/24 semibold; page titles 24/32 semibold (20/28 on a phone); stat values 30/36.
+- **Shape and motion:** the registry's `--radius` and its scale; hairlines separate content and shadows mark floating surfaces; 100–220 ms, off under `prefers-reduced-motion`.
+- **Density:** `Panel::density(..)`, `Density::Comfortable` by default and `Density::Compact` as the option, one set of token overrides. On a coarse pointer every control and hit area is at least 44 px whatever the density, and nothing is under 24 px.
+
+**Layout.**
+- **Container first.** Every content region is a container, and what it holds responds to its width through container queries. Window breakpoints are for the shell alone: the sidebar, the top bar and the page's padding. No JavaScript copy of a breakpoint.
+- **Columns in the schema by container size:** `Responsive<T>` keyed by `ContainerSize` (Tailwind's container sizes) replaces `Breakpoints<T>`. A bare `columns(n)` gives `n` columns once each keeps 14 rem, resolved in Rust into steps.
+- **The shell:** a full top bar (the sidebar toggle, breadcrumbs, search with its `⌘K` hint, notifications and the user menu), and a sidebar for navigation only, whose open or icon-rail state is shadcn's `sidebar_state` cookie, read on the server for the first paint.
+- **Defaults (D39):** content width 1280 px (PNL-02); forms as sections in a main column and a 320 px aside, which sits beside the main column only when the form's own region holds both (LAY-01); the sidebar off-canvas below `lg` (PNL-03). They are schema values or tokens.
+- **Lists:** cards on a phone, by priority (title, description, badge, meta); a one-row toolbar; filters behind a trigger that opens a popover, or a bottom sheet on a phone, with chips for the active ones, and the inline and aside layouts as opt-ins; bulk actions in a selection bar only while records are selected.
+- **Overlays:** a modal is a centred dialog from `sm` and a bottom sheet below.
+
+**Verification:** screenshots at 390, 768, 1024, 1280, 1440 and 1920 px in both themes, of every page kind, overlay and state, and layout assertions on every page: no overflow, no overlapping controls, no clipped text, touch targets of at least 44 px on touch and 24 px with a mouse, and aligned form rows.
 
 ### D54: The renderer on shadcn's UI SDK base
 
@@ -539,7 +550,7 @@ The switch is one clean rewrite, and these rules bind P58:
 - **CSP the documented way:** UI SDK's `csp-nonce` meta, or its constructed style sheets, with every changed directive written down and why, and no blanket `'unsafe-inline'`.
 - **No feature flag and no dual path:** P58 lands the switch whole.
 
-It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The Precision design stays (D45): its tokens, density, surfaces, motion and layout defaults are reapplied on the new components. The phase is P58, after wave J and before wave K, so waves K–S build on the new base.
+It supersedes the choice of Base UI for the primitives (the base under P44's components, and its T44.7 toasts) and cmdk under P42's command palette. The design system (D45) is applied on the new components. The phase is P58, after wave J and before wave K, so waves K–S build on the new base.
 
 UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `allow`, and the `data-agent-confirm`, `data-agent-hidden` and `data-agent-secret` marks) comes after v1, with P55 and P56 (D53).
 
