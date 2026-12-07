@@ -6,7 +6,9 @@ import {
     BetweenHorizontalStartIcon,
     BetweenVerticalEndIcon,
     BetweenVerticalStartIcon,
+    BlocksIcon,
     BoldIcon,
+    BracesIcon,
     CodeIcon,
     CodeXmlIcon,
     Columns2Icon,
@@ -54,7 +56,8 @@ import { isIn } from './extensions';
 
 /**
  * A tool of the toolbar: what it shows, what it does, whether it is on where the cursor is, and whether it can run
- * there. The link, the attachments and the text color open a control of their own, so they have no `run`.
+ * there. The link, the attachments, the text color, the custom blocks and the merge tags open a control of their own,
+ * so they have no `run`.
  */
 export type Tool = {
     icon: LucideIcon;
@@ -265,6 +268,8 @@ export const TOOLS: Record<RichEditorTool, Tool> = {
         focus(editor).deleteGrid().run(),
     ),
     attachFiles: { icon: ImagePlusIcon, label: 'forms.fields.editor.attach_files' },
+    customBlocks: { icon: BlocksIcon, label: 'forms.fields.editor.custom_blocks' },
+    mergeTags: { icon: BracesIcon, label: 'forms.fields.editor.merge_tags' },
     clearFormatting: {
         icon: RemoveFormattingIcon,
         label: 'forms.fields.editor.clear_formatting',

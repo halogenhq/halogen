@@ -37,6 +37,7 @@ mod render_hook;
 mod renderer;
 mod resource;
 mod resource_url;
+pub mod rich_content;
 mod routes;
 pub mod table;
 pub mod testing;

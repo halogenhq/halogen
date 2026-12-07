@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CheckboxField } from '@/components/fields/checkbox';
@@ -1634,6 +1634,79 @@ describe('RichEditorField', () => {
         room.mockRestore();
     });
 
+    const letter = {
+        ...body,
+        toolbarButtons: [['bold'], ['customBlocks', 'mergeTags']],
+        customBlocks: [{ id: 'quote', label: 'Quote' }],
+        mentions: true,
+        mergeTags: [{ name: 'first_name', label: 'First name' }],
+    } satisfies RichEditor;
+
+    it('inserts a merge tag from its menu, by its name', async () => {
+        const { onChange } = controlled('<p>Hi</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/issues" {...props} />
+        ));
+        await screen.findByRole('textbox', { name: 'Body' });
+        await choose('Insert a merge tag', 'First name');
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('<span data-type="mergeTag" data-id="first_name">{{ First name }}</span>'),
+            ),
+        );
+    });
+
+    it('shows a custom block as the server previews it, and inserts one through its form', async () => {
+        const request = vi.fn(async ({ method, url }: { method: string; url: string }) => {
+            if (method === 'get') {
+                const form = { components: [], columns: null };
+                return { status: 200, data: JSON.stringify({ heading: 'Quote', form }), headers: {} };
+            }
+            expect(url).toBe('/admin/posts/fields/body/blocks/quote');
+            return { status: 200, data: '{"config":{"source":"Ada"},"preview":"<aside>Ada</aside>"}', headers: {} };
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const stored =
+            '<div data-type="customBlock" data-id="quote" data-config="{&quot;source&quot;:&quot;Ada&quot;}"></div>';
+        const { onChange } = controlled(stored, (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        expect((await screen.findByText('Ada')).tagName).toBe('ASIDE');
+        expect(screen.getByRole('button', { name: 'Edit the Quote' })).toBeTruthy();
+        await choose('Insert a block', 'Quote');
+        const dialog = await screen.findByRole('dialog', { name: 'Quote' });
+        await act(async () => fireEvent.click(await within(dialog).findByRole('button', { name: 'Apply' })));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringMatching(
+                    /(<div data-type="customBlock" data-id="quote" data-config="\{&quot;source&quot;:&quot;Ada&quot;\}"><\/div>.*){2}/,
+                ),
+            ),
+        );
+    });
+
+    it('mentions a record that the server finds', async () => {
+        const request = vi.fn(async () => ({ status: 200, data: '[{"value":"7","label":"Ann"}]', headers: {} }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const { onChange } = controlled('<p>@an</p>', (props) => (
+            <RichEditorField component={letter} resourceUrl="/admin/posts" {...props} />
+        ));
+        const editor = await screen.findByRole('textbox', { name: 'Body' });
+        act(() => {
+            editor.focus();
+            document.getSelection()?.collapse(editor.querySelector('p')!.firstChild!, 3);
+            document.dispatchEvent(new Event('selectionchange'));
+        });
+        const option = await screen.findByRole('option', { name: 'Ann' });
+        expect(screen.getByRole('listbox', { name: 'Suggestions' })).toBeTruthy();
+        await act(async () => fireEvent.mouseDown(option));
+        await waitFor(() =>
+            expect(onChange).toHaveBeenLastCalledWith(
+                expect.stringContaining('data-type="mention" data-id="7" data-label="Ann"'),
+            ),
+        );
+        expect(request).toHaveBeenCalledWith(expect.objectContaining({ url: '/admin/posts/fields/body/mentions' }));
+    });
+
     it('shows attached images from their URLs', () => {
         const urls = { 'attachments/a.png': 'https://cdn.test/a.png' };
         expect(toContent('<p><img data-id="attachments/a.png"></p>', urls)).toBe(
@@ -1672,6 +1745,44 @@ describe('MarkdownEditorField', () => {
         expect(onChange).toHaveBeenLastCalledWith('Hello world');
         fireEvent.change(textarea, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
+    });
+
+    it('attaches an uploaded image as Markdown with its token, which the preview shows from the file', async () => {
+        const request = vi.fn().mockResolvedValue({ status: 200, data: '{"token":"tok"}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        URL.createObjectURL = vi.fn(() => 'blob:shot');
+        const end = vi.fn();
+        const attaching = {
+            ...notes,
+            toolbarButtons: [['bold', 'attachFiles']],
+            fileAttachmentsAcceptedFileTypes: ['image/png'],
+        } satisfies MarkdownEditor;
+        const { onChange } = controlled('Look', (props) => (
+            <MarkdownEditorField
+                component={attaching}
+                target={{ resource: 'comments' }}
+                trackUpload={() => end}
+                {...props}
+            />
+        ));
+        const textarea = screen.getByLabelText<HTMLTextAreaElement>('Notes');
+        textarea.setSelectionRange(4, 4);
+        fireEvent.click(screen.getByRole('button', { name: 'Attach images' }));
+        const input = document.querySelector<HTMLInputElement>('input[type=file]')!;
+        expect(input.accept).toBe('image/png');
+        fireEvent.change(input, { target: { files: [new File(['png'], 'shot.png', { type: 'image/png' })] } });
+        await waitFor(() => expect(onChange).toHaveBeenLastCalledWith('Look\n![shot.png](tok)\n'));
+        const sent = request.mock.calls[0][0] as { data: FormData };
+        expect([sent.data.get('resource'), sent.data.get('field')]).toEqual(['comments', 'notes']);
+        expect(end).toHaveBeenCalledTimes(1);
+        fireEvent.click(screen.getByRole('tab', { name: 'Preview' }));
+        expect((await screen.findByRole('img', { name: 'shot.png' })).getAttribute('src')).toBe('blob:shot');
+    });
+
+    it('attaches nothing without a target', () => {
+        const attaching = { ...notes, toolbarButtons: [['bold', 'attachFiles']] } satisfies MarkdownEditor;
+        controlled('', (props) => <MarkdownEditorField component={attaching} {...props} />);
+        expect(screen.queryByRole('button', { name: 'Attach images' })).toBeNull();
     });
 
     it('previews the Markdown sanitized', async () => {

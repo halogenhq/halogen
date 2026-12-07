@@ -28,6 +28,14 @@ pub enum SubscriberStatus {
     Bounced,
 }
 
+/// What an issue's editor's note fills in for each reader it greets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions)]
+#[serde(rename_all = "snake_case")]
+pub enum SubscriberTag {
+    FirstName,
+    Email,
+}
+
 /// A reader of the newsletter.
 #[model]
 pub struct Subscriber {
@@ -53,6 +61,16 @@ pub struct Subscriber {
 }
 
 halogen::columns!(Subscriber);
+
+impl Subscriber {
+    /// What `tag` reads for this reader.
+    pub fn merge_tag(&self, tag: SubscriberTag) -> &str {
+        match tag {
+            SubscriberTag::FirstName => &self.first_name,
+            SubscriberTag::Email => &self.email,
+        }
+    }
+}
 
 /// The community team, the editors and admins manage the audience. Writers and viewers don't see
 /// subscribers: readers' addresses are private.

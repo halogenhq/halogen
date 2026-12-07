@@ -23,7 +23,7 @@ pub use meetup::{Audience, Level, Meetup, MeetupFactory, MeetupKind, MeetupPolic
 pub use post::{Post, PostFactory, PostPolicy, Stage, Visibility};
 pub use redirect::{Redirect, RedirectFactory, RedirectPolicy, RedirectStatus};
 pub use setting::{Setting, SettingFactory};
-pub use subscriber::{EDITIONS, Subscriber, SubscriberFactory, SubscriberPolicy, SubscriberStatus};
+pub use subscriber::{EDITIONS, Subscriber, SubscriberFactory, SubscriberPolicy, SubscriberStatus, SubscriberTag};
 pub use tag::{Tag, TagFactory, TagPolicy};
 pub use user::{Role, User, UserFactory, UserPolicy};
 pub use venue::{Amenity, Venue, VenueFactory, VenuePolicy};

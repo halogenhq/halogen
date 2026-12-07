@@ -1,4 +1,12 @@
-import type { MessageKey, RichEditorTool, RichEditorToolbarItem, TextColor, ToolbarButtonGroup } from '@halogenhq/core';
+import type {
+    MergeTag,
+    MessageKey,
+    RichEditorBlock,
+    RichEditorTool,
+    RichEditorToolbarItem,
+    TextColor,
+    ToolbarButtonGroup,
+} from '@halogenhq/core';
 import { NodeSelection } from '@tiptap/pm/state';
 import { useEditorState, type Editor } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -47,6 +55,10 @@ type ToolsContextValue = {
     color: string;
     colors: TextColor[];
     onAttach: () => void;
+    /** The custom blocks that the custom blocks tool inserts, each through its modal. */
+    blocks: RichEditorBlock[];
+    onInsertBlock: (block: RichEditorBlock) => void;
+    mergeTags: MergeTag[];
     /** Opens the link's popover beside `anchor`. */
     openLink: (anchor: HTMLElement) => void;
 };
@@ -73,12 +85,18 @@ export function ToolsProvider({
     tools,
     colors,
     onAttach,
+    blocks,
+    onInsertBlock,
+    mergeTags,
     children,
 }: {
     editor: Editor;
     tools: RichEditorTool[];
     colors: TextColor[];
     onAttach: () => void;
+    blocks: RichEditorBlock[];
+    onInsertBlock: (block: RichEditorBlock) => void;
+    mergeTags: MergeTag[];
     children: ReactNode;
 }) {
     const { states, color } = useEditorState({
@@ -93,7 +111,7 @@ export function ToolsProvider({
         setLink({ anchor, href: (editor.getAttributes('link').href as string | undefined) ?? '' });
 
     return (
-        <ToolsContext value={{ editor, states, color, colors, onAttach, openLink }}>
+        <ToolsContext value={{ editor, states, color, colors, onAttach, blocks, onInsertBlock, mergeTags, openLink }}>
             {children}
             {link && (
                 <LinkPopover
@@ -245,6 +263,7 @@ function ToolbarTool({ tool }: { tool: RichEditorTool }) {
     const { active, available } = states[tool] ?? { active: false, available: true };
 
     if (tool === 'textColor') return <ColorMenu />;
+    if (tool === 'customBlocks' || tool === 'mergeTags') return <InsertMenu tool={tool} />;
     if (tool === 'link') {
         return (
             <ToolbarButton
@@ -326,6 +345,7 @@ function MenuTools({
         <>
             {tools.map((tool) => {
                 if (tool === 'textColor') return <ColorItems key={tool} />;
+                if (tool === 'customBlocks' || tool === 'mergeTags') return <InsertItems key={tool} tool={tool} />;
                 const { icon: ToolIcon, label, run, isActive } = TOOLS[tool];
                 const { active, available } = states[tool] ?? { active: false, available: true };
                 const select = () => {
@@ -415,6 +435,65 @@ function ColorMenu() {
                 <ColorItems />
             </DropdownMenuContent>
         </DropdownMenu>
+    );
+}
+
+/** The custom blocks tool or the merge tags tool: a menu of what it inserts. */
+function InsertMenu({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
+    const t = useTranslator();
+    const { icon: ToolIcon, label } = TOOLS[tool];
+
+    return (
+        <DropdownMenu>
+            <ToolbarButton
+                render={<DropdownMenuTrigger />}
+                aria-label={t(label)}
+                title={t(label)}
+                className={toolClassName}
+                onMouseDown={keepSelection}
+            >
+                <ToolIcon aria-hidden="true" />
+            </ToolbarButton>
+            <DropdownMenuContent className="w-auto min-w-48">
+                <InsertItems tool={tool} />
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
+
+/** What the custom blocks tool or the merge tags tool inserts, as a group of menu items under the tool's label. */
+function InsertItems({ tool }: { tool: 'customBlocks' | 'mergeTags' }) {
+    const t = useTranslator();
+    const { editor, blocks, onInsertBlock, mergeTags } = useTools();
+
+    return (
+        <DropdownMenuGroup>
+            <DropdownMenuLabel>{t(TOOLS[tool].label)}</DropdownMenuLabel>
+            {tool === 'customBlocks'
+                ? blocks.map((block) => (
+                      <DropdownMenuItem key={block.id} onSelect={() => onInsertBlock(block)}>
+                          {block.icon && <Icon name={block.icon} aria-hidden="true" />}
+                          {block.label}
+                      </DropdownMenuItem>
+                  ))
+                : mergeTags.map((tag) => (
+                      <DropdownMenuItem
+                          key={tag.name}
+                          onSelect={() =>
+                              editor
+                                  .chain()
+                                  .focus()
+                                  .insertContent([
+                                      { type: 'mergeTag', attrs: { id: tag.name, label: tag.label } },
+                                      { type: 'text', text: ' ' },
+                                  ])
+                                  .run()
+                          }
+                      >
+                          {tag.label}
+                      </DropdownMenuItem>
+                  ))}
+        </DropdownMenuGroup>
     );
 }
 

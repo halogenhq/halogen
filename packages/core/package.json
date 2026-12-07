@@ -35,6 +35,11 @@
             "types": "./dist/upload.d.ts",
             "import": "./dist/upload.js"
         },
+        "./rich-content": {
+            "@halogenhq/source": "./src/rich-content.ts",
+            "types": "./dist/rich-content.d.ts",
+            "import": "./dist/rich-content.js"
+        },
         "./chart": {
             "@halogenhq/source": "./src/chart.ts",
             "types": "./dist/chart.d.ts",

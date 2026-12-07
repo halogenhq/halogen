@@ -38,6 +38,7 @@ use halogen::form::{
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
+use halogen::rich_content::{CustomBlock, Mentions};
 use halogen::schema::{
     self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
     SelectPosition,
@@ -129,6 +130,35 @@ support::model!(Staff {
 });
 
 support::model!(Comment { id: i64, body: String });
+
+/// A card of a meetup, which a post's content holds.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct MeetupCard {
+    pub meetup_id: i64,
+}
+
+impl CustomBlock for MeetupCard {
+    const ID: &'static str = "meetup-card";
+    const LABEL: &'static str = "Meetup card";
+
+    fn icon() -> Option<Icon> {
+        Some(Icon::CalendarDays)
+    }
+
+    async fn form(form: Form<Self>) -> laravel::Result<Form<Self>> {
+        Ok(form)
+    }
+
+    async fn render(&self) -> laravel::Result<laravel::view::Html> {
+        Ok(laravel::view::Html::default())
+    }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "snake_case")]
+enum SubscriberTag {
+    FirstName,
+}
 
 support::model!(Meetup {
     id: i64,
@@ -1302,6 +1332,45 @@ fn rich_editor_tools() -> Vec<Value> {
             role("button", "Heading"),
             role_named("button", "forms.fields.editor.text_color"),
             role_named("button", "forms.fields.editor.table"),
+        ],
+    )]
+}
+
+fn rich_editor_content() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "custom blocks, mentions and merge tags",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons(&[&[Bold, Italic], &[CustomBlocks, MergeTags]])
+            .custom_block::<MeetupCard>()
+            .mentions(Mentions::new(Staff::name))
+            .merge_tags([(SubscriberTag::FirstName, "First name")]),)),
+        json!({
+            "content": "<p>Hi <span data-type=\"mergeTag\" data-id=\"first_name\">{{ First name }}</span>, ask <span data-type=\"mention\" data-id=\"1\" data-label=\"Ann\" data-mention-suggestion-char=\"@\">@Ann</span>.</p>"
+        }),
+        vec![
+            role("textbox", "Content"),
+            role_named("button", "forms.fields.editor.custom_blocks"),
+            role_named("button", "forms.fields.editor.merge_tags"),
+        ],
+    )]
+}
+
+fn markdown_editor_attachments() -> Vec<Value> {
+    use MarkdownEditorTool::*;
+    vec![form(
+        "attached images and heights",
+        Operation::Edit,
+        Form::<Comment>::new().components((MarkdownEditor::new(Comment::body)
+            .toolbar_buttons(&[&[Bold, Link], &[AttachFiles]])
+            .file_attachments_directory("comments")
+            .min_height("12rem")
+            .max_height("24rem"),)),
+        json!({ "body": "See ![the error](https://forge.test/storage/comments/error.png)." }),
+        vec![
+            role("textbox", "Body"),
+            role_named("button", "forms.fields.editor.attach_files"),
         ],
     )]
 }
@@ -3444,7 +3513,17 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "A RichEditor's dropdowns, text colors, tables, sections and grids, and its floating toolbars and heights.",
             rich_editor_tools(),
         ),
+        (
+            "rich-editor-content",
+            "A RichEditor's custom blocks, mentions and merge tags.",
+            rich_editor_content(),
+        ),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
+        (
+            "markdown-editor-attachments",
+            "A MarkdownEditor's attached images and heights.",
+            markdown_editor_attachments(),
+        ),
         ("repeater", "Repeater.", repeater()),
         ("builder", "Builder.", builder()),
         (

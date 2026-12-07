@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod auth;
+pub mod blocks;
 pub mod components;
 pub mod dashboard;
 pub mod navigation;
