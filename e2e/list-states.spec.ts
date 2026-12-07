@@ -1,9 +1,10 @@
-// The list's states on the Comments moderation queue: its tabs with their badges, the list query that the browser
-// remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it held, the post filter
-// that searches the server and shows a chip, and a poll that keeps the selection. The seed's queue holds pending,
-// approved and spam comments, each post's comments in one state. It files two comments from readers named for the run
-// as spam, then approves them, and saves a seeded comment unchanged. On a phone, the selection bar sits over the
-// queue's cards at the bottom of the screen, where it stays as the queue scrolls, and selecting a card moves no card.
+// The list's states on the Comments moderation queue, which scrolls infinitely: its tabs with their badges, the list
+// query that the browser remembers across an edit, the Spam tab's badge, which falls as a moderator approves what it
+// held, the post filter that searches the server and shows a chip, and a poll that keeps the selection. The seed's
+// queue holds pending, approved and spam comments, each post's comments in one state. It files two comments from
+// readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
+// selection bar sits over the queue's cards, ungrouped, at the bottom of the screen, where it stays as the queue
+// scrolls, and selecting a card moves no card.
 import type { Page } from '@playwright/test';
 
 import { cards, expect, logIn, navigation, records, test, toast } from './support';
@@ -15,11 +16,11 @@ const authors = async (page: Page) =>
     Promise.all((await rows(page).all()).map((row) => row.getByRole('cell').nth(1).innerText()));
 const number = (text: string) => Number(text.match(/\d+/)![0]);
 
-/** The number of records that the pagination counts. */
-async function total(page: Page) {
-    const summary = await page.getByText(/^Showing 1 to \d+ of \d+ results?/).innerText();
-    return Number(summary.match(/of (\d+)/)![1]);
-}
+/** The number on the sidebar's Comments badge, which counts the pending comments. */
+const badge = async (page: Page) => {
+    const link = page.getByRole('link', { name: 'Comments', exact: true });
+    return number(await navigation(page).getByRole('listitem').filter({ has: link }).innerText());
+};
 
 /** The number on the Spam tab's badge. */
 const spam = async (page: Page) => number(await page.getByRole('tab', { name: /^Spam \d+$/ }).innerText());
@@ -49,19 +50,18 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.waitForURL('/admin/comments');
     const pendingTab = page.getByRole('tab', { name: /^Pending \d+$/, selected: true });
     const pending = number(await pendingTab.innerText());
-    expect(pending, 'the open Pending tab counts its comments in its badge').toBe(await total(page));
+    expect(pending, 'the open Pending tab counts its comments in its badge').toBe(await badge(page));
     await expect(page.getByRole('tab', { name: 'Approved', exact: true }), 'the Approved tab has no badge').toHaveCount(
         1,
     );
     await expect(page.getByRole('tab', { name: /^Spam \d+$/ }), 'the Spam tab counts its comments').toHaveCount(1);
 
-    // Page 2 of the approved comments, searched: an edit and a save, then back to the list by the sidebar.
+    // The approved comments, searched: an edit and a save, then back to the list by the sidebar.
     await page.getByRole('tab', { name: 'Approved', exact: true }).click();
     await page.waitForURL(/tab=approved/);
     await page.getByLabel('Search').fill('team');
     await page.waitForURL(/search=team/);
-    await page.getByRole('button', { name: 'Next' }).click();
-    await page.waitForURL(/page=2/);
+    await rows(page).first().waitFor();
     const before = await authors(page);
     await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Edit' }).click();
@@ -69,12 +69,12 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
-    await page.waitForURL((url) => url.search.includes('page=2'));
+    await page.waitForURL((url) => url.search.includes('search=team'));
     const returned = new URL(page.url()).searchParams;
     expect(
-        Object.fromEntries(['tab', 'search', 'page'].map((name) => [name, returned.get(name)])),
-        'the list returns to page 2 of the approved tab, searched',
-    ).toEqual({ tab: 'approved', search: 'team', page: '2' });
+        Object.fromEntries(['tab', 'search'].map((name) => [name, returned.get(name)])),
+        'the list returns to the approved tab, searched',
+    ).toEqual({ tab: 'approved', search: 'team' });
     await rows(page).first().waitFor();
     expect(await authors(page), 'the returned page shows the same comments').toEqual(before);
 
@@ -113,18 +113,14 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
     await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
-    await expect(
-        page.getByRole('main').getByText(/^Showing 1 to 5 of 5 results/),
-        'the post filter keeps the five pending comments on the post',
-    ).toBeVisible();
+    await expect(rows(page), 'the post filter keeps the five pending comments on the post').toHaveCount(5);
     const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
     await expect(chip, 'the active filter shows a chip that removes it').toHaveCount(1);
     await chip.click();
     await page.waitForURL((url) => !/filter%5Bpost%5D|filter\[post\]/.test(url.search));
-    await expect(
-        page.getByRole('main').getByText(`of ${pending} results`),
-        'removing the chip shows every pending comment again',
-    ).toBeVisible();
+    await expect
+        .poll(() => rows(page).count(), 'removing the chip shows the other pending comments again')
+        .toBeGreaterThan(5);
 
     // A poll reloads the records and keeps the selection.
     const row = rows(page).first().getByRole('checkbox', { name: 'Select row' });
@@ -146,7 +142,7 @@ test('on a phone, the selection bar stays in view as the queue scrolls, and sele
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await logIn(page);
-    await page.goto('/admin/comments');
+    await page.goto('/admin/comments?group=');
     // A phone shows the queue as cards.
     const queue = cards(page, 'Comments');
     await queue.nth(2).waitFor();

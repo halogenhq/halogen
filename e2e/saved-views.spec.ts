@@ -2,15 +2,12 @@
 // queue from the sidebar opens it on, with the view's query in the address; and the editor's "This week's
 // tutorials" on the Posts list, which they share with the newsroom, and which the admin applies and may copy but
 // not change. It saves nothing.
-import type { Page } from '@playwright/test';
-
 import { expect, logIn, navigation, test } from './support';
-
-const sidebarLink = (page: Page, name: string) => navigation(page).getByRole('link', { name, exact: true });
 
 test("the moderator's default view opens the comments queue", async ({ page }) => {
     await logIn(page, 'moderator@example.com');
-    await sidebarLink(page, 'Comments').click();
+    // The moderator works in Vietnamese, the language of their profile.
+    await navigation(page, 'Điều hướng').getByRole('link', { name: 'Comments', exact: true }).click();
 
     await page.waitForURL('/admin/comments?group=&tab=spam');
     await expect(page.getByRole('tab', { name: /^Spam \d+$/, selected: true })).toBeVisible();

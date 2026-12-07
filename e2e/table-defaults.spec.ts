@@ -83,8 +83,9 @@ test('create another, default sorts and row prefetch', async ({ page, context, r
         'Issues, numbered one at a time, offer no create another',
     ).toHaveCount(0);
 
-    // The default sort shows its arrow, and sorts the newest first.
-    await page.goto(`/admin/comments?tab=approved&search=${run}`);
+    // The default sort shows its arrow, and sorts the newest first. The queue groups its comments by the day they
+    // arrived, in the order of their time, so the sort shows once the queue is ungrouped.
+    await page.goto(`/admin/comments?tab=approved&search=${run}&group=`);
     const received = page.getByRole('columnheader', { name: 'Received' });
     await expect(received, 'the default sort shows a descending arrow').toHaveAttribute('aria-sort', 'descending');
     await expect(comments(page).first(), 'the newest comment comes first').toContainText(`Second reader ${run}`);

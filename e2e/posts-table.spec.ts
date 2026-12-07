@@ -128,7 +128,7 @@ test('the posts table', async ({ page, browser, run }) => {
     const found = await titles(page);
     expect(found, 'searching finds the five posts on the subject').toHaveLength(5);
     for (const title of found) expect(title, 'a found post is on the subject').toMatch(/query planning/i);
-    await visit(page, /\/admin\/posts\?per_page=25$/, () => page.getByLabel('Search').fill(''));
+    await visit(page, /\/admin\/posts\?(?!.*search=).*per_page=25/, () => page.getByLabel('Search').fill(''));
 
     // Sort.
     await visit(page, /sort=title/, () => page.getByRole('button', { name: 'Title' }).click());
@@ -233,6 +233,8 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
             .getByRole('cell')
             .first()
             .evaluate((cell) => getComputedStyle(cell).getPropertyValue('--row-h'));
+    // The height is read once the rows that the first render draws have settled.
+    await expect.poll(rowHeight, 'the density gives the rows their height').not.toBe('');
     const defaultHeight = await rowHeight();
     const manager = page.getByRole('dialog');
 
@@ -259,6 +261,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
             .evaluate((cell) => Math.round(cell.getBoundingClientRect().width)),
         rowHeight: await rowHeight(),
     });
+    await expect.poll(rowHeight, 'the rows have more room').not.toBe(defaultHeight);
     const chosen = await layout();
     expect(chosen.labels.slice(0, 2), 'the pinned title comes first').toEqual(['Title', 'ID']);
     expect(chosen.labels, 'the slug is hidden').not.toContain('Slug');
@@ -267,7 +270,6 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
     expect(chosen.titlePosition, 'the pinned title sticks as the rest scroll').toBe('sticky');
     expect(chosen.stageWidth, 'the stage has its width').toBe(240);
-    expect(chosen.rowHeight, 'the rows have more room').not.toBe(defaultHeight);
 
     await page.reload();
     await rows(page).first().waitFor();
@@ -291,6 +293,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await manager.getByRole('button', { name: 'Reset layout' }).click();
     await manager.getByRole('button', { name: 'Apply', exact: true }).click();
     await expect(manager, 'Apply closes the manager').toHaveCount(0);
+    await expect.poll(rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
     // The resource's own layout pins the title, the row's link, ahead of the rest.
     const declared = await layout();
     expect(declared.labels.slice(0, 2), 'Reset keeps the title first, as the table pins it').toEqual(['Title', 'ID']);
@@ -298,7 +301,6 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     expect(declared.labels.indexOf('Author'), 'Reset puts the author back ahead of the category').toBe(
         declared.labels.indexOf('Category') - 1,
     );
-    expect(declared.rowHeight, 'Reset gives the rows their room again').toBe(defaultHeight);
 });
 
 test('the posts toolbar keeps its search and Columns on its first row with every filter set', async ({ page }) => {
