@@ -154,6 +154,8 @@ pub enum RuleKind {
 pub(crate) struct FieldRules {
     required_on: Vec<Operation>,
     unique: bool,
+    /// Whether each item of the list that holds the field must hold a value of its own.
+    distinct: bool,
     rules: Vec<(Option<RuleKind>, Rule)>,
     messages: Vec<(RuleKind, String)>,
     attribute: Option<String>,
@@ -226,6 +228,14 @@ impl FieldRules {
 
     pub(crate) fn unique(&mut self) {
         self.unique = true;
+    }
+
+    pub(crate) fn is_distinct(&self) -> bool {
+        self.distinct
+    }
+
+    pub(crate) fn distinct(&mut self) {
+        self.distinct = true;
     }
 
     /// Adds a rule of the kind `kind`.
@@ -925,20 +935,22 @@ impl<M: 'static> Form<M> {
         record: Option<&Map<String, Value>>,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<Map<String, Value>> {
-        let (states, mut input) = self.resolve(operation, input, record, &FieldAccess::default(), &[])?;
-        self.validate_resolved(operation, &states, &mut input, Rules::new(), unique)
+        let access = FieldAccess::default();
+        let (states, mut input) = self.resolve(operation, input, record, &access, &[])?;
+        self.validate_resolved(operation, &states, &mut input, &access, Rules::new(), unique)
             .await?;
         Ok(input)
     }
 
     /// Validates `input`, which [`resolve`](Self::resolve) resolved to `states`, with `rules` and
     /// the fields' own, then resolves and validates the items of its repeaters and builders in
-    /// place, each with its own form's rules.
+    /// place, each with its own form's rules, as a user with `access` to the form may write them.
     pub(crate) async fn validate_resolved<R: Into<Rule>>(
         &self,
         operation: Operation,
         states: &FieldStates,
         input: &mut Map<String, Value>,
+        access: &FieldAccess,
         rules: Rules,
         unique: impl FnMut(&'static str) -> R,
     ) -> laravel::Result<()> {
@@ -951,7 +963,7 @@ impl<M: 'static> Form<M> {
             Err(validation::ValidationError::Invalid(errors)) => errors,
             Err(validation::ValidationError::Failed(error)) => return Err(error),
         };
-        self.resolve_items(operation, input, &mut errors).await?;
+        self.resolve_items(operation, input, access, &mut errors).await?;
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
     }
 

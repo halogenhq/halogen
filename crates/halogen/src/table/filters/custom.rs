@@ -118,18 +118,15 @@ impl<I: Input + Sync> FilterForm for InputForm<I> {
             let Some(values) = values::<I>(value) else {
                 return Ok(false);
             };
-            let (states, mut values) =
-                match self
-                    .form
-                    .resolve(Operation::Create, values, None, &FieldAccess::default(), &[])
-                {
-                    Ok(resolved) => resolved,
-                    Err(_) => return Ok(false),
-                };
+            let access = FieldAccess::default();
+            let (states, mut values) = match self.form.resolve(Operation::Create, values, None, &access, &[]) {
+                Ok(resolved) => resolved,
+                Err(_) => return Ok(false),
+            };
             let unique = |_| -> Rule { unreachable!("a filter's form has no unique field") };
             match self
                 .form
-                .validate_resolved(Operation::Create, &states, &mut values, Rules::new(), unique)
+                .validate_resolved(Operation::Create, &states, &mut values, &access, Rules::new(), unique)
                 .await
             {
                 Ok(()) => Ok(I::decode(values).is_ok()),

@@ -617,4 +617,11 @@ mod tests {
     fn an_item_can_not_repeat_related_records_itself() {
         let _ = Repeater::<Comment, Post>::list("posts", false).schema(|item| item.components((comments(),)));
     }
+
+    #[test]
+    #[should_panic(expected = "the `pin` field of the `comments` repeater's items can't upload files")]
+    fn related_records_upload_no_files() {
+        let _ = Repeater::<Post, Comment>::has_many(Post::comments)
+            .schema(|item| item.components((crate::form::FileUpload::new(Comment::PIN),)));
+    }
 }

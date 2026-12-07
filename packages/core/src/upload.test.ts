@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { http } from '@inertiajs/core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { actionUploadTarget, createUploadQueue, storedFileName, uploadFieldPath, uploadFile } from './upload';
+import { actionUploadTarget, createUploadQueue, storedFileName, uploadFile } from './upload';
 
 function fire(name: 'start' | 'finish', method: string) {
     document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
@@ -80,14 +80,6 @@ describe('actionUploadTarget', () => {
             actionUploadTarget('resource', 'posts', '/admin/posts', '/admin/posts/1/comments/2/actions/hide'),
         ).toBeUndefined();
         expect(actionUploadTarget('resource', 'posts', '/admin/posts', '/admin/postsx/actions/hide')).toBeUndefined();
-    });
-});
-
-describe('uploadFieldPath', () => {
-    it("names a repeater item's field by the repeater and the field, whatever the item", () => {
-        expect(uploadFieldPath(undefined, 'cover')).toBe('cover');
-        expect(uploadFieldPath('speakers.0.', 'photo')).toBe('speakers.photo');
-        expect(uploadFieldPath('speakers.12.', 'photo')).toBe('speakers.photo');
     });
 });
 

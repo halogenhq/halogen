@@ -205,6 +205,12 @@ impl Field {
         self.rules.is_unique()
     }
 
+    /// Whether no two items of the repeater or builder that holds the field may have the same value
+    /// in it.
+    pub fn is_distinct(&self) -> bool {
+        self.rules.is_distinct()
+    }
+
     /// Whether the column is unique among the records that a `unique_where` selects, as a partial
     /// or a composite unique index enforces it, rather than a unique index on the column alone.
     pub(crate) fn is_unique_where(&self) -> bool {
@@ -1128,6 +1134,15 @@ macro_rules! field {
                 self
             }
 
+            /// Requires a value that no other item of the repeater or builder holding the field has,
+            /// such as a speaker's GitHub handle. The error marks the later of two items alike. A
+            /// toggle or checkbox may be on in one item at most, and each option of a multiple
+            /// choice may be chosen in one item at most. Blank values don't count.
+            pub fn distinct(mut self) -> Self {
+                self.field.rules_mut().distinct();
+                self
+            }
+
             /// Requires the same value in the field named after this one with `_confirmation`, such
             /// as the extra input `UserInput::password_confirmation` for `password`.
             pub fn confirmed(mut self) -> Self {
@@ -1649,6 +1664,9 @@ macro_rules! field {
                 }
                 let mut component: $crate::schema::Component = builtin.into();
                 access.show_option_forms(self.field.name(), &mut component.props);
+                if let ::core::option::Option::Some(items) = self.field.items() {
+                    items.show_for(self.field.name(), access, &mut component.props);
+                }
                 ::core::option::Option::Some(component)
             }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    chosenOptionLabel,
     derivedValues,
     followers,
     initialValue,
@@ -11,6 +12,7 @@ import {
     numberValue,
     resolveForm,
     shownFields,
+    siblingChoices,
     textValue,
 } from './form-store';
 import type { AnyComponent, FieldComponent } from './components';
@@ -328,5 +330,30 @@ describe('keepLater', () => {
             title: 'Lifetimes, explained',
             content: 'Borrowing rules',
         });
+    });
+});
+
+describe('list items', () => {
+    const chosen = [
+        { value: '7', label: 'Lifetimes, explained' },
+        { value: '9', label: 'Async in practice' },
+    ];
+
+    it("picks an item's own choice from the options that every item chose", () => {
+        expect(chosenOptionLabel(chosen, 9, true)).toBe('Async in practice');
+        expect(chosenOptionLabel(chosen, '7', true)).toBe('Lifetimes, explained');
+        expect(chosenOptionLabel(chosen, 3, true)).toBeUndefined();
+        expect(chosenOptionLabel(chosen, null, true)).toBeUndefined();
+        // Outside the items, a list of options is a `belongs_to_many` field's, and a label a record's.
+        expect(chosenOptionLabel(chosen, ['7'], false)).toBe(chosen);
+        expect(chosenOptionLabel('Ada', 1, false)).toBe('Ada');
+        expect(chosenOptionLabel(undefined, 1, true)).toBeUndefined();
+    });
+
+    it('takes what the other items chose, but blanks and the own choice', () => {
+        expect(siblingChoices(['edit', null, '', 'photo', 'edit'], 'photo')).toEqual(['edit']);
+        expect(siblingChoices([['a', 'b'], ['c'], 4], ['b'])).toEqual(['a', 'c', '4']);
+        expect(siblingChoices([true, false], null)).toEqual(['true', 'false']);
+        expect(siblingChoices([], 'edit')).toEqual([]);
     });
 });

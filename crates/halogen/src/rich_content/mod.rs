@@ -161,10 +161,11 @@ impl<B: CustomBlock> BlockType for Block<B> {
     fn preview(&self, values: Map<String, Value>) -> BoxFuture<'_, schema::RichEditorBlockPreview> {
         Box::pin(async move {
             let form = Self::form().await?;
-            let (states, mut values) = form.resolve(Operation::Create, values, None, &FieldAccess::default(), &[])?;
+            let access = FieldAccess::default();
+            let (states, mut values) = form.resolve(Operation::Create, values, None, &access, &[])?;
             let rules = laravel::validation::Rules::new();
             let unique = |_| -> Rule { unreachable!("`Block::form` refuses a unique field") };
-            form.validate_resolved(Operation::Create, &states, &mut values, rules, unique)
+            form.validate_resolved(Operation::Create, &states, &mut values, &access, rules, unique)
                 .await?;
             let block = B::decode(values)?;
             let preview = block.preview().await?;

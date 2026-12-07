@@ -41,8 +41,9 @@ type Upload = {
     panelPath: string;
     target: UploadTarget;
     /**
-     * The path of the field that uploads the file, a file upload or a rich editor that attaches it: its name, or in a
-     * repeater's items, the repeater's name and its own, as `speakers.photo` (see `uploadFieldPath`).
+     * The path of the field that uploads the file, a file upload or an editor that attaches it, in the form's schema: its
+     * name, or in a list's items, the list's name and its own, as `speakers.headshot`, and for a builder's blocks, the
+     * type of block between them, as `sections.sponsor.logo`, which every item shares.
      */
     field: string;
     file: File;
@@ -86,16 +87,6 @@ export function uploadError(failure: unknown): string | undefined {
     } catch {
         return undefined;
     }
-}
-
-/**
- * The path that an upload names its field by: the field's `name`, or in a repeater's items, whose controls' ids start
- * with `idPrefix`, such as `speakers.0.`, the repeater's name and the field's, as `speakers.photo`, which every item
- * shares.
- */
-export function uploadFieldPath(idPrefix: string | undefined, name: string): string {
-    const segments = (idPrefix ?? '').split('.').filter((segment) => segment !== '' && !/^\d+$/.test(segment));
-    return [...segments, name].join('.');
 }
 
 /**

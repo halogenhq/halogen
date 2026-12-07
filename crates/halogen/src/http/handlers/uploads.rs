@@ -21,9 +21,9 @@ const UPLOAD_LIMIT: Limit = Limit::per_minute(60);
 /// How long one of a user's uploads holds their quota's lock at most, and how long the next waits.
 const QUOTA_LOCK_SECONDS: i64 = 30;
 
-/// What an upload is for: the file field at `field`, such as `cover` or a repeater item's
-/// `speakers.photo`, of a resource's form, of a schema page's form, or of the modal of one of their
-/// actions.
+/// What an upload is for: the file field at `field`, such as `cover`, a repeater item's
+/// `speakers.headshot` or a builder block's `sections.sponsor.logo`, of a resource's form, of a schema
+/// page's form, or of the modal of one of their actions.
 #[laravel::input]
 pub struct UploadFor {
     /// The resource's slug, for a resource's form or one of its actions.

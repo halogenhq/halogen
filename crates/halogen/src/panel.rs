@@ -31,7 +31,7 @@ use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
 use crate::errors::ErrorNotifications;
-use crate::form::FormDefaults;
+use crate::form::{FormDefaults, item_form_fields};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::handlers::verification::Verification;
 use crate::http::handlers::{auth as login, password_resets};
@@ -1029,11 +1029,17 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 
     /// The resources of the related models of `resource`'s relationships that the panel has, by
     /// foreign key column, whatever the user may see of them: their query scopes bound the records
-    /// a write may choose.
+    /// a write may choose. Those of the relationship selects in its lists' items follow, by the
+    /// select's name in its item.
     pub(crate) fn related_resources(&self, resource: &dyn Resource<U>) -> Vec<(&'static str, &dyn Resource<U>)> {
+        let items: Vec<(&'static str, TypeId)> = item_form_fields(resource.form_fields())
+            .into_iter()
+            .filter_map(|(_, field)| Some((field.name(), field.relationship()?.model()?)))
+            .collect();
         resource
             .relationships()
             .into_iter()
+            .chain(items)
             .filter_map(|(field, model)| {
                 let related = self.resources.iter().find(|r| r.model() == model)?;
                 Some((field, &**related))

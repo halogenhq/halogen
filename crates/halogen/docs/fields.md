@@ -36,7 +36,7 @@ The page first walks through what the fields edit, from one line of text to a li
 |---|---|---|
 | `TextInput` | `String`, an integer, a float, a `Decimal`, an IP address or a `PasswordHash`, or an `Option` of any of them but `PasswordHash` | `email`, `password`, `revealable`, `current_password`, `tel`, `url`, `numeric`, `integer`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`, `prefix_action`, `suffix_action`, `copyable`, `autocomplete`, `mask`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`; on text, `datalist` and `autocapitalize`; on a number or a `Decimal`, `min_value`, `max_value`, `step`, `multiple_of`, `gt`, `gte`, `lt`, `lte`; the [text rules](#validation) |
 | `Textarea` | `String`, `Option<String>` | `rows`, `cols`, `autosize`, `disable_grammarly`, `default`, `default_with`, `trim`, `without_trim`, `strip_characters`, the text rules |
-| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `descriptions`, `icons`, `disable_option_when`, `options_from`, `default`, `default_with`, `searchable`, `search_debounce`, `loading_message`, `searching_message`, `no_search_results_message`, `no_options_message`, `search_prompt`, `without_selectable_placeholder`, `position`, `without_option_label_wrapping`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`; on a list, `multiple`, `reorderable`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean` |
+| `Select` | Any column that a form writes: text, a number, `bool`, an enum, or a list such as `Json<Vec<String>>` | `options`, `option_groups`, `enum_options`, `descriptions`, `icons`, `disable_option_when`, `options_from`, `default`, `default_with`, `searchable`, `search_debounce`, `loading_message`, `searching_message`, `no_search_results_message`, `no_options_message`, `search_prompt`, `without_selectable_placeholder`, `position`, `without_option_label_wrapping`, `prefix`, `suffix`, `prefix_icon`, `suffix_icon`; on a list, `multiple`, `reorderable`, `min_items`, `max_items`, `max_items_for_processing`; on a `bool`, `boolean`; in a list's items, `disable_options_when_selected_in_sibling_repeater_items` |
 | `Select::relationship(Post::user_id, User::name)` | A foreign key, of the related model's key type | `searchable`, `preload`, `modify_query`, `searchable_columns`, `option_label`, `option_description`, `option_image`, `options_limit`, `ignore_record`, `create_option_form`, `edit_option_form`, and the search, messages and look of `Select` |
 | `Select::belongs_to_many(Post::tags, Tag::name)` | No column: a `#[belongs_to_many]` relation | Those of `Select::relationship`, and `min_items`, `max_items`, `max_items_for_processing` |
 | `Select::tree(Category::parent_id, Category::name, Category::parent_id)` | A foreign key to a model whose records nest under each other, of its key type | `expanded`, `modify_query`, `ignore_record` |
@@ -62,7 +62,7 @@ The page first walks through what the fields edit, from one line of text to a li
 | `KeyValue` | `Json<BTreeMap<String, String>>`, or an `Option` of one | `key_label`, `value_label`, `key_placeholder`, `value_placeholder`, `without_adding`, `without_deleting`, `without_editing_keys`, `without_editing_values` |
 | `Repeater` | A `Json<Vec<T>>` of a struct that derives `halogen::Input`, or an `Option` of one | `schema`, `item_label`, `add_action_label`, `min_items`, `max_items`, `cloneable`, `collapsible`, `collapsed`, `without_reordering`, `without_adding`, `without_deleting`, `max_items_for_processing`, `without_max_items_for_processing` |
 | `Repeater::has_many(Meetup::agenda_items)` | No column: a `#[has_many]` relation | Those of `Repeater`, and `order_column` |
-| `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, and the options of `Repeater` but `schema` and `item_label` |
+| `Builder` | A `Json<Vec<E>>` of an enum that derives `halogen::Blocks`, or an `Option` of one | `block`, whose type takes `label`, `icon`, `group` and `max_items`; `block_picker_columns`, `block_picker_width`, `searchable`, `block_icons`, `without_block_numbers`, `block_previews`; and the options of `Repeater` but `schema` and `item_label` |
 
 An [extra input](resources.md#extra-inputs) of the resource takes the same fields as a column of its Rust type: `TextInput::new(StaffInput::password_confirmation)` binds to a `String`. The form validates the extra input and hands its value to the resource's hooks, and the record never stores it.
 
@@ -483,6 +483,7 @@ All four choice fields take these options:
 - `boolean()` offers "Yes" and "No" for a `bool` column.
 - `disable_option_when(|value| ..)` shows the options for which the closure holds, matched by the text that each one submits, without letting the user pick them, and the server refuses them in a write.
 - `multiple()`, on a list column, takes several options, from `min_items` to `max_items` of them. A `CheckboxList` takes `min_items` and `max_items` too, and once it holds its maximum, its other boxes can't be checked.
+- In a list's items, a select's `disable_options_when_selected_in_sibling_repeater_items()` shows the options that another item chose without letting the user pick them, and refuses a write that chooses one option in two items (see [Lists and blocks](#lists-and-blocks)).
 - A write that sends a multiple select, a checkbox list or a tags input more than 500 values is a `422` on the field before a single value is read. `max_items_for_processing` moves the cap, and `without_max_items_for_processing()` removes it.
 
 Then each field shows its options in its own way:
@@ -587,6 +588,7 @@ A select can take its options from the rest of the form. `options_from(Post::cat
 - While a parent field is empty, the function isn't called and the select offers nothing.
 - A moment after a parent's value changes, the page reloads the options and drops a choice that the reloaded options leave out.
 - A write may choose only among the options that belong to the parent values it writes.
+- In a list's items, the parents are fields of the same item, so each item's options follow that item's values.
 
 The post's form below picks its stage and subcategory, who reads it and whether readers may comment:
 
@@ -641,7 +643,7 @@ async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item 
 
 ## Relationships
 
-`Select::relationship(Post::user_id, User::name)` picks a related record for a foreign key and labels each option with a text column of the related model. The column must hold the related model's key, or an `Option` of it, so a column of another type, such as `Post::title`, doesn't compile. In a resource's form, the panel boots only when one of the model's `#[belongs_to]` relations keeps its key in that column. An action's input has no relations, so in an action the select picks a record for any column of the key's type.
+`Select::relationship(Post::user_id, User::name)` picks a related record for a foreign key and labels each option with a text column of the related model. The column must hold the related model's key, or an `Option` of it, so a column of another type, such as `Post::title`, doesn't compile. In a resource's form, the panel boots only when one of the model's `#[belongs_to]` relations keeps its key in that column. An action's input and the items of a list have no relations, so there the select picks a record for any column of the key's type, and its options and labels come under the field's path in the items, as [Lists and blocks](#lists-and-blocks) describes.
 
 The options come from the panel's resource of the related model, and the panel fails to boot without one. The select offers only the records in that resource's `query` scope, and only to a user whom its `view_any` allows, and a write that chooses any other record is an error on the field.
 
@@ -845,9 +847,9 @@ Three fields handle files and formatted text. A `FileUpload` is a drop zone for 
 
 ### Uploads
 
-A file upload works in a resource's form, in an [action's modal](actions.md#modals-and-input), on a [schema page](panel.md#schema-pages) such as the profile, and in the items of a repeater over a JSON list. The user picks files, drops them on the zone or pastes them into it. Each file uploads on its own, with its progress, to `POST {panel}/uploads` as soon as it arrives. That request checks the file against the field's [rules](#the-rules-of-each-file), keeps it for a day on the panel's [files disk](panel.md#requests-and-writes), and answers with a token, which the form then submits in the file's place. A save waits until every upload has ended.
+A file upload works in a resource's form, in an [action's modal](actions.md#modals-and-input), on a [schema page](panel.md#schema-pages) such as the profile, and in the items of a repeater or the blocks of a builder over a JSON list. The user picks files, drops them on the zone or pastes them into it. Each file uploads on its own, with its progress, to `POST {panel}/uploads` as soon as it arrives. That request checks the file against the field's [rules](#the-rules-of-each-file), keeps it for a day on the panel's [files disk](panel.md#requests-and-writes), and answers with a token, which the form then submits in the file's place. A save waits until every upload has ended.
 
-The token is encrypted with the application's key and bound to three things: the session, through its CSRF token; the target, what the field belongs to; and the field's path within that target, which is the field's name, such as `cover`, or inside a repeater's items, a path such as `speakers.photo`. Each target takes only the tokens uploaded for it:
+The token is encrypted with the application's key and bound to three things: the session, through its CSRF token; the target, what the field belongs to; and the field's path within that target, which is the field's name, such as `cover`, a path such as `speakers.headshot` inside a repeater's items, or `sections.sponsor.logo` inside a builder's sponsor blocks. Each target takes only the tokens uploaded for it:
 
 | The field belongs to | Who may upload for it | What takes its token |
 |---|---|---|
@@ -856,15 +858,15 @@ The token is encrypted with the application's key and bound to three things: the
 | A schema page's form | A user who may open the page | The page's submit |
 | The modal of a page's header action | A user who may open the page and run the action | The action's run |
 
-The user must also see and be able to change the field itself, through its `visible_to` and `editable_by`, or the upload is a `403`, and a path that names no file field is a `404`. So a token uploaded for an action's modal never fills a field of the resource's form, even when both store the same files, and a token uploaded for a lenient field never fills a strict one: either is the field's `422`, "The selected slides is invalid." A token binds to its target and field but not to a record, so a user who may run an action on two records can spend one upload on either, and the run authorizes that as it authorizes any other.
+The user must also see and be able to change the field itself, through its `visible_to` and `editable_by`, or the upload is a `403`, and a path that names no file field is a `404`. So a token uploaded for an action's modal never fills a field of the resource's form, even when both store the same files, and a token uploaded for a lenient field never fills a strict one: either is the field's `422`, "The selected slides is invalid." A token binds to its target and field but not to a record or an item, so a user who may run an action on two records can spend one upload on either, and the run authorizes that as it authorizes any other, while a token uploaded for a speaker's headshot fills the headshot of whichever speaker the form submits it for.
 
-For a file field, the form may submit a token of its own, `null`, or a path that the record already holds. Anything else, such as the path of another record's file, is a `422`. A schema page keeps the paths that its `mount` gave the form, while an action's modal, which opens empty, takes fresh uploads only.
+For a file field, the form may submit a token of its own, `null`, or a path that the record already holds in that field, in any of its items for a field of a list's items. Anything else, such as the path of another record's file, is a `422` under the field's path, such as `speakers.1.headshot`. A schema page keeps the paths that its `mount` gave the form, while an action's modal, which opens empty, takes fresh uploads only.
 
 The save, the submit or the run copies each upload to the field's disk and directory, under a random name of its own that keeps the upload's extension. A save copies inside its transaction and, once that commits, deletes the uploads and every file it took off the record. An action's run keeps its copies once `handle` succeeds and deletes them if it fails, so the user can send the same uploads again. An upload that nothing takes within a day stays on the files disk until [`halogen:prune`](deployment.md#uploads-and-files) deletes it. Deleting a record leaves its files where they are.
 
 Each user uploads at most 60 files a minute, and a `429` answers past that. `Panel::max_pending_upload_bytes` caps how many bytes of a user's uploads may wait for a save at once, and refuses an upload beyond it with a `422` (see [Security](security.md#file-uploads-and-rich-editor-attachments)). An upload request stays under the server's limit of 16 MB, unless `LimitUploads` raises it.
 
-Some places take no uploads. A file field in a bulk action, in an action of the user menu, in a builder's block or in an item of a `Repeater::has_many`, whose items are records of their own, keeps the panel from booting. A relation manager's forms and actions take no uploads either, and show their file fields locked.
+Some places take no uploads. A file field in a bulk action, in an action of the user menu or in an item of a `Repeater::has_many`, whose items are records of their own, keeps the panel from booting. A relation manager's forms and actions take no uploads either, and show their file fields locked.
 
 ### Images
 
@@ -1414,9 +1416,17 @@ fn search_engines(form: Form<Settings>) -> Form<Settings> {
 
 ## Lists and blocks
 
-A `Repeater` edits a list of items, and the user fills in each item through a small form of its own. The repeater binds to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, and the fields of the item form bind to the struct's typed keys, such as `Speaker::name`. The server validates each item by the rules of its form, with the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`.
+A `Repeater` edits a list of items, and the user fills in each item through a small form of its own. The repeater binds to a `Json<Vec<T>>` column of a struct that derives `halogen::Input`, and the fields of the item form bind to the struct's typed keys, such as `Speaker::name`. The server validates each item by the rules of its form, with the item's own values in its conditions, and reports an item's errors under its path, such as `speakers.0.name`, so the page marks the field of the right item.
 
-An item form holds only fields that need nothing beyond the item. The panel fails to boot on an item field that is `unique`, chooses a relationship, takes its options with `options_from`, carries `visible_to` or `editable_by`, or is live, on a has-many repeater or a form action inside an item, and on item conditions that read one another in a cycle. A file upload is the exception: the items of a JSON list take one, which uploads under the item's path, such as `speakers.photo` (see [Uploads](#uploads)).
+An item's fields are fields like any other, and each one names itself by its path in the form, such as `speakers.headshot`:
+
+- **Files.** A file field uploads for that path, and its token fills that field in any item of the list and nowhere else (see [Uploads](#uploads)).
+- **Related records.** A [relationship select](#relationships) offers the records of the related model's resource, from `{panel}/{resource}/fields/speakers.team_id/options`, to a user whom that resource lets `view_any`, and a write that chooses another record is an error on the item's field. The edit page labels the records that the items chose under the same path.
+- **Options of the item's other fields.** A select's [`options_from`](#options-that-follow-other-fields) reads the values of its own item, so each item's options follow that item's parent field.
+- **Who sees and changes it.** `visible_to` and `editable_by` hold for the field in every item, and an upload for a field that the user may not change is a `403`.
+- **Values that differ between items.** `distinct()` requires a value that no other item holds, such as a speaker's GitHub account. The error marks the later of two items alike, and a blank value doesn't count. On a `Toggle` or a `Checkbox`, one item at most may be on, and on a multiple choice, each option may be chosen in one item at most. A select's `disable_options_when_selected_in_sibling_repeater_items()` shows the options that another item chose without letting the user pick them, and is `distinct()` as well.
+
+A few fields need the form's own state or its own record, and the panel fails to boot on one of them in an item form: a field that is `unique` or [live](#live-fields), a select with `create_option_form` or `edit_option_form`, a has-many repeater, a [form action](actions.md#form-actions), and item conditions that read one another in a cycle.
 
 `Repeater::has_many(Meetup::agenda_items)` edits the records of a `#[has_many]` relation instead of a JSON column. The save writes them once the record is written, inside the same transaction, through the related model's setters:
 
@@ -1424,11 +1434,13 @@ An item form holds only fields that need nothing beyond the item. The panel fail
 - an item without a key creates one;
 - a record that no item names is deleted, unless the repeater has `without_deleting()`.
 
-The policy of the related model's resource authorizes each of these writes, and a denial rolls back the whole save. `order_column` keeps the items' order in an integer column. The items are records of their own, so a field that uploads files, a rich editor's attachments included, keeps the panel from booting there. A has-many repeater suits a few records that mean something only with their owner. Many records, or records with a table and actions of their own, belong in a [relation manager](resources.md#relation-managers).
+The policy of the related model's resource authorizes each of these writes, and a denial rolls back the whole save, the records written before it included. `order_column` keeps the items' order in an integer column. The items are records of their own, so a field that uploads files, a rich editor's attachments included, keeps the panel from booting there. A has-many repeater suits a few records that mean something only with their owner. Many records, or records with a table and actions of their own, belong in a [relation manager](resources.md#relation-managers).
+
+A meetup's guest speakers have no account, each one with a headshot and a GitHub account of their own, and its agenda is a list of records:
 
 ```rust
 # use app::*;
-use halogen::form::{Form, Repeater, TextInput, TimePicker, Toggle};
+use halogen::form::{FileUpload, FileVisibility, Form, Repeater, TextInput, TimePicker, Toggle};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{AgendaItem, Meetup, MeetupPolicy, Speaker};
@@ -1446,11 +1458,19 @@ impl MeetupResource {
                         TextInput::new(Speaker::minutes).required().min_value(5).max_value(120),
                         TextInput::new(Speaker::github)
                             .label("GitHub")
+                            .validation_attribute("GitHub account")
                             .alpha_dash()
                             .max_length(39)
-                            .prefix("github.com/"),
+                            .prefix("github.com/")
+                            .distinct(),
                         Toggle::new(Speaker::keynote),
                         TextInput::new(Speaker::email).email().required_if_accepted(Speaker::keynote),
+                        FileUpload::new(Speaker::headshot)
+                            .avatar()
+                            .disk("public")
+                            .directory("speakers")
+                            .visibility(FileVisibility::Public)
+                            .max_size_kb(1024),
                     ))
                 })
                 .item_label(Speaker::name)
@@ -1485,14 +1505,33 @@ impl MeetupResource {
 
 A repeater or a builder processes 500 items at most. Beyond that, a save that submits the list, or an edit page that loads it, fails with a `413` before any item is validated. `max_items_for_processing` sets another limit and `without_max_items_for_processing()` removes it. Neither is `max_items`, a validation rule whose error the user sees on the field.
 
-A `Builder` composes a list from blocks of several types. It binds to a `Json<Vec<E>>` column of an enum that derives `halogen::Blocks`, with `#[serde(tag = "type", content = "data")]`, whose variants each hold a struct that derives `halogen::Input`. `block` declares one type of block with its form, which takes only the fields of that variant's struct. The server validates each block as it does a repeater's item, and reports its errors under a path such as `sections.0.data.title`. A block's form follows the rules of an item form, and takes no file upload either, a rich editor's attachments included. A newsletter issue is made of headings, stories and sponsors:
+A `Builder` composes a list from blocks of several types. It binds to a `Json<Vec<E>>` column of an enum that derives `halogen::Blocks`, with `#[serde(tag = "type", content = "data")]`, whose variants each hold a struct that derives `halogen::Input`. `block` declares one type of block with its form, which takes only the fields of that variant's struct. A block's form is an item form, with everything above, and its fields name themselves under the block's type, such as `sections.story.post_id`. The server validates each block as it does a repeater's item, and reports its errors under a path such as `sections.0.data.title`.
+
+The user adds a block from a picker, which lists the types in the order the builder declares them. Each type is a `Block`, such as `IssueSection::sponsor`, which takes options of its own:
+
+- `label("Sponsor")` names it in the picker and on its blocks, rather than the variant's label, and `icon(Icon::BadgeDollarSign)` shows an icon beside that label.
+- `group("Media")` files it under a heading of the picker, after the types of no group.
+- `max_items(1)` takes at most that many blocks of the type: the picker stops offering it once the list holds them, and a save with more fails on the list, as "The sections field holds at most 1 Sponsor block."
+
+The builder shapes the picker and the blocks:
+
+| Option | Effect |
+|---|---|
+| `block_picker_columns(2)`, `block_picker_width(Width::Large)` | Lays the picker's types out in columns, or in `Breakpoints` whose count follows the screen's width, each group whole in one column, and lets the picker grow that wide. |
+| `searchable()` | Filters the picker's types by label as the user types, in the browser, for a builder of many types. |
+| `block_icons()` | Shows each block's icon in its heading, beside its type's label. |
+| `without_block_numbers()` | Leaves each block's position out of its heading. |
+| `block_previews()` | Shows each block's values as a View page would, with a button that opens its form, so a long list reads as the page that it makes. |
+
+The other options of a repeater, from `min_items` to `collapsed`, shape a builder's blocks in the same way. A newsletter issue is made of headings, stories, each of which may be one of the magazine's posts, and one sponsor at most, with its logo:
 
 ```rust
 # use app::*;
-use halogen::form::{Builder, Form, TextInput, Textarea};
+use halogen::Icon;
+use halogen::form::{Builder, FileUpload, FileVisibility, Form, Select, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, SponsorBlock, StoryBlock};
+use crate::models::{HeadingBlock, Issue, IssuePolicy, IssueSection, Post, SponsorBlock, StoryBlock};
 
 #[halogen::resource(model = Issue, policy = IssuePolicy, record_title_attribute = Issue::subject)]
 impl IssueResource {
@@ -1501,23 +1540,31 @@ impl IssueResource {
             TextInput::new(Issue::number).required().min_value(1).unique(),
             TextInput::new(Issue::subject).required().max_length(150),
             Builder::new(Issue::sections)
-                .block(IssueSection::heading, |heading| {
+                .block(IssueSection::heading.icon(Icon::Heading2), |heading| {
                     heading.components((TextInput::new(HeadingBlock::content).hidden_label().required(),))
                 })
-                .block(IssueSection::story, |story| {
+                .block(IssueSection::story.icon(Icon::Newspaper), |story| {
                     story.components((
+                        Select::relationship(StoryBlock::post_id, Post::title).label("Post"),
                         TextInput::new(StoryBlock::title).required().max_length(150),
                         Textarea::new(StoryBlock::summary).required().rows(3).max_length(500),
                         TextInput::new(StoryBlock::url).label("URL").required().url(),
                     ))
                 })
-                .block(IssueSection::sponsor, |sponsor| {
+                // An issue pays for itself with one sponsor at most.
+                .block(IssueSection::sponsor.icon(Icon::BadgeDollarSign).max_items(1), |sponsor| {
                     sponsor.columns(2).components((
                         TextInput::new(SponsorBlock::name).required().max_length(100),
                         TextInput::new(SponsorBlock::url).label("URL").required().url(),
                         Textarea::new(SponsorBlock::blurb).required().max_length(300).column_span_full(),
+                        FileUpload::new(SponsorBlock::logo)
+                            .image()
+                            .disk("public")
+                            .directory("sponsors")
+                            .visibility(FileVisibility::Public),
                     ))
                 })
+                .block_icons()
                 .add_action_label("Add a section")
                 .max_items(20)
                 .cloneable()
@@ -1912,6 +1959,7 @@ Each rule of a field runs on the server, in Laravel for Rust's validator:
 | `required()`, `required_on(Operation::Create)` | That the field has a value, on every page or on one. Text that is only whitespace has no value once the field [trims](#trimming-and-stripping) it. |
 | `required_if(Post::stage, Stage::Ready)`, `required_unless`, `required_with(Post::title)`, `required_without`, `required_if_accepted(Speaker::keynote)` | That the field has a value while another field equals a value, doesn't, has a value, has none, or is switched on, as Laravel's rules of those names do. Each is a [condition](#conditions) that the browser evaluates too, so the field's [mark](#the-required-mark) shows as the other field changes; `required_if` and `required_unless` type the value by the column, and `required_if_accepted` takes a `bool` column. Calls add up, and any one of them requires the field. |
 | `unique()`, `unique_where(\|rule\| ..)` | That no other row of the model's table, on its connection, holds the value, leaving out the record being edited. `unique_where` narrows the rows it compares through laravel-rust's `Unique` builder. |
+| `distinct()` | In a list's items, that no other item holds the value (see [Lists and blocks](#lists-and-blocks)). |
 | `exists_in(Category::id)`, `exists_in_where(Category::id, \|rule\| ..)` | That some row of another model's table holds the value in that column, which the column's type checks at compile time. `exists_in_where` narrows the rows through laravel-rust's `Exists` builder, as in `\|rule\| rule.filter(Category::parent_id.is_null())`. A field that chooses a related record does better as a [relationship select](#relationships), which offers only the records that the user may choose. |
 | `min_length`, `max_length`, `length`, `regex`, `not_regex`, `alpha`, `alpha_num`, `alpha_dash`, `ascii`, `uuid`, `ulid`, `ip`, `ipv4`, `ipv6`, `mac_address`, `json`, `hex_color`, `one_of`, `not_one_of` | The length of the text, its shape, or its value. |
 | `starts_with(["https://"])`, `ends_with`, `doesnt_start_with`, `doesnt_end_with` | That the text starts or ends with one of the values, or with none of them. |
