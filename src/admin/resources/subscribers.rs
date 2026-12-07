@@ -216,8 +216,7 @@ impl SubscriberResource {
                     .filters(["builder"]),
             ))
             .striped()
-            .cursor_paginate()
-            .select_current_page_only()
+            .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
             .without_query_persistence()

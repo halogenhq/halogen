@@ -129,7 +129,10 @@ impl CommentResource {
             .empty_state_description("Comments show here once a reader writes one.")
             .empty_state_icon(Icon::MessageSquare)
             .poll(Duration::from_secs(30))
+            .with_polling_toggle()
             .split_search_terms(false)
+            // The queue is read top-down: the next comments come in as a moderator scrolls past the last.
+            .infinite_scroll()
             .max_selectable_records(500)
             .record_click(RecordClick::Select)
             .record_color(|comment: &Comment| (comment.status == CommentStatus::Spam).then_some(Color::Danger))
