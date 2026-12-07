@@ -46,9 +46,10 @@ use halogen::table::{
     ImageColumn, Panel, QueryFilter, RecordActionsPosition, RecordClick, RelationKey, RelationValue, SelectFilter,
     Split, Stack, Table, TableDensity, TernaryFilter, TextColumn, TextSize,
 };
+use halogen::widgets::{ChartWidget, Curve, Dataset, EmptyState as WidgetEmptyState, Interval, Stat, TrendValue};
 use halogen::{
-    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasRelation, Icon, ModelResource, RecordAbility, Status,
-    Width,
+    ActionDefinition, ActionResult, Badge, BulkAction, Color, HasLabel, HasOptions, HasRelation, Icon, ModelResource,
+    RecordAbility, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
 use laravel::hash::PasswordHash;
@@ -3123,6 +3124,176 @@ fn tree_select() -> Vec<Value> {
     )]
 }
 
+/// A dashboard's widgets, each with its data, which the page holds under the widget's prop.
+fn widgets(name: &str, widgets: Vec<(&str, &str, &str, Value)>, expect: Vec<Value>) -> Value {
+    let data: serde_json::Map<String, Value> = widgets
+        .iter()
+        .map(|(name, _, _, data)| ((*name).to_owned(), data.clone()))
+        .collect();
+    let widgets: Vec<Value> = widgets
+        .iter()
+        .map(|(name, component, heading, _)| json!({ "name": name, "component": component, "heading": heading }))
+        .collect();
+    json!({ "name": name, "widgets": widgets, "data": data, "expect": expect })
+}
+
+/// What a case expects the page to show: an element that carries the renderer contract's `hook`, with `text` as
+/// its whole text.
+fn hook(hook: &str, text: &str) -> Value {
+    json!({ "hook": hook, "text": text })
+}
+
+/// What a case expects the page to show: an element of `role` named in the panel's own words, by the key of the
+/// message that names it and the message's replacements.
+fn role_named_with(role: &str, message: &str, replace: Value) -> Value {
+    json!({ "role": role, "name": { "message": message, "replace": replace } })
+}
+
+/// A chart's filter in the corpus: the window of the trend that it shows.
+#[derive(Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Window {
+    #[default]
+    Quarter,
+    Year,
+}
+
+impl HasLabel for Window {
+    fn label(&self) -> String {
+        match self {
+            Self::Quarter => "Last 12 weeks".into(),
+            Self::Year => "This year".into(),
+        }
+    }
+}
+
+impl HasOptions for Window {
+    const VALUES: &'static [Self] = &[Self::Quarter, Self::Year];
+}
+
+/// The week of a trend that starts on Monday `day` of November 2026.
+fn week(day: i8, aggregate: f64, partial: bool) -> TrendValue {
+    TrendValue {
+        start: civil::date(2026, 11, day).at(0, 0, 0, 0),
+        interval: Interval::Week,
+        aggregate,
+        partial,
+    }
+}
+
+fn chart_widgets() -> Vec<Value> {
+    let news = [week(23, 3.0, false), week(30, 5.0, true)];
+    let heading = json!({ "heading": "Posts per week" });
+    vec![
+        widgets(
+            "A weekly trend stacked by section, with its filter and its collapse, and its week in progress",
+            vec![(
+                "posts-per-week",
+                "ChartWidget",
+                "Posts per week",
+                serde_json::to_value(
+                    ChartWidget::bar()
+                        .trend("News", &news)
+                        .dataset(Dataset::new("Tutorials", [1.0, 2.0]).color(Color::Info))
+                        .stacked()
+                        .curve(Curve::Smooth)
+                        .max_height(240)
+                        .filter(&Window::Quarter)
+                        .collapsible(),
+                )
+                .unwrap(),
+            )],
+            vec![
+                hook("data-halogen-chart-labels", "Nov 23"),
+                hook("data-halogen-chart-labels", "Nov 30"),
+                role_named_with("combobox", "widgets.chart.filter", heading.clone()),
+                role_named_with("button", "widgets.chart.collapse", heading),
+            ],
+        ),
+        widgets(
+            "A partition as a polar area, a radar, and a bubble chart",
+            vec![
+                (
+                    "posts-by-section",
+                    "ChartWidget",
+                    "Posts by section",
+                    serde_json::to_value(
+                        ChartWidget::polar_area()
+                            .labels(["News", "Tutorials"])
+                            .dataset(Dataset::new("Posts", [8.0, 3.0])),
+                    )
+                    .unwrap(),
+                ),
+                (
+                    "reading",
+                    "ChartWidget",
+                    "Reading by section",
+                    serde_json::to_value(
+                        ChartWidget::radar()
+                            .labels(["News", "Tutorials", "Opinion"])
+                            .dataset(Dataset::new("Views", [120.0, 80.0, 40.0])),
+                    )
+                    .unwrap(),
+                ),
+                (
+                    "talks",
+                    "ChartWidget",
+                    "Talks by length and audience",
+                    serde_json::to_value(
+                        ChartWidget::bubble()
+                            .dataset(Dataset::bubbles("Talks", [(20.0, 40.0, 3.0), (45.0, 90.0, 5.0)])),
+                    )
+                    .unwrap(),
+                ),
+            ],
+            vec![
+                text("Posts by section"),
+                text("Reading by section"),
+                text("Talks by length and audience"),
+            ],
+        ),
+        widgets(
+            "A chart without values, which shows its empty state and its action",
+            vec![(
+                "audience-growth",
+                "ChartWidget",
+                "Audience growth",
+                serde_json::to_value(
+                    ChartWidget::line().empty_state(
+                        WidgetEmptyState::new("No subscribers yet")
+                            .description("Readers who subscribe show here.")
+                            .action("Add a subscriber", "/admin/subscribers/create"),
+                    ),
+                )
+                .unwrap(),
+            )],
+            vec![text("No subscribers yet"), role("link", "Add a subscriber")],
+        ),
+        widgets(
+            "Stats with an icon, a link to the records they count, colors and a sparkline",
+            vec![(
+                "posts-overview",
+                "StatsOverviewWidget",
+                "Posts",
+                json!({
+                    "stats": [
+                        Stat::new("Published", 112)
+                            .icon(Icon::Newspaper)
+                            .url("/admin/posts?tab=published")
+                            .description("In the last 30 days")
+                            .color(Color::Success)
+                            .description_color(Color::Gray)
+                            .chart_color(Color::Info)
+                            .chart([3.0, 5.0, 4.0, 8.0]),
+                        Stat::new("Pending comments", 4),
+                    ],
+                }),
+            )],
+            vec![text("Published"), text("112"), any("link"), text("Pending comments")],
+        ),
+    ]
+}
+
 /// The corpus, by file: what each covers, and its cases.
 fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
     vec![
@@ -3311,6 +3482,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "tree-select",
             "Select::tree, a related record chosen in a tree.",
             tree_select(),
+        ),
+        (
+            "chart-widgets",
+            "ChartWidget's kinds, trends, options, filter, collapse and empty state, and StatsOverviewWidget's stats.",
+            chart_widgets(),
         ),
     ]
 }

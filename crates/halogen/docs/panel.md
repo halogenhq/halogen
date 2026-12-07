@@ -25,7 +25,7 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. It mounts its pages, its login pages and its renderer's bundle under one path, `/admin` unless you choose another, and serves them through a middleware stack of its own rather than through the application's `web` routes: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. `halogen:install`, which [Installation](installation.md) runs, writes the panel into `src/admin/mod.rs` and registers it in `src/app.rs` with `providers.add(admin::panel())`.
+A panel is a Laravel for Rust service provider. It mounts its pages, its login pages and its renderer's bundle under one path, `/admin` unless you choose another, and serves them through a middleware stack of its own rather than through the application's `web` routes: encrypted cookies, the session, CSRF protection, the request's locale, Inertia and a strict Content Security Policy. `halogen:install`, which [Installation](installation.md) runs, writes the panel into `src/admin/mod.rs` with an empty [dashboard](#the-dashboard) in `src/admin/dashboard.rs`, and registers it in `src/app.rs` with `providers.add(admin::panel())`.
 
 The panel's type parameter is the application's user model, as in `Panel<User>`. Users log in through the session guard, with the model's login field and their password. `Panel::new` takes the rule that decides who may use the panel: a policy method that reads the user alone, without a record, such as `AdminPolicy::view_panel`. The panel asks it on every request of a logged-in user, so someone whose access is withdrawn is shut out at their next click. `halogen::any_user` lets every logged-in user in. It is meant for development, and [`halogen:doctor`](deployment.md#checking-a-release) reports it in any other environment.
 
@@ -215,7 +215,7 @@ The panel's name heads the sidebar and closes the title of every browser tab, as
 
 ### Precision
 
-Halogen draws the panel in its Precision design system: graphite surfaces with a single cobalt accent, Inter for text and JetBrains Mono for code, compact controls that grow to 44 px on a touch screen, and motion that stops when the system asks for reduced motion. Every color, surface, line, font, radius, shadow, duration and density is one of Precision's tokens, a CSS variable with one value for light mode and another for dark. The tokens belong to `@halogenhq/core`, so the stylesheets of all renderers read the same ones. In both modes, text has a contrast of at least 4.5:1 against its background, and the boundary and focus ring of each control at least 3:1. A [custom theme](#custom-theme) may override any of these variables.
+Halogen draws the panel in its Precision design system: graphite surfaces with a single cobalt accent, Inter for text and JetBrains Mono for code, compact controls that grow to 44 px on a touch screen, and motion that stops when the system asks for reduced motion. Every color, surface, line, font, radius, shadow, duration and density is one of Precision's tokens, a CSS variable with one value for light mode and another for dark. The tokens belong to `@halogenhq/core`, so the stylesheets of all renderers read the same ones. In both modes, text has a contrast of at least 4.5:1 against its background, and the boundary and focus ring of each control, and each mark of a chart, at least 3:1. A [custom theme](#custom-theme) may override any of these variables.
 
 ### Brand colors
 
@@ -289,12 +289,15 @@ The panel marks its main parts with attributes whose names and places hold from 
 | `data-halogen-page-header` | A page's heading, with its header actions. |
 | `data-halogen-table` | A table with its tabs, search, filters and pagination: a resource's list, a relation manager's, or a table widget's. |
 | `data-halogen-form` | A form's grid of fields. |
+| `data-halogen-chart-labels` | Each label along a [chart](#charts)'s category axis: the buckets of a trend, the groups of a partition, or the points around a radar. |
 
 ```css
 [data-halogen-page-header] h1 {
     font-family: var(--font-serif);
 }
 ```
+
+The Forge's screenshot tests hide its charts' dates with `[data-halogen-chart-labels] { visibility: hidden }`, since the charts count back from the day of the run.
 
 ## Icons
 
@@ -312,7 +315,7 @@ The panel's icons are lucide's, named by `halogen::Icon`, as in `Icon::Newspaper
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](resources.md#relation-managers). |
 | `ExportAction`, `ImportAction` | A resource's [export and import](resources.md#exports-and-imports) actions. |
 
-`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon`, from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, an action, a column or an entry. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space the size of an icon, and registering one name twice throws.
+`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon`, from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space the size of an icon, and registering one name twice throws.
 
 The Forge's anvil is filled rather than stroked, in the color of the text around it, as the panel's own icons are:
 
@@ -440,7 +443,7 @@ A field's own modifier always wins over the panel's default. A form built for a 
 
 Halogen's interface is in English, from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` teaches it another locale, or, given `en`, rewords some of its English messages. The JSON maps the catalog's keys to messages, as in `{ "resources.created": "Đã tạo." }`. A key that the JSON leaves out falls back to English, and a key that the catalog doesn't have, such as a misspelt one, fails the boot. A plural message takes one key per CLDR category (`key.one`, `key.other`, …), as the login's wait does with `auth.throttled.one` and `auth.throttled.other`, and the `layout.direction` message, `ltr` or `rtl`, sets `<html dir>`. The Forge loads its Vietnamese with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
 
-`locale("vi")` sets the panel's locale, `en` unless set, which needs messages from Halogen or from `translations`. `locale_using(|request, user| ..)` picks a locale for each request, from the user's settings, the `Accept-Language` header or anything else the request carries. When it returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `vi-VN` reads `vi`. The Forge serves each member of staff in the language they chose, and a guest in the browser's first language.
+`locale("vi")` sets the panel's locale, `en` unless set, which needs messages from Halogen or from `translations`. `locale_using(|request, user| ..)` picks a locale for each request, from the user's settings, the `Accept-Language` header or anything else the request carries. When it returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `vi-VN` reads `vi`. The Forge serves each member of staff in the language they chose, and a guest in the browser's first language. The locale also writes the panel's numbers and dates, the buckets of a chart's trend among them.
 
 Halogen's catalog holds Halogen's own words. The labels in the application's builders belong to the application, and a label given as text, such as `label("Starts")`, reads the same in every locale. An application in several languages keeps its words in a catalog of its own: an enum that derives `Catalog`, with a variant per key and each locale's messages as a flat JSON object, in the format of Halogen's catalogs. A variant's key is its name in snake case, unless `#[key("..")]` names another. The builders take a variant wherever they take a label, so the compiler checks every key, and the panel renders the message in the request's locale, falling back to `en`:
 
@@ -475,7 +478,7 @@ Fields, columns, filters, table tabs, entries, export columns and actions all ta
 
 ## Time zones
 
-Every date and time that the panel shows or reads is in the panel's time zone, whatever the browser's: the date and time columns and entries, the pickers of instants, the days that date filters compare, and the timestamps that exports write. `timezone("Asia/Ho_Chi_Minh")` sets the zone by its IANA name. It is UTC unless set, the zone of laravel-rust's clock, and a name missing from the zone database fails the boot. `timezone_using(|user| ..)` gives each logged-in user a zone of their own, such as one from their settings; a user without one, or with a name missing from the database, gets the panel's zone, as guests do. The Forge runs on Hanoi time, and staff who work elsewhere read times in the zone that an admin sets for them on the Staff form.
+Every date and time that the panel shows or reads is in the panel's time zone, whatever the browser's: the date and time columns and entries, the pickers of instants, the days that date filters compare, the hours and minutes of a chart's trend, and the timestamps that exports write. `timezone("Asia/Ho_Chi_Minh")` sets the zone by its IANA name. It is UTC unless set, the zone of laravel-rust's clock, and a name missing from the zone database fails the boot. `timezone_using(|user| ..)` gives each logged-in user a zone of their own, such as one from their settings; a user without one, or with a name missing from the database, gets the panel's zone, as guests do. The Forge runs on Hanoi time, and staff who work elsewhere read times in the zone that an admin sets for them on the Staff form.
 
 A picker of an instant reads what the user types as a time in that zone, shows the zone beside its input and sends the instant in UTC, and its `min_date` and `max_date` are days in that zone. `DateTimePicker::timezone` pins one picker to a zone of its own, as The Forge does to set its meetups in Hanoi time wherever the organiser is (see [Dates and times](fields.md#dates-and-times)). A date alone, from a `civil::Date` column, and a wall time, from a `civil::DateTime` column, belong to no zone and read the same everywhere. Exports write instants in ISO 8601 with the zone's offset, as in `2026-03-05T03:00:00+07:00`, and a queued export writes in the zone of the request that queued it.
 
@@ -497,7 +500,9 @@ These options govern how the panel handles requests and writes:
 
 ## The dashboard
 
-The panel opens on its dashboard: a grid of [widgets](#widgets), with an optional form of filters above it that the widgets read. A panel without a dashboard shows links to its pages there instead. A dashboard is a type that implements `Dashboard`, which `.dashboard::<AdminDashboard>()` registers. Its filters are a struct that derives `halogen::Input`, as an action's input does. The Forge's filters narrow its charts to a range of days:
+The panel opens on its dashboard: a grid of [widgets](#widgets), with an optional form of filters above it that the widgets read. A panel without a dashboard shows links to its pages there instead. A dashboard is a type that implements `Dashboard`, which `.dashboard::<AdminDashboard>()` registers. `halogen:install` writes one without widgets or filters into `src/admin/dashboard.rs` and registers it, and `make:halogen-widget` adds each widget that it writes to its list (see [Writing a widget](#writing-a-widget)).
+
+A dashboard's filters are a struct that derives `halogen::Input`, as an action's input does. The Forge's filters narrow its charts to a range of days:
 
 ```rust
 use laravel::time::civil;
@@ -526,7 +531,7 @@ use halogen::widgets::Widgets;
 use laravel::time::ToSpan;
 
 use crate::admin::dashboard::DashboardFilters;
-use crate::admin::widgets::{AudienceOverview, NewSubscribers, PendingComments, WriterFees};
+use crate::admin::widgets::{AudienceOverview, NewSubscribers, PendingComments, PostsByCategory, WriterFees};
 use crate::models::{PostPolicy, SubscriberPolicy, User};
 
 pub struct AdminDashboard;
@@ -551,8 +556,9 @@ impl Dashboard for AdminDashboard {
             .add_with::<NewSubscribers>(|widget| {
                 widget.can_view(SubscriberPolicy::view_any).cache(10.minutes(), 1.hour())
             })
+            .add::<PostsByCategory>()
             // Comments arrive while the moderators work through the queue.
-            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)))
+            .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
     }
 }
 # fn main() {}
@@ -566,22 +572,84 @@ The filters' form is built like a schema page's form, over the `Filters` struct.
 
 ## Widgets
 
-A widget is a type that implements `Widget`. `HEADING` and `DESCRIPTION` give it a title, `Content` is the kind of thing it shows, and `content` computes it from a `Context`, which holds the user, the dashboard's filters and, on a resource's page, the list's table query or the record's key. A widget counts only what its user may see: `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource. `laravel make:halogen-widget PostsOverview` writes a stats overview, `--chart` a chart, and `--table --resource PostResource` a table.
+A widget is a type that implements `Widget`. `Content` is the kind of thing it shows, and `content` computes it from a `Context`, which holds the user, the dashboard's filters and, on a resource's page, the list's table query or the record's key. `HEADING` and `DESCRIPTION` give it a title. `fn heading(context)` computes the heading instead, for the user and the filters, such as one that names the days that the widget counts; it runs with the page, before the content. A widget counts only what its user may see: `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource.
 
 | Content | Shows |
 |---|---|
-| `StatsOverviewWidget::new([..])` | Figures side by side, each a `Stat` with a `description`, a `description_icon`, a `color`, a `chart` of its trend and `money("VND")`. `Stat::count::<Post>()`, `sum`, `avg`, `min` and `max` compute one over the model's query or over `.query(..)`. |
-| `ChartWidget::line()`, `bar()`, `area()`, `pie()`, `doughnut()` | A chart of `labels` and `dataset`s, or of a `trend`, which `Trend::count(query, Post::created_at).per(Interval::Day).last(30)` computes, for instance. |
-| `TableWidget::<CommentResource>::new()` | A resource's table under a query string of its own, with `filter`, `default_sort` and `per_page`, authorized by the resource's `view_any`. |
+| `StatsOverviewWidget::new([..])` | Figures side by side (see [Stats](#stats)). |
+| `ChartWidget::line()`, `bar()`, `area()`, `pie()`, `doughnut()`, `polar_area()`, `radar()`, `scatter()`, `bubble()` | A chart of values, a trend or a partition (see [Charts](#charts)). |
+| `TableWidget::<CommentResource>::new()` | A resource's table, with its record actions if the widget offers them (see [Table widgets](#table-widgets)). |
 | A struct that implements `CustomWidget` | A component of the application's asset module, rendered with the struct as its `data` (see [Plugins](plugins.md#custom-fields-columns-and-entries)). |
+
+### Stats
+
+A stats overview shows its figures side by side, each a `Stat` with a label and a value: a number, which the renderer writes in the page's locale, or a text. `Stat::new("Uptime", "99.9%")` takes a value that the application computed. `Stat::count::<Post>()` counts the model's records and takes its label from the model, in plural, as the resource's navigation item does: "Subscribers" for `Subscriber`. `Stat::sum(Post::fee)`, `avg`, `min` and `max` aggregate a numeric column, labelled with the column's name. `query(..)` aggregates the records of a query rather than all of the model's, `label(..)` names the figure otherwise, and awaiting the stat runs the query.
+
+A stat takes these options:
+
+- `icon(Icon::Users)` shows an icon beside its label.
+- `url(..)` makes the whole card a link to the records it counts. `ListUrl::<CommentResource>::new().tab("pending").url()?` builds the URL of a resource's list, typed by the resource, opening on a tab and with `filter(Comment::status, ..)` or `filter_named("mine", true)` set.
+- `description` and `description_icon` add a line under the value, and `chart([..])` a sparkline of its trend, such as a `Trend`'s values.
+- `color` colors the description and the sparkline, and `description_color` and `chart_color` color each of them apart.
+- `money("VND")` writes the value as an amount of money in that currency, in the viewer's locale.
+- `compare_previous(Subscriber::created_at, 30)` aggregates the records dated within the last 30 days by that column, and the same aggregate over the 30 days before them, and shows the change under the value, as "+12% vs the previous 30 days", in the success color when it went up and the danger color when it went down. With nothing to compare against, such as no records in the earlier days, the stat shows no change.
+
+The Forge's morning figures lead a moderator to the moderation queue's Pending tab, and show an editor how the audience grew:
+
+```rust
+# use app::*;
+use halogen::widgets::{Context, Interval, ListUrl, Stat, StatsOverviewWidget, Trend, Widget};
+use halogen::{Color, Icon};
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentStatus, Subscriber, SubscriberStatus, User};
+
+/// The readers who subscribed over the last 30 days, and the comments waiting for a moderator.
+pub struct MorningFigures;
+
+impl Widget for MorningFigures {
+    type User = User;
+    type Filters = ();
+    type Content = StatsOverviewWidget;
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+        let subscribed = || Subscriber::query().filter(Subscriber::status.eq(SubscriberStatus::Subscribed));
+        let days = Trend::count(subscribed(), Subscriber::created_at)
+            .per(Interval::Day)
+            .last(30)
+            .await?;
+        Ok(StatsOverviewWidget::new([
+            Stat::count::<Subscriber>()
+                .query(subscribed())
+                .label("New subscribers")
+                .compare_previous(Subscriber::created_at, 30)
+                .await?
+                .icon(Icon::Users)
+                .color(Color::Success)
+                .chart(days.iter().map(|day| day.aggregate)),
+            Stat::count::<Comment>()
+                .query(Comment::query().filter(Comment::status.eq(CommentStatus::Pending)))
+                .label("Pending comments")
+                .await?
+                .icon(Icon::MessageSquare)
+                .url(ListUrl::<CommentResource>::new().tab("pending").url()?),
+        ]))
+    }
+}
+# fn main() {}
+```
+
+An overview without stats shows its `empty_state` in their place: `EmptyState::new("No meetups held yet")` with a `description`, an `icon` and an `action("Plan a meetup", url)`, a link to the page where the data comes from. The Forge's venue page shows one until the venue has held a meetup, with the link for those who may plan one. Without an empty state, an overview without stats shows nothing.
+
+Stats compute their own figures, so the panel's figures can carry any query, as The Forge's writer fees do:
 
 ```rust
 # use app::*;
 use halogen::Color;
-use halogen::widgets::{ChartWidget, Context, Interval, Stat, StatsOverviewWidget, Trend, Widget};
+use halogen::widgets::{Context, Stat, StatsOverviewWidget, Widget};
 use laravel::time::today;
 
-use crate::models::{Post, Subscriber, User};
+use crate::models::{Post, User};
 
 /// What the magazine owes its writers for the posts published this month.
 pub struct WriterFees;
@@ -602,27 +670,194 @@ impl Widget for WriterFees {
         ]))
     }
 }
+# fn main() {}
+```
 
-/// The readers who subscribed each day of the last 30.
-pub struct NewSubscribers;
+### Charts
 
-impl Widget for NewSubscribers {
+A chart's kind sets how it draws its datasets:
+
+- A line, bar or area chart draws each dataset's values along its `labels`, one value per label.
+- A pie, doughnut or polar area chart draws its first dataset as slices. A polar area's slices share the circle equally, and each reaches out as far as its value.
+- A radar chart draws each dataset's values around a center, one spoke per label.
+- A scatter chart draws the points of `Dataset::points("Talks", [(20.0, 40.0)])`, and a bubble chart the points of `Dataset::bubbles("Talks", [(20.0, 40.0, 3.0)])`, each as large as its third value.
+
+`Dataset::new("Posts", [3.0, 5.0])` adds the values of a dataset. `color(Color::Info)` gives a dataset its color, and the datasets without one take the colors of the panel's chart palette in turn, each at a contrast of 3:1 against a card in light and dark mode. Under the drawing, "Show the data" opens the chart's values as a table, which is what assistive technology reads, since the drawing itself is hidden from it.
+
+#### Trends
+
+A trend aggregates a model's records per bucket of a date column: `Trend::count(query, Post::published_at)` counts them, and `sum`, `avg`, `min` and `max` take the column to aggregate after the date. `per(..)` sets the bucket, `Interval::Minute`, `Hour`, `Day`, `Week`, `Month` or `Year`, a day unless set. `last(8)` covers the last eight buckets, the current one included, and `between(from, to)` the buckets of the rows dated from one day to the other; the last 30 unless set. Every bucket of the range has a value, `0` for one without records, so the chart's labels are evenly spaced.
+
+The buckets follow the date column's time in UTC, as laravel-rust stores it, and a trend reads the same on PostgreSQL, MySQL, MariaDB and SQLite. A week starts on Monday, as ISO 8601 weeks do, unless `week_starts_on(Weekday::Sunday)` names another day.
+
+`chart.trend("Posts", &weeks)` adds a trend's values as a dataset and its buckets as the chart's labels. The renderer writes each bucket in the page's locale: a day or a week by its first day, as "Nov 30", a month as "Dec 2026", and a year as "2026", in UTC as the bucket is; an hour or a minute in the user's [time zone](#time-zones). The bucket still in progress, such as this week, shows as a lighter bar or a hollow point, and as "Nov 30, 2026 (so far)" in the table, so a week cut short doesn't read as a fall. A chart with several trends over one range stacks them with `stacked()`, as The Forge's posts list does with the posts that each section published each week:
+
+```rust
+# use app::*;
+use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+
+use crate::models::{Category, Post, User};
+
+/// The posts published in each of the last eight weeks, stacked by section.
+pub struct WeeklyPosts;
+
+impl Widget for WeeklyPosts {
     type User = User;
     type Filters = ();
     type Content = ChartWidget;
 
-    const HEADING: Option<&'static str> = Some("New subscribers");
+    const HEADING: Option<&'static str> = Some("Published per week");
 
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let days = Trend::count(Subscriber::query(), Subscriber::created_at)
-            .per(Interval::Day)
-            .last(30)
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
+        let sections = Category::query()
+            .filter(Category::parent_id.is_null())
+            .order_by(Category::name.asc())
+            .get()
             .await?;
-        Ok(ChartWidget::line().trend("Subscribers", &days))
+        let mut chart = ChartWidget::bar().stacked();
+        for section in sections {
+            let weeks = Trend::count(posts.clone().filter(Post::category_id.eq(section.id)), Post::published_at)
+                .per(Interval::Week)
+                .last(8)
+                .await?;
+            chart = chart.trend(section.name, &weeks);
+        }
+        Ok(chart)
     }
 }
 # fn main() {}
 ```
+
+#### Partitions
+
+A partition aggregates a model's records per related record in one `GROUP BY`, which joins the related model for the groups' labels: `Partition::count(posts, Post::category_id).labels(Category::name).await?`. It groups by a foreign key, the column that a relationship select writes, and `labels` takes a text column of the model whose key that column holds, so a label of any other model fails to compile. A record without a related one is left out. `sum`, `avg`, `min` and `max` take the column to aggregate after the foreign key, and `chart.partition("Posts", &sections)` adds the groups as a dataset under their labels:
+
+```rust
+# use app::*;
+use halogen::widgets::{ChartWidget, Context, Partition, Widget};
+
+use crate::models::{Category, Post, User};
+
+/// The published posts of each section.
+pub struct SectionShare;
+
+impl Widget for SectionShare {
+    type User = User;
+    type Filters = ();
+    type Content = ChartWidget;
+
+    const HEADING: Option<&'static str> = Some("Published posts by section");
+
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let posts = context.scope::<Post>(Post::query()).filter(Post::published.eq(true));
+        let sections = Partition::count(posts, Post::category_id).labels(Category::name).await?;
+        Ok(ChartWidget::doughnut().partition("Posts", &sections))
+    }
+}
+# fn main() {}
+```
+
+#### Chart options
+
+- `stacked()` stacks the datasets' values on each other, as the parts of a whole.
+- `horizontal()` lays a bar chart on its side, with the labels down the side.
+- `y_axis(format)` writes the value axis's numbers, and the values in the tooltip and the table, with a `halogen::schema::NumberFormat`, such as an amount of money in a currency or in its short form.
+- `max_height(240)` lets the drawing grow no taller than that many pixels.
+- `collapsible()` lets the viewer hide the drawing, and show it again, under the chart's heading.
+- `curve(Curve::Smooth)` joins a line's or an area's values with a curve, and `Curve::Step` with steps. Values join with straight lines unless set, as counts need, since a curve suggests values between them that never happened.
+- `empty_state(EmptyState::new(..))` shows in the place of a chart without values, as a stats overview's does; without one, the chart says that it has no data to show.
+
+#### A chart's filter
+
+A chart may offer a choice above its drawing, such as how far back it goes. The options are a type of the application, an enum that derives `HasLabel` and `HasOptions` with a `Default`. `context.chart_filter::<GrowthPeriod>()` reads the option that the viewer picked, or the default, and `filter(&period)` offers the options with that one picked. The query string carries the pick under the widget's name, as `audience-growth[filter]=yearly`, and picking another option reloads that chart alone, once any save in flight has finished:
+
+```rust
+# use app::*;
+use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{Subscriber, User};
+
+/// The readers who subscribed each month of the last year, or each year of the last ten.
+pub struct Growth;
+
+/// How far back the growth goes.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Period {
+    #[default]
+    #[label("Last 12 months")]
+    LastYear,
+    #[label("By year")]
+    Yearly,
+}
+
+impl Widget for Growth {
+    type User = User;
+    type Filters = ();
+    type Content = ChartWidget;
+
+    const HEADING: Option<&'static str> = Some("Audience growth");
+
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let period = context.chart_filter::<Period>();
+        let subscribers = Trend::count(Subscriber::query(), Subscriber::created_at);
+        let buckets = match period {
+            Period::LastYear => subscribers.per(Interval::Month).last(12),
+            Period::Yearly => subscribers.per(Interval::Year).last(10),
+        }
+        .await?;
+        Ok(ChartWidget::area().trend("Subscribers", &buckets).filter(&period))
+    }
+}
+# fn main() {}
+```
+
+### Table widgets
+
+`TableWidget::<CommentResource>::new()` shows a resource's table, authorized by the resource's `view_any` and narrowed to the records of the resource's scope for the user. The widget's heading heads the table. Its search, sort, filters and page live in the query string under the widget's name, as `pending-comments[page]=2`, apart from the page's own and other widgets' tables, and each of them reloads the widget alone. The widget's content sets what a query string that sets nothing reads, and narrows the table:
+
+- `columns((Comment::body, Comment::created_at))` shows those columns of the table alone, in that order.
+- `query(|query| query.filter(..))` narrows the records within the resource's scope. The closure captures what it reads of the widget's context.
+- `filter(TAB, "pending")` sets a filter of the table, or its tab, unless the query string sets the table's filters, and `default_sort(Comment::created_at, SortDirection::Desc)` sorts it.
+- `per_page(10)` shows a page size that the resource's table offers.
+- `limit(5)` shows the first five records of the sort, without a pager, and `without_pagination()` the first page of the table's size, without a pager.
+- `with_actions()` offers the table's record actions on each row. They run, and are authorized, as on the resource's list, and their modals open over the dashboard.
+
+The Forge's moderators approve comments from the dashboard as from the moderation queue:
+
+```rust
+# use app::*;
+use halogen::table::{SortDirection, TAB};
+use halogen::widgets::{Context, TableWidget, Widget};
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, User};
+
+/// The comments waiting for a moderator, newest first, with the queue's row actions.
+pub struct ModerationQueue;
+
+impl Widget for ModerationQueue {
+    type User = User;
+    type Filters = ();
+    type Content = TableWidget<CommentResource>;
+
+    const HEADING: Option<&'static str> = Some("Pending comments");
+
+    async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<CommentResource>> {
+        Ok(TableWidget::new()
+            .filter(TAB, "pending")
+            .default_sort(Comment::created_at, SortDirection::Desc)
+            .with_actions())
+    }
+}
+# fn main() {}
+```
+
+### Placement and loading
 
 The panel authorizes every widget for the user before any of the widget's queries runs. Each widget's data is a page prop of its own, which the page asks for right after it renders, so a slow widget holds up no other and a failing one shows its error in its own place. `add` lists a widget as it is, and `add_with` sets its options:
 
@@ -630,11 +865,16 @@ The panel authorizes every widget for the user before any of the widget's querie
 |---|---|
 | `can_view(PostPolicy::view_fee)` | Shows the widget only to the users whom the policy method allows. Anyone else neither sees it nor receives its data, and its content never runs for them. |
 | `eager()` | Delivers its data with the page itself rather than just after it. |
-| `poll(Duration::from_secs(30))` | Fetches its data again at that interval for as long as the page stays open. |
+| `poll(Duration::from_secs(30))` | Fetches its data again at that interval for as long as the page stays open, pausing while a save is in flight. |
 | `cache(10.minutes(), 1.hour())` | Caches its data, fresh for the first span and then, until the second, shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
 | `column_span(2)`, `column_span_full()` | How many of the grid's columns it covers. |
+| `placeholder_height(320)` | Holds its place at that many pixels while its data loads, rather than at its kind's height, so the page doesn't move when the data comes. |
 
-A resource's pages hold widgets too: `header_widgets` lists the ones above its list and record pages, and `footer_widgets` the ones below. The Forge's posts list opens with a chart of the posts published each week.
+A resource's pages hold widgets too: `header_widgets` lists the ones above its list and record pages, and `footer_widgets` the ones below. The Forge's posts list opens with the posts published each week, its subscribers list with the audience's growth, and a venue's page with the meetups it has held.
+
+### Writing a widget
+
+`laravel make:halogen-widget PostsOverview` writes a stats overview into `src/admin/widgets`, `--chart` a line chart, and `--table --resource PostResource` a table of the resource's records. `--model Post` starts a stats overview or a chart from a model: the stats count its records with `Stat::count::<Post>()`, and the chart is a trend of the records created each day of the last 30, by the model's `created_at` or its first timestamp. The generator adds the widget to the dashboard's list in `src/admin/dashboard.rs`, as `halogen:install` wrote it, and `--without-dashboard` leaves it for a resource's page.
 
 ## Schema pages
 
@@ -778,7 +1018,7 @@ The bell refreshes its count every 30 seconds. `database_notifications_polling_i
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
 | `timezone`, `timezone_using` | [Time zones](#time-zones). |
 | `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts`, `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption`, `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk` | [Requests and writes](#requests-and-writes). |
-| `dashboard` | The [dashboard](#the-dashboard). |
+| `dashboard` | The [dashboard](#the-dashboard) and its [widgets](#widgets). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order the sidebar lists them. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages) or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |

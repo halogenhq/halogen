@@ -1345,7 +1345,43 @@ pollingInterval?: number | null,
 /**
  * Whether its data comes with the page rather than right after it.
  */
-eager?: boolean, };
+eager?: boolean,
+/**
+ * The height in pixels of the placeholder that holds the widget's place while its data loads,
+ * rather than the one its component takes.
+ */
+placeholderHeight?: number | null, };
+
+/**
+ * The data of a `TableWidget`: its resource's schema and a page of its records, as a relation
+ * manager's tab receives them, with the record actions that the widget offers, and whether the
+ * table has a pager.
+ */
+export type TableWidgetData = {
+/**
+ * The resource, as the user may see it, with the columns that the widget shows.
+ */
+resource: Resource,
+/**
+ * The page of records that the widget's query asks for.
+ */
+records: Records,
+/**
+ * What the user may do to each record of the page.
+ */
+can: RecordAbilities,
+/**
+ * What each record action is on each record of the page, when the widget offers them.
+ */
+recordActions: RecordActionStates,
+/**
+ * The table's search, sort, filters, tab and page.
+ */
+query: TableQuery,
+/**
+ * Whether the table pages its records, rather than showing the first of them alone.
+ */
+paginated: boolean, };
 
 /**
  * The data of a `StatsOverviewWidget`.
@@ -1354,7 +1390,11 @@ export type StatsOverview = {
 /**
  * The stats, in order.
  */
-stats: Array<Stat>, };
+stats: Array<Stat>,
+/**
+ * What shows in their place when there are none.
+ */
+emptyState?: WidgetEmptyState | null, };
 
 /**
  * One labelled figure of a stats overview.
@@ -1373,6 +1413,14 @@ value: number | string | null,
  */
 numeric?: NumberFormat | null,
 /**
+ * The icon beside the label.
+ */
+icon?: Icon | null,
+/**
+ * The page that the stat leads to, such as the list of the records it counts.
+ */
+url?: string | null,
+/**
  * The text under the value.
  */
 description?: string | null,
@@ -1381,17 +1429,30 @@ description?: string | null,
  */
 descriptionIcon?: Icon | null,
 /**
- * The color of the description, its icon and the sparkline.
+ * The color of the description and of the sparkline, unless they set their own.
  */
 color?: Color | null,
 /**
+ * The color of the description and its icon.
+ */
+descriptionColor?: Color | null,
+/**
+ * The color of the sparkline.
+ */
+chartColor?: Color | null,
+/**
  * The points of a sparkline under the figure.
  */
-chart?: Array<number>, };
+chart?: Array<number>,
+/**
+ * How the value compares with the one of the period before it.
+ */
+comparison?: StatComparison | null, };
 
 /**
- * The data of a `ChartWidget`: a value of each dataset per label. A pie or doughnut chart shows
- * its first dataset, a slice per label.
+ * The data of a `ChartWidget`: a value of each dataset per label, or for a scatter or bubble
+ * chart, each dataset's points. A pie, doughnut or polar area chart shows its first dataset, a
+ * slice per label.
  */
 export type Chart = {
 /**
@@ -1399,21 +1460,64 @@ export type Chart = {
  */
 type: ChartType,
 /**
- * The labels along the x axis, or of the slices of a pie.
+ * The labels along the category axis, around a radar, or of a pie's slices.
  */
 labels: Array<string>,
 /**
  * The series of values, each a line, a set of bars or a pie.
  */
-datasets: Array<ChartDataset>, };
+datasets: Array<ChartDataset>,
+/**
+ * When the labels are the starts of buckets of time, the span of each bucket. The labels are
+ * then ISO 8601 dates, as `2026-12-03`, or for a minute or an hour, times in UTC, as
+ * `2026-12-03T10:00:00Z`, which the renderer writes in the page's locale and time zone.
+ */
+interval?: Interval | null,
+/**
+ * Whether the last label's bucket is still in progress, as today's is, which the renderer
+ * marks.
+ */
+partial?: boolean,
+/**
+ * Whether the datasets' values stack on each other rather than stand side by side.
+ */
+stacked?: boolean,
+/**
+ * Whether the bars lie along the horizontal axis, with the labels down the side.
+ */
+horizontal?: boolean,
+/**
+ * How the value axis writes its numbers.
+ */
+yAxis?: NumberFormat | null,
+/**
+ * The tallest the drawing grows, in pixels.
+ */
+maxHeight?: number | null,
+/**
+ * Whether the viewer may collapse the chart's drawing.
+ */
+collapsible?: boolean,
+/**
+ * How a line or an area joins its values: with straight lines unless set.
+ */
+curve?: Curve,
+/**
+ * The chart's filter, whose options the viewer picks from to reload the chart.
+ */
+filter?: ChartFilter | null,
+/**
+ * What shows in the drawing's place when there are no values.
+ */
+emptyState?: WidgetEmptyState | null, };
 
 /**
  * The kind of a `ChartWidget`'s chart.
  */
-export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut";
+export type ChartType = "line" | "bar" | "area" | "pie" | "doughnut" | "radar" | "polarArea" | "scatter" | "bubble";
 
 /**
- * A series of a chart, with a value per label.
+ * A series of a chart, with a value per label, or with points.
  */
 export type ChartDataset = {
 /**
@@ -1423,11 +1527,120 @@ label: string,
 /**
  * The values, one for each label.
  */
-data: Array<number>,
+data?: Array<number>,
+/**
+ * The points of a scatter or bubble chart.
+ */
+points?: Array<ChartPoint>,
 /**
  * Its color, or the next of the theme's chart colors.
  */
 color?: Color | null, };
+
+/**
+ * A point of a scatter or bubble chart.
+ */
+export type ChartPoint = {
+/**
+ * Its value along the horizontal axis.
+ */
+x: number,
+/**
+ * Its value along the vertical axis.
+ */
+y: number,
+/**
+ * A bubble's size, relative to the other bubbles'.
+ */
+r?: number | null, };
+
+/**
+ * A chart's filter: the option that the chart shows, and the options that the viewer picks from,
+ * which the query string carries as `{widget}[filter]=value`.
+ */
+export type ChartFilter = {
+/**
+ * The value of the option that the chart shows.
+ */
+value: string,
+/**
+ * The options, in order.
+ */
+options: Array<ChartFilterOption>, };
+
+/**
+ * An option of a chart's filter.
+ */
+export type ChartFilterOption = {
+/**
+ * What the query string carries.
+ */
+value: string,
+/**
+ * What the viewer reads.
+ */
+label: string, };
+
+/**
+ * The span of time that each value of a chart over time counts, from the start of the bucket that
+ * its label names.
+ */
+export type Interval = "minute" | "hour" | "day" | "week" | "month" | "year";
+
+/**
+ * How a line or an area joins its values.
+ */
+export type Curve = "linear" | "smooth" | "step";
+
+/**
+ * How a stat's value, an aggregate over the last `days`, compares with the same aggregate over the
+ * `days` before them, which the renderer words as "+12% vs the previous 30 days".
+ */
+export type StatComparison = {
+/**
+ * The change as a fraction of the previous value, as `0.12` for 12% more, or none when the
+ * previous value was zero or none.
+ */
+change: number | null,
+/**
+ * How many days each of the two periods spans.
+ */
+days: number, };
+
+/**
+ * What a widget shows when it has nothing to show: a heading, with a description, an icon and a
+ * link to where its data comes from.
+ */
+export type WidgetEmptyState = {
+/**
+ * What has nothing to show, as in "No meetups held yet".
+ */
+heading: string,
+/**
+ * The text under the heading, such as what to do next.
+ */
+description?: string | null,
+/**
+ * The icon above the heading.
+ */
+icon?: Icon | null,
+/**
+ * The link under the description.
+ */
+action?: WidgetLink | null, };
+
+/**
+ * A link of a widget to a page of the panel.
+ */
+export type WidgetLink = {
+/**
+ * The link's text.
+ */
+label: string,
+/**
+ * Where it leads.
+ */
+url: string, };
 
 /**
  * The create and edit form of a resource.

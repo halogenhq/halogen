@@ -128,8 +128,31 @@ macro_rules! columns {
             }
 
             impl $crate::widgets::Aggregates for $model {
+                fn model_name() -> &'static str {
+                    <$model as ::laravel::model::Model>::META.name
+                }
+
+                fn table() -> &'static str {
+                    <$model as ::laravel::model::Model>::META.table
+                }
+
+                fn key() -> &'static str {
+                    ::laravel::model::Column::name(&<$model as ::laravel::model::Model>::META.key)
+                }
+
                 fn query() -> ::laravel::db::Builder<$model> {
                     <$model>::query()
+                }
+
+                fn within(
+                    query: ::laravel::db::Builder<$model>,
+                    date: &'static str,
+                    from: ::laravel::time::Timestamp,
+                    to: ::laravel::time::Timestamp,
+                ) -> ::laravel::db::Builder<$model> {
+                    let table = <$model as ::laravel::model::Model>::META.table;
+                    let date = ::laravel::db::col(::std::format!("{table}.{date}"));
+                    query.filter(date.clone().ge(from)).filter(date.lt(to))
                 }
 
                 fn aggregate(
@@ -163,81 +186,198 @@ macro_rules! columns {
                     aggregate: $crate::widgets::Aggregate,
                     date: &'static str,
                     interval: $crate::widgets::Interval,
-                    from: ::laravel::time::civil::Date,
-                    to: ::laravel::time::civil::Date,
-                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<(::laravel::time::civil::Date, f64)>> {
-                    use ::laravel::db::{Builder, Decode, Expr, col};
+                    from: ::laravel::time::Timestamp,
+                    to: ::laravel::time::Timestamp,
+                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<$crate::widgets::TrendRow>> {
+                    use ::laravel::db::{Builder, Decode, Driver, Expr, col};
                     use ::laravel::numeric::Decimal;
                     use ::laravel::time::civil::Date;
-                    use $crate::widgets::{Function, Interval, Number};
+                    use $crate::widgets::{Function, Interval, Number, TrendRow};
 
-                    // Each bucket by its first day, from the calendar date, or its year and month,
-                    // which `Expr::date`, `year` and `month` read alike on every driver.
+                    // The hour or the minute of `date`, the column `column` of `table`, as an
+                    // integer: `Expr` reads a date's calendar parts alone, so the driver's own
+                    // function reads a time's.
+                    fn part(driver: Driver, table: &str, column: &str, part: &str) -> Expr {
+                        use ::laravel::db::sqlx::AssertSqlSafe;
+                        let sql = match driver {
+                            Driver::Postgres => ::std::format!("extract({part} from \"{table}\".\"{column}\")::integer"),
+                            Driver::MySql | Driver::MariaDb => ::std::format!("{part}(`{table}`.`{column}`)"),
+                            Driver::Sqlite => {
+                                let format = if part == "hour" { "%H" } else { "%M" };
+                                ::std::format!("cast(strftime('{format}', \"{table}\".\"{column}\") as integer)")
+                            }
+                        };
+                        ::laravel::db::expr(::laravel::db::raw!(AssertSqlSafe(sql)))
+                    }
+
+                    // Each bucket by its first moment: the calendar date, its hour and minute, or its
+                    // year and month, which `Expr::date`, `year` and `month` read alike on every
+                    // driver.
                     async fn buckets<T: Decode + ::core::marker::Send + 'static>(
                         query: Builder,
                         interval: Interval,
+                        time: [Expr; 2],
                         date: Expr,
                         value: Expr,
+                        count: Expr,
                         number: fn(T) -> f64,
-                    ) -> ::laravel::Result<::std::vec::Vec<(Date, f64)>> {
-                        let value = value.alias("aggregate");
-                        let rows: ::std::vec::Vec<(Date, ::core::option::Option<T>)> = match interval {
-                            Interval::Day => {
+                    ) -> ::laravel::Result<::std::vec::Vec<TrendRow>> {
+                        type Rows<K, T> = ::std::vec::Vec<(K, ::core::option::Option<T>, ::core::option::Option<i64>)>;
+                        let (value, count) = (value.alias("aggregate"), count.alias("rows"));
+                        let [hour, minute] = time;
+                        let rows: ::std::vec::Vec<(::laravel::time::civil::DateTime, ::core::option::Option<T>, ::core::option::Option<i64>)> = match interval {
+                            Interval::Minute => {
                                 let day = date.date();
-                                query.select((day.clone().alias("bucket"), value)).group_by([day]).get().await?
+                                let rows: ::std::vec::Vec<(Date, i64, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
+                                    .select((day.clone().alias("bucket"), hour.clone().alias("hour"), minute.clone().alias("minute"), value, count))
+                                    .group_by([day, hour, minute])
+                                    .get()
+                                    .await?;
+                                rows.into_iter()
+                                    .map(|(day, hour, minute, value, count)| {
+                                        ::core::result::Result::Ok((day.at(hour.try_into()?, minute.try_into()?, 0, 0), value, count))
+                                    })
+                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
+                            }
+                            Interval::Hour => {
+                                let day = date.date();
+                                let rows: ::std::vec::Vec<(Date, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
+                                    .select((day.clone().alias("bucket"), hour.clone().alias("hour"), value, count))
+                                    .group_by([day, hour])
+                                    .get()
+                                    .await?;
+                                rows.into_iter()
+                                    .map(|(day, hour, value, count)| ::core::result::Result::Ok((day.at(hour.try_into()?, 0, 0, 0), value, count)))
+                                    .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
+                            }
+                            Interval::Day | Interval::Week => {
+                                let day = date.date();
+                                let rows: Rows<Date, T> =
+                                    query.select((day.clone().alias("bucket"), value, count)).group_by([day]).get().await?;
+                                rows.into_iter().map(|(day, value, count)| (day.at(0, 0, 0, 0), value, count)).collect()
                             }
                             Interval::Month => {
                                 let (year, month) = (date.clone().year(), date.month());
-                                let rows: ::std::vec::Vec<(i64, i64, ::core::option::Option<T>)> = query
-                                    .select((year.clone().alias("year"), month.clone().alias("month"), value))
+                                let rows: ::std::vec::Vec<(i64, i64, ::core::option::Option<T>, ::core::option::Option<i64>)> = query
+                                    .select((year.clone().alias("year"), month.clone().alias("month"), value, count))
                                     .group_by([year, month])
                                     .get()
                                     .await?;
                                 rows.into_iter()
-                                    .map(|(year, month, value)| {
-                                        ::core::result::Result::Ok((Date::new(year.try_into()?, month.try_into()?, 1)?, value))
+                                    .map(|(year, month, value, count)| {
+                                        let day = Date::new(year.try_into()?, month.try_into()?, 1)?;
+                                        ::core::result::Result::Ok((day.at(0, 0, 0, 0), value, count))
                                     })
                                     .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
                             }
                             Interval::Year => {
                                 let year = date.year();
-                                let rows: ::std::vec::Vec<(i64, ::core::option::Option<T>)> =
-                                    query.select((year.clone().alias("year"), value)).group_by([year]).get().await?;
+                                let rows: Rows<i64, T> =
+                                    query.select((year.clone().alias("year"), value, count)).group_by([year]).get().await?;
                                 rows.into_iter()
-                                    .map(|(year, value)| ::core::result::Result::Ok((Date::new(year.try_into()?, 1, 1)?, value)))
+                                    .map(|(year, value, count)| {
+                                        ::core::result::Result::Ok((Date::new(year.try_into()?, 1, 1)?.at(0, 0, 0, 0), value, count))
+                                    })
                                     .collect::<::laravel::Result<::std::vec::Vec<_>>>()?
                             }
                         };
                         ::core::result::Result::Ok(
-                            rows.into_iter().map(|(bucket, value)| (bucket, value.map_or(0.0, number))).collect(),
+                            rows.into_iter()
+                                .map(|(start, value, count)| TrendRow {
+                                    start,
+                                    value: value.map_or(0.0, number),
+                                    count: count.unwrap_or_default() as f64,
+                                })
+                                .collect(),
+                        )
+                    }
+
+                    let meta = <$model as ::laravel::model::Model>::META;
+                    let (table, connection) = (meta.table, meta.connection);
+                    let date_column = date;
+                    let date = col(::std::format!("{table}.{date}"));
+                    let column = col(::std::format!("{table}.{}", aggregate.column));
+                    let (value, count) = match aggregate.function {
+                        Function::Count => (col("*").count(), col("*").count()),
+                        Function::Sum => (column.clone().sum(), column.count()),
+                        Function::Avg => (column.clone().avg(), column.count()),
+                        Function::Min => (column.clone().min(), column.count()),
+                        Function::Max => (column.clone().max(), column.count()),
+                    };
+                    ::std::boxed::Box::pin(async move {
+                        let driver = match connection {
+                            ::core::option::Option::Some(name) => ::laravel::db::connection(name)?,
+                            ::core::option::Option::None => ::laravel::db::default_connection()?,
+                        }
+                        .driver();
+                        let time = [part(driver, table, date_column, "hour"), part(driver, table, date_column, "minute")];
+                        // From the first bucket's start up to, and without, the end of the last, in UTC
+                        // as Laravel stores times and its connections compare them, so that an index on
+                        // the column finds the rows: the functions read only the buckets.
+                        let query = query
+                            .unordered()
+                            .filter(date.clone().ge(from))
+                            .filter(date.clone().lt(to))
+                            .select_column(date.clone());
+                        match aggregate.number {
+                            Number::Float => buckets::<f64>(query, interval, time, date, value, count, |value| value).await,
+                            Number::Integer | Number::Decimal => {
+                                let number = |value: Decimal| value.to_f64().unwrap_or_default();
+                                buckets::<Decimal>(query, interval, time, date, value, count, number).await
+                            }
+                        }
+                    })
+                }
+
+                fn partition(
+                    query: ::laravel::db::Builder<$model>,
+                    aggregate: $crate::widgets::Aggregate,
+                    column: &'static str,
+                    labels: $crate::widgets::PartitionLabels,
+                ) -> $crate::macro_support::BoxFuture<'static, ::std::vec::Vec<(::std::string::String, f64)>> {
+                    use ::laravel::db::{Builder, Decode, Expr, col};
+                    use ::laravel::numeric::Decimal;
+                    use $crate::widgets::{Function, Number};
+
+                    async fn groups<T: Decode + ::core::marker::Send + 'static>(
+                        query: Builder,
+                        label: Expr,
+                        value: Expr,
+                        number: fn(T) -> f64,
+                    ) -> ::laravel::Result<::std::vec::Vec<(::std::string::String, f64)>> {
+                        let rows: ::std::vec::Vec<(::core::option::Option<::std::string::String>, ::core::option::Option<T>)> =
+                            query.select((label.alias("label"), value.alias("aggregate"))).get().await?;
+                        ::core::result::Result::Ok(
+                            rows.into_iter()
+                                .map(|(label, value)| (label.unwrap_or_default(), value.map_or(0.0, number)))
+                                .collect(),
                         )
                     }
 
                     let table = <$model as ::laravel::model::Model>::META.table;
-                    let date = col(::std::format!("{table}.{date}"));
-                    let column = col(::std::format!("{table}.{}", aggregate.column));
+                    let key = col(::std::format!("{table}.{column}"));
+                    let label = col(::std::format!("{}.{}", labels.table, labels.column));
+                    let related = col(::std::format!("{}.{}", labels.table, labels.key));
+                    let target = col(::std::format!("{table}.{}", aggregate.column));
                     let value = match aggregate.function {
                         Function::Count => col("*").count(),
-                        Function::Sum => column.sum(),
-                        Function::Avg => column.avg(),
-                        Function::Min => column.min(),
-                        Function::Max => column.max(),
+                        Function::Sum => target.sum(),
+                        Function::Avg => target.avg(),
+                        Function::Min => target.min(),
+                        Function::Max => target.max(),
                     };
                     ::std::boxed::Box::pin(async move {
-                        // From the first day's midnight up to, and without, the midnight after the
-                        // last day, in UTC as Laravel stores times and its connections compare them,
-                        // so that an index on the column finds the rows: `date()` reads only the
-                        // buckets.
                         let query = query
                             .unordered()
-                            .filter(date.clone().ge(from))
-                            .filter(date.clone().lt(to.tomorrow()?))
-                            .select_column(date.clone());
+                            .select_column(key.clone())
+                            .join(labels.table, related.eq(key.clone()))
+                            .group_by([key, label.clone()])
+                            .order_by(label.clone().asc());
                         match aggregate.number {
-                            Number::Float => buckets::<f64>(query, interval, date, value, |value| value).await,
+                            Number::Float => groups::<f64>(query, label, value, |value| value).await,
                             Number::Integer | Number::Decimal => {
                                 let number = |value: Decimal| value.to_f64().unwrap_or_default();
-                                buckets::<Decimal>(query, interval, date, value, number).await
+                                groups::<Decimal>(query, label, value, number).await
                             }
                         }
                     })

@@ -1,7 +1,7 @@
 error[E0277]: a stat or a trend can't add up a column of type `std::string::String`
-  --> tests/ui/stat_sum_of_a_text_column.rs:33:23
+  --> tests/ui/stat_sum_of_a_text_column.rs:58:23
    |
-33 |     let _ = Stat::sum(Post::title);
+58 |     let _ = Stat::sum(Post::title);
    |             --------- ^^^^^^^^^^^ this column isn't a number
    |             |
    |             required by a bound introduced by this call

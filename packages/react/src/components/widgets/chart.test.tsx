@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { CHART_LABELS_HOOK, type Chart } from '@halogenhq/core';
+import { router, usePage } from '@inertiajs/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import translations from '../../../../../crates/halogen/resources/lang/en.json';
+import { ChartWidget } from '@/components/widgets/chart';
+
+beforeEach(() => {
+    vi.mocked(usePage).mockReturnValue({
+        props: { panel: { locale: 'en-US', timezone: 'Asia/Ho_Chi_Minh' }, auth: { user: null }, translations },
+    } as unknown as ReturnType<typeof usePage>);
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+const weekly: Chart = {
+    type: 'bar',
+    labels: ['2026-11-23', '2026-11-30'],
+    datasets: [{ label: 'Posts', data: [3, 5] }],
+    interval: 'week',
+    partial: true,
+};
+
+function draw(data: Chart) {
+    return render(<ChartWidget data={data} name="posts-per-week" prop="widget:posts-per-week" heading="Posts" />);
+}
+
+function fire(name: 'start' | 'finish', method: string) {
+    act(() => {
+        document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail: { visit: { method } } }));
+    });
+}
+
+describe('ChartWidget', () => {
+    it("marks each label of the category axis with the contract's hook, in the page's locale", () => {
+        // Without a ResizeObserver, Recharts draws at its container's initial size rather than jsdom's zero.
+        vi.stubGlobal('ResizeObserver', undefined);
+        const { container } = draw(weekly);
+        const labels = [...container.querySelectorAll(`[${CHART_LABELS_HOOK}]`)].map((label) => label.textContent);
+        expect(labels).toEqual(['Nov 23', 'Nov 30']);
+    });
+
+    it('lists its values with each bucket in full, and says that the last one is still in progress', () => {
+        draw(weekly);
+        const rows = screen.getAllByRole('rowheader').map((header) => header.textContent);
+        expect(rows).toEqual(['Nov 23, 2026', 'Nov 30, 2026 (so far)']);
+    });
+
+    it('shows its empty state, with the link to where its data comes from', () => {
+        draw({
+            ...weekly,
+            labels: [],
+            datasets: [],
+            emptyState: { heading: 'No posts yet', action: { label: 'Write a post', url: '/admin/posts/create' } },
+        });
+        expect(screen.getByText('No posts yet')).toBeTruthy();
+        expect(screen.getByRole('link', { name: 'Write a post' }).getAttribute('href')).toBe('/admin/posts/create');
+    });
+
+    it('hides and shows its drawing when it is collapsible', () => {
+        draw({ ...weekly, collapsible: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Hide Posts' }));
+        expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+        fireEvent.click(screen.getByRole('button', { name: 'Show Posts' }));
+        expect(screen.getAllByRole('rowheader')).toHaveLength(2);
+    });
+
+    it('reloads its own prop with the filter that the user picks, once the save in flight has finished', async () => {
+        const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
+        draw({
+            ...weekly,
+            filter: {
+                value: 'week',
+                options: [
+                    { value: 'week', label: 'Last 12 weeks' },
+                    { value: 'year', label: 'This year' },
+                ],
+            },
+        });
+        fire('start', 'patch');
+        fireEvent.keyDown(screen.getByRole('combobox', { name: 'Filter Posts' }), { key: 'ArrowDown' });
+        fireEvent.click(await screen.findByRole('option', { name: 'This year' }));
+        await act(async () => {});
+        expect(reload).not.toHaveBeenCalled();
+
+        fire('finish', 'patch');
+        await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+        expect(reload.mock.calls[0][0]).toMatchObject({
+            only: ['widget:posts-per-week'],
+            data: { 'posts-per-week': { filter: 'year' } },
+        });
+    });
+});

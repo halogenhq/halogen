@@ -2,8 +2,8 @@ import {
     isWriting,
     type Breakpoints,
     type Chart,
-    type RelationManagerTable,
     type StatsOverview,
+    type TableWidgetData,
     type Widget,
 } from '@halogenhq/core';
 import { Deferred, router, usePage, usePoll } from '@inertiajs/react';
@@ -114,6 +114,14 @@ function Poll({ prop, interval }: { prop: string; interval: number }) {
 function Loading({ widget }: { widget: Widget }) {
     const t = useTranslator();
     const label = t('widgets.loading', { heading: widget.heading ?? '' }).trim();
+    // A widget that sets its placeholder's height holds that much room, as tall as what it shows once loaded.
+    if (widget.placeholderHeight != null) {
+        return (
+            <div role="status" aria-label={label}>
+                <Skeleton style={{ blockSize: `${widget.placeholderHeight}px` }} />
+            </div>
+        );
+    }
     // A chart's own height, its drawing over its disclosure, so that what follows the widget doesn't move as it shows.
     if (widget.component === 'ChartWidget') {
         return (
@@ -151,13 +159,13 @@ function Content({ widget, prop }: { widget: Widget; prop: string }): ReactNode 
         case 'ChartWidget':
             return (
                 <Suspense fallback={<Loading widget={widget} />}>
-                    <ChartWidget data={data as Chart} heading={widget.heading} />
+                    <ChartWidget data={data as Chart} name={widget.name} prop={prop} heading={widget.heading} />
                 </Suspense>
             );
         case 'TableWidget':
             return (
                 <TableWidget
-                    data={data as RelationManagerTable}
+                    data={data as TableWidgetData}
                     name={widget.name}
                     prop={prop}
                     heading={widget.heading}

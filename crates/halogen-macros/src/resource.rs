@@ -2073,11 +2073,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
             }
 
-            /// The page of records that the table's search, filters, sort and page select. A page
-            /// past the last one, which a bulk delete can leave behind, shows the last page.
+            /// The page of records that the table's search, filters, sort and page select, within
+            /// `narrowing`. A page past the last one, which a bulk delete can leave behind, shows the
+            /// last page, and a narrowing's limit reads the first page alone.
             async fn paginate(
                 resource: &#resource,
                 query: ::halogen::macro_support::TableQuery,
+                narrowing: &::halogen::macro_support::Narrowing,
                 user: &#user,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
@@ -2085,10 +2087,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
                 #index_names
                 let row = |model: &ResourceModel, record: Value| #index_row_of;
-                let builder = sorted(eager(filtered(table, &query, user, scope)?, &shown), table, &query)?;
-                let per_page = table.per_page(query.per_page);
+                let builder = sorted(eager(narrowing.narrow(filtered(table, &query, user, scope)?), &shown), table, &query)?;
+                let per_page = narrowing.limit().unwrap_or_else(|| table.per_page(query.per_page));
                 // The framework serializes the paginator, around the projected records.
                 let (mut records, (can, record_urls, record_actions, bulk_actions, record_versions)) = match table.pagination_mode() {
+                    _ if narrowing.limit().is_some() => {
+                        let page = simple_page(&builder, per_page, ::core::option::Option::None).await?;
+                        let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
+                        let mut rows = rows.into_iter();
+                        (::halogen::json::to_value(page.map(|_| rows.next()))?, states)
+                    }
                     ::halogen::table::PaginationMode::Default => {
                         let page = numbered_page(&builder, per_page, query.page).await?;
                         let (rows, states) = rows(user, table, resource, page.items(), &shown, row, scope).await?;
@@ -3526,12 +3534,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &'a self,
                     user: &'a #user,
                     query: ::halogen::macro_support::TableQuery,
+                    narrowing: ::halogen::macro_support::Narrowing,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
-                        trace.query(paginate(self, query, user, scope)).await
+                        trace.query(paginate(self, query, &narrowing, user, scope)).await
                     })
                 }
 

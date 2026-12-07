@@ -152,10 +152,14 @@ fn cases(version: u32) -> Vec<(String, Map<String, Value>)> {
 fn every_corpus_renders_one_page_and_expects_what_it_shows() {
     for version in versions() {
         for (name, case) in cases(version) {
-            let pages = ["form", "infolist", "resource"]
+            let pages = ["form", "infolist", "resource", "widgets"]
                 .iter()
                 .filter(|key| case.contains_key(**key));
-            assert_eq!(pages.count(), 1, "{name} renders a form, an infolist or a list page");
+            assert_eq!(
+                pages.count(),
+                1,
+                "{name} renders a form, an infolist, a list page or a dashboard's widgets"
+            );
             if case.contains_key("form") {
                 assert!(case["operation"].is_string(), "{name} has no operation");
             }
@@ -169,7 +173,7 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
             for query in expect.iter().chain(clicks.iter().copied()) {
                 assert!(
                     is_query(query),
-                    "{name} queries {query}, which is no role, label or text"
+                    "{name} queries {query}, which is no role, label, text or hook"
                 );
             }
             for click in clicks {
@@ -179,9 +183,9 @@ fn every_corpus_renders_one_page_and_expects_what_it_shows() {
     }
 }
 
-/// Whether `query` finds what a page shows: an element of a `role`, named or not, a control by its `label`, or a
-/// `text`. A name is the text the page shows, or in the panel's own words the key of its `message`, which hosts
-/// translate by that key.
+/// Whether `query` finds what a page shows: an element of a `role`, named or not, a control by its `label`, a `text`,
+/// or an element with its `text` that carries a `data-halogen-*` `hook` of the renderer contract. A name is the text
+/// the page shows, or in the panel's own words the key of its `message`, which hosts translate by that key.
 fn is_query(query: &Value) -> bool {
     let Some(query) = query.as_object() else {
         return false;
@@ -200,6 +204,12 @@ fn is_query(query: &Value) -> bool {
         ["name", "role"] | ["role", "name"] => query["role"].is_string() && is_name(&query["name"]),
         ["label"] => query["label"].is_string(),
         ["text"] => query["text"].is_string(),
+        ["hook", "text"] | ["text", "hook"] => {
+            query["hook"]
+                .as_str()
+                .is_some_and(|hook| hook.starts_with("data-halogen-"))
+                && query["text"].is_string()
+        }
         _ => false,
     }
 }

@@ -186,6 +186,10 @@ What the demo needs that Halogen can't do yet, and that no phase owns. A gap tha
 
 The maintainer's decisions of 2026-12-04 gave each gap found until then a phase. A new gap becomes a row of a table here: the gap, its place in the demo, and where it was found.
 
+| Gap | Place in the demo | Found |
+|---|---|---|
+| A trend split by a related record in one query: each group's buckets from one `GROUP BY` of the bucket and a foreign key, labelled as a `Partition` is (`Trend::count(posts, Post::published_at).per(Interval::Week).by(Post::category_id).labels(Category::name)`), and a chart of one dataset per group | PostsPerWeek above the posts list, which runs one trend per section | P11 T11.6 |
+
 Work decided for after v1 that no phase owns yet is listed here too, with its place in the demo, so the phase that takes it lands it there:
 
 | Work | Place in the demo | Decided |

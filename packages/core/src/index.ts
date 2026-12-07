@@ -15,6 +15,7 @@ export * from './paginator';
 export * from './custom';
 export * from './elements';
 export * from './cache-tags';
+export * from './chart';
 export * from './csp';
 export * from './derive';
 export * from './errors';

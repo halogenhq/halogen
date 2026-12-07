@@ -1,0 +1,23 @@
+use halogen::widgets::{ChartWidget, Context, Interval, Trend, Widget};
+
+{{ imports }}
+
+/// The {{ plural }} that the user may list, created each day of the last 30.
+pub struct {{ widget }};
+
+impl Widget for {{ widget }} {
+    type User = User;
+    type Filters = ();
+    type Content = ChartWidget;
+
+    const HEADING: Option<&'static str> = Some("{{ label }}");
+
+    async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
+        let {{ variable }} = context.scope::<{{ model }}>({{ model }}::query());
+        let days = Trend::count({{ variable }}, {{ model }}::{{ date }})
+            .per(Interval::Day)
+            .last(30)
+            .await?;
+        Ok(ChartWidget::line().trend("{{ headline }}", &days))
+    }
+}
