@@ -111,6 +111,7 @@
 
     "errors.forbidden": "Forbidden",
     "errors.not_found": "Not found",
+    "errors.gone": "Expired",
     "errors.page_expired": "Page expired",
     "errors.too_many_requests": "Too many requests",
     "errors.server_error": "Server error",
@@ -121,6 +122,7 @@
     "errors.expired": "The page expired, so nothing was saved. Try again.",
     "errors.descriptions.forbidden": "You don't have permission to open this page.",
     "errors.descriptions.not_found": "This page doesn't exist, or what it showed was removed.",
+    "errors.descriptions.gone": "What this link led to has expired.",
     "errors.descriptions.method_not_allowed": "The server doesn't take this request here. Reload the page and try again.",
     "errors.descriptions.content_too_large": "What you sent is too large for the server. Send less, or smaller files.",
     "errors.descriptions.page_expired": "The page expired. Reload it and try again.",
@@ -198,6 +200,7 @@
     "exports.completed.download": "Download",
     "exports.failed.title": "Export failed",
     "exports.failed.body": "Something went wrong, so the file wasn't written. Try again.",
+    "exports.expired": "This file expired after :days days and is no longer kept. Run the export or the import again for a new one.",
     "exports.columns.required": "Choose at least one column to export.",
     "exports.columns.unknown": "The export has no column :column.",
     "exports.format.unknown": "Choose one of the export's kinds of file.",

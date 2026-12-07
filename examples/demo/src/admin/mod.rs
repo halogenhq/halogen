@@ -18,6 +18,7 @@ use halogen::{
 use halogen_react::React;
 use laravel::http::StatusCode;
 use laravel::http::middleware::CacheHeaders;
+use laravel::time::ToSpan;
 
 use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
@@ -145,6 +146,9 @@ pub fn panel() -> Panel<User> {
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")
+        // The mailing service picks a workbook of readers' addresses up the day it's exported, so the
+        // addresses leave the disk two days later rather than after a week.
+        .exports_retention(2.days())
         // The deploy sends traffic to a release once its tables, its disk and its queue pass the
         // checks of `halogen:doctor`.
         .readiness_route()

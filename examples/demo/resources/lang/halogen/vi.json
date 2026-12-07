@@ -67,6 +67,7 @@
 
     "errors.forbidden": "Không có quyền truy cập",
     "errors.not_found": "Không tìm thấy",
+    "errors.gone": "Đã hết hạn",
     "errors.page_expired": "Trang đã hết hạn",
     "errors.too_many_requests": "Quá nhiều yêu cầu",
     "errors.server_error": "Lỗi máy chủ",
@@ -76,6 +77,7 @@
     "errors.error": "Lỗi",
     "errors.descriptions.forbidden": "Bạn không có quyền mở trang này.",
     "errors.descriptions.not_found": "Trang này không tồn tại, hoặc nội dung của nó đã bị xóa.",
+    "errors.descriptions.gone": "Nội dung mà liên kết này dẫn tới đã hết hạn.",
     "errors.descriptions.method_not_allowed": "Máy chủ không nhận yêu cầu này ở đây. Hãy tải lại trang và thử lại.",
     "errors.descriptions.content_too_large": "Nội dung bạn gửi quá lớn. Hãy gửi ít hơn, hoặc tệp nhỏ hơn.",
     "errors.descriptions.page_expired": "Trang đã hết hạn. Hãy tải lại và thử lại.",
@@ -133,6 +135,7 @@
     "exports.completed.download": "Tải xuống",
     "exports.failed.title": "Xuất thất bại",
     "exports.failed.body": "Đã xảy ra lỗi nên tệp chưa được ghi. Hãy thử lại.",
+    "exports.expired": "Tệp này đã hết hạn sau :days ngày và không còn được lưu. Hãy xuất hoặc nhập lại để có tệp mới.",
     "imports.queued.title": "Đã bắt đầu nhập",
     "imports.queued.body.other": "Đang nhập :count dòng. Bạn sẽ nhận được thông báo khi hoàn tất.",
     "imports.completed.title": "Đã nhập xong",

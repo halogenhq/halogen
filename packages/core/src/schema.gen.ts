@@ -198,7 +198,8 @@ export type PageError = {
  */
 status: number,
 /**
- * The error's message, which a `403` shows, since the policy writes it for the user.
+ * The error's message, which a `403` and a `410` show, since the policy or the panel writes it for
+ * the user.
  */
 message: string, };
 

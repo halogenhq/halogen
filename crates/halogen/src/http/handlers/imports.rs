@@ -149,7 +149,7 @@ pub mod failures {
     use crate::Panel;
     use crate::export::{ExportFormat, file_path, owner};
     use crate::http::PanelUser;
-    use crate::http::handlers::exports::files::{download, is_id};
+    use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::import::failures_name;
     use crate::resource::ResourceAbility;
 
@@ -172,6 +172,9 @@ pub mod failures {
         }
         let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
         let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
+        if let Some(expired) = expired(&panel, &path) {
+            return Ok(expired);
+        }
         download(files_disk, &path, format!("{slug}-failures.csv"))
             .await
             .map(|download| download.content_type(ExportFormat::Csv.content_type()).into_response())

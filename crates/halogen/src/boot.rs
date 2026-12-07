@@ -902,4 +902,20 @@ mod tests {
         filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
         assert!(panel().files_disk("loop").files_disk_problems(&filesystems).is_empty());
     }
+
+    #[test]
+    fn the_exports_retention_is_a_fixed_and_positive_length() {
+        use std::panic::{AssertUnwindSafe, catch_unwind};
+
+        use laravel::time::ToSpan;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert_eq!(panel().exports_retention, 7 * 86_400, "a week unless set");
+        assert_eq!(panel().exports_retention(36.hours()).exports_retention, 36 * 3600);
+        assert_eq!(panel().exports_retention(2.days()).exports_retention, 2 * 86_400);
+        for retention in [1.month(), 0.days(), (-1).days()] {
+            let built = catch_unwind(AssertUnwindSafe(|| panel().exports_retention(retention)));
+            assert!(built.is_err(), "{retention}");
+        }
+    }
 }

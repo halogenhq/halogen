@@ -12,6 +12,7 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
+use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
 use crate::action::PageActions;
@@ -49,6 +50,9 @@ const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How long the files of queued exports and imports stay unless the panel sets it: a week.
+const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
 /// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
 pub struct Panel<U> {
@@ -137,6 +141,9 @@ pub struct Panel<U> {
     /// The disk of the panel's own files, which [`files_disk`](Self::files_disk) names, or else the
     /// default disk.
     pub(crate) files_disk: Option<String>,
+    /// How many seconds the files of queued exports and imports stay, which
+    /// [`exports_retention`](Self::exports_retention) sets.
+    pub(crate) exports_retention: i64,
     /// Whether the disks of the panel's files may be public, as
     /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
     pub(crate) allows_public_files_disk: bool,
@@ -222,6 +229,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
             files_disk: None,
+            exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
         }
@@ -880,6 +888,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps the files of queued exports and imports, the downloads that their notifications link to
+    /// and the rows that an import failed on, for `retention`, in days of 24 hours or shorter units,
+    /// as in `.exports_retention(30.days())`, rather than for a week. A download of an older file
+    /// answers that it expired, even before `halogen:prune` deletes it.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn exports_retention(mut self, retention: Span) -> Self {
+        let seconds = retention
+            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
+            .unwrap_or_else(|error| panic!("the exports' retention `{retention}` has no fixed length: {error}"));
+        assert!(seconds >= 1.0, "the exports' retention `{retention}` isn't positive");
+        self.exports_retention = seconds as i64;
+        self
+    }
+
     /// Lets the panel's [`files_disk`](Self::files_disk), and an export's or import's `file_disk`,
     /// be a public disk, whose files anyone with their URL downloads: the users' uploads, exports of
     /// the records they may list and the rows their imports failed on. Only for a disk whose public
@@ -1187,6 +1214,7 @@ impl<U> Clone for Panel<U> {
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,
             files_disk: self.files_disk.clone(),
+            exports_retention: self.exports_retention,
             allows_public_files_disk: self.allows_public_files_disk,
             has_readiness_route: self.has_readiness_route,
         }
