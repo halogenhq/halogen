@@ -16,7 +16,7 @@ import {
 } from '@halogenhq/core/filters';
 import { cn } from 'cn';
 import { ChevronDownIcon, FilterIcon } from 'lucide-react';
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { gridColumns, GridLayout } from '@/components/fields/grid';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { QueryFilter } from '@/components/filters/query-filter';
@@ -31,8 +31,7 @@ import type { FilterLabels } from '@/hooks/use-filter-labels';
 import { useTranslator } from '@/lib/i18n';
 
 // The controls that only some lists draw load with the first list that has one: the date filter's calendar, the
-// query builder, a custom filter's form, the "Add filter" menu, and the dropdown, the modal or the phone's sheet that
-// opens the filters behind a button.
+// query builder, a custom filter's form and the "Add filter" menu.
 const DateFilter = lazy(() =>
     import('@/components/filters/date-filter').then((module) => ({ default: module.DateFilter })),
 );
@@ -44,9 +43,6 @@ const FormFilter = lazy(() =>
 );
 const AddFilterMenu = lazy(() =>
     import('@/components/filters/add-filter-menu').then((module) => ({ default: module.AddFilterMenu })),
-);
-const FiltersPopup = lazy(() =>
-    import('@/components/filters/filters-popup').then((module) => ({ default: module.FiltersPopup })),
 );
 
 export type FiltersProps = {
@@ -101,40 +97,6 @@ export function FiltersPanel(props: FiltersProps) {
             </CollapsibleTrigger>
             <CollapsibleContent keepMounted>{form}</CollapsibleContent>
         </Collapsible>
-    );
-}
-
-/**
- * A Filters button that counts the filters that apply, which opens them: in a dropdown, in a modal, or on a phone, in a
- * sheet, whose button says how many apply, as "Filters (2)".
- */
-export function FiltersTrigger({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
-    return (
-        <Suspense fallback={<FiltersButton values={props.values} sheet={sheet} disabled />}>
-            <FiltersPopup {...props} sheet={sheet} />
-        </Suspense>
-    );
-}
-
-/** The button that opens the filters, with the count of those that apply. */
-export function FiltersButton({
-    values,
-    sheet,
-    ...props
-}: ComponentProps<typeof Button> & { values: Record<string, FilterValue>; sheet: boolean }) {
-    const t = useTranslator();
-    const active = Object.keys(values).length;
-    return (
-        <Button variant="outline" {...props}>
-            <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} />
-            {sheet && active > 0 ? t('table.filters.count', { count: active }) : t('table.filters.label')}
-            {!sheet && active > 0 && (
-                <Badge variant="secondary" className="h-5 min-w-5 px-1">
-                    <span aria-hidden="true">{active}</span>
-                    <span className="sr-only">{t('table.filters.active', { count: active })}</span>
-                </Badge>
-            )}
-        </Button>
     );
 }
 

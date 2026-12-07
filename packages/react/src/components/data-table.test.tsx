@@ -309,11 +309,11 @@ describe('filters', () => {
         expect(router.get).toHaveBeenCalled();
     });
 
-    it('lays the filters above the table in the columns that the table sets', () => {
+    it('lays the filters above the table in the columns that the table sets', async () => {
         renderTable(undefined, { filters: [stage], filtersFormColumns: { sm: 2, lg: 3 } } as Partial<
             Resource['table']
         >);
-        const group = screen.getByRole('group', { name: t('table.filters.label') });
+        const group = await screen.findByRole('group', { name: t('table.filters.label') });
         const grid = within(group).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('[style]')!;
         expect(grid.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
         expect(within(group).getByRole('combobox', { name: 'Stage' }).textContent).toContain(t('table.filters.all'));
@@ -341,12 +341,12 @@ describe('filters', () => {
         });
     });
 
-    it('applies the filters beside the list as they change, unless the table defers them', () => {
+    it('applies the filters beside the list as they change, unless the table defers them', async () => {
         renderTable(undefined, { filters: [toggle('mine', 'Mine')], filtersLayout: 'beforeContent' } as Partial<
             Resource['table']
         >);
         expect(screen.getByRole('complementary', { name: t('table.filters.label') })).not.toBeNull();
-        fireEvent.click(screen.getByLabelText('Mine'));
+        fireEvent.click(await screen.findByLabelText('Mine'));
         expect(router.get).toHaveBeenCalledTimes(1);
         cleanup();
         vi.mocked(router.get).mockClear();
@@ -356,7 +356,7 @@ describe('filters', () => {
             filtersLayout: 'beforeContent',
             deferFilters: true,
         } as Partial<Resource['table']>);
-        fireEvent.click(screen.getByLabelText('Mine'));
+        fireEvent.click(await screen.findByLabelText('Mine'));
         expect(router.get).not.toHaveBeenCalled();
         fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${t('table.filters.apply')}`) }));
         expect(router.get).toHaveBeenCalledTimes(1);
@@ -367,6 +367,7 @@ describe('filters', () => {
             filters: [{ ...toggle('mine', 'Mine'), alwaysOn: true }, toggle('old', 'Old')],
             filtersLayout: 'aboveContent',
         } as Partial<Resource['table']>);
+        expect(await screen.findByLabelText('Mine')).not.toBeNull();
         expect(screen.queryByLabelText('Old')).toBeNull();
         fireEvent.click(await screen.findByRole('button', { name: t('table.filters.add') }));
         fireEvent.click(await screen.findByRole('menuitem', { name: 'Old' }));

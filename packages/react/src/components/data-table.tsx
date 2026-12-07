@@ -104,7 +104,7 @@ import { DataTableEmpty } from '@/components/data-table-empty';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { FilterIndicators } from '@/components/filters/filter-indicators';
 import { AliasedIcon } from '@/components/icon';
-import { FiltersPanel, FiltersTrigger } from '@/components/filters/table-filters';
+import { FiltersTrigger } from '@/components/filters/filters-button';
 import { ColumnCell } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -134,6 +134,10 @@ const DataTableCards = lazy(() =>
 const CardsSort = lazy(() => import('@/components/data-table-cards').then((module) => ({ default: module.CardsSort })));
 const RowExpansion = lazy(() =>
     import('@/components/data-table-row').then((module) => ({ default: module.RowExpansion })),
+);
+// A list's filters beside it, above, below or in a sidebar, load with the first list that has them.
+const FiltersPanel = lazy(() =>
+    import('@/components/filters/table-filters').then((module) => ({ default: module.FiltersPanel })),
 );
 // A list's tabs load with the first list that has them.
 const DataTableTabs = lazy(() =>
@@ -836,6 +840,8 @@ export function DataTable({
         onApply: applyFilters,
         onReset: reset,
     };
+    // The filters' place while their controls load: a row of them, as tall as a filter's label and control.
+    const filtersLoading = <Skeleton aria-hidden="true" className="h-16 w-full" />;
     const visibleColumns = table.getVisibleLeafColumns().length;
     const rowsByKey = new Map(shownRows.map((row) => [row.id, row]));
     const emptyActions = actionsOf(headerActions)
@@ -971,7 +977,9 @@ export function DataTable({
             </div>
 
             {filtersBeside && (filtersLayout === 'aboveContent' || filtersLayout === 'aboveContentCollapsible') && (
-                <FiltersPanel {...filterProps} />
+                <Suspense fallback={filtersLoading}>
+                    <FiltersPanel {...filterProps} />
+                </Suspense>
             )}
 
             <FilterIndicators
@@ -1331,7 +1339,11 @@ export function DataTable({
                 />
             )}
 
-            {filtersBeside && filtersLayout === 'belowContent' && <FiltersPanel {...filterProps} />}
+            {filtersBeside && filtersLayout === 'belowContent' && (
+                <Suspense fallback={filtersLoading}>
+                    <FiltersPanel {...filterProps} />
+                </Suspense>
+            )}
         </>
     );
     // A sidebar of filters sits before or after the list from `lg` up, and above it on a narrower screen.
@@ -1341,7 +1353,9 @@ export function DataTable({
                 aria-label={t('table.filters.label')}
                 className={cn('shrink-0 lg:w-72', filtersSide === 'end' && 'lg:order-last')}
             >
-                <FiltersPanel {...filterProps} />
+                <Suspense fallback={filtersLoading}>
+                    <FiltersPanel {...filterProps} />
+                </Suspense>
             </aside>
             <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
         </div>
