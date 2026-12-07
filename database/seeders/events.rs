@@ -130,6 +130,9 @@ const SLIDES: (&str, &[u8]) = (
     include_bytes!("media/slides/shipping-rust.pdf"),
 );
 
+/// The name that the first meetup's deck had on its speaker's computer.
+const SLIDES_NAME: &str = "Shipping Rust - Rust in production.pdf";
+
 const MEETUPS: [Event; 8] = [
     Event {
         title: "Rust in production: the first year",
@@ -415,6 +418,11 @@ pub async fn events() -> laravel::Result<()> {
                 vec![SLIDES.0.to_owned()]
             } else {
                 Vec::new()
+            }),
+            slide_names: Json(if index == 0 {
+                BTreeMap::from([(SLIDES.0.to_owned(), SLIDES_NAME.to_owned())])
+            } else {
+                BTreeMap::new()
             }),
             speakers: Json(event.speakers.iter().map(speaker).collect::<Vec<_>>()),
             created_at: at(event.days.min(0) - 45, 2, 0)?,

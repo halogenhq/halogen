@@ -1,4 +1,4 @@
-use halogen::form::{Form, Radio, Section, TextInput, Textarea};
+use halogen::form::{FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::time::Timestamp;
@@ -16,6 +16,9 @@ pub struct Profile {
     /// The current password, which a new email needs, and which the page never shows.
     #[serde(default, skip_serializing)]
     pub current_password: Option<String>,
+    /// The round portrait beside their articles, on the `public` disk.
+    #[serde(default)]
+    pub avatar: Option<String>,
     /// The few lines the website prints under their articles.
     #[serde(default)]
     pub bio: Option<String>,
@@ -39,6 +42,15 @@ impl ProfilePage {
                     .hint("Needed to change your email address."),
             )),
             Section::new("About you").schema((
+                // The staff form's portrait: a square that the editor crops round.
+                FileUpload::new(Profile::avatar)
+                    .label("Portrait")
+                    .avatar()
+                    .circle_cropper()
+                    .disk("public")
+                    .directory("avatars")
+                    .visibility(FileVisibility::Public)
+                    .max_size_kb(1024),
                 Textarea::new(Profile::bio)
                     .rows(3)
                     .max_length(500)
@@ -57,6 +69,7 @@ impl ProfilePage {
             name: user.name.clone(),
             email: user.email.clone(),
             current_password: None,
+            avatar: user.avatar.clone(),
             bio: user.bio.clone(),
             locale: user.locale.clone(),
         })
@@ -84,6 +97,7 @@ impl ProfilePage {
             .update()
             .name(profile.name)
             .email(profile.email)
+            .avatar(profile.avatar)
             .bio(profile.bio)
             .locale(profile.locale);
         if is_new_email {

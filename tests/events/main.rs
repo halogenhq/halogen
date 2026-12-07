@@ -11,6 +11,7 @@ mod list;
 mod reactivity;
 mod seats;
 mod selects;
+mod slides;
 mod speakers;
 mod venues;
 
