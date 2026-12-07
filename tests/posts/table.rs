@@ -296,7 +296,10 @@ async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()>
                 "filters": ["published", "cover", "stage", "user", "category", "mine"],
             }),
         )
-        .equals("resource.table.filtersFormSchema.1.filters", json!(["reading_time"]))
+        .equals(
+            "resource.table.filtersFormSchema.1.filters",
+            json!(["has_comments", "reading_time"]),
+        )
         .assert_table_filter_exists("published")
         .assert_table_filter_exists("mine");
     assert_eq!(

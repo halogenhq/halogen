@@ -975,6 +975,40 @@
         "component": "TernaryFilter",
         "name": "has_comments",
         "label": "Has comments"
+      },
+      {
+        "component": "QueryFilter",
+        "name": "reading_time",
+        "label": "Reading time",
+        "form": {
+          "columns": {
+            "sm": 2
+          },
+          "components": [
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "min",
+              "label": "From",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            },
+            {
+              "component": "TextInput",
+              "suffix": "min",
+              "name": "max",
+              "label": "To",
+              "required": false,
+              "type": "number",
+              "nullable": true,
+              "inputMode": "numeric",
+              "minValue": 1
+            }
+          ]
+        }
       }
     ],
     "recordActions": [
@@ -1276,10 +1310,34 @@
       }
     ],
     "filtersLayout": "aboveContent",
-    "filtersFormColumns": {
-      "sm": 2,
-      "lg": 3
-    },
+    "filtersFormSchema": [
+      {
+        "kind": "grid",
+        "columns": {
+          "sm": 2,
+          "lg": 3,
+          "xl": 6
+        },
+        "filters": [
+          "published",
+          "cover",
+          "stage",
+          "user",
+          "category",
+          "mine"
+        ]
+      },
+      {
+        "kind": "grid",
+        "columns": {
+          "sm": 2
+        },
+        "filters": [
+          "has_comments",
+          "reading_time"
+        ]
+      }
+    ],
     "columnGroups": [
       {
         "label": "Publishing",
