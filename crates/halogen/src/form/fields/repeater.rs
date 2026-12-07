@@ -268,7 +268,8 @@ fn is_has_many(field: &Field) -> bool {
 }
 
 /// Panics, naming the field, when a field of `form`, the form that the `items` of a list fill, such
-/// as "`members` repeater's items", is one that only a form's own fields can be, when it shows a
+/// as "`members` repeater's items", is one that only a form's own fields can be, such as `unique`,
+/// live, a has-many repeater or a select with option forms, when it shows a
 /// form action, which runs on the form's own state, or when its conditions read one another in a
 /// cycle, so that the panel fails to boot.
 #[track_caller]
@@ -280,6 +281,11 @@ pub(super) fn check_item_form<I: 'static>(form: &Form<I>, items: &str) {
             Some("live, with `after_state_updated`, which runs on a form's own state")
         } else if is_has_many(item) {
             Some("a has-many repeater: only a form's own fields can")
+        } else if item
+            .relationship()
+            .is_some_and(|options| options.has_create_option_form() || options.has_edit_option_form())
+        {
+            Some("a select with option forms, which only a form's own fields open")
         } else {
             None
         };
@@ -496,12 +502,7 @@ impl Items {
         let Value::Array(items) = value else {
             return Ok(());
         };
-        if let Some(error) = self
-            .form
-            .check_list(items, &field.field_rules().attribute(&field.label()))
-        {
-            errors.add(field.name(), error);
-        }
+        self.form.check_list(items, field, errors);
         for (index, item) in items.iter_mut().enumerate() {
             let path = format!("{}.{index}", field.name());
             let values = match item.take() {
@@ -551,10 +552,8 @@ impl Items {
                     };
                     if held.iter().any(|value| seen.contains(value)) {
                         let attribute = field.field_rules().attribute(&field.label());
-                        errors.add(
-                            format!("{}.{}", self.item_path(list, index), field.name()),
-                            format!("The {attribute} field has a duplicate value."),
-                        );
+                        let key = format!("{}.{}", self.item_path(list, index), field.name());
+                        errors.add(key, format!("The {attribute} field has a duplicate value."));
                     }
                     seen.extend(held);
                 }
@@ -653,11 +652,10 @@ pub(super) trait ItemForm: Send + Sync {
     /// `item` as the edit and View pages show it.
     fn format(&self, item: Value) -> laravel::Result<Value>;
 
-    /// The error of `items`, a list whose field `attribute` names, that its kinds refuse, such as a
-    /// builder's that holds more blocks of a type than the type takes.
-    fn check_list(&self, items: &[Value], attribute: &str) -> Option<String> {
-        let _ = (items, attribute);
-        None
+    /// Adds to `errors`, under `field`, the list that holds `items`, what its kinds refuse of them,
+    /// such as a builder's blocks of a type past the most that the type takes.
+    fn check_list(&self, items: &[Value], field: &Field, errors: &mut InvalidInput) {
+        let _ = (items, field, errors);
     }
 }
 

@@ -725,10 +725,8 @@ impl FormInput {
             };
             if !allowed {
                 let label = item.field.field_rules().attribute(&item.field.label());
-                errors.add(
-                    format!("{}.{name}", item.item),
-                    format!("The selected {label} is invalid."),
-                );
+                let key = format!("{}.{name}", item.item);
+                errors.add(key, format!("The selected {label} is invalid."));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }

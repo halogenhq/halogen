@@ -899,10 +899,8 @@ impl<M: 'static> Form<M> {
                 .any(|value| offered.iter().all(|option| option.value != *value))
             {
                 let label = field.field_rules().attribute(&field.label());
-                errors.add(
-                    format!("{}.{}", item.item, field.name()),
-                    format!("The selected {label} is invalid."),
-                );
+                let key = format!("{}.{}", item.item, field.name());
+                errors.add(key, format!("The selected {label} is invalid."));
             }
         }
         if errors.is_empty() { Ok(()) } else { Err(errors.into()) }
