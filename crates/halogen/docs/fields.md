@@ -54,7 +54,7 @@ This page starts with what the fields edit, from a line of text to a list of blo
 | `Slider` | An integer, a float or a `Decimal`, a `Json<[T; 2]>` pair of one, or an `Option` of either | `min_value`, `max_value`, `step` |
 | `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
-| `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `accepted_file_types`, `max_size_kb`; on a list, `reorderable` |
+| `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `avatar`, `image_editor`, `image_editor_aspect_ratios`, `circle_cropper`, `automatically_crop_to`, `automatically_resize_to_width`, `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `downloadable`, `openable`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout`, `max_parallel_uploads`, `store_file_names_in`, `file_name_using`; on a list, `min_files`, `max_files`, `reorderable`, `append_files` |
 | `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `default`, `default_with`, the text rules |
 | `CodeEditor` | `String`, `Json<Value>`, or an `Option` of one | `language`, `default` |
@@ -841,24 +841,96 @@ impl PostResource {
 
 ## Files and rich content
 
-A `FileUpload` sends each file to `{panel}/uploads` as soon as the user picks it. That request validates the file by the field's `image`, `accepted_file_types` and `max_size_kb`, keeps it for a day on the panel's [files disk](panel.md#requests-and-writes), and answers with a token bound to the session, which the form submits in the file's place. Inside its transaction, the save copies each upload to the field's disk and directory, and once the transaction commits, it deletes the upload and every file that the save took off the record. A save accepts those tokens, `null` and the paths that the record already holds, and nothing else, so another record's path or a forged token is a `422`.
+A `FileUpload` is a drop zone for a column that holds a file's path, or, on a list column such as `Json<Vec<String>>`, the paths of several files. It works wherever fields do: in a resource's form, in an [action's modal](actions.md#modals-and-input), on a [schema page](panel.md#schema-pages) such as the profile, and in the items of a repeater over a JSON list. A `RichEditor` and a `MarkdownEditor` edit rich content, and the rich editor's images upload as a file field's files do.
 
-The edit and View pages preview the files, through signed URLs that last 30 minutes on a private disk. The disk named `public` is public and every other disk private, unless `visibility(FileVisibility::Public)` or `FileVisibility::Private` says otherwise. On a list column, a `FileUpload` takes several files, and `reorderable()` lets the user put them in order, as a venue's photos are, whose first one leads on the website.
+### Uploads
+
+The user picks files, drops them on the zone or pastes them into it, and each file uploads on its own to `{panel}/uploads` as soon as it arrives, with its progress. The request checks the file against the field's [rules](#the-rules-of-each-file), keeps it for a day on the panel's [files disk](panel.md#requests-and-writes), and answers with a token, which the form submits in the file's place. The form saves only once every upload has ended.
+
+A token binds to the session that uploaded the file, to what the field belongs to, and to the field's path within it: the field's name, such as `cover`, or within a repeater's items, a path such as `speakers.photo`. Each place takes the tokens uploaded for it and no others:
+
+| The field belongs to | Who may upload for it | What takes its token |
+|---|---|---|
+| A resource's create or edit form | A user whom the policy lets `create`, or `update` the record that the upload names | The form's save |
+| The modal of a record action or a resource action | A user to whom the record offers the action, and whom the action's `authorize` admits, as for a run | The action's run |
+| A schema page's form | A user who may open the page | The page's submit |
+| The modal of a page's header action | A user who may open the page and run the action | The action's run |
+
+The field itself must be one that the user sees and changes, through its `visible_to` and `editable_by`, or the upload is a `403`, and a path that names no file field is a `404`. So a token uploaded for an action's modal never fills a field of the resource's form, though both store the same files, and a token uploaded for a lenient field never fills a strict one: either is the field's `422`, "The selected slides is invalid."
+
+What the form submits for a file field is a token of its own, `null`, or a path that the record already holds, and anything else, such as another record's path, is a `422`. A schema page keeps the paths that its `mount` gave the form, and an action's modal, which starts empty, takes new uploads alone.
+
+The save, the submit or the run copies each upload to the field's disk and directory, under a random name of its own with the upload's extension. A save copies inside its transaction, and once it commits, deletes the uploads and every file that it took off the record. An action's run keeps its copies once `handle` succeeds, and deletes them when it fails, so the user can send the same uploads again. An upload that nothing takes within a day stays on the files disk until [`halogen:prune`](deployment.md#uploads-and-files) deletes it.
+
+Bulk actions, the user menu's actions and a builder's blocks take no uploads, and neither do the items of a `Repeater::has_many`, which are records of their own: a file field in one of them keeps the panel from booting. A relation manager's forms and actions take no uploads either, and show their file fields locked.
+
+### Images
+
+`image()` takes only images, checked by their content, and shows each one's preview. Before a JPEG, PNG or WebP image uploads, the browser can prepare it, through these options, each of which implies `image()`:
+
+| Option | What the browser does |
+|---|---|
+| `image_editor()` | Opens each image that the user picks in an editor, where they crop it, rotate it and flip it, then upload it, or skip the editor and upload it as the field's other options leave it. The crop keeps the field's `image_aspect_ratio`, or else is free, and never falls under the minimum width and height of its `image_dimensions`. |
+| `image_editor_aspect_ratios([AspectRatio::new(16, 9), AspectRatio::SQUARE])` | Offers these shapes in the editor, which opens on the first. |
+| `circle_cropper()` | Crops a circle in the editor, whose square image keeps its corners transparent, as a PNG. |
+| `automatically_crop_to(AspectRatio::new(16, 9))` | Crops each image to the shape about its middle, unless the user cropped it in the editor. |
+| `automatically_resize_to_width(1600)` | Scales an image wider than 1,600 pixels down to that width. |
+| `avatar()` | A round portrait, such as a person's photo: one square image, cropped about its middle, scaled to 500 pixels and shown in a circle. |
+
+The browser also turns each image upright by its EXIF orientation, so that the server, which reads an image's width and height from its header, checks the image as the user sees it. A GIF, an SVG or another image that the browser doesn't write uploads as it is. The editor loads the first time it opens, and while it loads, the field says that the image is being cropped.
+
+### The rules of each file
+
+These options validate each file. The upload request checks them, and the save, the submit or the run checks the file that waits for it again, in case the rules changed since it uploaded, with the error in the field's own words, such as "The cover field must be at least 640 pixels wide.":
+
+| Option | Takes |
+|---|---|
+| `accepted_file_types(["image/jpeg", "image/png"])` | Files of these MIME types, such as `application/pdf` or `image/*`, or extensions, such as `pdf`, checked by the file's content |
+| `min_size_kb(10)`, `max_size_kb(2_048)` | Files of at least or at most this many kilobytes of 1,024 bytes. An upload request also stays under the server's limit, 16 MB unless `LimitUploads` raises it. |
+| `image_dimensions(ImageDimensions::new().min_width(640).max_height(4_000))` | Images within these bounds, in pixels: `min_width`, `max_width`, `min_height` and `max_height` |
+| `image_aspect_ratio(AspectRatio::new(16, 9))` | Images of this shape, within a pixel of rounding |
+| `min_files(2)`, `max_files(10)`, on a list | At least or at most this many files. The drop zone takes no more once it holds the maximum. |
+
+The drop zone refuses a file of the wrong type or size before it uploads, so the user learns at once, and the server's check stays the one that counts.
+
+### Showing and keeping files
+
+The edit and View pages show each file with its preview, an image's thumbnail or the file's name, through signed URLs that last 30 minutes on a private disk. The disk named `public` is public and every other disk private, unless `visibility(FileVisibility::Public)` or `FileVisibility::Private` says otherwise. The field's options shape what it shows and what the user may do:
+
+| Option | Effect |
+|---|---|
+| `downloadable()`, `openable()` | A link that downloads each stored file, or opens it in a new tab. A private file's link is signed, and shows only to a user whom the policy lets `view` the record. |
+| `without_previews()` | Shows the files by name, without an image's thumbnail. |
+| `without_deleting()` | Keeps the user from removing a chosen file: they replace it, or add others. |
+| `without_pasting()` | Leaves a file pasted into the drop zone alone. |
+| `panel_layout(PanelLayout::Grid)` | Lays out the files as large thumbnails side by side, for photos, rather than as a list. |
+| `reorderable()`, on a list | Lets the user put the files in order, which the column keeps. |
+| `append_files()`, on a list | Adds the files that the user picks at the end of the list rather than at its start. |
+| `max_parallel_uploads(2)` | Uploads at most two of the files picked at once, and the others as those end. |
+
+A stored file has a random name of its own, so that the names users give their files never collide. `store_file_names_in(Meetup::slide_names)` keeps the names that the files had on the user's computer in another field, which the same form must hold, such as a `Hidden` one: a list's names by path in a `Json<BTreeMap<String, String>>`, or one file's name in an `Option<String>`. The save writes that field from the uploads that it takes, whatever the input holds, and the file field shows and downloads each file under its name. A list's names for one file, or one file's name for a list, keeps the panel from booting. `file_name_using(|name| ..)` stores each file under the name that the closure makes of its original name instead, in a random directory of its own, so that two files of one name never meet.
+
+### Rich content
 
 A `RichEditor` is a TipTap editor, which writes HTML to a text column, or TipTap's JSON document to a `Json<Value>` column.
 
 - **Sanitizing.** Whatever the browser sends, the server sanitizes every save against the elements, attributes and URL schemes that the editor itself writes, so that a `<script>`, an `onerror` attribute or a `javascript:` link never reaches the database. A field's [hint, helper text and slots](#hints-helper-text-and-slots) run their Markdown through the same allow-list.
-- **Images.** The editor's images upload as a `FileUpload`'s files do: images of up to 12 MB, on the default disk, unless the `file_attachments_*` options say otherwise. The content keeps each image's path in `data-id`. A save refuses an ID that is neither an upload of the field nor an image that the record already holds, and deletes the images that it removed from the content.
+- **Images.** The editor's images upload as a `FileUpload`'s files do, bound to the editor's field: images of up to 12 MB, on the default disk, unless the `file_attachments_*` options say otherwise. The content keeps each image's path in `data-id`. A save refuses an ID that is neither an upload of the field nor an image that the record already holds, and deletes the images that it removed from the content.
 
 A `MarkdownEditor` stores the Markdown as the user wrote it, raw HTML included. Its preview renders it with marked and sanitizes the HTML with DOMPurify, and wherever your application renders it, sanitize it as well.
 
 `toolbar_buttons(&[&[RichEditorTool::Bold, RichEditorTool::Italic], &[RichEditorTool::Link]])` lays an editor's toolbar out in groups of buttons, and `disable_toolbar_buttons` takes buttons off the default toolbar. A `MarkdownEditor` takes `MarkdownEditorTool`s.
 
-A post's body images and its licensed cover stay private, while a meetup's blurb and slides are for the website:
+### Files in The Forge
+
+A post's body images and its licensed cover stay private, and the cover fits the website's 16:9 slot, at least 640 pixels wide. A meetup's blurb and its slides are for the website, and the slides keep the names that the speakers gave them:
 
 ```rust
 # use app::*;
-use halogen::form::{Checkbox, FileUpload, FileVisibility, Form, RichEditor, RichEditorTool, TextInput, field};
+use halogen::form::{
+    AspectRatio, Checkbox, FileUpload, FileVisibility, Form, Hidden, ImageDimensions, RichEditor, RichEditorTool,
+    TextInput, field,
+};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy};
@@ -882,7 +954,9 @@ impl PostResource {
                 .disk("local")
                 .directory("covers")
                 .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
-                .max_size_kb(2_048),
+                .max_size_kb(2_048)
+                .image_aspect_ratio(AspectRatio::new(16, 9))
+                .image_dimensions(ImageDimensions::new().min_width(640)),
             Checkbox::new(Post::cover_licensed)
                 .label("Licensed cover")
                 .accepted()
@@ -911,11 +985,16 @@ impl MeetupResource {
                 .file_attachments_directory("meetups")
                 .file_attachments_visibility(FileVisibility::Public)
                 .column_span_full(),
+            // The website offers each deck under the name its speaker gave it.
             FileUpload::new(Meetup::slides)
                 .disk("public")
                 .directory("slides")
                 .accepted_file_types(["application/pdf"])
+                .max_size_kb(20_480)
+                .store_file_names_in(Meetup::slide_names)
+                .downloadable()
                 .helper_text("The speakers' decks, after the meetup."),
+            Hidden::new(Meetup::slide_names),
         ))
     }
 
@@ -925,6 +1004,8 @@ impl MeetupResource {
 }
 # fn main() {}
 ```
+
+Staff choose their own portrait on the profile, a [schema page](panel.md#schema-pages), whose `avatar()` field crops it square, then round in the editor: `FileUpload::new(Profile::avatar).avatar().circle_cropper().disk("public").directory("avatars")`. A meetup's later decks arrive through an action's modal, whose field uploads for that action alone, as [Actions](actions.md#modals-and-input) shows.
 
 ## Sliders and code
 
