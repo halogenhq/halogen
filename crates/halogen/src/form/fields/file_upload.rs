@@ -1219,8 +1219,13 @@ mod tests {
     use serde_json::json;
     use sqlx::types::Json;
 
+    use serde::{Deserialize, Serialize};
+
     use super::*;
-    use crate::form::{FormComponent, Operation};
+    use crate::Input;
+    use crate::action::InputField;
+    use crate::action::input::decode_input;
+    use crate::form::{Form, FormComponent, Operation, Repeater, TextInput};
     use crate::model_column::fixtures::Post;
 
     fn schema<V: 'static>(field: FileUpload<Post, V>) -> Value {
@@ -1427,6 +1432,66 @@ mod tests {
         );
         assert_eq!(file_names(&Value::Null, &uploaded, BTreeMap::new()), Value::Null);
         assert_eq!(stored_names(&json!("Rust.pdf")), BTreeMap::new());
+    }
+
+    /// A photo of a gallery, as `#[derive(halogen::Input)]` would make it an item.
+    #[derive(Serialize, Deserialize)]
+    struct Photo {
+        caption: String,
+        image: Option<String>,
+    }
+
+    impl Photo {
+        const CAPTION: InputField<Self, String> = InputField::new("caption");
+        const IMAGE: InputField<Self, Option<String>> = InputField::new("image");
+    }
+
+    impl Input for Photo {
+        fn decode(values: Map<String, Value>) -> laravel::Result<Self> {
+            decode_input(values, &[])
+        }
+    }
+
+    impl FormValue for Photo {
+        type Input = Self;
+
+        fn decode(value: Value) -> Option<Self> {
+            serde_json::from_value(value).ok()
+        }
+
+        fn encode(input: Self) -> Value {
+            serde_json::to_value(input).unwrap()
+        }
+    }
+
+    /// `Post::gallery`, a JSON list of photos.
+    struct Gallery;
+
+    impl ModelColumn<Post> for Gallery {
+        type Value = Json<Vec<Photo>>;
+
+        fn name(&self) -> &'static str {
+            "gallery"
+        }
+    }
+
+    #[test]
+    fn a_repeater_items_file_field_uploads_by_its_path() {
+        let form = Form::<Post>::new().components((
+            FileUpload::new(Post::BODY),
+            Repeater::new(Gallery).schema(|photo| {
+                photo.components((TextInput::new(Photo::CAPTION), FileUpload::new(Photo::IMAGE).image()))
+            }),
+        ));
+        assert!(has_uploads(&form));
+        let fields: Vec<&Field> = form.fields().collect();
+        let image = upload_field_in(fields.iter().copied(), "gallery.image").expect("the item's file field");
+        assert_eq!(image.name(), "image");
+        assert!(image.upload().is_some_and(|upload| upload.rules().image));
+        assert!(upload_field_in(fields.iter().copied(), "body").is_some());
+        for path in ["gallery", "gallery.caption", "gallery.missing", "title"] {
+            assert!(upload_field_in(fields.iter().copied(), path).is_none(), "{path}");
+        }
     }
 
     #[test]
