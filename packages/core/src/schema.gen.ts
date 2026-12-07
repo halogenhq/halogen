@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
 
 /**
  * The props that every page of the panel shares.
@@ -249,7 +249,15 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the page's content that the user may see.
  */
-footerWidgets: Array<Widget>, } & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * A record page's breadcrumbs: its resource's list, its record and the page itself.
+ */
+breadcrumbs?: Array<Breadcrumb>,
+/**
+ * A record page's sub-navigation: the pages of its record that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
 /**
  * The props of a resource's list, `Halogen/Resources/Index`.
@@ -346,7 +354,11 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the table that the user may see.
  */
-footerWidgets: Array<Widget>, } & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * A nested resource's list: the sub-navigation of its parent record, whose page it is.
+ */
+subNavigation?: Array<SubNavigationItem>, } & WidgetData;
 
 /**
  * The props of a resource's create page, `Halogen/Resources/Create`.
@@ -437,7 +449,11 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the form that the user may see.
  */
-footerWidgets: Array<Widget>, } & RelationManagerTables & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * The record's sub-navigation: the pages of the record that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -506,7 +522,47 @@ headerWidgets: Array<Widget>,
 /**
  * The widgets below the record that the user may see.
  */
-footerWidgets: Array<Widget>, } & RelationManagerTables & WidgetData;
+footerWidgets: Array<Widget>,
+/**
+ * The record's sub-navigation: the pages of the record that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+
+/**
+ * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
+ * manager of the record, alone on a page of its own, whose rows' and header's actions run as the
+ * manager's do in a tab.
+ */
+export type ResourcesRelatedProps = {
+/**
+ * The owner record's resource, as the user may see it.
+ */
+resource: Resource,
+/**
+ * The owner record's route key and title.
+ */
+record: ResourceRecord,
+/**
+ * The manager, whose table the prop `relationManager:{name}` holds.
+ */
+relation: RelationManagerTab,
+/**
+ * The page's title, the manager's label.
+ */
+title: string,
+/**
+ * The page's breadcrumbs: the owner's list, the owner record and the page itself.
+ */
+breadcrumbs: Array<Breadcrumb>,
+/**
+ * The owner record's sub-navigation: the pages of the record that the user may open.
+ */
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * What the modal of the manager's row action that the URL names shows, which the page asks for
+ * when the modal opens.
+ */
+actionModal?: ActionModal | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.
@@ -1078,6 +1134,41 @@ color?: Color | null,
 tooltip?: string | null, };
 
 /**
+ * A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+ */
+export type Breadcrumb = {
+/**
+ * The page's name.
+ */
+title: string,
+/**
+ * The page's URL, or none for a page that the user may not open.
+ */
+url?: string | null, };
+
+/**
+ * An item of a record's sub-navigation: one of the record's pages that the user may open, such as
+ * its View page, its edit page, a page of its own or a page of its related records.
+ */
+export type SubNavigationItem = {
+/**
+ * The item's text.
+ */
+label: string,
+/**
+ * The icon before the item's text.
+ */
+icon?: Icon | null,
+/**
+ * The page's URL.
+ */
+url: string,
+/**
+ * Whether the page is the one that shows.
+ */
+isActive?: boolean, };
+
+/**
  * The panel's sidebar: how it collapses, its widths and breakpoint, and whether it is collapsed for
  * this user.
  */
@@ -1455,7 +1546,13 @@ formActionsAreSticky?: boolean,
  * How many milliseconds the edit page waits after the user's last change before it saves the
  * form on its own, when the resource autosaves.
  */
-autosave?: number | null, };
+autosave?: number | null,
+/**
+ * The pages above a nested resource's own, which its breadcrumbs start with: its parent's list
+ * and its parent record. A nested resource's `slug` is then its path under the panel, below its
+ * parent record's, such as `meetups/12/agenda-items`.
+ */
+breadcrumbs?: Array<Breadcrumb>, };
 
 /**
  * A page of the panel besides the resources', such as its settings: a form of fields, entries and

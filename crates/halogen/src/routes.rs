@@ -10,7 +10,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications, exports,
     field_options, filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
-    resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
+    relation_pages, resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
@@ -211,6 +211,27 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     "/{resource}/{key}/relations/{relation}/fields/{field}/options",
                     relation_managers::field_options::index::<U>,
                 );
+                // A record's own pages, its relation pages and the lists of the resources nested
+                // under it, whose records' pages and writes follow.
+                route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);
+                route
+                    .patch("/{resource}/{key}/{page}", relation_pages::update::<U>)
+                    .middleware(HandlePrecognitiveRequests);
+                route
+                    .post("/{resource}/{key}/{page}", resources::nested::store::<U>)
+                    .middleware(HandlePrecognitiveRequests);
+                route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U>);
+                route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U>);
+                route.get("/{resource}/{key}/{page}/{record}/edit", resources::nested::edit::<U>);
+                route
+                    .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U>)
+                    .middleware(HandlePrecognitiveRequests);
+                route
+                    .post(
+                        "/{resource}/{key}/{page}/{record}/actions/{action}",
+                        resources::nested::run_action::<U>,
+                    )
+                    .middleware(HandlePrecognitiveRequests);
                 route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
                 route.get("/{resource}/fields/{field}/option-form", field_options::create::<U>);
                 route.post("/{resource}/fields/{field}/option-form", field_options::store::<U>);

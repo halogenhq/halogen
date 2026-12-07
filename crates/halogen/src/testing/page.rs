@@ -15,7 +15,7 @@ use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
     AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
     DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesViewProps, SavedView, SavedViews,
+    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
 use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
@@ -1083,6 +1083,7 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesCreate => read_props::<ResourcesCreateProps>(props),
             PageComponent::ResourcesEdit => read_props::<ResourcesEditProps>(props),
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
+            PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
         };
         if let Err(message) = read {
             self.fail(message);

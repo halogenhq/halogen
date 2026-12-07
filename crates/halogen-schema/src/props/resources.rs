@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge, RecordActionState, Resource,
-    SelectOption, TableDensity, Widget,
+    ActionItem, ActionModal, Breadcrumb, EntryStates, Filter, FilterIndicator, Icon, NavigationBadge,
+    RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -98,6 +98,9 @@ pub struct ResourcesIndexProps {
     /// The widgets below the table that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// A nested resource's list: the sub-navigation of its parent record, whose page it is.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,
@@ -184,6 +187,9 @@ pub struct ResourcesEditProps {
     /// The widgets below the form that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// The record's sub-navigation: the pages of the record that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
@@ -247,7 +253,48 @@ pub struct ResourcesViewProps {
     /// The widgets below the record that the user may see.
     #[serde(default)]
     pub footer_widgets: Vec<Widget>,
+    /// The record's sub-navigation: the pages of the record that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
     /// The relation managers' tables and the widgets' data, each under its prop.
+    #[serde(flatten)]
+    pub keyed: RecordKeyedProps,
+}
+
+/// The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
+/// manager of the record, alone on a page of its own, whose rows' and header's actions run as the
+/// manager's do in a tab.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ResourcesRelatedProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The owner record's resource, as the user may see it.
+    #[serde(default)]
+    pub resource: Resource,
+    /// The owner record's route key and title.
+    #[serde(default)]
+    pub record: ResourceRecord,
+    /// The manager, whose table the prop `relationManager:{name}` holds.
+    #[serde(default)]
+    pub relation: RelationManagerTab,
+    /// The page's title, the manager's label.
+    #[serde(default)]
+    pub title: String,
+    /// The page's breadcrumbs: the owner's list, the owner record and the page itself.
+    #[serde(default)]
+    pub breadcrumbs: Vec<Breadcrumb>,
+    /// The owner record's sub-navigation: the pages of the record that the user may open.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sub_navigation: Vec<SubNavigationItem>,
+    /// What the modal of the manager's row action that the URL names shows, which the page asks for
+    /// when the modal opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_modal: Option<ActionModal>,
+    /// The manager's table, under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
 }

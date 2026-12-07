@@ -68,14 +68,14 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{Page, PageTable, PanelPage};
+pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 #[cfg(feature = "custom-components")]
 pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
 pub use renderer::Renderer;
-pub use resource::{ModelResource, RecordAbility, Resource, ResourceAbility};
+pub use resource::{ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

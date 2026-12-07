@@ -191,6 +191,36 @@ impl ThemeMode {
     }
 }
 
+/// A link of a page's breadcrumbs: the page above it that it names, such as a record's list.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct Breadcrumb {
+    /// The page's name.
+    pub title: String,
+    /// The page's URL, or none for a page that the user may not open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// An item of a record's sub-navigation: one of the record's pages that the user may open, such as
+/// its View page, its edit page, a page of its own or a page of its related records.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct SubNavigationItem {
+    /// The item's text.
+    pub label: String,
+    /// The icon before the item's text.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// The page's URL.
+    pub url: String,
+    /// Whether the page is the one that shows.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub is_active: bool,
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;

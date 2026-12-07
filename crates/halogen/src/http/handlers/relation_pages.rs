@@ -1,0 +1,157 @@
+//! The pages under a record besides its View and edit pages, at `{panel}/{resource}/{key}/{page}`:
+//! the record pages and the relation pages that its resource's sub-navigation lists, and the lists of
+//! the resources nested under it.
+
+use std::sync::Arc;
+
+use laravel::inertia::{self, Props};
+use laravel::prelude::*;
+use serde_json::{Map, Value};
+
+use super::relation_managers::{self, manager_page, related_resource};
+use super::resources::{self, page_schema};
+use crate::http::PanelUser;
+use crate::page::{ActivePage, RecordFrame, SubPage, record_breadcrumbs, relation_slug, sub_navigation};
+use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
+use crate::resource::{RecordPage, key_segment};
+use crate::schema::PageComponent;
+use crate::{Panel, Resource};
+
+/// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
+/// the record page or the relation page of that slug in the resource's sub-navigation, or else the
+/// list of the resource of that slug nested under the record. The record is one of the user's query
+/// scope that the policy lets them view, and its pages' items in the sub-navigation are those that
+/// the user may open. Any other slug is a `404`.
+pub async fn show<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, page)): Params<(String, String, String)>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let resource = Arc::clone(panel.find(&slug)?);
+    for sub_page in resource.sub_navigation() {
+        match sub_page.kind() {
+            SubPage::Page(record_page) if record_page.slug() == page => {
+                let owner = resource.owner(&user, &key, RecordPage::View).await?;
+                let title = record_page.label().to_owned();
+                let frame = RecordFrame {
+                    slug: format!("{slug}/{}/{page}", key_segment(&key)),
+                    breadcrumbs: record_breadcrumbs(&panel, &*resource, owner.record(), &key, title)?,
+                    sub_navigation: sub_navigation(
+                        &panel,
+                        &user,
+                        &*resource,
+                        owner.record(),
+                        &key,
+                        ActivePage::Slug(&page),
+                    )
+                    .await?,
+                };
+                return Ok(record_page.show(&user, owner, frame).await?.into_response());
+            }
+            SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
+                return relation_page(&panel, &user, &resource, &key, manager, &request).await;
+            }
+            _ => {}
+        }
+    }
+    let nested = panel
+        .find_nested(&*resource, &page)
+        .ok_or_else(|| laravel::abort(404))?;
+    let owner = resource.owner(&user, &key, RecordPage::View).await?;
+    let items = sub_navigation(&panel, &user, &*resource, owner.record(), &key, ActivePage::Slug(&page)).await?;
+    let nested = resources::nested::nest(&panel, &*resource, &key, nested, owner)?;
+    resources::nested::index(&panel, user, nested, &request, items).await
+}
+
+/// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
+/// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them. A Precognition request validates
+/// the input and submits nothing (D29).
+pub async fn update<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((slug, key, page)): Params<(String, String, String)>,
+    Json(input): Json<Map<String, Value>>,
+) -> laravel::Result<Response> {
+    let resource = Arc::clone(panel.find(&slug)?);
+    let record_page = resource
+        .sub_navigation()
+        .iter()
+        .find_map(|sub_page| match sub_page.kind() {
+            SubPage::Page(record_page) if record_page.slug() == page => Some(record_page),
+            _ => None,
+        })
+        .ok_or_else(|| laravel::abort(404))?;
+    let owner = resource.owner(&user, &key, RecordPage::View).await?;
+    let url = panel.url(&format!("/{slug}/{}/{page}", key_segment(&key)));
+    record_page.update(&panel, &user, owner, input, url).await
+}
+
+/// The relation page of `manager` on the record of `resource` whose route key is `key`: the manager's
+/// table alone, under the record's breadcrumbs and sub-navigation. The related resource must let the
+/// user list its records, and the owner must be one they may view. The manager's header's and rows'
+/// actions show as the related policy allows them, which authorizes each of their runs, so a user who
+/// may only view the owner still works with its related records as their own policy lets them.
+async fn relation_page<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    key: &str,
+    registered: &RelationManager<U>,
+    request: &Request,
+) -> laravel::Result<Response> {
+    let manager = registered.manager();
+    let name = manager.relationship();
+    related_resource(panel, user, manager.related_model()).await?;
+    let owner = resource.owner(user, key, RecordPage::View).await?;
+    let title = manager.label().to_owned();
+    let breadcrumbs = record_breadcrumbs(panel, &**resource, owner.record(), key, title.clone())?;
+    let slug = relation_slug(name);
+    let items = sub_navigation(panel, user, &**resource, owner.record(), key, ActivePage::Slug(&slug)).await?;
+    let (schema, _, schema_prop) = page_schema(user, resource).await?;
+    let mut record = Map::new();
+    record.insert(schema.record_route_key_name.clone(), Value::String(key.to_owned()));
+    if let Some(attribute) = &schema.record_title_attribute {
+        record.insert(attribute.clone(), Value::String(resource.record_title(owner.record())?));
+    }
+    let query_string = request.uri().query().unwrap_or_default().to_owned();
+    let (table_panel, table_user, table_resource, registered_manager) =
+        (panel.clone(), user.clone(), Arc::clone(resource), registered.clone());
+    let (table_key, table_query) = (key.to_owned(), query_string.clone());
+    let table = inertia::lazy(async move || {
+        let manager = registered_manager.manager();
+        let related = related_resource(&table_panel, &table_user, manager.related_model()).await?;
+        let owner = table_resource.owner(&table_user, &table_key, RecordPage::View).await?;
+        let bound = manager.bind(owner, related)?;
+        manager_page(
+            &table_panel,
+            &table_user,
+            &*bound,
+            &scoped_query(&table_query, name),
+            RecordPage::Edit,
+        )
+        .await
+    });
+    let mut props = Props::new()
+        .with("resource", schema_prop)
+        .with("record", record)
+        .with(
+            "relation",
+            RelationManagerTab {
+                name: name.to_owned(),
+                label: title.clone(),
+                icon: manager.icon(),
+                managers: Vec::new(),
+            },
+        )
+        .with("title", title)
+        .with("breadcrumbs", breadcrumbs)
+        .with("subNavigation", items)
+        .with(prop_name(name), table);
+    if let Some(modal) = relation_managers::modal_prop(panel, user, resource, key, &query_string) {
+        props = props.with("actionModal", modal);
+    }
+    Ok(inertia::render(PageComponent::ResourcesRelated, props)
+        .without_ssr()
+        .into_response())
+}

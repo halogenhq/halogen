@@ -268,6 +268,8 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         without_sticky_form_actions: false,
         autosave: None,
         input,
+        parent: None,
+        parent_relationship: None,
     };
     Ok((
         args,
@@ -1100,5 +1102,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ));
         },
         doctor: quote!(::core::option::Option::None),
+        resource_methods: TokenStream::new(),
+        nested: None,
     })
 }
