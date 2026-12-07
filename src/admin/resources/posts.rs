@@ -87,12 +87,12 @@ impl PostResource {
     }
 
     /// "Has comments": the posts that readers answered, or with no, the ones still waiting for a
-    /// first comment.
+    /// first comment, without the comments in the trash.
     #[ternary("has_comments")]
     fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
         match value {
-            Some(true) => query.has(Post::comments),
-            Some(false) => query.doesnt_have(Post::comments),
+            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
             None => query,
         }
     }
