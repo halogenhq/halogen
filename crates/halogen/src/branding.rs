@@ -529,7 +529,7 @@ impl Branding {
             "name": name,
             "short_name": name,
             "start_url": path,
-            "scope": format!("{path}/"),
+            "scope": path,
             "display": "standalone",
         });
         if let Some(icon) = &self.touch_icon {
