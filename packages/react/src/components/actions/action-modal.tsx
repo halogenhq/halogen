@@ -1,5 +1,4 @@
 import {
-    actionUploadTarget,
     describeError,
     failed,
     resourceCacheTag,
@@ -13,6 +12,7 @@ import {
     type OptionLabels,
     type Translator,
 } from '@halogenhq/core';
+import { actionUploadTarget } from '@halogenhq/core/upload';
 import { HttpResponseError, type Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';

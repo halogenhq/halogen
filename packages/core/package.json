@@ -30,6 +30,16 @@
             "types": "./dist/image.d.ts",
             "import": "./dist/image.js"
         },
+        "./upload": {
+            "@halogenhq/source": "./src/upload.ts",
+            "types": "./dist/upload.d.ts",
+            "import": "./dist/upload.js"
+        },
+        "./chart": {
+            "@halogenhq/source": "./src/chart.ts",
+            "types": "./dist/chart.d.ts",
+            "import": "./dist/chart.js"
+        },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"

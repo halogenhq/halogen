@@ -33,9 +33,8 @@ import {
     type Operation,
     type OptionLabels,
     type Tab,
-    type UploadTarget,
-    uploadFieldPath,
 } from '@halogenhq/core';
+import { uploadFieldPath, type UploadTarget } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
 import { lazy, Suspense, useEffect, useRef, type ComponentType } from 'react';

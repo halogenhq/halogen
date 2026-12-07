@@ -1,3 +1,5 @@
+// `@halogenhq/core/chart`: how a chart widget reads its buckets and comparisons. Only a renderer's widgets import it, so
+// it is an entry of its own, which the panel's shell leaves out.
 import type { Chart, Interval, StatComparison } from './schema.gen';
 
 /**

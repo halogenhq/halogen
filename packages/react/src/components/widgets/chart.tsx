@@ -1,14 +1,5 @@
-import {
-    afterWrites,
-    CHART_LABELS_HOOK,
-    formatBucket,
-    formatNumber,
-    isChartEmpty,
-    isPartialBucket,
-    type Chart,
-    type ChartDataset,
-    type Curve,
-} from '@halogenhq/core';
+import { afterWrites, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
+import { CHART_LABELS_HOOK, formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
 import { router, usePage } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';

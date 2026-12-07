@@ -1,11 +1,11 @@
 import {
-    comparisonChange,
     formatNumber,
     type Stat,
     type StatComparison,
     type StatsOverview,
     type WidgetEmptyState,
 } from '@halogenhq/core';
+import { comparisonChange } from '@halogenhq/core/chart';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';

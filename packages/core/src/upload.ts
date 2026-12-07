@@ -1,3 +1,5 @@
+// `@halogenhq/core/upload`: what a file field, a rich editor's attachments and an action's modal upload, and how. Only
+// a renderer's form controls and modals import it, so it is an entry of its own, which the panel's shell leaves out.
 import { http, HttpResponseError } from '@inertiajs/core';
 import { afterWrites } from './writes';
 
