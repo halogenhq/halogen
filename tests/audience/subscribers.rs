@@ -61,6 +61,26 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
 }
 
 #[laravel::test]
+async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("resource.table.withoutSavedViews", true)
+        .equals("savedViews", Value::Null);
+    app.halogen()
+        .search("ada@example.com")
+        .save_view::<SubscriberResource>(SavedViewChoice::new("Ada"))
+        .acting_as(&moderator)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let subscribed = reader("ann@example.com", SubscriberStatus::Subscribed).await?;

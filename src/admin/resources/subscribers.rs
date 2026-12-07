@@ -219,7 +219,9 @@ impl SubscriberResource {
             .extreme_pagination_links()
             .paginated([25, 50, 100])
             .default_pagination_page_option(50)
+            // A search names a reader by their email, which neither the browser nor a saved view keeps.
             .without_query_persistence()
+            .without_saved_views()
     }
 
     /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,

@@ -41,7 +41,8 @@ test('the palette offers the pages a moderator may list, and the records opened 
     ).toHaveCount(0);
     await palette(moderator).getByRole('combobox').fill('comm');
     await moderator.keyboard.press('Enter');
-    await moderator.waitForURL('/admin/comments');
+    // The queue opens on the moderator's default view.
+    await moderator.waitForURL('/admin/comments?group=&tab=spam');
 
     const reader = `Keyboard reader ${run}`;
     await logIn(page);
