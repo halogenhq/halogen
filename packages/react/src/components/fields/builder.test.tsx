@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
-import type { AnyComponent, FormStore, ResourceRecord } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import type { AnyComponent, FormStore, OptionLabels, ResourceRecord } from '@halogenhq/core';
+import { http } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
 
-afterEach(cleanup);
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+});
 
 const builder = {
     component: 'Builder',
@@ -54,12 +58,23 @@ const builder = {
  * Renders the form over its store with `errors` as the server's once the field's chunk has loaded, and keeps the latest
  * store in `store.current`.
  */
-async function renderForm(record?: ResourceRecord, errors: Record<string, string> = {}) {
+async function renderForm(
+    record?: ResourceRecord,
+    errors: Record<string, string> = {},
+    field: object = builder,
+    optionLabels: OptionLabels = {},
+) {
     const store: { current?: FormStore } = {};
     function Form() {
-        const form = useFormStore([builder] as AnyComponent[], record ? 'edit' : 'create', record);
+        const form = useFormStore([field] as AnyComponent[], record ? 'edit' : 'create', record);
         store.current = form;
-        return <FormRenderer store={{ ...form, errors: { ...form.errors, ...errors } }} resourceUrl="/admin/pages" />;
+        return (
+            <FormRenderer
+                store={{ ...form, errors: { ...form.errors, ...errors } }}
+                resourceUrl="/admin/pages"
+                optionLabels={optionLabels}
+            />
+        );
     }
     render(<Form />);
     await screen.findAllByRole('group', { name: 'Content' });
@@ -121,5 +136,96 @@ describe('BuilderField', () => {
         const unknown = screen.getByRole('group', { name: 'quote 3' });
         expect(within(unknown).getByText('Item 3 is invalid.')).toBeDefined();
         expect(within(unknown).queryByRole('textbox')).toBeNull();
+    });
+
+    it('offers the types of block by group with their icons, and no more of a type than it takes', async () => {
+        const blocks = [
+            { ...builder.blocks[0], icon: 'heading', group: 'Text' },
+            { ...builder.blocks[1], icon: 'space', maxItems: 1 },
+        ];
+        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks, blockPickerColumns: { sm: 2 } });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
+        const heading = await screen.findByRole('menuitem', { name: 'Heading' });
+        expect(heading.querySelector('svg')).not.toBeNull();
+        expect(screen.getByText('Text')).toBeDefined();
+        // The list holds its one spacer already.
+        expect(screen.getByRole('menuitem', { name: 'Spacer' }).hasAttribute('data-disabled')).toBe(true);
+        expect(screen.queryByRole('button', { name: /Clone Spacer/ })).toBeNull();
+    });
+
+    it('filters the types of block as the user types into a searchable picker', async () => {
+        const store = await renderForm(undefined, {}, { ...builder, searchable: true });
+        fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
+        const search = await screen.findByRole('combobox', { name: 'Search the blocks' });
+        fireEvent.change(search, { target: { value: 'spa' } });
+        expect(screen.queryByRole('option', { name: 'Heading' })).toBeNull();
+        fireEvent.click(screen.getByRole('option', { name: 'Spacer' }));
+        expect(store.current.values.content).toEqual([{ type: 'spacer', data: { height: 16 } }]);
+    });
+
+    it('heads a block without its position, after its icon, when told', async () => {
+        const blocks = [builder.blocks[0], { ...builder.blocks[1], icon: 'space' }];
+        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blocks, blockNumbers: false, blockIcons: true });
+        const spacer = screen.getByRole('group', { name: 'Spacer' });
+        expect(spacer.querySelector('svg')).not.toBeNull();
+    });
+
+    it("shows a block's values until the user edits it, and a new block's form at once", async () => {
+        await renderForm({ id: 1, content: [gap] }, {}, { ...builder, blockPreviews: true });
+        const spacer = screen.getByRole('group', { name: 'Spacer 1' });
+        expect(within(spacer).queryByRole('spinbutton', { name: 'Height' })).toBeNull();
+        expect(await within(spacer).findByText('24')).toBeDefined();
+        fireEvent.click(within(spacer).getByRole('button', { name: 'Edit Spacer 1' }));
+        expect(await within(spacer).findByRole('spinbutton', { name: 'Height' })).toBeDefined();
+        fireEvent.click(screen.getByRole('button', { name: 'Add to Content' }));
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Heading' }));
+        expect(await screen.findByRole('textbox', { name: 'Text' })).toBeDefined();
+    });
+
+    it("searches a block's related records at the block's path, and shows the record each block chose", async () => {
+        const request = vi.fn(async () => ({ data: JSON.stringify([{ value: '9', label: 'Async in practice' }]) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const story = {
+            name: 'story',
+            label: 'Story',
+            columns: {},
+            children: [
+                {
+                    component: 'Select',
+                    name: 'post_id',
+                    label: 'Post',
+                    required: false,
+                    relationship: { titleAttribute: 'title', preload: true },
+                },
+            ],
+        };
+        const chosen = [
+            { value: '7', label: 'Lifetimes, explained' },
+            { value: '9', label: 'Async in practice' },
+        ];
+        await renderForm(
+            {
+                id: 1,
+                content: [
+                    { type: 'story', data: { post_id: 9 } },
+                    { type: 'story', data: { post_id: 7 } },
+                ],
+            },
+            {},
+            { ...builder, blocks: [story] },
+            { 'content.story.post_id': chosen },
+        );
+        const first = screen.getByRole('group', { name: 'Story 1' });
+        const post = (await within(first).findByRole('combobox', { name: 'Post' })) as HTMLInputElement;
+        expect(post.value).toBe('Async in practice');
+        const second = screen.getByRole('group', { name: 'Story 2' });
+        expect((within(second).getByRole('combobox', { name: 'Post' }) as HTMLInputElement).value).toBe(
+            'Lifetimes, explained',
+        );
+        await waitFor(() =>
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({ url: '/admin/pages/fields/content.story.post_id/options' }),
+            ),
+        );
     });
 });

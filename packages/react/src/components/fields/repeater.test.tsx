@@ -178,4 +178,37 @@ describe('RepeaterField', () => {
         expect(screen.queryByRole('button', { name: 'Add to Members' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Delete Ada' })).toBeNull();
     });
+
+    it('shows what another item chose, but keeps it from being chosen', async () => {
+        await renderForm(
+            {
+                members: [
+                    { name: 'Ada', role: 'edit' },
+                    { name: 'Grace', role: null },
+                ],
+            },
+            {},
+            {
+                ...repeater,
+                children: [
+                    { component: 'TextInput', name: 'name', label: 'Name', required: true },
+                    {
+                        component: 'Select',
+                        name: 'role',
+                        label: 'Role',
+                        required: false,
+                        options: [
+                            { value: 'photo', label: 'Photography' },
+                            { value: 'edit', label: 'Editing' },
+                        ],
+                        disableOptionsWhenSelectedInSiblingRepeaterItems: true,
+                    },
+                ],
+            },
+        );
+        const grace = screen.getByRole('group', { name: 'Grace' });
+        fireEvent.keyDown(await within(grace).findByRole('combobox', { name: 'Role' }), { key: 'ArrowDown' });
+        expect((await screen.findByRole('option', { name: 'Editing' })).getAttribute('aria-disabled')).toBe('true');
+        expect(screen.getByRole('option', { name: 'Photography' }).getAttribute('aria-disabled')).not.toBe('true');
+    });
 });

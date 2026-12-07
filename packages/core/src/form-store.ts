@@ -16,6 +16,7 @@ import type {
     FieldPatch,
     FormAction,
     Operation,
+    OptionLabel,
     RecordActionState,
     TextInput,
     Textarea,
@@ -445,6 +446,37 @@ export function numberValue(text: string): number | string | null {
     if (trimmed === '') return null;
     const number = Number(trimmed);
     return Number.isFinite(number) && (!Number.isInteger(number) || Number.isSafeInteger(number)) ? number : text;
+}
+
+/**
+ * What a relationship field shows as its choice before any search, from `label`, the page's option label of its path:
+ * the label itself, or in a list's items (`inItems`), where a select's label lists the options that every item chose,
+ * the label of the option that `value`, the item's own choice, names.
+ */
+export function chosenOptionLabel(
+    label: OptionLabel | undefined,
+    value: unknown,
+    inItems: boolean,
+): OptionLabel | undefined {
+    if (!inItems || !Array.isArray(label) || Array.isArray(value)) return label;
+    const key = optionKey(value);
+    return label.find((option) => option.value === key)?.label;
+}
+
+/**
+ * The options that the other items of a list chose in a field, from `values`, each item's value of it, which may be a
+ * list: every one that isn't blank, but those of `own`, the item's own value.
+ */
+export function siblingChoices(values: unknown[], own: unknown): string[] {
+    const keys = (value: unknown) =>
+        (Array.isArray(value) ? value : [value]).map(optionKey).filter((key) => key !== '');
+    const mine = new Set(keys(own));
+    return [...new Set(values.flatMap(keys))].filter((key) => !mine.has(key));
+}
+
+/** An option's value as the browser keys it: text, a number or a boolean as text, and anything else as blank. */
+function optionKey(value: unknown): string {
+    return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? String(value) : '';
 }
 
 /** Whether the field `name` has an error, or one of its items does, as a repeater's `name.0.title`. */

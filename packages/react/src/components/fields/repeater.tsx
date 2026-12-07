@@ -27,8 +27,11 @@ export type Item = Record<string, FormDataConvertible>;
 type Props = FieldProps<Repeater> & {
     /** The form's store, which each item's store narrows to the item. */
     store: FormStore;
-    /** Renders an item's components over its store, their controls' ids starting with `idPrefix`. */
-    renderItem: (store: FormStore, idPrefix: string) => ReactNode;
+    /**
+     * Renders an item's components over its store, their controls' ids starting with `idPrefix`, beside `siblings`,
+     * the other items.
+     */
+    renderItem: (store: FormStore, idPrefix: string, siblings: Item[]) => ReactNode;
 };
 
 /**
@@ -125,6 +128,7 @@ export function RepeaterField(props: Props) {
                                     onChange(items.map((other, at) => (at === index ? next : other))),
                                 ),
                                 `${id}.${index}.`,
+                                remove(items, index),
                             )}
                         </RepeaterItem>
                     );
@@ -151,6 +155,8 @@ export function RepeaterField(props: Props) {
 
 type ItemProps = {
     heading: string;
+    /** What the heading starts with, such as a block's icon. */
+    icon?: ReactNode;
     collapsible: boolean;
     /** Whether the item starts collapsed. */
     collapsed: boolean;
@@ -165,6 +171,7 @@ type ItemProps = {
 
 export function RepeaterItem({
     heading,
+    icon,
     collapsible,
     collapsed,
     invalid,
@@ -205,6 +212,7 @@ export function RepeaterItem({
             className="rounded-lg border bg-card text-card-foreground data-invalid:border-destructive"
         >
             <div className="flex items-center gap-1 py-1.5 ps-3 pe-1.5">
+                {icon}
                 <span id={headingId} className="min-w-0 flex-1 truncate text-sm font-medium">
                     {heading}
                 </span>

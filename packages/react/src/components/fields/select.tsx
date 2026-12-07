@@ -54,6 +54,11 @@ const OptionFormDialog = lazy(() =>
  * and the route key of the record being edited, which a relationship select that ignores it sends with its searches.
  */
 type Props = FieldProps<Select> & {
+    /**
+     * The field's path in the form's schema, which its option searches name it by: its name, or in a list's items, a
+     * path such as `sections.story.post_id`, which every item shares.
+     */
+    path?: string;
     optionsUrl: string;
     optionLabel?: OptionLabels[string];
     parentValue?: FormDataConvertible;
@@ -106,7 +111,8 @@ type Choice = {
 export function SelectField(props: Props) {
     const { component, value, onBlur, id, ariaDescribedBy, error, disabled, optionLabel, parentValue } = props;
     const { name, required, placeholder, searchable, multiple, relationship, optionsFrom, boolean } = component;
-    const url = `${props.optionsUrl}/fields/${encodeURIComponent(name)}/options`;
+    const field = encodeURIComponent(props.path ?? name);
+    const url = `${props.optionsUrl}/fields/${field}/options`;
     // A boolean select sends `true` and `false` rather than their keys.
     const onChange = (next: FormDataConvertible) =>
         props.onChange(boolean && typeof next === 'string' ? next === 'true' : next);
@@ -165,7 +171,7 @@ export function SelectField(props: Props) {
         params: relationship?.ignoreRecord && props.recordKey !== undefined ? { record: props.recordKey } : {},
         debounce: component.searchDebounce ?? undefined,
         optionForm: {
-            url: `${props.optionsUrl}/fields/${encodeURIComponent(name)}/option-form`,
+            url: `${props.optionsUrl}/fields/${field}/option-form`,
             create: !!component.createOptionForm && !disabled,
             edit: !!component.editOptionForm && !disabled,
             label: component.label,
