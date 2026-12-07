@@ -1791,6 +1791,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
     });
 
+    // A nested resource is neither simple nor in a cluster, which `Args::parse` refuses.
+    let is_simple = args.simple.then(|| {
+        quote! {
+            fn is_simple(&self) -> bool {
+                true
+            }
+        }
+    });
+    let cluster = args.cluster.as_ref().map(|cluster| {
+        quote_spanned! {cluster.span()=>
+            fn cluster(&self) -> ::core::option::Option<::halogen::cluster::ClusterInfo> {
+                ::core::option::Option::Some(::halogen::cluster::ClusterInfo::of::<#cluster>())
+            }
+        }
+    });
+    let simple_and_cluster = quote!(#is_simple #cluster);
+
     // The `Resource` impl and the writes, which a nested resource emits again for the resource bound to
     // a parent record.
     let resource_impl = |impl_header: &TokenStream, slug: &TokenStream, schema: &TokenStream, methods: &TokenStream| {
@@ -1801,6 +1818,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 }
 
                 #methods
+
+                #simple_and_cluster
 
                 fn navigation_label(&self) -> &str {
                     &self.labels.navigation_label
@@ -5457,6 +5476,11 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
         ..
     } = *context;
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
+        // A simple resource's list opens its create and edit modals.
+        let page_url = match args.simple {
+            true => quote!(simple_url),
+            false => quote!(url),
+        };
         return Nesting {
             scope_items: quote! {
                 /// A resource reaches its records through its `query` alone.
@@ -5479,7 +5503,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 /// The URL of one of the resource's pages, as in
                 /// `PostResource::url(ResourcePage::Edit(&post.id))`.
                 pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
-                    page.url::<#user>(&#labels.slug)
+                    page.#page_url::<#user>(&#labels.slug)
                 }
 
                 /// The URL of the create page, starting the fields that `fill` sets with its values, as in
@@ -7700,7 +7724,16 @@ fn labels(args: &Args, model: &str) -> TokenStream {
         let method = format_ident!("{method}");
         value.as_ref().map(|value| quote!(.#method(#value)))
     });
-    quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*)
+    let labels = quote!(::halogen::macro_support::Labels::new(#model) #(#overrides)*);
+    match &args.cluster {
+        // A member of a cluster lives under the cluster's path, which its slug is the whole of.
+        Some(cluster) => quote_spanned!(cluster.span()=> {
+            let labels = #labels;
+            let slug = ::std::format!("{}/{}", <#cluster as ::halogen::Cluster>::SLUG, labels.slug);
+            labels.slug(&slug)
+        }),
+        None => labels,
+    }
 }
 
 /// What a resource's pages receive of a record, in the parts that the expansion places.

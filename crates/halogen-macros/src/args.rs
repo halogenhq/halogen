@@ -54,6 +54,11 @@ pub struct Args {
     /// The model's nullable timestamp that a delete sets rather than deleting the record, `deleted_at`
     /// in `soft_deletes = Comment::deleted_at`.
     pub soft_deletes: Option<Ident>,
+    /// The list creates and edits the records in its modal, and the resource has no create or edit
+    /// page.
+    pub simple: bool,
+    /// The `#[halogen::cluster]` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
+    pub cluster: Option<Path>,
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -62,6 +67,7 @@ impl Args {
     pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
         let (mut model, mut policy, mut user, mut version, mut input) = (None, None, None, None, None);
         let (mut parent, mut parent_relationship): (Option<Path>, Option<Expr>) = (None, None);
+        let (mut simple, mut cluster) = (false, None);
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
@@ -135,6 +141,9 @@ impl Args {
             if meta.path.is_ident("parent") {
                 return set(&mut parent, &meta);
             }
+            if meta.path.is_ident("cluster") {
+                return set(&mut cluster, &meta);
+            }
             if meta.path.is_ident("parent_relationship") {
                 if parent_relationship.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -174,6 +183,7 @@ impl Args {
                 ("without_projection", &mut without_projection),
                 ("without_version_check", &mut without_version_check),
                 ("without_sticky_form_actions", &mut without_sticky_form_actions),
+                ("simple", &mut simple),
             ] {
                 if meta.path.is_ident(name) {
                     if *flag {
@@ -213,7 +223,7 @@ impl Args {
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
                  `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `input`, \
-                 `parent`, `parent_relationship` or `soft_deletes`",
+                 `parent`, `parent_relationship`, `soft_deletes`, `simple` or `cluster`",
             ))
         });
         parser.parse2(tokens)?;
@@ -266,6 +276,18 @@ impl Args {
                 "a nested resource deletes its records for good: remove `soft_deletes`",
             ));
         }
+        if let (Some(parent), Some(_)) = (&parent, &cluster) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource lives under its parent record and joins no cluster: remove `cluster`",
+            ));
+        }
+        if let (Some(parent), true) = (&parent, simple) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource's records have their own create and edit pages: remove `simple`",
+            ));
+        }
         Ok(Self {
             model,
             policy: Some(policy.ok_or_else(|| missing("policy"))?),
@@ -291,6 +313,8 @@ impl Args {
             parent,
             parent_relationship,
             soft_deletes,
+            simple,
+            cluster,
         })
     }
 }
