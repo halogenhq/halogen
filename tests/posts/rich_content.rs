@@ -123,6 +123,59 @@ async fn a_card_is_inserted_through_its_form_which_the_server_validates(app: App
 }
 
 #[laravel::test]
+async fn a_saved_card_keeps_its_preview_once_its_meetup_starts_is_called_off_or_is_deleted(
+    app: Application,
+) -> laravel::Result<()> {
+    let author = staff(Role::Author).await?;
+    let meetup = create!(Meetup::factory() { title: "Rust Hanoi" }).await?;
+    let stored = |config: Value| {
+        app.post(format!("{BLOCK}/preview"))
+            .json(config)
+            .acting_as(&author)
+            .header("accept", "application/json")
+    };
+    let preview = |answer: Value| answer["preview"].as_str().expect("the preview's HTML").to_owned();
+
+    Meetup::find_or_fail(meetup.id)
+        .await?
+        .update()
+        .starts_at(laravel::now().minus(1.day()).timestamp())
+        .await?;
+    app.post(BLOCK)
+        .json(json!({ "meetup_id": meetup.id }))
+        .acting_as(&author)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable();
+    let started = stored(json!({ "meetup_id": meetup.id })).await.assert_ok().json();
+    assert_eq!(started["config"], json!({ "meetup_id": meetup.id }));
+    assert!(
+        preview(started).contains("<h3>Rust Hanoi</h3>"),
+        "a card that the content holds is previewed, though its form offers only meetups to come"
+    );
+
+    Meetup::find_or_fail(meetup.id)
+        .await?
+        .update()
+        .cancelled_at(Some(laravel::now().timestamp()))
+        .await?;
+    let cancelled = preview(stored(json!({ "meetup_id": meetup.id })).await.assert_ok().json());
+    assert!(cancelled.contains("Called off"), "{cancelled}");
+
+    Meetup::find_or_fail(meetup.id).await?.delete().await?;
+    let deleted = preview(stored(json!({ "meetup_id": meetup.id })).await.assert_ok().json());
+    assert_eq!(deleted, "", "the website renders nothing for it either");
+
+    stored(json!({ "meetup_id": "soon" })).await.assert_unprocessable();
+    app.post("/admin/posts/fields/content/blocks/poll/preview")
+        .json(json!({}))
+        .acting_as(&author)
+        .await
+        .assert_not_found();
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_website_preview_shows_the_post_as_its_editor_does(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
     let editor = create!(User::factory() { name: "Ann Tran", role: Role::Editor }).await?;
