@@ -33,6 +33,7 @@ pub async fn show<U: PanelUser>(
         match sub_page.kind() {
             SubPage::Page(record_page) if record_page.slug() == page => {
                 let owner = resource.owner(&user, &key, RecordPage::View).await?;
+                let version = resource.record_version(owner.record())?;
                 let title = record_page.label().to_owned();
                 let frame = RecordFrame {
                     slug: format!("{slug}/{}/{page}", key_segment(&key)),
@@ -47,7 +48,7 @@ pub async fn show<U: PanelUser>(
                     )
                     .await?,
                 };
-                return Ok(record_page.show(&user, owner, frame).await?.into_response());
+                return Ok(record_page.show(&user, owner, version, frame).await?.into_response());
             }
             SubPage::Relation(manager) if relation_slug(manager.manager().relationship()) == page => {
                 return relation_page(&panel, &user, &resource, &key, manager, &request).await;
@@ -65,8 +66,8 @@ pub async fn show<U: PanelUser>(
 }
 
 /// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
-/// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them. A Precognition request validates
-/// the input and submits nothing (D29).
+/// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them, on the record read again inside
+/// the save's transaction. A Precognition request validates the input and submits nothing (D29).
 pub async fn update<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -82,9 +83,8 @@ pub async fn update<U: PanelUser>(
             _ => None,
         })
         .ok_or_else(|| laravel::abort(404))?;
-    let owner = resource.owner(&user, &key, RecordPage::View).await?;
     let url = panel.url(&format!("/{slug}/{}/{page}", key_segment(&key)));
-    record_page.update(&panel, &user, owner, input, url).await
+    record_page.update(&panel, &user, &*resource, &key, input, url).await
 }
 
 /// The relation page of `manager` on the record of `resource` whose route key is `key`: the manager's

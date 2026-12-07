@@ -536,7 +536,7 @@ A record page is a form of the record's that is neither the edit page nor the Vi
 |---|---|---|
 | `components(form: Form<Data>) -> Form<Data>` | The page's fields, entries and layouts, over a struct that derives `halogen::Input`. | Required. |
 | `mount(user, record) -> laravel::Result<Data>` | Reads the form's data from the record. | Required. |
-| `submit(user, record, data) -> laravel::Result<ActionResult>` | Writes the data, which the fields' rules validated, with the toast and the redirect of its `ActionResult`, in the panel's database transaction when it has one. | The form is read-only, and its submit answers `404`. |
+| `submit(user, record, data) -> laravel::Result<ActionResult>` | Writes the data, which the fields' rules validated, with the toast and the redirect of its `ActionResult`, in a database transaction when the panel has them or the save checks the record's [version](#stale-saves). | The form is read-only, and its submit answers `404`. |
 | `authorize_submit(user, record)` | Whether the user may submit, as a `bool` or an `Access`. A denial shows the form read-only under its message, and refuses the submit with a `403`. | The resource's policy's `update`. |
 | `title(user, record, data) -> String` | The page's heading for the record. | The `title` argument, or the type's name in words. |
 
@@ -1036,7 +1036,7 @@ Redirects and toasts are plain functions of the saved record, so neither one is 
 
 ## Stale saves
 
-Two people editing the same record never silently overwrite each other's work. The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the versions, and when another save changed the record in between, it writes nothing. The edit page then takes the record's current values into the form and asks, for each field that both sides changed, which value to keep. A simple resource's edit modal, a section that saves alone and an autosave send the version as well, and so does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it.
+Two people editing the same record never silently overwrite each other's work. The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the versions, and when another save changed the record in between, it writes nothing. The edit page then takes the record's current values into the form and asks, for each field that both sides changed, which value to keep. A simple resource's edit modal, a [record page](#record-pages), a section that saves alone and an autosave send the version as well, so The Forge's Contact details page and the staff member's edit page never overwrite each other's saves, and so does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it.
 
 The version is, in order of preference, an integer column that `version = Post::lock_version` names and that every save increments; then the model's `updated_at`; and last a hash of the edit page's record, which misses changes to the columns that the form doesn't show. `updated_at` can miss two saves within one second, which a counter catches, so The Forge's posts, on which a writer and an editor work together, count their saves. `without_version_check` turns the check off for a resource, and with it its actions' version.
 

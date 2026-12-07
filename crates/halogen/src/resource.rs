@@ -582,6 +582,21 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(500)) })
     }
 
+    /// The version token (D24) of `record`, a record of the resource's model, which a record page
+    /// sends with its form and compares as it saves: none for a resource that checks no versions, or
+    /// isn't a resource of its own, as a relation manager isn't. A record of another model is a `500`.
+    fn record_version(&self, record: &(dyn Any + Send + Sync)) -> laravel::Result<Option<Value>> {
+        let _ = record;
+        Ok(None)
+    }
+
+    /// The record whose route key is `key`, read again inside the transaction of a write, locked until
+    /// it ends, and authorized as [`owner`](Self::owner) authorizes the View page's: as another write
+    /// left it, for a record page's save. A key outside the scope is a `404`, and a denial a `403`.
+    fn locked_owner<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Owner> {
+        self.owner(user, key, RecordPage::View)
+    }
+
     /// Whether the resource [soft-deletes](SoftDeletes) its records.
     fn soft_deletes(&self) -> bool {
         false

@@ -873,15 +873,24 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     /// Whether `user` may open the page on `record`, a record of its resource's model.
     fn allows<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, bool>;
 
-    /// The page on `record`, under `frame`'s path, breadcrumbs and sub-navigation.
-    fn show<'a>(&'a self, user: &'a U, record: Owner, frame: RecordFrame) -> BoxFuture<'a, inertia::Page>;
+    /// The page on `record`, whose version token is `version`, under `frame`'s path, breadcrumbs and
+    /// sub-navigation.
+    fn show<'a>(
+        &'a self,
+        user: &'a U,
+        record: Owner,
+        version: Option<Value>,
+        frame: RecordFrame,
+    ) -> BoxFuture<'a, inertia::Page>;
 
-    /// Submits the page's form on `record`, then goes back to `url`, the page.
+    /// Submits the page's form on the record of `resource` whose route key is `key`, then goes back to
+    /// `url`, the page.
     fn update<'a>(
         &'a self,
         panel: &'a Panel<U>,
         user: &'a U,
-        record: Owner,
+        resource: &'a dyn Resource<U>,
+        key: &'a str,
         input: Map<String, Value>,
         url: String,
     ) -> BoxFuture<'a, Response>;
@@ -963,20 +972,22 @@ where
         &'a self,
         user: &'a <P::Resource as ModelResource>::User,
         record: Owner,
+        version: Option<Value>,
         frame: RecordFrame,
     ) -> BoxFuture<'a, inertia::Page> {
-        Box::pin(async move { pages::record::show(self, user, record.downcast()?, frame).await })
+        Box::pin(async move { pages::record::show(self, user, record.downcast()?, version, frame).await })
     }
 
     fn update<'a>(
         &'a self,
         panel: &'a Panel<<P::Resource as ModelResource>::User>,
         user: &'a <P::Resource as ModelResource>::User,
-        record: Owner,
+        resource: &'a dyn Resource<<P::Resource as ModelResource>::User>,
+        key: &'a str,
         input: Map<String, Value>,
         url: String,
     ) -> BoxFuture<'a, Response> {
-        Box::pin(async move { pages::record::update(self, panel, user, record.downcast()?, input, url).await })
+        Box::pin(async move { pages::record::update(self, panel, user, resource, key, input, url).await })
     }
 }
 

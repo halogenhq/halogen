@@ -207,20 +207,22 @@ async fn mounted_record<D: Input>(
 /// [`relation_pages`](super::relation_pages) routes to.
 pub(crate) mod record {
     use super::*;
-    use crate::ModelResource;
     use crate::http::PanelUser;
     use crate::page::{RecordFrame, RecordPage, RegisteredRecordPage};
+    use crate::{ModelResource, Resource};
 
     type User<P> = <<P as RecordPage>::Resource as ModelResource>::User;
     type Model<P> = <<P as RecordPage>::Resource as ModelResource>::Model;
 
     /// A record page, `GET {panel}/{resource}/{key}/{slug}`, under its `authorize`: its form as the
     /// user may see it, with the data that `mount` reads from `record`, read-only when it has no
-    /// `submit` or its `authorize_submit` denies the user, under the denial's message.
+    /// `submit` or its `authorize_submit` denies the user, under the denial's message. A form that
+    /// saves carries the record's `version`, which its save sends back (D24).
     pub(crate) async fn show<P: RecordPage>(
         page: &RegisteredRecordPage<P>,
         user: &User<P>,
         record: Model<P>,
+        version: Option<Value>,
         frame: RecordFrame,
     ) -> laravel::Result<inertia::Page>
     where
@@ -249,7 +251,10 @@ pub(crate) mod record {
             header_actions: Vec::new(),
             max_content_width: P::MAX_CONTENT_WIDTH,
         };
-        let (shown, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
+        let (mut shown, file_urls, entry_urls) = mounted_record(page.form(), operation, data, &access).await?;
+        if let (true, Some(version)) = (has_submit, version) {
+            shown.insert("version".into(), version);
+        }
         let props = Props::new()
             .with("page", schema)
             .with("record", shown)
@@ -264,46 +269,95 @@ pub(crate) mod record {
         Ok(inertia::render(PageComponent::PagesShow, props).without_ssr())
     }
 
-    /// Submits a record page's form, `PATCH {panel}/{resource}/{key}/{slug}`, under its `authorize`
-    /// and its `authorize_submit`, to its `submit` with `record` and the data that the fields' rules
-    /// validated, in the panel's database transaction when it has one, then shows its toast and goes
-    /// where it leads, or back to `url`, the page. A page without `submit` is a `404`, and a
-    /// Precognition request validates the input and submits nothing (D29).
+    /// Submits a record page's form, `PATCH {panel}/{resource}/{key}/{slug}`, on the record of
+    /// `resource` whose route key is `key`, under the page's `authorize` and its `authorize_submit`, in
+    /// the panel's database transaction when it has one, or when the input carries a version. The
+    /// record is read again and locked there, and authorized again, as an earlier save left it. When
+    /// the input carries the `version` that the page showed and the record changed since, as another
+    /// save on this page or on the record's edit page left it, nothing is written and the page receives
+    /// the `conflict` with the form's current values to merge, as an edit page does (D24). Otherwise
+    /// the page's `submit` gets the record and the data that the fields' rules validated, then the
+    /// page shows its toast and goes where it leads, or back to `url`, the page. A page without
+    /// `submit` is a `404`, and a Precognition request validates the input and submits nothing (D29).
     pub(crate) async fn update<P: RecordPage>(
         page: &RegisteredRecordPage<P>,
         panel: &Panel<User<P>>,
         user: &User<P>,
-        record: Model<P>,
-        input: Map<String, Value>,
+        resource: &dyn Resource<User<P>>,
+        key: &str,
+        mut input: Map<String, Value>,
         url: String,
     ) -> laravel::Result<Response>
     where
         User<P>: PanelUser,
     {
-        P::authorize(user, &record).await?.authorize()?;
-        if !P::HAS_SUBMIT {
-            return Err(laravel::abort(404));
-        }
-        P::authorize_submit(user, &record).await?.authorize()?;
+        let record: Model<P> = resource
+            .owner(user, key, crate::resource::RecordPage::View)
+            .await?
+            .downcast()?;
+        authorize_submit::<P>(user, &record).await?;
+        let sent = input.remove("version");
+        // The row stays locked from the check to the write, as an edit page's does.
+        let transaction = panel.database_transactions || sent.is_some();
         let submit = async {
-            let mounted = object(serde_json::to_value(P::mount(user, &record).await?)?)?;
+            // A save that came first, such as one that changed who may edit the record, is seen here.
+            let record: Model<P> = resource.locked_owner(user, key).await?.downcast()?;
+            authorize_submit::<P>(user, &record).await?;
+            let data = P::mount(user, &record).await?;
+            // Validating isn't saving, so a save since the page opened is no conflict yet.
+            if let (Some(sent), Some(current), None) =
+                (sent, resource.record_version(&record)?, Precognition::current())
+                && sent != current
+            {
+                let access = page.form().schema_for(user).await?.1;
+                let (theirs, _, _) = mounted_record(page.form(), Operation::Edit, data, &access).await?;
+                return Ok(Submitted::Conflict(schema::Conflict {
+                    theirs,
+                    version: current,
+                }));
+            }
+            let mounted = object(serde_json::to_value(data)?)?;
             let data = page.validate(user, input, mounted).await?;
-            P::submit(user, &record, data).await
+            P::submit(user, &record, data)
+                .await
+                .map(|result| Submitted::Saved(Box::new(result)))
         };
-        let submitted = P::transaction(panel.database_transactions, Box::pin(submit)).await;
+        let submitted = P::transaction(transaction, Box::pin(submit)).await;
         if Precognition::current().is_some() {
             return precognition::respond(submitted);
         }
         match submitted {
-            Ok(result) => {
-                let (notification, redirect) = result.into_visit(panel)?;
+            Ok(Submitted::Saved(result)) => {
+                let (notification, redirect) = (*result).into_visit(panel)?;
                 notification
                     .unwrap_or_else(|| Notification::new(panel.trans("resources.saved", &[])).status(Status::Success))
                     .send()?;
                 Ok(Redirect::to(redirect.unwrap_or(url)).into_response())
             }
+            // A conflict goes back to the page, as an edit page's does, never as a 409.
+            Ok(Submitted::Conflict(conflict)) => {
+                inertia::flash("conflict", conflict)?;
+                Ok(Redirect::back().into_response())
+            }
             Err(error) => respond(panel, Err::<(), _>(error), String::new(), |()| Redirect::back()),
         }
+    }
+
+    /// Whether `user` may submit the record page `P` on `record`: its `authorize`, then its
+    /// `authorize_submit`. A page without `submit` is a `404`.
+    async fn authorize_submit<P: RecordPage>(user: &User<P>, record: &Model<P>) -> laravel::Result<()> {
+        P::authorize(user, record).await?.authorize()?;
+        if !P::HAS_SUBMIT {
+            return Err(laravel::abort(404));
+        }
+        P::authorize_submit(user, record).await?.authorize()
+    }
+
+    /// How a record page's save went: its `submit` ran, or another save had changed the record since
+    /// the page showed it, and nothing was written.
+    enum Submitted {
+        Saved(Box<ActionResult>),
+        Conflict(schema::Conflict),
     }
 }
 

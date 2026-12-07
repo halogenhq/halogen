@@ -5441,6 +5441,27 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                     action.undo_offer(user, &record).await
                 })
             }
+
+            fn record_version(
+                &self,
+                record: &(dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
+            ) -> ::laravel::Result<::core::option::Option<Value>> {
+                let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
+                current_version(self, record)
+            }
+
+            fn locked_owner<'a>(
+                &'a self,
+                user: &'a #user,
+                key: &'a str,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::relation_manager::Owner> {
+                ::std::boxed::Box::pin(async move {
+                    let scope = self.current_scope();
+                    let model = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
+                    allows(scope, user, &model, ::halogen::RecordAbility::View).await?.authorize()?;
+                    ::core::result::Result::Ok(::halogen::relation_manager::Owner::new(model))
+                })
+            }
         },
         nested: bound,
         doctor: doctor(args),
