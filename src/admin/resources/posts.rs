@@ -13,8 +13,9 @@ use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
 use halogen::rich_content::Mentions;
 use halogen::table::{
-    Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersLayout, FontFamily, FontWeight,
-    IconColumn, ImageColumn, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn, TextSize,
+    Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, QueryFilter, SelectFilter, Table, TernaryFilter, TextColumn,
+    TextSize,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -25,6 +26,7 @@ use laravel::db::Builder;
 use laravel::event::{Event, listener};
 use laravel::storage;
 use laravel::time::civil;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::admin::DONG;
@@ -38,6 +40,16 @@ use crate::admin::relation_managers::TagsRelationManager;
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
 use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
+
+/// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
+/// sets to fill a newsletter's slot for a quick read or a weekend long read.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct ReadingTime {
+    /// The shortest read: any, unless set.
+    pub min: Option<i32>,
+    /// The longest read: any, unless set.
+    pub max: Option<i32>,
+}
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
 /// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
@@ -66,6 +78,19 @@ impl PostResource {
     #[filter("mine")]
     fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
         query.filter(Post::user_id.eq(user.id))
+    }
+
+    /// The "Reading time" filter: the posts that read in at least `min` and at most `max` minutes.
+    #[filter("reading_time")]
+    fn reading_time(query: Builder<Post>, _user: &User, input: &ReadingTime) -> Builder<Post> {
+        let query = match input.min {
+            Some(min) => query.filter(Post::reading_time.ge(min)),
+            None => query,
+        };
+        match input.max {
+            Some(max) => query.filter(Post::reading_time.le(max)),
+            None => query,
+        }
     }
 
     async fn before_create(user: &User) -> laravel::Result<()> {
@@ -536,14 +561,52 @@ impl PostResource {
                     .has_empty_option()
                     .empty_option_label("Uncategorized"),
                 QueryFilter::new("mine").label("My posts").toggle(),
+                QueryFilter::new("reading_time")
+                    .label("Reading time")
+                    .schema(|form: Form<ReadingTime>| {
+                        form.columns(2).components((
+                            TextInput::new(ReadingTime::min)
+                                .label("From")
+                                .integer()
+                                .min_value(1)
+                                .suffix("min"),
+                            TextInput::new(ReadingTime::max)
+                                .label("To")
+                                .integer()
+                                .min_value(1)
+                                .suffix("min"),
+                        ))
+                    })
+                    .indicators(|input: &ReadingTime| {
+                        let mut chips = Vec::new();
+                        if let Some(min) = input.min {
+                            chips
+                                .push(Indicator::new(format!("Reads in {min} min or more")).removing(ReadingTime::min));
+                        }
+                        if let Some(max) = input.max {
+                            chips
+                                .push(Indicator::new(format!("Reads in {max} min or less")).removing(ReadingTime::max));
+                        }
+                        chips
+                    }),
             ))
             .filters_layout(FiltersLayout::AboveContent)
-            // The six filters in two rows of three on a desk's screen, under the search and Columns.
-            .filters_form_columns(Breakpoints {
-                sm: Some(2),
-                lg: Some(3),
-                ..Breakpoints::default()
-            })
+            // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
+            // under the search and Columns, and the reading time's two fields on a row of their own.
+            .filters_form_schema((
+                FiltersGrid::new(Breakpoints {
+                    sm: Some(2),
+                    lg: Some(3),
+                    xl: Some(6),
+                    ..Breakpoints::default()
+                })
+                .filters(["published", "cover", "stage", "user", "category", "mine"]),
+                FiltersGrid::new(Breakpoints {
+                    sm: Some(2),
+                    ..Breakpoints::default()
+                })
+                .filters(["reading_time"]),
+            ))
             .searchable((Post::id, Post::slug))
             .selectable()
             .column_manager_layout(ColumnManagerLayout::Modal)
