@@ -18,16 +18,16 @@
 
 ## Installing Halogen
 
-A panel is made of two crates:
+A panel is made of two crates, both on crates.io:
 
 - `halogen`, where Rust code describes the panel, and which serves it;
 - a [renderer](renderers.md), which draws the panel in the browser. Halogen's renderer is `halogen-react`, which carries the panel's React bundle inside the crate, so that the application's own binary serves it.
 
-Neither crate has been published to crates.io, so both come from Halogen's repository:
-
 ```shell
-cargo add --git https://github.com/halogenhq/halogen halogen halogen-react
+cargo add halogen halogen-react
 ```
+
+Halogen's releases are 0.x, and before 1.0 a minor release, such as 0.2, may change Halogen's public API. A requirement such as `"0.1"` keeps the application on its minor release until you raise it, and the [upgrade guide](upgrade.md) lists the changes that each minor release asks for.
 
 Then register `HalogenServiceProvider` in `src/app.rs`, in a `with_providers` call at the end of the builder in `configure`. The provider does one thing: it registers Halogen's console commands. Its type parameter names the renderer, for which `halogen:install` writes the panel and the generators write their frontend code:
 
@@ -54,7 +54,7 @@ The `halogen` crate has four features, each for a part of Halogen that brings de
 
 | Feature | What it adds |
 |---|---|
-| `xlsx` | `ExportFormat::Xlsx`, which writes [exports](resources.md#exports-and-imports) as Excel workbooks |
+| `xlsx` | `ExportFormat::Xlsx`, which writes [exports](resources.md#exports-and-imports) as Excel workbooks, and the reading of the `.xlsx` files that an import takes |
 | `custom-components` | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) whose components are your own, and `halogen::TS`, which types their props |
 | `generators` | `halogen:install`, `halogen:stubs` and every `make:halogen-*` command |
 | `search` | `SearchMode::Engine`, which hands a list's [search](columns.md#search-modes) to the search engine of a `#[model(searchable)]` model, beside laravel-rust's own `search` feature |
@@ -63,8 +63,8 @@ An application that wants fewer crates to compile turns the defaults off and nam
 
 ```toml
 [dependencies]
-halogen = { git = "https://github.com/halogenhq/halogen", default-features = false, features = ["xlsx"] }
-halogen-react = { git = "https://github.com/halogenhq/halogen" }
+halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
+halogen-react = "0.1"
 ```
 
 ## Installing the panel
@@ -354,7 +354,7 @@ A generator writes a starting point, which then becomes your code to change. The
 | `make:halogen-widget PostsOverview` | A stats overview [widget](panel.md#widgets); with `--chart`, a chart, and with `--table --resource PostResource`, a table |
 | `make:halogen-component MapPicker` | A [custom field](plugins.md#custom-fields-columns-and-entries) and its component, or a column or an entry with `--column` or `--entry`; with `--element`, its custom element, and with `--element --widget` or `--element --hook`, a widget's content or a render hook's component |
 | `make:halogen-action Publish --resource PostResource` | An [action](actions.md) of the resource's rows, of its selected records with `--bulk`, or of a schema or custom page's header with `--page Settings`, and the action's test |
-| `make:halogen-theme` | A [custom theme](panel.md#custom-theme): its Tailwind entry `resources/css/halogen/theme.css`, which compiles the renderer's stylesheet together with your components' utilities, and `.theme("/build/halogen/theme.css")` on the panel. It prints the commands that install the Tailwind CLI and the renderer's package and build the theme |
+| `make:halogen-theme` | A [custom theme](panel.md#custom-theme): its Tailwind entry `resources/css/halogen/theme.css`, which compiles the renderer's stylesheet together with your components' utilities, and `.theme("/build/halogen/theme.css")` on the panel. It prints the commands that install the Tailwind CLI and the renderer's package from npm and build the theme |
 | `make:halogen-plugin Redirects` | A [plugin](plugins.md#writing-a-plugin) of the application, with an embedded asset module for the panel's renderer; with `--element`, a module of custom elements and a notice; with `--crate`, a plugin crate under `packages/`; and the plugin's conformance test |
 
 ### The flags they share

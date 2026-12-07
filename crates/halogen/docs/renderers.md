@@ -145,7 +145,7 @@ fn the_react_renderer_conforms() {
 }
 ```
 
-**The package's suites.** `@halogenhq/conformance` is a framework-free npm package of Vitest suites, which a renderer binds to its own `mount(scene, container)` function, the function that draws a scene of the schema into a container with the renderer's components:
+**The package's suites.** `@halogenhq/conformance` is a framework-free npm package of Vitest suites, which Halogen's repository keeps in `packages/conformance` rather than publishing it to npm. A renderer binds the suites to its own `mount(scene, container)` function, the function that draws a scene of the schema into a container with the renderer's components:
 
 ```ts
 import { runCorpus, runElements } from '@halogenhq/conformance';
@@ -164,7 +164,7 @@ runElements({ mount });
 
 `halogen-react` draws the panel with React 19, Inertia's React adapter, TanStack Table and shadcn/ui's components on UI SDK, in the Precision tokens. It renders every page and component that Halogen has, and it is the renderer that The Forge and every page of this guide use.
 
-- **Installing it.** `cargo add halogen halogen-react` adds it beside `halogen`, from Halogen's repository (see [Installation](installation.md#installing-halogen)). The application needs no Node to serve the panel.
-- **Its package.** `@halogenhq/react` exports the panel's UI primitives, its form and table renderers, its layout and its hooks, for the application's React components (see [UI primitives](panel.md#ui-primitives)), and its stylesheet, `@halogenhq/react/app.css`, for a custom theme. The types, the props of the application's components, the translator and the formatters are `@halogenhq/core`'s, and the registry is `@halogenhq/core/registry`; neither package re-exports the other's names.
+- **Installing it.** `cargo add halogen halogen-react` adds it from crates.io beside `halogen` (see [Installation](installation.md#installing-halogen)). The application needs no Node to serve the panel.
+- **Its package.** `@halogenhq/react`, which the application's frontend code installs from npm, exports the panel's UI primitives, its form and table renderers, its layout and its hooks, for the application's React components (see [UI primitives](panel.md#ui-primitives)), and its stylesheet, `@halogenhq/react/app.css`, for a custom theme. The types, the props of the application's components, the translator and the formatters are `@halogenhq/core`'s, and the registry is `@halogenhq/core/registry`; neither package re-exports the other's names.
 - **Its templates.** The generators write a React component in TypeScript, `.tsx`, for a custom field, column, entry or page, a Vite configuration with React's plugin for the asset module, and a theme that imports `@halogenhq/react/app.css`.
 - **Its bundle.** The crate embeds `dist/`, which `npm run build` in `packages/react` writes under the base `/vendor/halogen-react/`, and which the repository commits with every change of the renderer's sources (see [Contributing](contributing.md#the-frontend)).

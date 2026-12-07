@@ -1,11 +1,19 @@
 {
     "name": "@halogenhq/react",
     "version": "0.1.0",
-    "private": true,
+    "description": "The React renderer of the Halogen admin panel.",
+    "homepage": "https://github.com/halogenhq/halogen",
     "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/halogenhq/halogen.git",
+        "directory": "packages/react"
+    },
     "files": [
         "dist",
-        "src"
+        "src",
+        "!src/**/*.test.ts",
+        "!src/**/*.test.tsx"
     ],
     "type": "module",
     "exports": {
@@ -14,6 +22,9 @@
             "import": "./dist/index.js"
         },
         "./app.css": "./src/css/app.css"
+    },
+    "publishConfig": {
+        "access": "public"
     },
     "scripts": {
         "build": "vite build",
@@ -26,7 +37,8 @@
         "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen-react/dist'; test $? -eq 1",
         "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/crates/halogen/docs' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
         "test": "vitest run",
-        "size": "size-limit"
+        "size": "size-limit",
+        "prepublishOnly": "npm run build:lib"
     },
     "dependencies": {
         "@codemirror/lang-json": "^6.0.2",

@@ -397,7 +397,7 @@ async fn the_panel_carries_its_icons_theme_color_and_manifest(app: Application) 
             "name": "The Forge",
             "short_name": "The Forge",
             "start_url": "/admin",
-            "scope": "/admin/",
+            "scope": "/admin",
             "display": "standalone",
             "icons": [{ "src": "/apple-touch-icon.png", "sizes": "180x180" }],
             "theme_color": "#f8f9fb",
