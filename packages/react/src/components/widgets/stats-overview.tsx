@@ -65,7 +65,7 @@ function StatCard({ stat }: { stat: Stat }) {
     return (
         <Link
             href={stat.url}
-            className="group/stat rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="group/stat rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
             <Card size="sm" className="h-full transition-colors group-hover/stat:bg-muted/50">
                 {content}
