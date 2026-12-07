@@ -5,9 +5,9 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEnt
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Actions as FormActions, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
-    FormData, Grid, Group, Hidden, Operation, Radio, RichEditor, RichEditorTool, Section, Select, Slot, Text,
-    TextInput, Textarea, Toggle, ToggleButtons, field,
+    Actions as FormActions, AspectRatio, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex,
+    Form, FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorTool, Section,
+    Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::relation_manager::RelationManagers;
@@ -207,13 +207,15 @@ impl PostResource {
                         .file_attachments_max_size_kb(4_096)
                         .column_span_full(),
                     // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
-                    // expire.
+                    // expire. The website's cover slot is 16:9 and 640 pixels wide.
                     FileUpload::new(Post::cover)
                         .image()
                         .disk("local")
                         .directory("covers")
                         .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
                         .max_size_kb(2_048)
+                        .image_aspect_ratio(AspectRatio::new(16, 9))
+                        .image_dimensions(ImageDimensions::new().min_width(640))
                         .column_span_full(),
                     Checkbox::new(Post::cover_licensed)
                         .label("Licensed cover")

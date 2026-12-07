@@ -81,8 +81,9 @@ use crate::entries::{Entry, entry_states};
 use crate::form::field::FieldAbility;
 use crate::schema::{self, Visibility};
 pub use crate::schema::{
-    ActionSize, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive, GridDirection,
-    Language, MarkdownEditorTool, Operation, RichEditorTool, SplitKey, Width,
+    ActionSize, AspectRatio, Autocapitalize, Autocomplete, Breakpoint, Breakpoints, ColorFormat, ColumnSpan, Derive,
+    GridDirection, ImageDimensions, Language, MarkdownEditorTool, Operation, PanelLayout, RichEditorTool, SplitKey,
+    Width,
 };
 
 /// A component of a `Form<M>`: a field, an entry, or a layout that holds them.

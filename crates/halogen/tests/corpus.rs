@@ -25,7 +25,9 @@ use halogen::entries::{
     TextEntry,
 };
 use halogen::form::FormState;
-use halogen::form::{Autocapitalize, ColorFormat, GridDirection, Money, Pattern, SplitKey};
+use halogen::form::{
+    AspectRatio, Autocapitalize, ColorFormat, GridDirection, ImageDimensions, Money, PanelLayout, Pattern, SplitKey,
+};
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
@@ -36,8 +38,8 @@ use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
 use halogen::relation_manager::{AssociateAction, AttachAction, CreateAction, HeaderActions};
 use halogen::schema::{
-    self, ActionSize, Alignment, AspectRatio, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
-    ImageDimensions, PanelLayout, SelectPosition,
+    self, ActionSize, Alignment, Breakpoint, Breakpoints, DropdownPlacement, FiltersLayout, IconPosition,
+    SelectPosition,
 };
 use halogen::table::{
     ColorColumn, ColumnGroup, ColumnManagerLayout, DateFilter, DateStyle, FontFamily, FontWeight, IconColumn, IconSize,

@@ -22,6 +22,7 @@ mod send_test_issue;
 mod sync_partner_feed;
 mod test_stream;
 mod unsubscribe_selected;
+mod upload_slides;
 
 pub use add_comment::add_comment;
 pub use add_speakers::{AddSpeakers, AddSpeakersInput, AddSpeakersToSelected};
@@ -47,3 +48,4 @@ pub use send_test_issue::SendTestIssue;
 pub use sync_partner_feed::{PartnerFeedConfig, SyncPartnerFeed};
 pub use test_stream::TestStream;
 pub use unsubscribe_selected::UnsubscribeSelected;
+pub use upload_slides::{UploadSlides, UploadSlidesInput};
