@@ -6,16 +6,17 @@ import { Icon } from '@/components/icon';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
-    /** The record's pages that the user may open, as the server lists them, or none for a page outside a record. */
+    /** The record's or the cluster's pages that the user may open, as the server lists them, or none elsewhere. */
     items?: SubNavigationItem[] | null;
     /** The page's own content. */
     children: ReactNode;
 };
 
 /**
- * A record's sub-navigation beside the content of each of its pages, as Filament's start position draws it: a column
- * of links at the start of the content on wide screens, and a row above it, which scrolls sideways, on narrow ones.
- * The open page's link is the current page for assistive technology. A page without items shows its content alone.
+ * The sub-navigation of a record's pages, or of a cluster's resources and pages, beside the content of each of them, as
+ * Filament's start position draws it: a column of links at the start of the content on wide screens, and a row above
+ * it, which scrolls sideways, on narrow ones. The open page's link is the current page for assistive technology. A page
+ * without items shows its content alone.
  */
 export function SubNavigation({ items, children }: Props) {
     const t = useTranslator();

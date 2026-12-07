@@ -25,7 +25,7 @@ describe('SubNavigation', () => {
                 <p>The tags</p>
             </SubNavigation>,
         );
-        const nav = screen.getByRole('navigation', { name: 'Record pages' });
+        const nav = screen.getByRole('navigation', { name: 'Pages' });
         const links = within(nav).getAllByRole('link');
         expect(links.map((link) => link.textContent)).toEqual(['View', 'Comments', 'Tags']);
         expect(links.map((link) => link.getAttribute('href'))).toEqual(pages.map((page) => page.url));
