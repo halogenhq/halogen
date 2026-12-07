@@ -138,8 +138,8 @@ pub fn panel() -> Panel<User> {
         .page::<pages::SettingsPage>()
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
-        // The demo's asset module, written by hand as a plain ES module, so that the demo still runs without Node,
-        // and the theme that Tailwind compiles from its components' utilities, which the repository keeps built.
+        // The demo's asset module, which Vite builds from `resources/js/halogen` with `vite.halogen.config.ts`, and the
+        // theme that Tailwind compiles from its components' utilities; the repository keeps both built.
         .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
