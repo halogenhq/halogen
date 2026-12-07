@@ -54,7 +54,7 @@ const openOriginal: Action = {
     shouldOpenUrlInNewTab: true,
 };
 
-function renderActions(items: ActionItem[], states: Record<string, RecordActionState>) {
+function renderActions(items: ActionItem[], states: Record<string, RecordActionState>, tableProp?: string) {
     function Row() {
         const runner = useActionRunner('posts', '/admin/posts');
         return (
@@ -67,6 +67,7 @@ function renderActions(items: ActionItem[], states: Record<string, RecordActionS
                     recordUrl="/admin/posts/1"
                     runner={runner}
                     view="link"
+                    tableProp={tableProp}
                 />
                 {runner.modal}
             </>
@@ -239,6 +240,21 @@ describe('RecordActions', () => {
             },
         });
         expect(optimistic!({} as never)).toBeUndefined();
+    });
+
+    it("shows the outcome of an optimistic action on its row in a relation manager's table", async () => {
+        const post = vi.spyOn(router, 'post').mockImplementation(() => {});
+        const approve: Action = { name: 'approve', label: 'Approve', requiresConfirmation: false };
+        renderActions([approve], { approve: { optimistic: { status: 'approved' } } }, 'relationManager:comments');
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+        });
+        const { optimistic } = post.mock.calls[0][2]!;
+        const table = { can: {}, records: { data: [{ id: 1, status: 'pending' }] } };
+        expect(optimistic!({ 'relationManager:comments': table, records: { data: [] } } as never)).toEqual({
+            'relationManager:comments': { can: {}, records: { data: [{ id: 1, status: 'approved' }] } },
+        });
+        expect(optimistic!({ records: { data: [{ id: 1, status: 'pending' }] } } as never)).toBeUndefined();
     });
 
     it("stays on the page with the policy's refusal as a toast when the server refuses an optimistic run", async () => {

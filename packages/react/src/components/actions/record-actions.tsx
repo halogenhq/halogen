@@ -39,6 +39,12 @@ type Props = {
     className?: string;
     /** The keys of the table's selected records, which an action that reads the selection runs on. */
     selected?: string[];
+    /**
+     * The page prop that holds the table of the record's row when another page embeds the table, such as a relation
+     * manager's `relationManager:comments`, whose records an optimistic action shows the outcome in. A list's rows are
+     * the page's own `records`.
+     */
+    tableProp?: string;
 };
 
 /**
@@ -161,7 +167,7 @@ function useRecordRun(props: Props) {
 /** What `recordActionRun` needs: the record's actions, what each is on it, and where and through what they run. */
 export type RecordRunProps = Pick<
     Props,
-    'items' | 'states' | 'resource' | 'record' | 'recordUrl' | 'resourceUrl' | 'runner' | 'selected'
+    'items' | 'states' | 'resource' | 'record' | 'recordUrl' | 'resourceUrl' | 'runner' | 'selected' | 'tableProp'
 >;
 
 /**
@@ -170,7 +176,17 @@ export type RecordRunProps = Pick<
  * are selected.
  */
 export function recordActionRun(
-    { items, states: given, resource, record, recordUrl, resourceUrl, runner, selected = [] }: RecordRunProps,
+    {
+        items,
+        states: given,
+        resource,
+        record,
+        recordUrl,
+        resourceUrl,
+        runner,
+        selected = [],
+        tableProp,
+    }: RecordRunProps,
     t: Translator,
 ) {
     const states = withSelection(given, actionsOf(items), selected, t);
@@ -186,7 +202,7 @@ export function recordActionRun(
         const options = {
             ...wording(action, resource, record, t),
             version: states[action.name]?.version,
-            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic),
+            optimistic: optimisticRow(resource, record, states[action.name]?.optimistic, tableProp),
         };
         runner.run(action, url(action), trigger, field ? { ...options, input: { [field]: selected } } : options);
     };
@@ -194,19 +210,26 @@ export function recordActionRun(
 }
 
 /**
- * What a page shows of `record` at once as an optimistic action runs on it: its row in the page's list, with `patch`
- * over its values, and nothing on a page that lists no records, such as its View page.
+ * What a page shows of `record` at once as an optimistic action runs on it: its row in the table that lists it, with
+ * `patch` over its values. That is the page's `records` on a list, or the records of the embedded table in `tableProp`,
+ * such as a relation manager's, and nothing on a page that lists no records, such as its View page.
  */
 function optimisticRow(
     resource: Resource,
     record: ResourceRecord,
     patch: RecordActionState['optimistic'],
+    tableProp: string | undefined,
 ): RunOptions['optimistic'] {
     if (!patch) return undefined;
     const keyName = resource.recordRouteKeyName;
     const key = String(record[keyName]);
-    return (props) =>
-        props.records ? { records: withRecordPatch(props.records as Records, keyName, key, patch) } : undefined;
+    const patched = (records: Records) => withRecordPatch(records, keyName, key, patch);
+    if (tableProp === undefined)
+        return (props) => (props.records ? { records: patched(props.records as Records) } : undefined);
+    return (props) => {
+        const table = props[tableProp] as { records: Records } | undefined;
+        return table ? { [tableProp]: { ...table, records: patched(table.records) } } : undefined;
+    };
 }
 
 /** `states`, with each shown action that reads the selection disabled while nothing is selected. */

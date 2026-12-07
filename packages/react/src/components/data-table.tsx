@@ -863,6 +863,7 @@ function ListTable({
                 recordUrl: embedded?.recordUrl(record) ?? recordUrl(base, resource, record),
                 runner: runnerFor(record),
                 selected,
+                tableProp: embedded?.prop,
             },
             t,
         );
@@ -926,6 +927,7 @@ function ListTable({
                 slots={slots}
                 reserved={reserved}
                 selected={selected}
+                tableProp={embedded?.prop}
             />
         ),
     };
