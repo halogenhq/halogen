@@ -29,6 +29,8 @@ pub struct TagsInput<M> {
     color: Option<Color>,
     min_items: Option<u32>,
     max_items: Option<u32>,
+    reorderable: bool,
+    reorderable_with_buttons: bool,
     model: PhantomData<fn() -> M>,
 }
 
@@ -96,6 +98,8 @@ impl<M> TagsInput<M> {
             color: None,
             min_items: None,
             max_items: None,
+            reorderable: false,
+            reorderable_with_buttons: false,
             model: PhantomData,
         }
     }
@@ -173,6 +177,20 @@ impl<M> TagsInput<M> {
         self
     }
 
+    /// Lets the user reorder the tags, which the column then holds in their order: by dragging a
+    /// chip by its handle, or from the keyboard, with Space on the handle, the arrow keys and Space
+    /// again.
+    pub fn reorderable(mut self) -> Self {
+        self.reorderable = true;
+        self
+    }
+
+    /// Adds buttons that move each tag back and forth, beside its chip's handle.
+    pub fn reorderable_with_buttons(mut self) -> Self {
+        self.reorderable_with_buttons = true;
+        self.reorderable()
+    }
+
     fn to_builtin(&self) -> schema::TagsInput {
         schema::TagsInput {
             field: self.field.base(),
@@ -184,6 +202,8 @@ impl<M> TagsInput<M> {
             color: self.color,
             min_items: self.min_items,
             max_items: self.max_items,
+            reorderable: self.reorderable,
+            reorderable_with_buttons: self.reorderable_with_buttons,
         }
     }
 }
@@ -330,6 +350,22 @@ mod tests {
                 &schema["color"]
             ),
             (&json!("#"), &json!("!"), &json!(["Tab", ","]), &json!("info"))
+        );
+    }
+
+    #[test]
+    fn reorderable_tags_reach_the_schema() {
+        let schema = |input: TagsInput<Post>| serde_json::to_value(FormComponent::<Post>::to_schema(&input)).unwrap();
+        let plain = schema(TagsInput::new(Post::TAGS));
+        assert!(plain.get("reorderable").is_none() && plain.get("reorderableWithButtons").is_none());
+        assert_eq!(
+            schema(TagsInput::new(Post::TAGS).reorderable())["reorderable"],
+            json!(true)
+        );
+        let buttons = schema(TagsInput::new(Post::TAGS).reorderable_with_buttons());
+        assert_eq!(
+            (&buttons["reorderable"], &buttons["reorderableWithButtons"]),
+            (&json!(true), &json!(true))
         );
     }
 

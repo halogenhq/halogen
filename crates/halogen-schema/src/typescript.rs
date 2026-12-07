@@ -228,6 +228,7 @@ fn generate() -> String {
         MarkdownEditor,
         MarkdownEditorTool,
         Repeater,
+        RepeaterColumn,
         Builder,
         BuilderBlock,
         Actions,

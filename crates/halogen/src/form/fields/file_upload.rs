@@ -462,6 +462,7 @@ pub struct FileUpload<M, V> {
     field: Field,
     multiple: bool,
     reorderable: bool,
+    reorderable_with_buttons: bool,
     display: Display,
     model: PhantomData<fn() -> (M, V)>,
 }
@@ -483,6 +484,7 @@ impl<M, V> FileUpload<M, V> {
             field,
             multiple: V::LIST,
             reorderable: false,
+            reorderable_with_buttons: false,
             display: Display::default(),
             model: PhantomData,
         }
@@ -615,7 +617,18 @@ impl<M, V> FileUpload<M, V> {
         self
     }
 
-    /// Lets the user reorder the files of a list, which the column then holds in their order.
+    /// Adds buttons that move each file of a reorderable list up and down, beside its handle.
+    pub fn reorderable_with_buttons(mut self) -> Self
+    where
+        V: List,
+    {
+        self.reorderable_with_buttons = true;
+        self.reorderable()
+    }
+
+    /// Lets the user reorder the files of a list, which the column then holds in their order: by
+    /// dragging a file's handle, or from the keyboard, with Space on the handle, the arrow keys and
+    /// Space again.
     pub fn reorderable(mut self) -> Self
     where
         V: List,
@@ -727,6 +740,7 @@ impl<M, V> FileUpload<M, V> {
             field: self.field.base(),
             multiple: self.multiple,
             reorderable: self.reorderable,
+            reorderable_with_buttons: self.reorderable_with_buttons,
             image: rules.image,
             avatar: display.avatar,
             accepted_file_types: rules.accepted_file_types,

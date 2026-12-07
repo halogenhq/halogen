@@ -10,6 +10,7 @@ use crate::action::Input;
 use crate::form::{Breakpoints, Field, FieldAccess, Form, FormValue, Operation, RuleKind, Width, field};
 use crate::model_column::ModelColumn;
 use crate::resource::BoxFuture;
+use crate::schema::Alignment;
 use crate::{Icon, schema};
 
 /// A list of blocks of several types, each filling the form of its type, bound to a `Json<Vec<E>>`
@@ -49,6 +50,11 @@ use crate::{Icon, schema};
 /// A block's fields are fields like any other, as a repeater item's are: a file upload, a
 /// relationship select, whose options the panel serves by the field's path, the list's name, the
 /// type of block and the field's name, as `content.story.post_id`, and fields with policies.
+///
+/// The user drags a block by its handle to move it, or moves it from the keyboard, as screen
+/// readers hear, and [`reorderable_with_buttons`](Self::reorderable_with_buttons) adds buttons that
+/// move it up and down. [`add_between`](Self::add_between) offers the picker between each two
+/// blocks, so that a block goes where it belongs.
 pub struct Builder<M, E> {
     field: Field,
     blocks: Vec<BlockForm>,
@@ -57,9 +63,13 @@ pub struct Builder<M, E> {
     min_items: Option<u32>,
     max_items: Option<u32>,
     add_action_label: Option<String>,
+    add_action_alignment: Option<Alignment>,
+    add_between: bool,
     addable: bool,
     deletable: bool,
     reorderable: bool,
+    reorderable_with_buttons: bool,
+    requires_delete_confirmation: bool,
     cloneable: bool,
     collapsible: bool,
     collapsed: bool,
@@ -67,6 +77,7 @@ pub struct Builder<M, E> {
     block_picker_width: Option<Width>,
     searchable: bool,
     block_numbers: bool,
+    truncate_block_label: bool,
     block_icons: bool,
     block_previews: bool,
     types: PhantomData<fn() -> (M, E)>,
@@ -91,9 +102,13 @@ impl<M, E: Blocks> Builder<M, E> {
             min_items: None,
             max_items: None,
             add_action_label: None,
+            add_action_alignment: None,
+            add_between: false,
             addable: true,
             deletable: true,
             reorderable: true,
+            reorderable_with_buttons: false,
+            requires_delete_confirmation: false,
             cloneable: false,
             collapsible: false,
             collapsed: false,
@@ -101,6 +116,7 @@ impl<M, E: Blocks> Builder<M, E> {
             block_picker_width: None,
             searchable: false,
             block_numbers: true,
+            truncate_block_label: true,
             block_icons: false,
             block_previews: false,
             types: PhantomData,
@@ -188,6 +204,19 @@ impl<M, E> Builder<M, E> {
         self
     }
 
+    /// Places the button that adds a block under the list at `alignment`, rather than at its start.
+    pub fn add_action_alignment(mut self, alignment: Alignment) -> Self {
+        self.add_action_alignment = Some(alignment);
+        self
+    }
+
+    /// Offers the picker between each two blocks, which adds the block picked there, rather than at
+    /// the end alone.
+    pub fn add_between(mut self) -> Self {
+        self.add_between = true;
+        self
+    }
+
     /// Keeps the user from adding blocks. `max_items` still validates what a save submits.
     pub fn without_adding(mut self) -> Self {
         self.addable = false;
@@ -200,9 +229,23 @@ impl<M, E> Builder<M, E> {
         self
     }
 
-    /// Keeps the user from moving blocks up and down, which they can by default.
+    /// Keeps the user from moving blocks, which they can by default: by dragging a block's handle,
+    /// or from the keyboard, with Space on the handle, the arrow keys and Space again.
     pub fn without_reordering(mut self) -> Self {
         self.reorderable = false;
+        self
+    }
+
+    /// Adds buttons that move each block up and down, beside its handle.
+    pub fn reorderable_with_buttons(mut self) -> Self {
+        self.reorderable = true;
+        self.reorderable_with_buttons = true;
+        self
+    }
+
+    /// Asks the user to confirm before a block is deleted, as for blocks that take long to fill in.
+    pub fn requires_delete_confirmation(mut self) -> Self {
+        self.requires_delete_confirmation = true;
         self
     }
 
@@ -252,6 +295,12 @@ impl<M, E> Builder<M, E> {
         self
     }
 
+    /// Wraps a long heading of a block onto more lines, rather than cutting it to one.
+    pub fn without_block_label_truncation(mut self) -> Self {
+        self.truncate_block_label = false;
+        self
+    }
+
     /// Shows each block's type's icon in its heading, beside its label, as the picker does.
     pub fn block_icons(mut self) -> Self {
         self.block_icons = true;
@@ -281,9 +330,13 @@ impl<M, E> Builder<M, E> {
             min_items: self.min_items,
             max_items: self.max_items,
             add_action_label: self.add_action_label.clone(),
+            add_action_alignment: self.add_action_alignment,
+            add_between: self.add_between,
             addable: self.addable,
             deletable: self.deletable,
             reorderable: self.reorderable,
+            reorderable_with_buttons: self.reorderable_with_buttons,
+            requires_delete_confirmation: self.requires_delete_confirmation,
             cloneable: self.cloneable,
             collapsible: self.collapsible,
             collapsed: self.collapsed,
@@ -291,6 +344,7 @@ impl<M, E> Builder<M, E> {
             block_picker_width: self.block_picker_width,
             searchable: self.searchable,
             block_numbers: self.block_numbers,
+            truncate_block_label: self.truncate_block_label,
             block_icons: self.block_icons,
             block_previews: self.block_previews,
         }
@@ -668,6 +722,38 @@ mod tests {
             blocks[0]["children"][2]["requiredWhen"],
             json!({ "op": "eq", "field": "level", "value": "h2" })
         );
+    }
+
+    #[test]
+    fn its_ordering_and_adding_options_reach_the_schema() {
+        let builder = content()
+            .add_action_alignment(Alignment::Center)
+            .add_between()
+            .reorderable_with_buttons()
+            .requires_delete_confirmation()
+            .without_block_label_truncation();
+        let schema = serde_json::to_value(FormComponent::<Post>::to_schema(&builder)).unwrap();
+        assert_eq!(
+            (&schema["addActionAlignment"], &schema["addBetween"]),
+            (&json!("center"), &json!(true))
+        );
+        assert_eq!(
+            (
+                &schema["reorderableWithButtons"],
+                &schema["requiresDeleteConfirmation"],
+                &schema["truncateBlockLabel"]
+            ),
+            (&json!(true), &json!(true), &json!(false))
+        );
+        let plain = serde_json::to_value(FormComponent::<Post>::to_schema(&content())).unwrap();
+        for key in [
+            "addActionAlignment",
+            "addBetween",
+            "reorderableWithButtons",
+            "truncateBlockLabel",
+        ] {
+            assert!(plain.get(key).is_none(), "{key}");
+        }
     }
 
     #[test]
