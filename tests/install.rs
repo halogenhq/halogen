@@ -223,11 +223,12 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
 /// and what it writes.
-const GENERATORS: [&str; 24] = [
+const GENERATORS: [&str; 25] = [
     "make:halogen-resource --model User -G -F",
     "make:halogen-exporter --model User -G -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
+    "make:halogen-cluster Website -F",
     "make:halogen-page Reports -F",
     "make:halogen-page Newsletter --form -F",
     "make:halogen-page Usage --read-only -F",
@@ -285,6 +286,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     }
     // The generators that write no model's code refuse the model flags, which they parse as the others do.
     for generator in [
+        "make:halogen-cluster Website -F --model User",
         "make:halogen-page Reports -F --model User",
         "make:halogen-component MapPicker -F -G",
         "make:halogen-action Reindex --page Reports -F --model User",
@@ -457,7 +459,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 41 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 42 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [

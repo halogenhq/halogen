@@ -276,7 +276,8 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
         .header("x-inertia-except-once-props", key)
         .await;
     let create = create.assert_halogen();
-    create.component("Halogen/Resources/Create").missing("resource");
+    // The sections are a simple resource, whose create modal opens over the list.
+    create.component("Halogen/Resources/Index").missing("resource");
     assert!(create.page().metadata.once_props.contains_key(key));
 
     app.halogen()
