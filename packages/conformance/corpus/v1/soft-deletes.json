@@ -28,12 +28,9 @@
                     ],
                     "filters": [
                         {
-                            "component": "TernaryFilter",
+                            "component": "TrashedFilter",
                             "name": "trashed",
-                            "label": "Deleted records",
-                            "placeholder": "Without deleted records",
-                            "trueLabel": "With deleted records",
-                            "falseLabel": "Only deleted records"
+                            "label": "Trashed"
                         }
                     ],
                     "recordActions": [
@@ -95,7 +92,7 @@
             "expect": [
                 {
                     "role": "combobox",
-                    "name": "Deleted records"
+                    "name": "Trashed"
                 },
                 {
                     "role": "button",
@@ -150,12 +147,9 @@
                     ],
                     "filters": [
                         {
-                            "component": "TernaryFilter",
+                            "component": "TrashedFilter",
                             "name": "trashed",
-                            "label": "Deleted records",
-                            "placeholder": "Without deleted records",
-                            "trueLabel": "With deleted records",
-                            "falseLabel": "Only deleted records"
+                            "label": "Trashed"
                         }
                     ],
                     "recordActions": [],

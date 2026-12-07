@@ -13,9 +13,8 @@ pub enum Trashed {
 }
 
 /// Lists the records in the trash of a resource that [soft-deletes](crate::SoftDeletes) its records:
-/// without them, which the list does until the user chooses, with them, or only them. It is named
-/// `trashed` and labelled "Deleted records", and draws as a ternary filter whose choices are "Without
-/// deleted records", "With deleted records" and "Only deleted records".
+/// without them, which the list does until the user chooses, with them, or only them, in the panel's
+/// words. It is named `trashed`, which labels it unless `label` says otherwise.
 ///
 /// ```ignore
 /// table.filters((TrashedFilter::new(),))
@@ -30,13 +29,8 @@ pub struct TrashedFilter<M> {
 impl<M> TrashedFilter<M> {
     /// The filter of the records in the trash.
     pub fn new() -> Self {
-        let mut filter = Filter::columns("trashed");
-        filter.set_label("Deleted records".into());
-        filter.prop("placeholder", "Without deleted records");
-        filter.prop("trueLabel", "With deleted records");
-        filter.prop("falseLabel", "Only deleted records");
         Self {
-            filter,
+            filter: Filter::columns("trashed"),
             model: PhantomData,
         }
     }
@@ -52,7 +46,7 @@ filter!(TrashedFilter);
 
 impl<M: 'static> TableFilter<M> for TrashedFilter<M> {
     fn to_schema(&self) -> schema::Filter {
-        self.filter.to_schema("TernaryFilter")
+        self.filter.to_schema("TrashedFilter")
     }
 
     fn filter(&self) -> &Filter {
@@ -76,17 +70,10 @@ mod tests {
     use crate::model_column::fixtures::Post;
 
     #[test]
-    fn it_draws_as_a_ternary_filter_named_trashed() {
+    fn its_schema_names_it_trashed() {
         assert_eq!(
             serde_json::to_value(TrashedFilter::<Post>::new().to_schema()).unwrap(),
-            json!({
-                "component": "TernaryFilter",
-                "name": "trashed",
-                "label": "Deleted records",
-                "placeholder": "Without deleted records",
-                "trueLabel": "With deleted records",
-                "falseLabel": "Only deleted records",
-            })
+            json!({ "component": "TrashedFilter", "name": "trashed", "label": "Trashed" })
         );
     }
 

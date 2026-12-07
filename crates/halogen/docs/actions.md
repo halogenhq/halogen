@@ -2111,7 +2111,7 @@ impl CommentResource {
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((TextColumn::new(Comment::body).searchable(),))
-            .filters((TrashedFilter::new(),))
+            .filters((TrashedFilter::new().label("Deleted comments"),))
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

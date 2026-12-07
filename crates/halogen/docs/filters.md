@@ -232,11 +232,11 @@ impl MeetupResource {
 
 ## Trashed filters
 
-A resource that soft-deletes its records puts the records it deletes in the trash rather than out of the database, and its list leaves them out (see [Soft deletes](actions.md#soft-deletes)). `TrashedFilter::new()` brings them back into view. It is a ternary filter named `trashed` and labelled "Deleted records", whose choices are "Without deleted records", which the list keeps to until the user picks another, "With deleted records" and "Only deleted records". In the URL, `filter[trashed]=1` lists the trash beside the other records and `filter[trashed]=0` the trash alone, and any other value leaves the trash out. Its chip reads as its choice does, as "Deleted records: Only deleted records".
+A resource that soft-deletes its records puts the records it deletes in the trash rather than out of the database, and its list leaves them out (see [Soft deletes](actions.md#soft-deletes)). `TrashedFilter::new()` brings them back into view. It is a ternary filter named `trashed`, labelled "Trashed" unless `label` names what the trash holds, whose choices, in the panel's words, are "Without deleted records", which the list keeps to until the user picks another, "With deleted records" and "Only deleted records". In the URL, `filter[trashed]=1` lists the trash beside the other records and `filter[trashed]=0` the trash alone, and any other value leaves the trash out. Its chip reads as its choice does, as "Deleted comments: Only deleted records".
 
 The filter has no column of its own: the resource's `soft_deletes` column decides what the trash holds, so a resource that deletes its records for good refuses it at boot, with a message that names the argument to add. It takes the options of every filter but `default`, since a list always opens without its trash. A record in the trash offers the built-in Restore and Force delete to the users whom the policy's `restore` and `force_delete` allow, and the Delete it was deleted by no longer shows on it (see [Soft deletes](actions.md#soft-deletes)).
 
-A moderator of The Forge who deletes a fair comment by a slip leaves it to an editor, who finds it under "Only deleted records" and restores it:
+A moderator of The Forge who deletes a fair comment by a slip leaves it to an editor, who finds it under "Deleted comments", "Only deleted records", and restores it:
 
 ```rust,standalone_crate
 # use app::*;
@@ -259,7 +259,7 @@ impl CommentResource {
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((TextColumn::new(Comment::body).searchable(),))
-            .filters((TrashedFilter::new(),))
+            .filters((TrashedFilter::new().label("Deleted comments"),))
     }
 }
 # fn main() {}

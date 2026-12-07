@@ -3806,7 +3806,7 @@ fn soft_deletes() -> Vec<Value> {
                 ),
                 first(),
                 vec![
-                    role("combobox", "Deleted records"),
+                    role("combobox", "Trashed"),
                     role_named("button", "actions.restore"),
                     role_named("menuitem", "actions.delete"),
                     role_named("menuitem", "actions.force_delete"),

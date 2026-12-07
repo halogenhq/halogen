@@ -16,6 +16,7 @@ import {
     sidebarSide,
     searchesOptions,
     selectOptions,
+    ternaryOptions,
     toList,
 } from './filters';
 import type { MessageKey } from './i18n';
@@ -115,6 +116,20 @@ describe('filters', () => {
         ]);
         expect(toList(undefined)).toEqual([]);
         expect(toList('a')).toEqual(['a']);
+    });
+
+    it('word a trashed filter’s choices in the panel’s words', () => {
+        const trashed: Filter = { component: 'TrashedFilter', name: 'trashed', label: 'Deleted comments' };
+        expect(ternaryOptions(trashed, t)).toEqual([
+            { value: '1', label: 'table.filters.trashed.with' },
+            { value: '0', label: 'table.filters.trashed.only' },
+        ]);
+        expect(indicatorOf(trashed, '0', { 0: 'Only' }, t)).toBe(
+            'table.filters.indicator label=Deleted comments value=Only',
+        );
+        expect(indicatorOf(trashed, [], {}, t)).toBe(
+            'table.filters.indicator label=Deleted comments value=table.filters.trashed.without',
+        );
     });
 
     it('search their options above seven, or when they search the server', () => {

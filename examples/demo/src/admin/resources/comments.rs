@@ -107,7 +107,7 @@ impl CommentResource {
                 // The moderators narrow a burst of spam to the minutes it arrived in.
                 DateFilter::new(Comment::created_at).label("Received").time(),
                 // The trash, where an editor finds a comment that a moderator deleted by mistake.
-                TrashedFilter::new(),
+                TrashedFilter::new().label("Deleted comments"),
             ))
             .tabs([
                 Tab::new("pending")
