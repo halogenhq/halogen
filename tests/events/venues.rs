@@ -328,7 +328,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
         .acting_as(&moderator)
         .await
         .assert_halogen();
-    show.equals("resource.infolist.columns", json!({ "sm": 2 }))
+    show.equals("resource.infolist.columns", json!({ "default": 1, "md": 2 }))
         .equals("record.details", json!({ "Wi-Fi": "Forge-Guest" }))
         .equals("record.meetups.0.values.title", "Rust night")
         .equals("record.meetups.0.values.price", 150_000)
@@ -350,7 +350,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     let meetups = &entries[7];
     assert_eq!(
         (&meetups["component"], &meetups["grid"]),
-        (&json!("RepeatableEntry"), &json!({ "sm": 2 }))
+        (&json!("RepeatableEntry"), &json!({ "default": 1, "md": 2 }))
     );
     assert_eq!(meetups["children"][3]["numeric"], json!({ "currency": "VND" }));
     assert_eq!(meetups["children"][2]["format"], "time");

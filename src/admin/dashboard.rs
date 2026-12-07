@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use halogen::action::{PageAction, PageActions};
 use halogen::form::{DateRangePicker, Form, Select};
-use halogen::widgets::{Breakpoint, Widgets};
+use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Action, ActionDefinition, ActionResult, Dashboard, Icon, PanelPage};
 use laravel::auth::Access;
 use laravel::time::{ToSpan, civil, today};
@@ -118,7 +118,7 @@ impl Dashboard for AudienceDashboard {
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
             // A phone leaves the daily chart out, where its thirty days would be too narrow to read.
-            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(Breakpoint::Md))
+            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(ContainerSize::Lg))
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
     }
 
