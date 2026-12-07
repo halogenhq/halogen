@@ -157,7 +157,7 @@ Otherwise it panics, listing each breach. A bundle built without one of its entr
 - opens the list on each tab, under each filter, and sorted both ways by each sortable column: a ternary filter at both its values, a select filter at its first option, a relationship filter at its first related record, a date filter at its widest range, and any other filter at `1`, which turns a query filter on;
 - visits the create page and, after it, the edit page of a record;
 - submits the edit page's own input for that record, and expects to be sent back to the edit page, or on to the View page or the list if the panel or the resource [sends saves there](resources.md#after-a-save);
-- runs `DeleteAction` on it and expects the list, after which the record's edit page must answer `404`;
+- runs `DeleteAction` on it and expects the list, after which the record's edit page must answer `404`, or for a resource that [soft-deletes](actions.md#soft-deletes) its records, the list must leave the record out;
 - creates a record from the deleted one's values as the create page's form would submit them, with every password field filled in and no upload, then expects a redirect to the created record's page, or to the list when the panel or the resource sends creates there.
 
 The users in `denied` must each be missing an ability, whether the resource's policy or the panel's withholds it. For every one of them, the test makes a fresh record with `factory`, learns from the policy what that user is refused on it, and checks that the panel refuses precisely those things, or all of them when the list answers the user `403`:
@@ -1567,6 +1567,8 @@ async fn an_undo_keeps_a_comment_changed_since(app: Application) -> laravel::Res
 ```
 
 An undo works once, for the user who ran the action, so a second post, another user's, one after `app.delete(&undo)`, which is what a toast that closes without its Undo sends, and one after ten minutes, which the framework's `travel` reaches, answer `404`.
+
+A run [undone with another action](actions.md#undoing-with-another-action), such as a soft-deleting resource's delete, offers that action under its toast by the action's name: `toast_action_url("restore")` reads the URL that it posts to, which a test posts `{}` to as the record's trigger does, and `assert_no_toast_action("restore")` asserts that the toast doesn't offer it, as to a user whom the policy refuses a restore. A bulk delete's Restore is an undo, which `undo_url()` reads.
 
 ### Opening an action from a link
 

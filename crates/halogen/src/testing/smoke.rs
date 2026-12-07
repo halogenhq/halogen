@@ -31,7 +31,8 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// - updates the record with what its edit page's form submits, which must save it and go to its
 ///   edit page, or to its View page or the list when the resource's `edit_page_redirect` or the
 ///   panel goes there;
-/// - deletes the record with `DeleteAction`, after which its edit page is a `404`;
+/// - deletes the record with `DeleteAction`, after which its edit page is a `404`, or for a resource
+///   that [soft-deletes](crate::SoftDeletes) its records, the list leaves it out;
 /// - creates a record from the deleted record's values, as the create page's form submits them, with
 ///   each password field filled in and no upload, which must save it and open its page, or the list
 ///   when the resource's `create_page_redirect` or the panel goes there.
@@ -122,10 +123,19 @@ where
         .from(&edit_url)
         .await;
     smoke.saved(&deleted, "a delete", |to| to == index_url);
-    let gone = smoke.panel().edit::<R>(&key).acting_as(user).await;
-    smoke.expect(&gone, "the deleted record's edit page", |status| {
-        status == StatusCode::NOT_FOUND
-    });
+    if R::SOFT_DELETES {
+        // The record is in the trash, where its pages still reach it for a restore.
+        let list = smoke.panel().index::<R>().acting_as(user).await;
+        smoke.expect(&list, "the list after a delete into the trash", |status| {
+            status == StatusCode::OK
+        });
+        list.assert_halogen().assert_can_not_see_table_records([&key]);
+    } else {
+        let gone = smoke.panel().edit::<R>(&key).acting_as(user).await;
+        smoke.expect(&gone, "the deleted record's edit page", |status| {
+            status == StatusCode::NOT_FOUND
+        });
+    }
 
     let created = smoke
         .panel()
