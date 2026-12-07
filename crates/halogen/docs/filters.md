@@ -6,8 +6,8 @@
 - [Ternary filters](#ternary-filters)
 - [Select filters](#select-filters)
 - [Date filters](#date-filters)
-- [Query filters](#query-filters)
 - [Trashed filters](#trashed-filters)
+- [Query filters](#query-filters)
 - [Custom filters](#custom-filters)
 - [The query builder](#the-query-builder)
 - [Layout](#layout)
@@ -18,15 +18,17 @@
 
 ## Introduction
 
-A filter lets the user narrow a resource's list to the records they are after. The table lists its filters in `.filters((..))`: a tuple of up to 32, of any kinds mixed, or an array or a `Vec` of one kind. Calls add up, each placing its filters after the ones already there, so a long set can be split across several calls.
+A filter narrows a resource's list to the records that the user is after. The table lists its filters in `.filters((..))`: a tuple of up to 32 filters of any kinds, or an array or a `Vec` of one kind. Calls add up, each placing its filters after those already there, so a long set can be split across several calls.
 
-Every filter is tied to something that the compiler or the boot checks. It names a column of the table's model, a relation of that model, a method of the resource that writes the query, or, in the query builder's case, constraints over the model's columns and relations. So the compiler rejects a filter over a column of some other model, and a filter whose kind can't compare its column's type: a `TernaryFilter` over a `String` column fails with "a ternary filter can't split a column of type `String`".
+Every filter is tied to something that the compiler or the boot checks: a column of the table's model, a relation of that model, a method of the resource that writes the query, the resource's trash, or, for the query builder, constraints over the model's columns and relations. The compiler therefore rejects a filter over a column of another model, and a filter whose kind can't compare its column's type: a `TernaryFilter` over a `String` column fails with "a ternary filter can't split a column of type `String`".
 
-The URL carries every filter's state, as `filter[name]`. A link such as `/admin/posts?filter[published]=1&filter[stage][]=draft` reopens the same filtered list for whoever follows it, from a bookmark or a colleague's message, and a [saved view](panel.md#saved-views) stores the filters along with the rest of the list's query. A value made of several parts, as a custom filter's fields or the query builder's rules are, nests below the filter's key, as `filter[reading_time][min]=5`. The server only reads a `filter[..]` key that belongs to a declared filter, and only a value that this filter can use. One filter receives at most 1,000 values, and a key nested more than 16 levels under the filter's name is dropped, so that no query string can grow into an unbounded condition. Everything else is ignored, and the list's controls report what the server applied, not what the URL asked for (see [The applied query](#the-applied-query)).
+The URL carries every filter's state, as `filter[name]`. A link such as `/admin/posts?filter[published]=1&filter[stage][]=draft` reopens the same filtered list for whoever follows it, from a bookmark or a colleague's message, and a [saved view](panel.md#saved-views) stores the filters with the rest of the list's query. A value of several parts, such as a custom filter's fields or the query builder's rules, nests below the filter's key, as `filter[reading_time][min]=5`.
 
-A table whose rows come from a `TableSource` rather than from a model's query passes its filters' values to the source, by filter name, in the `SourceQuery` that the source reads. The source applies the filters that its `FILTERABLE` names, and the panel refuses to boot with a filter that it doesn't (see [Tables from other sources](testing.md#tables-from-other-sources)).
+The server reads only a `filter[..]` key that belongs to a declared filter, and only a value that this filter can use. One filter receives at most 1,000 values, and a key nested more than 16 levels under the filter's name is dropped, so no query string can grow into an unbounded condition. Everything else is ignored, and the list's controls report what the server applied, not what the URL asked for (see [The applied query](#the-applied-query)).
 
-The Forge filters most of its lists: the posts by their state, author and section, by whether readers answered them and by how long they take to read, the comments queue by post, by the minute they arrived and by whether they are in the trash, the subscribers by status and by segments that the audience desk builds, the meetups by date and the staff by whether they verified their address. The samples on this page come from those lists.
+A table whose rows come from a `TableSource` rather than a model's query passes its filters' values to the source, by filter name, in the `SourceQuery` that the source reads. The source applies the filters that its `FILTERABLE` names, and the panel refuses to boot with a filter that it doesn't (see [Tables from other sources](testing.md#tables-from-other-sources)).
+
+The Forge filters most of its lists. The posts are filtered by their state, author and section, by whether readers answered them and by how long they take to read. The comments queue is filtered by post, by the minute a comment arrived and by whether it is in the trash. The subscribers are filtered by status and by segments that the audience desk builds, the meetups by date, and the staff by whether they verified their address. The samples on this page come from those lists.
 
 ## Available filters
 
@@ -37,21 +39,21 @@ The Forge filters most of its lists: the posts by their state, author and sectio
 | `SelectFilter::new(Post::stage)` | The columns that a `Select` writes | `options`, `placeholder`, `multiple`, `searchable`, `has_empty_option`, `empty_option_label`, `default(value)` |
 | `SelectFilter::relationship(Post::category, Category::name)` | A relation, and a text column of its related model that titles each record | as `SelectFilter::new`, and `preload` |
 | `DateFilter::new(Subscriber::created_at)` | A `Timestamp`, `civil::Date` or `civil::DateTime` column, or an `Option` of one | `time`, on a column that holds a time |
+| `TrashedFilter::new()` | No column: the trash of a resource that soft-deletes its records | none |
 | `QueryFilter::new("upcoming")` | No column: the resource's `#[filter("upcoming")]` method | `toggle`, `default()` |
 | `QueryFilter::new("reading_time").schema(..)` | No column: the resource's `#[filter("reading_time")]` method, which receives the input of the filter's form | `indicators` |
-| `TrashedFilter::new()` | No column: the trash of a resource that soft-deletes its records | none |
 | `QueryBuilder::new()` | The columns of its `TextConstraint`s, `NumberConstraint`s, `DateConstraint`s, `BooleanConstraint`s and `SelectConstraint`s, and the relations of its `RelationshipConstraint`s | `constraints`, `max_rules`, `max_depth` |
 
 ## Options of every filter
 
-These options apply to every kind of filter, with the exceptions that each names:
+These options apply to every kind of filter, with the exceptions that each one names:
 
-- `label` accepts words or a key of the application's [catalog](panel.md#languages), and falls back on the filter's name in sentence case, as "Email verified at" or "Has comments". It stands over the filter's control, or next to a checkbox or a switch, and it is the control's accessible name.
-- `name` changes the key that the filter reads from the URL, which defaults to its column's or relation's name, or to `builder` for a query builder. A `QueryFilter` is named by `QueryFilter::new` and has no `name` method. The list's [tabs](columns.md#tabs) own the key `tab`, so a filter given that name panics as the panel builds the table.
-- `always_on` keeps the filter on screen whatever happens. As soon as one filter of a table is always on, the others appear only while they filter the list, or after the user adds them through the "Add filter" menu below the filters.
-- `default` filters the list whenever its URL sets no filter at all, which is the case when the list first opens. Ternary, select and query filters accept one, in the form that their sections show; date, trashed and query builder filters accept none.
+- `label` accepts words or a key of the application's [catalog](panel.md#languages), and falls back on the filter's name in sentence case, as "Email verified at" or "Has comments". It stands over the filter's control, or beside a checkbox or a switch, and it is the control's accessible name.
+- `name` changes the key that the filter reads from the URL. It defaults to the filter's column or relation, to `trashed` for a trashed filter, and to `builder` for a query builder. `QueryFilter::new` names its filter, which has no `name` method. The list's [tabs](columns.md#tabs) own the key `tab`, so a filter given that name panics as the panel builds the table.
+- `always_on` keeps the filter on screen whatever the user does. Once one filter of a table is always on, the others show only while they filter the list, or after the user adds them from the "Add filter" menu below the filters.
+- `default` filters the list whenever its URL sets no filter at all, which is the case when the list first opens. Ternary, select and query filters accept one, in the form that their sections show. Date, trashed and query builder filters accept none.
 
-When a column is hidden from the user, its filter goes with it (see [Options of every column](columns.md#options-of-every-column)), and a query builder loses its constraints on that column, so nobody filters by what they aren't allowed to read.
+When a column is hidden from the user, its filter goes with it (see [Options of every column](columns.md#options-of-every-column)), and a query builder loses its constraints on that column, so nobody filters by what they may not read.
 
 In a test, `filter(Post::published, true)` sets a filter by its typed column, and `filter_named("reading_time", json!({ "min": 5 }))` sets one by name with a JSON value (see [Visiting pages](testing.md#visiting-pages)).
 
@@ -61,9 +63,9 @@ A `TernaryFilter` asks a yes-or-no question, which the user may also leave open.
 
 **On a column.** `TernaryFilter::new` over a `bool` or `Option<bool>` column keeps the records that hold the chosen value, so no on a nullable flag finds `false` rather than null. Over any other nullable column, such as a post's cover, the question is whether the column holds a value at all: yes keeps the records that have one, and no those that don't. Any other value in the URL leaves the list unfiltered by it.
 
-**On a condition of the resource's.** Some questions are about more than a column, such as whether readers have answered a post, which only the post's comments know. `TernaryFilter::query("has_comments")` reads `filter[has_comments]` and leaves the answer to the resource's method marked `#[ternary("has_comments")]`. The method receives the list's query, the user and the choice as an `Option<bool>`: `Some(true)` for yes, `Some(false)` for no, and `None` while the filter is unasked or the URL holds a value that is neither. It returns the narrowed query, and since it runs on every list query, its `None` arm says what the unasked question keeps, which is usually every record. `#[halogen::resource]` pairs the filters with their methods: a `TernaryFilter::query` whose name no `#[ternary]` method carries, or a `#[ternary]` method that no filter applies, fails the boot.
+**On a condition of the resource's.** Some questions reach beyond a column, such as whether readers have answered a post, which only the post's comments know. `TernaryFilter::query("has_comments")` reads `filter[has_comments]` and leaves the answer to the resource's method marked `#[ternary("has_comments")]`. The method receives the list's query, the user and the choice as an `Option<bool>`: `Some(true)` for yes, `Some(false)` for no, and `None` while the question is open or the URL holds a value that is neither. It returns the narrowed query. It runs on every list query, so its `None` arm says what the open question keeps, which is usually every record. `#[halogen::resource]` pairs the filters with their methods: a `TernaryFilter::query` whose name no `#[ternary]` method carries, or a `#[ternary]` method that no filter applies, fails the boot.
 
-The posts list of The Forge asks whether a post is published, whether it has a cover, and whether readers have answered it. An editor follows up the posts that drew comments, or nudges the ones still waiting for their first:
+The posts list of The Forge asks whether a post is published, whether it has a cover, and whether readers have answered it. An editor follows up the posts that drew comments, or nudges the ones still waiting for their first. A comment in the [trash](#trashed-filters) doesn't count as an answer:
 
 ```rust,standalone_crate
 # use app::*;
@@ -109,15 +111,17 @@ impl PostResource {
 
 ## Select filters
 
-A `SelectFilter` offers choices and keeps the records whose column equals the one picked. It works on any column that a form's `Select` can write, and decodes the URL's value as that column's type, so that `filter[views]=3` compares a numeric column with the number 3. `options` supplies the choices as `(value, label)` pairs, an enum's `Stage::options()` among them, and from then on only those values filter. `placeholder` names the choice that keeps everything, "All" by default, and `default(value)` sets the choice in effect until the user changes it: the subscribers list opens on the subscribed readers through `default(SubscriberStatus::Subscribed)`.
+A `SelectFilter` offers choices and keeps the records whose column equals the one picked. It works on any column that a form's `Select` can write, and decodes the URL's value as that column's type, so `filter[views]=3` compares a numeric column with the number 3. `options` supplies the choices as `(value, label)` pairs, an enum's `Stage::options()` among them, and from then on only those values filter. `placeholder` names the choice that keeps everything, "All" by default. `default(value)` sets the choice in effect until the user changes it: the subscribers list opens on the subscribed readers through `default(SubscriberStatus::Subscribed)`.
 
-**Several choices.** `multiple()` lets the user tick several options, sent as `filter[stage][]=draft&filter[stage][]=ready` or as `filter[stage][0]=draft&filter[stage][1]=ready`, and keeps every record that matches one of them; its `default` takes a list of values. Every option shows a checkbox, and the trigger names the option picked, or counts them when there are several, as "2 selected".
+**Several choices.** `multiple()` lets the user tick several options, sent as `filter[stage][]=draft&filter[stage][]=ready` or as `filter[stage][0]=draft&filter[stage][1]=ready`, and keeps every record that matches one of them. Its `default` takes a list of values. Every option shows a checkbox, and the trigger names the option picked, or counts them when there are several, as "2 selected".
 
-**No value.** `has_empty_option()` puts a choice first that finds the records whose column is empty, or whose relation relates nothing, and the URL names it `__empty`. It reads "None", or the words of `empty_option_label`. One list query can't ask for some values and for none at once, so `multiple` and `has_empty_option` exclude each other, and the table panics as the panel builds it when it has both.
+**No value.** `has_empty_option()` puts a choice first that finds the records whose column is empty, or whose relation relates nothing, and the URL names it `__empty`. It reads "None", or the words of `empty_option_label`. One list query can't ask for some values and for none at once, so `multiple` and `has_empty_option` exclude each other, and a table with both panics as the panel builds it.
 
-**Long lists of choices.** Eight choices or more come with a search field at the top of the list, which narrows them with each letter typed; `searchable()` adds that field to a shorter list too. Once there are more than a hundred, only the rows in sight are drawn, whether the user scrolls or walks the list with the arrow keys. A phone opens a searching filter in a sheet the height of the screen, which keeps the choices clear of the keyboard, and a screen reader announces its trigger as the filter's label followed by the choice it shows.
+**Long lists of choices.** Eight choices or more come with a search field at the top of the list, which narrows them with each letter typed; `searchable()` adds that field to a shorter list too. Past a hundred choices, only the rows in sight are drawn, whether the user scrolls or walks the list with the arrow keys. A phone opens a searching filter in a sheet the height of the screen, which keeps the choices clear of the keyboard, and a screen reader announces its trigger as the filter's label followed by the choice that it shows.
 
-**Relationships.** `SelectFilter::relationship(Post::category, Category::name)` picks related records rather than values: it is named after the relation, reads the key of the picked record, as `filter[category]=3`, and keeps the records that the relation ties to it. The second argument, a text column of the related model, titles the choices, and a column of any other model fails to compile. What it offers is what the panel's resource for the related model shows the user, the records inside that resource's `query` scope, and nothing at all to a user its `view_any` refuses or in a panel that has no such resource. The page brings the first 50 records in title order. When there are more, the filter turns to the server as the user types, showing those 50 until then. A `searchable()` relationship filter goes to the server from the start, and its page brings no records at all unless `preload()` asks for the first ones, which is how the comments queue at The Forge offers every post of the magazine without reading one as it opens. Once records are picked, the chip shows their titles, read in a single query however many there are.
+**Relationships.** `SelectFilter::relationship(Post::category, Category::name)` picks related records rather than values. It is named after the relation, reads the key of the picked record, as `filter[category]=3`, and keeps the records that the relation ties to it. The second argument, a text column of the related model, titles the choices, and a column of any other model fails to compile.
+
+The filter offers what the panel's resource for the related model shows the user: the records inside that resource's `query` scope, and nothing at all to a user whom its `view_any` refuses, or in a panel that has no such resource. A related resource that soft-deletes its records leaves its trash out of the choices. The page brings the first 50 records in title order. When there are more, the filter asks the server as the user types, and shows those 50 until then. A `searchable()` relationship filter asks the server from the start, and its page brings no records at all unless `preload()` asks for the first ones. That is how the comments queue at The Forge offers every post of the magazine without reading one as it opens. Once records are picked, the chip shows their titles, read in a single query however many there are.
 
 The posts list of The Forge filters by stage, author and section, and lists the posts that no section holds as "Uncategorized". Seven sections and "Uncategorized" make eight choices, so the category filter opens under a search field:
 
@@ -158,7 +162,7 @@ impl PostResource {
 
 ## Date filters
 
-A `DateFilter` asks for a span of days and keeps the records inside it, its first and last days included. Either end may stay open, for everything since a day or everything up to one. A single calendar picks both ends, and its From and Until fields take them typed; beside the calendar, its Ranges offer today, yesterday, the last 7 days, the last 30 days, this month, last month and this year, reckoned in the user's [time zone](panel.md#time-zones). The fields sit in a row when the filter is wide enough and stack when it isn't, as on a phone.
+A `DateFilter` asks for a span of days and keeps the records inside it, its first and last days included. Either end may stay open, for everything since a day or everything up to one. A single calendar picks both ends, and its From and Until fields take them typed. Beside the calendar, its Ranges offer today, yesterday, the last 7 days, the last 30 days, this month, last month and this year, reckoned in the user's [time zone](panel.md#time-zones). The fields sit in a row when the filter is wide enough and stack when it isn't, as on a phone.
 
 In the URL, the span is `from..until` with either side empty for an open end, as `filter[created_at]=2026-01-01..2026-01-31` or `filter[created_at]=..2026-01-31`. The filter ignores a value without the two dots, an end that isn't a date, and a span open at both ends.
 
@@ -166,11 +170,11 @@ The column decides where a day begins and ends:
 
 - a `Timestamp` column's days run from midnight to midnight in the user's time zone, so the filter keeps exactly the records that the list shows on those days, wherever the user's browser is;
 - a `civil::Date` column compares its dates with the days as they are;
-- a `civil::DateTime` column keeps the wall days it stores, with no time zone applied.
+- a `civil::DateTime` column keeps the wall days that it stores, with no time zone applied.
 
 **Times.** `time()` puts a time of day beside each end, to the minute, for a column that stores one. The URL appends it to the day after a `T`, as `filter[created_at]=2026-01-01T09:00..2026-01-01T17:30`, and the span then starts with the first minute's first moment and closes with the last minute's last. An end given as a day alone still spans the whole day. A `Timestamp` column takes the times in the user's time zone, and a `civil::DateTime` column takes them as wall times. Dates carry no time, so `time()` over a `civil::Date` column panics as the panel builds the table, and a filter without `time()` treats an end with a time as invalid.
 
-The audience desk of The Forge compares last month's sign-ups with this month's through the subscribers' "Subscribed" filter, `DateFilter::new(Subscriber::created_at).label("Subscribed")`. When spam arrives in a burst, the moderators narrow the comments to the minutes it came in, read in their own time zone:
+The audience desk of The Forge compares last month's sign-ups with this month's through the subscribers' "Subscribed" filter, `DateFilter::new(Subscriber::created_at).label("Subscribed")`. When spam arrives in a burst, the moderators narrow the comments to the minutes that it came in, read in their own time zone:
 
 ```rust,standalone_crate
 # use app::*;
@@ -194,11 +198,56 @@ impl CommentResource {
 # fn main() {}
 ```
 
+## Trashed filters
+
+A resource that [soft-deletes](actions.md#soft-deletes) its records puts the records that it deletes in the trash rather than out of the database, and its list leaves them out. `TrashedFilter::new()` brings them back into view. It asks which part of the trash the list shows, as a ternary filter does, with three choices in the panel's words:
+
+| Choice | In the URL | Lists |
+|---|---|---|
+| "Without deleted records" | No value, or one that is neither of the others | The records outside the trash, as the list does until the user picks another choice |
+| "With deleted records" | `filter[trashed]=1` or `true` | Every record, the trash included |
+| "Only deleted records" | `filter[trashed]=0` or `false` | The trash alone |
+
+The filter is named `trashed` and labelled "Trashed", unless `label` names what the trash holds. Its chip reads as its choice does, as "Deleted comments: Only deleted records".
+
+The filter has no column of its own: the resource's `soft_deletes` column decides what the trash holds. A resource that deletes its records for good therefore refuses the filter at boot, with a message that names the argument to add. The filter takes every option of every filter but `default`, since a list always opens without its trash. A record that it lists from the trash offers the built-in Restore and Force delete to the users whom the policy's `restore` and `force_delete` allow, and doesn't offer Delete (see [Soft deletes](actions.md#soft-deletes)).
+
+A moderator of The Forge who deletes a fair comment by mistake leaves it to an editor, who finds it under "Deleted comments", "Only deleted records", and restores it:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Form, Textarea};
+use halogen::table::{Table, TextColumn, TrashedFilter};
+
+use crate::models::{Comment, CommentPolicy};
+
+#[halogen::resource(
+    model = Comment,
+    policy = CommentPolicy,
+    record_title_attribute = Comment::author_name,
+    soft_deletes = Comment::deleted_at
+)]
+impl CommentResource {
+    fn form(form: Form<Comment>) -> Form<Comment> {
+        form.components((Textarea::new(Comment::body).required(),))
+    }
+
+    fn table(table: Table<Comment>) -> Table<Comment> {
+        table
+            .columns((TextColumn::new(Comment::body).searchable(),))
+            .filters((TrashedFilter::new().label("Deleted comments"),))
+    }
+}
+# fn main() {}
+```
+
 ## Query filters
 
-Some questions are answered by a query rather than by a column, such as "my posts" or "meetups still to come". A `QueryFilter` hands them to the resource. `QueryFilter::new("upcoming")` reads `filter[upcoming]`, and while it holds `1` or `true`, the list's query goes through the resource's method marked `#[filter("upcoming")]`, which receives it with the user and the raw value, a `FilterValue`, and gives back the query narrowed. On screen the filter is a checkbox with its label beside it, or a switch once `toggle()` is set, and `default()` switches it on for a list whose URL sets no filter. The chip that it shows above the list is its label.
+Some questions are answered by a query rather than by a column, such as "my posts" or "meetups still to come". A `QueryFilter` hands them to the resource. `QueryFilter::new("upcoming")` reads `filter[upcoming]`. While it holds `1` or `true`, the list's query goes through the resource's method marked `#[filter("upcoming")]`. The method receives the query, the user and the raw value, a `FilterValue`, and returns the narrowed query. On screen the filter is a checkbox with its label beside it, or a switch with `toggle()`, and `default()` switches it on for a list whose URL sets no filter. Its chip above the list is its label.
 
-`#[halogen::resource]` pairs each filter with its method. A `QueryFilter::new` in `table()` whose name no `#[filter]` method carries fails to compile, with an error that spells out the method to add, and a `#[filter]` method that no filter applies fails the boot. The posts list's "My posts" switch keeps the posts that the user writes this way. The organisers of The Forge plan ahead, so their meetups list shows only the meetups to come until they turn its switch off:
+`#[halogen::resource]` pairs each filter with its method. A `QueryFilter::new` in `table()` whose name no `#[filter]` method carries fails to compile, with an error that spells out the method to add, and a `#[filter]` method that no filter applies fails the boot.
+
+The posts list's "My posts" switch keeps the user's own posts this way. The organisers of The Forge plan ahead, so their meetups list shows only the meetups to come until they turn its switch off:
 
 ```rust,standalone_crate
 # use app::*;
@@ -230,54 +279,21 @@ impl MeetupResource {
 # fn main() {}
 ```
 
-## Trashed filters
-
-A resource that soft-deletes its records puts the records it deletes in the trash rather than out of the database, and its list leaves them out (see [Soft deletes](actions.md#soft-deletes)). `TrashedFilter::new()` brings them back into view. It is a ternary filter named `trashed`, labelled "Trashed" unless `label` names what the trash holds, whose choices, in the panel's words, are "Without deleted records", which the list keeps to until the user picks another, "With deleted records" and "Only deleted records". In the URL, `filter[trashed]=1` lists the trash beside the other records and `filter[trashed]=0` the trash alone, and any other value leaves the trash out. Its chip reads as its choice does, as "Deleted comments: Only deleted records".
-
-The filter has no column of its own: the resource's `soft_deletes` column decides what the trash holds, so a resource that deletes its records for good refuses it at boot, with a message that names the argument to add. It takes the options of every filter but `default`, since a list always opens without its trash. A record in the trash offers the built-in Restore and Force delete to the users whom the policy's `restore` and `force_delete` allow, and the Delete it was deleted by no longer shows on it (see [Soft deletes](actions.md#soft-deletes)).
-
-A moderator of The Forge who deletes a fair comment by a slip leaves it to an editor, who finds it under "Deleted comments", "Only deleted records", and restores it:
-
-```rust,standalone_crate
-# use app::*;
-use halogen::form::{Form, Textarea};
-use halogen::table::{Table, TextColumn, TrashedFilter};
-
-use crate::models::{Comment, CommentPolicy};
-
-#[halogen::resource(
-    model = Comment,
-    policy = CommentPolicy,
-    record_title_attribute = Comment::author_name,
-    soft_deletes = Comment::deleted_at
-)]
-impl CommentResource {
-    fn form(form: Form<Comment>) -> Form<Comment> {
-        form.components((Textarea::new(Comment::body).required(),))
-    }
-
-    fn table(table: Table<Comment>) -> Table<Comment> {
-        table
-            .columns((TextColumn::new(Comment::body).searchable(),))
-            .filters((TrashedFilter::new().label("Deleted comments"),))
-    }
-}
-# fn main() {}
-```
-
 ## Custom filters
 
-When a query filter needs more than on or off, such as a range of minutes, it asks for its value with a form. `.schema(|form: Form<I>| ..)` builds the form over an input type that derives `halogen::Input`, exactly as an action's modal is built, with the same fields and the same rules. The form's fields go into the URL under the filter's name, as `filter[reading_time][min]=5&filter[reading_time][max]=10`. Before the resource's `#[filter]` method runs, the server checks them against the fields' rules, and the method then receives the typed input, `&I`, where a plain query filter receives a `FilterValue`. Values that break the rules don't filter at all: the list treats the filter as unset, as with any key it can't read, and leaves it out of the [applied query](#the-applied-query). A form has no state of being on, so `schema` together with `toggle()` or `default()` panics as the panel builds the table.
+A query filter that needs more than on or off, such as a range of minutes, asks for its value with a form. `.schema(|form: Form<I>| ..)` builds the form over an input type that derives `halogen::Input`, as an action's modal does, with the same fields and the same rules. The form's fields go into the URL under the filter's name, as `filter[reading_time][min]=5&filter[reading_time][max]=10`.
 
-Without more, such a filter's chip shows its label. `.indicators(|input: &I| ..)` gives chips that say what the input keeps: the closure receives the validated input and returns a list of `Indicator`s, one chip each.
+The server checks the fields against their rules before the resource's `#[filter]` method runs, and the method receives the typed input, `&I`, in place of a `FilterValue`. Values that break the rules don't filter at all: the list treats the filter as unset, as it does any key that it can't read, and leaves it out of the [applied query](#the-applied-query). A form has no on state, so `schema` together with `toggle()` or `default()` panics as the panel builds the table.
 
-- `Indicator::new(label)` is a chip with no button to remove it, so the filter clears only through Reset or its form;
-- `.removable()` gives the chip a button that clears the filter entirely;
-- `.removing(I::field)` gives the chip a button that empties one field of the form and leaves the others as they are.
+**Chips.** The chip of a custom filter shows its label. `.indicators(|input: &I| ..)` gives chips that say what the input keeps. The closure receives the validated input and returns a list of `Indicator`s, one chip each:
 
-`indicators` reads the input of the form that `schema` builds, so it comes after `schema` and takes the same input type, or the table panics as the panel builds it. Where the filters apply as they change, the list waits for the user to stop typing into a custom filter's fields before it filters (see [Deferred filters](#deferred-filters)).
+- `Indicator::new(label)` is a chip without a button, so the filter clears only through Reset or its form;
+- `.removable()` gives the chip a button that clears the whole filter;
+- `.removing(I::field)` gives the chip a button that empties one field of the form and keeps the others.
 
-The editors of The Forge fill a newsletter's slots with a quick read or a weekend long read, so the posts list asks for the bounds of the reading time, in minutes, and shows a chip for each bound that clears it alone:
+`indicators` reads the input of the form that `schema` builds. It therefore comes after `schema` and takes the same input type, or the table panics as the panel builds it. Where the filters apply as they change, the list waits for the user to stop typing in a custom filter's fields before it filters (see [Deferred filters](#deferred-filters)).
+
+The editors of The Forge fill a newsletter's slots with a quick read or a weekend long read. The posts list asks for the bounds of the reading time, in minutes, and shows a chip for each bound that clears that bound alone:
 
 ```rust,standalone_crate
 # use app::*;
@@ -343,7 +359,9 @@ impl PostResource {
 
 ## The query builder
 
-A `QueryBuilder` hands the writing of the filter to the user. They add rules, and a record must match all of them, and "or" blocks, each made of groups of rules, where a record must match every rule of at least one group. Each rule chooses a constraint, an operator, and a value for operators that read one, under the builder's Field, Condition and Value. `.constraints((..))` supplies the constraints, as a tuple of up to 16 of mixed types or as an array or a `Vec` of one type. Each constraint is bound to a column of the table's model, and its operators are those that the column's type can compare:
+A `QueryBuilder` lets the user write the filter. The user adds rules, which a record must all match, and "or" blocks. An "or" block holds groups of rules, and a record matches it when it matches every rule of at least one group. Each rule picks a constraint, an operator, and a value for the operators that read one, under the builder's Field, Condition and Value.
+
+`.constraints((..))` supplies the constraints, as a tuple of up to 16 of mixed types, or as an array or a `Vec` of one type. Each constraint is bound to a column or a relation of the table's model, and offers the operators that the column's type can compare:
 
 | Constraint | Columns | Operators |
 |---|---|---|
@@ -354,9 +372,11 @@ A `QueryBuilder` hands the writing of the filter to the user. They add rules, an
 | `SelectConstraint` | The columns a `Select` writes, with its `options` | is any of the chosen options, and with `nullable()`, is filled |
 | `RelationshipConstraint::new(Post::comments)` | A relation of the model | has a related record |
 
-Each operator comes with its inverse, which keeps the records that the operator rejects, such as "doesn't contain", "is false", "is blank" or "has none". The builder calls a constraint by its column's or relation's name unless `label` gives another, as `SelectConstraint::new(Subscriber::locale).label("Language")`, and two constraints with one name panic as the panel builds the table. A text, number or date constraint offers all the operators that fit its column; `.operators([..])` narrows them to the ones listed, in that order, typed as `TextOperator`, `NumberOperator` or `DateOperator`, as `TextConstraint::new(Subscriber::email).operators([TextOperator::EndsWith, TextOperator::Equals])`. An empty list panics, and so does an operator that the column can't take, such as `IsFilled` on a column that never holds null. Operators that can't compare a column's type never compile: a `NumberConstraint` over a `String` column fails with a message that lists the columns it takes.
+Each operator comes with its inverse, which keeps the records that the operator rejects, such as "doesn't contain", "is false", "is blank" or "has none".
 
-**Limits.** Out of the box, a builder holds up to 100 rules, those inside "or" blocks included, and nests up to five levels, its top-level rules counting as the first. `max_rules` and `max_depth` set lower limits; a depth of 1 leaves out the "or" blocks, and a limit of 0 or one above the default panics. The builder keeps the user within them: its Add rule buttons switch off once the rules run out, with "At most 100 rules" beside them, and "or" blocks are offered only where they may nest. The server enforces the same limits.
+**Names and operators.** The builder calls a constraint by its column's or relation's name, unless `label` gives another, as `SelectConstraint::new(Subscriber::locale).label("Language")`. Two constraints with one name panic as the panel builds the table. A text, number or date constraint offers every operator that fits its column. `.operators([..])` narrows them to the ones listed, in that order, typed as `TextOperator`, `NumberOperator` or `DateOperator`, as `TextConstraint::new(Subscriber::email).operators([TextOperator::EndsWith, TextOperator::Equals])`. An empty list panics, and so does an operator that the column can't take, such as `IsFilled` on a column that never holds null. A constraint over a column type that it can't compare doesn't compile: a `NumberConstraint` over a `String` column fails with a message that lists the columns it takes.
+
+**Limits.** By default, a builder holds up to 100 rules, the rules inside "or" blocks included, and nests up to five levels, with its top-level rules as the first. `max_rules` and `max_depth` set lower limits. A depth of 1 leaves out the "or" blocks, and a limit of 0 or one above the default panics. The builder keeps the user within the limits: its Add rule buttons switch off once the rules run out, with "At most 100 rules" beside them, and it offers "or" blocks only where they may nest. The server enforces the same limits.
 
 **The URL.** A builder's rules go into `filter[builder]`, each keyed by its position, so a segment can be bookmarked or shared like any filtered list:
 
@@ -366,9 +386,9 @@ filter[builder][1][or][0][0][constraint]=status&filter[builder][1][or][0][0][ope
 filter[builder][2][constraint]=confirmed_at&filter[builder][2][operator]=is_filled.inverse
 ```
 
-The `.inverse` suffix marks an inverse operator. The server takes the tree whole or not at all: when any rule names a constraint or operator that the builder lacks, carries a value its operator can't read, or the tree exceeds the limits, the list stays unfiltered by the builder, and no part of the tree reaches the database. A rule still being written, whose operator waits for a value, stays on screen but out of the URL until it can filter.
+The `.inverse` suffix marks an inverse operator. The server takes the tree whole or not at all. When a rule names a constraint or an operator that the builder lacks, or carries a value that its operator can't read, or the tree exceeds the limits, the builder doesn't filter the list, and no part of the tree reaches the database. A rule still being written, whose operator waits for a value, stays on screen but out of the URL until it can filter.
 
-The audience desk of The Forge builds the segments of its sponsors' reports before an issue goes out, from the subscribers' addresses and names, their status, their language and where they subscribed from, and when they subscribed and confirmed, such as the readers whose first name starts with "an" who are pending or read the Vietnamese edition:
+The audience desk of The Forge builds the segments of its sponsors' reports before an issue goes out. It segments the subscribers by address and name, by status, by language and by where they subscribed from, and by when they subscribed and confirmed. One segment is the readers whose first name starts with "an" and who are pending or read the Vietnamese edition:
 
 ```rust,standalone_crate
 # use app::*;
@@ -408,9 +428,9 @@ impl SubscriberResource {
 
 ## Layout
 
-A list's toolbar starts with one row: the search and any column searches at the start, and at the end the list's controls, which are the group select, the Filters button if the filters live behind one, the Views menu and Columns. No filter ever moves into that row, which therefore stays put whatever the number of filters.
+A list's toolbar starts with one row. The search and any column searches sit at its start, and the list's controls at its end: the group select, the Filters button when the filters sit behind one, the Views menu and Columns. No filter moves into that row, so it stays the same whatever the number of filters.
 
-**Where the filters show.** Without a layout, a table places one to three filters above its records, grouped under the name "Filters", and four or more in a dropdown that the Filters button opens. The button's badge counts the filters in effect, and the dropdown is headed "Filters", with a Reset next to the heading whenever a filter is in effect. `.filters_layout(..)` chooses the place instead:
+**Where the filters show.** Without a layout, a table places one to three filters above its records, grouped under the name "Filters", and four or more in a dropdown that the Filters button opens. The button's badge counts the filters in effect. The dropdown is headed "Filters", with a Reset beside the heading whenever a filter is in effect. `.filters_layout(..)` chooses the place:
 
 | `FiltersLayout` | The filters |
 |---|---|
@@ -424,13 +444,13 @@ A list's toolbar starts with one row: the search and any column searches at the 
 | `BeforeContentCollapsible` | In a sidebar before the table, which its "Hide filters" button folds away |
 | `AfterContentCollapsible` | In a sidebar after the table, which its "Hide filters" button folds away |
 
-The sidebar layouts make a "Filters" landmark for screen readers, which stands beside the table from the `lg` breakpoint and moves above it on smaller screens. Collapsible layouts start unfolded, and their button changes to "Show filters" once the user folds the filters away.
+A sidebar is a "Filters" landmark for screen readers. It stands beside the table from the `lg` breakpoint and above it on smaller screens. A collapsible layout starts unfolded, and its button reads "Show filters" while the filters are folded away.
 
-**On a phone.** Under the `md` breakpoint, the layout gives way to a button that counts the filters in effect, as "Filters (2)", and opens them in a sheet that slides up from the screen's bottom edge, while their chips remain above the list. That is how The Forge's moderators use the comments queue on their phones, where filters beside the list would leave no room for the comments.
+**On a phone.** Under the `md` breakpoint, the layout gives way to a button that counts the filters in effect, as "Filters (2)". The button opens the filters in a sheet that slides up from the bottom of the screen, and their chips stay above the list. The moderators of The Forge work the comments queue on their phones this way, where filters beside the list would leave no room for the comments.
 
-**Loading.** A list loads its filters' controls only when it draws them. The filters beside a list come from a chunk of their own, loaded with the first list that shows them, and a placeholder as tall as a row of filters holds their place until they arrive. The dropdown, the modal and the sheet behind the Filters button load the same way, and the button stays disabled until they have. The date filter's calendar, the query builder, a custom filter's form, the searching list of a select filter and the "Add filter" menu each load with the first list that has one, so a list's page carries only the filters it uses.
+**Loading.** A list loads its filters' controls only when it draws them. The filters beside a list come from a chunk of their own, which loads with the first list that shows them, and a placeholder as tall as a row of filters holds their place until then. The dropdown, the modal and the sheet behind the Filters button load the same way, and the button stays disabled until they have. The date filter's calendar, the query builder, a custom filter's form, a select filter's searching list and the "Add filter" menu each load with the first list that has one, so a list's page carries only the filters that it uses.
 
-The Forge's staff list keeps its seven columns at the page's full width, and an admin rarely looks for the staff who haven't verified their address, so its one filter waits in a dropdown:
+The Forge's staff list keeps its seven columns at the page's full width. An admin rarely looks for the staff who haven't verified their address, so its one filter waits in a dropdown:
 
 ```rust,standalone_crate
 # use app::*;
@@ -459,20 +479,20 @@ impl StaffResource {
 
 ## The filters form
 
-In every layout, the filters sit in a grid with each label over its control, except a checkbox's or a switch's, which sits beside it. The query builder spans the full width of the grid.
+In every layout, the filters sit in a grid with each label above its control. A checkbox's or a switch's label sits beside it. The query builder spans the grid's full width.
 
-**Columns.** By default, filters above or below the table take two columns from the `sm` breakpoint and four from `lg`, and those in a dropdown, a modal, a sheet or a sidebar take one. `.filters_form_columns(..)` chooses the count per breakpoint, as `Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() }`, and a dropdown grows to fit them, allowing 18 rem for each column.
+**Columns.** Filters above or below the table take two columns from the `sm` breakpoint and four from `lg`. Filters in a dropdown, a modal, a sheet or a sidebar take one. `.filters_form_columns(..)` sets the count per breakpoint, as `Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() }`, and a dropdown grows to fit them, at 18 rem a column.
 
-**Size.** `.filters_form_width(Width::..)` sets the width of a dropdown or a modal, which is otherwise as wide as the dropdown's columns, or `Width::Large` for a modal. `.filters_form_max_height(..)`, as `"32rem"` or `"70vh"`, limits how tall the filters grow before they scroll; anything but a positive length in `px`, `rem`, `em`, `vh`, `dvh` or `svh` panics as the panel builds the table.
+**Size.** `.filters_form_width(Width::..)` sets the width of a dropdown or a modal. Without it, a dropdown is as wide as its columns and a modal is `Width::Large`. `.filters_form_max_height(..)`, as `"32rem"` or `"70vh"`, limits how tall the filters grow before they scroll. Anything but a positive length in `px`, `rem`, `em`, `vh`, `dvh` or `svh` panics as the panel builds the table.
 
-**Grids and sections.** `.filters_form_schema((..))` arranges the form in parts, given as a tuple of up to 8, or as an array or a `Vec` of one kind. Each part lists the names of its filters, in the order it shows them:
+**Grids and sections.** `.filters_form_schema((..))` arranges the form in parts, as a tuple of up to 8, or as an array or a `Vec` of one kind. Each part lists the names of its filters, in the order that it shows them:
 
-- `FiltersGrid::new(columns)` gives its filters their own number of columns, one number for every screen, as `FiltersGrid::new(1)`, or a `Breakpoints` of them;
-- `FiltersSection::new(heading)` puts its filters under a heading, with an optional `description` below it, in the form's columns or in `columns` of their own, and with `collapsible()`, under a heading that folds them away.
+- `FiltersGrid::new(columns)` gives its filters a number of columns of their own, either one number for every screen, as `FiltersGrid::new(1)`, or a `Breakpoints` of them;
+- `FiltersSection::new(heading)` puts its filters under a heading, with an optional `description` below it, in the form's columns or in `columns` of their own. With `collapsible()`, the heading folds them away.
 
-Any filter left out of the parts comes after them, in the form's columns, and a part with none of its filters on screen is left out. The boot fails when a part names a filter that the table lacks, or one that an earlier part already placed.
+The filters that no part names come after the parts, in the form's columns. A part with none of its filters on screen is left out. The boot fails when a part names a filter that the table lacks, or one that an earlier part already placed.
 
-The posts list of The Forge shows every filter above the list, so an editor sees them all at once. Its six choices take one row of a desk's wide screen and two rows of three on a laptop's, under the search and Columns, and "Has comments" sits beside the two fields of the reading time in a grid of two below them:
+The posts list of The Forge shows every filter above the list, so an editor sees them all at once. Its six choices take one row of a desk's wide screen and two rows of three on a laptop, under the search and Columns. Below them, "Has comments" sits beside the two fields of the reading time in a grid of two:
 
 ```rust,standalone_crate
 # use app::*;
@@ -567,11 +587,11 @@ impl PostResource {
 
 ## Deferred filters
 
-Filters that sit beside the list, above, below or in a sidebar, are live: picking a choice reloads the list straight away, and typing into a query builder's rule or a custom filter's field reloads it half a second after the last keystroke. Filters behind a button, in a dropdown, a modal or a phone's sheet, hold back instead. Their changes collect until the user presses Apply, which shows how many there are, as "Apply 3", read as "3 changes" by screen readers, and is disabled while there are none. Apply reloads the list once for all of them and closes what it sits in.
+Filters that sit beside the list, above, below or in a sidebar, are live. Picking a choice reloads the list at once, and typing in a query builder's rule or a custom filter's field reloads it half a second after the last keystroke. Filters behind a button, in a dropdown, a modal or a phone's sheet, wait instead. Their changes collect until the user presses Apply. The button counts them, as "Apply 3", which screen readers read as "3 changes", and it is disabled while there are none. Apply reloads the list once for all of them and closes the dropdown, the modal or the sheet.
 
-`.defer_filters()` holds back the filters beside the list too, which suits a costly list query, or filters that people set several at a time. `.without_deferred_filters()` does the opposite and makes the filters behind a button live as well, in the phone's sheet too.
+`.defer_filters()` makes the filters beside the list wait for Apply too, which suits a costly list query, or filters that people set several at a time. `.without_deferred_filters()` makes the filters behind a button live, in the phone's sheet too.
 
-The audience desk of The Forge builds a segment of several rules before it reads a list of a million readers, so the subscribers' filters sit in a collapsible sidebar and wait for Apply. Their status and the segment are always on, Confirmed and Subscribed wait in the "Add filter" menu until they filter, and the form lays them out in a "Subscription" and a "Segment" section:
+The audience desk of The Forge builds a segment of several rules before it reads a list of a million readers, so the subscribers' filters sit in a collapsible sidebar and wait for Apply. The status and the segment are always on. Confirmed and Subscribed wait in the "Add filter" menu until they filter. The form lays the filters out in a "Subscription" and a "Segment" section:
 
 ```rust,standalone_crate
 # use app::*;
@@ -621,21 +641,27 @@ impl SubscriberResource {
 
 ## Active filters
 
-Each filter in effect has a chip above the table, whose button removes it and which a screen reader announces as "Remove" and the chip's words. The chip describes what the filter keeps. For a ternary or a select filter, that is the label and the choices, as "Stage: Draft, Ready" or "Has comments: Yes"; for a date filter, the span, as "Subscribed from 2026-01-01", "Received until 2026-01-31" or "Received: 2026-01-01 09:00 – 2026-01-01 17:30". A query filter and the query builder show their labels, and a custom filter shows the chips of its `indicators`, with or without a button as each indicator decides.
+Each filter in effect has a chip above the table. The chip's button removes the filter, and a screen reader announces it as "Remove" followed by the chip's words. The chip says what the filter keeps:
 
-Reset, next to the chips and next to the "Filters" heading of a dropdown, a modal or a sheet, empties the search and the column searches and puts every filter back to its default. Taking the chips off one by one ends elsewhere: the list shows every record, without even the defaults.
+- a ternary or a select filter shows its label and its choices, as "Stage: Draft, Ready" or "Has comments: Yes";
+- a trashed filter shows its label and its choice, as "Deleted comments: Only deleted records";
+- a date filter shows its span, as "Subscribed from 2026-01-01", "Received until 2026-01-31" or "Received: 2026-01-01 09:00 – 2026-01-01 17:30";
+- a query filter and the query builder show their labels;
+- a custom filter shows the chips of its `indicators`, each with or without a button as the indicator decides.
+
+Reset sits beside the chips, and beside the "Filters" heading of a dropdown, a modal or a sheet. It empties the search and the column searches and puts every filter back to its default. Removing the chips one by one ends elsewhere: the list then shows every record, without even the defaults.
 
 ## The applied query
 
-The list page's `query` prop tells the page what the list actually applied, and the search fields, the sort, the group, the page size, the page and the filters display that rather than the URL's request:
+The list page's `query` prop tells the page what the list applied. The search fields, the sort, the group, the page size, the page and the filters show that, not the URL's request:
 
 - each sort level whose column the table sorts by, or which belongs to its default sort; other levels drop out, and when none remain, the records follow the table's own order;
 - the group, when it is one of the table's groups;
-- the page size if `paginated(..)` lists it, and the table's default size for any other;
-- the search if the table has one, and each column search whose column is searched on its own;
-- the filters that the table declares, keeping only the offered options of a select filter and only the values of a custom filter that its form's rules accept, and the list's tab;
+- the page size when `paginated(..)` lists it, and the table's default size for any other;
+- the search when the table has one, and each column search whose column is searched on its own;
+- the filters that the table declares, with only the offered options of a select filter and only the values of a custom filter that its form's rules accept, and the list's tab;
 - the page that the records come from, so a request beyond the last page reports the last.
 
-For `/admin/posts?sort=-password&per_page=100000`, the list therefore shows the posts in the table's order at ten a page, and its controls report exactly that rather than a sort and a page size that never took effect. A [saved view](panel.md#saved-views) goes through the same checks every time it is applied, so one that names a filter the table has since lost applies without it. The `filterIndicators` prop carries the chips of the custom filters in effect, keyed by filter name.
+For `/admin/posts?sort=-password&per_page=100000`, the list therefore shows the posts in the table's order at ten a page, and its controls report exactly that, not a sort and a page size that never took effect. A [saved view](panel.md#saved-views) goes through the same checks each time it applies, so a view that names a filter the table has since dropped applies without it. The `filterIndicators` prop carries the chips of the custom filters in effect, keyed by filter name.
 
-A list whose first page is empty has no pagination below it. A page turned through the pagination scrolls the table's top into view, and once the page's records have arrived, the focus moves to the table.
+A list whose first page is empty has no pagination below it. A page turned through the pagination scrolls the table's top into view, and the focus moves to the table once the page's records arrive.
