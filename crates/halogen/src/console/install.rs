@@ -595,6 +595,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
             table.boolean(\"is_default\").default(false);
             table.timestamps();
 
+            table.index([\"user_id\"]);
             table.index([\"panel\", \"resource\", \"user_id\"]);
         }})
         .await
