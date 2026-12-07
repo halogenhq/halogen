@@ -1,6 +1,6 @@
-//! The shades of a color that Precision's tokens need, derived from one brand color (DS-02): each slot keeps the
-//! brand's hue and chroma, starts at the lightness of Precision's own slot and moves away from what it sits on until
-//! it reaches WCAG 2.x contrast against Precision's surfaces. `csscolorparser` reads the brand color and `palette`
+//! The shades of a color that the panel's tokens need, derived from one brand color (DS-02): each slot keeps the
+//! brand's hue and chroma, starts at the lightness of the default theme's own slot and moves away from what it sits on
+//! until it reaches WCAG 2.x contrast against the theme's surfaces. `csscolorparser` reads the brand color and `palette`
 //! does the color science; this module holds only Halogen's policy.
 
 use palette::color_difference::Wcag21RelativeContrast;
@@ -45,7 +45,7 @@ fn contrast(a: Rgb, b: Rgb) -> f64 {
     a.into_format::<f64>().relative_contrast(b.into_format())
 }
 
-/// Precision's surfaces in one theme, and where its slots start (`docs/design/directions/precision.md`).
+/// The default theme's surfaces in light or dark mode (`@halogenhq/core`'s `css/tokens.css`), and where its slots start.
 struct Theme {
     /// The background, inset, card and popover surfaces.
     surfaces: [Rgb; 4],
