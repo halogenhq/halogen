@@ -1,17 +1,21 @@
 use laravel::auth::Authenticatable;
+use laravel::context::Context;
 use serde::Serialize;
 
 use crate::Panel;
 
 /// Asserts that `panel` boots, with the checks that its boot runs: its resources' and pages' slugs,
 /// their labels, the related models of their relationships, which need resources of their own, what
-/// each resource's `new` found wrong, such as a form field it can't save, and its plugins, which
-/// register with their default config sections. `halogen:install` writes a test that runs it on the
-/// application's panel:
+/// each resource's `new` found wrong, such as a form field it can't save, the components that its
+/// asset modules list, and its plugins. In a `#[laravel::test]`, it reads the application's
+/// configuration as the boot does: a plugin's section that isn't set fails, and so do the files of
+/// the panel's asset modules and theme that the public directory doesn't have. Outside an
+/// application, the plugins register with their default sections. `halogen:install` writes a test
+/// that runs it on the application's panel:
 ///
 /// ```ignore
-/// #[test]
-/// fn panel_boots() {
+/// #[laravel::test]
+/// async fn panel_boots(_app: Application) {
 ///     halogen::testing::assert_panel_boots(&app::admin::panel());
 /// }
 /// ```
@@ -21,7 +25,14 @@ use crate::Panel;
 /// With the report of every problem, as the boot fails with.
 #[track_caller]
 pub fn assert_panel_boots<U: Authenticatable + Serialize>(panel: &Panel<U>) {
-    if let Err(error) = panel.with_plugins(None).check() {
+    let checked = match Context::current() {
+        Some(_) => {
+            let config = laravel::config();
+            panel.with_plugins(Some(&config)).check_with(Some(&config))
+        }
+        None => panel.with_plugins(None).check(),
+    };
+    if let Err(error) = checked {
         panic!("{error}");
     }
 }

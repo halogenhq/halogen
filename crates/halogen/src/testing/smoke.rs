@@ -4,7 +4,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, TestPanel};
+use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, PassesMultiFactorChallenges, TestPanel};
 use crate::action::DeleteAction;
 use crate::http::PanelUser;
 use crate::http::handlers::resources::visible_schema;
@@ -45,6 +45,8 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// and `DeleteAction` for `delete`. A page it is refused answers `403`, or `404` when the policy
 /// hides the record with `Access::deny_as_not_found` or the resource's query scope leaves it out. A
 /// write it is refused answers `403`, or goes back with the panel's error toast, and saves nothing.
+///
+/// Every request's session has passed its user's multi-factor challenge, as after the panel's login.
 ///
 /// ```ignore
 /// #[laravel::test]
@@ -107,6 +109,7 @@ where
         .panel()
         .update_raw::<R>(&key, &input)
         .acting_as(user)
+        .with_multi_factor_challenge_passed(user)
         .from(&index_url)
         .await;
     smoke.saved(&updated, "an update with the edit page's input", |to| {
@@ -117,18 +120,29 @@ where
         .panel()
         .call_action::<R, DeleteAction>(&key, ())
         .acting_as(user)
+        .with_multi_factor_challenge_passed(user)
         .from(&edit_url)
         .await;
     smoke.saved(&deleted, "a delete", |to| to == index_url);
     if R::SOFT_DELETES {
         // The record is in the trash, where its pages still reach it for a restore.
-        let list = smoke.panel().index::<R>().acting_as(user).await;
+        let list = smoke
+            .panel()
+            .index::<R>()
+            .acting_as(user)
+            .with_multi_factor_challenge_passed(user)
+            .await;
         smoke.expect(&list, "the list after a delete into the trash", |status| {
             status == StatusCode::OK
         });
         list.assert_halogen().assert_can_not_see_table_records([&key]);
     } else {
-        let gone = smoke.panel().edit::<R>(&key).acting_as(user).await;
+        let gone = smoke
+            .panel()
+            .edit::<R>(&key)
+            .acting_as(user)
+            .with_multi_factor_challenge_passed(user)
+            .await;
         smoke.expect(&gone, "the deleted record's edit page", |status| {
             status == StatusCode::NOT_FOUND
         });
@@ -138,6 +152,7 @@ where
         .panel()
         .store_raw::<R>(create_input(&edit))
         .acting_as(user)
+        .with_multi_factor_challenge_passed(user)
         .from(&create_url)
         .await;
     smoke.saved(&created, "a create of the deleted record's values", |to| {
@@ -249,7 +264,12 @@ where
                 let first = match filter.props.get("options") {
                     Some(Value::Object(options)) => options.keys().next().cloned(),
                     _ => {
-                        let options = self.panel().filter_options::<R>(name).acting_as(user).await;
+                        let options = self
+                            .panel()
+                            .filter_options::<R>(name)
+                            .acting_as(user)
+                            .with_multi_factor_challenge_passed(user)
+                            .await;
                         self.expect(&options, &format!("the options of the `{name}` filter"), |status| {
                             status == StatusCode::OK
                         });
@@ -274,7 +294,12 @@ where
         let abilities = self.denied_abilities(denied, record).await?;
         let key = self.route_key(record)?;
         let refused = |status: StatusCode| status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND;
-        let panel_access = self.panel().index::<R>().acting_as(denied).await;
+        let panel_access = self
+            .panel()
+            .index::<R>()
+            .acting_as(denied)
+            .with_multi_factor_challenge_passed(denied)
+            .await;
         assert!(
             !abilities.is_empty() || panel_access.status() == StatusCode::FORBIDDEN,
             "the `{}` smoke test's denied user may do everything that the resource does",
@@ -294,23 +319,35 @@ where
             });
         }
         if is_denied("create") {
-            let page = self.panel().create::<R>().acting_as(denied).await;
+            let page = self
+                .panel()
+                .create::<R>()
+                .acting_as(denied)
+                .with_multi_factor_challenge_passed(denied)
+                .await;
             self.expect(&page, "the create page, to a denied user", refused);
             let created = self
                 .panel()
                 .store_raw::<R>(create_input(&edit))
                 .acting_as(denied)
+                .with_multi_factor_challenge_passed(denied)
                 .from(&create_url);
             self.refused_write(created, "a create by a denied user", &create_url)
                 .await;
         }
         if is_denied("update") {
-            let page = self.panel().edit::<R>(&key).acting_as(denied).await;
+            let page = self
+                .panel()
+                .edit::<R>(&key)
+                .acting_as(denied)
+                .with_multi_factor_challenge_passed(denied)
+                .await;
             self.expect(&page, "the edit page, to a denied user", refused);
             let updated = self
                 .panel()
                 .update_raw::<R>(&key, &input)
                 .acting_as(denied)
+                .with_multi_factor_challenge_passed(denied)
                 .from(&index_url);
             self.refused_write(updated, "an update by a denied user", &index_url)
                 .await;
@@ -320,10 +357,16 @@ where
                 .panel()
                 .call_action::<R, DeleteAction>(&key, ())
                 .acting_as(denied)
+                .with_multi_factor_challenge_passed(denied)
                 .from(&index_url)
                 .await;
             self.expect(&deleted, "a delete by a denied user", refused);
-            let kept = self.panel().edit::<R>(&key).acting_as(user).await;
+            let kept = self
+                .panel()
+                .edit::<R>(&key)
+                .acting_as(user)
+                .with_multi_factor_challenge_passed(user)
+                .await;
             self.expect(
                 &kept,
                 "the edit page of a record that a denied user deleted",
@@ -347,7 +390,7 @@ where
     /// Sends `request` as `user`, and asserts that it answers the Halogen page `component` of the
     /// resource.
     async fn visit(&self, request: TestRequest, user: &R::User, component: &str, step: &str) -> AssertableHalogenPage {
-        let response = request.acting_as(user).await;
+        let response = request.acting_as(user).with_multi_factor_challenge_passed(user).await;
         self.expect(&response, step, |status| status == StatusCode::OK);
         let page = response.assert_halogen();
         page.component(component).resource::<R>();

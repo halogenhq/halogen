@@ -62,14 +62,19 @@ pub fn panel() -> Panel<User> {{
 
 const PROVIDER: &str = "providers.add(admin::panel());";
 
-/// The test that the panel boots, which a resource added later must keep passing. The laravel-rust
-/// skeleton names the application's library `app`.
+/// The test that the panel boots, which a resource added later must keep passing, with the
+/// application's configuration, as the boot reads it. The laravel-rust skeleton names the
+/// application's library `app`.
 const PANEL_TEST_STUB: &str =
-    "//! The panel's resources and pages fit together, as its boot checks: their slugs, their labels,
-//! the resources of their relationships' models, and what each resource's builders found wrong.
+    "//! The panel's resources and pages fit together, as its boot checks with the application's
+//! configuration: their slugs, their labels, the resources of their relationships' models, what each
+//! resource's builders found wrong, the components that the asset modules list, and the plugins'
+//! config sections.
 
-#[test]
-fn panel_boots() {
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+fn panel_boots(_app: Application) {
     halogen::testing::assert_panel_boots(&app::admin::panel());
 }
 ";
