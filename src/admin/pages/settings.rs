@@ -205,7 +205,8 @@ pub struct InviteStaffInput {
 
 /// Invites new staff, each through the invitation that Staff's Create page sends too: an account
 /// and a mail whose link leads to the panel's password reset, where they set their password. The
-/// colleagues are invited together or not at all.
+/// colleagues are invited together or not at all, by an admin who confirmed it's them first, since
+/// each invitation opens an account.
 #[derive(Action)]
 pub struct InviteStaff;
 
@@ -233,6 +234,7 @@ impl PageAction<SettingsPage> for InviteStaff {
                 .add_action_label("Add a colleague")
                 .min_items(1)
                 .max_items(10),))
+            .requires_password_confirmation()
     }
 
     async fn authorize(user: &User) -> laravel::Result<Access> {

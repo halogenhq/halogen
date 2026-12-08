@@ -4,8 +4,8 @@ use halogen::action::{
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
-    CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Rule, Rules, Section, Select, Tab, Tabs,
-    TextInput, Textarea,
+    CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
+    Textarea,
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
@@ -13,7 +13,7 @@ use halogen::{Color, HasOptions, Icon, SubNavigation};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
+use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
 use crate::admin::pages::ContactDetailsPage;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
@@ -86,14 +86,6 @@ impl StaffResource {
         Ok(())
     }
 
-    /// Nobody changes their own role, so the magazine always keeps an admin.
-    fn rules(user: &User, member: Option<&User>) -> Rules<User> {
-        match member {
-            Some(member) if member.id == user.id => Rules::new().field(User::role, [Rule::one_of([member.role])]),
-            _ => Rules::new(),
-        }
-    }
-
     /// A person's settings read down a list of tabs: who they are, how they log in, and the
     /// sections they cover. A new colleague is invited with their name, email, role and beats, and
     /// sets the rest themselves.
@@ -108,12 +100,14 @@ impl StaffResource {
                         .required()
                         .unique()
                         .live_validation(),
-                    // Most new staff write; only admins decide otherwise.
+                    // Most new staff write; only admins decide otherwise. A role changes later through the
+                    // record's own action, which asks the admin to confirm it's them.
                     Select::new(User::role)
                         .enum_options()
                         .required()
                         .default(Role::Author)
-                        .editable_by(UserPolicy::assign_role),
+                        .editable_by(UserPolicy::assign_role)
+                        .disabled_on(Operation::Edit),
                     Textarea::new(User::bio)
                         .rows(3)
                         .max_length(500)
@@ -247,6 +241,7 @@ impl StaffResource {
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
+                .add::<ChangeRole>()
                 .add::<DownloadFeeStatement>()
                 .add::<ResetMultiFactorAuthentication>()
                 .add::<halogen::action::ImpersonateAction>()

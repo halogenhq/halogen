@@ -345,6 +345,7 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
             invitee("Khoa Le", "khoa@example.com", Role::Moderator),
         ]))
         .acting_as_staff(&admin)
+        .with_password_confirmed(&admin)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -384,6 +385,7 @@ async fn each_invitee_is_validated_and_a_colleague_is_invited_once(app: Applicat
         app.halogen()
             .call_page_action::<SettingsPage, InviteStaff>(invitation(staff))
             .acting_as_staff(&admin)
+            .with_password_confirmed(&admin)
             .header("accept", "application/json")
     };
     let invited = async || User::query().count().await;
@@ -426,8 +428,36 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
     app.halogen()
         .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee("Hoa", "hoa@example.com", Role::Admin)]))
         .acting_as_staff(&editor)
+        .with_password_confirmed(&editor)
         .await
         .assert_forbidden();
     assert!(User::first_where(User::email.eq("hoa@example.com")).await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn inviting_staff_waits_for_the_admin_to_confirm_it_is_them(app: Application) -> laravel::Result<()> {
+    publication().await?;
+    let admin = staff(Role::Admin).await?;
+
+    let run = app
+        .halogen()
+        .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee(
+            "Hoa",
+            "hoa@example.com",
+            Role::Author,
+        )]))
+        .acting_as_staff(&admin)
+        .header("x-inertia", "true")
+        .header("referer", "http://localhost/admin/website/settings")
+        .await;
+    run.assert_redirect_to("/admin/confirm-password");
+    assert!(User::first_where(User::email.eq("hoa@example.com")).await?.is_none());
+    app.get("/admin/confirm-password")
+        .acting_as(&admin)
+        .with_cookies_from(&run)
+        .await
+        .assert_halogen()
+        .equals("cancelUrl", "http://localhost/admin/website/settings");
     Ok(())
 }

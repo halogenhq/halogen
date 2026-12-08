@@ -1,6 +1,7 @@
-//! The staff form: its vertical tabs, the password typed twice, the role that only admins set, the
-//! public avatar, the beats, and the View page that reads the form. A new colleague's create is an
-//! invitation, which `invitations.rs` covers.
+//! The staff form: its vertical tabs, the password typed twice, the role that only admins set on a
+//! create, the public avatar, the beats, and the View page that reads the form. A new colleague's
+//! create is an invitation, which `invitations.rs` covers, and a role changes later through the
+//! action that `roles.rs` covers.
 
 use app::admin::resources::{StaffInput, StaffResource};
 use app::models::{Category, Role, User};
@@ -270,31 +271,6 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
         json!({ "id": admin.id, "name": admin.name, "email": admin.email }),
     )
     .await;
-    Ok(())
-}
-
-#[laravel::test]
-async fn an_admin_keeps_their_own_role(app: Application) -> laravel::Result<()> {
-    let admin = create!(User::factory().admin() { name: "Ada", email: "ada@example.com" }).await?;
-    let other = create!(User::factory().admin() { name: "Ola", email: "ola@example.com" }).await?;
-
-    // `rules` keeps an admin from demoting themselves, so the magazine always keeps one.
-    app.halogen()
-        .update::<StaffResource>(admin.id, member("Ada", "ada@example.com", Role::Editor))
-        .acting_as_staff(&admin)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["role"]);
-    app.assert_database_has("users", json!({ "id": admin.id, "role": "admin" }))
-        .await;
-
-    app.halogen()
-        .update::<StaffResource>(other.id, member("Ola", "ola@example.com", Role::Editor))
-        .acting_as_staff(&admin)
-        .await
-        .assert_redirect_to(format!("/admin/staff/{}/edit", other.id));
-    app.assert_database_has("users", json!({ "id": other.id, "role": "editor" }))
-        .await;
     Ok(())
 }
 
