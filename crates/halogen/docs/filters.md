@@ -492,14 +492,14 @@ In every layout, the filters sit in a grid with each label above its control. A 
 
 The filters that no part names come after the parts, in the form's columns. A part with none of its filters on screen is left out. The boot fails when a part names a filter that the table lacks, or one that an earlier part already placed.
 
-The posts list of The Forge shows every filter above the list, so an editor at a desk sees them all at once. Its six choices take one row of a desk's wide screen, rows of three on a laptop beside the sidebar, and rows of two on a tablet held upright, while a phone finds them behind the View button. Below them, "Has comments" sits beside the two fields of the reading time in a grid of two:
+The editors of The Forge combine several of the posts list's eight filters at once, so the list opens them in a modal, `Width::FourExtraLarge` wide, rather than a popover, and the weekly chart and the first posts stay above the fold. In the modal, the six choices sit three to a row, in two rows of two on a tablet held upright and one above another on a phone, and "Has comments" sits below them beside the two fields of the reading time, in a grid of two:
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{
     ContainerSize, FilterValue, FiltersGrid, FiltersLayout, QueryFilter, Responsive, SelectFilter, Table,
-    TernaryFilter, TextColumn,
+    TernaryFilter, TextColumn, Width,
 };
 use halogen::{HasOptions, Input};
 use laravel::db::Builder;
@@ -540,7 +540,8 @@ impl PostResource {
                         ))
                     }),
             ))
-            .filters_layout(FiltersLayout::AboveContent)
+            .filters_layout(FiltersLayout::Modal)
+            .filters_form_width(Width::FourExtraLarge)
             .filters_form_schema((
                 FiltersGrid::new(
                     Responsive::new(1)

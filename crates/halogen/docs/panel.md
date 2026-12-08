@@ -82,7 +82,7 @@ pub fn panel() -> Panel<User> {
         .manifest()
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         .colors(Colors::new().primary("#1447e6"))
-        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
+        .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
@@ -334,7 +334,7 @@ Above the primitives, the package exports the patterns that the panel composes i
 
 `useIsBelow('sm')` tells a component whether the window is narrower than one of the theme's breakpoints, `sm`, `md`, `lg` or `xl`, from its first render, for the rare choice that the window rather than a container decides, such as a sheet in place of a popover on a phone. Everything else follows its container through Tailwind's container queries.
 
-The page's import map hands a React asset module the panel's own copy of the package. The application's React components therefore match the panel in both modes, in its accent and in its density, without a copy of shadcn/ui of their own. Their classes are the renderer's, so they are styled with or without a custom theme. [React components](plugins.md#react-components) builds a module with these components. The Forge's Calendar sits on a `Card`, with a `Badge` for each kind of event.
+The page's import map hands a React asset module the panel's own copy of the package. The application's React components therefore match the panel in both modes, in its accent and in its density, without a copy of shadcn/ui of their own. Their classes are the renderer's, so they are styled with or without a custom theme. [React components](plugins.md#react-components) builds a module with these components. The Forge's Calendar draws its month in a `Section`, with a `StatusBadge` for each kind of event and an `EmptyState` for a month without any, and its next-meetup widget lists the meetup's facts in a `DescriptionList`.
 
 ### CSS hooks
 
@@ -359,7 +359,7 @@ The Forge's charts count back from the day its tests run, so its screenshot test
 
 ## Icons
 
-The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper`. They follow the lucide release whose icon list the schema tracks, and the renderer's lucide package draws them. In a few places the panel picks an icon itself, and each of those places has a name. `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` replaces such an icon with another lucide icon, or with one that the application's asset module registers. The Forge gives its home dashboard's item, the first of its sidebar, the anvil from its logo.
+The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper`. They follow the lucide release whose icon list the schema tracks, and the renderer's lucide package draws them. In a few places the panel picks an icon itself, and each of those places has a name. `icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])` replaces such an icon with another lucide icon, or with one that the application's asset module registers. The Forge gives its home dashboard's item, the first of its sidebar, lucide's anvil, which echoes the anvil of its logo in the line of the panel's other icons.
 
 | `IconAlias` | Place |
 |---|---|
@@ -373,14 +373,14 @@ The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](resources.md#relation-managers). |
 | `ExportAction`, `ImportAction` | A resource's [export and import](resources.md#exports-and-imports) actions. |
 
-`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, a cluster, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
+`Icon::custom("brand-mark")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, a cluster, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
 
-The Forge's anvil is filled, not stroked, in the color of the text around it, like the panel's own icons:
+A mark that lucide lacks, such as a logo's, is registered once and drawn in the color of the text around it, like the panel's own icons. This one is filled rather than stroked:
 
 ```js
 import { registerHalogenIcon } from '@halogenhq/core/registry';
 
-registerHalogenIcon('forge-anvil', [
+registerHalogenIcon('brand-mark', [
     ['path', { d: 'M4.5 7.5h15v3H15V21H9V10.5H4.5z', fill: 'currentColor', stroke: 'none' }],
     ['path', { d: 'M6 3h12l1.5 3h-15z', fill: 'currentColor', stroke: 'none', opacity: 0.55 }],
 ]);

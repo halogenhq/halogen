@@ -295,7 +295,7 @@ impl StaffResource {
 
 ## Icon and image columns
 
-`IconColumn` draws each value as an icon, picked by `icons` and colored by `colors`. A value without an icon leaves its cell empty. An icon is a lucide icon, as `Icon::MapPin`, or one that the application's asset module registers under a name, which the column gives as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). `size(IconSize::Small)` sizes the icons, from `ExtraSmall`, 12 pixels, to `TwoExtraLarge`, 32. Without it they are `Large`, 20 pixels.
+`IconColumn` draws each value as an icon, picked by `icons` and colored by `colors`. A value without an icon leaves its cell empty. An icon is a lucide icon, as `Icon::MapPin`, or one that the application's asset module registers under a name, which the column gives as `Icon::custom("brand-mark")` (see [Icons](panel.md#icons)). `size(IconSize::Small)` sizes the icons, from `ExtraSmall`, 12 pixels, to `TwoExtraLarge`, 32. Without it they are `Large`, 20 pixels.
 
 On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color, which screen readers read as Yes and No in the viewer's language. `true_icon`, `false_icon`, `true_color` and `false_color` restyle either side, and any one of them makes the column boolean by itself. `IconColumn::exists` draws the same pair to tell whether a record has related records (see [Relationship columns](#relationship-columns)).
 
@@ -906,7 +906,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The Forge's moderation queue has a tab for each comment status, the pending comments counted in warning and the spam in danger. It goes through the comments one day at a time, grouped by the day they came in, the latest day and the latest comments first, and scrolls on to the older ones. Each row shows the comment with its reader's formatting, the reader's email under their name to unmask a spammer who posts under several names, and the comment's exact time on hover. The comment takes the width that the other columns leave, and its status and time line up with its first line. A click on a row selects it for the bulk actions, the chevron unfolds the whole comment, the status changes in its row's [select](#editable-columns), and spam is tinted in danger. The same table sets the empty state, the polling and its pause, the selection's limit, the place of the row actions and the density, which other sections of this page describe:
+The Forge's moderation queue has a tab for each comment status, the pending comments counted in warning and the spam in danger. It goes through the comments one day at a time, grouped by the day they came in, the latest day and the latest comments first, and scrolls on to the older ones. Each row shows the comment with its reader's formatting, the reader's email under their name to unmask a spammer who posts under several names, and the comment's exact time on hover. The comment takes the width that the other columns leave. On a phone, each comment's [card](#phones-and-cards) leads with the reader, the comment under them, and the status, which the moderator changes there too, beside the time it arrived. A click on a row selects it for the bulk actions, the chevron unfolds the whole comment, the status changes in its row's [select](#editable-columns), and spam is tinted in danger. The same table sets the empty state, the polling and its pause, the selection's limit, the place of the row actions and the density, which other sections of this page describe:
 
 ```rust,standalone_crate
 # use app::*;
@@ -916,7 +916,6 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{
     Group, RecordActionsPosition, RecordClick, SelectColumn, SortDirection, Tab, Table, TableDensity, TextColumn,
-    VerticalAlignment,
 };
 use halogen::{Color, Icon};
 
@@ -937,18 +936,21 @@ impl CommentResource {
                 TextColumn::new(Comment::author_name)
                     .label("Author")
                     .searchable()
-                    .description_using(|comment: &Comment| comment.author_email.clone()),
-                TextColumn::new(Comment::body).searchable().markdown().line_clamp(2).grow(),
-                SelectColumn::new(Comment::status)
-                    .enum_options()
-                    .width("8rem")
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .description_using(|comment: &Comment| comment.author_email.clone())
+                    .card_title(),
+                TextColumn::new(Comment::body)
+                    .searchable()
+                    .markdown()
+                    .line_clamp(2)
+                    .grow()
+                    .card_description(),
+                SelectColumn::new(Comment::status).enum_options().width("8rem").card_meta(),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .date_time_tooltip()
                     .sortable()
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .card_meta(),
             ))
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .tabs([

@@ -86,7 +86,7 @@ Whatever a field edits, it takes these options, which name it, explain it and pl
 | `autofocus()` | Focuses the field when the page opens; when several fields ask for it, the first wins. |
 | `column_span(2)`, `column_span_full()`, `column_start(2)`, `column_order(-1)` | The field's place in its grid (see [Layouts](#layouts)). |
 
-An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or one that the application's asset module registers, such as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). An option that sets a color takes a `halogen::Color`, such as `Color::Info`.
+An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or one that the application's asset module registers, such as `Icon::custom("brand-mark")` (see [Icons](panel.md#icons)). An option that sets a color takes a `halogen::Color`, such as `Color::Info`.
 
 Everything else that every field takes has a section of its own: its [default](#defaults), the [rules](#validation) beyond those of text, numbers and dates, [validation as the user goes](#validating-as-the-user-goes), [who sees and changes it](#who-sees-and-changes-a-field), its [conditions](#conditions), the [transforms](#derived-and-transformed-values) of its value, and its [live hook](#live-fields).
 
@@ -1770,7 +1770,7 @@ Every layout shows and hides as a field does, and so do each `Tab` of a set of t
 
 A form spans the content width of the page, as the relation managers below it do. On a page, each section is a card, and each run of components between the sections shares a card of its own, so nothing stands loose on the page; a section inside another card, such as a tab's, is drawn flat. In a modal, the form holds its components itself, without cards. `form.max_width(Width::FourExtraLarge)` bounds a short form whose fields would otherwise stretch across a wide screen, with a `halogen::form::Width` from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. The setting belongs to the form, so a custom page's form, such as The Forge's Settings page, takes it just as a resource's form does. `form.table_of_contents()` lists the headings of the form's sections above them, as links that jump to each, for a long form such as an article's. The list stays in sight under the top bar as the page scrolls, and marks the section in view as the current one.
 
-A post is written in a wide column beside an aside that keeps its publishing details in view, and its form opens with the list of its sections. A venue's address sits in a fieldset, with the postal code and the city fused into one control, beside the action that finds the address on the map:
+A post is written in a wide column beside an aside that keeps its publishing details in view, side by side once the form is 48 rem wide, where the aside's 20 rem leave the writing column a readable measure, as on a desk's screen beside the sidebar. The form opens with the list of its sections. A venue's address sits in a fieldset, with the postal code and the city fused into one control, beside the action that finds the address on the map:
 
 ```rust,standalone_crate
 # use app::*;
@@ -1787,7 +1787,7 @@ use crate::models::{Post, PostPolicy, Stage, Tag, Venue, VenuePolicy};
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.table_of_contents().components((Flex::new().from(ContainerSize::Xl4).schema((
+        form.table_of_contents().components((Flex::new().from(ContainerSize::Xl3).schema((
             Section::new("Content").schema((
                 TextInput::new(Post::title).required().max_length(255).autofocus(),
                 // The stage and the tags are short, so they share a line from 24rem.
