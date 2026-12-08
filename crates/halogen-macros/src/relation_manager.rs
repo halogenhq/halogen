@@ -273,6 +273,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         soft_deletes: None,
         simple: false,
         cluster: None,
+        global_search: None,
     };
     Ok((
         args,

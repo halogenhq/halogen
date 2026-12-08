@@ -41,6 +41,7 @@ mod corpus;
 mod expr;
 mod flash;
 mod form_state;
+mod global_search;
 mod icon;
 mod navigation;
 mod notification;
@@ -60,6 +61,9 @@ pub use components::*;
 pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
+pub use global_search::{
+    GlobalSearchResult, GlobalSearchResultAction, GlobalSearchResultDetail, GlobalSearchResultGroup,
+};
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
     Breadcrumb, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize, Sidebar,

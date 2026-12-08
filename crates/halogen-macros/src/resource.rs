@@ -5,7 +5,7 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, LitStr, Type};
 
-use crate::args::Args;
+use crate::args::{Args, GlobalColumn};
 use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
     ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, is_relationship_constraint, shown_columns,
@@ -762,9 +762,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns, &export_relations);
     let mut search_columns = table_columns.clone();
+    // The global search looks in its model columns through `search_condition` too.
+    let global_columns = args.global_search.iter().flat_map(|global| &global.columns);
+    let global_model_columns = global_columns.filter_map(|column| match column {
+        GlobalColumn::Model(column) => Some(column.clone()),
+        GlobalColumn::Relation { .. } => None,
+    });
     for column in ["searchable", "searchable_by"]
         .into_iter()
         .flat_map(|method| named_columns(model, table, method))
+        .chain(global_model_columns)
     {
         if !search_columns.contains(&column) {
             search_columns.push(column);
@@ -1790,6 +1797,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
+    let GlobalSearchCode {
+        items: global_search_items,
+        methods: global_search_methods,
+    } = global_search(&args, resource, &block.items, manager.is_some())?;
 
     // A nested resource is neither simple nor in a cluster, which `Args::parse` refuses.
     let is_simple = args.simple.then(|| {
@@ -2137,6 +2148,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 #export_method
 
                 #import_methods
+                #global_search_methods
 
                 fn find_key<'a>(
                     &'a self,
@@ -2761,6 +2773,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             #import_items
 
+            #global_search_items
+
             /// The schema of the resource's pages, with every field, column and action.
             fn resource_schema(resource: &#resource) -> ::halogen::schema::Resource {
                 ::halogen::schema::Resource {
@@ -3010,12 +3024,22 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 table: &::halogen::table::Table<ResourceModel>,
                 search: &str,
             ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
-                use ::laravel::db::{Direction, Driver, raw, sqlx::AssertSqlSafe};
                 let texts: ::std::vec::Vec<&str> = table
                     .searchable_columns()
                     .into_iter()
                     .filter(|name| is_text_column(name) && table.is_search_folded(name))
                     .collect();
+                relevance_in(table, &texts, search)
+            }
+
+            /// How relevant each record is to a full-text search of `search` in the text columns
+            /// `texts`, as `relevance` tells it.
+            fn relevance_in(
+                table: &::halogen::table::Table<ResourceModel>,
+                texts: &[&str],
+                search: &str,
+            ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
+                use ::laravel::db::{Direction, Driver, raw, sqlx::AssertSqlSafe};
                 let terms = table.search_terms(search);
                 if texts.is_empty() || terms.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -3023,10 +3047,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let connection = connection()?;
                 let driver = connection.driver();
                 if driver != Driver::Sqlite {
-                    let search = full_text_search(table, &texts, &terms, driver);
+                    let search = full_text_search(table, texts, &terms, driver);
                     return ::core::result::Result::Ok(search.map(|search| (search.relevance(), Direction::Desc)));
                 }
-                let words = ::halogen::macro_support::fts5_query(&texts, &terms);
+                let words = ::halogen::macro_support::fts5_query(texts, &terms);
                 if words.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
@@ -6928,6 +6952,340 @@ fn engine_search(table: &syn::ImplItemFn) -> syn::Result<TokenStream> {
     })
 }
 
+/// The global search's code: the items beside the resource, and its methods of `Resource`.
+struct GlobalSearchCode {
+    items: TokenStream,
+    methods: TokenStream,
+}
+
+/// The hooks that tune a resource's global search, each an optional function of its `impl`.
+const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
+    "modify_global_search_query",
+    "global_search_result_title",
+    "global_search_result_details",
+    "global_search_result_url",
+    "global_search_result_actions",
+];
+
+/// The resource's global search (P12), which `globally_searchable_attributes` opts into: its
+/// columns, typed against the model and its `#[belongs_to]` relations, and `global_search`, which
+/// searches as the list does and keeps the records the policy lets the user `view` or `update`.
+fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: bool) -> syn::Result<GlobalSearchCode> {
+    let user = &args.user;
+    let hook = |name: &str| {
+        items.iter().find_map(|item| match item {
+            ImplItem::Fn(function) if function.sig.ident == name => Some(function),
+            _ => None,
+        })
+    };
+    let Some(global) = &args.global_search else {
+        if let Some(function) = GLOBAL_SEARCH_HOOKS.iter().find_map(|name| hook(name)) {
+            return Err(syn::Error::new_spanned(
+                &function.sig.ident,
+                "this hook tunes the global search, which the resource opts into with \
+                 `globally_searchable_attributes = [..]`",
+            ));
+        }
+        return Ok(GlobalSearchCode {
+            items: TokenStream::new(),
+            methods: TokenStream::new(),
+        });
+    };
+    if is_manager {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "a relation manager's records are searched through their own resource",
+        ));
+    }
+    if let Some(parent) = &args.parent {
+        return Err(syn::Error::new_spanned(
+            parent,
+            "a nested resource's records live under their parent record, whose own resource is the one \
+             the global search finds",
+        ));
+    }
+    for name in GLOBAL_SEARCH_HOOKS {
+        if let Some(function) = hook(name)
+            && function.sig.asyncness.is_some()
+        {
+            return Err(syn::Error::new_spanned(
+                function.sig.asyncness,
+                format!("`{name}` reads the record or builds the query rather than running it, so it isn't `async`"),
+            ));
+        }
+    }
+    let call = |name: &str, arguments: TokenStream, default: TokenStream| match hook(name) {
+        Some(function) => {
+            let name = &function.sig.ident;
+            quote_spanned!(name.span()=> #resource::#name(#arguments))
+        }
+        None => default,
+    };
+    let mut columns = Vec::new();
+    let mut belongs_to = Vec::new();
+    let mut relation_conditions = Vec::new();
+    for column in &global.columns {
+        match column {
+            GlobalColumn::Model(column) => columns.push(quote_spanned!(column.span()=>
+                ::halogen::global_search::GlobalSearchColumn::new::<ResourceModel, _>(ResourceModel::#column)
+            )),
+            GlobalColumn::Relation { relation, related } => {
+                let crate::columns::RelatedColumn { model, column } = related;
+                let name = LitStr::new(&relation.unraw().to_string(), relation.span());
+                columns.push(quote_spanned!(relation.span()=>
+                    ::halogen::global_search::GlobalSearchColumn::relationship::<ResourceModel, _, _, _>(
+                        ResourceModel::#relation,
+                        #name,
+                        #model::#column,
+                    )
+                ));
+                // A `#[belongs_to]` relation holds one related record, whose column a record
+                // matches; any other kind of relation fails to compile here.
+                belongs_to.push(quote_spanned!(relation.span()=>
+                    let _: &::laravel::model::BelongsTo<_> = &model.#relation;
+                ));
+                relation_conditions.push(quote_spanned!(relation.span()=>
+                    if column.relation() == ::core::option::Option::Some(#name)
+                        && column.name() == ::laravel::model::Column::name(&#model::#column)
+                    {
+                        return (&GlobalRelated(ResourceModel::#relation, #model::#column)).condition(term, folded, mode);
+                    }
+                ));
+            }
+        }
+    }
+    let limit = global
+        .results_limit
+        .as_ref()
+        .map(|limit| quote!(.results_limit(#limit)));
+    let sort = global.sort.as_ref().map(|sort| quote!(.sort(#sort)));
+    let split = global.split_terms.map(|split| quote!(.split_terms(#split)));
+    let modify = call(
+        "modify_global_search_query",
+        quote!(builder, search),
+        quote!({
+            let _ = search;
+            builder
+        }),
+    );
+    let title = call(
+        "global_search_result_title",
+        quote!(record),
+        quote!(::halogen::Resource::<#user>::record_title(self, record)?),
+    );
+    let details = call(
+        "global_search_result_details",
+        quote!(record),
+        quote!(::std::vec::Vec::new()),
+    );
+    let url = call(
+        "global_search_result_url",
+        quote!(record),
+        quote!(::core::option::Option::None),
+    );
+    let actions = call(
+        "global_search_result_actions",
+        TokenStream::new(),
+        quote!(::std::vec::Vec::new()),
+    );
+    let has_view = args.view;
+    let belongs_to = (!belongs_to.is_empty()).then(|| {
+        quote! {
+            let _ = |model: &ResourceModel| {
+                #(#belongs_to)*
+            };
+        }
+    });
+    let items = quote! {
+        impl #resource {
+            /// The resource's global search, as its arguments declare it.
+            fn global_search_of() -> ::halogen::global_search::GlobalSearch<ResourceModel> {
+                #belongs_to
+                ::halogen::global_search::GlobalSearch::new([#(#columns),*]) #limit #sort #split
+            }
+        }
+
+        /// A related column of the global search, which matches a term through its relation when it
+        /// is text, told apart as `Lookup` does.
+        struct GlobalRelated<R, N, T>(R, ::laravel::model::Column<N, T>);
+
+        trait GlobalRelatedText {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
+        }
+
+        impl<R: ::laravel::model::Relation<ResourceModel>, N> GlobalRelatedText for GlobalRelated<R, N, ::std::string::String> {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
+                ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
+            }
+        }
+
+        impl<R: ::laravel::model::Relation<ResourceModel>, N> GlobalRelatedText
+            for GlobalRelated<R, N, ::core::option::Option<::std::string::String>>
+        {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
+                ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
+            }
+        }
+
+        trait GlobalRelatedNothing {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
+        }
+
+        impl<R, N, T> GlobalRelatedNothing for &GlobalRelated<R, N, T> {
+            fn condition(
+                &self,
+                _: &str,
+                _: bool,
+                _: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+        }
+
+        /// The condition that a term of the global search puts on the related column `column`.
+        fn global_relation_condition(
+            column: &::halogen::global_search::GlobalSearchColumn,
+            term: &str,
+            folded: bool,
+            mode: ::halogen::table::SearchMode,
+        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+            let _ = (column, term, folded, mode);
+            #(#relation_conditions)*
+            ::core::result::Result::Ok(::core::option::Option::None)
+        }
+
+        /// `builder`'s records that match each term of `search` in one of `columns`, in the table's
+        /// search mode: a full-text table's text columns through its index, ordered by relevance,
+        /// and the engine's records for a table that searches its model's search engine.
+        async fn global_searched(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[::halogen::global_search::GlobalSearchColumn],
+            search: &str,
+        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+            use ::halogen::table::SearchMode;
+            let mode = table.searches_with();
+            if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) {
+                return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
+            }
+            let is_full_text = matches!(mode, SearchMode::FullText);
+            let terms = table.search_terms(search);
+            let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) = columns
+                .iter()
+                .filter(|column| column.relation().is_none())
+                .map(::halogen::global_search::GlobalSearchColumn::name)
+                .partition(|name| is_full_text && is_text_column(name) && table.is_search_folded(name));
+            let related: ::std::vec::Vec<_> = columns.iter().filter(|column| column.relation().is_some()).collect();
+            let term_mode = if is_full_text { SearchMode::Contains } else { mode };
+            let mut each_term = ::std::vec::Vec::new();
+            for term in &terms {
+                let mut conditions = ::std::vec::Vec::new();
+                for name in &others {
+                    conditions.extend(search_condition(name, term, table.is_search_folded(name), term_mode).await?);
+                }
+                for column in &related {
+                    let key = ::std::format!("{}__{}", column.relation().unwrap_or_default(), column.name());
+                    conditions.extend(global_relation_condition(column, term, table.is_search_folded(&key), term_mode)?);
+                }
+                each_term.push(::laravel::db::any(conditions));
+            }
+            if !is_full_text {
+                return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
+            }
+            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
+                full_text_match(table, &texts, &terms)?.into_iter().collect();
+            if !others.is_empty() || !related.is_empty() {
+                branches.push(::laravel::db::all(each_term));
+            }
+            let builder = builder.filter(::laravel::db::any(branches));
+            ::core::result::Result::Ok(match relevance_in(table, &texts, search)? {
+                ::core::option::Option::Some((relevance, direction)) => builder.order_by(relevance.order(direction)),
+                ::core::option::Option::None => builder,
+            })
+        }
+    };
+    let methods = quote! {
+        fn is_globally_searchable(&self) -> bool {
+            true
+        }
+
+        fn global_search_sort(&self) -> ::core::option::Option<i32> {
+            #resource::global_search_of().sort_order()
+        }
+
+        fn global_search<'a>(
+            &'a self,
+            user: &'a #user,
+            search: &'a str,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
+            ::std::boxed::Box::pin(async move {
+                let global = #resource::global_search_of();
+                let slug = ::halogen::Resource::<#user>::slug(self);
+                let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
+                if !::halogen::Resource::<#user>::can_view_any(self, user).await? {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let table = global.table(self.table.visible_to(user).await?);
+                let columns = global.columns_for(&table);
+                if columns.is_empty() || table.search_terms(search).is_empty() {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let scope = self.current_scope();
+                let builder = trashed_scope(scoped(user, scope), ::core::option::Option::None);
+                let builder = global_searched(builder, &table, &columns, search).await?;
+                let builder = #modify.limit(global.limit());
+                let records = trace.query(builder.get()).await?;
+                let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
+                let mut results = ::std::vec::Vec::new();
+                for record in &records {
+                    let can_view = #has_view
+                        && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
+                    let page = if can_view {
+                        ::halogen::macro_support::RecordPage::View
+                    } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
+                        ::halogen::macro_support::RecordPage::Edit
+                    } else {
+                        continue;
+                    };
+                    let page = <#resource as ::halogen::ModelResource>::record_url(record, page)?;
+                    let title: ::std::string::String = #title;
+                    let custom: ::core::option::Option<::std::string::String> = #url;
+                    let details: ::std::vec::Vec<(&'static str, ::std::string::String)> = #details;
+                    results.extend(global.result(slug, record, title, (page, custom), details, &actions));
+                }
+                ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
+                    resource: ::std::string::String::from(slug),
+                    label: ::core::clone::Clone::clone(&self.labels.plural_model_label),
+                    results,
+                }))
+            })
+        }
+    };
+    Ok(GlobalSearchCode { items, methods })
+}
+
 /// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
 /// and `slug` in `.searchable((Post::id, Post::slug))`, which adds them to the search,
 /// `last_name` in `.sortable_by([Subscriber::last_name])`, or `published_at` in
@@ -7171,7 +7529,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 35] = [
+const HOOKS: [&str; 40] = [
     "form",
     "table",
     "infolist",
@@ -7207,6 +7565,11 @@ const HOOKS: [&str; 35] = [
     "edit_page_redirect",
     "created_notification",
     "saved_notification",
+    "modify_global_search_query",
+    "global_search_result_title",
+    "global_search_result_details",
+    "global_search_result_url",
+    "global_search_result_actions",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
@@ -8146,6 +8509,95 @@ mod tests {
             error.to_string(),
             "a nested resource can't have bulk actions: its pages live under its parent record, whose \
              sub-navigation leads to them"
+        );
+    }
+
+    #[test]
+    fn the_global_search_types_its_columns_and_checks_its_relations_kind() {
+        let post = |args: TokenStream, extra: TokenStream| {
+            expand(
+                quote!(model = Post, policy = PostPolicy, #args),
+                quote!(
+                    impl PostResource {
+                        fn form(form: Form<Post>) -> Form<Post> {
+                            form
+                        }
+
+                        fn table(table: Table<Post>) -> Table<Post> {
+                            table
+                        }
+
+                        #extra
+                    }
+                ),
+            )
+        };
+        let tokens = post(
+            quote!(
+                globally_searchable_attributes = [Post::title, (Post::user, User::name)],
+                global_search_sort = 2
+            ),
+            quote!(
+                fn global_search_result_url(post: &Post) -> Option<String> {
+                    None
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        for expected in [
+            "GlobalSearchColumn :: new :: < ResourceModel , _ > (ResourceModel :: title)",
+            "GlobalSearchColumn :: relationship :: < ResourceModel , _ , _ , _ > (ResourceModel :: user , \"user\" , User :: name ,)",
+            "let _ : & :: laravel :: model :: BelongsTo < _ > = & model . user ;",
+            ". sort (2)",
+            "PostResource :: global_search_result_url (record)",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
+
+        let error = |args: TokenStream, extra: TokenStream| post(args, extra).unwrap_err().to_string();
+        assert!(
+            error(
+                quote!(globally_searchable_attributes = [User::name]),
+                TokenStream::new()
+            )
+            .contains("a column of `Post`")
+        );
+        assert!(error(quote!(globally_searchable_attributes = []), TokenStream::new()).contains("at least one column"));
+        assert!(
+            error(
+                quote!(globally_searchable_attributes = [Post::title, Post::title]),
+                TokenStream::new()
+            )
+            .contains("twice")
+        );
+        assert!(error(quote!(global_search_sort = 1), TokenStream::new()).contains("needs the columns"));
+        assert!(
+            error(
+                quote!(
+                    globally_searchable_attributes = [Post::title],
+                    global_search_results_limit = 0
+                ),
+                TokenStream::new()
+            )
+            .contains("at least 1")
+        );
+        let hook = quote!(
+            fn global_search_result_title(post: &Post) -> String {
+                String::new()
+            }
+        );
+        assert!(error(TokenStream::new(), hook).contains("globally_searchable_attributes"));
+        assert!(
+            error(
+                quote!(
+                    parent = AuthorResource,
+                    parent_relationship = Post::user,
+                    globally_searchable_attributes = [Post::title]
+                ),
+                TokenStream::new()
+            )
+            .contains("nested resource")
         );
     }
 }

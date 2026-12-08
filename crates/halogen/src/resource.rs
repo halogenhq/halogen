@@ -290,6 +290,35 @@ pub trait Resource<U>: Send + Sync {
         false
     }
 
+    /// Whether the panel's global search looks in the resource's records, as
+    /// `globally_searchable_attributes` opts it in (see [`global_search`](crate::global_search)).
+    fn is_globally_searchable(&self) -> bool {
+        false
+    }
+
+    /// The resource's place among the globally searched resources, as `global_search_sort` sets it,
+    /// before the panel's order.
+    fn global_search_sort(&self) -> Option<i32> {
+        None
+    }
+
+    /// The records that `search` finds for `user` in the resource's global search, under its plural
+    /// model label: none when the resource isn't searchable, the policy doesn't let `user`
+    /// `view_any` its records, in which case no query runs, or the search holds no term. The query
+    /// reads the records of the resource's `query` scope that match each term in one of the
+    /// searchable columns that `user` may see, then the resource's `modify_global_search_query`,
+    /// up to its results limit, and keeps each record that the policy lets `user` `view` or
+    /// `update`, linked to its View page, or else its Edit page, unless the resource's
+    /// `global_search_result_url` gives another.
+    fn global_search<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        let _ = (user, search);
+        Box::pin(async { Ok(None) })
+    }
+
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation
     /// manager has none.
     fn importer(&self) -> Option<&Importer> {

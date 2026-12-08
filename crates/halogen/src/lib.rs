@@ -22,6 +22,7 @@ mod errors;
 pub mod events;
 pub mod export;
 pub mod form;
+pub mod global_search;
 mod http;
 pub mod i18n;
 pub mod import;
