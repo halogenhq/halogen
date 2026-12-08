@@ -3,6 +3,7 @@ import {
     deleteMessage,
     draftKey,
     editMessage,
+    fetchLoaded,
     fetchThread,
     mergeMessages,
     postMessage,
@@ -22,8 +23,8 @@ import { useTranslator } from '@/lib/i18n';
 /**
  * A page's discussion in a sheet beside the page, which leaves the page usable, so that the user keeps editing while it
  * is open, and fills the screen below `sm`. It loads the newest messages, then older ones on request, groups replies
- * under their messages one level deep, and reloads as the page's `discussion` prop does: on the context's channel in a
- * panel that broadcasts, or by polling while it is open. A polite live region reads out the others' new messages, and
+ * under their messages one level deep, and reloads every message it shows as the page's `discussion` prop does: on the
+ * context's channel in a panel that broadcasts, or by polling while it is open. A polite live region reads out the others' new messages, and
  * the composer keeps its draft per discussion in Inertia's remembered state and the focus once a message is sent.
  */
 export function DiscussionSheet({
@@ -46,6 +47,11 @@ export function DiscussionSheet({
     const [reply, setReply] = useState('');
     const [editing, setEditing] = useState<{ id: string; body: string } | null>(null);
     const known = useRef(new Set<string>());
+    // The oldest message shown, back to which each reload reads the discussion again.
+    const oldest = useRef<string | null>(null);
+    useEffect(() => {
+        oldest.current = messages[0]?.id ?? null;
+    }, [messages]);
 
     const remember = useCallback(
         (incoming: Message[], announceNew: boolean) => {
@@ -64,13 +70,14 @@ export function DiscussionSheet({
         [seenKey, t],
     );
 
-    // The newest messages, as the sheet opens and as the page's `discussion` prop reloads.
+    // The newest messages as the sheet opens, and as the page's `discussion` prop reloads, every message shown again,
+    // so that an edit or a delete of one that an older page brought shows too.
     useEffect(() => {
         const controller = new AbortController();
-        fetchThread(url, {}, controller.signal).then(
+        fetchLoaded(url, oldest.current, controller.signal).then(
             (thread) => {
                 remember(thread.messages, loaded);
-                if (!loaded) setBefore(thread.before ?? null);
+                setBefore(thread.before ?? null);
                 setLoaded(true);
             },
             () => {},

@@ -1,7 +1,9 @@
+import { http } from '@inertiajs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DiscussionMessage } from '../schema.gen';
 import {
     draftKey,
+    fetchLoaded,
     insertMention,
     lastSeenKey,
     mentionQuery,
@@ -36,6 +38,41 @@ describe("a discussion's threads", () => {
         );
         expect(merged.map((each) => each.id)).toEqual(['01A', '01B', '01C']);
         expect(merged[2].deleted).toBe(true);
+    });
+});
+
+describe('reloading a discussion', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /** A discussion of the messages `ids`, oldest first, which answers pages of two. */
+    function serve(ids: string[]) {
+        const asked: Array<string | undefined> = [];
+        vi.spyOn(http, 'getClient').mockReturnValue({
+            request: async ({ params }: { params?: { before?: string } }) => {
+                asked.push(params?.before);
+                const end = params?.before ? ids.indexOf(params.before) : ids.length;
+                const page = ids.slice(Math.max(0, end - 2), end);
+                const before = end > 2 ? page[0] : undefined;
+                return { data: JSON.stringify({ messages: page.map((id) => message(id)), before, canPost: true }) };
+            },
+        } as never);
+        return asked;
+    }
+
+    it('reads every page back to the oldest message shown', async () => {
+        const asked = serve(['01A', '01B', '01C', '01D', '01E']);
+        const thread = await fetchLoaded('/admin/posts/1/discussion', '01B');
+        expect(asked).toEqual([undefined, '01D']);
+        expect(thread.messages.map((each) => each.id)).toEqual(['01B', '01C', '01D', '01E']);
+        expect(thread.before).toBe('01B');
+    });
+
+    it('reads the newest page alone before any message is shown', async () => {
+        const asked = serve(['01A', '01B', '01C']);
+        const thread = await fetchLoaded('/admin/posts/1/discussion', null);
+        expect(asked).toEqual([undefined]);
+        expect(thread.messages.map((each) => each.id)).toEqual(['01B', '01C']);
+        expect(thread.before).toBe('01B');
     });
 });
 

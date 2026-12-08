@@ -47,6 +47,22 @@ export async function fetchThread(
     return (await request<DiscussionThread>({ method: 'get', url, params, signal }))!;
 }
 
+/**
+ * The discussion at `url` from its newest message back to `oldest`, the oldest message that the sheet shows, page by
+ * page, as one page: an edit or a delete of a message that an older page brought shows as well as one of the newest.
+ * Its `before` is the cursor of the messages older than those.
+ */
+export async function fetchLoaded(url: string, oldest: string | null, signal?: AbortSignal): Promise<DiscussionThread> {
+    const newest = await fetchThread(url, {}, signal);
+    let page = newest;
+    let messages = newest.messages;
+    while (oldest && page.before && page.before > oldest) {
+        page = await fetchThread(url, { before: page.before }, signal);
+        messages = [...page.messages, ...messages];
+    }
+    return { ...newest, messages, before: page.before };
+}
+
 /** What a message or a reply sends: its Markdown, the message it replies to, and the keys of the users it mentions. */
 export interface MessageInput {
     body: string;

@@ -10,6 +10,7 @@ import { DiscussionSheet } from '@/components/discussions/discussion-sheet';
 
 const requests = vi.hoisted(() => ({
     fetchThread: vi.fn(),
+    fetchLoaded: vi.fn(),
     postMessage: vi.fn(),
     searchMentionUsers: vi.fn(),
     announce: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('@inertiajs/react', async (original) => ({
 vi.mock('@halogenhq/core/discussions', async (original) => ({
     ...(await original<typeof import('@halogenhq/core/discussions')>()),
     fetchThread: requests.fetchThread,
+    fetchLoaded: requests.fetchLoaded,
     postMessage: requests.postMessage,
     searchMentionUsers: requests.searchMentionUsers,
 }));
@@ -83,7 +85,7 @@ describe('DiscussionSheet', () => {
     const discussion = { url: '/admin/posts/1/discussion', canPost: true, latest: '01K7XRWX0E4CMFRGZ8F5T0XFJN' };
 
     it('groups replies under their message, and passes axe', async () => {
-        requests.fetchThread.mockResolvedValue({
+        requests.fetchLoaded.mockResolvedValue({
             messages: [
                 message(),
                 message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJP', parentId: message().id, bodyHtml: '<p>Yes</p>' }),
@@ -102,7 +104,7 @@ describe('DiscussionSheet', () => {
     });
 
     it('sends a message, keeps the focus in the composer, and says whom a mention did not notify', async () => {
-        requests.fetchThread.mockResolvedValue({ messages: [], unread: 0, canPost: true });
+        requests.fetchLoaded.mockResolvedValue({ messages: [], unread: 0, canPost: true });
         requests.postMessage.mockResolvedValue({
             message: message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJQ', isOwn: true, bodyHtml: '<p>Ship it</p>' }),
             unnotified: [9],
@@ -124,12 +126,12 @@ describe('DiscussionSheet', () => {
     });
 
     it("reads out the others' new messages as the discussion reloads", async () => {
-        requests.fetchThread.mockResolvedValueOnce({ messages: [message()], unread: 0, canPost: true });
+        requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], unread: 0, canPost: true });
         const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
         await screen.findByText('Cut the intro?');
         expect(requests.announce).not.toHaveBeenCalled();
 
-        requests.fetchThread.mockResolvedValueOnce({
+        requests.fetchLoaded.mockResolvedValueOnce({
             messages: [message(), message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJR', bodyHtml: '<p>Done</p>' })],
             unread: 0,
             canPost: true,
@@ -137,5 +139,33 @@ describe('DiscussionSheet', () => {
         rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" onClose={() => {}} />);
         await screen.findByText('Done');
         await waitFor(() => expect(requests.announce).toHaveBeenCalledWith('New message from Minh Nguyen'));
+    });
+
+    it('shows an edit or a delete of a message that an older page brought, as the discussion reloads', async () => {
+        const old = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJA', bodyHtml: '<p>Keep the benchmarks</p>' });
+        const gone = message({ id: '01K7XRWX0E4CMFRGZ8F5T0XFJB', bodyHtml: '<p>Typo in the title</p>' });
+        requests.fetchLoaded.mockResolvedValueOnce({ messages: [message()], before: message().id, canPost: true });
+        const { rerender } = render(<DiscussionSheet discussion={discussion} seenKey="seen" onClose={() => {}} />);
+        await screen.findByText('Cut the intro?');
+        expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, null, expect.anything());
+
+        requests.fetchThread.mockResolvedValueOnce({ messages: [old, gone], canPost: true });
+        await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Load older messages' })));
+        expect(requests.fetchThread).toHaveBeenCalledWith(discussion.url, { before: message().id });
+        await screen.findByText('Typo in the title');
+
+        requests.fetchLoaded.mockResolvedValueOnce({
+            messages: [
+                { ...old, bodyHtml: '<p>Cut the benchmarks</p>', editedAt: '2026-12-08T11:00:00Z' },
+                { ...gone, deleted: true, bodyHtml: '' },
+                message(),
+            ],
+            canPost: true,
+        });
+        rerender(<DiscussionSheet discussion={{ ...discussion }} seenKey="seen" onClose={() => {}} />);
+        await screen.findByText('Cut the benchmarks');
+        expect(requests.fetchLoaded).toHaveBeenLastCalledWith(discussion.url, old.id, expect.anything());
+        expect(screen.queryByText('Typo in the title')).toBeNull();
+        expect(screen.queryByText('Keep the benchmarks')).toBeNull();
     });
 });
