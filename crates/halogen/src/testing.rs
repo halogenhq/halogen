@@ -42,6 +42,7 @@
 //! }
 //! ```
 
+mod activity_log;
 mod batches;
 mod boot;
 mod broadcast;
@@ -66,6 +67,7 @@ mod widgets;
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
 pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
@@ -93,6 +95,7 @@ pub use self::widgets::WidgetData;
 /// the mail fake their Halogen methods, the forms' typed input, the codes of multi-factor
 /// authentication and the assertions of write and security events.
 pub mod prelude {
+    pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions,

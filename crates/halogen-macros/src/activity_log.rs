@@ -118,6 +118,15 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 };
                 connection.schema().has_table(meta.table).await
             }
+
+            async fn prune(panel: &str, before: &str) -> ::laravel::Result<u64> {
+                let before: #created_at = ::halogen::json::from_value(::halogen::json::to_value(before)?)?;
+                #ident::query()
+                    .filter(#ident::panel.eq(panel))
+                    .filter(#ident::created_at.lt(before))
+                    .delete()
+                    .await
+            }
         }
 
         /// The entries as the log reads them, with their users, and the size of each bulk run's batch.
