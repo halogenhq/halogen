@@ -49,7 +49,8 @@ use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{
-    DatabaseNotificationsPosition, Density, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+    self, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition,
+    SubNavigationPosition, Width,
 };
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -58,6 +59,10 @@ const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How long the palette waits for the user to stop typing before it searches the records, as
+/// Filament's `globalSearchDebounce` default.
+const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 
 /// How long the files of queued exports and imports stay unless the panel sets it: a week.
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
@@ -150,6 +155,9 @@ pub struct Panel<U> {
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
     /// The panel's activity log, which [`activity_log`](Self::activity_log) turns on.
     pub(crate) activity_log: Option<ActivityLog<U>>,
+    /// The palette's search of the resources' records, unless
+    /// [`without_global_search`](Self::without_global_search) turned it off.
+    pub(crate) global_search: Option<GlobalSearchOptions>,
     /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
@@ -184,6 +192,23 @@ pub struct Panel<U> {
     pub(crate) allows_public_files_disk: bool,
     /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
+}
+
+/// How the command palette searches the panel's records, which the panel's `global_search_*`
+/// methods set.
+#[derive(Debug, Clone)]
+pub(crate) struct GlobalSearchOptions {
+    pub(crate) debounce: Duration,
+    pub(crate) key_bindings: Vec<KeyBinding>,
+}
+
+impl Default for GlobalSearchOptions {
+    fn default() -> Self {
+        Self {
+            debounce: GLOBAL_SEARCH_DEBOUNCE,
+            key_bindings: vec![KeyBinding::primary(Key::K)],
+        }
+    }
 }
 
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
@@ -265,6 +290,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             database_notifications_position: DatabaseNotificationsPosition::Topbar,
             activity_log: None,
+            global_search: Some(GlobalSearchOptions::default()),
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
             middleware: MiddlewareGroup::new(),
@@ -1077,6 +1103,44 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Leaves the records out of the command palette, which keeps its pages and actions: the panel
+    /// has no global search, whichever resources list `globally_searchable_attributes`, as Filament's
+    /// `globalSearch(false)`.
+    pub fn without_global_search(mut self) -> Self {
+        self.global_search = None;
+        self
+    }
+
+    /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
+    /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
+    /// no typing waits for.
+    pub fn global_search_debounce(mut self, debounce: Duration) -> Self {
+        if debounce > Duration::from_secs(5) {
+            self.checks
+                .problem("the global search can't wait more than 5 seconds for the typing to stop".to_owned());
+        }
+        if let Some(search) = &mut self.global_search {
+            search.debounce = debounce;
+        }
+        self
+    }
+
+    /// The keyboard shortcuts that open the command palette and its search, which the top bar's
+    /// search field shows the first of: `[KeyBinding::primary(Key::K)]`, ⌘K or Ctrl+K, unless set.
+    /// The panel fails to boot without one, since the palette is how the keyboard reaches the panel's
+    /// pages.
+    pub fn global_search_key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
+        let bindings: Vec<KeyBinding> = bindings.into_iter().collect();
+        if bindings.is_empty() {
+            self.checks
+                .problem("the global search needs a key binding that opens the palette".to_owned());
+        }
+        if let Some(search) = &mut self.global_search {
+            search.key_bindings = bindings;
+        }
+        self
+    }
+
     /// Keeps each user's views of the resources' lists in the table of the model `S`, which
     /// `#[halogen::saved_view]` declares and `halogen:install --saved-views` writes, and gives every
     /// list a Views menu in its toolbar, unless its table is
@@ -1267,6 +1331,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .flat_map(AssetModule::stylesheet_files)
             .chain(self.stylesheets.iter().cloned())
             .collect()
+    }
+
+    /// The palette's search as the pages share it: none when the panel turned it off or none of its
+    /// resources is searchable, so that the endpoint has no route and the palette searches no records.
+    pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
+        let search = self.global_search.as_ref()?;
+        self.resources
+            .iter()
+            .any(|resource| resource.is_globally_searchable())
+            .then(|| schema::GlobalSearch {
+                debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
+                key_bindings: search.key_bindings.clone(),
+            })
     }
 
     pub(crate) fn brand(&self) -> &str {
@@ -1573,6 +1650,7 @@ impl<U> Clone for Panel<U> {
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             database_notifications_position: self.database_notifications_position,
             activity_log: self.activity_log.clone(),
+            global_search: self.global_search.clone(),
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
             middleware: self.middleware.clone(),

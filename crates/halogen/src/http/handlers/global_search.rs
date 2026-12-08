@@ -1,0 +1,123 @@
+//! The panel's global search, `GET {panel}/global-search?search=…`, which the command palette asks
+//! as the user types.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use laravel::http::header;
+use laravel::http::middleware::Throttle;
+use laravel::prelude::*;
+use laravel::rate_limit::Limit;
+use laravel::task;
+
+use crate::http::PanelUser;
+use crate::schema::GlobalSearchResultGroup;
+use crate::{Panel, Resource};
+
+/// How long a search may take in all: a resource whose query hasn't answered by then is left out,
+/// so that one slow table never holds the palette's results back.
+const BUDGET: Duration = Duration::from_secs(2);
+
+/// How many resources search at once, so that a panel of many searchable resources leaves the
+/// database's pool to the other requests.
+const CONCURRENCY: usize = 4;
+
+/// The searches one user makes a minute, which the palette's debounce keeps well under.
+const LIMIT: Limit = Limit::per_minute(60);
+
+/// The throttle of the endpoint: [`LIMIT`] searches a minute per user, a `429` above.
+pub(crate) fn throttle() -> Throttle {
+    Throttle::new(LIMIT).bucket("halogen.global-search")
+}
+
+/// The records that `?search=` finds across the panel's searchable resources, as JSON groups, one per
+/// resource with results, under its plural model label (see [`crate::global_search`]).
+///
+/// Each resource searches as its [`Resource::global_search`] does: only for a user whom its policy
+/// lets `view_any`, otherwise without a query. The groups follow the resources'
+/// `global_search_sort`, a resource without one at 0, and then the order the panel registered them
+/// in. The search is trimmed and cut to 1,000 characters, as the list's is, and an empty one answers
+/// `[]` without a query. The resources search concurrently within a budget of two seconds, and one
+/// that runs over it is left out and logged. The answer is never cached.
+pub async fn index<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    request: Request,
+) -> laravel::Result<Response> {
+    let search = search(request.uri().query().unwrap_or_default());
+    let groups = if search.is_empty() {
+        Vec::new()
+    } else {
+        groups(&panel, &user, &search).await?
+    };
+    Ok(([(header::CACHE_CONTROL, "no-store")], Json(groups)).into_response())
+}
+
+/// The longest search that a resource matches, as the list's search box and Filament's
+/// `HasGlobalSearch` cut it.
+const MAX_LENGTH: usize = 1_000;
+
+/// The query string's `search`, trimmed and cut to [`MAX_LENGTH`] characters.
+fn search(query: &str) -> String {
+    form_urlencoded::parse(query.as_bytes())
+        .find(|(key, _)| key == "search")
+        .map(|(_, value)| value.trim().chars().take(MAX_LENGTH).collect::<String>())
+        .map(|search| search.trim_end().to_owned())
+        .unwrap_or_default()
+}
+
+/// The groups of the panel's searchable resources that find a record for `user`, in their order.
+async fn groups<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    search: &str,
+) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
+    let deadline = Instant::now() + BUDGET;
+    let found = task::map(searched(panel), CONCURRENCY, async |resource: &Arc<dyn Resource<U>>| {
+        let left = deadline.saturating_duration_since(Instant::now());
+        match task::timeout(left, resource.global_search(user, search)).await {
+            Ok(group) => group,
+            Err(_) => {
+                tracing::warn!(
+                    resource = resource.slug(),
+                    "the global search left out a resource whose query ran over its budget"
+                );
+                Ok(None)
+            }
+        }
+    })
+    .await?;
+    Ok(found
+        .into_iter()
+        .flatten()
+        .filter(|group| !group.results.is_empty())
+        .collect())
+}
+
+/// The panel's searchable resources in the order their groups show: by `global_search_sort`, a
+/// resource without one at 0, and then as the panel registered them.
+fn searched<U>(panel: &Panel<U>) -> Vec<&Arc<dyn Resource<U>>> {
+    let mut resources: Vec<_> = panel
+        .resources
+        .iter()
+        .filter(|resource| resource.is_globally_searchable())
+        .collect();
+    resources.sort_by_key(|resource| resource.global_search_sort().unwrap_or(0));
+    resources
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_search_is_trimmed_and_cut_to_a_thousand_characters() {
+        assert_eq!(search("search=%20rust%20release%20"), "rust release");
+        assert_eq!(search("page=2"), "");
+        assert_eq!(search("search=+++"), "");
+        let long = format!("search={}", "a".repeat(1_200));
+        assert_eq!(search(&long).chars().count(), MAX_LENGTH);
+        let cut = format!("search={}%20b", "a".repeat(999));
+        assert_eq!(search(&cut), "a".repeat(999), "the cut leaves no trailing space");
+    }
+}

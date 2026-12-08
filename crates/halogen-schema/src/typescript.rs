@@ -118,6 +118,7 @@ fn generate() -> String {
         FileUrls,
         Panel,
         DatabaseNotifications,
+        GlobalSearch,
         DatabaseNotificationsPosition,
         NotificationsPosition,
         ErrorNotification,
