@@ -35,7 +35,7 @@ jobs:
         run: |
           if [ -n "$(git status --porcelain -- crates/halogen-react/dist)" ]; then
             git status --porcelain -- crates/halogen-react/dist
-            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result in the demo repository."
+            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
             exit 1
           fi
       # The demo's theme compiles the React renderer's stylesheet with the demo's components, so it changes with
