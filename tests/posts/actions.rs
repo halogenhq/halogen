@@ -218,9 +218,9 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 #[laravel::test]
 async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    let editorial = "resource.table.recordActions.1.group.0";
-    let change_author = "resource.table.recordActions.1.group.0.group.1";
-    let open_original = "resource.table.recordActions.1.group.1";
+    let editorial = "resource.table.recordActions.2.group.0";
+    let change_author = "resource.table.recordActions.2.group.0.group.1";
+    let open_original = "resource.table.recordActions.2.group.1";
     app.halogen()
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -973,11 +973,11 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
         .assert_halogen()
         .equals("resource.table.selectable", true)
         .equals(
-            "resource.table.recordActions.1.group.0.group.2.name",
+            "resource.table.recordActions.2.group.0.group.2.name",
             "copy-category-to-selected",
         )
         .equals(
-            "resource.table.recordActions.1.group.0.group.2.selectedRecordsField",
+            "resource.table.recordActions.2.group.0.group.2.selectedRecordsField",
             "posts",
         );
 
