@@ -13,7 +13,6 @@ import {
     isEntry,
     isLayout,
     isPresented,
-    pageCards,
     shownComponents,
     shownFields,
     siblingChoices,
@@ -37,6 +36,7 @@ import {
     type OptionLabels,
     type Tab,
 } from '@halogenhq/core';
+import { pageCards } from '@halogenhq/core/page-cards';
 import type { UploadTarget } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';

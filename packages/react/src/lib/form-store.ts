@@ -435,7 +435,7 @@ function responseMessage(failure: HttpResponseError): string | undefined {
 function answerMessage(data: unknown): string | undefined {
     try {
         const body = (typeof data === 'string' ? JSON.parse(data) : data) as { message?: unknown } | null;
-        return typeof body?.message === 'string' && body.message !== '' ? body.message : undefined;
+        return (typeof body?.message === 'string' && body.message) || undefined;
     } catch {
         return undefined;
     }

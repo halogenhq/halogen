@@ -92,6 +92,11 @@
             "types": "./dist/record-modal.d.ts",
             "import": "./dist/record-modal.js"
         },
+        "./page-cards": {
+            "@halogenhq/source": "./src/page-cards.ts",
+            "types": "./dist/page-cards.d.ts",
+            "import": "./dist/page-cards.js"
+        },
         "./tokens.css": "./css/tokens.css",
         "./preset.css": "./css/preset.css",
         "./fonts.css": "./css/fonts.css"

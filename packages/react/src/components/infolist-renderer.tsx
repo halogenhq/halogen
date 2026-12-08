@@ -3,7 +3,6 @@ import {
     isCustomEntry,
     isEntry,
     isLayout,
-    pageCards,
     shownComponents,
     type AnyComponent,
     type BuiltinComponent,
@@ -13,6 +12,7 @@ import {
     type LayoutComponent,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { pageCards } from '@halogenhq/core/page-cards';
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
