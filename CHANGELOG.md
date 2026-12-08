@@ -55,6 +55,18 @@ All notable changes to this project are documented in this file. The format foll
   - `@halogenhq/core` exports `COLOR_CLASSES` and `colorClass`, each schema color's classes in each of its roles, and `@halogenhq/core/page-cards` lays a page's form or infolist out in cards.
   - The renderer's `npm run check` runs `ui:check`, which keeps `components/ui` exactly as the shadcn CLI writes it, and `values:check`, which refuses arbitrary values.
 - **Testing:** `halogen::testing` gains `update_column`, `under::<P>(key)` for a nested resource's pages, `record_page` and `submit_record_page`, and the page's `undo_url`, `toast_action_url` and `assert_no_toast_action`.
+- **Realtime (P38)**
+  - `Panel::broadcasting()` tells the other browsers of each panel write through Reverb, on private channels that the panel authorizes at `POST {panel}/broadcasting/auth` with the resource's policy. A list shows "N updated · Refresh", or refreshes on its own with `Table::auto_refresh()`, and polls without Reverb.
+  - An open edit form follows the saves of other browsers and shows who else has the record open, on a presence channel.
+  - A database notification shows a toast in each panel that its user has open, and the bell's count is live.
+- **Extension points (P18):** render hooks for the password-reset pages, the top bar, the tenant menu, the global search, the page header, widgets, the sub-navigation, a list's tabs and table and the relation managers, scoped by resource and page, with props per visit and a visibility ability; `Panel::stylesheet`, `Panel::routes` and `authenticated_routes`, `Plugin::boot` and `Panel::boot_using`.
+- **Global search (P12):** a resource's globally searchable columns find its records from the command palette, under the resource's query scope and policy, at `GET {panel}/global-search`.
+- **Multi-factor authentication (P15):** an authenticator app with recovery codes, codes by email and passkeys, a challenge after the password, `required()` and `required_for(ability)`, the profile's management, and the `OneTimeCodeInput` field.
+- **Background work (P39)**
+  - `Action::queued()`, `BulkAction::queued()` and `BulkCollectionAction::queued()` run on the queue, authorize each record again, show their progress under the top bar with a cancel, and sum the run up in a database notification.
+  - An import runs on a durable workflow that goes on where it stopped, writes each row once, and keeps a failed run until `workflow:retry` resumes it or `halogen:prune` clears it.
+  - A queued export freezes its records' keys at dispatch, so each record is in the file once, however the list's order moves while the jobs run.
+- **Activity log (P53):** `Panel::activity_log::<S>()` records every write, action and security event; a record's View page shows its timeline with the changes the viewer may see, and `activity_log_page(ability)` lists the panel's activity. `#[halogen::activity_log]`, `halogen:install --activity-log` and `activity_log_retention` for `halogen:prune`.
 
 ### Changed
 
