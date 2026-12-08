@@ -99,11 +99,13 @@ For a deploy's readiness probe, `Panel::readiness_route()` answers `GET {panel}/
 The panel needs a queue worker, run as the deployment guide describes, when it uses any of these:
 
 - `Panel::password_reset()` or `email_verification()`, which queue their emails;
-- a queued export or an XLSX export, which runs as a queue batch;
+- a queued export or an XLSX export, which runs as a queue batch of a job for every 10,000 records;
 - an import, which runs on a durable workflow of queue batches;
 - notifications that your own code queues with `notification::to(..).queue(..)`.
 
 On a `sync` default queue, that work runs inside the request instead, and `halogen:doctor` reports such a queue outside `local` and `testing`. A worker runs the code that it was compiled with, so restart it with the server on every deploy.
+
+An export's jobs write the parts of its file to the files disk, which the batch deletes once they have all run. A workbook is then written through the system's temporary directory, `TMPDIR` or `/tmp`, before it goes to the files disk, so the worker needs room there for the largest workbook that its users export.
 
 An import keeps its run in the framework's workflow tables, and records each row that it writes in an `imported_rows` table, so that a run that a stopped worker left goes on without writing a row twice. A panel with an import needs both migrations:
 

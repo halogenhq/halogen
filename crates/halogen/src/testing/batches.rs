@@ -1,9 +1,10 @@
 use laravel::queue::{PushedBatch, QueueFake};
 
 use crate::Resource;
+use crate::export::ExportJobs;
 
 /// Assertions on the queued exports that laravel-rust's queue fake recorded, which it holds without
-/// running their jobs:
+/// running their jobs, and the jobs themselves, for a test to run one at a time:
 ///
 /// ```ignore
 /// use halogen::testing::prelude::*;
@@ -12,23 +13,40 @@ use crate::Resource;
 /// let queue = queue::fake();
 /// app.halogen().export::<SubscriberResource>().acting_as(&ann).await.assert_redirect();
 /// queue.assert_export_queued::<SubscriberResource, _>(1);
+///
+/// let (jobs, finished) = queue.queued_export::<SubscriberResource, _>();
+/// for job in jobs {
+///     app.job(job).await.assert_succeeded();
+/// }
+/// app.callback(finished.clone()).then().await?;
+/// app.callback(finished).finally().await?;
 /// ```
 ///
 /// Without the fake, the tests' `sync` queue runs a batch's jobs and its callback during the request,
 /// so a test asserts on the file and the notification instead.
 pub trait BatchAssertions {
-    /// Assert that an export of `R`'s list was queued, in `jobs` jobs.
+    /// Assert that an export of `R`'s list was queued, in `jobs` jobs: one for each range of at most
+    /// [`RANGE_ROWS`](crate::export::RANGE_ROWS) records of the list's order.
     ///
     /// # Panics
     ///
     /// Panics when none was.
     fn assert_export_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self;
+
+    /// The jobs and the callback of the export of `R`'s list that was queued last, which
+    /// laravel-rust's `app.job(..)` and `app.callback(..)` run, as workers would, with the list
+    /// changing between them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no export of `R`'s list was queued.
+    fn queued_export<R: Resource<U> + ExportJobs + Default, U>(&self) -> (Vec<R::Chunk>, R::Finished);
 }
 
 impl BatchAssertions for QueueFake {
     #[track_caller]
     fn assert_export_queued<R: Resource<U> + Default, U>(&self, jobs: usize) -> &Self {
-        let name = format!("halogen.export.{}", R::default().slug());
+        let name = export_batch::<R, U>();
         let batches = self.batches();
         assert!(
             batches
@@ -42,4 +60,29 @@ impl BatchAssertions for QueueFake {
         );
         self
     }
+
+    #[track_caller]
+    fn queued_export<R: Resource<U> + ExportJobs + Default, U>(&self) -> (Vec<R::Chunk>, R::Finished) {
+        let name = export_batch::<R, U>();
+        let batch = self
+            .batches()
+            .into_iter()
+            .rfind(|batch| batch.name() == Some(name.as_str()))
+            .unwrap_or_else(|| panic!("expected the batch {name:?}"));
+        let jobs = batch.jobs();
+        let chunks = (0..jobs.len())
+            .map(|index| {
+                let job = jobs
+                    .get::<R::Chunk>(index)
+                    .expect("each job of the batch writes a range");
+                R::Chunk::clone(&job)
+            })
+            .collect();
+        let finished = batch.then().get::<R::Finished>(0).expect("the batch has its callback");
+        (chunks, R::Finished::clone(&finished))
+    }
+}
+
+fn export_batch<R: Resource<U> + Default, U>() -> String {
+    format!("halogen.export.{}", R::default().slug())
 }

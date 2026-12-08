@@ -1,5 +1,9 @@
-//! An Excel workbook, written with `rust_xlsxwriter`. Its cells hold text and numbers, never formulas,
-//! so a cell such as `=1+1` stays the text it is, without the CSV file's quote (D12).
+//! An Excel workbook, written with `rust_xlsxwriter` in its constant memory mode: each row goes to a
+//! temporary file as it is written, so a workbook of a million rows takes the memory of one. Its
+//! cells hold text and numbers, never formulas, so a cell such as `=1+1` stays the text it is,
+//! without the CSV file's quote (D12).
+
+use std::path::Path;
 
 use rust_xlsxwriter::{Format, Workbook, XlsxError};
 use serde_json::{Number, Value};
@@ -13,46 +17,80 @@ const MAX_ROWS: u32 = 1_048_576;
 /// The largest integer that a cell's number, a 64-bit float, holds exactly.
 const MAX_EXACT_INTEGER: u64 = 1 << 53;
 
-/// The workbook of `headers`, in bold above the frozen first row, and `rows`, whose cells are numbers
-/// or text. Rows beyond what a sheet holds go on in another sheet, with the same header, so that none
-/// is lost.
-pub(crate) fn workbook(headers: &[String], rows: impl IntoIterator<Item = Vec<Value>>) -> laravel::Result<Vec<u8>> {
-    write(headers, rows, MAX_ROWS - 1)
-        .map_err(|error| laravel::Error::msg(format!("the export's workbook can't be written: {error}")))
+/// A workbook that takes its rows one at a time, under `headers` in bold above the frozen first row
+/// of each sheet. Rows beyond what a sheet holds go on in another sheet, with the same header, so
+/// that none is lost.
+pub(crate) struct Writer {
+    workbook: Workbook,
+    headers: Vec<String>,
+    rows_per_sheet: u32,
+    sheet: usize,
+    row: u32,
 }
 
-fn write(
-    headers: &[String],
-    rows: impl IntoIterator<Item = Vec<Value>>,
-    rows_per_sheet: u32,
-) -> Result<Vec<u8>, XlsxError> {
-    let mut workbook = Workbook::new();
-    let bold = Format::new().set_bold();
-    let mut rows = rows.into_iter().peekable();
-    loop {
-        let sheet = workbook.add_worksheet();
-        for (column, header) in (0..).zip(headers) {
+impl Writer {
+    /// The workbook of `headers`, whose first sheet holds the header alone.
+    pub(crate) fn new(headers: Vec<String>) -> laravel::Result<Self> {
+        Self::with_rows_per_sheet(headers, MAX_ROWS - 1).map_err(failed)
+    }
+
+    fn with_rows_per_sheet(headers: Vec<String>, rows_per_sheet: u32) -> Result<Self, XlsxError> {
+        let mut writer = Self {
+            workbook: Workbook::new(),
+            headers,
+            rows_per_sheet,
+            sheet: 0,
+            row: 0,
+        };
+        writer.add_sheet()?;
+        Ok(writer)
+    }
+
+    /// Writes the row `cells`, whose cells are numbers or text, below the rows before it.
+    pub(crate) fn push(&mut self, cells: Vec<Value>) -> laravel::Result<()> {
+        self.write(cells).map_err(failed)
+    }
+
+    /// Saves the workbook to the file `path`.
+    pub(crate) fn save(mut self, path: &Path) -> laravel::Result<()> {
+        self.workbook.save(path).map_err(failed)
+    }
+
+    fn write(&mut self, cells: Vec<Value>) -> Result<(), XlsxError> {
+        if self.row == self.rows_per_sheet {
+            self.add_sheet()?;
+        }
+        self.row += 1;
+        let (row, sheet) = (self.row, self.workbook.worksheet_from_index(self.sheet)?);
+        for (column, cell) in (0..).zip(cells) {
+            match cell {
+                Value::Number(number) => match exact(&number) {
+                    Some(number) => sheet.write_number(row, column, number)?,
+                    None => sheet.write_string(row, column, number.to_string())?,
+                },
+                Value::String(text) => sheet.write_string(row, column, cut(&text))?,
+                Value::Null => sheet,
+                cell => sheet.write_string(row, column, cut(&cell.to_string()))?,
+            };
+        }
+        Ok(())
+    }
+
+    fn add_sheet(&mut self) -> Result<(), XlsxError> {
+        let bold = Format::new().set_bold();
+        let sheet = self.workbook.add_worksheet_with_constant_memory()?;
+        for (column, header) in (0..).zip(&self.headers) {
             sheet.write_string_with_format(0, column, cut(header), &bold)?;
         }
         sheet.set_freeze_panes(1, 0)?;
-        for (row, cells) in (1..=rows_per_sheet).zip(rows.by_ref()) {
-            for (column, cell) in (0..).zip(cells) {
-                match cell {
-                    Value::Number(number) => match exact(&number) {
-                        Some(number) => sheet.write_number(row, column, number)?,
-                        None => sheet.write_string(row, column, number.to_string())?,
-                    },
-                    Value::String(text) => sheet.write_string(row, column, cut(&text))?,
-                    Value::Null => sheet,
-                    cell => sheet.write_string(row, column, cut(&cell.to_string()))?,
-                };
-            }
-        }
-        if rows.peek().is_none() {
-            break;
-        }
+        self.sheet = self.workbook.worksheets().len() - 1;
+        self.row = 0;
+        Ok(())
     }
-    workbook.save_to_buffer()
+}
+
+fn failed(error: XlsxError) -> laravel::Error {
+    laravel::Error::msg(format!("the export's workbook can't be written: {error}"))
 }
 
 /// `number` as a cell's number, when the cell holds it exactly: a larger integer, such as an
@@ -79,6 +117,18 @@ mod tests {
 
     use super::*;
 
+    /// The workbook of `headers` and `rows`, at most `rows_per_sheet` rows a sheet, as its bytes.
+    fn workbook(headers: &[&str], rows: impl IntoIterator<Item = Vec<Value>>, rows_per_sheet: u32) -> Vec<u8> {
+        let headers = headers.iter().map(|header| (*header).to_owned()).collect();
+        let mut writer = Writer::with_rows_per_sheet(headers, rows_per_sheet).unwrap();
+        for row in rows {
+            writer.push(row).unwrap();
+        }
+        let file = tempfile::NamedTempFile::new().unwrap();
+        writer.save(file.path()).unwrap();
+        std::fs::read(file.path()).unwrap()
+    }
+
     /// How many sheets the workbook `bytes` has: a zip archive keeps its files' names as they are.
     fn sheets(bytes: &[u8]) -> usize {
         (1..)
@@ -91,24 +141,22 @@ mod tests {
 
     #[test]
     fn a_workbook_is_a_zip_archive_of_its_cells() {
-        let headers = ["Email".to_owned(), "Fee (VND)".to_owned()];
         let rows = [
             vec![json!("ann@example.com"), json!(1_500_000)],
             vec![json!("=1+1"), Value::Null],
         ];
-        let bytes = workbook(&headers, rows).unwrap();
+        let bytes = workbook(&["Email", "Fee (VND)"], rows, MAX_ROWS - 1);
         assert_eq!(&bytes[..2], b"PK");
         assert_eq!(sheets(&bytes), 1);
     }
 
     #[test]
     fn rows_beyond_what_a_sheet_holds_go_on_in_another_sheet() {
-        let headers = ["Email".to_owned()];
         let rows = |count: usize| (0..count).map(|row| vec![json!(format!("reader{row}@example.com"))]);
-        assert_eq!(sheets(&write(&headers, rows(0), 2).unwrap()), 1);
-        assert_eq!(sheets(&write(&headers, rows(2), 2).unwrap()), 1);
-        assert_eq!(sheets(&write(&headers, rows(3), 2).unwrap()), 2);
-        assert_eq!(sheets(&write(&headers, rows(5), 2).unwrap()), 3);
+        assert_eq!(sheets(&workbook(&["Email"], rows(0), 2)), 1);
+        assert_eq!(sheets(&workbook(&["Email"], rows(2), 2)), 1);
+        assert_eq!(sheets(&workbook(&["Email"], rows(3), 2)), 2);
+        assert_eq!(sheets(&workbook(&["Email"], rows(5), 2)), 3);
     }
 
     #[test]
