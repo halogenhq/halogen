@@ -172,7 +172,7 @@
               },
               {
                 "component": "RichEditor",
-                "mentions": true,
+                "collaborative": true,
                 "name": "content",
                 "label": "Content",
                 "required": false,
@@ -249,7 +249,8 @@
                     "label": "Meetup card",
                     "icon": "calendar-days"
                   }
-                ]
+                ],
+                "mentions": true
               },
               {
                 "component": "FileUpload",

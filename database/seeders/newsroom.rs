@@ -2,14 +2,16 @@ use halogen::schema::props::TableState;
 use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, create, row};
 use laravel::storage;
-use laravel::str::Str;
-use laravel::time::{Dates, ToSpan, today};
+use laravel::str::{Str, Ulid};
+use laravel::time::{Dates, Timestamp, ToSpan, today};
+use serde_json::json;
 
-use super::at;
 use super::staff::member;
+use super::{at, message_id};
 use crate::admin::plugins::redirects::RedirectsConfig;
 use crate::models::{
-    Category, Comment, CommentStatus, Post, Redirect, RedirectStatus, Role, SavedView, Stage, Tag, User, Visibility,
+    Category, Comment, CommentStatus, DiscussionMessage, Post, Redirect, RedirectStatus, Role, SavedView, Stage, Tag,
+    User, Visibility,
 };
 
 /// The sections, parents first: name, parent and accent.
@@ -169,8 +171,8 @@ const SPAM: [&str; 2] = [
 ];
 
 /// The newsroom: the sections, their editors' beats, the tags, 60 posts across the writers (30 of
-/// them published, some with licensed covers), 150 comments in the moderation queue and the old
-/// links that the Redirects plugin keeps.
+/// them published, some with licensed covers), a post's review thread, 150 comments in the
+/// moderation queue and the old links that the Redirects plugin keeps.
 #[seeder]
 pub async fn newsroom() -> laravel::Result<()> {
     super::staff().await?;
@@ -278,7 +280,70 @@ pub async fn newsroom() -> laravel::Result<()> {
     })
     .await?;
 
+    review_thread(&editor, &admin).await?;
+
     Ok(())
+}
+
+/// The review thread of Bao's "WebAssembly components in practice", before it ran: he asks his reviewer
+/// about a cut, and the editor answers and asks the editor-in-chief, who settles it.
+async fn review_thread(editor: &User, admin: &User) -> laravel::Result<()> {
+    let writer = member("contributor@example.com").await?;
+    let post = Post::query()
+        .filter(Post::title.eq("WebAssembly components in practice"))
+        .first_or_fail()
+        .await?;
+    let ask = message(
+        &post,
+        &writer,
+        "@Minh Nguyen, the benchmarks run long. Can I cut the cold-start numbers and keep the table?",
+        &[editor],
+        None,
+        at(-111, 5, 0)?,
+    )
+    .await?;
+    message(
+        &post,
+        editor,
+        "Keep the cold starts, readers ask for them every time. @Linh Tran, shall we cut the intro instead?",
+        &[admin],
+        Some(ask.id),
+        at(-111, 7, 0)?,
+    )
+    .await?;
+    message(
+        &post,
+        admin,
+        "Cut the intro. The table carries the piece.",
+        &[],
+        Some(ask.id),
+        at(-111, 9, 0)?,
+    )
+    .await?;
+    Ok(())
+}
+
+/// A message of `post`'s discussion by `author`, which mentions `mentioned`.
+async fn message(
+    post: &Post,
+    author: &User,
+    body: &str,
+    mentioned: &[&User],
+    parent_id: Option<Ulid>,
+    created_at: Timestamp,
+) -> laravel::Result<DiscussionMessage> {
+    create!(DiscussionMessage {
+        id: message_id(created_at),
+        user_id: Some(author.id),
+        panel: "/admin",
+        context_type: "posts",
+        context_key: post.id.to_string(),
+        parent_id,
+        body,
+        mentions: Json(mentioned.iter().map(|user| json!(user.id)).collect::<Vec<_>>()),
+        created_at,
+    })
+    .await
 }
 
 /// The `index`th post: its subject and angle, writer, stage and dates follow from `index`, so that

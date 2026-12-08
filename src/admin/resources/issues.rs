@@ -26,10 +26,12 @@ fn next_monday_morning() -> Option<Timestamp> {
     Some(monday.at(8, 0, 0, 0).to_zoned_datetime(zone).ok()?.timestamp())
 }
 
-/// The newsletter's issues, which the editors compose step by step.
+/// The newsletter's issues, which the editors compose step by step and plan together in each issue's
+/// thread.
 #[halogen::resource(
     model = Issue,
     policy = IssuePolicy,
+    discussions,
     navigation_icon = Icon::Send,
     navigation_group = Desk::Audience,
     navigation_sort = 2,

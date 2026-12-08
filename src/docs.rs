@@ -25,6 +25,7 @@ pages! {
     Entries = "crates/halogen/docs/entries.md",
     Panel = "crates/halogen/docs/panel.md",
     ActivityLog = "crates/halogen/docs/activity-log.md",
+    Discussions = "crates/halogen/docs/discussions.md",
     Plugins = "crates/halogen/docs/plugins.md",
     Renderers = "crates/halogen/docs/renderers.md",
     Testing = "crates/halogen/docs/testing.md",
