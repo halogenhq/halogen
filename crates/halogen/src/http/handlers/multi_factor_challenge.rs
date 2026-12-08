@@ -128,8 +128,7 @@ pub async fn show<U: PanelUser>(
         .app
         .as_ref()
         .is_some_and(|app| app.is_recoverable() && app.is_enabled(user));
-    let resend_url =
-        (mfa::prepared(session, provider.id()) == Some(true)).then(|| panel.url(&format!("{PATH}/codes")));
+    let resend_url = (mfa::prepared(session, provider.id()) == Some(true)).then(|| panel.url(&format!("{PATH}/codes")));
     Ok(inertia::render(
         PageComponent::AuthMultiFactorChallenge,
         props! {
