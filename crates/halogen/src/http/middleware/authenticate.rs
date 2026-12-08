@@ -72,3 +72,36 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
         Ok(response)
     }
 }
+
+/// Lets in guests besides the users that [`Authenticate`] lets in, on the routes that a panel with
+/// [`guest_access`](Panel::guest_access) opens to guests: the resources' lists and View pages, whose
+/// handlers authorize a guest under the resource's policy. A logged-in user goes through
+/// [`Authenticate`], the panel's access rule included.
+pub struct AllowGuests<U>(pub Authenticate<U>);
+
+impl<U: PanelUser> Middleware for AllowGuests<U> {
+    async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
+        if request.user::<U>().await?.is_some() {
+            return self.0.handle(request, next).await;
+        }
+        let panel = &self.0.0;
+        laravel::context::add_hidden(PANEL, panel.path.clone());
+        panel.form_defaults.share();
+        Ok(next.run(request).await)
+    }
+}
+
+/// What a guest whom a resource's policy denies receives: on a visit to a page, the panel's login
+/// page, which returns them to the page once they log in, or else `denial`, the policy's answer.
+pub(crate) fn deny_guest<U: PanelUser>(
+    panel: &Panel<U>,
+    request: &Request,
+    denial: laravel::Error,
+) -> laravel::Result<Response> {
+    let visit = *request.method() == Method::GET && !request.prefetch() && !request.expects_json();
+    if panel.login.is_none() || !visit || denial.status() != StatusCode::FORBIDDEN {
+        return Err(denial);
+    }
+    request.session()?.put("url.intended", request.full_url());
+    Ok(Redirect::to(panel.login_url()).into_response())
+}

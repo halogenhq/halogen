@@ -640,7 +640,7 @@ impl<M: 'static> Table<M> {
     /// `None` for a table that doesn't expand.
     pub async fn expansion_states<U: Send + Sync + 'static>(
         &self,
-        user: &U,
+        user: Option<&U>,
         record: &M,
         attributes: &Map<String, Value>,
     ) -> laravel::Result<Option<EntryStates>> {
@@ -827,13 +827,14 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// The table as `user` sees it, without the columns whose `visible_when` denies them. Check it
-    /// on each request, and build the page's schema and query from it.
+    /// The table as `user` sees it, or a guest when `user` is `None`, without the columns whose
+    /// `visible_when` denies them. Check it on each request, and build the page's schema and query
+    /// from it.
     ///
     /// # Panics
     ///
     /// When a column's `visible_when` checks another user type than `U`.
-    pub async fn visible_to<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<Self> {
+    pub async fn visible_to<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<Self> {
         let mut columns = Vec::with_capacity(self.columns.len());
         let mut withheld = self.withheld.clone();
         for column in &self.columns {
@@ -843,7 +844,9 @@ impl<M: 'static> Table<M> {
                 withheld.push(column.column().name());
             }
         }
+        // A guest writes nothing, so the table offers them no action.
         let read_only = match &self.read_only {
+            _ if user.is_none() => ReadOnly::Checked(true),
             ReadOnly::When(ability) => {
                 let ability = ability.downcast_ref::<BoxAbility<U>>().unwrap_or_else(|| {
                     panic!(
@@ -851,7 +854,7 @@ impl<M: 'static> Table<M> {
                         std::any::type_name::<U>()
                     )
                 });
-                ReadOnly::Checked(ability.check(user).await?.allowed())
+                ReadOnly::Checked(ability.check_viewer(user).await?.allowed())
             }
             checked => checked.clone(),
         };
@@ -2109,7 +2112,7 @@ mod tests {
     fn an_added_search_column_that_the_table_withholds_isnt_searched() {
         let table = rated().searchable((Post::RATING, Post::ID));
         assert_eq!(table.searchable_columns(), ["title", "id"]);
-        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
         assert_eq!(admin.searchable_columns(), ["title", "rating", "id"]);
     }
 
@@ -2303,10 +2306,34 @@ mod tests {
             .default_sort(Post::RATING, SortDirection::Desc)
     }
 
+    fn view_title(_viewer: Option<&Viewer>) -> bool {
+        true
+    }
+
+    #[test]
+    fn a_guest_sees_the_columns_whose_ability_takes_one_and_writes_nothing() {
+        let table = rated().columns((TextColumn::new(Post::BODY).visible_when(view_title),));
+        let guest = ready(table.visible_to(None::<&Viewer>)).unwrap();
+        assert!(
+            guest.is_withheld("rating"),
+            "an ability that takes `&Viewer` denies a guest"
+        );
+        assert!(
+            !guest.is_withheld("body"),
+            "one that takes `Option<&Viewer>` runs for a guest"
+        );
+        assert!(guest.is_read_only() && guest.to_schema().read_only);
+        let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
+        assert!(!admin.is_read_only());
+    }
+
     #[test]
     fn a_column_shows_only_to_the_users_its_ability_allows() {
         let values = on([("rated", "1"), ("has_body", "1"), ("featured", "1")]);
-        for table in [rated(), ready(rated().visible_to(&Viewer { is_admin: false })).unwrap()] {
+        for table in [
+            rated(),
+            ready(rated().visible_to(Some(&Viewer { is_admin: false }))).unwrap(),
+        ] {
             let schema = table.to_schema();
             assert_eq!(names(&schema.columns), [json!("title")]);
             assert_eq!(names(&schema.filters), [json!("featured")]);
@@ -2321,7 +2348,7 @@ mod tests {
             assert!(table.is_withheld("rating") && table.is_withheld("body") && !table.is_withheld("title"));
         }
 
-        let table = ready(rated().visible_to(&Viewer { is_admin: true })).unwrap();
+        let table = ready(rated().visible_to(Some(&Viewer { is_admin: true }))).unwrap();
         let schema = table.to_schema();
         assert_eq!(names(&schema.columns), [json!("title"), json!("rating")]);
         assert_eq!(schema.columns[1].props["numeric"], json!({ "currency": "EUR" }));
@@ -2364,7 +2391,7 @@ mod tests {
         assert_eq!(table.sortable_columns(), ["headline"]);
         assert_eq!(table.sort_columns("headline"), Some(vec!["title", "body"]));
         assert_eq!(table.sort_columns("title"), None);
-        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
         assert_eq!(admin.computed_states(&Post)["score"], json!(3));
     }
 
@@ -2397,7 +2424,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "checks another user")]
     fn visibility_is_checked_for_the_panels_user_type() {
-        let _ = ready(rated().visible_to(&"guest"));
+        let _ = ready(rated().visible_to(Some(&"guest")));
     }
 
     fn tabbed() -> Table<Post> {
@@ -2560,7 +2587,7 @@ mod tests {
             .density(TableDensity::Comfortable)
             .column_manager_layout(ColumnManagerLayout::Modal)
             .column_manager_columns(2);
-        let checked = ready(table.visible_to(&Viewer { is_admin: false })).unwrap();
+        let checked = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
         let schema = serde_json::to_value(checked.to_schema()).unwrap();
         assert_eq!(schema["selectable"], json!(true));
         assert_eq!(schema["withoutQueryPersistence"], json!(true));
@@ -2643,13 +2670,15 @@ mod tests {
                     .alignment(Alignment::Start)
                     .wrap_header(),
             );
-        let editor = ready(table.visible_to(&Viewer { is_admin: true })).unwrap().to_schema();
+        let editor = ready(table.visible_to(Some(&Viewer { is_admin: true })))
+            .unwrap()
+            .to_schema();
         assert_eq!(editor.columns_layout.len(), 2);
         assert_eq!(
             serde_json::to_value(&editor.column_groups).unwrap(),
             json!([{ "label": "Scores", "columns": ["views"], "alignment": "start", "wrapHeader": true }])
         );
-        let reader = ready(table.visible_to(&Viewer { is_admin: false }))
+        let reader = ready(table.visible_to(Some(&Viewer { is_admin: false })))
             .unwrap()
             .to_schema();
         assert_eq!(
@@ -2668,10 +2697,10 @@ mod tests {
             .columns((TextColumn::new(Post::TITLE),))
             .read_only_when(|viewer: &Viewer| !viewer.is_admin);
         assert!(table.is_read_only(), "unchecked, a table that may be read-only is");
-        let reader = ready(table.visible_to(&Viewer { is_admin: false })).unwrap();
+        let reader = ready(table.visible_to(Some(&Viewer { is_admin: false }))).unwrap();
         assert!(reader.is_read_only());
         assert!(reader.to_schema().read_only);
-        let admin = ready(table.visible_to(&Viewer { is_admin: true })).unwrap();
+        let admin = ready(table.visible_to(Some(&Viewer { is_admin: true }))).unwrap();
         assert!(!admin.is_read_only());
         assert!(!Table::<Post>::new().is_read_only());
     }

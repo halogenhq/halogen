@@ -81,7 +81,7 @@ pub(super) async fn related_resource<'a, U: PanelUser>(
     model: std::any::TypeId,
 ) -> laravel::Result<&'a dyn Resource<U>> {
     let related = panel.resource_of(model).ok_or_else(|| laravel::abort(404))?;
-    if !related.can_view_any(user).await? {
+    if !related.can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
     Ok(&**related)
@@ -122,7 +122,7 @@ pub(super) async fn manager_props<U: PanelUser>(
         let Some(related) = panel.resource_of(manager.related_model()) else {
             continue;
         };
-        if !related.can_view_any(user).await? {
+        if !related.can_view_any(Some(user)).await? {
             continue;
         }
         if manager.has_visibility() {
@@ -270,7 +270,7 @@ pub(super) async fn manager_page<U: PanelUser>(
     let (form, access) = manager.form_for(user).await?;
     let mut schema = schema::Resource {
         form,
-        ..manager.index_schema(user, &related).await?
+        ..manager.index_schema(Some(user), &related).await?
     };
     let read_only = page == RecordPage::View;
     let option_labels = match read_only {
@@ -290,7 +290,7 @@ pub(super) async fn manager_page<U: PanelUser>(
         record_versions,
         groups,
         ..
-    } = manager.index(user, query.clone(), Narrowing::default()).await?;
+    } = manager.index(Some(user), query.clone(), Narrowing::default()).await?;
     if read_only {
         schema.table.record_actions = schema
             .table
@@ -399,7 +399,7 @@ pub async fn edit<U: PanelUser>(
     }
     let (mut record, operation, locked) = match viewing {
         true => (
-            manager.view_record(&user, &related_key, &[]).await?.record,
+            manager.view_record(Some(&user), &related_key, &[]).await?.record,
             Operation::View,
             None,
         ),

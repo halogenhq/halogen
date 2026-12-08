@@ -281,7 +281,7 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// may list. A model without a resource keeps its query.
     pub fn scope<M: HasQuery>(&self, query: M::Query) -> M::Query {
         match self.panel.resource_of(TypeId::of::<M>()) {
-            Some(resource) => resource.scope(self.user, ModelQuery::new(query)).downcast(),
+            Some(resource) => resource.scope(Some(self.user), ModelQuery::new(query)).downcast(),
             None => query,
         }
     }
@@ -597,7 +597,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
         match self.model {
             Some(model) => match panel.resource_of(model) {
-                Some(resource) => resource.can_view_any(user).await,
+                Some(resource) => resource.can_view_any(Some(user)).await,
                 None => Ok(false),
             },
             None => Ok(true),
@@ -614,7 +614,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
         for model in self.model.iter().chain(&self.options.live) {
             if let Some(resource) = panel.resource_of(*model)
-                && resource.can_view_any(user).await?
+                && resource.can_view_any(Some(user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
             }

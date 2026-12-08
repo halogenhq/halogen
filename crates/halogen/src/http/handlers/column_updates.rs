@@ -83,7 +83,7 @@ async fn editable_column<U: PanelUser>(
     user: &U,
     name: &str,
 ) -> laravel::Result<BuiltinColumn> {
-    let schema = resource.index_schema(user, &[]).await?;
+    let schema = resource.index_schema(Some(user), &[]).await?;
     schema
         .table
         .columns

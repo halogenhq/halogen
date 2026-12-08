@@ -48,3 +48,21 @@ pub struct EmailChangeNotice {
     /// The hours until the link expires.
     pub expires_in_hours: i64,
 }
+
+/// A discussion's notification by email, which a panel with
+/// [`discussion_mail`](crate::Panel::discussion_mail) sends to a user from a
+/// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), once that job has checked that
+/// they may still read the discussion. Its view is `halogen::mail.discussion-notification`.
+#[derive(Mailable, Serialize)]
+#[mail(subject = "{title}", view = "halogen::mail.discussion-notification")]
+pub struct DiscussionEmail {
+    /// What happened, as the notification's title says it: who mentioned the user or replied, and
+    /// where.
+    pub title: String,
+    /// The start of the message.
+    pub excerpt: Option<String>,
+    /// The label of the link to the discussion.
+    pub action: String,
+    /// The page that the user reaches the discussion on.
+    pub url: String,
+}

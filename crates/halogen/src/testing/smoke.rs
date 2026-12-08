@@ -201,7 +201,7 @@ where
     /// The abilities that the policy denies `user`, on `record` for those of a record.
     async fn denied_abilities(&self, user: &R::User, record: &R::Model) -> laravel::Result<Vec<&'static str>> {
         let mut denied = Vec::new();
-        if !self.resource.can_view_any(user).await? {
+        if !self.resource.can_view_any(Some(user)).await? {
             denied.push("view_any");
         }
         if !self.resource.can_create(user).await? {

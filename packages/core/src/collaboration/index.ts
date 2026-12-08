@@ -3,7 +3,7 @@
 // stored draft and relays it on the document's channel, and the carets travel between the browsers as client events on
 // that channel (`docs/research/collaborative-text-transport-2026-12-08.md`). Only the editors import it, so it is an
 // entry of its own, with Yjs, which the panel's shell leaves out.
-import { http } from '@inertiajs/core';
+import { http, HttpResponseError } from '@inertiajs/core';
 import { Awareness, applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
 import * as Y from 'yjs';
 import type {
@@ -101,13 +101,16 @@ export type ProviderOptions = {
  * sends each local update, at most one request at a time, the updates written meanwhile merged into the next; applies
  * the updates that the channel relays, fetching those too big to relay; and syncs again when the draft didn't take an
  * update, as when a prune left it gone. `awareness` holds the carets, which the document's channel carries once
- * `connect` hands it over.
+ * `connect` hands it over. When the server refuses to let the user join the document, as when a condition disables the
+ * field on the record's saved values, `ready` resolves with `refused`, and the provider syncs nothing.
  */
 export class CollaborationProvider {
     readonly awareness: Awareness;
     readonly ready: Promise<void>;
     /** Whether the document started the draft from the field's saved value, rather than load what the draft held. */
     seeded = false;
+    /** Whether the server refused to let the user join the document, which they then edit alone, as a plain field. */
+    refused = false;
     private readonly field: string;
     private channel?: CollaborationChannel;
     private pending: Uint8Array[] = [];
@@ -190,7 +193,12 @@ export class CollaborationProvider {
                 this.tellCaret();
                 void this.flush();
                 return;
-            } catch {
+            } catch (error) {
+                if (isRefused(error)) {
+                    this.refused = true;
+                    this.destroy();
+                    return;
+                }
                 await this.wait();
             }
         }
@@ -291,6 +299,11 @@ export class CollaborationProvider {
             this.retry = setTimeout(resolve, RETRY);
         });
     }
+}
+
+/** Whether `error` is the sync route's refusal: the user may not join the document (`403`), or it isn't one (`404`). */
+function isRefused(error: unknown): boolean {
+    return error instanceof HttpResponseError && [403, 404].includes(error.response.status);
 }
 
 /** `bytes` as base64, as the sync route and the channel carry Yjs's updates. */

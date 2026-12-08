@@ -3,6 +3,7 @@ use std::fmt::Display;
 
 use laravel::auth::Authenticatable;
 use laravel::broadcast::{BroadcastFake, Broadcasted};
+use laravel::mail::{Address, MailFake};
 use laravel::notification::{Channel, NotificationFake, NotifiedBy, Receives};
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
@@ -11,6 +12,7 @@ use serde_json::{Value, json};
 use super::TestPanel;
 use crate::broadcast::{key_text, segment};
 use crate::discussions::{DiscussionChanged, DiscussionDelivery, DiscussionNotification};
+use crate::mail::DiscussionEmail;
 use crate::{DiscussionChannel, Resource, schema};
 
 /// A message that [`TestPanel::post_message`] posts, as the discussion's composer sends it:
@@ -141,6 +143,9 @@ pub trait DiscussionNotificationAssertions {
     /// Delivers the first discussion notification that was queued to `user`, as the queue's worker
     /// does, which checks again that they may open the panel and read the discussion: it stores the
     /// notification in their database notifications, or drops it when they have lost access since.
+    /// In a panel that mails the notification, it then dispatches its
+    /// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), which a test runs at once
+    /// unless it fakes the queue.
     ///
     /// # Panics
     ///
@@ -243,6 +248,82 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
                 .iter()
                 .map(|broadcast| (&broadcast.channels, &broadcast.payload))
                 .collect::<Vec<_>>(),
+        );
+        self
+    }
+}
+
+/// Assertions on the emails of the discussions' notifications that laravel-rust's mail fake
+/// recorded, which a panel with [`discussion_mail`](crate::Panel::discussion_mail) sends from the
+/// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail) that each delivered notification
+/// dispatches, and which a test runs at once unless it fakes the queue:
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+/// use laravel::{mail, notification};
+///
+/// let (notifications, mails) = (notification::fake(), mail::fake());
+/// app.halogen()
+///     .post_message::<PostResource>(post.id, MessageInput::new("Can we cut the intro?").mention(&minh))
+///     .acting_as(&bao)
+///     .await;
+/// notifications.deliver_discussion_notification(&minh).await?;
+/// mails.assert_discussion_mailed(&minh);
+/// ```
+pub trait DiscussionMailAssertions {
+    /// Assert that a discussion's notification was mailed to `user`'s address, as the user
+    /// type gives it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was, listing the addresses of those that were.
+    fn assert_discussion_mailed<N>(&self, user: &N) -> &Self
+    where
+        for<'a> &'a N: Into<Address>;
+
+    /// Assert that no discussion's notification was mailed to `user`'s address.
+    ///
+    /// # Panics
+    ///
+    /// Panics when one was.
+    fn assert_discussion_not_mailed<N>(&self, user: &N) -> &Self
+    where
+        for<'a> &'a N: Into<Address>;
+}
+
+impl DiscussionMailAssertions for MailFake {
+    #[track_caller]
+    fn assert_discussion_mailed<N>(&self, user: &N) -> &Self
+    where
+        for<'a> &'a N: Into<Address>,
+    {
+        let address: Address = user.into();
+        let sent = self.sent::<DiscussionEmail>();
+        assert!(
+            sent.iter().any(|email| email.has_to(address.email())),
+            "expected a discussion's notification mailed to {}; mailed to: {:?}",
+            address.email(),
+            sent.iter()
+                .flat_map(|email| email.to())
+                .map(Address::email)
+                .collect::<Vec<_>>(),
+        );
+        self
+    }
+
+    #[track_caller]
+    fn assert_discussion_not_mailed<N>(&self, user: &N) -> &Self
+    where
+        for<'a> &'a N: Into<Address>,
+    {
+        let address: Address = user.into();
+        assert!(
+            !self
+                .sent::<DiscussionEmail>()
+                .iter()
+                .any(|email| email.has_to(address.email())),
+            "expected no discussion's notification mailed to {}",
+            address.email(),
         );
         self
     }

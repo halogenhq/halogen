@@ -865,6 +865,8 @@ The token is encrypted with the application's key and bound to three things: the
 
 The user must also see the field and be able to change it, through its `visible_to` and `editable_by`, or the upload is a `403`, and a path that names no file field is a `404`. A token uploaded for an action's modal therefore never fills a field of the resource's form, even when both store the same files, and a token uploaded for a lenient field never fills a strict one: either is the field's `422`, "The selected slides is invalid." A token binds to its target and its field but to no record and no item. A user who may run an action on two records can spend one upload on either, which the run authorizes as it authorizes anything else, and a token uploaded for a speaker's headshot fills the headshot of whichever speaker the form submits it for.
 
+An image attached in a [collaborative editor's](#writing-together) shared document binds to its record instead of the session. Its upload names the record, and asks what joining the document asks; its token then fills that field of that record alone, in the save of any user who edits the record, since the document is the field's value in each of their forms.
+
 For a file field, the form may submit a token of its own, `null`, or a path that the record already holds in that field, in any of its items for a field of a list's items. Anything else, such as the path of another record's file, is a `422` under the field's path, such as `speakers.1.headshot`. A schema page keeps the paths that its `mount` gave the form, while an action's modal, which opens empty, takes fresh uploads alone.
 
 The save, the submit or the run copies each upload to the field's disk and directory, under a random name of its own that keeps the upload's extension. A save copies inside its transaction and, once the transaction commits, deletes the uploads and every file that it took off the record. An action's run keeps its copies once `handle` succeeds and deletes them when it fails, so that the user can send the same uploads again. An upload that nothing takes within a day stays on the files disk until [`halogen:prune`](deployment.md#uploads-and-files) deletes it. Deleting a record leaves its files in place.
@@ -1030,7 +1032,7 @@ A `RichEditor` is a TipTap editor that writes HTML to a text column, or TipTap's
 - `file_attachments_visibility(FileVisibility::Public)` keeps each image's public URL in the content, as the disk named `public` does by default, while a private image shows through a signed URL that lasts 30 minutes;
 - `resizable_images()` gives each image handles by which the user resizes it, and stores its width and height.
 
-The content keeps each image's path in its `data-id`. A save refuses with a `422` an ID that is neither a token that the session uploaded for the field nor an image that the record already holds. It stores each upload on the disk inside its transaction and, once that commits, deletes the images that it took out of the content.
+The content keeps each image's path in its `data-id`. While the user writes, an image they have just attached shows from the page's own preview of the file, and a stored one from the URL that the edit page gives its path. A save refuses with a `422` an ID that is neither a token uploaded for the field, in this session or, for a [collaborative](#writing-together) editor, by any participant of its document, nor an image that the record already holds. It stores each upload on the disk inside its transaction and, once that commits, deletes the images that it took out of the content.
 
 A meetup's blurb is TipTap's JSON, and the website shows its images, so they keep their public URLs:
 
@@ -1301,16 +1303,22 @@ A plugin brings TipTap extensions to an editor, for a node or a mark that the ed
 
 `collaborative()` lets the users who may edit a record write one editor's content together, each seeing the others' carets and selections with their names, as The Forge's writer and editor write a post's article during its review. The field becomes one shared document per record and field, a [Yjs](https://yjs.dev) document that TipTap edits, and the edits of each browser merge into it without overwriting anyone's.
 
-Syncing never saves. The shared document is a draft, which the panel keeps in a table of your application, and it is the field's value in each open form. The record changes only when someone saves, through the resource's update with its policy, its validation and its [version check](resources.md#stale-saves), like any other save, and the other open forms then show the saved record as [live record forms](panel.md#live-record-forms) do. A document with no draft starts from the field's saved value.
+**The shared document is a draft.** Syncing never saves. The panel keeps the document in a table of your application, and it is the field's value in each open form. The record changes only when someone saves, through the resource's update with its policy, its validation and its [version check](resources.md#stale-saves), like any other save, and the other open forms then show the saved record as [live record forms](panel.md#live-record-forms) do. A document with no draft starts from the field's saved value.
 
-A user joins the document only when the resource's policy lets them `update` the record and the field is theirs to write: not hidden from them by [`visible_to`](#who-sees-and-changes-a-field), and neither read-only for them nor disabled on the edit page. The check runs on every sync and on the subscription to the document's channel, so a user who may only read the record, or who doesn't reach it at all, never sees the draft. The carets carry each user's ID, name and avatar and nothing else.
+**Autosave.** An edit of the shared document, the user's own or another browser's, starts no [autosave](resources.md#saving-the-form), since the draft already keeps it: a resource that autosaves would otherwise save the record from every open form at once, each racing the others' version. The user's own save still sends the field's value with the rest of the form, and so does an autosave that a change of another field starts. The Forge's posts autosave five seconds after a change, and the article that Bao and Minh write together stays a draft until one of them saves.
+
+**Who joins.** A user joins the document only when the resource's policy lets them `update` the record, the record's form isn't [locked](#disabling-the-whole-form), and the field is theirs to write on the edit page as it opens on the record's saved values: not hidden from them by [`visible_to`](#who-sees-and-changes-a-field), not read-only for them, not disabled there, and neither hidden nor disabled by a [condition](#conditions), such as `disabled_when`, over those values. The check runs on every sync, on every upload of an attachment, and on the subscription to the document's channel, so a user who may only read the record, or who doesn't reach it at all, never sees the draft. A user whom the server refuses edits the field alone, as a plain editor, and their save writes it under the form's own conditions, as it writes any other field. The carets carry each user's ID, name and avatar and nothing else.
+
+**Attachments.** An image attached in the document uploads for the record, by any user who may join the document, so that whoever saves next takes it, whichever browser attached it. Until then it shows to the user who attached it from their browser's own preview. Once a save stores it, the server settles the draft: each image of that save's uploads holds its stored path in place of its token, with the URL that shows it, a public file's URL or a private file's signed one, and every open editor receives the change, the saver's too, so that the next save sends the stored path rather than a token already spent. A document that starts from the saved value takes the images' paths without the signed URLs of the edit page, which would expire while the draft lives on, and each browser shows a stored image from the URL that its own page gives the path.
 
 `laravel halogen:install --collaboration` writes the drafts' model, marked `#[halogen::collaboration_draft]`, and the migration of its table, `halogen_collaboration_drafts`: the record's panel, resource and key, the field, the document's state as bytes, its version, and its timestamps. `Panel::collaboration_drafts::<CollaborationDraft>()` keeps the drafts there, and the boot check names a panel with a collaborative field and no drafts. The edits travel between the browsers through Reverb, so the panel must [broadcast](panel.md#broadcasting). Without it, the field is a plain editor. The carets travel as Reverb's client events, and where the Reverb app refuses them, the editors still sync, without carets.
+
+The Forge's writer and editor write a post's article together until the editor passes it as ready, which freezes the copy: from then on, nobody joins its draft until the post goes back to review.
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::Panel;
-use halogen::form::{Form, RichEditor, TextInput};
+use halogen::form::{Form, RichEditor, TextInput, field};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{CollaborationDraft, Post, PostPolicy, User};
@@ -1327,8 +1335,11 @@ impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((
             TextInput::new(Post::title).required().max_length(255),
-            // The writer and the editor of a post in review write its article together.
-            RichEditor::new(Post::content).collaborative().column_span_full(),
+            // The writer and the editor of a post in review write its article together, until it's ready.
+            RichEditor::new(Post::content)
+                .collaborative()
+                .disabled_when(field(Post::stage).eq("ready"))
+                .column_span_full(),
         ))
     }
 
@@ -1343,7 +1354,13 @@ A browser sends each edit to `POST {panel}/{resource}/{key}/fields/{field}/colla
 
 `halogen:prune` deletes the drafts that no edit changed for 30 days, and the next user to open the form starts again from the saved value. `collaboration_draft_retention(7.days())` keeps them for another span.
 
-In a test, `app.halogen().start_draft::<R>(key, field, &update)` starts a record's draft from a Yjs update, as the first browser to open the form does, `sync_draft::<R>(..)` sends a later edit, and `collaboration_draft::<R>(key, field)` reads the draft. Under `laravel::broadcast::fake()`, `CollaborationAssertions::assert_draft_synced::<R, User>(key, field)` passes when an update reached the draft and was relayed on the document's channel while the record broadcast no change, and `assert_draft_not_synced` when nothing was relayed, as for a user who may not edit the record. `yrs`, the Rust port of Yjs, writes the updates that a test sends.
+In a test, `app.halogen().start_draft::<R>(key, field, &update)` starts a record's draft from a Yjs update, as the first browser to open the form does, `sync_draft::<R>(..)` sends a later edit, and `collaboration_draft::<R>(key, field)` reads the draft. Under `laravel::broadcast::fake()`, `CollaborationAssertions` reads what the document broadcast:
+
+- `assert_draft_synced::<R, User>(key, field)` passes when an update reached the draft and was relayed on the document's channel while the record broadcast no change;
+- `assert_draft_not_synced` passes when nothing was relayed, as for a user who may not join the document;
+- `assert_attachments_settled::<R, User>(key, field)` passes when a save of the record settled the draft's attachments: the record was written, and the draft's change was relayed on the document's channel.
+
+`yrs`, the Rust port of Yjs, writes the updates that a test sends and reads the draft it gets back, such as the `id` of each `image` node of its `default` fragment. The Forge tests that a diagram that Bao attaches is Minh's to save, and that the draft then holds its stored path.
 
 ### Rendering rich content
 

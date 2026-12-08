@@ -458,7 +458,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let key = ::std::format!("{}.{}", meta.table, meta.key.name());
                 let mut related: ::laravel::db::Builder<ResourceModel> = scope
                     .related
-                    .scope(user, ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
+                    .scope(::core::option::Option::Some(user), ::halogen::relation_manager::ModelQuery::new(ResourceModel::query()))
                     .downcast();
                 if !action.allows_duplicates() {
                     related = related
@@ -532,7 +532,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 let scope = self.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
                 let action = entry.action();
-                if !scope.related.can_view_any(user).await? {
+                if !scope.related.can_view_any(::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, ::core::option::Option::None);
@@ -577,7 +577,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             ::std::boxed::Box::pin(async move {
                 let scope = self.current_scope();
                 let entry = #find_link.ok_or_else(|| ::laravel::abort(404))?;
-                if !scope.related.can_view_any(user).await? {
+                if !scope.related.can_view_any(::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Err(::laravel::abort(403));
                 }
                 let options = entry.record_options(#title, search);
@@ -657,7 +657,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
             model: &ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
         ) -> ::laravel::Result<::halogen::entries::InfolistAccess> {
-            infolist.access_to(user, model).await
+            infolist.access_to(::core::option::Option::Some(user), model).await
         }
 
         #owner_checks
@@ -815,21 +815,28 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         }
 
         /// The owner's related records that the related resource gives the user.
-        fn scoped(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+        fn scoped<'u>(
+            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+            scope: Scope<'_>,
+        ) -> ::laravel::db::Builder<ResourceModel> {
             scope
                 .related
-                .scope(user, ::halogen::relation_manager::ModelQuery::new(related_query(scope.owner)))
+                .scope(user.into(), ::halogen::relation_manager::ModelQuery::new(related_query(scope.owner)))
                 .downcast()
         }
 
-        /// What the related resource's policy says of `ability` on `record`.
-        async fn allows(
+        /// What the related resource's policy says of `ability` on `record`. A relation manager
+        /// serves no guest, whom it denies.
+        async fn allows<'u>(
             scope: Scope<'_>,
-            user: &#user,
+            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             record: &ResourceModel,
             ability: ::halogen::RecordAbility,
         ) -> ::laravel::Result<::laravel::auth::Access> {
-            scope.related.access(user, record, ability).await
+            match user.into() {
+                ::core::option::Option::Some(user) => scope.related.access(user, record, ability).await,
+                ::core::option::Option::None => ::core::result::Result::Ok(::laravel::auth::Access::from(false)),
+            }
         }
 
         #attach_fn
@@ -899,7 +906,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     for entry in self.header_actions.iter() {
                         let allowed = match entry.action() {
                             ::halogen::relation_manager::ManagerAction::Create => self.related.can_create(user).await?,
-                            _ => self.related.can_view_any(user).await?,
+                            _ => self.related.can_view_any(::core::option::Option::Some(user)).await?,
                         };
                         if allowed {
                             items.push(::halogen::schema::ActionItem::from(
@@ -995,10 +1002,10 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                 })
             })
         },
-        can_view_any: quote!(scope.related.can_view_any(user).await),
+        can_view_any: quote!(scope.related.can_view_any(::core::convert::Into::into(user)).await),
         can_create: quote!(scope.related.can_create(user).await),
         authorize_view_any: quote! {
-            if !trace.authorize(scope.related.can_view_any(user)).await? {
+            if !trace.authorize(scope.related.can_view_any(::core::convert::Into::into(user))).await? {
                 return ::core::result::Result::Err(::laravel::abort(403));
             }
         },

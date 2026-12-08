@@ -1,6 +1,6 @@
 # P61: Collaborative rich text
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 9 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
 
@@ -15,8 +15,8 @@
 | T61.2 | **`RichEditor::collaborative()`.** See the notes below. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen/src/collaboration/{mod,drafts,sync}.rs` (new), `crates/halogen-macros/src/collaboration_draft.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/src/{panel,routes}.rs`, `crates/halogen/Cargo.toml` (`yrs`, if T61.1 keeps a server merge), `packages/react/src/components/fields/{rich-editor,editor-toolbar}.tsx`, `packages/react/package.json` (`yjs`, `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret`) | done |
 | T61.3 | **Test kit, docs and demo (D35).** `halogen::testing` asserts that a draft update reached the draft store and changed no record, over the broadcast fake; Vitest covers two editors merging over an in-memory provider; the guide page section in `fields.md` on `collaborative()`. Demo: see the notes below. | `crates/halogen/src/testing/collaboration.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/fields.md`, `examples/demo/src/admin/resources/posts.rs`, `examples/demo/tests/posts/collaboration.rs` (new), `examples/demo/e2e/collaborative-text.spec.ts` (new), `examples/demo/README.md` | done |
 | T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | done |
-| T61.5 | **Attachments in a shared document.** See the notes below. | `crates/halogen/src/form/fields/{rich_editor,file_upload}.rs`, `crates/halogen/src/collaboration/{drafts,sync}.rs`, `packages/react/src/components/fields/rich-editor/{index.tsx,collaboration.ts}`, `crates/halogen/docs/fields.md`, `examples/demo/tests/posts/collaboration.rs` | todo |
-| T61.6 | **A field's live conditions on joining.** See the notes below. | `crates/halogen/src/collaboration/sync.rs`, `examples/demo/tests/posts/collaboration.rs` | todo |
+| T61.5 | **Attachments in a shared document.** See the notes below. | `crates/halogen/src/form/fields/{rich_editor,file_upload}.rs`, `crates/halogen/src/collaboration/{drafts,sync}.rs`, `packages/react/src/components/fields/rich-editor/{index.tsx,collaboration.ts}`, `crates/halogen/docs/fields.md`, `examples/demo/tests/posts/collaboration.rs` | done |
+| T61.6 | **A field's live conditions on joining.** See the notes below. | `crates/halogen/src/collaboration/sync.rs`, `examples/demo/tests/posts/collaboration.rs` | done |
 
 **T61.1 notes**
 - **The candidates,** read on 2026-12-05: Yjs 13.6.33 with TipTap's `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1 in the browser, on P31's TipTap 3.35.1; on the server, `yrs` 0.28.2, the Rust port of Yjs, if the server merges.

@@ -618,6 +618,7 @@ impl<P: Page> Registered<P> {
             &UploadTarget::Page(self.path.clone()),
             &mut values,
             stored.as_ref(),
+            None,
         )
         .await?;
         for (name, value) in mounted.into_iter().flatten() {
@@ -1291,7 +1292,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                 let manager = manager.manager();
                 let allowed = can_view
                     && match panel.resource_of(manager.related_model()) {
-                        Some(related) => related.can_view_any(user).await?,
+                        Some(related) => related.can_view_any(Some(user)).await?,
                         None => false,
                     };
                 (
@@ -1310,7 +1311,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
                     nested.navigation_label().to_owned(),
                     nested.navigation_icon(),
                     format!("{base}/{}", nested.slug()),
-                    can_view && nested.can_view_any(user).await?,
+                    can_view && nested.can_view_any(Some(user)).await?,
                     active == ActivePage::Slug(nested.slug()),
                 )
             }

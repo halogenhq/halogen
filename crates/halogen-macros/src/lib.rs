@@ -21,6 +21,7 @@ mod relation_manager;
 mod resource;
 mod row;
 mod saved_view;
+mod store;
 
 use proc_macro::TokenStream;
 
@@ -299,6 +300,43 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// The macro reads these functions by name. One whose name is a typo of theirs, such as `fn rule`
 /// or `fn qeury`, is a compile error that names the function it means, since the macro would never
 /// call it; any other function of the `impl` is the resource's own.
+///
+/// # Over a record store
+///
+/// `store = MediaStore` in place of `model` declares a resource over a `halogen::store::RecordStore`,
+/// whose records are a `#[derive(halogen::Row)]` struct that `form`, `table` and the optional
+/// `infolist` are typed by:
+///
+/// ```ignore
+/// #[halogen::resource(store = MediaStore, policy = MediaPolicy, slug = "media", without_create_page)]
+/// impl MediaResource {
+///     fn form(form: Form<MediaFile>) -> Form<MediaFile> {
+///         form.components((TextInput::new(MediaFile::name).required(),))
+///     }
+///
+///     fn table(table: Table<MediaFile>) -> Table<MediaFile> {
+///         table.columns((TextColumn::new(MediaFile::name).searchable().sortable(),))
+///     }
+/// }
+/// ```
+///
+/// The macro implements `halogen::ModelResource`, whose `Model` is the record, and
+/// `halogen::store::StoreResource`, for which `halogen` implements `halogen::Resource`. Each request
+/// resolves the store from the application's container, where it registers once. The policy, with
+/// `view = true` as for a model, authorizes every page and action; the form's fields and `rules`
+/// validate each write; the edit page's version is the store's `version`, or a hash of the record,
+/// which a save that another overtook writes nothing over; and each write dispatches its write event,
+/// which the activity log records unless `without_activity_log`. The store finds each record for the
+/// user, so a key outside their reach is a `404`.
+///
+/// The resource has a Create, an Edit and a View page unless `without_create_page`,
+/// `without_edit_page` or `without_view_page` leaves one out, and lists by default the actions that
+/// its pages and its store allow. The panel fails to boot with a page or an action that the store's
+/// `CAPABILITIES` can't serve, naming both, with a store that doesn't sort by its record's key, and
+/// with a table or a form that only a model's query can serve, such as tabs, groups or a unique
+/// field. The `impl` takes `form`, `table`, `infolist`, `rules`, `record_actions`, `toolbar_actions`,
+/// `edit_header_actions` and `view_header_actions`; another hook of a model's resource, such as
+/// `query`, and an argument that stands on a model, such as `soft_deletes`, is a compile error.
 #[proc_macro_attribute]
 pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);

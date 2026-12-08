@@ -61,7 +61,7 @@ pub async fn index<U: PanelUser>(
             let Some(related) = related else {
                 return Err(laravel::abort(403));
             };
-            if !related.can_view_any(&user).await? {
+            if !related.can_view_any(Some(&user)).await? {
                 return Err(laravel::abort(403));
             }
             let mut options = options.clone();
@@ -89,7 +89,7 @@ pub async fn index<U: PanelUser>(
             .await?;
         return Ok(Json(options));
     }
-    if !resource.can_view_any(&user).await? && !resource.can_create(&user).await? {
+    if !resource.can_view_any(Some(&user)).await? && !resource.can_create(&user).await? {
         return Err(laravel::abort(403));
     }
     match resource.dependent_options(&field, parent(&request)).await? {

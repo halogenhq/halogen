@@ -205,7 +205,7 @@ pub(crate) async fn page<U: PanelUser>(
     query_string: &str,
 ) -> laravel::Result<TablePage> {
     let resource = panel.resource_of(defaults.model).ok_or_else(|| laravel::abort(404))?;
-    if !resource.can_view_any(user).await? {
+    if !resource.can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
     let mut related = Vec::new();
@@ -214,7 +214,7 @@ pub(crate) async fn page<U: PanelUser>(
             related.push((column, related_resource));
         }
     }
-    let mut schema = resource.index_schema(user, &related).await?;
+    let mut schema = resource.index_schema(Some(user), &related).await?;
     if !defaults.with_actions {
         schema.table.record_actions.clear();
     }
@@ -262,7 +262,7 @@ pub(crate) async fn page<U: PanelUser>(
         can,
         record_actions,
         ..
-    } = resource.index(user, query.clone(), narrowing).await?;
+    } = resource.index(Some(user), query.clone(), narrowing).await?;
     Ok(TablePage {
         resource: schema,
         records,

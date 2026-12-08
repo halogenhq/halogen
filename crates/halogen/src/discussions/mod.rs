@@ -52,8 +52,10 @@
 //! whom it didn't notify. A message notifies those it mentions, and a reply its thread's
 //! participants, under the same check, through the panel's database notifications, on the
 //! [`DiscussionChannel`], which checks again as each queued notification is delivered and drops one
-//! to a user who has lost access since. A notification names the context by its record's title and
-//! links each user to the page they reach it through: the record's View page, or else its edit page.
+//! to a user who has lost access since, and whose [`SendDiscussionEmail`] checks once more as it
+//! sends the email of a notification that the panel mails. A notification names the context by its
+//! record's title and links each user to the page they reach it through: the record's View page, or
+//! else its edit page.
 //!
 //! # Live
 //!
@@ -75,21 +77,25 @@ use std::sync::Arc;
 
 use laravel::broadcast::{self, Broadcast, Channel};
 use laravel::container::Registrar;
+use laravel::mail::Address;
 use laravel::notification::Receives;
 use serde::{Deserialize, Serialize};
 
 pub use self::context::{DiscussionKey, RecordDiscussion};
-pub use self::notifications::{DiscussionChannel, DiscussionDelivery, DiscussionNotification};
+pub use self::notifications::{
+    DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason, SendDiscussionEmail,
+};
 use self::store::UserDiscussions;
 pub use self::store::{ContextRef, DiscussionStore, NewMessage, StoredMessage};
 use crate::Panel;
 use crate::http::PanelUser;
 
-/// The panel's discussions: their store, and how a message notifies its users, which the panel's
-/// user type knows how to receive.
+/// The panel's discussions: their store, how a message notifies its users, which the panel's user
+/// type knows how to receive, and which of its notifications go by email too.
 pub(crate) struct Discussions<U> {
     pub(crate) store: Arc<dyn UserDiscussions<U>>,
     pub(crate) notify: Arc<dyn Fn(Vec<U>, DiscussionDelivery) -> crate::resource::BoxFuture<'static, ()> + Send + Sync>,
+    pub(crate) mail: Option<DiscussionMail<U>>,
 }
 
 impl<U> Clone for Discussions<U> {
@@ -97,6 +103,23 @@ impl<U> Clone for Discussions<U> {
         Self {
             store: Arc::clone(&self.store),
             notify: Arc::clone(&self.notify),
+            mail: self.mail.clone(),
+        }
+    }
+}
+
+/// The discussions' notifications that go by email too: those of the `reasons`, to each user's
+/// `address`.
+pub(crate) struct DiscussionMail<U> {
+    pub(crate) reasons: Vec<DiscussionReason>,
+    pub(crate) address: Arc<dyn Fn(&U) -> Address + Send + Sync>,
+}
+
+impl<U> Clone for DiscussionMail<U> {
+    fn clone(&self) -> Self {
+        Self {
+            reasons: self.reasons.clone(),
+            address: Arc::clone(&self.address),
         }
     }
 }
@@ -131,6 +154,37 @@ impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
                         .await
                 })
             }),
+            mail: self.discussions.take().and_then(|discussions| discussions.mail),
+        });
+        self
+    }
+
+    /// Mails the users whom a message notifies for one of `reasons` too, once each notification is
+    /// delivered, with the same link to the page they reach the discussion through. The email goes
+    /// out from its own queued job, [`SendDiscussionEmail`], which checks again, as it sends, that the
+    /// user may still read the discussion:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .database_notifications::<DatabaseNotification>()
+    ///     .discussions::<DiscussionMessage>()
+    ///     .discussion_mail([DiscussionReason::Mention])
+    /// ```
+    ///
+    /// The email is a [`DiscussionEmail`](crate::mail::DiscussionEmail), sent to the address that the
+    /// user type gives, through the application's mailer, as `config/mail` configures it.
+    pub fn discussion_mail(mut self, reasons: impl IntoIterator<Item = DiscussionReason>) -> Self
+    where
+        for<'a> &'a U: Into<Address>,
+    {
+        let Some(discussions) = &mut self.discussions else {
+            self.checks
+                .problem("the discussions' mail sends their notifications: call `discussions::<S>()` first".to_owned());
+            return self;
+        };
+        discussions.mail = Some(DiscussionMail {
+            reasons: reasons.into_iter().collect(),
+            address: Arc::new(|user: &U| user.into()),
         });
         self
     }

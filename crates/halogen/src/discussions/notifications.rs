@@ -1,10 +1,13 @@
 //! What a message notifies: the users it mentions, and a reply its thread's participants, each only
-//! while they may read the discussion, which the delivery checks again.
+//! while they may read the discussion, which the delivery checks again before it stores the
+//! notification, and the email's job checks again before it sends the email where the panel asks
+//! for one.
 
 use std::sync::Arc;
 
-use laravel::container::Registrar;
+use laravel::container::{Inject, Registrar};
 use laravel::notification::{self, Receives, ToChannel};
+use laravel::queue::{Queueable, job};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -12,13 +15,15 @@ use super::context;
 use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
+use crate::mail::DiscussionEmail;
 use crate::resource::BoxFuture;
 use crate::{Panel, schema};
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
 /// delivers it, that the user may still open the panel and read the discussion; a notification to
-/// a user who has lost access since is dropped.
+/// a user who has lost access since is dropped. A panel with
+/// [`discussion_mail`](crate::Panel::discussion_mail) then queues a [`SendDiscussionEmail`] for it.
 ///
 /// `#[halogen::discussion(user = User)]` makes `User` receive it.
 #[derive(Debug, Clone, Copy)]
@@ -27,10 +32,7 @@ pub struct DiscussionChannel;
 #[notification::channel(name = "halogen.discussion")]
 impl DiscussionChannel {
     async fn send(user: NotifiableKey, delivery: DiscussionDelivery) -> laravel::Result<()> {
-        let deliver = laravel::resolve::<dyn Deliver>().await.map_err(|_| {
-            laravel::Error::msg("the panel has no discussions: add `.discussions::<DiscussionMessage>()` to the panel")
-        })?;
-        deliver.deliver(user, delivery).await
+        deliverer().await?.deliver(user, delivery).await
     }
 
     fn check(delivery: &DiscussionDelivery) -> laravel::Result<()> {
@@ -39,16 +41,29 @@ impl DiscussionChannel {
 }
 
 /// A discussion's notification to one user, which the queue keeps until it is delivered: the
-/// discussion as the table keys it, and the notification itself, whose Open action the delivery
-/// points at the page that the user reaches the record through, its View page or else its edit page.
+/// discussion as the table keys it, why the message notifies the user, and the notification itself,
+/// whose Open action the delivery points at the page that the user reaches the record through, its
+/// View page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscussionDelivery {
     /// The resource's slug, or the page's.
     pub context_type: String,
     /// The record's primary key, as text, or empty for a page.
     pub context_key: String,
+    /// Why the message notifies the user.
+    pub reason: DiscussionReason,
     /// The notification that the user's notifications store.
     pub notification: schema::Notification,
+}
+
+/// Why a message notifies a user, which [`Panel::discussion_mail`] mails for those it names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscussionReason {
+    /// The message mentions them.
+    Mention,
+    /// The message replies in a thread they took part in.
+    Reply,
 }
 
 /// The notification of a message, which the panel queues to each user that it notifies.
@@ -65,9 +80,39 @@ impl<N> ToChannel<DiscussionChannel, N> for DiscussionNotification {
     }
 }
 
-/// What the channel delivers through: the panel, which knows its users.
+/// The job that mails a discussion's notification to one user, which the [`DiscussionChannel`] of a
+/// panel with [`discussion_mail`](crate::Panel::discussion_mail) queues once it has stored the
+/// notification. As the queue runs it, it loads the user again and checks again that they may open
+/// the panel and read the discussion, and only then sends the [`DiscussionEmail`], whose link leads
+/// to the page they reach the discussion through then. An email to a user who has lost access since
+/// is dropped, so the email, like the notification, never shows a discussion its user may no longer
+/// read.
+#[derive(Debug, Clone, Queueable)]
+pub struct SendDiscussionEmail {
+    /// The user, as the panel's users' table keys them.
+    pub user: NotifiableKey,
+    /// The notification that the email repeats.
+    pub delivery: DiscussionDelivery,
+}
+
+#[job(name = "halogen.discussion-email", tries = 3, backoff = [10.seconds(), 1.minutes()])]
+impl SendDiscussionEmail {
+    async fn handle(self) -> laravel::Result<()> {
+        deliverer().await?.mail(self.user, self.delivery).await
+    }
+}
+
+/// What the channel and the email's job deliver through: the panel, which knows its users.
 trait Deliver: Send + Sync {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
+
+    fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
+}
+
+async fn deliverer() -> laravel::Result<Inject<dyn Deliver>> {
+    laravel::resolve::<dyn Deliver>().await.map_err(|_| {
+        laravel::Error::msg("the panel has no discussions: add `.discussions::<DiscussionMessage>()` to the panel")
+    })
 }
 
 struct PanelDelivery<U> {
@@ -79,21 +124,75 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
     fn deliver(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()> {
         let (panel, store) = (self.panel.clone(), Arc::clone(&self.store));
         Box::pin(async move {
-            let key = user.decode::<Value>()?;
-            let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
+            let Some((_, notification)) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
                 return Ok(());
             };
-            let Some(context) = reachable(&panel, &recipient, &delivery.context_type, &delivery.context_key).await?
-            else {
-                return Ok(());
-            };
-            // The author reaches the record through their page, and the recipient perhaps through another.
-            let mut notification = delivery.notification;
-            for action in &mut notification.actions {
-                action.url = Some(context.link.clone());
+            crate::database_notifications::store::store(user.clone(), notification).await?;
+            if mailed(&panel, delivery.reason).is_some() {
+                SendDiscussionEmail { user, delivery }.dispatch().await?;
             }
-            crate::database_notifications::store::store(user, notification).await
+            Ok(())
         })
+    }
+
+    fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()> {
+        let (panel, store) = (self.panel.clone(), Arc::clone(&self.store));
+        Box::pin(async move {
+            let Some(address) = mailed(&panel, delivery.reason).map(|mail| Arc::clone(&mail.address)) else {
+                return Ok(());
+            };
+            let Some((recipient, notification)) = reached(&panel, store.as_ref(), &user, &delivery).await? else {
+                return Ok(());
+            };
+            laravel::mail::to(address(&recipient))
+                .send(email(&notification))
+                .await?;
+            Ok(())
+        })
+    }
+}
+
+/// How the panel mails the notifications of `reason`, when it does.
+fn mailed<U>(panel: &Panel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
+    panel
+        .discussions
+        .as_ref()
+        .and_then(|discussions| discussions.mail.as_ref())
+        .filter(|mail| mail.reasons.contains(&reason))
+}
+
+/// The user of `key`, and the notification of `delivery` as they receive it now, with its actions
+/// leading to the page they reach the discussion through, when the user still exists and may open
+/// the panel and read the discussion.
+async fn reached<U: PanelUser>(
+    panel: &Panel<U>,
+    store: &dyn UserDiscussions<U>,
+    key: &NotifiableKey,
+    delivery: &DiscussionDelivery,
+) -> laravel::Result<Option<(U, schema::Notification)>> {
+    let key = key.decode::<Value>()?;
+    let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
+        return Ok(None);
+    };
+    let Some(context) = reachable(panel, &recipient, &delivery.context_type, &delivery.context_key).await? else {
+        return Ok(None);
+    };
+    // The author reaches the record through their page, and the recipient perhaps through another.
+    let mut notification = delivery.notification.clone();
+    for action in &mut notification.actions {
+        action.url = Some(context.link.clone());
+    }
+    Ok(Some((recipient, notification)))
+}
+
+/// The email of `notification`, whose first action leads to the discussion.
+fn email(notification: &schema::Notification) -> DiscussionEmail {
+    let action = notification.actions.first();
+    DiscussionEmail {
+        title: notification.title.clone(),
+        excerpt: notification.body.clone(),
+        action: action.map(|action| action.label.clone()).unwrap_or_default(),
+        url: action.and_then(|action| action.url.clone()).unwrap_or_default(),
     }
 }
 
@@ -141,6 +240,7 @@ mod tests {
         DiscussionDelivery {
             context_type: "posts".into(),
             context_key: "1".into(),
+            reason: DiscussionReason::Mention,
             notification: Notification::new("Ann mentioned you")
                 .actions([NotificationAction::new("Open").url(url)])
                 .into(),
@@ -285,6 +385,56 @@ mod tests {
     #[test]
     fn a_delivery_to_a_deleted_user_is_dropped() {
         assert!(deliver(99).is_ok());
+    }
+
+    impl Receives<DiscussionChannel> for Member {
+        fn route(&self) -> Option<NotifiableKey> {
+            Some(NotifiableKey::new(self.0))
+        }
+    }
+
+    impl From<&Member> for laravel::mail::Address {
+        fn from(member: &Member) -> Self {
+            Self::new(format!("member{}@example.com", member.0))
+        }
+    }
+
+    /// Runs the email's job for `key` through a panel that mails mentions and has no context of the
+    /// type `posts`, without a mailer, which an email that the recheck didn't drop would fail to
+    /// resolve.
+    fn mail(key: i64) -> laravel::Result<()> {
+        let panel = Panel::new(is_staff)
+            .discussions::<Members>()
+            .discussion_mail([DiscussionReason::Mention]);
+        let store = crate::discussions::store::of::<Members, Member>();
+        let delivery = PanelDelivery { panel, store };
+        block_on(delivery.mail(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
+    }
+
+    #[test]
+    fn an_email_to_a_user_who_lost_the_panel_after_the_notification_is_dropped() {
+        assert!(mail(2).is_ok());
+    }
+
+    #[test]
+    fn an_email_to_a_user_who_may_no_longer_read_the_context_is_dropped() {
+        assert!(mail(1).is_ok());
+    }
+
+    #[test]
+    fn an_email_to_a_deleted_user_is_dropped() {
+        assert!(mail(99).is_ok());
+    }
+
+    #[test]
+    fn the_email_leads_to_the_page_the_user_reaches_the_discussion_through() {
+        let mut notification = delivery("/admin/posts/1").notification;
+        notification.actions[0].url = Some("/admin/posts/1/edit".into());
+        let email = email(&notification);
+        assert_eq!(
+            (email.title.as_str(), email.action.as_str(), email.url.as_str()),
+            ("Ann mentioned you", "Open", "/admin/posts/1/edit")
+        );
     }
 
     #[test]

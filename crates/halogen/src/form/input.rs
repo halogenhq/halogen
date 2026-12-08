@@ -668,7 +668,7 @@ impl FormInput {
             let allowed = match value {
                 Value::Array(_) => match attached(value, stored) {
                     Some(keys) if keys.is_empty() => true,
-                    Some(keys) if resource.can_view_any(user).await? => {
+                    Some(keys) if resource.can_view_any(Some(user)).await? => {
                         resource.can_choose(user, &options, &keys).await?
                     }
                     _ => false,
@@ -676,7 +676,7 @@ impl FormInput {
                 value => {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
-                        || (resource.can_view_any(user).await?
+                        || (resource.can_view_any(Some(user)).await?
                             && resource
                                 .record_options_for(user, &options, std::slice::from_ref(value))
                                 .await?
@@ -714,7 +714,7 @@ impl FormInput {
                 .find(|resource| options.model() == Some(resource.model()));
             let allowed = match resource {
                 Some(resource) => {
-                    resource.can_view_any(user).await?
+                    resource.can_view_any(Some(user)).await?
                         && resource
                             .record_options_for(user, options, std::slice::from_ref(value))
                             .await?
@@ -752,9 +752,10 @@ impl FormInput {
 
     /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
     /// their paths in place of their tokens, so that the write takes the paths. `record` is the
-    /// record being edited as stored, whose paths its fields may keep. Any other value is a `422`:
-    /// a forged or stale token, one of another session or field, or a path the record doesn't hold
-    /// (see [`FileUpload`](crate::form::FileUpload)).
+    /// record being edited as stored, whose paths its fields may keep, and `key` its primary key,
+    /// whose collaborative documents' attachments its fields take from whichever participant
+    /// uploaded them. Any other value is a `422`: a forged or stale token, one of another session or
+    /// field, or a path the record doesn't hold (see [`FileUpload`](crate::form::FileUpload)).
     ///
     /// The save commits the returned files once it is written, which deletes the uploads and the
     /// files the record no longer holds, or discards them when it fails.
@@ -763,12 +764,14 @@ impl FormInput {
         form: &Form<M>,
         resource: &str,
         record: Option<&Value>,
+        key: Option<&Value>,
     ) -> laravel::Result<StoredFiles> {
         store_files(
             form,
             &UploadTarget::Resource(resource.to_owned()),
             &mut self.values,
             record,
+            key,
         )
         .await
     }

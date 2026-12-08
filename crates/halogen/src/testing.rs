@@ -79,7 +79,9 @@ pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
 pub use self::collaboration::CollaborationAssertions;
 pub use self::database_notifications::DatabaseNotificationAssertions;
-pub use self::discussions::{DiscussionBroadcastAssertions, DiscussionNotificationAssertions, MessageInput};
+pub use self::discussions::{
+    DiscussionBroadcastAssertions, DiscussionMailAssertions, DiscussionNotificationAssertions, MessageInput,
+};
 pub use self::email_change::EmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
@@ -121,7 +123,8 @@ pub mod prelude {
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{
-        CollaborationAssertions, DiscussionBroadcastAssertions, DiscussionNotificationAssertions, MessageInput,
+        CollaborationAssertions, DiscussionBroadcastAssertions, DiscussionMailAssertions,
+        DiscussionNotificationAssertions, MessageInput,
     };
     pub use super::{QueueAssertions, RunsImportWorkflows};
     pub use crate::action::Outcome;

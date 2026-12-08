@@ -17,9 +17,9 @@ use crate::http::handlers::{
     resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
-    Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
-    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequirePasswordConfirmation,
-    RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
+    AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
+    HandleInertiaRequests, PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge,
+    RequirePasswordConfirmation, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -85,10 +85,20 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .clone()
         .with(RequireVerifiedEmail(panel.clone()))
         .with(RequireMultiFactorChallenge(panel.clone()));
-    let panel_routes = challenged
-        .clone()
+    let gates = MiddlewareGroup::new()
+        .with(RequireVerifiedEmail(panel.clone()))
+        .with(RequireMultiFactorChallenge(panel.clone()))
         .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()))
         .with(RequirePasswordConfirmation(panel.clone()));
+    let panel_routes = authenticate.clone().with(gates.clone());
+    // A panel with guest access opens its resources' lists and View pages to guests, whom the gates let
+    // through, and whom each page authorizes under the resource's policy.
+    let guest_routes = panel.guest_access.then(|| {
+        MiddlewareGroup::new()
+            .with(AllowGuests(Authenticate(panel.clone())))
+            .with(panel.auth_middleware.clone())
+            .with(gates)
+    });
     let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
         app: mfa.app.is_some(),
         email: mfa.email.is_some(),
@@ -165,6 +175,18 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .group(|route| multi_factor_authentication.routes::<U>(route));
             }
 
+            if let Some(guest_routes) = guest_routes.clone() {
+                route.middleware(guest_routes).group(|route| {
+                    readable_resource_routes::<U>(route);
+                    for &slug in &clusters {
+                        route
+                            .prefix(&format!("/{slug}"))
+                            .middleware(InCluster(slug))
+                            .group(readable_resource_routes::<U>);
+                    }
+                });
+            }
+
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 password_confirmations::routes::<U>(route);
@@ -206,14 +228,21 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 for page in &pages {
                     page.routes(route);
                 }
-                resource_routes::<U>(route, has_saved_views, import_uploads);
+                let has_readable_routes = guest_routes.is_none();
+                let resources = |route: &mut Router| {
+                    if has_readable_routes {
+                        readable_resource_routes::<U>(route);
+                    }
+                    resource_routes::<U>(route, has_saved_views, import_uploads);
+                };
+                resources(route);
                 signed_resource_routes::<U>(route);
                 // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
                 for &slug in &clusters {
                     route
                         .prefix(&format!("/{slug}"))
                         .middleware(InCluster(slug))
-                        .group(|route| resource_routes::<U>(route, has_saved_views, import_uploads));
+                        .group(resources);
                 }
                 route.fallback(async || laravel::abort(404));
             });
@@ -282,10 +311,16 @@ fn signed_resource_routes<U: PanelUser>(route: &mut Router) {
         .middleware(ValidateSignature);
 }
 
-/// The routes of the resources' pages and writes, at `/{resource}` under the panel's path or a
+/// The routes of the resources' lists and View pages, at `/{resource}` under the panel's path or a
+/// cluster's prefix, which a panel with guest access opens to guests.
+fn readable_resource_routes<U: PanelUser>(route: &mut Router) {
+    route.get("/{resource}", resources::index::<U>);
+    route.get("/{resource}/{key}", resources::show::<U>);
+}
+
+/// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
 /// cluster's prefix.
 fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
-    route.get("/{resource}", resources::index::<U>);
     route.get("/{resource}/create", resources::create::<U>);
     route.post("/{resource}/exports", exports::store::<U>);
     route.get("/{resource}/exports/{file}", exports::files::show::<U>);
@@ -314,7 +349,6 @@ fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, impo
         .post("/{resource}/form-state", form_states::store::<U>)
         .middleware(precognition::throttle());
     route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
-    route.get("/{resource}/{key}", resources::show::<U>);
     route.get("/{resource}/{key}/edit", resources::edit::<U>);
     route
         .patch("/{resource}/{key}", resources::update::<U>)

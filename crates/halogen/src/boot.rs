@@ -582,6 +582,13 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     ));
                 }
             }
+            if self.impersonation.is_none() && impersonates(&**resource) {
+                problems.push(format!(
+                    "the `{}` resource's `ImpersonateAction` acts as another user, which the panel's impersonation \
+                     does: add `impersonation()` to the panel",
+                    resource.slug(),
+                ));
+            }
             if self.database_notifications.is_none() {
                 if resource.importer().is_some() {
                     problems.push(format!(
@@ -689,6 +696,24 @@ impl<U> Panel<U> {
         }
         problems
     }
+}
+
+/// Whether `resource`, a resource of the panel's users `U`, offers
+/// [`ImpersonateAction`](crate::action::ImpersonateAction) in its rows or its record pages' headers,
+/// whose run needs the panel's impersonation. The action runs on the users' records alone, so no other
+/// resource can offer it.
+fn impersonates<U: 'static>(resource: &dyn Resource<U>) -> bool {
+    use crate::action::{ActionName, ImpersonateAction};
+
+    if resource.model() != std::any::TypeId::of::<U>() {
+        return false;
+    }
+    let headers = resource.page_headers();
+    [&resource.schema().table.record_actions, &headers.edit, &headers.view]
+        .into_iter()
+        .flatten()
+        .flat_map(ActionItem::actions)
+        .any(|action| action.name == ImpersonateAction::NAME)
 }
 
 /// Whether anyone may download the files of the disk `name` from their URLs: a local disk marked

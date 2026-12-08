@@ -16,7 +16,8 @@ const LINK_SECONDS: i64 = 60;
 /// Acts as the record's user, as Filament's impersonation plugins do: the panel then shows what that
 /// user sees, with a banner that offers to stop, until the impersonator stops. It runs on the records
 /// of a resource whose model is the panel's user, in a panel with
-/// [`impersonation`](crate::Panel::impersonation):
+/// [`impersonation`](crate::Panel::impersonation), without which the panel fails to boot, naming the
+/// resource:
 ///
 /// ```ignore
 /// fn record_actions(actions: Actions<Self>) -> Actions<Self> {
@@ -47,11 +48,6 @@ where
 
     async fn authorize(user: &U, record: &U) -> laravel::Result<Access> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        if panel.impersonation.is_none() {
-            return Err(laravel::Error::msg(
-                "`ImpersonateAction` needs the panel's `impersonation()`",
-            ));
-        }
         let denied = |key| Ok(Access::deny(panel.trans(key, &[])));
         if !user.can_impersonate() {
             return denied("auth.impersonation.denied");

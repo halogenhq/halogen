@@ -13,8 +13,8 @@ mod require_password_confirmation;
 mod require_verified_email;
 mod set_locale;
 
-pub use authenticate::Authenticate;
-pub(crate) use authenticate::{note_denial, panel_access};
+pub use authenticate::{AllowGuests, Authenticate};
+pub(crate) use authenticate::{deny_guest, note_denial, panel_access};
 pub use ensure_multi_factor_authentication_is_enabled::EnsureMultiFactorAuthenticationIsEnabled;
 pub(crate) use ensure_multi_factor_authentication_is_enabled::SET_UP_PATH;
 pub use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
