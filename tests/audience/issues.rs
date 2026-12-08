@@ -2,7 +2,7 @@
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
 //! whose stories pick the magazine's posts and whose one sponsor at most uploads its logo, the
 //! editor's note, which greets each reader through its merge tags, the test send, and the send from
-//! the View page.
+//! the View page, which runs on the queue.
 
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
@@ -12,7 +12,7 @@ use app::models::{
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Resource, Status};
+use halogen::{Notification, Resource, Status};
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
@@ -21,6 +21,7 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
+use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
 use crate::support::{draft, staff};
@@ -841,13 +842,18 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .assert_halogen()
         .equals("actionStates.send-issue.disabled", true);
 
+    // The send runs on the queue, which the tests run at once, and tells the editor when it's done.
+    let notifications = notification::fake();
     app.halogen()
         .call_action::<IssueResource, SendIssue>(ready.id, ())
         .acting_as(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Sent to 2 readers.");
+        .assert_notified(Status::Info, "Send is running in the background.");
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Sent to 2 readers." && notification.status == Status::Success
+    });
     mail.assert_queued_times::<Message>(2);
     // Each reader's note greets them by their own name.
     for (email, first_name) in [("ada@example.com", "Ada"), ("grace@example.com", "Grace")] {
@@ -876,6 +882,40 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
         .await
         .assert_forbidden();
     mail.assert_queued_times::<Message>(2);
+    Ok(())
+}
+
+/// Sending reaches every reader on the list, so it runs off the request: the editor's page answers
+/// before a single email is queued, and the job sends the issue as the editor.
+#[laravel::test]
+async fn an_issue_is_sent_on_the_queue_off_the_editors_request(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed }).await?;
+    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) }).await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .call_action::<IssueResource, SendIssue>(ready.id, ())
+        .acting_as(&editor)
+        .await
+        .assert_redirect();
+    queue.assert_action_queued::<SendIssue>().assert_bulk_batch(1);
+    assert_eq!(
+        Issue::find_or_fail(ready.id).await?.status,
+        IssueStatus::Draft,
+        "the job sends it"
+    );
+
+    let (jobs, finished) = queue.queued_run::<IssueResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    let notifications = notification::fake();
+    app.callback(finished).finally().await?;
+    assert_eq!(Issue::find_or_fail(ready.id).await?.status, IssueStatus::Sent);
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Sent to 1 reader."
+    });
     Ok(())
 }
 

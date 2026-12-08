@@ -1,7 +1,8 @@
 // The subscribers list's selection under its column searches: a search of the Email column clears the rows selected
 // before it, and "Select all" followed by a deselected row runs Unsubscribe on the readers that the column search
 // matches and no other. The search finds the subscribed readers whose address has a name ending in "h", more than a
-// page of them, and the scenario unsubscribes every one but the first, counting from the matches it reads.
+// page of them, and the scenario unsubscribes every one but the first, counting from the matches it reads. Unsubscribe
+// runs on the queue, which the E2E server runs at once, so the page shows the run done under the top bar.
 import { expect, logIn, records, test, toast } from './support';
 
 test('Unsubscribe on every reader that an Email search matches but one runs on those readers alone', async ({
@@ -33,7 +34,13 @@ test('Unsubscribe on every reader that an Email search matches but one runs on t
     await bar.getByRole('button', { name: 'Unsubscribe' }).click();
     const confirmation = page.getByRole('alertdialog', { name: `Unsubscribe (${run} subscribers)` });
     await confirmation.getByRole('button', { name: 'Unsubscribe' }).click();
-    await toast(page, `Unsubscribe: done for ${run}.`).waitFor();
+    await toast(page, 'Unsubscribe is running in the background.').waitFor();
+    const progress = page.getByRole('list', { name: 'Running in the background' });
+    await expect(progress.getByRole('progressbar', { name: `Unsubscribe on ${run} records` })).toHaveAttribute(
+        'aria-valuenow',
+        '100',
+    );
+    await expect(progress).toContainText('Done');
     await expect(readers, 'the subscribed readers the search matches are the one kept').toHaveCount(1);
     await expect(readers.first()).toContainText(kept.trim());
 });

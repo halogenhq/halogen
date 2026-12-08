@@ -8,8 +8,10 @@ use crate::admin::resources::IssueResource;
 use crate::models::{Issue, IssuePolicy, IssueStatus, Subscriber, SubscriberStatus, User};
 
 /// Sends an issue to every subscribed reader, from its View page, where the editor reads it through
-/// first. Its note greets each reader by their own name. Each email waits in the queue for the send to
-/// commit, and a sent issue no longer changes.
+/// first. Its note greets each reader by their own name. The send runs on the queue, since the list
+/// runs to thousands of readers: the page answers at once, and a notification tells the editor how
+/// many readers it reached. Each email waits in the queue for the send to commit, and a sent issue no
+/// longer changes.
 #[derive(Action)]
 pub struct SendIssue;
 
@@ -22,6 +24,7 @@ impl Action<IssueResource> for SendIssue {
             .icon(Icon::Send)
             .requires_confirmation()
             .modal_description_with(|issue| format!("Every subscribed reader receives #{} now.", issue.number))
+            .queued()
             .visible(|issue| issue.status != IssueStatus::Sent)
             .disabled(|issue| issue.sections.0.is_empty())
     }

@@ -1,7 +1,7 @@
 //! The subscribers: a long list that pages by number with links to its ends, counts its first
 //! 10,000 readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at
-//! once; the double opt-in that a new reader gets, the View page that support reads, and the list's
-//! charts.
+//! once, on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new
+//! reader gets, the View page that support reads, and the list's charts.
 
 use std::sync::{Arc, Mutex};
 
@@ -9,14 +9,14 @@ use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, Unsub
 use app::admin::resources::{SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
-use halogen::{Notification, NotificationAction};
+use halogen::{Notification, NotificationAction, Status};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use laravel::url;
+use laravel::{notification, queue, url};
 use serde_json::{Value, json};
 
 use crate::support::staff;
@@ -531,6 +531,8 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         message: "The printer broke; the issue goes out on Monday.".into(),
     };
 
+    // The email runs on the queue, which the tests run at once, and tells the editor when it's out.
+    let notifications = notification::fake();
     let emailed = app
         .halogen()
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
@@ -538,9 +540,13 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .from(&app.halogen().index_url::<SubscriberResource>())
         .follow_redirects()
         .await;
-    emailed
-        .assert_halogen()
-        .assert_notification(Notification::new("Emailed 2 readers.").status(halogen::Status::Success));
+    emailed.assert_halogen().assert_notified(
+        Status::Info,
+        "Email the selected subscribers is running in the background.",
+    );
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Emailed 2 readers." && notification.status == Status::Success
+    });
     mail.assert_queued_times::<Message>(1);
     mail.assert_queued_where::<Message>(|queued| {
         queued.has_to(&moderator.email)
@@ -558,6 +564,133 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         .await
         .assert_redirect();
     mail.assert_queued_times::<Message>(1);
+    Ok(())
+}
+
+/// `count` subscribed readers, `reader0@example.com` on.
+async fn readers(count: usize) -> laravel::Result<()> {
+    for index in 0..count {
+        reader(&format!("reader{index}@example.com"), SubscriberStatus::Subscribed).await?;
+    }
+    Ok(())
+}
+
+/// How many readers no longer receive the newsletter.
+async fn unsubscribed() -> laravel::Result<u64> {
+    Subscriber::query()
+        .filter(Subscriber::status.eq(SubscriberStatus::Unsubscribed))
+        .count()
+        .await
+}
+
+/// Unsubscribing a partner's closed list selects every reader on it, more than a request can write
+/// in time, so it runs on the queue: a job for each chunk of 100 readers, each of which checks the
+/// policy and the action again, and a notification that tells the editor what it did.
+#[laravel::test]
+async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    readers(250).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as(&moderator)
+        .from(&app.halogen().index_url::<SubscriberResource>())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Unsubscribe is running in the background.")
+        .equals("queuedRuns.0.label", "Unsubscribe")
+        .equals("queuedRuns.0.records", 250)
+        .equals("queuedRuns.0.progress", 0)
+        .equals("queuedRuns.0.isFinished", false);
+    queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(3);
+    assert_eq!(unsubscribed().await?, 0, "the request unsubscribes no one");
+
+    // Support unsubscribed one of them meanwhile, so the job that reaches them skips them.
+    let mut gone = Subscriber::query()
+        .filter(Subscriber::email.eq("reader120@example.com"))
+        .first()
+        .await?
+        .expect("the reader");
+    gone.update().status(SubscriberStatus::Unsubscribed).await?;
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).total_jobs(3).finally().await?;
+
+    assert_eq!(unsubscribed().await?, 250);
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Unsubscribe: done for 249, skipped 1." && notification.status == Status::Warning
+    });
+    Ok(())
+}
+
+/// The editor cancels a run that went to the wrong list: the jobs that hadn't started never run, and
+/// the notification counts their readers as not attempted. Another member can't cancel it.
+#[laravel::test]
+async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let colleague = staff(Role::Moderator).await?;
+    readers(250).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as(&moderator)
+        .await
+        .assert_redirect();
+    let page = app
+        .halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    let id = page
+        .prop("queuedRuns.0.id")
+        .and_then(Value::as_str)
+        .expect("the run's batch")
+        .to_owned();
+    let cancel = format!("/admin/queued-runs/{id}");
+    assert!(
+        page.prop("queuedRuns.0.cancelUrl")
+            .and_then(Value::as_str)
+            .is_some_and(|url| url.ends_with(&cancel))
+    );
+
+    app.delete(&cancel).acting_as(&colleague).await.assert_not_found();
+    app.delete(&cancel).acting_as(&moderator).await.assert_redirect();
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns.0.isCancelled", true);
+
+    // The first chunk ran before the cancel.
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    app.job(jobs[0].clone()).await.assert_succeeded();
+    app.callback(finished).total_jobs(3).cancelled().finally().await?;
+    assert_eq!(unsubscribed().await?, 100);
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Unsubscribe: done for 100, skipped 150."
+            && notification
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains("150 not attempted: the run was cancelled."))
+    });
+    // A cancelled run shows once more, then leaves the pages.
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns", json!([]));
     Ok(())
 }
 
