@@ -2513,7 +2513,8 @@ modalDescription?: string | null,
  */
 modalSubmitActionLabel?: string | null,
 /**
- * The icon beside the heading, which a confirmation defaults to a warning sign.
+ * The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+ * none unless set.
  */
 modalIcon?: Icon | null,
 /**
@@ -11598,7 +11599,8 @@ modalDescription?: string | null,
  */
 modalSubmitActionLabel?: string | null,
 /**
- * The icon beside the heading, which a confirmation defaults to a warning sign.
+ * The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+ * none unless set.
  */
 modalIcon?: Icon | null,
 /**

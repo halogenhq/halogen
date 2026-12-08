@@ -83,7 +83,8 @@ pub struct Action {
     /// The label of the button that runs the action, which defaults to the action's label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_submit_action_label: Option<String>,
-    /// The icon beside the heading, which a confirmation defaults to a warning sign.
+    /// The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+    /// none unless set.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub modal_icon: Option<Icon>,
     /// How wide the modal is at most, set on every action that opens one: unless the action sets

@@ -424,7 +424,106 @@ describe('RecordActions', () => {
             }),
         );
     });
+
+    it("shows the View modal's fields as the modal's own, with no page card, in a bottom sheet on a phone (U7, U16)", async () => {
+        windowBelow('40rem');
+        const request = vi.fn().mockResolvedValue({
+            data: JSON.stringify({
+                component: 'Halogen/Resources/View',
+                props: {
+                    resource: {
+                        ...resource,
+                        form: {
+                            columns: {},
+                            components: [{ component: 'TextInput', name: 'title', label: 'Title', required: false }],
+                        },
+                    },
+                    record: { id: 1, title: 'Hello' },
+                    optionLabels: {},
+                    entryUrls: {},
+                },
+            }),
+        });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const view: Action = { name: 'view', label: 'View', requiresConfirmation: false, inModal: true };
+        renderActions([view], { view: { url: 'https://app.test/admin/posts/1' } });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'View' }));
+        });
+        await screen.findByText('View Hello');
+        const dialog = screen.getByRole('dialog');
+        expect(dialog.getAttribute('data-presentation')).toBe('sheet');
+        expect(within(dialog).getByText('Title')).not.toBeNull();
+        expect(dialog.querySelector('.section-card')).toBeNull();
+    });
+
+    it("warns with an icon in a danger action's confirmation alone, in the action's colour (U16)", async () => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+        renderActions([publish], { publish: {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+        });
+        const confirmation = await screen.findByRole('alertdialog');
+        expect(confirmation.querySelector('[data-slot="alert-dialog-media"], svg[aria-hidden]')).toBeNull();
+        cleanup();
+
+        renderActions([destroy], { delete: {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        });
+        const media = (await screen.findByRole('alertdialog')).querySelector('[data-slot="alert-dialog-media"]');
+        expect(media?.className).toContain('bg-danger-subtle');
+        expect(media?.querySelector('svg')).not.toBeNull();
+    });
+
+    it("shows an action's form in a dialog from sm up and in a bottom sheet below it (U16)", async () => {
+        const form = { ...changeAuthor, slideOver: false };
+        renderActions([form], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('dialog');
+        cleanup();
+
+        windowBelow('40rem');
+        renderActions([form], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        expect((await screen.findByRole('dialog')).getAttribute('data-presentation')).toBe('sheet');
+    });
+
+    it("keeps a modal's buttons on one row, the action's first, and moves those with no room into More (B13)", async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: this.hasAttribute('data-toolbar-more') ? 30 : 60 } as DOMRect;
+        });
+        const footer: Action = { name: 'preview', label: 'Preview', requiresConfirmation: false };
+        renderActions([{ ...changeAuthor, slideOver: false, extraFooterActions: [footer] }], { 'change-author': {} });
+        await act(async () => {
+            fireEvent.click(screen.getByRole('button', { name: 'Change author' }));
+        });
+        const dialog = await screen.findByRole('dialog');
+        const row = dialog.querySelector<HTMLElement>('.overflow-toolbar')!;
+        const items = [...row.querySelectorAll('[data-toolbar-item]')];
+        expect(items.map((item) => item.textContent)).toEqual(['Change author', 'Preview', 'Cancel']);
+        expect(items.map((item) => item.hasAttribute('data-overflow'))).toEqual([false, true, true]);
+        expect(within(row).getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
+    });
 });
+
+/** A window narrower than the theme's `width`, as `matchMedia` answers the theme's queries. */
+function windowBelow(width: string) {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query) =>
+            ({
+                matches: query === `(width < ${width})`,
+                media: query,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+            }) as unknown as MediaQueryList,
+    );
+}
 
 /** The classes of the trigger of `action` in `view`. */
 function triggerClasses(action: Action, view: ActionView) {
