@@ -31,6 +31,7 @@ pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::search::{
     contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
 };
+pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;

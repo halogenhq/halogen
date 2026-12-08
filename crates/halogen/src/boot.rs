@@ -500,6 +500,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
         }
         problems.extend(self.multi_factor_authentication_problem());
         problems.extend(self.tenancy_problems());
+        problems.extend(crate::tenancy::ownership::panel_problems(self));
         problems.extend(crate::navigation::problems(self));
         problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;

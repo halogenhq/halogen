@@ -25,6 +25,10 @@ use crate::page::Page;
 use crate::resource::{BoxFuture, key_segment};
 use crate::schema::Icon;
 
+pub(crate) mod ownership;
+
+pub use ownership::{OwnedBy, TenantOwnership, TenantType};
+
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
 /// a model with a `halogen::columns!` line, found by its route key or the
 /// [`tenant_slug_attribute`](crate::Panel::tenant_slug_attribute), which the tenant menu shows by

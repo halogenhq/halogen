@@ -1,0 +1,31 @@
+error[E0277]: `laravel::model::Column<Pitch, std::option::Option<i64>>` can't hold the tenant of a record
+  --> tests/ui/tenant_ownership_of_an_option.rs:59:44
+   |
+54 | / #[halogen::resource(
+55 | |     model = Pitch,
+56 | |     policy = PitchPolicy,
+57 | |     user = User,
+58 | |     tenant = Publication,
+59 | |     tenant_ownership_relationship = Pitch::publication_id
+   | |                                            ^^^^^^^^^^^^^^ expected a column of the tenant's key, a `#[belongs_to]` relation or a `#[belongs_to_many]` relation to the tenants
+60 | | )]
+   | |__- required by a bound introduced by this call
+   |
+   = note: a column holds a record's tenant when its type is the tenant's key, never an `Option`, so that every record has one
+   = note: a `#[belongs_to_many]` relation holds them when it relates the tenants' model, with a join table of no columns of its own
+help: the trait `TenantOwner<_>` is not implemented for `Column<Pitch, std::option::Option<i64>>`
+      but trait `TenantOwner<ByColumn>` is implemented for `Column<Pitch, i64>`
+  --> tests/ui/tenant_ownership_of_an_option.rs:54:1
+   |
+54 | / #[halogen::resource(
+55 | |     model = Pitch,
+56 | |     policy = PitchPolicy,
+57 | |     user = User,
+58 | |     tenant = Publication,
+59 | |     tenant_ownership_relationship = Pitch::publication_id
+60 | | )]
+   | |__^
+   = help: for that trait implementation, expected `i64`, found `std::option::Option<i64>`
+   = note: there are multiple different versions of crate `laravel` in the dependency graph
+   = help: you can use `cargo tree` to explore your dependency tree
+   = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)

@@ -370,8 +370,8 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
 
     /// Caches the widget's data through `cache::flexible`: for `fresh`, the cached data shows as it
     /// is, and until `stale` it still shows while it is computed again in the background. The cache
-    /// key holds the widget, the page's validated filters, its table query or record, and the user,
-    /// whose query scope the data follows.
+    /// key holds the widget, the page's validated filters, its table query or record, the user,
+    /// whose query scope the data follows, and in a panel with tenants, the request's tenant.
     pub fn cache(mut self, fresh: Span, stale: Span) -> Self {
         self.cache = Some((fresh, stale));
         self
@@ -691,6 +691,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             serde_json::to_string(&user.auth_id())?,
             serde_json::to_string(&location)?,
             scoped_query(&query_string, &self.name),
+            serde_json::to_string(&crate::tenancy::ownership::cache_scope())?,
         )
             .hash(&mut hasher);
         let key = format!("halogen:widget:{}:{:016x}", self.type_name, hasher.finish());

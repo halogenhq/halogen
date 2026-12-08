@@ -28,6 +28,7 @@ use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
 use crate::schema::props::{RecordGroup, SortLevel};
 use crate::schema::{self, Icon};
 use crate::table::{FilterValue, MAX_FILTER_VALUES, TAB, read_filter_key};
+use crate::tenancy::TenantOwnership;
 use crate::widgets::WidgetConfiguration;
 
 /// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
@@ -130,6 +131,21 @@ pub trait Resource<U>: Send + Sync {
     /// What keeps the resource from booting, such as a form field it can't save or a cursor-paginated
     /// table sorted by a nullable column, each naming the resource: the panel reports them at boot.
     fn problems(&self) -> &[String];
+
+    /// Whose the resource's records are in a panel with tenants, as `tenant` and
+    /// `tenant_ownership_relationship`, or `without_tenant_scope`, declare it: the panel's boot checks
+    /// it against the panel's tenants. Undeclared by default, as a relation manager's records keep to
+    /// their own resource's.
+    fn tenant_ownership(&self) -> TenantOwnership {
+        TenantOwnership::Undeclared
+    }
+
+    /// Whether the resource's pages need the tenant's subscription, as
+    /// `requires_tenant_subscription = true` asks, or not even under the panel's requirement, as
+    /// `= false` does. None follows the panel's.
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        None
+    }
 
     /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
     /// how the resource pages, projects and authorizes. None for a relation manager's records, which

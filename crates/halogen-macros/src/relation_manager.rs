@@ -276,6 +276,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         simple: false,
         cluster: None,
         global_search: None,
+        tenancy: Default::default(),
     };
     Ok((
         args,
