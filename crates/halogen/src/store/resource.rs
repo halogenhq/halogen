@@ -623,7 +623,10 @@ impl<R: StoreResource> StoreParts<R> {
             .await?;
         input.stop_precognition(|_| {})?;
         let record = stored.map(Value::Object);
-        let files = input.store_files(form, &self.labels.slug, record.as_ref()).await?;
+        let key = except.map(Value::String);
+        let files = input
+            .store_files(form, &self.labels.slug, record.as_ref(), key.as_ref())
+            .await?;
         let data = input.take_data();
         input.finish()?;
         Ok((data, files))
