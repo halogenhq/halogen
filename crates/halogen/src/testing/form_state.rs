@@ -28,7 +28,7 @@ use crate::schema::FormStatePatch;
 /// page's. Awaiting it sends the request, which an error answers as any other, such as `403`:
 /// [`FormStateResponse`] reaches the framework's `TestResponse` assertions too.
 pub struct TestFormState<M> {
-    request: TestRequest,
+    pub(super) request: TestRequest,
     key: Option<String>,
     field: Option<&'static str>,
     state: Map<String, Value>,
