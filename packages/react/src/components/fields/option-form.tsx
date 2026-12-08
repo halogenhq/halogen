@@ -1,10 +1,12 @@
 import type { OptionForm, SelectOption } from '@halogenhq/core';
 import { http } from '@inertiajs/react';
+import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/lib/form-store';
@@ -50,12 +52,12 @@ export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
     }, [url]);
 
     return (
-        <Dialog
+        <ResponsiveDialog
             open={open}
             onOpenChange={(next: boolean) => !busy && setOpen(next)}
             onOpenChangeComplete={(next: boolean) => !next && onClosed()}
         >
-            <DialogContent className={modalWidth(null, '2xl')}>
+            <ResponsiveDialogContent className={cn('@container', modalWidth(null, '2xl'))}>
                 <DialogHeader className="pe-8">
                     <DialogTitle>{form?.heading ?? title}</DialogTitle>
                 </DialogHeader>
@@ -77,8 +79,8 @@ export function OptionFormDialog({ url, title, onSaved, onClosed }: Props) {
                 ) : (
                     <Skeleton className="h-24 w-full" />
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 
