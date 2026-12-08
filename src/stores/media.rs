@@ -10,6 +10,7 @@ use halogen::form::FormData;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
 use laravel::container::singleton;
+use laravel::db;
 use laravel::model::update;
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
@@ -104,6 +105,27 @@ fn path(name: &str) -> String {
 /// How an article's content holds the image named `name`: its path, in the `data-id` of its `<img>`.
 fn reference(name: &str) -> String {
     format!(r#"data-id="{}""#, path(name))
+}
+
+/// Points the articles that show the image named `from` at its new name, `to`, all together or none.
+/// The transaction locks them first, so a save of one of them waits for the rename and then finds
+/// its version stale, rather than one of the two writes overwriting the other.
+async fn follow(from: &str, to: &str) -> laravel::Result<()> {
+    let (from, to) = (reference(from), reference(to));
+    db::transaction(async |_| {
+        let articles = Post::query()
+            .filter(Post::content.contains(from.as_str()))
+            .lock_for_update()
+            .get()
+            .await?;
+        for mut post in articles {
+            let content = post.content.as_deref().map(|content| content.replace(&from, &to));
+            let lock_version = post.lock_version + 1;
+            update!(post { content, lock_version }).await?;
+        }
+        Ok(())
+    })
+    .await
 }
 
 /// Whether `name` names an image directly in the folder: a file name with an image's extension,
@@ -209,15 +231,10 @@ impl RecordStore<User> for MediaStore {
             return Err(errors.into());
         }
         disk.move_to(&path(&current.name), &path(&name)).await?;
-        let (from, to) = (reference(&current.name), reference(&name));
-        let articles = Post::query()
-            .filter(Post::content.contains(from.as_str()))
-            .get()
-            .await?;
-        for mut post in articles {
-            let content = post.content.as_deref().map(|content| content.replace(&from, &to));
-            let lock_version = post.lock_version + 1;
-            update!(post { content, lock_version }).await?;
+        if let Err(error) = follow(&current.name, &name).await {
+            // The articles still show the image by its old name, which it gets back.
+            disk.move_to(&path(&name), &path(&current.name)).await?;
+            return Err(error);
         }
         let renamed = image(&disk, &name).await?.ok_or_else(|| laravel::abort(404))?;
         Ok(Stored::Saved(renamed))

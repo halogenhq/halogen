@@ -1,17 +1,18 @@
 //! The Media library at `/admin/media`, a resource over `MediaStore`: the editors browse the images by
-//! name, size and date, rename them from their edit page under the version check and delete the ones
+//! name, size and date, rename them from their edit page under the version check, beside the saves of
+//! the articles that show them, and delete the ones
 //! that no article shows, the board browses them, and the writers and moderators get a `403`.
 
-use app::admin::resources::MediaResource;
-use app::models::{Role, User};
+use app::admin::resources::{MediaResource, PostResource};
+use app::models::{Post, Role, User};
 use app::stores::MediaFile;
 use halogen::action::DeleteAction;
 use halogen::events::{RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
 use halogen::{RecordAbility, Status};
-use laravel::event;
 use laravel::model::update;
 use laravel::testing::prelude::*;
+use laravel::{event, task};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
 use crate::support::{ActingAsStaff, draft, staff};
@@ -127,6 +128,70 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
         .await
         .assert_invalid(&["name"]);
     local.assert_contents("posts/saigon-stage.jpg", STAGE).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_each_other(
+    app: Application,
+) -> laravel::Result<()> {
+    fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let mut shown = draft(&writer, "The Hanoi meetup, in pictures").await?;
+    let article = r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-room.jpg">"#;
+    update!(shown {
+        content: Some(article.to_owned())
+    })
+    .await?;
+    let shown = Post::find_or_fail(shown.id).await?;
+    let image_version = opened_version(&app, &editor, "hanoi-room.jpg").await;
+    let edit = app.halogen().edit_url::<PostResource>(shown.id);
+
+    // The writer saves a new title, from the version his edit page opened, as the editor renames the
+    // image. Whichever goes first, the other never writes over it: the rename follows the image into
+    // the saved article, or the writer's save finds the article changed and writes nothing.
+    let rename = app
+        .halogen()
+        .update::<MediaResource>(
+            "hanoi-room.jpg",
+            FormData::new()
+                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
+                .version(image_version),
+        )
+        .acting_as_staff(&editor)
+        .into_future();
+    let save = app
+        .halogen()
+        .update::<PostResource>(
+            shown.id,
+            FormData::new()
+                .set(Post::title, "The Hanoi meetup, in twelve pictures")
+                .set(Post::excerpt, shown.excerpt.clone())
+                .set(Post::cover_licensed, shown.cover_licensed)
+                .set(Post::content, shown.content.clone())
+                .version(json!(shown.lock_version)),
+        )
+        .acting_as_staff(&writer)
+        .from(&edit)
+        .follow_redirects()
+        .into_future();
+    let (renamed, saved) = task::join!(rename, save);
+    renamed.assert_redirect();
+    let saved = saved.assert_halogen();
+    let conflicted = saved.page().flash.get("conflict").is_some();
+
+    let reloaded = Post::find_or_fail(shown.id).await?;
+    assert_eq!(
+        reloaded.content.as_deref(),
+        Some(r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-meetup-room.jpg">"#),
+        "the article shows the image by its new name"
+    );
+    let expected = match conflicted {
+        true => ("The Hanoi meetup, in pictures", shown.lock_version + 1),
+        false => ("The Hanoi meetup, in twelve pictures", shown.lock_version + 2),
+    };
+    assert_eq!((reloaded.title.as_str(), reloaded.lock_version), expected);
     Ok(())
 }
 
