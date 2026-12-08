@@ -1,6 +1,8 @@
 use halogen::auth::{
-    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys, Passkey,
+    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
+use laravel::auth::social;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
 use laravel::db::Json;
@@ -119,6 +121,41 @@ halogen::columns!(User);
 impl From<&User> for Address {
     fn from(user: &User) -> Self {
         Address::new(&user.email).with_name(&user.name)
+    }
+}
+
+/// A staff member's new address replaces the old one only once they open the link that the panel
+/// mails to it, and the old address can take the change back for a day.
+impl HasEmailChangeVerification for User {
+    async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
+        self.update().email(email).email_verified_at(laravel::now()).await
+    }
+
+    async fn find_for_email_change(id: i64) -> laravel::Result<Option<Self>> {
+        User::find(id).await
+    }
+}
+
+/// Staff sign in with GitHub when their GitHub account's verified address is their staff address:
+/// the panel never creates an account, which only admins do by inviting staff.
+impl HasSocialLogin for User {
+    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
+        match profile.verified_email() {
+            Some(email) => User::query().filter(User::email.eq(email)).first().await,
+            None => Ok(None),
+        }
+    }
+}
+
+/// Admins see the panel as a writer sees it, to answer "I can't find my draft", and nobody acts as an
+/// admin.
+impl HasImpersonation for User {
+    fn can_impersonate(&self) -> bool {
+        self.is_admin()
+    }
+
+    async fn find_for_impersonation(id: i64) -> laravel::Result<Option<Self>> {
+        User::find(id).await
     }
 }
 

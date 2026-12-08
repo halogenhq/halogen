@@ -1,24 +1,29 @@
 //! The panel's auth pages (P14): the password reset, the email verification prompt, the profile and
-//! its password update, over laravel-rust's `Passwords`, `EmailVerification` and `Auth`.
+//! its password update, over laravel-rust's `Passwords`, `EmailVerification` and `Auth`, and the
+//! profile's email change, which waits for its link (P51).
 
-use crate::support::ActingAsStaff;
+use crate::support::{ActingAsStaff, staff};
 use app::admin::profile::{Profile, ProfilePage};
-use app::models::User;
+use app::models::{Role, User};
 use halogen::Status;
+use halogen::events::{EmailChangeRequested, EmailChangeReverted, EmailChanged};
+use halogen::testing::assert_security_event;
 use halogen::testing::prelude::*;
 use laravel::auth::{ResetPasswordEmail, VerificationEmail};
 use laravel::http::client::Attachment;
-use laravel::mail;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
+use laravel::{event, mail};
 use serde_json::json;
 
 const LINK_SENT: &str = "If an account matches, we've emailed it a link to reset its password.";
 const RESET: &str = "Your password has been reset. You can log in with it now.";
 const VERIFICATION_SENT: &str = "We've emailed you a new verification link.";
+const CHANGE_SENT: &str = "We've emailed a link to new@example.test. Your address changes once you open it.";
+const CHANGE_EXPIRED: &str = "This link is invalid or has expired.";
 
 /// The profile's input, in English.
 fn profile() -> FormData<Profile> {
@@ -464,8 +469,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
         .assert_redirect_to("/admin/profile");
     app.travel(1.minutes());
     change_email("password").await.assert_redirect_to("/admin/profile");
-    let ada = User::find_or_fail(ada.id).await?;
-    assert_eq!(ada.email, "new@example.test");
+    mail.email_change_verification_url("new@example.test");
     Ok(())
 }
 
@@ -526,34 +530,88 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
         .await;
     mail.assert_nothing_sent();
 
+    // The new address waits aside: the profile keeps the old one, verified, until the link is opened.
+    let events = event::fake();
     let saved = submit("new@example.test", Some("password")).await;
     saved.assert_redirect_to("/admin/profile");
     let ada = User::find_or_fail(ada.id).await?;
-    assert_eq!(ada.email, "new@example.test");
-    assert!(ada.email_verified_at.is_none());
-
-    // The profile leads to the prompt, which sends the new address a link as it shows.
-    let profile = app
-        .get("/admin/profile")
+    assert_eq!(ada.email, "ada@example.test");
+    assert!(ada.email_verified_at.is_some());
+    assert_security_event::<EmailChangeRequested>(&events, |event| event.actor == json!(ada.id));
+    app.get("/admin/profile")
         .acting_as_staff(&ada)
         .with_cookies_from(&saved)
-        .await;
-    profile.assert_redirect_to("/admin/verify-email");
-    let prompt = app
-        .get("/admin/verify-email")
-        .acting_as_staff(&ada)
-        .with_cookies_from(&profile)
-        .await;
-    prompt.assert_redirect_to("/admin/verify-email");
-    mail.assert_queued_where::<VerificationEmail>(|email| email.has_to("new@example.test"));
-    app.get("/admin/verify-email")
-        .acting_as_staff(&ada)
-        .with_cookies_from(&prompt)
         .await
         .assert_halogen()
-        .component("Halogen/Auth/EmailVerificationPrompt")
-        .assert_notified(Status::Success, VERIFICATION_SENT);
-    mail.assert_queued_times::<VerificationEmail>(1);
+        .assert_notified(Status::Info, CHANGE_SENT);
+    mail.assert_queued_times::<VerificationEmail>(0);
+
+    // The link mailed to the new address makes it Ada's, for Ada alone, once.
+    let link = mail.email_change_verification_url("new@example.test");
+    let bob = staff(Role::Author).await?;
+    app.get(link.as_str()).acting_as_staff(&bob).await.assert_forbidden();
+    app.get(link.as_str())
+        .acting_as_staff(&ada)
+        .await
+        .assert_redirect_to("/admin");
+    let ada = User::find_or_fail(ada.id).await?;
+    assert_eq!(ada.email, "new@example.test");
+    assert!(ada.email_verified_at.is_some());
+    assert_security_event::<EmailChanged>(&events, |event| event.actor == json!(ada.id));
+    let again = app.get(link.as_str()).acting_as_staff(&ada).await;
+    again.assert_redirect_to("/admin");
+    app.get("/admin")
+        .acting_as_staff(&ada)
+        .with_cookies_from(&again)
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, CHANGE_EXPIRED);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let events = event::fake();
+    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
+    let change = |email: &'static str| {
+        let input = profile()
+            .set(Profile::name, "Ada")
+            .set(Profile::email, email)
+            .set(Profile::current_password, Some("password".to_owned()));
+        app.halogen().submit::<ProfilePage>(input).acting_as_staff(&ada)
+    };
+
+    // A change that went through goes back to the old address, which the notice's link opens without a login.
+    change("stolen@example.test").await.assert_redirect_to("/admin/profile");
+    let verify = mail.email_change_verification_url("stolen@example.test");
+    let revert = mail.email_change_revert_url(&ada);
+    app.get(verify.as_str())
+        .acting_as_staff(&ada)
+        .await
+        .assert_redirect_to("/admin");
+    assert_eq!(User::find_or_fail(ada.id).await?.email, "stolen@example.test");
+    app.get(revert.as_str()).await.assert_redirect_to("/admin/login");
+    let restored = User::find_or_fail(ada.id).await?;
+    assert_eq!(restored.email, "ada@example.test");
+    assert!(restored.email_verified_at.is_some());
+    assert_security_event::<EmailChangeReverted>(&events, |event| event.actor == json!(ada.id));
+
+    // A change that waits is called off: its link no longer works.
+    change("other@example.test").await.assert_redirect_to("/admin/profile");
+    let verify = mail.email_change_verification_url("other@example.test");
+    let revert = mail.email_change_revert_url(&restored);
+    app.get(revert.as_str()).await.assert_redirect_to("/admin/login");
+    app.get(verify.as_str())
+        .acting_as_staff(&restored)
+        .await
+        .assert_redirect_to("/admin");
+    assert_eq!(User::find_or_fail(ada.id).await?.email, "ada@example.test");
+
+    // A link whose signature was tampered with is refused.
+    app.get(revert.replace("signature=", "signature=0").as_str())
+        .await
+        .assert_forbidden();
     Ok(())
 }
 
