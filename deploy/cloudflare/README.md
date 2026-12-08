@@ -27,11 +27,11 @@ cd path/to/halogen
     cd /src/examples/demo
     export CARGO_TARGET_DIR=/target CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=x86_64-linux-gnu-gcc \
       CC_x86_64_unknown_linux_gnu=x86_64-linux-gnu-gcc AR_x86_64_unknown_linux_gnu=x86_64-linux-gnu-ar \
-      CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_BUILD_JOBS=2 CARGO_PROFILE_RELEASE_STRIP=symbols
+      CARGO_PROFILE_RELEASE_OPT_LEVEL=1 CARGO_BUILD_JOBS=1 CARGO_PROFILE_RELEASE_STRIP=symbols
     cargo build --release --locked -p halogen-demo --no-default-features --features sqlite --target x86_64-unknown-linux-gnu'
 ```
 
-Opt-level 1 and two jobs keep the build within a small Docker VM's memory.
+Opt-level 1 and one job keep the build within a small Docker VM's memory: compiling The Forge's crate beside another takes more than 6 GiB.
 
 Then, in this directory:
 
