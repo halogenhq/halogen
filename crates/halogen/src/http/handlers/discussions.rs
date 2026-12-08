@@ -249,7 +249,7 @@ async fn post<U: PanelUser>(
                 .find(reference, id)
                 .await?
                 .filter(|parent| parent.deleted_at.is_none())
-                .ok_or_else(|| laravel::abort_with(422, "The message that this replies to is gone."))?;
+                .ok_or_else(|| laravel::abort_with(422, panel.trans("discussions.reply_gone", &[])))?;
             // A reply to a reply joins its thread, which stays one level deep.
             Some(parent.parent.unwrap_or(parent.id))
         }
