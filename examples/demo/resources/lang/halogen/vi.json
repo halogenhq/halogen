@@ -247,7 +247,6 @@
     "table.selection.select_all": "Chọn tất cả :records phù hợp",
     "table.selection.clear": "Bỏ chọn tất cả",
     "table.selection.bar": ":label đã chọn",
-    "table.selection.more": "Thao tác khác",
     "table.bulk_delete.heading": "Xóa :records?",
     "table.bulk_delete.description": "Các :label đã chọn sẽ bị xóa vĩnh viễn. Những mục bạn không được phép xóa sẽ được bỏ qua.",
     "table.bulk_delete.submit": "Xóa :records",
