@@ -1,18 +1,20 @@
 //! The sign-up sheets of the meetups and the lists of partner newsletters, which the community team
 //! imports: a reader already on the list is updated by their address, and a new one is added as an
 //! import and gets the double opt-in. The organizers keep their sheets in Excel, and send a workbook
-//! or the CSV file that Excel saves, with semicolons and in Windows-1252 on a European machine.
+//! or the CSV file that Excel saves, with semicolons and in Windows-1252 on a European machine. A
+//! sheet is imported on a durable workflow, which goes on where it was when a worker stops.
 
 use std::sync::Mutex;
 
 use app::admin::resources::SubscriberResource;
 use app::models::{Role, Subscriber, SubscriberStatus, User};
+use halogen::import::{DurableImport, IMPORTED_ROWS_TABLE, QueuedImport};
 use halogen::testing::prelude::*;
 use halogen::{Notification, Status};
-use laravel::db::Json;
+use laravel::db::{self, Json};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel::{notification, queue};
+use laravel::{notification, queue, workflow};
 use rust_xlsxwriter::Workbook;
 
 use crate::support::staff;
@@ -207,22 +209,107 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
     Ok(())
 }
 
-#[laravel::test]
-async fn an_import_runs_over_a_queue_batch_of_a_job_for_each_hundred_rows(app: Application) -> laravel::Result<()> {
-    let moderator = staff(Role::Moderator).await?;
-    let queue = queue::fake();
+/// A sheet of `rows` readers, from `reader0@example.com` on.
+fn readers(rows: usize) -> String {
     let mut sheet = String::from("Email,First name\r\n");
-    for index in 0..250 {
+    for index in 0..rows {
         sheet.push_str(&format!("reader{index}@example.com,Reader\r\n"));
     }
+    sheet
+}
+
+#[laravel::test]
+async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let workflows = workflow::fake();
 
     app.halogen()
-        .import::<SubscriberResource>(&sheet, ImportMapping::new())
+        .import::<SubscriberResource>(&readers(250), ImportMapping::new())
         .acting_as(&moderator)
         .await
         .assert_redirect();
-    queue.assert_import_queued::<SubscriberResource, _>(3);
-    assert_eq!(Subscriber::query().count().await?, 0, "the jobs write the rows");
+    workflows.assert_started_times::<<SubscriberResource as DurableImport>::Workflow>(1);
+    assert_eq!(Subscriber::query().count().await?, 0, "the run writes the rows");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let colleague = staff(Role::Moderator).await?;
+    // The queue holds the first run's advance, so the run stays unfinished.
+    let _queue = queue::fake();
+    let import = async |user: &User| {
+        app.halogen()
+            .import::<SubscriberResource>(&readers(3), ImportMapping::new())
+            .acting_as(user)
+            .header("accept", "application/json")
+            .await
+    };
+
+    import(&moderator).await.assert_redirect();
+    let response = import(&moderator).await;
+    response.assert_unprocessable();
+    assert_eq!(
+        response.json()["errors"]["file"][0],
+        "Your last import here is still running. Import this file once it has finished."
+    );
+    // Another member's import runs beside it.
+    import(&colleague).await.assert_redirect();
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it_wrote(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let notifications = notification::fake();
+    let resource = SubscriberResource::default();
+    let importer = halogen::Resource::<User>::importer(&resource).expect("the subscribers import");
+    let rows = (0..150)
+        .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
+        .collect();
+    let headers = vec!["Email".to_owned(), "First name".to_owned()];
+    let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
+    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The worker stopped in the first chunk after it had written 40 rows, each recorded with its write.
+    for line in 0..40_i64 {
+        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" }).await?;
+        db::table(IMPORTED_ROWS_TABLE)
+            .insert(db::values! { import_id: import.id(), line: line })
+            .await?;
+    }
+    let token = import.batch_token(0);
+
+    let run = app
+        .workflow(SubscriberResource::workflow(moderator.clone(), import.clone()))
+        .claim(&token)
+        .with_step("dispatch batch 0", ())
+        .await;
+    run.assert_waiting_for(&token);
+    run.resume(&token, ())
+        .await
+        .assert_step_ran("complete batch 0")
+        .assert_completed();
+
+    assert_eq!(Subscriber::query().count().await?, 150, "no reader is added twice");
+    let written = Subscriber::query()
+        .filter(Subscriber::first_name.eq("Written"))
+        .count()
+        .await?;
+    assert_eq!(
+        written, 40,
+        "the rows written before the worker stopped are not written again"
+    );
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.body.as_deref() == Some("150 rows imported.")
+    });
+    let recorded = db::table(IMPORTED_ROWS_TABLE)
+        .filter(db::col("import_id").eq(import.id()))
+        .count()
+        .await?;
+    assert_eq!(recorded, 0, "the finished import forgets its rows");
     Ok(())
 }
 

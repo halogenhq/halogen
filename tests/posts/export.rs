@@ -7,11 +7,11 @@ use app::models::{Post, Role, Stage, Tag, User};
 use halogen::events::ExportDownloaded;
 use halogen::testing::Of;
 use halogen::testing::prelude::*;
-use halogen::{Panel, any_user};
+use halogen::{Notification, Panel, any_user};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
-use laravel::{event, queue, task};
+use laravel::{event, notification, queue, task};
 
 use crate::support::{Queries, draft, names, pending_comment, staff};
 
@@ -371,8 +371,53 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
         .component("Halogen/Resources/Index")
         .flash("toasts.0.title", "Export started")
         .flash("toasts.0.status", "info");
-    // A job for each 500 posts.
-    queue.assert_export_queued::<PostResource, _>(101);
+    // A job for each 10,000 posts of the list's order.
+    queue.assert_export_queued::<PostResource, _>(6);
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_of_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 50_001).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .sort(Post::id, SortDirection::Desc)
+        .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
+        .acting_as(&editor)
+        .await
+        .assert_redirect_to("/admin/posts?sort=-id");
+    let (jobs, finished) = queue.queued_export::<PostResource, _>();
+    let mut jobs = jobs.into_iter();
+    app.job(jobs.next().expect("the newest posts' job"))
+        .await
+        .assert_succeeded();
+    // Newest first, the posts drafted now sort where the first job has read already: they wait for the
+    // next export, and the jobs after it read the posts that the list held when the export started.
+    let late = [draft(&ann, "Late one").await?.id, draft(&ann, "Late two").await?.id];
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished.clone()).then().await?;
+    app.callback(finished).finally().await?;
+
+    let link = std::sync::Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("50001 rows exported.")
+    });
+    let link = link.into_inner().unwrap();
+    let file = app.get(link.as_str()).acting_as(&editor).await;
+    let ids = column(&rows(&file.assert_ok().text()), "ID");
+    assert_eq!(ids.len(), 50_001);
+    let unique: std::collections::HashSet<&String> = ids.iter().collect();
+    assert_eq!(unique.len(), 50_001, "no post is written twice");
+    assert!(late.iter().all(|id| !unique.contains(&id.to_string())));
     Ok(())
 }
 
