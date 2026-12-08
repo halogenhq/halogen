@@ -57,7 +57,7 @@ pub struct DiscussionDelivery {
     pub notification: schema::Notification,
 }
 
-/// Why a message notifies a user, which [`Panel::discussion_mail`] mails for those it names.
+/// Why a message notifies a user, which [`Panel::discussion_mail`](crate::Panel::discussion_mail) mails for those it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscussionReason {
