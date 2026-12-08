@@ -1,0 +1,3 @@
+[submodule "examples/demo"]
+	path = examples/demo
+	url = https://github.com/halogenhq/demo.git
