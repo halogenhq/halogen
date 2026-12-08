@@ -228,11 +228,12 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
 
 /// Each `make:halogen-*` generator, run on the installed skeleton with the flags that they all take,
 /// and what it writes.
-const GENERATORS: [&str; 25] = [
+const GENERATORS: [&str; 26] = [
     "make:halogen-resource --model User -G -F",
     "make:halogen-exporter --model User -G -F",
     "make:halogen-importer --model User -F",
     "make:halogen-relation-manager User posts --model User -F --path src/models/user.rs",
+    "make:halogen-panel Write -F",
     "make:halogen-cluster Website -F",
     "make:halogen-page Reports -F",
     "make:halogen-page Newsletter --form -F",
@@ -291,6 +292,7 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
     }
     // The generators that write no model's code refuse the model flags, which they parse as the others do.
     for generator in [
+        "make:halogen-panel Write -F --model User",
         "make:halogen-cluster Website -F --model User",
         "make:halogen-page Reports -F --model User",
         "make:halogen-component MapPicker -F -G",
