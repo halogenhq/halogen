@@ -1,13 +1,12 @@
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { PanelLeftIcon, XIcon } from 'lucide-react';
-import type { CSSProperties, ReactNode } from 'react';
+import { lazy, Suspense, type CSSProperties, type ReactNode } from 'react';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
-import { TenantMenu } from '@/components/tenant-menu';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
@@ -25,6 +24,11 @@ import { useTranslator } from '@/lib/i18n';
 
 /** The docked sidebar's id, which the toggles that open and close it control. */
 export const SIDEBAR_ID = 'halogen-sidebar';
+
+// Only a panel with tenants draws the tenant menu.
+export const TenantMenu = lazy(() =>
+    import('@/components/tenant-menu').then((module) => ({ default: module.TenantMenu })),
+);
 
 /** The width of the sidebar over the page, the registry's on a phone. */
 const SIDEBAR_WIDTH_OVER_PAGE = '18rem';
@@ -89,7 +93,11 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
-                <TenantMenu placement="sidebar" />
+                {panel.tenant?.menu && (
+                    <Suspense>
+                        <TenantMenu placement="sidebar" />
+                    </Suspense>
+                )}
             </SidebarHeader>
             <SidebarContent>
                 <RenderHook hook="sidebarNavStart" />

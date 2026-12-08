@@ -97,14 +97,14 @@ describe('the sidebar', () => {
         expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
     });
 
-    it('heads the navigation with the tenant menu of a panel with tenants, after the brand', () => {
+    it('heads the navigation with the tenant menu of a panel with tenants, after the brand', async () => {
         renderLayout(
             '/admin/forge/posts',
             { tenant: { name: 'The Anvil', url: 'https://example.com/admin/anvil', menu: {} } },
             member,
         );
         const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
-        const menu = within(sidebar).getByRole('button', { name: /The Anvil/ });
+        const menu = await within(sidebar).findByRole('button', { name: /The Anvil/ });
         const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
         expect(
             within(sidebar)
@@ -148,7 +148,7 @@ describe('a panel without navigation or without the topbar', () => {
         expect(screen.getByRole('banner').textContent).toContain('The Forge');
     });
 
-    it('puts the tenant menu in the topbar, after the brand', () => {
+    it('puts the tenant menu in the topbar, after the brand', async () => {
         renderLayout(
             '/admin/anvil/posts',
             {
@@ -157,7 +157,7 @@ describe('a panel without navigation or without the topbar', () => {
             },
             member,
         );
-        expect(within(screen.getByRole('banner')).getByRole('button', { name: /The Anvil/ })).toBeTruthy();
+        expect(await within(screen.getByRole('banner')).findByRole('button', { name: /The Anvil/ })).toBeTruthy();
     });
 
     it('heads the content with the breadcrumbs after the sidebar toggle', () => {

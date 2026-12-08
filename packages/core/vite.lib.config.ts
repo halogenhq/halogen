@@ -17,9 +17,10 @@ import pkg from './package.json' with { type: 'json' };
 // `@halogenhq/core/rich-content`, `src/heading.ts`, a resource page's heading as its resource sets it, as
 // `@halogenhq/core/heading`, `src/record-modal.ts`, the URLs that open a simple resource's modal on its list, as
 // `@halogenhq/core/record-modal`, `src/page-cards.ts`, the cards of a page's form or infolist, as
-// `@halogenhq/core/page-cards`, `src/discussions/index.ts`, a page's discussion, its threads, mentions and unread
-// messages, as `@halogenhq/core/discussions`, and `src/collaboration/index.ts`, how a collaborative field's document
-// syncs, as `@halogenhq/core/collaboration`. Every renderer's panel bundle compiles core from its sources instead.
+// `@halogenhq/core/page-cards`, `src/tenant-menu.ts`, the search of the tenant menu, as `@halogenhq/core/tenant-menu`,
+// `src/discussions/index.ts`, a page's discussion, its threads, mentions and unread messages, as
+// `@halogenhq/core/discussions`, and `src/collaboration/index.ts`, how a collaborative field's document syncs, as
+// `@halogenhq/core/collaboration`. Every renderer's panel bundle compiles core from its sources instead.
 // The host provides Inertia, so that its code and the panel share one router, and installs the other dependencies
 // beside the package.
 const external = [...Object.keys(pkg.peerDependencies), ...Object.keys(pkg.dependencies)];
@@ -79,6 +80,7 @@ export default defineConfig({
                 heading: 'src/heading.ts',
                 'record-modal': 'src/record-modal.ts',
                 'page-cards': 'src/page-cards.ts',
+                'tenant-menu': 'src/tenant-menu.ts',
                 discussions: 'src/discussions/index.ts',
                 collaboration: 'src/collaboration/index.ts',
             },

@@ -1,14 +1,13 @@
 import {
     afterWrites,
     colorClass,
-    filterTenants,
-    isTenantSearchable,
     type MenuItem,
     type PanelTenant,
     type SharedProps,
     type TenantItem,
     type TenantMenu as Menu,
 } from '@halogenhq/core';
+import { filterTenants, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';

@@ -3,9 +3,9 @@
  * and the host's code share: the schema types that `halogen-schema` generates and the hand-written ones beside them
  * (the components a form holds, the shared props, the paginators), the props that the host's own components receive,
  * and the rules that a renderer runs: the conditions of a form's fields, its values and their decoding, drafts, the
- * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, the tenant menu's
- * search, what the browser keeps per user and tenant, the translator, the formatters of dates and numbers, cache tags
- * and safe URLs, and the colour map, each schema colour's classes in each of its roles.
+ * writes in flight, the toasts' queue and their undo, the navigation's place and its active items, what the browser
+ * keeps per user and tenant, the translator, the formatters of dates and numbers, cache tags and safe URLs, and the
+ * colour map, each schema colour's classes in each of its roles.
  * Every module that this entry exports joins the panel's shell chunk, so the code that only a lazy component runs is
  * an entry of its own: the registry of the host's components is `@halogenhq/core/registry`, a file field's uploads are
  * `@halogenhq/core/upload`, what the browser does to an image before a file field uploads it is
@@ -14,8 +14,9 @@
  * rows under their groups and names its search is `@halogenhq/core/table`, how a list field's items are reordered is
  * `@halogenhq/core/sortable`, a table's filters and their form are `@halogenhq/core/filters`, a date filter's presets
  * and range ends are `@halogenhq/core/date-filter`, the rules of a table's query builder are
- * `@halogenhq/core/query-builder`, the cards of a page's form or infolist are `@halogenhq/core/page-cards`, and a
- * page's discussion, its threads, mentions and unread messages, is `@halogenhq/core/discussions`.
+ * `@halogenhq/core/query-builder`, the cards of a page's form or infolist are `@halogenhq/core/page-cards`, the search
+ * of the tenant menu is `@halogenhq/core/tenant-menu`, and a page's discussion, its threads, mentions and unread
+ * messages, is `@halogenhq/core/discussions`.
  */
 
 export * from './schema.gen';
@@ -42,7 +43,6 @@ export * from './prose';
 export * from './record';
 export * from './remember';
 export * from './table-layout';
-export * from './tenant-menu';
 export * from './toast';
 export * from './undo';
 export * from './url';

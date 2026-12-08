@@ -3,12 +3,11 @@ import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy, Suspense } from 'react';
-import { SidebarToggle } from '@/components/app-sidebar';
+import { SidebarToggle, TenantMenu } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
-import { TenantMenu } from '@/components/tenant-menu';
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -75,7 +74,11 @@ export function AppSidebarHeader({
                     )}
                 </Link>
             )}
-            {place !== 'sidebar' && !(place === 'topbar' && overPage) && <TenantMenu placement="topbar" />}
+            {panel.tenant?.menu && place !== 'sidebar' && !(place === 'topbar' && overPage) && (
+                <Suspense>
+                    <TenantMenu placement="topbar" />
+                </Suspense>
+            )}
             {place === 'topbar' ? (
                 !overPage && (
                     <Suspense>
