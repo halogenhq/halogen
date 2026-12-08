@@ -1,18 +1,19 @@
 //! A post's review thread: its writer and the editors talk it over on its edit page, a mention
 //! notifies only those who may read the post and tells the writer whom it didn't, a reply notifies
 //! the thread, the delivery checks the reader's access again and links each to the page they reach
-//! the post through, a mention goes by email too, and a message's Markdown never runs a script or
-//! a `javascript:` link.
+//! the post through, a mention goes by email too under the same check as the queue sends it, and a
+//! message's Markdown never runs a script or a `javascript:` link.
 
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, Role, User};
+use halogen::discussions::SendDiscussionEmail;
 use halogen::mail::DiscussionEmail;
 use halogen::schema::{DiscussionPosted, DiscussionThread};
 use halogen::testing::prelude::*;
 use laravel::broadcast;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
-use laravel::{mail, notification};
+use laravel::{mail, notification, queue};
 
 use crate::support::{ActingAsStaff, draft, staff};
 
@@ -252,7 +253,7 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
     mails
         .assert_discussion_mailed(&chief)
         .assert_discussion_not_mailed(&reviewer)
-        .assert_queued_where::<DiscussionEmail>(|email| {
+        .assert_sent_where::<DiscussionEmail>(|email| {
             email.subject().contains("WebAssembly components in practice")
                 && email.mailable().url.ends_with(&format!("/admin/posts/{}", post.id))
         });
@@ -272,6 +273,50 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
             .await?,
         1
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_email_waiting_on_the_queue_to_someone_who_lost_the_post_is_dropped(
+    app: Application,
+) -> laravel::Result<()> {
+    let (writer, reviewer, post) = in_review().await?;
+    let chief = staff(Role::Admin).await?;
+    let notifications = notification::fake();
+    let mails = mail::fake();
+    let emails = queue::fake().only::<SendDiscussionEmail>();
+    app.halogen()
+        .post_message::<PostResource>(
+            post.id,
+            MessageInput::new("Can I cut the benchmarks?")
+                .mention(&reviewer)
+                .mention(&chief),
+        )
+        .acting_as_staff(&writer)
+        .await
+        .assert_status(201);
+    notifications.deliver_discussion_notification(&reviewer).await?;
+    notifications.deliver_discussion_notification(&chief).await?;
+    let waiting: Vec<SendDiscussionEmail> = emails
+        .pushed::<SendDiscussionEmail>()
+        .iter()
+        .map(|pushed| pushed.job().clone())
+        .collect();
+    assert_eq!(waiting.len(), 2, "both editors' emails wait on the queue");
+    drop(emails);
+
+    // The reviewer leaves the desk after his bell rang but before the queue sends his email.
+    let mut demoted = reviewer.clone();
+    update!(demoted {
+        role: Role::Contributor
+    })
+    .await?;
+    for email in waiting {
+        email.dispatch_sync().await?;
+    }
+    mails
+        .assert_discussion_mailed(&chief)
+        .assert_discussion_not_mailed(&reviewer);
     Ok(())
 }
 
