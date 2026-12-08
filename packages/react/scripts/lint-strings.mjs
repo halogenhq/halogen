@@ -21,7 +21,7 @@ const sources = {
 // builders' defaults.
 const panelModules = ['auth', 'http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
 // Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
-const lookupModules = ['action', 'activity_log'];
+const lookupModules = ['action', 'activity_log', 'navigation.rs'];
 
 const namingAttributes = new Set([
     'aria-label',
@@ -131,7 +131,11 @@ sources.typescript
     .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$|\/components\/ui\/|\/hooks\/use-mobile\.ts$/.test(file))
     .forEach(lintReact);
 panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file)));
-lookupModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file, false)));
+lookupModules
+    .flatMap((module) =>
+        module.endsWith('.rs') ? [join(sources.rust, module)] : files(join(sources.rust, module), ['.rs']),
+    )
+    .forEach((file) => lintRust(file, false));
 
 for (const key of Object.keys(catalog)) {
     if (!literals.has(key) && !literals.has(key.replace(plural, ''))) {
