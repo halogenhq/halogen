@@ -1051,9 +1051,11 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
     /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
     pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
+        let (page, retention) = self.activity_log.map_or((None, None), |log| (log.page, log.retention));
         self.activity_log = Some(ActivityLog {
             store: crate::activity_log::store::of::<S, U>(),
-            page: self.activity_log.and_then(|log| log.page),
+            page,
+            retention,
         });
         self
     }
@@ -1073,6 +1075,29 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             None => self.checks.problem(
                 "the Activity page lists the panel's activity log: call `activity_log::<S>()` first".to_owned(),
             ),
+        }
+        self
+    }
+
+    /// Keeps the [`activity_log`](Self::activity_log)'s entries for `retention`, as in
+    /// `.activity_log_retention(1.year())`, rather than forever: `halogen:prune`, which the
+    /// application schedules, deletes the panel's older entries. A span of months or years counts
+    /// back from the moment of the prune on the calendar.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, so that the panel fails to build.
+    #[track_caller]
+    pub fn activity_log_retention(mut self, retention: Span) -> Self {
+        assert!(
+            retention.is_positive(),
+            "the activity log's retention `{retention}` isn't positive"
+        );
+        match &mut self.activity_log {
+            Some(log) => log.retention = Some(retention),
+            None => self
+                .checks
+                .problem("the retention prunes the panel's activity log: call `activity_log::<S>()` first".to_owned()),
         }
         self
     }

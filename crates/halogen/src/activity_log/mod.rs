@@ -22,6 +22,7 @@
 //! Panel::new(AdminPolicy::view_panel)
 //!     .activity_log::<ActivityEntry>()
 //!     .activity_log_page(AdminPolicy::view_activity)
+//!     .activity_log_retention(1.year())
 //! ```
 //!
 //! # Recording
@@ -35,7 +36,13 @@
 //! [`ExportDownloaded`] and [`ImportStarted`].
 //!
 //! Only the panel's own writes dispatch the write events, so a write of the host's own code, or of a
-//! job, isn't recorded.
+//! job, isn't recorded. Host code that should leave an entry writes it with the model's
+//! [`ActivityLogStore::record`].
+//!
+//! # Retention
+//!
+//! The entries stay until [`activity_log_retention`](crate::Panel::activity_log_retention) sets how
+//! long, after which `halogen:prune` deletes them.
 //!
 //! # Reading
 //!
@@ -64,6 +71,8 @@ pub(crate) mod timeline;
 
 use std::sync::Arc;
 
+use laravel::time::Span;
+
 pub use self::store::{
     ActivityLogStore, ActivityQuery, ActivityRecord, ActivityTimelinePage, NewActivity, StoredActivity, key_text,
 };
@@ -87,10 +96,12 @@ pub enum ActivityReach {
     Gone,
 }
 
-/// The panel's activity log: its store, and the ability that opens its Activity page, if any.
+/// The panel's activity log: its store, the ability that opens its Activity page, if any, and how
+/// long `halogen:prune` keeps its entries, forever unless set.
 pub(crate) struct ActivityLog<U> {
     pub(crate) store: Arc<dyn store::UserActivity<U>>,
     pub(crate) page: Option<BoxAbility<U>>,
+    pub(crate) retention: Option<Span>,
 }
 
 impl<U> Clone for ActivityLog<U> {
@@ -98,6 +109,7 @@ impl<U> Clone for ActivityLog<U> {
         Self {
             store: Arc::clone(&self.store),
             page: self.page.clone(),
+            retention: self.retention,
         }
     }
 }

@@ -30,6 +30,10 @@ pub trait ActivityLogStore<U>: Send + Sync + 'static {
 
     /// Whether the database has the table, which `halogen:doctor` checks.
     fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// Deletes `panel`'s entries written before `before`, in RFC 3339, which `halogen:prune` asks
+    /// for past the panel's retention, and returns how many it deleted.
+    fn prune(panel: &str, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
 }
 
 /// An entry to write: who did what to which record of which panel.
@@ -120,8 +124,13 @@ pub struct ActivityTimelinePage<U> {
     pub scroll: ScrollMetadata,
 }
 
+/// What `halogen:prune` asks of the store, which names no user type.
+pub(crate) trait PruneActivity: Send + Sync {
+    fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64>;
+}
+
 /// The store that `Panel::activity_log` chose, typed by the panel's user but not by its model.
-pub(crate) trait UserActivity<U>: Send + Sync {
+pub(crate) trait UserActivity<U>: PruneActivity {
     fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()>;
 
     fn timeline<'a>(
@@ -139,6 +148,12 @@ pub(crate) trait UserActivity<U>: Send + Sync {
 }
 
 struct Store<S, U>(PhantomData<fn() -> (S, U)>);
+
+impl<S: ActivityLogStore<U>, U: Send + 'static> PruneActivity for Store<S, U> {
+    fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64> {
+        Box::pin(S::prune(panel, before))
+    }
+}
 
 impl<S: ActivityLogStore<U>, U: Send + 'static> UserActivity<U> for Store<S, U> {
     fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()> {
