@@ -24,11 +24,17 @@ const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 // copy-on-write clone of a warm seed, so nothing compiles the dependency tree from scratch.
 const SEED = `${REPO}/.claude/target-seed`
 const SETUP = `export DATABASE_URL=\${HALOGEN_DATABASE_URL:-postgres://ngoquocdat@127.0.0.1/halogen_demo} && { [ -d target ] || cp -c -R ${SEED} target 2>/dev/null || true; }`
+// The Forge is the submodule examples/demo (D58). A fresh worktree gets it as a worktree of the main checkout's demo
+// repository, so a branch made in one worktree is seen by every other, on a demo branch named as the Halogen branch.
+const DEMO_SETUP = `b=$(git branch --show-current); c=$(git ls-tree HEAD examples/demo | awk '{print $3}'); [ -e examples/demo/.git ] || { rmdir examples/demo 2>/dev/null; git -C ${REPO}/examples/demo worktree add --detach "$PWD/examples/demo" "$c"; }; git -C examples/demo switch "$b" 2>/dev/null || git -C examples/demo switch -c "$b" "$c"`
+const DEMO_DONE = `git -C examples/demo switch --detach; git -C ${REPO}/examples/demo worktree remove --force "$PWD/examples/demo"`
 const CODEX = '~/.claude/plugins/marketplaces/openai-codex/plugins/codex/scripts/codex-companion.mjs'
 const FULL_CHECKS = 'cargo fmt --all --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace; cargo check -p halogen; RUSTDOCFLAGS=\'-D warnings\' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros -p halogen-react; npm run check; npm run types:check; npm test; npm run build && npm --prefix examples/demo run build:theme && git diff --exit-code crates/halogen-react/dist examples/demo'
 const RULES = `
 Follow AGENTS.md. In particular:
 - Repository: ${REPO}. In your worktree root, before any cargo or npm command, run: ${SETUP}
+- examples/demo (The Forge) is a git submodule whose repository is halogenhq/demo (D58). Right after switching to your Halogen branch, run: ${DEMO_SETUP}
+  It puts the demo on a branch named as yours. Commit demo changes inside examples/demo on that branch, then record the pointer in Halogen with \`git add examples/demo\` in the commit that needs it. Never run \`git submodule update\` (it would replace the shared demo worktree with a private clone).
 - Never commit to main, push or publish. Never modify ~/Workspaces/laravel-rust, use port 8000 or the 'laravel' database; E2E servers use a free port >= 8001.
 - Verify external APIs from primary sources (.claude/references, the laravel-rust docs, registries), never from memory.
 - examples/demo is the reference app (AGENTS.md): put a feature where it belongs in the demo's domain, update the coverage map, and never add a resource, column or field that exists only to exercise it.
@@ -36,7 +42,7 @@ Follow AGENTS.md. In particular:
 - Standard over custom (AGENTS.md): use documented framework and library APIs and established tooling; no hand-rolled build plugins, generated maps, homegrown scripts or other custom machinery, even to save bytes. Optimize only through standard mechanisms.
 - When a change touches a user docs page or a skill (AGENTS.md, User docs and skills), rewrite that whole page as one coherent text for the current state, in the same change: plan it afresh and write the whole file with the Write tool. Never append or patch; a handful of edited lines is not a rewrite and will be redone.
 - If packages/core or packages/react changes, run npm ci at the root when node_modules is missing, npm run build and the demo's build:theme, and commit crates/halogen-react/dist and the theme.
-- Finish with \`git switch --detach\` so the branch is free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
+- Finish with \`${DEMO_DONE}\` and \`git switch --detach\` so both branches are free for the next agent, then delete your worktree's \`target/\` (\`rm -rf target\`): a lane's build grows to 30-50 GB and finished worktrees otherwise fill the disk.${args && args.notes ? `\n- ${args.notes}` : ''}`
 
 const LANE_PLAN = {
   type: 'object',
@@ -127,7 +133,7 @@ const plan = await agent(
 ${RULES}
 1. Read AGENTS.md, docs/roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/docs/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
-3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
+3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}). If the demo has no branch ${branch}, create it at the demo commit that ${base} records: git -C ${REPO}/examples/demo branch ${branch} $(git -C ${REPO} ls-tree ${base} examples/demo | awk '{print $3}').
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
 5. Order the tasks into as few waves as possible. Waves run one after another, so each extra wave adds its slowest lane to the phase's time:
    - when a task depends on another task's result, put both in one lane, in order, rather than in two waves;
@@ -193,7 +199,7 @@ Commit on ${laneBranch}. List each finished task in tasksDone.`,
     `Integrate wave ${w + 1} of Halogen phase(s) ${P} into ${branch}.
 ${RULES}
 You are in a fresh git worktree. Run: git switch ${branch}
-Merge these lane branches with --no-ff, in order. Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
+First merge the same lane branches in the demo (examples/demo, on its branch ${branch}) with --no-ff, for each lane that has demo commits; then merge them in Halogen. A conflict on the examples/demo pointer resolves to the demo's merged commit (\`git add examples/demo\`). Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
 Rebuild crates/halogen-react/dist and the demo's theme if packages/core or packages/react changed, then run the full checks once: ${FULL_CHECKS}
 ${lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
