@@ -423,6 +423,53 @@ async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_o
 }
 
 #[laravel::test]
+async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 49_999).await?;
+    let mut first = draft(&ann, "0000, the first post").await?;
+    let mut last = draft(&ann, "Zzzz, the last post").await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .sort(Post::title, SortDirection::Asc)
+        .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect_to("/admin/posts?sort=title");
+    let (jobs, finished) = queue.queued_export::<PostResource, _>();
+    assert_eq!(jobs.len(), 6, "a job for each 10,000 posts");
+    let mut jobs = jobs.into_iter();
+    app.job(jobs.next().expect("the first titles' job"))
+        .await
+        .assert_succeeded();
+    // An editor retitles the first post to the end of the list, past the job that wrote it, and the
+    // last post to its top, where that job has already been.
+    first.update().title("Zzzzz, the first post retitled").await?;
+    last.update().title("0001, the last post retitled").await?;
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished.clone()).then().await?;
+    app.callback(finished).finally().await?;
+
+    let link = std::sync::Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("50001 rows exported.")
+    });
+    let link = link.into_inner().unwrap();
+    let file = app.get(link.as_str()).acting_as_staff(&editor).await;
+    let ids = column(&rows(&file.assert_ok().text()), "ID");
+    let unique: std::collections::HashSet<&String> = ids.iter().collect();
+    assert_eq!((ids.len(), unique.len()), (50_001, 50_001), "each post is written once");
+    assert_eq!(ids.first(), Some(&first.id.to_string()), "where the list held it");
+    assert_eq!(ids.last(), Some(&last.id.to_string()));
+    Ok(())
+}
+
+#[laravel::test]
 async fn without_database_notifications_a_list_above_the_row_cap_opens_again_with_a_toast(
     app: Application,
 ) -> laravel::Result<()> {
