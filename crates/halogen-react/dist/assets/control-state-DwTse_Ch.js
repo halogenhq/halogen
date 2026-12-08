@@ -1,0 +1,1 @@
+function e({readOnly:e,disabled:t}){return t?`bg-inset! text-muted-foreground opacity-100!`:e?`border-dashed bg-transparent!`:void 0}function t({disabled:e}){return e?`text-muted-foreground opacity-100!`:void 0}export{t as n,e as t};

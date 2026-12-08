@@ -1,1 +1,0 @@
-import{C as e}from"./app-DWXeMeLT.js";function t(){return e().props.panel.timezone}export{t};
