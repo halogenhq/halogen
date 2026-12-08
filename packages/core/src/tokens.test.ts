@@ -1,4 +1,4 @@
-import { parse, wcagContrast } from 'culori';
+import { parse, rgb, wcagContrast } from 'culori';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -44,6 +44,13 @@ function contrast(theme: Map<string, string>, foreground: string, background: st
     return wcagContrast(a, b);
 }
 
+/** The contrast of `foreground` drawn at `alpha` over `background`, blended in sRGB as the browser composites it. */
+function translucentContrast(theme: Map<string, string>, foreground: string, alpha: number, background: string) {
+    const [top, below] = [foreground, background].map((token) => rgb(resolve(theme, token))!);
+    const mix = (channel: 'r' | 'g' | 'b') => top[channel] * alpha + below[channel] * (1 - alpha);
+    return wcagContrast({ mode: 'rgb', r: mix('r'), g: mix('g'), b: mix('b') }, below);
+}
+
 /** A length in rem, as the tokens write sizes. */
 function rem(value: string): number {
     const match = /^([\d.]+)rem$/.exec(value);
@@ -80,6 +87,9 @@ const text: [string, string][] = [
     ]),
 ];
 
+/** Text that the registry draws at an opacity: an inactive tab's `text-foreground/60` on its list's `bg-muted`. */
+const translucentText: [string, number, string][] = [['foreground', 0.6, 'muted']];
+
 /**
  * Boundaries of controls, focus rings, selected fills and chart marks: 3:1 (WCAG 1.4.11). `--border` is a decorative
  * hairline, which no control relies on, so it has no minimum. The warning solid is a fill beside its text only, so
@@ -99,6 +109,20 @@ const nonText: [string, string][] = [
     ...['chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5'].map((chart): [string, string] => [chart, 'card']),
 ];
 
+/**
+ * The focus ring as the registry draws it, at half opacity (`ring-ring/50`), at 3:1: it alone shows the focus of a
+ * control without a border, such as a toggle, or whose border another state colors, such as a pressed toggle, or an
+ * outlined control in dark mode, whose `dark:border-input` follows its `focus-visible:border-ring`.
+ */
+const translucentNonText: [string, number, string][] = [...surfaces, 'sidebar', 'primary-subtle'].map((surface) => [
+    'ring',
+    0.5,
+    surface,
+]);
+
+/** An unchecked switch's track in dark mode (`dark:data-unchecked:bg-input/80`), at 3:1. */
+const darkTranslucentNonText: [string, number, string][] = surfaces.map((surface) => ['input', 0.8, surface]);
+
 describe.each(
     Object.entries(densities).flatMap(([density, overrides]) => [
         [`light ${density}`, new Map([...light, ...overrides])],
@@ -109,8 +133,23 @@ describe.each(
         expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(4.5);
     });
 
+    it.each(translucentText)('sets %s at %d on %s at 4.5:1 or more', (foreground, alpha, background) => {
+        expect(translucentContrast(theme, foreground, alpha, background)).toBeGreaterThanOrEqual(4.5);
+    });
+
     it.each(nonText)('sets %s on %s at 3:1 or more', (foreground, background) => {
         expect(contrast(theme, foreground, background)).toBeGreaterThanOrEqual(3);
+    });
+
+    it.each(translucentNonText)('sets %s at %d on %s at 3:1 or more', (foreground, alpha, background) => {
+        expect(translucentContrast(theme, foreground, alpha, background)).toBeGreaterThanOrEqual(3);
+    });
+});
+
+describe.each(Object.entries(densities))('the dark %s theme', (_, overrides) => {
+    const theme = new Map([...dark, ...overrides]);
+    it.each(darkTranslucentNonText)('sets %s at %d on %s at 3:1 or more', (foreground, alpha, background) => {
+        expect(translucentContrast(theme, foreground, alpha, background)).toBeGreaterThanOrEqual(3);
     });
 });
 
