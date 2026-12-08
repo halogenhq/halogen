@@ -4,7 +4,8 @@
 //! take them too, with its own [`DetachAction`], [`DissociateAction`], [`DetachBulkAction`] and
 //! [`DissociateBulkAction`], which unlink records from the owner that only the manager knows.
 
-use std::any::TypeId;
+use std::any::{Any, TypeId, type_name};
+use std::sync::Arc;
 
 use laravel::auth::Access;
 use serde_json::{Map, Value};
@@ -12,8 +13,12 @@ use serde_json::{Map, Value};
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::form::FormData;
 use crate::http::PanelUser;
-use crate::relation_manager::{DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction};
-use crate::resource::{ModelResource, RecordAbility, RecordPage};
+use crate::relation_manager::{
+    CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction, ManagerModal,
+};
+use crate::resource::{
+    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, ModelResource, RecordAbility, RecordPage, SaveUsing, SaveWrite,
+};
 use crate::schema::BuiltinActionName;
 use crate::{Color, Icon, Panel};
 
@@ -103,6 +108,114 @@ impl<M> Replica<M> {
 /// the edit page. The user's changes to the other fields stay in the form, unsaved.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SaveSectionAction;
+
+impl CreateAction {
+    /// Creates the related record through `write` in place of the relation's insert, for this
+    /// relation manager's header alone (S-AC-27), as in
+    /// `actions.add_with::<CreateAction>(CreateAction::using(Self::reuse_tag))`. The related
+    /// resource's own Create page keeps its write.
+    ///
+    /// The manager's write path still authorizes, validates, runs `mutate_before_create`, opens the
+    /// transaction, then calls `write` with the form's valid values and the user, and runs the after
+    /// hooks, the write events and the log. The record that `write` returns is related to the owner:
+    /// attached through a `#[belongs_to_many]` relation, whose manager offers `AttachAction`, or with
+    /// the owner's key in the data for the manager's `foreign_key`; a manager with neither fails to
+    /// boot.
+    pub fn using<M, U, F>(write: F) -> impl FnOnce(ManagerModal<M>) -> ManagerModal<M>
+    where
+        M: Send + 'static,
+        U: Send + Sync + 'static,
+        F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        let write = CreateUsing::new(write);
+        move |modal| modal.replace_write(Arc::new(write))
+    }
+}
+
+impl EditAction {
+    /// Saves the record through `write` in place of the model's update, where the action edits in a
+    /// modal: a relation manager's rows and a simple resource's list (S-AC-27), as in
+    /// `actions.add_with::<EditAction>(EditAction::using(Self::rename))`. A resource whose
+    /// `EditAction` opens its edit page fails to boot with it: the page's save takes the resource's
+    /// `save_using`.
+    ///
+    /// The write path still authorizes, checks the version, validates, runs `mutate_before_save`,
+    /// opens the transaction, then calls `write` with the record as it is stored, the form's valid
+    /// values and the user, and runs the after hooks, the write events and the log.
+    pub fn using<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
+    where
+        M: Send + 'static,
+        U: Send + Sync + 'static,
+        F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        let write = SaveUsing::new(write);
+        move |mut definition| {
+            definition.write = Some(Box::new(write));
+            definition
+        }
+    }
+}
+
+impl DeleteAction {
+    /// Deletes the record through `write` in place of the model's delete, for this action alone
+    /// (S-AC-27), as in `actions.add_with::<DeleteAction>(DeleteAction::using(Self::retire))`.
+    ///
+    /// The write path still authorizes, opens the transaction, runs `before_delete`, then calls
+    /// `write` with the record and the user, and runs `after_delete`, `RecordDeleted` and the log.
+    pub fn using<M, U, F>(write: F) -> impl FnOnce(ActionDefinition<M>) -> ActionDefinition<M>
+    where
+        M: Send + 'static,
+        U: Send + Sync + 'static,
+        F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static,
+    {
+        let write = DeleteUsing::new(write);
+        move |mut definition| {
+            definition.write = Some(Box::new(write));
+            definition
+        }
+    }
+
+    /// What a delete of a record of `R` answers once it has deleted it: its toast, the list, and on
+    /// a resource that soft-deletes its records, the restore that undoes it.
+    pub async fn deleted<R: ModelResource<User: PanelUser>>() -> laravel::Result<ActionResult> {
+        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?);
+        Ok(match R::SOFT_DELETES {
+            true => result.undo::<super::RestoreAction>(),
+            false => result,
+        })
+    }
+}
+
+/// The write that a record action's `using` puts in place of the model's, typed by its resource.
+pub(super) enum ReplacedWrite<R: ModelResource> {
+    Save(SaveUsing<R::Model, R::User>),
+    Delete(DeleteUsing<R::Model, R::User>),
+}
+
+impl<R: ModelResource> ReplacedWrite<R> {
+    /// The write that the definition of the action `A` holds.
+    ///
+    /// # Panics
+    ///
+    /// When `A` is neither `EditAction` nor `DeleteAction`, or the write takes another model or user
+    /// than the resource's.
+    pub(super) fn new<A: 'static>(write: Box<dyn Any + Send + Sync>) -> Self {
+        let action = type_name::<A>();
+        let wrong_types = format!(
+            "the write of `{action}::using` takes a `{}` and a `{}`, the resource's model and the panel's user",
+            type_name::<R::Model>(),
+            type_name::<R::User>()
+        );
+        if TypeId::of::<A>() == TypeId::of::<EditAction>() {
+            return Self::Save(*write.downcast().unwrap_or_else(|_| panic!("{wrong_types}")));
+        }
+        if TypeId::of::<A>() == TypeId::of::<DeleteAction>() {
+            return Self::Delete(*write.downcast().unwrap_or_else(|_| panic!("{wrong_types}")));
+        }
+        panic!("the action `{action}` writes nothing to replace: only `EditAction` and `DeleteAction` take `using`")
+    }
+}
 
 impl ActionName for EditAction {
     const NAME: &'static str = BuiltinActionName::Edit.as_str();
@@ -197,12 +310,7 @@ impl<R: ModelResource<User: PanelUser>> Action<R> for DeleteAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::delete(user, record).await?;
-        let panel = laravel::resolve::<Panel<R::User>>().await?;
-        let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?);
-        Ok(match R::SOFT_DELETES {
-            true => result.undo::<super::RestoreAction>(),
-            false => result,
-        })
+        Self::deleted::<R>().await
     }
 }
 

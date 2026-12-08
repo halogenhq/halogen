@@ -600,6 +600,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     // The model's `delete` takes the record, so the hook sees a copy of it as it was.
     let after_delete = hook("after_delete", quote!(&deleted, user));
     let keep_deleted = (!after_delete.is_empty()).then(|| quote!(let deleted = ::core::clone::Clone::clone(&record);));
+    // S-AC-27: the resource's `create_using`, `save_using` and `delete_using` write in place of the
+    // model, inside the generated path, as an action's `using` does for that action alone.
+    let replaced = |name: &str, arguments: TokenStream| {
+        function(name).map(|write| {
+            let ident = &write.sig.ident;
+            let call = quote!(#resource::#ident(#arguments));
+            match write.sig.asyncness {
+                Some(_) => quote!(#call.await),
+                None => call,
+            }
+        })
+    };
+    let create_using = replaced("create_using", quote!(data, user));
+    let save_using = replaced("save_using", quote!(::core::clone::Clone::clone(&*record), data, user));
+    let delete_using = replaced("delete_using", quote!(record, user));
     // A `mutate_before_*` hook changes the form's values, typed by the model, once they are valid
     // and before the model's setters take them.
     let mutate = |name: &str, arguments: &[TokenStream]| {
@@ -646,11 +661,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 .map(|stamp| stamp.name)
         ),
     };
-    // A version column counts the saves, so each one increments it.
+    // A version column counts the saves, so each one increments it, a replaced save's too.
     let increment_version = match &args.version {
         Some(column) => quote_spanned!(column.span()=> let update = update.increment(#column, 1);),
         None => TokenStream::new(),
     };
+    let increment_saved = args.version.as_ref().map(|column| {
+        quote_spanned!(column.span()=>
+            record.update().increment(#column, 1).await?;
+        )
+    });
     let add_version = version_check.then(|| {
         quote! {
             let version = version_of(model, &record);
@@ -820,6 +840,144 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         ),
     };
     let update = write(quote!(update), quote!(record.update()), &columns);
+    // A record that a replaced create returns in a relation manager is the owner's: the owner's key
+    // goes into the data for the manager's `foreign_key`, and a `#[belongs_to_many]` relation, which
+    // its manager attaches through, attaches it unless the replacement returned a record that the
+    // owner has already. A manager with neither can't relate it, which `new` reports.
+    let (relate_data, relate_created, relates_created) = match &manager {
+        None => (TokenStream::new(), TokenStream::new(), true),
+        Some(Manager { uses, foreign_key, .. }) => match (uses.attach, foreign_key) {
+            (Some(_), _) => (
+                TokenStream::new(),
+                quote! {
+                    let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+                    let related = related_query(scope.owner).filter(column(key).eq(key_of(&record))).exists().await?;
+                    if !related {
+                        attach(scope.owner, &record).await?;
+                    }
+                },
+                true,
+            ),
+            (None, Some(column)) => (
+                quote! {
+                    let mut values = ::halogen::macro_support::form_values(data);
+                    values.insert(
+                        ::std::string::String::from(::laravel::model::Column::name(&ResourceModel::#column)),
+                        ::halogen::json::to_value(scope.owner)?[<OwnerModel as ::laravel::model::Model>::META.key.name()]
+                            .clone(),
+                    );
+                    let data = ::halogen::macro_support::form_data::<ResourceModel>(values);
+                },
+                TokenStream::new(),
+                true,
+            ),
+            (None, None) => (
+                TokenStream::new(),
+                quote!(::core::result::Result::<(), ::laravel::Error>::Err(::laravel::abort(500))?;),
+                false,
+            ),
+        },
+    };
+    if let (Some(write), Some(_)) = (function("create_using"), &args.parent_relationship) {
+        return Err(syn::Error::new_spanned(
+            &write.sig.ident,
+            "a nested resource creates its records under the parent record that binds them, so it takes no \
+             `create_using`",
+        ));
+    }
+    // An action's `using` replaces the write where the action writes: a manager header's
+    // `CreateAction`, and the `EditAction` of a manager's rows or a simple resource's list, which edit
+    // in a modal. A resource's `EditAction` opens its edit page, whose save is the resource's own.
+    let edits_in_modal = manager.is_some() || args.simple;
+    let create_action_using = match &manager {
+        Some(_) => quote! {
+            self.header_actions
+                .iter()
+                .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create)
+                .and_then(|entry| entry.create_using::<ResourceModel, #user>())
+        },
+        None => quote!(::core::option::Option::None),
+    };
+    let edit_action_using = match edits_in_modal {
+        true => quote! {
+            self.record_actions
+                .find(::halogen::schema::BuiltinActionName::Edit.as_str())
+                .ok()
+                .and_then(|action| action.save_using())
+        },
+        false => quote!(::core::option::Option::None),
+    };
+    let edit_using_check = (!edits_in_modal).then(|| {
+        quote! {
+            let edit = ::halogen::schema::BuiltinActionName::Edit.as_str();
+            let replaced = [&record_actions, &edit_actions, &view_actions]
+                .into_iter()
+                .any(|actions| actions.find(edit).is_ok_and(|action| action.save_using().is_some()));
+            if replaced {
+                problems.push(::std::format!(
+                    "{}'s `EditAction::using` replaces nothing: its `EditAction` opens the edit page, whose save \
+                     the resource's `save_using` replaces",
+                    ::core::stringify!(#resource),
+                ));
+            }
+        }
+    });
+    let create_using_checks = manager.as_ref().map(|_| {
+        let replaces = create_using.is_some();
+        quote! {
+            let create = header_actions
+                .iter()
+                .find(|entry| entry.action() == ::halogen::relation_manager::ManagerAction::Create);
+            if create.is_some_and(|entry| entry.replaces_write() && entry.create_using::<ResourceModel, #user>().is_none()) {
+                problems.push(::std::format!(
+                    "{}'s `CreateAction::using` takes a `{}` and a `{}`, the related model and the panel's user",
+                    ::core::stringify!(#resource),
+                    ::core::stringify!(#model_name),
+                    ::core::stringify!(#user),
+                ));
+            }
+            if !#relates_created && (#replaces || create.is_some_and(|entry| entry.replaces_write())) {
+                problems.push(::std::format!(
+                    "{} can't relate the record that its replaced create returns to the owner: offer \
+                     `AttachAction` for a `#[belongs_to_many]` relation, or name the relation's `foreign_key`",
+                    ::core::stringify!(#resource),
+                ));
+            }
+        }
+    });
+    let write_checks = quote!(#edit_using_check #create_using_checks);
+    let creates_itself = create_using.is_some();
+    let model_create = match &create_using {
+        Some(call) => quote! {
+            let mut form = form;
+            let data = form.take_data::<ResourceModel>();
+            form.finish()?;
+            #relate_data
+            let record = #call?;
+            #relate_created
+            ::core::result::Result::Ok(record)
+        },
+        None => quote! {
+            #create
+            create.await
+        },
+    };
+    let model_update = match &save_using {
+        Some(call) => quote! {
+            let mut form = form;
+            let data = form.take_data::<ResourceModel>();
+            form.finish()?;
+            *record = #call?;
+            #increment_saved
+            ::core::result::Result::Ok(())
+        },
+        None => quote! {
+            #update
+            #increment_version
+            update.await?;
+            ::core::result::Result::Ok(())
+        },
+    };
     // The record a relationship chooses must exist, so that a bad key is a field error rather than
     // a foreign key violation or an orphan row.
     let exists = relationships.iter().map(|Relationship { key, related, .. }| {
@@ -1084,6 +1242,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         labels: &labels,
         database_transactions: &database_transactions,
         navigation_icon: &navigation_icon,
+        delete_using: delete_using.as_ref(),
     };
     let Mode {
         items: mode_items,
@@ -1126,7 +1285,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     // A relation manager deletes its rows as the related resource deletes its records.
     let delete_write = match &manager {
         None => delete_write,
-        Some(_) => quote!(related_resource().await?.delete_model(&record)),
+        Some(_) => quote!(related_resource().await?.delete_model(user, &record)),
+    };
+    let delete_record_write = match &delete_using {
+        Some(call) => quote!(async move { #call }),
+        None => delete_write.clone(),
     };
     // A relation manager's tab has no widgets of its own.
     let widget_methods = match &manager {
@@ -2306,7 +2469,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-                    self.store_input(user, input, related, database_transactions, ::core::option::Option::None)
+                    self.store_input(user, input, related, database_transactions, ::core::option::Option::None, #create_action_using)
                 }
 
                 fn update<'a>(
@@ -2416,6 +2579,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                     imported: ::core::option::Option<&'a [&'a str]>,
+                    using: ::core::option::Option<&'a ::halogen::CreateUsing<ResourceModel, #user>>,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
@@ -2445,7 +2609,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #take_children
                             #mutate_before_create
                             #before_create
-                            let record = trace.write(create_record(form, scope)).await?;
+                            let record = trace.write(create_record(form, scope, user, using)).await?;
                             #sync_create
                             #write_create_children
                             let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
@@ -2480,6 +2644,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     imported: ::core::option::Option<&'a [&'a str]>,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
                     ::std::boxed::Box::pin(async move {
+                        // An import writes through the model, whatever the Edit action replaces.
+                        let using = match imported {
+                            ::core::option::Option::Some(_) => ::core::option::Option::None,
+                            ::core::option::Option::None => #edit_action_using,
+                        };
                         #take_version
                         let scope = self.current_scope();
                         let action = if imported.is_some() { "import" } else { "update" };
@@ -2518,7 +2687,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #before_save
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
-                            trace.write(update_record(&mut record, form)).await?;
+                            trace.write(update_record(&mut record, form, user, using)).await?;
                             #sync_update
                             #write_update_children
                             let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
@@ -2803,6 +2972,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     let labels = #labels;
                     #action_lists
+                    #write_checks
                     #construct
                 }
             }
@@ -3932,35 +4102,66 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// Inserts the record that a create's input describes, through the model's setters,
-            /// which run its hooks and dispatch its events.
+            /// which run its hooks and dispatch its events, or through the action's `using` or the
+            /// resource's `create_using` in their place.
             async fn create_record(
                 form: ::halogen::macro_support::FormInput,
                 scope: Scope<'_>,
+                user: &#user,
+                using: ::core::option::Option<&::halogen::CreateUsing<ResourceModel, #user>>,
             ) -> ::laravel::Result<ResourceModel> {
-                let _ = scope;
-                #create
-                create.await
+                let _ = (scope, user);
+                if let ::core::option::Option::Some(using) = using {
+                    let mut form = form;
+                    let data = form.take_data::<ResourceModel>();
+                    form.finish()?;
+                    #relate_data
+                    let record = using.call(data, user).await?;
+                    #relate_created
+                    return ::core::result::Result::Ok(record);
+                }
+                #model_create
             }
 
             /// Writes an update's input to `record`, as `create_record` does.
             async fn update_record(
                 record: &mut ResourceModel,
                 form: ::halogen::macro_support::FormInput,
+                user: &#user,
+                using: ::core::option::Option<&::halogen::SaveUsing<ResourceModel, #user>>,
             ) -> ::laravel::Result<()> {
-                #update
-                #increment_version
-                update.await?;
-                ::core::result::Result::Ok(())
+                let _ = user;
+                if let ::core::option::Option::Some(using) = using {
+                    let mut form = form;
+                    let data = form.take_data::<ResourceModel>();
+                    form.finish()?;
+                    *record = using.call(::core::clone::Clone::clone(&*record), data, user).await?;
+                    #increment_saved
+                    return ::core::result::Result::Ok(());
+                }
+                #model_update
             }
 
             /// Deletes the record of the resource at `slug` between the `before_delete` and
-            /// `after_delete` hooks, and dispatches `RecordDeleted`.
-            async fn delete_record(slug: &str, user: &#user, record: ResourceModel) -> ::laravel::Result<()> {
+            /// `after_delete` hooks, through the action's `using`, the resource's `delete_using` or the
+            /// model, and dispatches `RecordDeleted`.
+            async fn delete_record(
+                slug: &str,
+                user: &#user,
+                record: ResourceModel,
+                using: ::core::option::Option<&::halogen::DeleteUsing<ResourceModel, #user>>,
+            ) -> ::laravel::Result<()> {
                 #before_delete
                 let changes = changes(::core::option::Option::Some(&record), ::core::option::Option::None)?;
                 let key = key_value(&record)?;
                 #keep_deleted
-                ::halogen::macro_support::Trace::new(slug, "delete").write(#delete_write).await?;
+                let trace = ::halogen::macro_support::Trace::new(slug, "delete");
+                match using {
+                    ::core::option::Option::Some(using) => trace.write(using.call(record, user)).await?,
+                    ::core::option::Option::None => {
+                        trace.write(#delete_record_write).await?;
+                    }
+                }
                 let (panel, actor) = ::halogen::macro_support::origin(user)?;
                 ::laravel::event::dispatch(::halogen::events::RecordDeleted {
                     panel,
@@ -4345,8 +4546,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(found == count)
             }
 
-            /// The columns that a create must set.
+            /// The columns that a create must set: none when the resource's `create_using` inserts.
             fn required() -> ::std::vec::Vec<&'static str> {
+                if #creates_itself {
+                    return ::std::vec::Vec::new();
+                }
                 <ResourceModel as ::laravel::model::Model>::META
                     .columns
                     .iter()
@@ -4744,6 +4948,9 @@ pub struct Context<'a> {
     /// Whether the writes run in a transaction: the panel's setting, or the resource's own.
     pub database_transactions: &'a TokenStream,
     pub navigation_icon: &'a TokenStream,
+    /// The resource's `delete_using`, called with `record` and `user`, which deletes in place of the
+    /// model.
+    pub delete_using: Option<&'a TokenStream>,
 }
 
 /// The parts of the expansion that differ between a resource and a relation manager: how they reach
@@ -5048,6 +5255,10 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         hidden_actions,
         ..
     } = soft_deleting(args, context, |method| policy_check(method, true));
+    let delete_model_write = match context.delete_using {
+        Some(call) => quote!(async move { #call }),
+        None => delete_write.clone(),
+    };
     // Without `view = true`, the View page falls back to `update`.
     let (view_ability, can_view) = if args.view {
         let can_view = quote!(
@@ -5100,7 +5311,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             #record_urls
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
-                delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record)).await
+                delete_record(&#labels.slug, user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
 
             #trash_model_resource
@@ -5303,7 +5514,17 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
             relationships: &::halogen::action::Relationships<'_, #user>,
         ) -> ::laravel::Result<::halogen::ActionResult> {
             let before = ::core::clone::Clone::clone(&*record);
-            let (result, files) = action.run(user, record, input, relationships).await?;
+            // `DeleteAction::using` deletes through the resource's path, with the action's write.
+            let (result, files) = match action.delete_using() {
+                ::core::option::Option::Some(using) => {
+                    delete_record(&resource.labels.slug, user, ::core::clone::Clone::clone(&*record), ::core::option::Option::Some(using)).await?;
+                    (
+                        ::halogen::action::DeleteAction::deleted::<#resource>().await?,
+                        ::halogen::form::StoredFiles::default(),
+                    )
+                }
+                ::core::option::Option::None => action.run(user, record, input, relationships).await?,
+            };
             // A download action's first request checked the run, which its link makes.
             if result.is_pending_download() {
                 return ::core::result::Result::Ok(result);
@@ -5461,7 +5682,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                     return ::core::result::Result::Err(::laravel::abort(500));
                 };
                 let input = replica.input(values, &record);
-                let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None).await?;
+                let saved = self.store_input(user, input, related, database_transactions, ::core::option::Option::None, ::core::option::Option::None).await?;
                 return ::halogen::macro_support::replicated(self, saved).await;
             }
             let relationships = ::halogen::action::Relationships::new(self, related).for_action(name);
@@ -5518,12 +5739,14 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
             fn delete_model<'a>(
                 &'a self,
+                user: &'a #user,
                 record: &'a (dyn ::core::any::Any + ::core::marker::Send + ::core::marker::Sync),
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
+                    let _ = user;
                     let record = record.downcast_ref::<ResourceModel>().ok_or_else(|| ::laravel::abort(500))?;
                     let record = ::core::clone::Clone::clone(record);
-                    #delete_write.await?;
+                    #delete_model_write.await?;
                     ::core::result::Result::Ok(())
                 })
             }
@@ -7634,7 +7857,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 40] = [
+const HOOKS: [&str; 43] = [
     "form",
     "table",
     "infolist",
@@ -7665,6 +7888,9 @@ const HOOKS: [&str; 40] = [
     "mutate_before_fill",
     "mutate_before_create",
     "mutate_before_save",
+    "create_using",
+    "save_using",
+    "delete_using",
     "form_locked",
     "create_page_redirect",
     "edit_page_redirect",
