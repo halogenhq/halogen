@@ -88,14 +88,14 @@ describe('the message that the user saw last', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it('only moves forward, per user and per discussion', () => {
-        const key = lastSeenKey(7, '/admin/posts/1/discussion');
+        const key = lastSeenKey({ auth: { user: { id: 7 } } }, '/admin/posts/1/discussion');
         expect(key).toBe('halogen:discussion-seen:7:/admin/posts/1/discussion');
         writeLastSeen(key, '01B');
         writeLastSeen(key, '01A');
         expect(readLastSeen(key)).toBe('01B');
         writeLastSeen(key, '01C');
         expect(readLastSeen(key)).toBe('01C');
-        expect(readLastSeen(lastSeenKey(8, '/admin/posts/1/discussion'))).toBeNull();
+        expect(readLastSeen(lastSeenKey({ auth: { user: { id: 8 } } }, '/admin/posts/1/discussion'))).toBeNull();
     });
 
     it("keys the draft by the discussion's URL", () => {

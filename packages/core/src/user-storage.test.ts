@@ -18,10 +18,24 @@ describe('the storage of the user at the browser', () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("keys a page's state by the user, so that the next user of the browser reads none of it", () => {
-        writeStorage(userStorageKey('list', 7, '/admin/subscribers'), 'search=ada%40example.com');
-        expect(readStorage(userStorageKey('list', 7, '/admin/subscribers'))).toBe('search=ada%40example.com');
-        expect(readStorage(userStorageKey('list', 8, '/admin/subscribers'))).toBeNull();
-        expect(userStorageKey('layout', undefined, '/admin/posts')).toBe('halogen:layout:guest:/admin/posts');
+        const [ada, grace] = [{ auth: { user: { id: 7 } } }, { auth: { user: { id: 8 } } }];
+        writeStorage(userStorageKey('list', ada, '/admin/subscribers'), 'search=ada%40example.com');
+        expect(readStorage(userStorageKey('list', ada, '/admin/subscribers'))).toBe('search=ada%40example.com');
+        expect(readStorage(userStorageKey('list', grace, '/admin/subscribers'))).toBeNull();
+        expect(userStorageKey('layout', { auth: { user: null } }, '/admin/posts')).toBe(
+            'halogen:layout:guest:/admin/posts',
+        );
+    });
+
+    it("keys it by the tenant too, so that switching tenants never brings the other tenant's last search", () => {
+        const under = (url: string) => ({ auth: { user: { id: 7 } }, panel: { tenant: { url } } });
+        const [forge, anvil] = [under('https://example.com/admin/forge'), under('https://example.com/admin/anvil')];
+        writeStorage(userStorageKey('list', forge, '/admin/posts'), 'search=rust');
+        expect(readStorage(userStorageKey('list', forge, '/admin/posts'))).toBe('search=rust');
+        expect(readStorage(userStorageKey('list', anvil, '/admin/posts'))).toBeNull();
+        expect(userStorageKey('list', forge, '/admin/posts')).toBe(
+            'halogen:list:7@https://example.com/admin/forge:/admin/posts',
+        );
     });
 
     it("forgets everything under halogen: on a logout, but the browser's own preferences", () => {
