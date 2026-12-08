@@ -129,6 +129,19 @@ const COVERS: [(&str, &[u8]); 4] = [
     ),
 ];
 
+/// The photos that a writer attached to a write-up of the Hanoi meetup that never ran, which wait in the
+/// Media library for an editor to clear them out.
+const ARTICLE_IMAGES: [(&str, &[u8]); 2] = [
+    (
+        "posts/hanoi-meetup-room.jpg",
+        include_bytes!("media/venues/hanoi-1.jpg"),
+    ),
+    (
+        "posts/hanoi-meetup-crowd.jpg",
+        include_bytes!("media/venues/hanoi-2.jpg"),
+    ),
+];
+
 const READERS: [(&str, &str); 20] = [
     ("Thu Ha Nguyen", "thuha.nguyen"),
     ("Quang Bui", "quang.bui"),
@@ -205,7 +218,7 @@ pub async fn newsroom() -> laravel::Result<()> {
     }
 
     let local = storage::disk("local")?;
-    for (path, bytes) in COVERS {
+    for (path, bytes) in COVERS.into_iter().chain(ARTICLE_IMAGES) {
         local.put(path, bytes).await?;
     }
 

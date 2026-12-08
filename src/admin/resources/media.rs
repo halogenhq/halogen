@@ -1,0 +1,53 @@
+use halogen::Icon;
+use halogen::form::{Form, TextInput};
+use halogen::table::{SortDirection, Table, TextColumn};
+
+use crate::admin::navigation::Desk;
+use crate::policies::MediaPolicy;
+use crate::stores::{MediaFile, MediaStore};
+
+/// The Media library: the images that writers attach to their articles, which `MediaStore` reads from
+/// the rich editor's folder, with no table. Editors find the newest uploads first and the largest by
+/// size, rename an image for what it shows, which its articles follow, and delete the ones that no
+/// article shows. The store creates nothing, since images arrive through the editor, and an image has
+/// nothing to show on a page of its own beyond its row.
+#[halogen::resource(
+    store = MediaStore,
+    policy = MediaPolicy,
+    slug = "media",
+    model_label = "image",
+    plural_model_label = "images",
+    navigation_label = "Media",
+    navigation_icon = Icon::Images,
+    navigation_group = Desk::Newsroom,
+    navigation_sort = 3,
+    record_title_attribute = MediaFile::name,
+    without_create_page,
+    without_view_page
+)]
+impl MediaResource {
+    fn form(form: Form<MediaFile>) -> Form<MediaFile> {
+        form.components((TextInput::new(MediaFile::name)
+            .label("File name")
+            .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
+            .required()
+            .max_length(255),))
+    }
+
+    fn table(table: Table<MediaFile>) -> Table<MediaFile> {
+        table
+            .columns((
+                TextColumn::new(MediaFile::name)
+                    .label("File name")
+                    .sortable()
+                    .searchable(),
+                TextColumn::new(MediaFile::size).numeric(0).suffix(" bytes").sortable(),
+                TextColumn::new(MediaFile::modified_at)
+                    .label("Uploaded")
+                    .since()
+                    .sortable(),
+            ))
+            .default_sort(MediaFile::modified_at, SortDirection::Desc)
+            .paginated([25, 50])
+    }
+}
