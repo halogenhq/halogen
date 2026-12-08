@@ -34,9 +34,10 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
 async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    app.get("/admin").acting_as(&editor).await.assert_halogen().equals(
-        "panel.icons",
-        json!({ "dashboardNavigationItem": "anvil" }),
-    );
+    app.get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("panel.icons", json!({ "dashboardNavigationItem": "anvil" }));
     Ok(())
 }
