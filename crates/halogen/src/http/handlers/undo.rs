@@ -4,6 +4,7 @@ use crate::Panel;
 use crate::PanelId;
 use crate::action::undo::{self, Undone};
 use crate::http::PanelUser;
+use crate::tenancy::Segments;
 
 /// Undoes the run of an [undoable](crate::ActionDefinition::undoable) action, `POST
 /// {panel}/{resource}/undo/{id}`, which the "Undo" under the run's toast posts, then goes back with a
@@ -20,7 +21,7 @@ use crate::http::PanelUser;
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, id)): Params<(String, String)>,
+    Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
     let pending = undo::take(&user, resource.slug(), &id).await?;
@@ -45,7 +46,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 pub async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, id)): Params<(String, String)>,
+    Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Response> {
     undo::take(&user, panel.find(&slug)?.slug(), &id).await?;
     Ok(StatusCode::NO_CONTENT.into_response())

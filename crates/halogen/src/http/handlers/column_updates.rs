@@ -8,6 +8,7 @@ use crate::form::save_alone;
 use crate::http::PanelUser;
 use crate::resource::Update;
 use crate::schema::{self, BuiltinColumn, Status};
+use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 
 /// Writes one column of a record from its cell in the list: `PATCH {panel}/{resource}/{key}/columns/{column}`
@@ -26,7 +27,7 @@ use crate::{Notification, Panel, Resource};
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, column)): Params<(String, String, String)>,
+    Params(Segments((slug, key, column))): Params<Segments<(String, String, String)>>,
     Json(mut update): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;

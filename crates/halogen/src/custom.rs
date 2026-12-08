@@ -420,7 +420,7 @@ pub trait CustomPage: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        url::route(show::<Self, W>, ())
+        url::route(show::<Self, W>, crate::tenancy::route_params_in::<W>())
     }
 }
 
@@ -520,7 +520,7 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        url::route(handle::<P, Self>, ())
+        url::route(handle::<P, Self>, crate::tenancy::route_params())
     }
 }
 

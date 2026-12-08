@@ -11,6 +11,7 @@ use crate::http::{PanelUser, throttle};
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
+use crate::tenancy::Segments;
 use crate::{Notification, Panel};
 
 /// Imports one user starts a minute, across the panel's resources.
@@ -42,7 +43,7 @@ pub struct StoreImport {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     Valid(input): Valid<StoreImport>,
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
@@ -122,6 +123,7 @@ fn megabytes(bytes: u64) -> u64 {
 
 pub mod example {
     use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::http::Download;
     use laravel::prelude::*;
 
@@ -137,7 +139,7 @@ pub mod example {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params(slug): Params<String>,
+        Params(Segments(slug)): Params<Segments<String>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
@@ -155,6 +157,7 @@ pub mod example {
 
 pub mod failures {
     use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::prelude::*;
 
     use crate::Panel;
@@ -172,7 +175,7 @@ pub mod failures {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, import)): Params<(String, String)>,
+        Params(Segments((slug, import))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
         let Some(importer) = resource.importer() else {

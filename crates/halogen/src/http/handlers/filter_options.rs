@@ -10,6 +10,7 @@ use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::resource::RecordOptions;
 use crate::schema::SelectOption;
+use crate::tenancy::Segments;
 
 /// The options of a relationship filter: `GET {panel}/{resource}/filters/{filter}/options` answers
 /// `[{ "value", "label" }]`.
@@ -25,7 +26,7 @@ use crate::schema::SelectOption;
 pub async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, filter)): Params<(String, String)>,
+    Params(Segments((slug, filter))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;

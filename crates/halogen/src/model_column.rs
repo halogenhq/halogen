@@ -125,6 +125,8 @@ macro_rules! columns {
 
             impl $crate::macro_support::HasKey for $model {
                 type Key = <$model as ::laravel::model::Model>::Key;
+
+                const KEY_COLUMN: &'static str = ::laravel::model::Column::name(&<$model as ::laravel::model::Model>::META.key);
             }
 
             impl $crate::widgets::Aggregates for $model {
@@ -440,6 +442,9 @@ pub trait HasExistsRule<M> {
 pub trait HasKey: 'static {
     /// `<Self as laravel::model::Model>::Key`.
     type Key;
+
+    /// The name of the key's column, such as `id`, under which a record's JSON holds its key.
+    const KEY_COLUMN: &'static str;
 }
 
 /// A column's value that holds a key of type `K`, or with an `Option`, may hold none: the foreign key
@@ -1090,10 +1095,14 @@ pub(crate) mod fixtures {
 
     impl HasKey for User {
         type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
     }
 
     impl HasKey for Post {
         type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
     }
 
     impl Tag {

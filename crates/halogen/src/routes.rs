@@ -1,3 +1,6 @@
+use std::any::TypeId;
+use std::sync::Arc;
+
 use laravel::cookie::EncryptCookies;
 use laravel::head::{Head, Robots};
 use laravel::http::MiddlewareGroup;
@@ -15,16 +18,17 @@ use crate::http::handlers::{
     database_notifications, discussions, email_authentication, email_authentication_codes, exports, field_options,
     filter_options, form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge,
     multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers, relation_pages,
-    resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
+    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
-    HandleInertiaRequests, PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge,
+    HandleInertiaRequests, IdentifyTenant, PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge,
     RequirePasswordConfirmation, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
 use crate::navigation::SIDEBAR_COOKIE;
+use crate::page::AnyPage;
 use crate::renderer::namespace;
 use crate::rich_content;
 use crate::{Panel, Renderer, csp};
@@ -103,12 +107,18 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let panel_routes = authenticate.clone().with(gates.clone());
     // A panel with guest access opens its resources' lists and View pages to guests, whom the gates let
     // through, and whom each page authorizes under the resource's policy.
-    let guest_routes = panel.guest_access.then(|| {
+    let guest_routes = (panel.guest_access && !panel.tenancy.is_enabled()).then(|| {
         MiddlewareGroup::new()
             .with(AllowGuests(Authenticate(panel.clone())))
             .with(panel.auth_middleware.clone())
             .with(gates)
     });
+    let tenancy = panel.tenancy.is_enabled().then(|| TenantRoutes {
+        path: panel.tenancy.route_path(),
+        middleware: panel.tenancy.middleware.clone(),
+        registration: panel.tenancy.registration.map(|page| page.page),
+    });
+    let identify = MiddlewareGroup::new().with(IdentifyTenant(panel.clone()));
     let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
         app: mfa.app.is_some(),
         email: mfa.email.is_some(),
@@ -200,14 +210,6 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U, I>);
                 password_confirmations::routes::<U, I>(route);
-                route.post("/uploads", uploads::store::<U, I>);
-                route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
-                route
-                    .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
-                    .middleware(HandlePrecognitiveRequests);
-                if has_profile {
-                    route.put("/password", passwords::update::<U, I>);
-                }
                 if let Some(email_change) = email_change {
                     (email_change.verify)(route);
                 }
@@ -220,43 +222,102 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 for register in &authenticated_routes {
                     register(route);
                 }
-                if has_database_notifications {
-                    route.patch("/database-notifications", database_notifications::all::update::<U, I>);
-                    route.delete("/database-notifications", database_notifications::all::destroy::<U, I>);
-                    route.patch("/database-notifications/{id}", database_notifications::update::<U, I>);
-                    route.delete("/database-notifications/{id}", database_notifications::destroy::<U, I>);
-                }
-                if has_activity_page {
-                    route.get("/activity", activity::index::<U, I>);
-                }
-                if has_global_search {
-                    route
-                        .get("/global-search", global_search::index::<U, I>)
-                        .middleware(global_search::throttle());
-                }
-                // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
-                for page in &pages {
-                    page.routes(route);
-                }
                 let has_readable_routes = guest_routes.is_none();
-                let resources = |route: &mut Router| {
-                    if has_readable_routes {
-                        readable_resource_routes::<U, I>(route);
+                // What a panel's pages read and write, under its tenant when it has tenants.
+                let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
+                    account_routes::<U, I>(route, has_profile, has_database_notifications);
+                    if has_activity_page {
+                        route.get("/activity", activity::index::<U, I>);
                     }
-                    resource_routes::<U, I>(route, has_saved_views, import_uploads);
+                    if has_global_search {
+                        route
+                            .get("/global-search", global_search::index::<U, I>)
+                            .middleware(global_search::throttle());
+                    }
+                    // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
+                    for page in pages {
+                        page.routes(route);
+                    }
+                    let resources = |route: &mut Router| {
+                        if has_readable_routes {
+                            readable_resource_routes::<U, I>(route);
+                        }
+                        resource_routes::<U, I>(route, has_saved_views, import_uploads);
+                    };
+                    resources(route);
+                    signed_resource_routes::<U, I>(route);
+                    // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
+                    for &slug in &clusters {
+                        route
+                            .prefix(&format!("/{slug}"))
+                            .middleware(InCluster(slug))
+                            .group(resources);
+                    }
                 };
-                resources(route);
-                signed_resource_routes::<U, I>(route);
-                // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
-                for &slug in &clusters {
-                    route
-                        .prefix(&format!("/{slug}"))
-                        .middleware(InCluster(slug))
-                        .group(resources);
+                match &tenancy {
+                    None => panel_pages(route, &pages),
+                    Some(tenancy) => {
+                        // The routes of the user's own and the page that registers a tenant, outside any
+                        // tenant, then the tenant's.
+                        let (outside, inside): (Vec<_>, Vec<_>) = pages
+                            .iter()
+                            .cloned()
+                            .partition(|page| tenancy.registration == Some(page.page_type()));
+                        route.middleware(identify.clone()).group(|route| {
+                            account_routes::<U, I>(route, has_profile, has_database_notifications);
+                            for page in &outside {
+                                page.routes(route);
+                            }
+                        });
+                        route
+                            .prefix(&tenancy.path)
+                            .middleware(identify.clone())
+                            .middleware(tenancy.middleware.clone())
+                            .group(|route| {
+                                route.get("/", dashboard::home::<U, I>);
+                                // The renderer posts these under the page's path, which is the tenant's.
+                                route.post("/logout", auth::logout::<U, I>);
+                                if let Some(multi_factor_authentication) = multi_factor_authentication {
+                                    multi_factor_authentication.routes::<U, I>(route);
+                                }
+                                route
+                                    .post("/tenant-menu/actions/{action}", tenant_menu_actions::store::<U, I>)
+                                    .middleware(HandlePrecognitiveRequests);
+                                panel_pages(route, &inside);
+                            });
+                    }
                 }
                 route.fallback(async || laravel::abort(404));
             });
         });
+}
+
+/// The routes of the logged-in user's own: their uploads, queued runs, user menu's actions, password
+/// and notifications. A panel with tenants has them under each tenant, whose pages post to them, and
+/// under its own path for the pages outside any tenant.
+fn account_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_profile: bool, has_database_notifications: bool) {
+    route.post("/uploads", uploads::store::<U, I>);
+    route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
+    route
+        .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
+        .middleware(HandlePrecognitiveRequests);
+    if has_profile {
+        route.put("/password", passwords::update::<U, I>);
+    }
+    if has_database_notifications {
+        route.patch("/database-notifications", database_notifications::all::update::<U, I>);
+        route.delete("/database-notifications", database_notifications::all::destroy::<U, I>);
+        route.patch("/database-notifications/{id}", database_notifications::update::<U, I>);
+        route.delete("/database-notifications/{id}", database_notifications::destroy::<U, I>);
+    }
+}
+
+/// How a panel with tenants routes them: the path of their segment under the panel's, their
+/// middleware, and the page that registers a tenant, which answers outside any tenant.
+struct TenantRoutes {
+    path: String,
+    middleware: MiddlewareGroup,
+    registration: Option<TypeId>,
 }
 
 /// The multi-factor challenge's routes, outside the guest and logged-in groups: the challenge serves

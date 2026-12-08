@@ -17,6 +17,7 @@ use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, Store
 use crate::http::PanelUser;
 use crate::page::Page;
 use crate::panel::AnyPanel;
+use crate::tenancy::Segments;
 use crate::{Notification, NotificationAction, Panel, schema};
 
 /// How many messages a page of the discussion holds.
@@ -77,7 +78,7 @@ pub struct UpdateMessage {
 pub async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<ThreadQuery>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
@@ -88,7 +89,7 @@ pub async fn index<U: PanelUser, I: PanelId>(
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Valid(input): Valid<StoreMessage>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
@@ -99,7 +100,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 pub async fn mentions<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<MentionQuery>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
@@ -110,7 +111,7 @@ pub async fn mentions<U: PanelUser, I: PanelId>(
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, id)): Params<(String, String, String)>,
+    Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
     Valid(input): Valid<UpdateMessage>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
@@ -121,7 +122,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 pub async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, id)): Params<(String, String, String)>,
+    Params(Segments((slug, key, id))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<Response> {
     let context = record(&panel, &user, &slug, &key).await?;
     delete(&panel, &user, &context, &id).await
@@ -170,7 +171,7 @@ pub async fn page_mentions<P: Page, I: PanelId>(
 pub async fn page_update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateMessage>,
 ) -> laravel::Result<Response> {
     let context = page::<P>(&panel, &user).await?;
@@ -181,7 +182,7 @@ pub async fn page_update<P: Page, I: PanelId>(
 pub async fn page_destroy<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Response> {
     let context = page::<P>(&panel, &user).await?;
     delete(&panel, &user, &context, &id).await

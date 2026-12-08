@@ -17,7 +17,7 @@ A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor rel
 
 ## 0.2
 
-In 0.2, a panel is a type, so that an application runs several panels beside each other; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel or writes a plugin changes a type parameter.
+In 0.2, a panel is a type, so that an application runs several panels beside each other, and a panel may serve several tenants under paths of their own; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel or writes a plugin changes a type parameter, and one that gives its panel tenants moves its links under them.
 
 ### Panels as types
 
@@ -35,6 +35,20 @@ A run's redirect and a resource's `index_url` and `record_url`, which the built-
 **Possible.** `TestPanel::path` is gone. `app.halogen()` reads the path that the panel `Admin` registered, so a test that called `app.halogen().path("/backoffice")` for a panel at another path drops the call, and a test of another panel calls `app.halogen().panel::<Write>()` (see [Visiting pages](testing.md#visiting-pages)).
 
 **Unlikely.** `halogen:doctor` prints a heading for each panel, as Panel `admin`, once an application has more than one, and `halogen:prune` cleans every panel's files.
+
+### Tenancy
+
+**Unlikely.** A panel without tenants answers where it did. A panel that you give tenants with `.tenant::<Publication>()` answers its pages, resources, dashboards, uploads and searches under `{panel}/{tenant}` from then on, as `/admin/forge/posts` where 0.1 answered `/admin/posts` (see [Tenancy](panel.md#tenancy)). The login pages, the account's pages and the routes of `Panel::routes` and `authenticated_routes` stay under the panel's own path, which leads to the user's default tenant. When you add tenants:
+
+| Before | Under tenants |
+|---|---|
+| A link written as a path, such as `NavigationItem::new("Posts").url("/admin/posts")` or `home_url("/admin/posts")` | A typed URL, `PostResource::url(page)` or `SettingsPage::url()`, which follows the request's tenant, or `halogen::tenancy::url(&publication)` for a tenant's home |
+| A bookmark of `/admin/posts` | `/admin/{tenant}/posts`; `/admin` leads to the user's default tenant |
+| A test's `app.halogen().index::<PostResource>()` | `app.halogen().tenant(&publication).index::<PostResource>()` |
+| `guest_access()` | Not available: the boot fails with both, since a guest belongs to no tenant |
+| A query of your own that should keep to the request's tenant | `halogen::tenancy::key::<Publication>()?`, which a job that the request dispatches reads too |
+
+**Unlikely.** Under a tenant, the page's shared `panel.path` is the tenant's path, as `/admin/forge`, so the URLs that a component of your own builds on it, such as `${panel.path}/posts`, stay in the tenant. A component that needs the panel's own path reads it from a URL that the server gives, such as a page's `url()`.
 
 ### Layout by container size
 

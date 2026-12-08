@@ -37,6 +37,8 @@ macro_rules! model {
         /// The models under test are keyed by an `i64`.
         impl halogen::macro_support::HasKey for $model {
             type Key = i64;
+
+            const KEY_COLUMN: &'static str = "id";
         }
     };
 }

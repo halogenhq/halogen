@@ -26,6 +26,7 @@ use crate::resource::{
 use crate::resource_url::bracketed;
 use crate::schema::{self, Operation, PageComponent, Status};
 use crate::table::{EMPTY_OPTION, FilterValue, TAB};
+use crate::tenancy::{FiveSegments, Segments};
 use crate::widgets::{Location, WidgetPage, resource_props};
 use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage, Resource};
 
@@ -41,7 +42,7 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// [`guest_access`](Panel::guest_access) lists them to guests as well (see [`guest_list`]).
 pub async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
@@ -536,7 +537,7 @@ async fn tab_counts<U: PanelUser>(
 pub async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = Arc::clone(panel.find(&slug)?);
@@ -593,7 +594,7 @@ pub struct StoreQuery {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     Query(query): Query<StoreQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
@@ -636,7 +637,7 @@ async fn store_record<U: PanelUser>(
 /// prop `lazyEntries.<key>`.
 pub async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
@@ -712,7 +713,7 @@ async fn guest_record_page<U: PanelUser>(
 pub async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Page> {
     let resource = panel.find(&slug)?;
@@ -1154,7 +1155,7 @@ pub struct UpdateQuery {
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key)): Params<(String, String)>,
+    Params(Segments((slug, key))): Params<Segments<(String, String)>>,
     Query(query): Query<UpdateQuery>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
@@ -1410,7 +1411,7 @@ pub mod nested {
     pub async fn create<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page)): Params<(String, String, String)>,
+        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Page> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;
@@ -1422,7 +1423,7 @@ pub mod nested {
     pub async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page)): Params<(String, String, String)>,
+        Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
         Query(query): Query<StoreQuery>,
         Json(input): Json<Map<String, Value>>,
     ) -> laravel::Result<Response> {
@@ -1434,7 +1435,7 @@ pub mod nested {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Page> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;
@@ -1448,7 +1449,7 @@ pub mod nested {
     pub async fn edit<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Page> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;
@@ -1460,7 +1461,7 @@ pub mod nested {
     pub async fn update<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page, record)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, page, record))): Params<Segments<(String, String, String, String)>>,
         Query(query): Query<UpdateQuery>,
         Json(input): Json<Map<String, Value>>,
     ) -> laravel::Result<Response> {
@@ -1474,7 +1475,7 @@ pub mod nested {
     pub async fn run_action<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, page, record, action)): Params<(String, String, String, String, String)>,
+        Params(Segments((slug, key, page, record, action))): Params<Segments<FiveSegments>>,
         request: Request,
     ) -> laravel::Result<Response> {
         let nested = bound(&panel, &user, &slug, &key, &page).await?;

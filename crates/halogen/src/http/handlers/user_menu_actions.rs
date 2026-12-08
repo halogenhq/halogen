@@ -3,8 +3,11 @@ use serde_json::{Map, Value};
 
 use crate::Panel;
 use crate::PanelId;
+use crate::action::MenuAction;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
+use crate::panel::AnyPanel;
+use crate::tenancy::Segments;
 
 /// Runs an action of the user menu, `POST {panel}/user-menu/actions/{action}`, for the logged-in user
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's
@@ -19,19 +22,30 @@ use crate::http::precognition::{self, Precognition};
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(action): Params<String>,
+    Params(Segments(action)): Params<Segments<String>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let menu_action = panel
         .user_menu_action(&action)
         .filter(|_| !panel.shell.without_user_menu)
         .ok_or_else(|| laravel::abort(404))?;
-    let ran = menu_action.run(&user, input).await;
+    run(&panel, menu_action, &user, input).await
+}
+
+/// Runs `menu_action`, an action of the user menu or of the tenant menu, for `user` with `input`, as
+/// [`store`] describes.
+pub(crate) async fn run<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    menu_action: &MenuAction<U>,
+    user: &U,
+    input: Map<String, Value>,
+) -> laravel::Result<Response> {
+    let ran = menu_action.run(user, input).await;
     if Precognition::current().is_some() {
         return precognition::respond(ran);
     }
     match ran {
-        Ok(result) => result.respond(&*panel, None),
+        Ok(result) => result.respond(panel, None),
         Err(error)
             if error.status().is_client_error()
                 && ![

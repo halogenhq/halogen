@@ -11,6 +11,7 @@ use crate::export::{ExportFormat, ExportRequest, owner};
 use crate::http::{PanelUser, throttle};
 use crate::resource::{ResourceAbility, TableQuery};
 use crate::schema::Status;
+use crate::tenancy::{self, Segments};
 use crate::{Notification, Panel};
 
 /// Exports one user starts a minute, across the panel's resources.
@@ -61,7 +62,7 @@ struct StoreExport {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     mut request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
@@ -100,8 +101,11 @@ pub async fn store<U: PanelUser, I: PanelId>(
             request: export_request,
         };
         cache::put(&stream_key(&token), pending, STREAM_LIFETIME_MINUTES.minutes()).await?;
-        let link =
-            url::temporary_signed_route(streams::show::<U, I>, STREAM_LIFETIME_MINUTES.minutes(), (slug, token))?;
+        let link = url::temporary_signed_route(
+            streams::show::<U, I>,
+            STREAM_LIFETIME_MINUTES.minutes(),
+            stream_params(slug, token),
+        )?;
         return Ok(inertia::location(link)?.into_response());
     }
     // An export that may queue whatever its size needs the notifications to boot, so only a list
@@ -131,6 +135,7 @@ fn stream_key(token: &str) -> String {
 
 pub mod streams {
     use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -148,7 +153,7 @@ pub mod streams {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, token)): Params<(String, String)>,
+        Params(Segments((slug, token))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let key = stream_key(&token);
         // Another user's visit leaves the link to its owner. The owner's takes it, once: of visits at
@@ -181,6 +186,7 @@ pub mod streams {
 pub mod files {
     use crate::PanelId;
     use crate::panel::AnyPanel;
+    use crate::tenancy::Segments;
     use laravel::http::Download;
     use laravel::inertia::{self, Props};
     use laravel::prelude::*;
@@ -202,7 +208,7 @@ pub mod files {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, file)): Params<(String, String)>,
+        Params(Segments((slug, file))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
         let format = match file.split_once('.') {
@@ -285,4 +291,9 @@ pub mod files {
         let written = i64::try_from(id.timestamp_ms()).unwrap_or(i64::MAX);
         laravel::now().timestamp().as_millisecond() - written > retention * 1000
     }
+}
+
+/// The named parameters of an export's stream, under the request's tenant when it has one.
+fn stream_params(slug: String, token: String) -> Vec<(&'static str, String)> {
+    tenancy::with_tenant([("resource", slug), ("token", token)])
 }

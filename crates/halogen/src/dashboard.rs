@@ -331,7 +331,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             )
             .await?;
             let mut schema = self.schema();
-            schema.url = format!("{}{}", panel.path, page_path(D::SLUG));
+            schema.url = format!("{}{}", panel.base_path(), page_path(D::SLUG));
             if schema.title.is_empty() {
                 schema.title = panel.trans("pages.dashboard.title", &[]);
             }

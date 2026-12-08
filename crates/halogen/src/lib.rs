@@ -50,6 +50,7 @@ mod routes;
 mod saved_views;
 pub mod store;
 pub mod table;
+pub mod tenancy;
 pub mod testing;
 mod trace;
 mod url;
@@ -95,6 +96,7 @@ pub use resource::{
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
+pub use tenancy::{HasTenants, Tenant};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 

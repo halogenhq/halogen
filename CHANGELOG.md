@@ -87,6 +87,11 @@ All notable changes to this project are documented in this file. The format foll
   - `app.halogen().panel::<Write>()` sends the test kit's requests to another panel, at the path and on the domain that it registered.
   - `make:halogen-panel` writes another panel with its ID type and registers it.
 - **Tenancy (P16)**
+  - `Panel::tenant::<Publication>()`, over a model that implements `halogen::Tenant` and a user model that implements `HasTenants<Publication>`, answers the panel's pages, resources, dashboards, uploads and searches under `{panel}/{tenant}`. A tenant that doesn't exist, or that `can_access_tenant` denies, is a `404`; `GET {panel}` and the login lead to the user's `default_tenant`, or to the tenant registration page, or answer `403`. `tenant_slug_attribute(Publication::slug)`, `tenant_route_prefix("publication")` and `tenant_middleware(..)` shape the routes, and the login pages and the user's account stay under the panel's own path.
+  - `halogen::tenancy::key::<Publication>()` reads the request's tenant's key in hooks, handlers and the jobs that the request dispatches, `halogen::tenancy::url(&publication)` gives a tenant's home, `halogen::tenancy::is_reserved_slug` names the panel's own paths, and every URL that the panel builds follows the request's tenant.
+  - `Panel::tenant_menu_items([..])` adds links and user menu actions to the tenant menu, which run at `{panel}/{tenant}/tenant-menu/actions/{name}`; `without_tenant_switcher()` and `without_tenant_menu()` trim it; `tenant_registration::<P>()` and `tenant_profile::<P>()` add the schema pages that register a tenant at `{panel}/new` and edit it at `{panel}/{tenant}/profile`, linked from the menu for the users whom their policies allow.
+  - `app.halogen().tenant(&publication)` sends the test kit's requests under a tenant.
+  - The boot fails when a panel has tenants and guest access, when a tenant's setting comes without `tenant::<T>()`, and when the slug attribute is another model's column.
   - `make:halogen-page --tenant-registration` and `--tenant-profile` write a tenant's registration and profile pages.
   - The tenant menu heads the sidebar: the current tenant, a switcher loaded on open and searchable from 10 tenants, the host's items, the profile, Billing and registration links, and the `TenantMenuBefore` and `TenantMenuAfter` render hooks. The schema carries `panel.tenant` and the optional `tenants` shared prop, and `@halogenhq/core/tenant-menu` holds the menu's logic.
 
@@ -96,6 +101,7 @@ All notable changes to this project are documented in this file. The format foll
 - **A plugin is a plugin of a panel:** `Plugin<U, P: PanelId = Admin>` registers into `Panel<U, P>`, and a crate's plugin implements it for every `P`, as `make:halogen-plugin --crate` writes it.
 - **`halogen::store::url::<R, P>(page)` names the panel,** and `store::current_url::<R>(page)` links in the request's panel.
 - **`app.halogen()` finds the panel `Admin` at the path that it registered,** rather than at `/admin`.
+- **Under a tenant, the shared `panel.path` is the tenant's path,** as `/admin/forge`, which the renderer builds the URLs of resources, uploads and menus on.
 - **What the browser keeps per user is keyed by the current tenant too:** list queries, column layouts, dashboard filters, the polling pause, recent records and a discussion's last-seen. `userStorageKey(name, owner, path)` and `lastSeenKey(owner, url)` take the page's shared props instead of a user ID.
 - **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
 - **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.

@@ -229,7 +229,7 @@ pub trait Page: PanelPage {
     where
         Self: Sized,
     {
-        laravel::url::route(pages::show::<Self, W>, ())
+        laravel::url::route(pages::show::<Self, W>, crate::tenancy::route_params_in::<W>())
     }
 }
 

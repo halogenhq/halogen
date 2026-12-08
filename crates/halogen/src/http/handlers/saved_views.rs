@@ -21,6 +21,7 @@ use crate::saved_views::{NewSavedView, SavedViewChanges};
 use crate::schema::props::{SavedView, SavedViews, TableLayout, TableState};
 use crate::schema::{self, Status};
 use crate::table::saved_view::{view_layout, view_query};
+use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 
 /// The header of a partial reload, which Inertia sends with the page's component, as a list's
@@ -69,7 +70,7 @@ pub struct UpdateSavedView {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     Valid(input): Valid<StoreSavedView>,
 ) -> laravel::Result<Redirect> {
     let (store, resource, table) = list(&panel, &user, &slug).await?;
@@ -94,7 +95,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, id)): Params<(String, String)>,
+    Params(Segments((slug, id))): Params<Segments<(String, String)>>,
     Valid(input): Valid<UpdateSavedView>,
 ) -> laravel::Result<Redirect> {
     let (store, resource, table) = list(&panel, &user, &slug).await?;
@@ -124,7 +125,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 pub async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, id)): Params<(String, String)>,
+    Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Redirect> {
     let (store, _, _) = list(&panel, &user, &slug).await?;
     store.delete(&user, &panel.path, &slug, &id).await?;

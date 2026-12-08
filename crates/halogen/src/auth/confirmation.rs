@@ -97,7 +97,7 @@ pub(crate) async fn require<U: PanelUser>(
     let panel = crate::panel::current::<U>().await?;
     if let Some((slug, key)) = record {
         let resume = Resume {
-            list: format!("{}/{slug}", panel.path),
+            list: format!("{}/{slug}", panel.base_path()),
             action: action.name.clone(),
             record: key.to_owned(),
         };

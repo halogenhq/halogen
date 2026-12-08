@@ -68,6 +68,7 @@ mod saved_views;
 mod smoke;
 mod snapshot;
 mod store;
+mod tenant;
 mod widgets;
 
 use laravel::Application;
