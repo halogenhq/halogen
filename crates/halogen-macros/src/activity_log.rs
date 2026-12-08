@@ -396,6 +396,7 @@ mod tests {
                 pub record_key: Option<String>,
                 pub event: String,
                 pub batch: Option<String>,
+                pub tenant: Option<String>,
                 pub changes: Json<Vec<halogen::events::FieldChange>>,
                 pub created_at: Timestamp,
             }
