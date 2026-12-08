@@ -12,6 +12,7 @@ export const pages = {
     'Halogen/Auth/Login': () => import('@/pages/Auth/Login'),
     'Halogen/Auth/RequestPasswordReset': () => import('@/pages/Auth/RequestPasswordReset'),
     'Halogen/Auth/ResetPassword': () => import('@/pages/Auth/ResetPassword'),
+    'Halogen/Auth/Register': () => import('@/pages/Auth/Register'),
     'Halogen/Auth/EmailVerificationPrompt': () => import('@/pages/Auth/EmailVerificationPrompt'),
     'Halogen/Auth/MultiFactorChallenge': () => import('@/pages/Auth/MultiFactorChallenge'),
     'Halogen/Auth/SetUpRequiredMultiFactorAuthentication': () =>

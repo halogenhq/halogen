@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use super::SharedProps;
-use crate::Form;
+use crate::{Form, Icon};
 
 /// The props of the login page, `Halogen/Auth/Login`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -26,6 +26,50 @@ pub struct AuthLoginProps {
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_password_reset_url: Option<String>,
+    /// The sign-up page, when the panel has a registration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration_url: Option<String>,
+    /// The buttons of the providers that the social login offers and the application configured, in
+    /// order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub social_providers: Vec<SocialLoginProvider>,
+}
+
+/// A provider that the login page offers a button for, as in "Continue with GitHub".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SocialLoginProvider {
+    /// The provider's name, such as `github`.
+    pub name: String,
+    /// The provider's name on its button, such as `GitHub`.
+    pub label: String,
+    /// The button's icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// Where the button leads: the panel's redirect to the provider.
+    pub url: String,
+}
+
+/// The props of the sign-up page, `Halogen/Auth/Register`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthRegisterProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The sign-up form: the name, the login, the password and its confirmation, unless the page sets
+    /// others.
+    #[serde(default)]
+    pub form: Form,
+    /// Where the form posts.
+    #[serde(default)]
+    pub url: String,
+    /// The login page, which the page links to for those who have an account, when the panel has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_url: Option<String>,
 }
 
 /// The props of the page that asks for the login of the account whose password to reset,

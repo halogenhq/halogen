@@ -60,6 +60,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let pages = panel.pages.clone();
     let (password_reset, verification, has_profile) =
         (panel.password_reset, panel.verification, panel.profile.is_some());
+    let (registration, email_change, impersonation) = (panel.registration, panel.email_change, panel.impersonation);
+    let social_login = panel.social_login.as_ref().map(|social| social.routes);
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let has_saved_views = panel.saved_views.is_some();
@@ -130,16 +132,27 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 register(route);
             }
             route.middleware(guest).group(|route| {
-                for routes in [login, password_reset].into_iter().flatten() {
+                for routes in [login, password_reset, registration].into_iter().flatten() {
                     routes(route, &slugs);
                 }
+                if let Some(routes) = social_login {
+                    routes(route);
+                }
             });
+            // The old address's link, which works for whoever opens it, logged in or not.
+            if let Some(email_change) = email_change {
+                (email_change.revert)(route);
+            }
 
             route.middleware(authenticate.clone()).group(|route| {
                 route.post("/logout", auth::logout::<U>);
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
+                }
+                // An impersonated user who hasn't verified their address or set up a second factor still stops.
+                if let Some(impersonation) = impersonation {
+                    (impersonation.stop)(route);
                 }
             });
 
@@ -159,6 +172,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .middleware(HandlePrecognitiveRequests);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
+                }
+                if let Some(email_change) = email_change {
+                    (email_change.verify)(route);
+                }
+                if let Some(impersonation) = impersonation {
+                    (impersonation.start)(route);
                 }
                 if let Some(channels) = channels {
                     route.post("/broadcasting/auth", channels);

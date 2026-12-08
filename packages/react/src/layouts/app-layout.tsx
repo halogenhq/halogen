@@ -6,6 +6,7 @@ import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSPrope
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app-sidebar-header';
+import { ImpersonationBanner } from '@/components/impersonation-banner';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
@@ -48,8 +49,9 @@ const CONTENT_ID = 'halogen-content';
  *
  * The layout listens for the page's keyboard shortcuts, which open the command palette and the sheet of shortcuts, as
  * the top bar's search field opens the palette too, and remembers the records that the user opens, which the palette
- * offers. Under the top bar, a banner shows while the browser is offline, and a visit that the network fails toasts
- * with a Retry button (`NetworkStatus`).
+ * offers. Under the top bar, a banner shows while another user acts as the logged-in one, with "Stop impersonating"
+ * (`ImpersonationBanner`), another while the browser is offline, and a visit that the network fails toasts with a Retry
+ * button (`NetworkStatus`).
  */
 export default function AppLayout({
     title,
@@ -121,6 +123,7 @@ export default function AppLayout({
                         onSearch={() => openPalette(true)}
                     />
                 )}
+                <ImpersonationBanner />
                 <NetworkStatus />
                 <ActionProgress />
                 <div

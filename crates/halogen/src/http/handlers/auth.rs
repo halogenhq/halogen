@@ -13,7 +13,7 @@ use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
 use crate::http::PanelUser;
-use crate::http::handlers::{dashboard, multi_factor_challenge};
+use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
 use crate::schema::PageComponent;
 
 /// Failed attempts at one login from one IP address.
@@ -38,9 +38,18 @@ pub struct Credentials {
     remember: bool,
 }
 
-/// The login page, with its form and a "Forgot password?" link when the panel has a
-/// [`password_reset`](Panel::password_reset).
+/// The login page, with its form, a "Forgot password?" link when the panel has a
+/// [`password_reset`](Panel::password_reset), a "Sign up" link when it has a
+/// [`registration`](Panel::registration), and a button for each provider of its
+/// [`social_login`](Panel::social_login) whose client the application configured.
 pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
+    let social_providers: Vec<_> = panel
+        .social_login
+        .iter()
+        .flat_map(|social| social.providers.iter())
+        .filter(|provider| provider.is_configured())
+        .map(|provider| provider.to_schema(&panel, social_logins::redirect_url(&panel, provider)))
+        .collect();
     inertia::render(
         PageComponent::AuthLogin,
         props! {
@@ -49,6 +58,8 @@ pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
             requestPasswordResetUrl => panel
                 .password_reset
                 .map(|_| panel.url(&format!("/{}", panel.auth_slugs.request_password_reset))),
+            registrationUrl => panel.registration.map(|_| registrations::url(&panel)),
+            socialProviders => social_providers,
         },
     )
     .without_ssr()

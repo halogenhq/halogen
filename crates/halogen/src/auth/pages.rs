@@ -229,6 +229,7 @@ pub(crate) struct AuthSlugs {
     pub(crate) login: Cow<'static, str>,
     pub(crate) request_password_reset: Cow<'static, str>,
     pub(crate) reset_password: Cow<'static, str>,
+    pub(crate) registration: Cow<'static, str>,
 }
 
 impl Default for AuthSlugs {
@@ -237,6 +238,7 @@ impl Default for AuthSlugs {
             login: Cow::Borrowed("login"),
             request_password_reset: Cow::Borrowed("forgot-password"),
             reset_password: Cow::Borrowed("reset-password"),
+            registration: Cow::Borrowed("register"),
         }
     }
 }
@@ -275,7 +277,7 @@ pub(crate) async fn validate<D: Input>(
 }
 
 /// The login field's label: Halogen's for `email`, or else the column's name.
-fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
+pub(super) fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
     match U::LOGIN_FIELD {
         "email" => panel.trans("auth.login.fields.email", &[]),
         field => {
@@ -290,7 +292,7 @@ fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
 }
 
 /// The login field, required, which asks for an email address when the login is one.
-fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, String> {
+pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, String> {
     let input = TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
         .label(login_label(panel))
         .autocomplete(Autocomplete::Username)
@@ -303,7 +305,7 @@ fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, Strin
 
 /// A required password input, labelled `label`, which reveals what was typed unless the panel says
 /// otherwise.
-fn password_input<U: PanelUser, D: 'static>(
+pub(super) fn password_input<U: PanelUser, D: 'static>(
     panel: &Panel<U>,
     name: &'static str,
     label: String,
