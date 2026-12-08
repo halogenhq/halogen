@@ -62,7 +62,7 @@ pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
-pub use discussions::{DiscussionChannel, DiscussionStore};
+pub use discussions::{DiscussionChannel, DiscussionReason, DiscussionStore};
 pub use halogen_macros::{
     Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
     collaboration_draft, database_notification, discussion, page, relation_manager, resource, saved_view,

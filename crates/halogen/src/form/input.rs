@@ -752,9 +752,10 @@ impl FormInput {
 
     /// Stores the uploads that the input's file fields submit for the resource `resource`, and puts
     /// their paths in place of their tokens, so that the write takes the paths. `record` is the
-    /// record being edited as stored, whose paths its fields may keep. Any other value is a `422`:
-    /// a forged or stale token, one of another session or field, or a path the record doesn't hold
-    /// (see [`FileUpload`](crate::form::FileUpload)).
+    /// record being edited as stored, whose paths its fields may keep, and `key` its primary key,
+    /// whose collaborative documents' attachments its fields take from whichever participant
+    /// uploaded them. Any other value is a `422`: a forged or stale token, one of another session or
+    /// field, or a path the record doesn't hold (see [`FileUpload`](crate::form::FileUpload)).
     ///
     /// The save commits the returned files once it is written, which deletes the uploads and the
     /// files the record no longer holds, or discards them when it fails.
@@ -763,12 +764,14 @@ impl FormInput {
         form: &Form<M>,
         resource: &str,
         record: Option<&Value>,
+        key: Option<&Value>,
     ) -> laravel::Result<StoredFiles> {
         store_files(
             form,
             &UploadTarget::Resource(resource.to_owned()),
             &mut self.values,
             record,
+            key,
         )
         .await
     }

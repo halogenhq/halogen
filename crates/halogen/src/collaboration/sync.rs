@@ -6,17 +6,28 @@
 //! fetches the draft from `GET {record}/fields/{field}/collaboration`, as does one that hears of an
 //! update too big to relay. The carets never reach the server: they travel between the browsers as
 //! client events on the channel, which only those who may join it hear.
+//!
+//! An image attached in the document uploads for the record, and any participant's save takes its
+//! token. Once a save stores it, the server settles the draft: each image of the save's uploads
+//! holds its stored path and the URL that shows it in place of the token, and every open editor
+//! receives the change on the channel.
+
+use std::collections::BTreeMap;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use laravel::broadcast;
 use laravel::prelude::*;
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+use yrs::updates::decoder::Decode;
+use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
 use super::drafts::{Document, PanelDrafts};
 use crate::broadcast::{is_connected, key_text, panel_segment, segment};
+use crate::form::{Field, FieldAccess, FieldStates};
 use crate::http::PanelUser;
-use crate::resource::FormRecord;
+use crate::resource::{FormRecord, SavedRecord};
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
 use crate::{Panel, Resource};
 
@@ -31,8 +42,16 @@ const MAX_RELAYED: usize = 6_000;
 /// How many times an update is merged again into a draft that another update changed meanwhile.
 const MERGE_ATTEMPTS: usize = 5;
 
-/// What the document's draft holds beyond the browser's state vector, `?state_vector=` in base64, or
-/// all of it without one: `{ "update" }`, `null` before the document has a draft.
+/// The fragment of the Yjs document that the editor binds, as TipTap's `Collaboration` names it.
+const FRAGMENT: &str = "default";
+
+/// The context key of the attachments that a save stored, which the update's handler settles in
+/// their drafts once the save is written.
+const ATTACHED: &str = "halogen.collaboration.attached";
+
+/// What `GET` answers: what the document's draft holds beyond the browser's state vector,
+/// `?state_vector=` in base64, or all of it without one: `{ "update" }`, `null` before the document
+/// has a draft.
 pub(crate) async fn show<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -87,7 +106,7 @@ pub(crate) async fn update<U: PanelUser>(
         false => merge(drafts, &document, &update).await?,
     };
     if accepted && is_connected(&panel) {
-        relay(&document, &update).await;
+        relay(&document, &update, true).await;
     }
     Ok(Json(CollaborationAccepted { accepted }))
 }
@@ -104,20 +123,30 @@ async fn merge(drafts: &dyn PanelDrafts, document: &Document<'_>, update: &[u8])
             return Ok(true);
         }
     }
-    Err(laravel::Error::msg(format!(
-        "the draft of `{}` of the record `{}` changed under {MERGE_ATTEMPTS} merges in a row",
-        document.field, document.key
-    )))
+    Err(changed_meanwhile(document))
 }
 
-/// Tells the document's other browsers of `update`, which the draft took. A relay that fails is
-/// reported, and the browsers catch up as they next sync.
-async fn relay(document: &Document<'_>, update: &[u8]) {
+fn changed_meanwhile(document: &Document<'_>) -> laravel::Error {
+    laravel::Error::msg(format!(
+        "the draft of `{}` of the record `{}` changed under {MERGE_ATTEMPTS} merges in a row",
+        document.field, document.key
+    ))
+}
+
+/// Tells the document's browsers of `update`, which the draft took: the others than the one that
+/// sent it when `to_others`, as its own document already holds it. A relay that fails is reported,
+/// and the browsers catch up as they next sync.
+async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
     let relayed = CollaborationUpdated {
         update: (update.len() <= MAX_RELAYED).then(|| STANDARD.encode(update)),
     };
     let channel = channel(document.panel, document.resource, document.key, document.field);
-    if let Err(error) = broadcast::private(channel).send_now(UPDATED, relayed).to_others().await {
+    let pending = broadcast::private(channel).send_now(UPDATED, relayed);
+    let sent = match to_others {
+        true => pending.to_others().await,
+        false => pending.await,
+    };
+    if let Err(error) = sent {
         laravel::report(error);
     }
 }
@@ -155,9 +184,11 @@ pub(crate) async fn channel_access<U: PanelUser>(
 /// The panel's drafts, the resource and the record's primary key, when `user` may join the document
 /// of the collaborative field `field` of the record whose route key is `record`: the policy lets
 /// them `update` the record, within their query scope, its form isn't locked, and the field is
-/// theirs to write on the edit page. A field that isn't a collaborative editor, or a panel without
-/// drafts, is a `404`, and a denial a `403`.
-async fn join<'a, U: PanelUser>(
+/// theirs to write on the edit page as it first opens, on the record's saved values: not hidden from
+/// them or read-only for them, and neither hidden nor disabled by a condition on the form's values.
+/// A field that isn't a collaborative editor, or a panel without drafts, is a `404`, and a denial a
+/// `403`. An upload of an attachment for the document asks the same.
+pub(crate) async fn join<'a, U: PanelUser>(
     panel: &'a Panel<U>,
     user: &U,
     slug: &str,
@@ -166,29 +197,168 @@ async fn join<'a, U: PanelUser>(
 ) -> laravel::Result<(&'a dyn PanelDrafts, &'a dyn Resource<U>, String)> {
     let drafts = panel.collaboration_drafts.as_ref().ok_or_else(|| laravel::abort(404))?;
     let resource = &**panel.find(slug)?;
-    let editor = resource
-        .form_fields()
-        .into_iter()
+    let fields = resource.form_fields();
+    let editor = fields
+        .iter()
+        .copied()
         .find(|candidate| candidate.name() == field)
-        .filter(|candidate| {
-            candidate
-                .upload()
-                .and_then(|upload| upload.content())
-                .is_some_and(|content| content.is_collaborative())
-        })
+        .filter(|candidate| is_collaborative(candidate))
         .ok_or_else(|| laravel::abort(404))?;
     if !editor.is_writable_on(Operation::Edit) {
         return Err(laravel::abort(403));
     }
-    let FormRecord { key, locked_form, .. } = resource.edit_record(user, record).await?;
+    let FormRecord {
+        key,
+        record: values,
+        locked_form,
+        ..
+    } = resource.edit_record(user, record).await?;
     if locked_form.is_some() {
         return Err(laravel::abort(403));
     }
     let (_, access) = resource.form_for(user).await?;
-    if access.is_locked(field) {
+    if !is_open(&fields, values.as_object().unwrap_or(&Map::new()), &access, field) {
         return Err(laravel::abort(403));
     }
     Ok((&*drafts.store, resource, key_text(&key)))
+}
+
+/// Whether `field` is a collaborative editor.
+pub(crate) fn is_collaborative(field: &Field) -> bool {
+    field
+        .upload()
+        .and_then(|upload| upload.content())
+        .is_some_and(|content| content.is_collaborative())
+}
+
+/// Whether the edit page that opens on `values`, the record's values as it shows them, lets the user
+/// of `access` write the field `name` of `fields`: the user's access doesn't hide it or make it
+/// read-only, and its conditions, settled over the page's values as the browser settles them, neither
+/// hide nor disable it. Conditions that never settle leave it closed.
+fn is_open(fields: &[&Field], values: &Map<String, Value>, access: &FieldAccess, name: &str) -> bool {
+    let shown: Vec<&Field> = fields
+        .iter()
+        .copied()
+        .filter(|field| !field.is_hidden_on(Operation::Edit))
+        .collect();
+    let locked = |field: &Field| !field.is_writable_on(Operation::Edit) || access.is_locked(field.name());
+    let Ok(states) = FieldStates::resolve(&shown, values, locked) else {
+        return false;
+    };
+    let hidden = shown
+        .iter()
+        .find(|field| field.name() == name)
+        .is_none_or(|field| field.state(values).hidden);
+    !states.is_excluded(name) && !hidden
+}
+
+/// An attachment of a collaborative document that a save stored: its path, and the URL that shows
+/// it, the file's public URL or, on a private disk, a signed URL that expires.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub(crate) struct Attachment {
+    pub(crate) path: String,
+    pub(crate) url: Option<String>,
+}
+
+/// Hands the attachments that a save stored, by field and then by token, to
+/// [`settle_attachments`], which the update's handler runs once the save is written.
+pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>) {
+    if !documents.is_empty() {
+        laravel::context::add_hidden(ATTACHED, documents);
+    }
+}
+
+/// Settles the attachments that the save of `saved`, a record of `resource`, stored in its
+/// collaborative fields' drafts: each image that holds one of their tokens holds its path and its
+/// URL instead, and the change reaches every open editor of the document, the saver's too, so that
+/// the next save sends the stored path rather than a spent token. A draft that can't be settled is
+/// reported, as the save stands, and its editors keep the tokens until the next save takes them.
+pub(crate) async fn settle_attachments<U>(panel: &Panel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
+    let Some(documents) = laravel::context::get_hidden::<BTreeMap<String, BTreeMap<String, Attachment>>>(ATTACHED)
+    else {
+        return;
+    };
+    laravel::context::forget_hidden(ATTACHED);
+    let Some(drafts) = &panel.collaboration_drafts else {
+        return;
+    };
+    let key = key_text(&saved.model_key);
+    for (field, attachments) in &documents {
+        let document = Document {
+            panel: &panel.path,
+            resource: resource.slug(),
+            key: &key,
+            field,
+        };
+        match settle(&*drafts.store, &document, attachments).await {
+            Ok(Some(update)) if is_connected(panel) => relay(&document, &update, false).await,
+            Ok(_) => {}
+            Err(error) => laravel::report(error),
+        }
+    }
+}
+
+/// Puts `attachments` in the document's draft, again over a draft that another update changed since
+/// it was read, and returns the update that did it: none when the draft is gone or holds none of
+/// their tokens.
+async fn settle(
+    drafts: &dyn PanelDrafts,
+    document: &Document<'_>,
+    attachments: &BTreeMap<String, Attachment>,
+) -> laravel::Result<Option<Vec<u8>>> {
+    for _ in 0..MERGE_ATTEMPTS {
+        let Some(draft) = drafts.find(document).await? else {
+            return Ok(None);
+        };
+        let Some(update) = settled_images(&draft.state, attachments)? else {
+            return Ok(None);
+        };
+        let merged = yrs::merge_updates_v1([draft.state.as_slice(), update.as_slice()])
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        if drafts.replace(document, draft.version, merged).await? {
+            return Ok(Some(update));
+        }
+    }
+    Err(changed_meanwhile(document))
+}
+
+/// The update that makes each image of the document `state` whose `id` is the token of one of
+/// `attachments` hold the attachment's path in its `id`, and its URL in its `src`, or no `src`
+/// without one: none when no image holds one of the tokens.
+fn settled_images(state: &[u8], attachments: &BTreeMap<String, Attachment>) -> laravel::Result<Option<Vec<u8>>> {
+    let doc = Doc::new();
+    let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+    let mut txn = doc.transact_mut();
+    let update = Update::decode_v1(state).map_err(|error| laravel::Error::msg(error.to_string()))?;
+    txn.apply_update(update)
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
+    let before = txn.state_vector();
+    let images: Vec<_> = fragment
+        .successors(&txn)
+        .filter_map(|node| match node {
+            XmlOut::Element(image) if image.tag().as_ref() == "image" => {
+                let token = match image.get_attribute(&txn, "id")? {
+                    Out::Any(Any::String(token)) => token,
+                    _ => return None,
+                };
+                Some((image, attachments.get(token.as_ref())?))
+            }
+            _ => None,
+        })
+        .collect();
+    if images.is_empty() {
+        return Ok(None);
+    }
+    for (image, attachment) in images {
+        image.insert_attribute(&mut txn, "id", attachment.path.clone());
+        match &attachment.url {
+            Some(url) => {
+                image.insert_attribute(&mut txn, "src", url.clone());
+            }
+            None => image.remove_attribute(&mut txn, &"src"),
+        }
+    }
+    Ok(Some(txn.encode_state_as_update_v1(&before)))
 }
 
 fn decode(text: &str) -> laravel::Result<Vec<u8>> {
@@ -201,6 +371,8 @@ fn invalid() -> laravel::Error {
 
 #[cfg(test)]
 mod tests {
+    use yrs::{GetString, StateVector, Text, XmlElementPrelim, XmlTextPrelim};
+
     use super::*;
 
     #[test]
@@ -217,9 +389,6 @@ mod tests {
 
     #[test]
     fn an_update_merges_into_the_draft_and_a_browser_fetches_what_it_lacks() {
-        use yrs::updates::decoder::Decode;
-        use yrs::{Doc, GetString, ReadTxn, StateVector, Text, Transact, Update};
-
         let doc = Doc::new();
         let text = doc.get_or_insert_text("default");
         text.insert(&mut doc.transact_mut(), 0, "Begin small.");
@@ -244,5 +413,113 @@ mod tests {
     fn bytes_that_arent_an_update_are_refused() {
         assert!(yrs::encode_state_vector_from_update_v1(b"not an update").is_err());
         assert!(decode("not base64!").is_err());
+    }
+
+    /// A document as the editor writes it: a paragraph, then the images whose `id`s are `ids`, the
+    /// last one in a grid's column, each shown from a preview.
+    fn article(ids: &[&str]) -> Vec<u8> {
+        let doc = Doc::new();
+        let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+        let mut txn = doc.transact_mut();
+        let paragraph = fragment.push_back(&mut txn, XmlElementPrelim::empty("paragraph"));
+        paragraph.push_back(&mut txn, XmlTextPrelim::new("Begin small."));
+        for (index, id) in ids.iter().enumerate() {
+            let parent = match index + 1 == ids.len() && ids.len() > 1 {
+                true => fragment
+                    .push_back(&mut txn, XmlElementPrelim::empty("grid"))
+                    .push_back(&mut txn, XmlElementPrelim::empty("gridColumn")),
+                false => fragment.push_back(&mut txn, XmlElementPrelim::empty("paragraph")),
+            };
+            let image = parent.push_back(&mut txn, XmlElementPrelim::empty("image"));
+            image.insert_attribute(&mut txn, "id", *id);
+            image.insert_attribute(&mut txn, "src", "blob:preview");
+            image.insert_attribute(&mut txn, "alt", "A diagram");
+        }
+        txn.encode_state_as_update_v1(&StateVector::default())
+    }
+
+    /// The `id`, `src` and `alt` of each image of the document `state`.
+    fn images(state: &[u8]) -> Vec<[Option<String>; 3]> {
+        let doc = Doc::new();
+        let fragment = doc.get_or_insert_xml_fragment(FRAGMENT);
+        let mut txn = doc.transact_mut();
+        txn.apply_update(Update::decode_v1(state).unwrap()).unwrap();
+        let attribute = |image: &yrs::XmlElementRef, name: &str| match image.get_attribute(&txn, name) {
+            Some(Out::Any(Any::String(value))) => Some(value.to_string()),
+            _ => None,
+        };
+        fragment
+            .successors(&txn)
+            .filter_map(|node| match node {
+                XmlOut::Element(image) if image.tag().as_ref() == "image" => Some(image),
+                _ => None,
+            })
+            .map(|image| {
+                [
+                    attribute(&image, "id"),
+                    attribute(&image, "src"),
+                    attribute(&image, "alt"),
+                ]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_save_settles_the_attachments_it_stored_in_the_draft() {
+        let state = article(&["token-a", "attachments/kept.png", "token-b"]);
+        let attachments = BTreeMap::from([
+            (
+                "token-a".to_owned(),
+                Attachment {
+                    path: "posts/a.png".into(),
+                    url: Some("https://cdn.test/posts/a.png".into()),
+                },
+            ),
+            (
+                "token-b".to_owned(),
+                Attachment {
+                    path: "posts/b.png".into(),
+                    url: None,
+                },
+            ),
+        ]);
+
+        let update = settled_images(&state, &attachments)
+            .unwrap()
+            .expect("the draft holds the tokens");
+        let draft = yrs::merge_updates_v1([state.as_slice(), update.as_slice()]).unwrap();
+
+        let some = |text: &str| Some(text.to_owned());
+        assert_eq!(
+            images(&draft),
+            [
+                [
+                    some("posts/a.png"),
+                    some("https://cdn.test/posts/a.png"),
+                    some("A diagram")
+                ],
+                [some("attachments/kept.png"), some("blob:preview"), some("A diagram")],
+                [some("posts/b.png"), None, some("A diagram")],
+            ]
+        );
+        assert_eq!(
+            settled_images(&draft, &attachments).unwrap(),
+            None,
+            "a settled draft holds no token"
+        );
+    }
+
+    #[test]
+    fn a_draft_without_the_saves_tokens_is_left_as_it_is() {
+        let state = article(&["attachments/kept.png"]);
+        let attachments = BTreeMap::from([(
+            "token-a".to_owned(),
+            Attachment {
+                path: "posts/a.png".into(),
+                url: None,
+            },
+        )]);
+        assert_eq!(settled_images(&state, &attachments).unwrap(), None);
+        assert!(settled_images(b"not an update", &attachments).is_err());
     }
 }

@@ -1027,7 +1027,10 @@ async fn update_record<U: PanelUser>(
     // A conflict goes back to the edit page, never as a 409 or a 423: Inertia reads a 409 as a
     // version or location change, and any other status that isn't a page opens its error modal.
     let saved = match updated {
-        Ok(Update::Saved(saved)) => Ok(saved),
+        Ok(Update::Saved(saved)) => {
+            crate::collaboration::sync::settle_attachments(panel, resource, &saved).await;
+            Ok(saved)
+        }
         Ok(Update::Conflict(mut conflict)) => {
             resource.form_for(user).await?.1.hide_in(&mut conflict.theirs);
             inertia::flash("conflict", conflict)?;

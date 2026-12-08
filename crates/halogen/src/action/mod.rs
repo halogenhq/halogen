@@ -1843,7 +1843,7 @@ async fn store_modal_files<I: 'static, U: 'static>(
     let target = relationships.upload_target().ok_or_else(|| {
         laravel::Error::msg("this action's modal uploads files, which only a resource's or a page's actions take")
     })?;
-    store_files(form, target, values, None).await
+    store_files(form, target, values, None, None).await
 }
 
 /// The rules of the file field at `path` of the modal `form`, for which `user` uploads a file: a

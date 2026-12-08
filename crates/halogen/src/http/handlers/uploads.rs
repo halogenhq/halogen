@@ -5,11 +5,11 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 use serde::Serialize;
 
-use crate::Panel;
 use crate::export::owner;
 use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
 use crate::http::PanelUser;
 use crate::resource::RecordPage;
+use crate::{Panel, collaboration};
 
 /// The context key of the rules that the upload's field checks it with, which `StoreUpload::rules`
 /// reads, as it doesn't know the panel's user type.
@@ -79,7 +79,11 @@ pub struct UploadToken {
 ///
 /// The user must also be allowed to change the field: a field hidden from them, or one they may not
 /// change, is a `403`. Any other field is a `404`. The token binds to what the upload is for and to
-/// the field's path, so that no other form or modal takes it. Each user uploads at most 60 files a
+/// the field's path, so that no other form or modal takes it, and to the session, so that no other
+/// user's save takes it. An image attached in a
+/// [`collaborative`](crate::form::RichEditor::collaborative) editor's document is the exception: the
+/// user must be one who may join the document, as its sync route asks, and the token binds to the
+/// record instead, so that the save of any participant takes it. Each user uploads at most 60 files a
 /// minute, and with [`Panel::max_pending_upload_bytes`], holds at most that many bytes in uploads
 /// that no save has taken yet: the user's uploads then count and store their files one at a time,
 /// through a lock of the application's cache.
@@ -92,6 +96,7 @@ pub async fn store<U: PanelUser>(
     rate_limit::attempt(&format!("halogen.uploads:{owner}"), UPLOAD_LIMIT).await??;
     request.load_input().await?;
     let upload: UploadFor = request.parse()?;
+    let mut document = None;
     let (target, rules) = match (&upload.resource, &upload.page) {
         (Some(slug), None) => {
             let resource = panel.find(slug)?;
@@ -101,16 +106,25 @@ pub async fn store<U: PanelUser>(
                     resource.action_upload(&user, key, action, &upload.field).await?
                 }
                 None => {
+                    let fields = resource.form_fields();
                     let operation = match &upload.record {
                         Some(key) => {
                             resource.owner(&user, key, RecordPage::Edit).await?;
+                            let shared = fields.iter().any(|field| {
+                                field.name() == upload.field && collaboration::sync::is_collaborative(field)
+                            });
+                            if shared && panel.collaboration_drafts.is_some() {
+                                let (_, _, key) =
+                                    collaboration::sync::join(&panel, &user, slug, key, &upload.field).await?;
+                                document = Some(key);
+                            }
                             Operation::Edit
                         }
                         None if resource.can_create(&user).await? => Operation::Create,
                         None => return Err(laravel::abort(403)),
                     };
                     let (_, access) = resource.form_for(&user).await?;
-                    upload_rules(&resource.form_fields(), &access, &upload.field, operation)?
+                    upload_rules(&fields, &access, &upload.field, operation)?
                 }
             };
             let target = match upload.action {
@@ -139,7 +153,7 @@ pub async fn store<U: PanelUser>(
     laravel::context::add_hidden(FILE_RULES, rules);
     let file: StoreUpload = request.validate().await?;
     let files = panel.files_disk.as_deref();
-    let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file).await;
+    let keep = async || keep_upload(files, &owner, &target, &upload.field, &file.file, document.clone()).await;
     let Some(max) = panel.max_pending_upload_bytes else {
         return Ok(Json(UploadToken { token: keep().await? }));
     };

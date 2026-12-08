@@ -12,7 +12,7 @@ use laravel::routing::Router;
 use serde_json::Value;
 
 use crate::discussions::context::{self, Context, DiscussionKey};
-use crate::discussions::{DiscussionDelivery, NewMessage, StoredMessage, markdown, mentions};
+use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
 use crate::http::PanelUser;
 use crate::page::Page;
 use crate::{Notification, NotificationAction, Panel, schema};
@@ -273,7 +273,7 @@ async fn post<U: PanelUser>(
             mentions: notified.clone(),
         })
         .await?;
-    notify(panel, user, context, mentioned, Kind::Mention, &input.body).await?;
+    notify(panel, user, context, mentioned, DiscussionReason::Mention, &input.body).await?;
     if let Some(thread) = &parent {
         let participants = discussions.store.participants(reference, thread).await?;
         let mut replied = Vec::new();
@@ -287,7 +287,7 @@ async fn post<U: PanelUser>(
                 replied.push(participant);
             }
         }
-        notify(panel, user, context, replied, Kind::Reply, &input.body).await?;
+        notify(panel, user, context, replied, DiscussionReason::Reply, &input.body).await?;
     }
     crate::discussions::announce(panel, &context.channel, &id).await;
     let posted = posted(panel, context, &id, &author, &input.mentions, &notified).await?;
@@ -318,7 +318,7 @@ async fn edit<U: PanelUser>(
             added.push(user);
         }
     }
-    notify(panel, user, context, added, Kind::Mention, &input.body).await?;
+    notify(panel, user, context, added, DiscussionReason::Mention, &input.body).await?;
     crate::discussions::announce(panel, &context.channel, id).await;
     let posted = posted(panel, context, id, &author, &input.mentions, &notified).await?;
     json(posted)
@@ -426,13 +426,6 @@ fn is_author<U: PanelUser>(stored: &StoredMessage<U>, user: &Value) -> laravel::
     }
 }
 
-/// Why a message notifies a user.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Mention,
-    Reply,
-}
-
 /// Queues the notification of `body`, by `author` in `context`, to `users`, each of whom the
 /// delivery checks again.
 async fn notify<U: PanelUser>(
@@ -440,16 +433,16 @@ async fn notify<U: PanelUser>(
     author: &U,
     context: &Context,
     users: Vec<U>,
-    kind: Kind,
+    reason: DiscussionReason,
     body: &str,
 ) -> laravel::Result<()> {
     if users.is_empty() {
         return Ok(());
     }
     let name = mentions::shown(panel, author)?.name;
-    let key = match kind {
-        Kind::Mention => "discussions.notifications.mentioned",
-        Kind::Reply => "discussions.notifications.replied",
+    let key = match reason {
+        DiscussionReason::Mention => "discussions.notifications.mentioned",
+        DiscussionReason::Reply => "discussions.notifications.replied",
     };
     let title = panel.trans(key, &[("name", &name), ("title", &context.title)]);
     let notification = Notification::new(title)
@@ -459,6 +452,7 @@ async fn notify<U: PanelUser>(
     let delivery = DiscussionDelivery {
         context_type: context.context_type.clone(),
         context_key: context.key.clone(),
+        reason,
         notification: notification.into(),
     };
     (discussions(panel)?.notify)(users, delivery).await

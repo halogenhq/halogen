@@ -25,9 +25,9 @@ const CARET_COLORS = ['--chart-1', '--chart-2', '--chart-3', '--chart-4'];
 
 /**
  * Starts syncing `target`'s document: it loads the record's draft, or starts it from the saved value that the editor's
- * `extensions` read, and listens on the document's channel. `update` takes the extensions that bind the editor to the
- * document and draw the others' carets with `user`'s own `{ id, name, avatarUrl }` alone, then that the document is
- * ready. Returns what stops it.
+ * `extensions` read, and once it holds one, listens on the document's channel. `update` takes the extensions that bind
+ * the editor to the document and draw the others' carets with `user`'s own `{ id, name, avatarUrl }` alone, then that
+ * the document is ready, or that the server refused to let the user join it. Returns what stops it.
  */
 export function collaborate(
     target: CollaborationTarget,
@@ -58,15 +58,16 @@ export function collaborate(
             }),
         );
     }
-    update({ extensions: bound, ready: false, seeded: false });
+    update({ extensions: bound, ready: false, seeded: false, refused: false });
     let left = false;
     void provider.ready.then(() => {
-        if (!left) update({ extensions: bound, ready: true, seeded: provider.seeded });
+        if (!left) update({ extensions: bound, ready: true, seeded: provider.seeded, refused: provider.refused });
     });
 
     let leave = () => {};
-    void connectRealtime(target.broadcasting).then((client) => {
-        if (left) return;
+    // A user whom the server refuses to let join the document doesn't listen on its channel, which it refuses too.
+    void Promise.all([connectRealtime(target.broadcasting), provider.ready]).then(([client]) => {
+        if (left || provider.refused) return;
         const name = `private-${collaborationChannel(target.record.presence, target.name)}`;
         const channel = client.subscribe(name);
         const refused = (error: { data?: { code?: number } }) => {

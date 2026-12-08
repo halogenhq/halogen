@@ -13,6 +13,8 @@ use serde_json::{Map, Value};
 
 use super::repeater::{item_fields, located};
 use super::rich_editor::Content;
+use crate::broadcast::key_text;
+use crate::collaboration::sync::Attachment;
 use crate::form::{Field, FieldAccess, Form, FormValue, List, Operation, RuleKind, field};
 use crate::model_column::{FileNames, FilePath, ModelColumn};
 use crate::resource::BoxFuture;
@@ -771,16 +773,26 @@ impl<M, V> FileUpload<M, V> {
 field!(FileUpload<V>);
 
 /// What an upload's token holds: the files disk and the path where the upload waits, what it binds
-/// to (see [`UploadTarget`]), the name it had on the user's computer, the session it was uploaded in,
-/// and until when a save takes it, in seconds since the epoch.
+/// to (see [`UploadTarget`]), the name it had on the user's computer, whose saves take it, and until
+/// when, in seconds since the epoch.
 #[derive(Debug, Serialize, Deserialize)]
 struct Token {
     disk: Option<String>,
     path: String,
     binding: String,
     name: String,
-    session: String,
+    holder: Holder,
     expires: i64,
+}
+
+/// Whose saves take an upload's token.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+enum Holder {
+    /// The saves of the session it was uploaded in, by its CSRF token.
+    Session(String),
+    /// The saves of the record whose collaborative document the upload is an attachment of, by the
+    /// record's primary key, whoever makes them: the document is the field's value in each open form.
+    Document(String),
 }
 
 /// The disk named `name`, or the default disk.
@@ -794,14 +806,21 @@ pub(crate) fn disk(name: Option<&str>) -> laravel::Result<Disk> {
 /// Keeps `file`, uploaded by the user `owner` for the field at `path` of `target`, in that user's own
 /// directory of the files disk `files` until a save stores it, and returns the token that the form
 /// submits in its place: the upload's details, encrypted with the application's key, bound to the
-/// session through its CSRF token. `halogen:prune` deletes the uploads that no save took within a day.
+/// session through its CSRF token, or with `document`, the primary key of the record whose
+/// collaborative document the file is attached to, to that record's saves. `halogen:prune` deletes
+/// the uploads that no save took within a day.
 pub(crate) async fn keep_upload(
     files: Option<&str>,
     owner: &str,
     target: &UploadTarget,
     path: &str,
     file: &UploadedFile,
+    document: Option<String>,
 ) -> laravel::Result<String> {
+    let holder = match document {
+        Some(key) => Holder::Document(key),
+        None => Holder::Session(laravel::session::csrf_token()?),
+    };
     let waiting = disk(files)?
         .put_file(&format!("{TEMPORARY_DIRECTORY}/{owner}"), file)
         .await?;
@@ -810,7 +829,7 @@ pub(crate) async fn keep_upload(
         path: waiting,
         binding: target.binding(path),
         name: file.client_name().to_owned(),
-        session: laravel::session::csrf_token()?,
+        holder,
         expires: now() + UPLOAD_LIFETIME_HOURS * 3600,
     })
 }
@@ -856,11 +875,25 @@ pub struct StoredFiles {
     stored: Vec<(FileStorage, String)>,
     /// The files that the record no longer holds.
     replaced: Vec<(FileStorage, String)>,
+    /// The attachments of the collaborative editors that the save stored, whose drafts then hold
+    /// their paths in place of their tokens.
+    attached: Vec<Attached>,
+}
+
+/// The uploads that a save stored for the collaborative editor `field`, on `storage`: each one's
+/// path, by its token.
+#[derive(Debug)]
+struct Attached {
+    field: &'static str,
+    storage: FileStorage,
+    paths: BTreeMap<String, String>,
 }
 
 impl StoredFiles {
-    /// Deletes the uploads that the save stored and the files that the record no longer holds. A
-    /// file that can't be deleted is reported, as the record is already saved.
+    /// Deletes the uploads that the save stored and the files that the record no longer holds, and
+    /// hands the attachments of the collaborative editors, with the URLs that show them, to the
+    /// update that settles them in their drafts. A file that can't be deleted is reported, as the
+    /// record is already saved.
     pub async fn commit(self) -> laravel::Result<()> {
         for (files, path) in &self.uploads {
             let deleted = match disk(files.as_deref()) {
@@ -872,6 +905,17 @@ impl StoredFiles {
             }
         }
         delete_all(self.replaced).await;
+        let mut documents = BTreeMap::new();
+        for Attached { field, storage, paths } in self.attached {
+            let mut attachments = BTreeMap::new();
+            for (token, path) in paths {
+                // Without its URL, the image shows from the one that the edit page gives its path.
+                let url = storage.url(&path).await.map_err(laravel::report).ok();
+                attachments.insert(token, Attachment { path, url });
+            }
+            documents.insert(field.to_owned(), attachments);
+        }
+        crate::collaboration::sync::attached(documents);
         Ok(())
     }
 
@@ -917,15 +961,19 @@ struct Pending {
 }
 
 /// What the file fields of one save settle: the uploads it copies, the files the record no longer
-/// holds, and the errors of the values it refuses.
+/// holds, the collaborative editors' attachments among them, and the errors of the values it refuses.
 struct Settling<'a> {
     target: &'a UploadTarget,
     /// The session's CSRF token, which binds its uploads; none outside a session, as in an import's
     /// job, which takes no upload.
     session: Option<String>,
+    /// The primary key of the record being edited, as text, whose collaborative documents'
+    /// attachments the save takes from whichever session uploaded them.
+    document: Option<String>,
     errors: InvalidInput,
     pending: Vec<Pending>,
     replaced: Vec<(FileStorage, String)>,
+    attached: Vec<Attached>,
 }
 
 impl Settling<'_> {
@@ -961,9 +1009,16 @@ impl Settling<'_> {
             return Ok(());
         };
         let binding = self.target.binding(path);
+        // Only a field of the form itself, not one in a list's items, has a document of its own.
+        let collaborative = path == field.name() && upload.content().is_some_and(Content::is_collaborative);
+        let holds = |holder: &Holder| match holder {
+            Holder::Session(session) => self.session.as_ref() == Some(session),
+            Holder::Document(key) => collaborative && self.document.as_ref() == Some(key),
+        };
         let mut settled = BTreeMap::new();
         let mut names = BTreeMap::new();
         let mut retained = Vec::new();
+        let mut attached = BTreeMap::new();
         for item in items {
             if stored.contains(&item) {
                 kept.insert(item.clone());
@@ -971,9 +1026,9 @@ impl Settling<'_> {
                 settled.insert(item.clone(), item);
                 continue;
             }
-            let token = laravel::crypt::decrypt::<Token>(&item).ok().filter(|token| {
-                token.binding == binding && self.session.as_ref() == Some(&token.session) && token.expires >= now()
-            });
+            let token = laravel::crypt::decrypt::<Token>(&item)
+                .ok()
+                .filter(|token| token.binding == binding && holds(&token.holder) && token.expires >= now());
             let Some(token) = token else {
                 invalid(&mut self.errors, None);
                 break;
@@ -1004,7 +1059,17 @@ impl Settling<'_> {
                     destination
                 }
             };
+            if collaborative {
+                attached.insert(item.clone(), destination.clone());
+            }
             settled.insert(item, destination);
+        }
+        if !attached.is_empty() && self.document.is_some() {
+            self.attached.push(Attached {
+                field: field.name(),
+                storage: upload.storage.clone(),
+                paths: attached,
+            });
         }
         // Rich content holds its public files by their URLs, as Filament stores them.
         let mut urls = BTreeMap::new();
@@ -1063,13 +1128,15 @@ fn file_names(value: &Value, uploaded: &BTreeMap<String, String>, previous: BTre
 /// other value is a `422`, before anything is stored. A token binds to the field's path, so an item
 /// field takes only the uploads made for that field of that list, as `speakers.headshot`, and a
 /// builder's, for its type of block, as `sections.sponsor.logo`. A rich editor's files are the
-/// attachments of its content, which take the same paths and tokens. A field that keeps its files'
-/// names writes them into its names column.
+/// attachments of its content, which take the same paths and tokens, and a collaborative editor's
+/// also take the tokens that any participant of its document uploaded for the record whose primary
+/// key is `key`. A field that keeps its files' names writes them into its names column.
 pub(crate) async fn store_files<M: 'static>(
     form: &Form<M>,
     target: &UploadTarget,
     values: &mut Map<String, Value>,
     record: Option<&Value>,
+    key: Option<&Value>,
 ) -> laravel::Result<StoredFiles> {
     if !has_uploads(form) {
         return Ok(StoredFiles::default());
@@ -1077,9 +1144,11 @@ pub(crate) async fn store_files<M: 'static>(
     let mut settling = Settling {
         target,
         session: laravel::session::csrf_token().ok(),
+        document: key.map(key_text),
         errors: InvalidInput::new(),
         pending: Vec::new(),
         replaced: Vec::new(),
+        attached: Vec::new(),
     };
     for field in form.fields() {
         let Some(upload) = field.upload() else {
@@ -1121,6 +1190,7 @@ pub(crate) async fn store_files<M: 'static>(
     }
     let mut files = StoredFiles {
         replaced: settling.replaced,
+        attached: settling.attached,
         ..StoredFiles::default()
     };
     for Pending {

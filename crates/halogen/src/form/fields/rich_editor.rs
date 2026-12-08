@@ -574,8 +574,9 @@ fn css_color(color: &'static str) -> &'static str {
 ///
 /// Images attach as a [`FileUpload`](crate::form::FileUpload)'s files upload, and take its tamper
 /// protection, which is always on: each image's `data-id` must be a token that this session uploaded
-/// for the field, or the path of an image that the record being edited already holds, or the save is
-/// a `422`. The save stores each upload on the attachments' disk, and once it commits, deletes the
+/// for the field, or for a [`collaborative`](Self::collaborative) editor, that any participant of its
+/// document uploaded for the record, or the path of an image that the record being edited already
+/// holds, or the save is a `422`. The save stores each upload on the attachments' disk, and once it commits, deletes the
 /// images that the content no longer holds. An image on a public disk keeps its URL in the content;
 /// a private one is shown through a signed URL that the edit page makes.
 ///
@@ -823,14 +824,18 @@ impl<M, V> RichEditor<M, V> {
     /// Lets the users who may edit a record write the field together, as one shared Yjs document per
     /// record and field, each seeing the others' carets and selections. A user joins the document
     /// only when the resource's policy lets them `update` the record, and the field is theirs to
-    /// write: not hidden from them by `visible_to`, read-only for them, or disabled on the edit page.
+    /// write on the edit page as it opens on the record's saved values: not hidden from them by
+    /// `visible_to`, read-only for them, disabled there, or hidden or disabled by a condition such as
+    /// `disabled_when`. A user whom the server refuses edits the field alone, as a plain editor.
     ///
     /// Syncing never publishes: the document is a draft, kept in the table of the panel's
     /// [`collaboration_drafts`](crate::Panel::collaboration_drafts), and it is the field's value in
     /// each open form. The record changes only when someone saves, through the resource's update, its
     /// validation and its version check, and a document with no draft starts from the field's saved
-    /// value. The panel must broadcast through Reverb, which carries the edits between the browsers;
-    /// without it, the field is a plain editor.
+    /// value. An image attached in the document uploads for the record, so that any participant's save
+    /// takes it, and once a save stores it, the draft holds its path and its URL in place of its
+    /// token, which every open editor receives. The panel must broadcast through Reverb, which carries
+    /// the edits between the browsers; without it, the field is a plain editor.
     pub fn collaborative(mut self) -> Self {
         self.rules_mut().collaborative = true;
         self
