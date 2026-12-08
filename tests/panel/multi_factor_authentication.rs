@@ -60,7 +60,9 @@ async fn the_password_alone_logs_nobody_in_until_the_challenge_passes(app: Appli
         .assert_halogen()
         .component("Halogen/Auth/MultiFactorChallenge")
         .equals("provider", "app")
-        .equals("isLoggedIn", false);
+        .equals("isLoggedIn", false)
+        // The seeded editor's app has no recovery codes to offer.
+        .equals("hasRecovery", false);
 
     answer(&app, &login, json!({ "provider": "app", "code": "000000" }))
         .await
@@ -243,6 +245,11 @@ async fn a_recovery_code_passes_once_even_when_sent_twice_at_once(app: Applicati
 
     // The other codes still pass, each once.
     let login = log_in(&app, &author).await;
+    app.get(CHALLENGE)
+        .with_cookies_from(&login)
+        .await
+        .assert_halogen()
+        .equals("hasRecovery", true);
     answer(&app, &login, json!({ "recovery_code": codes[1] }))
         .await
         .assert_redirect_to("/admin");
