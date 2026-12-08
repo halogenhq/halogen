@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
@@ -33,7 +35,7 @@ jobs:
         run: |
           if [ -n "$(git status --porcelain -- crates/halogen-react/dist)" ]; then
             git status --porcelain -- crates/halogen-react/dist
-            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result."
+            echo "::error::crates/halogen-react/dist is stale. Run 'npm --prefix packages/react run build' and commit the result in the demo repository."
             exit 1
           fi
       # The demo's theme compiles the React renderer's stylesheet with the demo's components, so it changes with
@@ -42,9 +44,9 @@ jobs:
         working-directory: examples/demo
       - name: Check that the demo's theme matches the source
         run: |
-          if [ -n "$(git status --porcelain -- examples/demo/public/build/halogen)" ]; then
-            git status --porcelain -- examples/demo/public/build/halogen
-            echo "::error::The demo's theme is stale. Run 'npm --prefix examples/demo run build:theme' and commit the result."
+          if [ -n "$(git -C examples/demo status --porcelain -- public/build/halogen)" ]; then
+            git -C examples/demo status --porcelain -- public/build/halogen
+            echo "::error::The demo's theme is stale. Run 'npm --prefix examples/demo run build:theme' and commit the result in the demo repository."
             exit 1
           fi
       # The demo's asset module is built from its TSX sources by the pipeline that `make:halogen-component` writes,
@@ -53,9 +55,9 @@ jobs:
         working-directory: examples/demo
       - name: Check that the demo's asset module matches its sources
         run: |
-          if [ -n "$(git status --porcelain -- examples/demo/public/build)" ]; then
-            git status --porcelain -- examples/demo/public/build
-            echo "::error::The demo's asset module is stale. Run 'npm --prefix examples/demo run build:halogen' and commit the result."
+          if [ -n "$(git -C examples/demo status --porcelain -- public/build)" ]; then
+            git -C examples/demo status --porcelain -- public/build
+            echo "::error::The demo's asset module is stale. Run 'npm --prefix examples/demo run build:halogen' and commit the result in the demo repository."
             exit 1
           fi
       # size-limit fails above the gzip budgets in package.json.
@@ -69,6 +71,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
