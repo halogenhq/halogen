@@ -5,16 +5,16 @@ use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEnt
 use halogen::events::{RecordCreated, RecordUpdated};
 use halogen::export::{ExportAction, ExportColumn};
 use halogen::form::{
-    Actions as FormActions, AspectRatio, Breakpoints, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex,
-    Form, FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
+    Actions as FormActions, AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
+    FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
     Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::rich_content::Mentions;
 use halogen::table::{
-    Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
-    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, SearchMode, SelectFilter, Sort, Tab, Table,
-    TernaryFilter, TextColumn, TextSize,
+    Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Tab,
+    Table, TernaryFilter, TextColumn, TextSize,
 };
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{
@@ -197,14 +197,16 @@ impl PostResource {
             // naming someone else: a new post's author is the staff member who creates it. The edit
             // page shows whose post it is, and Change author hands it over.
             Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
-            Flex::new().from(Breakpoint::Xl).schema((
+            // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
+            // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
+            Flex::new().from(ContainerSize::Xl3).schema((
                 Section::new("Content").schema((
                     Select::relationship(Post::user_id, User::name)
                         .label("Author")
                         .hidden_on(Operation::Create)
                         .read_only(),
                     TextInput::new(Post::title).required().max_length(255).autofocus(),
-                    Grid::new().columns(two_from_md()).schema((
+                    Grid::new().schema((
                         ToggleButtons::new(Post::stage)
                             .options(Stage::options())
                             .colors(Stage::colors())
@@ -215,7 +217,7 @@ impl PostResource {
                         Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
                     )),
                     // An editor files a contributor's post: they see its category but list none to choose.
-                    Grid::new().columns(two_from_md()).schema((
+                    Grid::new().schema((
                         Select::relationship(Post::category_id, Category::name)
                             .label("Category")
                             .editable_by(CategoryPolicy::view_any),
@@ -504,7 +506,8 @@ impl PostResource {
                     .weight(FontWeight::SemiBold)
                     .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_title(),
                 TextColumn::new(Post::slug)
                     .font_family(FontFamily::Mono)
                     .size(TextSize::ExtraSmall)
@@ -513,11 +516,13 @@ impl PostResource {
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
-                    .toggleable(),
+                    .toggleable()
+                    .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_meta(),
                 TextColumn::relationship(Post::category, Category::name)
                     .label("Category")
                     .placeholder("Uncategorized"),
@@ -529,7 +534,8 @@ impl PostResource {
                     TextColumn::new(Post::published_at)
                         .date_time()
                         .since_tooltip()
-                        .sortable(),
+                        .sortable()
+                        .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable(),
                 ),
             ))
@@ -538,7 +544,7 @@ impl PostResource {
                     .numeric(0)
                     .suffix(" min")
                     .tooltip("Counted from the content")
-                    .visible_from(Breakpoint::Md)
+                    .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
                 // the fee reads as its writers' invoices write it.
@@ -626,22 +632,20 @@ impl PostResource {
                 .collapsible()])
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
-            .filters_layout(FiltersLayout::AboveContent)
-            // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
-            // under the search and Columns, and "Has comments" beside the reading time's two fields on a row below.
+            // Editors combine several of the eight filters at once, in a modal wide enough for them that
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and
+            // "Has comments" beside the reading time's two fields on a row below. A phone stacks them.
+            .filters_layout(FiltersLayout::Modal)
+            .filters_form_width(Width::FourExtraLarge)
             .filters_form_schema((
-                FiltersGrid::new(Breakpoints {
-                    sm: Some(2),
-                    lg: Some(3),
-                    xl: Some(6),
-                    ..Breakpoints::default()
-                })
+                FiltersGrid::new(
+                    Responsive::new(1)
+                        .at(ContainerSize::Sm, 2)
+                        .at(ContainerSize::Xl3, 3)
+                        .at(ContainerSize::Xl6, 6),
+                )
                 .filters(["published", "cover", "stage", "user", "category", "mine"]),
-                FiltersGrid::new(Breakpoints {
-                    sm: Some(2),
-                    ..Breakpoints::default()
-                })
-                .filters(["has_comments", "reading_time"]),
+                FiltersGrid::new(2).filters(["has_comments", "reading_time"]),
             ))
             // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
             // relevant first, among the archive's years of posts.
@@ -745,14 +749,6 @@ impl PostResource {
             .relation::<CommentsRelationManager>()
             .relation::<TagsRelationManager>()
             .page::<SeoPreviewPage>()
-    }
-}
-
-/// One column on phones, two from `md` up.
-fn two_from_md() -> Breakpoints<u8> {
-    Breakpoints {
-        md: Some(2),
-        ..Breakpoints::default()
     }
 }
 

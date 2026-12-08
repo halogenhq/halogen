@@ -34,7 +34,31 @@ export class BrowserErrors {
     }
 }
 
-export const test = base.extend<{ errors: BrowserErrors; run: string; renderer: string }>({
+/**
+ * One blank map tile, which answers the venue map picker's requests for OpenStreetMap's tiles in every context, so
+ * that no scenario reaches the network and every screenshot of the map is the same.
+ */
+const BLANK_TILE = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+);
+
+const blankTiles = (context: BrowserContext) =>
+    context.route('https://tile.openstreetmap.org/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: BLANK_TILE }),
+    );
+
+export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string; renderer: string }>({
+    tiles: [
+        async ({ browser, context }, use) => {
+            const route = (context: BrowserContext) => void blankTiles(context);
+            await blankTiles(context);
+            browser.on('context', route);
+            await use();
+            browser.off('context', route);
+        },
+        { auto: true },
+    ],
     errors: [
         async ({ browser, context }, use) => {
             const errors = new BrowserErrors();
@@ -124,4 +148,86 @@ export async function audit(page: Page, name: string) {
         .filter((violation) => violation.impact === 'serious' || violation.impact === 'critical')
         .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(', ')}`);
     expect(serious, `axe finds no serious violation on ${name}`).toEqual([]);
+}
+
+/**
+ * The controls that a pointer aims at, the navigation's links among them. A link in running text is exempt from WCAG
+ * 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
+ */
+const CONTROLS = [
+    'button:not([tabindex="-1"][aria-label="Toggle Sidebar"])',
+    'input:not([type="hidden"])',
+    'select',
+    'textarea',
+    '[role="checkbox"]',
+    '[role="radio"]',
+    '[role="switch"]',
+    '[role="tab"]',
+    '[role="combobox"]',
+    '[role="menuitem"]',
+    '[role="menuitemcheckbox"]',
+    '[role="menuitemradio"]',
+    '[role="option"]',
+    'nav[aria-label="Navigation"] a[href]',
+].join(', ');
+
+/**
+ * The visible controls whose target is under `min` px either way, each named with its size, once the popups have
+ * settled. A control's target is its box together with its `hit-area`, an absolutely positioned `::after` around it.
+ * A control in an input group, among a combobox's chips or among a date's or a time's segments takes the whole frame,
+ * which hands it a press anywhere in it.
+ */
+export function smallTargets(page: Page, min: number) {
+    return page.evaluate(
+        async ([selector, min]) => {
+            /**
+             * The frame around `element` that takes its presses: an input group, which frames the input and the
+             * buttons inside it, a combobox's chips, which frame its input, or a date's or a time's segments, whose
+             * named group picks the nearest segment on a click. It is the closest group or toolbar with a border and
+             * no name of its own, or a group of segments, around the control or around the addon that holds it.
+             */
+            const inputGroup = (element: Element) => {
+                for (
+                    let node = element.parentElement, depth = 0;
+                    node && depth < 2;
+                    node = node.parentElement, depth++
+                ) {
+                    const frame =
+                        node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
+                        node.matches('[role="group"]:has(> [role="spinbutton"])');
+                    if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
+                }
+                return null;
+            };
+            await Promise.all(
+                document
+                    .getAnimations()
+                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
+                    .filter(
+                        (animation) =>
+                            animation.timeline === document.timeline &&
+                            animation.effect?.getComputedTiming().endTime !== Infinity,
+                    )
+                    .map((animation) => animation.finished.catch(() => {})),
+            );
+            return [...document.querySelectorAll<HTMLElement>(selector)]
+                .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
+                .flatMap((element) => {
+                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
+                    const own = element.getBoundingClientRect();
+                    if (own.width <= 1 || own.height <= 1) return [];
+                    const box = inputGroup(element)?.getBoundingClientRect() ?? own;
+                    const after = getComputedStyle(element, '::after');
+                    const px = (value: string) => Number.parseFloat(value) || 0;
+                    const hit = after.content !== 'none' && after.position === 'absolute';
+                    const width = Math.max(box.width, hit ? own.width - px(after.left) - px(after.right) : 0);
+                    const height = Math.max(box.height, hit ? own.height - px(after.top) - px(after.bottom) : 0);
+                    if (width >= min - 0.5 && height >= min - 0.5) return [];
+                    const name = element.getAttribute('aria-label') || element.textContent?.trim() || element.id;
+                    const role = element.getAttribute('role') ?? element.tagName.toLowerCase();
+                    return [`${role} "${name}" ${Math.round(width)}x${Math.round(height)}`];
+                });
+        },
+        [CONTROLS, min] as const,
+    );
 }

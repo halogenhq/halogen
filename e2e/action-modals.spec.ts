@@ -1,9 +1,9 @@
 // The posts' record actions: a draft's row shows Publish as a link and a menu with Change author, Edit and Delete.
 // Change author opens a modal on the post's current author, which stays open when the run halts, asks before a
 // half-filled modal closes, and closes once the action has run; Publish opens its modal with the post's description,
-// and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger. It creates a
-// draft named for the run, as Linh Tran, the seeded admin, hands it over to An Pham, the seeded author, and publishes
-// it.
+// and "Schedule instead" opens its own modal over it. Closing a modal returns the focus to its trigger, and in a short
+// window a modal stays within it and scrolls. It creates drafts named for the run, as Linh Tran, the seeded admin,
+// hands one over to An Pham, the seeded author, and publishes it.
 import { expect, logIn, records, test, toast } from './support';
 
 test("a draft's actions and their modals", async ({ page, run }) => {
@@ -95,4 +95,30 @@ test("a draft's actions and their modals", async ({ page, run }) => {
         .click();
     await toast(page, 'Published.').waitFor();
     await expect(publish, 'Publish runs once confirmed, and a published post no longer offers it').toHaveCount(0);
+});
+
+// A modal taller than a short desktop window stays within it and scrolls, so its heading, its fields and its buttons
+// all stay within reach while the page behind it is locked.
+test('a modal in a short window stays within it and scrolls to its buttons', async ({ page, run }) => {
+    const title = `Short window ${run}`;
+    await logIn(page);
+    await page.goto('/admin/posts/create');
+    await page.getByLabel('Title', { exact: true }).fill(title);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await toast(page, 'Post created').waitFor();
+
+    await page.setViewportSize({ width: 1280, height: 320 });
+    await page.goto(`/admin/posts?search=${run}`);
+    const row = records(page.getByRole('table', { name: 'Posts', exact: true })).filter({ hasText: title });
+    await row.getByRole('button', { name: 'Publish', exact: true }).click();
+    const modal = page.getByRole('dialog', { name: `Publish “${title}”` });
+    await expect(modal).toBeVisible();
+    const box = (await modal.boundingBox())!;
+    expect(box.y, 'the modal starts inside the window').toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, 'and ends inside it').toBeLessThanOrEqual(320);
+    const cancel = modal.getByRole('button', { name: 'Cancel' });
+    await cancel.scrollIntoViewIfNeeded();
+    await expect(cancel, 'its buttons scroll into view').toBeInViewport();
+    await cancel.click();
+    await expect(modal).toHaveCount(0);
 });

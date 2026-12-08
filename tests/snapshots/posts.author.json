@@ -8,7 +8,8 @@
   "recordTitleAttribute": "title",
   "form": {
     "columns": {
-      "sm": 2
+      "default": 1,
+      "md": 2
     },
     "tableOfContents": true,
     "components": [
@@ -93,6 +94,7 @@
                   }
                 ],
                 "columns": {
+                  "default": 1,
                   "md": 2
                 }
               },
@@ -119,6 +121,7 @@
                   }
                 ],
                 "columns": {
+                  "default": 1,
                   "md": 2
                 }
               },
@@ -332,22 +335,24 @@
                   },
                   {
                     "component": "DateTimePicker",
-                    "minDate": "2019-04-01",
+                    "inputWidth": "10rem",
                     "name": "published_at",
                     "label": "Published at",
                     "required": false,
                     "visibleWhen": {
                       "op": "isTrue",
                       "field": "published"
-                    }
+                    },
+                    "minDate": "2019-04-01"
                   },
                   {
                     "component": "DateTimePicker",
-                    "withoutTime": true,
+                    "inputWidth": "10rem",
                     "name": "expires_on",
                     "label": "Expires on",
                     "required": false,
-                    "helperText": "The last day the post is shown."
+                    "helperText": "The last day the post is shown.",
+                    "withoutTime": true
                   },
                   {
                     "component": "Radio",
@@ -440,13 +445,14 @@
             "grow": false
           }
         ],
-        "from": "xl"
+        "from": "3xl"
       }
     ]
   },
   "infolist": {
     "columns": {
-      "sm": 2
+      "default": 1,
+      "md": 2
     },
     "components": [
       {
@@ -685,7 +691,7 @@
               "default": "full"
             },
             "columns": {
-              "sm": 1
+              "default": 1
             }
           }
         ],
@@ -712,6 +718,7 @@
         "sortable": true,
         "searchable": true,
         "toggleable": false,
+        "card": "title",
         "description": "excerpt",
         "weight": "semibold"
       },
@@ -732,6 +739,7 @@
         "sortable": false,
         "searchable": false,
         "toggleable": true,
+        "card": "badge",
         "badge": true,
         "colors": [
           {
@@ -776,7 +784,8 @@
         "label": "Author",
         "sortable": true,
         "searchable": true,
-        "toggleable": false
+        "toggleable": false,
+        "card": "meta"
       },
       {
         "component": "TextColumn",
@@ -804,6 +813,7 @@
         "sortable": true,
         "searchable": false,
         "toggleable": false,
+        "card": "meta",
         "format": "dateTime",
         "dateTooltip": "since"
       },
@@ -825,7 +835,7 @@
         "toggleable": true,
         "toggledHiddenByDefault": true,
         "alignment": "end",
-        "visibleFrom": "md",
+        "visibleFrom": "3xl",
         "numeric": {
           "decimalPlaces": 0
         },
@@ -932,7 +942,8 @@
         "label": "Reading time",
         "form": {
           "columns": {
-            "sm": 2
+            "default": 1,
+            "md": 2
           },
           "components": [
             {
@@ -971,13 +982,15 @@
         "schema": [
           {
             "component": "DateTimePicker",
-            "minDate": "2019-04-01",
+            "inputWidth": "10rem",
             "name": "published_at",
             "label": "Publish at",
             "required": false,
-            "helperText": "Leave it empty to publish now."
+            "helperText": "Leave it empty to publish now.",
+            "minDate": "2019-04-01"
           }
         ],
+        "modalWidth": "2xl",
         "hasRecordModal": true,
         "extraFooterActions": [
           {
@@ -988,15 +1001,17 @@
             "schema": [
               {
                 "component": "DateTimePicker",
-                "helperText": "The post waits in the editorial calendar until then.",
+                "inputWidth": "10rem",
                 "name": "publish_on",
                 "label": "Publish on",
-                "required": true
+                "required": true,
+                "helperText": "The post waits in the editorial calendar until then."
               }
             ],
             "modalHeading": "Schedule the post",
             "modalSubmitActionLabel": "Schedule",
             "modalIcon": "calendar-clock",
+            "modalWidth": "2xl",
             "hasRecordModal": true
           }
         ],
@@ -1042,6 +1057,7 @@
                 "requiresConfirmation": true,
                 "modalDescription": "The selected posts take this post's category and subcategory.",
                 "modalSubmitActionLabel": "Copy category",
+                "modalWidth": "md",
                 "selectedRecordsField": "posts"
               }
             ],
@@ -1065,7 +1081,8 @@
             "label": "Delete",
             "icon": "trash",
             "color": "danger",
-            "requiresConfirmation": true
+            "requiresConfirmation": true,
+            "modalWidth": "md"
           }
         ]
       }
@@ -1083,6 +1100,7 @@
         "icon": "send",
         "requiresConfirmation": true,
         "modalDescription": "Readers see the selected posts that are ready at once.",
+        "modalWidth": "md",
         "deselectRecordsAfterCompletion": true,
         "requiresVersion": true
       },
@@ -1092,6 +1110,7 @@
         "icon": "trash",
         "color": "danger",
         "requiresConfirmation": true,
+        "modalWidth": "md",
         "deselectRecordsAfterCompletion": true
       }
     ],
@@ -1261,14 +1280,22 @@
         "badgeCount": true
       }
     ],
-    "filtersLayout": "aboveContent",
+    "filtersLayout": "modal",
+    "filtersFormColumns": {
+      "default": 1,
+      "md": 2,
+      "2xl": 3,
+      "4xl": 4
+    },
+    "filtersFormWidth": "4xl",
     "filtersFormSchema": [
       {
         "kind": "grid",
         "columns": {
+          "default": 1,
           "sm": 2,
-          "lg": 3,
-          "xl": 6
+          "3xl": 3,
+          "6xl": 6
         },
         "filters": [
           "published",
@@ -1282,7 +1309,8 @@
       {
         "kind": "grid",
         "columns": {
-          "sm": 2
+          "default": 1,
+          "md": 2
         },
         "filters": [
           "has_comments",

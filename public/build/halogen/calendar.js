@@ -1,64 +1,79 @@
 import { formatDate as e } from "@halogenhq/core";
-import { Badge as t, Button as n, Card as r, CardContent as i, toast as a, useIsRequesting as o, useTimeZone as s } from "@halogenhq/react";
+import { Button as t, EmptyState as n, Section as r, StatusBadge as i, toast as a, useIsRequesting as o, useTimeZone as s } from "@halogenhq/react";
 import { HttpResponseError as c } from "@inertiajs/core";
 import { Link as l, router as u, useHttp as d } from "@inertiajs/react";
 import { useState as f } from "react";
 import { Fragment as p, jsx as m, jsxs as h } from "react/jsx-runtime";
 // resources/js/halogen/pages/calendar.tsx
 function g({ props: e }) {
-	let t = v(e.moveUrl);
-	return /* @__PURE__ */ m(r, { children: /* @__PURE__ */ h(i, {
-		className: "flex flex-col gap-3 overflow-x-auto",
-		children: [/* @__PURE__ */ h("nav", {
+	let t = v(e.moveUrl), i = T(e.month), a = e.weeks.flat().filter((e) => e.inMonth && e.events.length > 0);
+	return /* @__PURE__ */ h(r, {
+		title: i,
+		actions: /* @__PURE__ */ h("nav", {
 			"aria-label": "Months",
-			className: "flex items-center justify-between gap-2",
-			children: [
-				/* @__PURE__ */ m(_, {
-					month: e.previousMonth,
-					rel: "prev"
-				}),
-				/* @__PURE__ */ m("h2", {
-					className: "font-medium",
-					children: C(e.month)
-				}),
-				/* @__PURE__ */ m(_, {
-					month: e.nextMonth,
-					rel: "next"
-				})
-			]
-		}), /* @__PURE__ */ h("table", {
-			className: "w-full min-w-2xl table-fixed text-sm",
+			className: "flex items-center gap-2",
+			children: [/* @__PURE__ */ m(_, {
+				month: e.previousMonth,
+				rel: "prev"
+			}), /* @__PURE__ */ m(_, {
+				month: e.nextMonth,
+				rel: "next"
+			})]
+		}),
+		children: [/* @__PURE__ */ h("table", {
+			className: "hidden w-full table-fixed text-sm @2xl:table",
 			"data-calendar": e.month,
 			children: [
 				/* @__PURE__ */ h("caption", {
 					className: "sr-only",
-					children: ["Posts and meetups in ", C(e.month)]
+					children: ["Posts and meetups in ", i]
 				}),
 				/* @__PURE__ */ m("thead", { children: /* @__PURE__ */ m("tr", { children: e.weeks[0].map((e) => /* @__PURE__ */ m("th", {
 					scope: "col",
 					className: "px-2 py-1 text-start font-medium text-muted-foreground",
-					children: S(e.date)
+					children: C(e.date)
 				}, e.date)) }) }),
 				/* @__PURE__ */ m("tbody", { children: e.weeks.map((e) => /* @__PURE__ */ m("tr", { children: e.map((e) => /* @__PURE__ */ m(b, {
 					day: e,
 					move: t
 				}, e.date)) }, e[0].date)) })
 			]
+		}), /* @__PURE__ */ m("div", {
+			className: "@2xl:hidden",
+			children: a.length > 0 ? /* @__PURE__ */ m("ol", {
+				"aria-label": `Posts and meetups in ${i}`,
+				className: "flex flex-col divide-y",
+				children: a.map((e) => /* @__PURE__ */ m(x, { day: e }, e.date))
+			}) : /* @__PURE__ */ m(n, {
+				title: "Nothing this month",
+				description: `No post or meetup falls in ${i}.`
+			})
 		})]
-	}) });
+	});
 }
-function _({ month: e, rel: t }) {
-	return /* @__PURE__ */ m(n, {
+function _({ month: e, rel: n }) {
+	let r = T(e, "short");
+	return /* @__PURE__ */ h(t, {
 		variant: "outline",
 		size: "sm",
+		className: "relative hit-area",
 		render: /* @__PURE__ */ m(l, {
 			href: `?month=${e}`,
 			only: ["props"],
 			preserveScroll: !0,
-			rel: t,
-			"aria-label": C(e)
+			rel: n
 		}),
-		children: t === "prev" ? `← ${C(e)}` : `${C(e)} →`
+		children: [
+			n === "prev" && /* @__PURE__ */ m("span", {
+				"aria-hidden": "true",
+				children: "←"
+			}),
+			r,
+			n === "next" && /* @__PURE__ */ m("span", {
+				"aria-hidden": "true",
+				children: "→"
+			})
+		]
 	});
 }
 function v(e) {
@@ -119,44 +134,67 @@ function b({ day: t, move: n }) {
 					t.dataTransfer.effectAllowed = "move", n?.drag(e.meetup);
 				},
 				onDragEnd: () => n?.drag(null),
-				children: /* @__PURE__ */ m(x, { event: e })
+				children: /* @__PURE__ */ m(S, { event: e })
 			}, t))
 		})]
 	});
 }
-function x({ event: n }) {
-	let r = e("time", n.at, { timeZone: s() }), i = /* @__PURE__ */ h(p, { children: [
-		/* @__PURE__ */ m(t, {
-			variant: "secondary",
-			className: "me-1",
-			children: n.kind === "meetup" ? "Meetup" : "Post"
-		}),
-		r && /* @__PURE__ */ h("time", {
-			dateTime: r.machine,
-			title: r.full,
-			className: "tabular-nums",
-			children: [r.text, " "]
-		}),
-		n.title
-	] });
-	return n.url ? /* @__PURE__ */ m(l, {
-		href: n.url,
-		className: "block underline-offset-4 hover:underline",
-		children: i
-	}) : /* @__PURE__ */ m("span", {
-		className: "block",
-		children: i
+function x({ day: t }) {
+	let n = e("date", t.date);
+	return /* @__PURE__ */ h("li", {
+		className: "flex flex-col gap-2 py-3 first:pt-0 last:pb-0",
+		children: [/* @__PURE__ */ m("time", {
+			dateTime: t.date,
+			title: n?.full,
+			className: "text-label",
+			children: w(t.date)
+		}), /* @__PURE__ */ m("ul", {
+			className: "flex flex-col gap-2 text-sm",
+			children: t.events.map((e, t) => /* @__PURE__ */ m("li", { children: /* @__PURE__ */ m(S, { event: e }) }, t))
+		})]
 	});
 }
-function S(e) {
+function S({ event: t }) {
+	let n = e("time", t.at, { timeZone: s() }), r = /* @__PURE__ */ h(p, { children: [
+		/* @__PURE__ */ m(i, {
+			color: t.kind === "meetup" ? "info" : "gray",
+			className: "me-1",
+			children: t.kind === "meetup" ? "Meetup" : "Post"
+		}),
+		n && /* @__PURE__ */ h("time", {
+			dateTime: n.machine,
+			title: n.full,
+			className: "tabular-nums",
+			children: [n.text, " "]
+		}),
+		t.title
+	] });
+	return t.url ? /* @__PURE__ */ m(l, {
+		href: t.url,
+		className: "block underline-offset-4 hover:underline",
+		children: r
+	}) : /* @__PURE__ */ m("span", {
+		className: "block",
+		children: r
+	});
+}
+function C(e) {
 	return (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toLocaleDateString(void 0, {
 		weekday: "short",
 		timeZone: "UTC"
 	});
 }
-function C(e) {
-	return (/* @__PURE__ */ new Date(`${e}-01T00:00:00Z`)).toLocaleDateString(void 0, {
+function w(e) {
+	return (/* @__PURE__ */ new Date(`${e}T00:00:00Z`)).toLocaleDateString(void 0, {
+		weekday: "long",
+		day: "numeric",
 		month: "long",
+		timeZone: "UTC"
+	});
+}
+function T(e, t = "long") {
+	return (/* @__PURE__ */ new Date(`${e}-01T00:00:00Z`)).toLocaleDateString(void 0, {
+		month: t,
 		year: "numeric",
 		timeZone: "UTC"
 	});

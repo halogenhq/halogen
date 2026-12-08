@@ -1,7 +1,8 @@
-// The width of the Post form: from the `xl` breakpoint up, its `Flex` row puts the Content section beside the
-// Publishing and Search engines sections, which keep an aside's fixed width, beside the post's sub-navigation. Below
-// the breakpoint the sections stack. A staff member's Posts and Reviews tabs, under their form, share the form's left
-// and right edges. It writes nothing.
+// The width of the Post form: its `Flex::new().from(ContainerSize::Xl3)` row puts the Content section beside the
+// Publishing and Search engines sections, which keep an aside's 320 px, once the form's own region is 48 rem (768 px)
+// wide, as it is beside the docked sidebar and the post's sub-navigation on a 1440 px window. On a 1024 px window the
+// region is narrower and the sections stack, whatever the window's breakpoint. A staff member's Posts and Reviews
+// tabs, under their form, share the form's left and right edges. It writes nothing.
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, logIn, records, test } from './support';
@@ -42,7 +43,7 @@ test('the post form lays its sections out in two columns on a wide screen', asyn
     await page.setViewportSize({ width: 1024, height: 900 });
     const stacked = await box(section(page, 'Content'));
     const under = await box(section(page, 'Publishing'));
-    expect(under.y, 'below xl, the aside sits under the main column').toBeGreaterThanOrEqual(
+    expect(under.y, 'in a narrower region, the aside sits under the main column').toBeGreaterThanOrEqual(
         stacked.y + stacked.height,
     );
     expect(under.width, 'and as wide as it').toBe(stacked.width);
