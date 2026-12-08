@@ -150,6 +150,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
+                route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
                 route
                     .post("/user-menu/actions/{action}", user_menu_actions::store::<U>)
                     .middleware(HandlePrecognitiveRequests);

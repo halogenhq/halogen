@@ -36,13 +36,14 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 6] = [
+pub(crate) const RESERVED_SLUGS: [&str; 7] = [
     "logout",
     "uploads",
     "verify-email",
     "password",
     "database-notifications",
     "multi-factor-authentication",
+    "queued-runs",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
