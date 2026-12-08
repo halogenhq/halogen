@@ -1,10 +1,19 @@
 import { errorId, type DateRangePicker, type DateTimePicker, type FieldProps } from '@halogenhq/core';
-import { DatePicker, DatePickerContent, DatePickerInput, DatePickerTrigger } from '@ui-sdk/react/date-picker';
+import {
+    createDatePickerController,
+    DatePicker,
+    DatePickerContent,
+    DatePickerInput,
+    DatePickerTrigger,
+} from '@ui-sdk/react/date-picker';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import {
     calendarProps,
+    DATE_BOX,
     INPUT,
+    inputWidth,
     POPUP,
     TimeControl,
     usePickerParts,
@@ -24,9 +33,10 @@ export type RangeEnd = FieldProps<DateTimePicker>;
 
 /**
  * A range from a start to an end, which one calendar picks: its first day, then its last. Each end has an input of its
- * own, labelled by its column, with a time beside it unless the range picks dates only, and writes its column as a
- * date and time picker does. The range is whole or empty: the calendar sets both ends, and clearing either date clears
- * both. The zone's offset follows the inputs, under them on a small screen.
+ * own, labelled by its column and as wide as its `inputWidth` at most, with the button that opens the calendar inside it
+ * and a time beside it unless the range picks dates only, and writes its column as a date and time picker does. The
+ * calendar opens under the range's row, from either end's button. The range is whole or empty: the calendar sets both
+ * ends, and clearing either date clears both. The ends and the zone's offset wrap where the column is narrow.
  */
 export function DateRangePickerField({
     component,
@@ -38,6 +48,8 @@ export function DateRangePickerField({
     end: RangeEnd;
 }) {
     const t = useTranslator();
+    const controller = useMemo(() => createDatePickerController(), []);
+    const [row, setRow] = useState<HTMLElement | null>(null);
     const zone = usePickerZone(start.component);
     const [startParts, changeStart] = usePickerParts(start.component, start.value, start.onChange, zone);
     const [endParts, changeEnd] = usePickerParts(end.component, end.value, end.onChange, zone);
@@ -69,68 +81,74 @@ export function DateRangePickerField({
                 defaultMonth={(startParts.date ?? focused)?.slice(0, 7)}
                 disabled={start.disabled && end.disabled}
                 readOnly={start.component.readOnly ?? undefined}
+                controller={controller}
             >
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-                    <div className="grid flex-1 gap-3 sm:grid-cols-2">
-                        {ends.map(({ field, parts, change, isEnd }) => {
-                            const describedBy =
-                                [zoneId, helperId, field.ariaDescribedBy].filter(Boolean).join(' ') || undefined;
-                            return (
-                                <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
-                                    <FieldHeading component={field.component} id={field.id} />
-                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                                        <div className="relative w-full sm:w-auto">
-                                            <DatePickerInput
-                                                end={isEnd}
-                                                id={field.id}
-                                                required={field.component.required}
-                                                onBlur={field.onBlur}
-                                                aria-invalid={!!field.error}
-                                                aria-describedby={describedBy}
-                                                className={cn(INPUT, !isEnd && 'pe-9', 'sm:w-40')}
-                                            />
-                                            {!isEnd && (
-                                                <DatePickerTrigger
-                                                    aria-label={t('forms.fields.date.choose', {
-                                                        label: component.label,
-                                                    })}
-                                                    render={
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon-xs"
-                                                            className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground"
-                                                        />
-                                                    }
-                                                >
-                                                    <CalendarIcon aria-hidden="true" />
-                                                </DatePickerTrigger>
-                                            )}
-                                        </div>
-                                        {!field.component.withoutTime && (
-                                            <TimeControl
-                                                component={field.component}
-                                                label={field.component.label}
-                                                value={parts.time}
-                                                onChange={(time) => change({ ...parts, time } satisfies Parts)}
-                                                onBlur={field.onBlur}
-                                                describedBy={describedBy}
-                                                invalid={!!field.error}
+                <div ref={setRow} className="flex flex-wrap items-start gap-x-3 gap-y-2">
+                    {ends.map(({ field, parts, change, isEnd }) => {
+                        const chooseLabel = t('forms.fields.date.choose', { label: field.component.label });
+                        const describedBy =
+                            [zoneId, helperId, field.ariaDescribedBy].filter(Boolean).join(' ') || undefined;
+                        return (
+                            <div key={field.id} className="flex min-w-0 flex-col gap-1.5">
+                                <FieldHeading component={field.component} id={field.id} />
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <div className={DATE_BOX} style={inputWidth(field.component)}>
+                                        <DatePickerInput
+                                            end={isEnd}
+                                            id={field.id}
+                                            required={field.component.required}
+                                            onBlur={field.onBlur}
+                                            aria-invalid={!!field.error}
+                                            aria-describedby={describedBy}
+                                            className={cn(INPUT, 'pe-9')}
+                                        />
+                                        {isEnd ? (
+                                            // The picker's trigger is one part, the start's; the end's opens it too.
+                                            <Button
+                                                type="button"
+                                                variant="ghost"
+                                                size="icon-xs"
+                                                aria-haspopup="dialog"
+                                                aria-label={chooseLabel}
                                                 disabled={field.disabled}
-                                            />
+                                                onClick={() => controller.toggle()}
+                                                className={TRIGGER}
+                                            >
+                                                <CalendarIcon aria-hidden="true" />
+                                            </Button>
+                                        ) : (
+                                            <DatePickerTrigger
+                                                aria-label={chooseLabel}
+                                                render={<Button variant="ghost" size="icon-xs" className={TRIGGER} />}
+                                            >
+                                                <CalendarIcon aria-hidden="true" />
+                                            </DatePickerTrigger>
                                         )}
                                     </div>
-                                    <FieldError id={errorId(field.id)}>{field.error}</FieldError>
+                                    {!field.component.withoutTime && (
+                                        <TimeControl
+                                            component={field.component}
+                                            label={field.component.label}
+                                            value={parts.time}
+                                            onChange={(time) => change({ ...parts, time } satisfies Parts)}
+                                            onBlur={field.onBlur}
+                                            describedBy={describedBy}
+                                            invalid={!!field.error}
+                                            disabled={field.disabled}
+                                        />
+                                    )}
                                 </div>
-                            );
-                        })}
-                    </div>
+                                <FieldError id={errorId(field.id)}>{field.error}</FieldError>
+                            </div>
+                        );
+                    })}
                     {offset && (
-                        <div className="sm:pt-8">
+                        <div className="self-end pb-1.5">
                             <ZoneNote id={zoneId!} offset={offset} />
                         </div>
                     )}
                 </div>
-                <DatePickerContent className={POPUP}>
+                <DatePickerContent anchor={row} className={POPUP}>
                     <CalendarMonths />
                 </DatePickerContent>
             </DatePicker>
@@ -138,3 +156,6 @@ export function DateRangePickerField({
         </FieldSet>
     );
 }
+
+/** A date's calendar button, inside the end of its input. */
+const TRIGGER = 'absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground';

@@ -1228,7 +1228,7 @@ describe('DateRangePickerField', () => {
         expect(screen.getByRole('group', { name: 'When' })).toBeTruthy();
         expect(screen.getByLabelText('Starts at').getAttribute('aria-describedby')).toContain('starts_at-range');
         expect(screen.getByLabelText('Ends at')).toBeTruthy();
-        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for When' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Starts at' }));
         await screen.findByRole('grid', { name: 'March 2027' });
         fireEvent.click(screen.getByRole('gridcell', { name: /March 2, 2027/ }));
         fireEvent.click(screen.getByRole('gridcell', { name: /March 4, 2027/ }));
@@ -1236,6 +1236,18 @@ describe('DateRangePickerField', () => {
         const [end] = writes.end.mock.lastCall!;
         expect(start).toBe('2027-03-02T00:00:00.000Z');
         expect(end).toBe('2027-03-04T00:00:00.000Z');
+    });
+
+    it("opens the calendar from either end, whose input is the schema's width at most (B14)", async () => {
+        rangeOf(null, null);
+        for (const label of ['Starts at', 'Ends at']) {
+            const box = screen.getByLabelText(label).parentElement!;
+            expect(box.className).toContain('max-w-(--input-width)');
+            expect(box.style.getPropertyValue('--input-width')).toBe('10rem');
+            expect(box.className).not.toMatch(/(^|\s)sm:w-/);
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Ends at' }));
+        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
     it("writes each end's time from its own list of steps", async () => {
