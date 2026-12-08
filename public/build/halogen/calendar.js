@@ -53,7 +53,7 @@ function g({ props: e }) {
 }
 function _({ month: e, rel: n }) {
 	let r = T(e, "short");
-	return /* @__PURE__ */ m(t, {
+	return /* @__PURE__ */ h(t, {
 		variant: "outline",
 		size: "sm",
 		className: "relative hit-area",
@@ -61,10 +61,19 @@ function _({ month: e, rel: n }) {
 			href: `?month=${e}`,
 			only: ["props"],
 			preserveScroll: !0,
-			rel: n,
-			"aria-label": T(e)
+			rel: n
 		}),
-		children: n === "prev" ? `← ${r}` : `${r} →`
+		children: [
+			n === "prev" && /* @__PURE__ */ m("span", {
+				"aria-hidden": "true",
+				children: "←"
+			}),
+			r,
+			n === "next" && /* @__PURE__ */ m("span", {
+				"aria-hidden": "true",
+				children: "→"
+			})
+		]
 	});
 }
 function v(e) {

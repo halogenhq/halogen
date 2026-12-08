@@ -347,8 +347,16 @@ test('the posts toolbar keeps one row, and its filters open in a wide modal of t
     // Measured once the modal has grown to its size.
     await expect.poll(async () => (await filters.boundingBox())!.width, 'the modal is 4xl, 56 rem wide').toBe(896);
     // Its first grid lays its filters out three to a row: Published, Cover and Stage, then Author under them.
-    const top = async (name: string) => (await filters.getByRole('combobox', { name }).boundingBox())!.y;
-    const [published, cover, stage, author] = await Promise.all(['Published', 'Cover', 'Stage', 'Author'].map(top));
+    // The author's select searches the staff as it is typed into, so its field is found by its label.
+    const top = async (field: Locator) => (await field.boundingBox())!.y;
+    const [published, cover, stage, author] = await Promise.all(
+        [
+            filters.getByRole('combobox', { name: 'Published' }),
+            filters.getByRole('combobox', { name: 'Cover' }),
+            filters.getByRole('combobox', { name: 'Stage' }),
+            filters.getByLabel(/^Author/),
+        ].map(top),
+    );
     expect([cover, stage], 'the first three filters share a row').toEqual([published, published]);
     expect(author, 'the fourth starts the next').toBeGreaterThan(published);
 });

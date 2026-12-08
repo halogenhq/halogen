@@ -349,8 +349,8 @@ async function faintFocusRings(page: Page, stops = 40) {
 
 /**
  * Walks the views that hold every kind of control: the dashboard, the posts' list with its pagination, a row's or,
- * on a phone, a card's actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons, the Staff form's tabs and
- * its Role select's options, and the Settings page. `check` measures each view.
+ * on a phone, a card's actions menu and the Publish dialog, the post form with its toggle, radios and toggle buttons,
+ * the Staff form's tabs and its Role select's options, and the Settings page. `check` measures each view.
  */
 async function walkControls(page: Page, check: (view: string) => Promise<void>) {
     await page.goto('/admin');
