@@ -47,6 +47,11 @@
             "types": "./dist/rich-content.d.ts",
             "import": "./dist/rich-content.js"
         },
+        "./discussions": {
+            "@halogenhq/source": "./src/discussions/index.ts",
+            "types": "./dist/discussions/index.d.ts",
+            "import": "./dist/discussions.js"
+        },
         "./chart": {
             "@halogenhq/source": "./src/chart.ts",
             "types": "./dist/chart.d.ts",
