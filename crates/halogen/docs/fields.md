@@ -78,13 +78,13 @@ Whatever a field edits, it takes these options, which name it, explain it and pl
 |---|---|
 | `label("Starts")` | The text above the field, or a key of the application's [catalog](panel.md#languages), read in the request's locale. A field without one reads its column's name in sentence case, so `published_at` becomes "Published at". |
 | `hidden_label()` | Takes the label off the screen, while screen readers still read it. |
-| `inline_label()` | Sets the label beside the input instead of above it, from the `sm` breakpoint up. On a layout, it does so for every field inside. |
+| `inline_label()` | Sets the label beside the input instead of above it, once the field's container is `sm` wide, 24 rem. On a layout, it does so for every field inside. |
 | `without_required_mark()` | Drops the mark from a required field's label; the field stays required. |
 | `placeholder` | The text that an empty input shows. |
 | `helper_text`, `hint`, `hint_icon`, `hint_color`, `hint_icon_tooltip` | Text under the field, and a short note at the end of the label's row, with an icon, a color and a tooltip on the icon. |
 | `after_label(Slot::..)`, `below_content(Slot::..)` | Text or an icon after the label, and text, an icon or a character count under the input. |
 | `autofocus()` | Focuses the field when the page opens; when several fields ask for it, the first wins. |
-| `column_span(2)`, `column_span_full()`, `column_start(2)` | The field's place in its grid (see [Layouts](#layouts)). |
+| `column_span(2)`, `column_span_full()`, `column_start(2)`, `column_order(-1)` | The field's place in its grid (see [Layouts](#layouts)). |
 
 An option that shows an icon, such as `hint_icon`, `prefix_icon` or `on_icon`, takes a `halogen::Icon`: one of lucide's, such as `Icon::Globe`, or one that the application's asset module registers, such as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). An option that sets a color takes a `halogen::Color`, such as `Color::Info`.
 
@@ -280,7 +280,7 @@ A `default` whose value the column doesn't take, when the field's types haven't 
 
 A `TextInput` edits a single line of text. `email()`, `tel()` and `url()` make it an input of that kind, whose format the server checks, and `password()` masks the characters as the user types them. On a text column, `numeric()` and `integer()` ask for a number that the column keeps as text.
 
-On a number column, the field is a number input. Every Rust integer type, from `i8` to `u64` and `usize`, takes whole numbers only, and the bounds use the column's own number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `step` only sets what the browser's arrows add; `multiple_of` is the option whose step the server checks. `gt`, `gte`, `lt` and `lte` compare the number with another number field's. JavaScript holds integers exactly up to 2<sup>53</sup> only, so a larger one, such as a big `u64` key, reaches the browser as text, and every field and filter reads it back in either form.
+On a number column, the field is a number input. An empty number input sends no number, which a column that isn't an `Option` can't hold, so a number input over such a column, of an integer, a float or a `Decimal`, is required wherever its page writes it without a [default](#defaults), with the required mark and the rule, as a meetup's sponsors' seats are. Every Rust integer type, from `i8` to `u64` and `usize`, takes whole numbers only, and the bounds use the column's own number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. `step` only sets what the browser's arrows add; `multiple_of` is the option whose step the server checks. `gt`, `gte`, `lt` and `lte` compare the number with another number field's. JavaScript holds integers exactly up to 2<sup>53</sup> only, so a larger one, such as a big `u64` key, reaches the browser as text, and every field and filter reads it back in either form.
 
 A few column types shape the input themselves:
 
@@ -491,7 +491,7 @@ The four choice fields share these options:
 Each field then shows its options in its own way:
 
 - **`Select`** lists them in a dropdown, which `searchable()` narrows as the user types, and `option_groups` files them under headings. `descriptions([(value, "..")])` sets a line of text under an option's label and `icons([(value, Icon::..)])` an icon before it, most often from an enum's `descriptions()` and `icons()`. Both must follow the options: a pair whose value isn't among them panics while the panel builds the form, naming the select. On a list column, `reorderable()` lets the user order the chosen options with buttons that move each up or down, and the field writes them in that order; `reorderable` compiles on a list column only.
-- **`Radio`** and **`CheckboxList`** explain each option beneath it with `descriptions`, and a radio's `inline()` sets its options in a row. Both lay their options out in `columns(2)`, or in `Breakpoints` whose count follows the screen's width, filled row by row, or with `grid_direction(GridDirection::Column)` down each column in turn, which keeps an alphabetical list reading downwards.
+- **`Radio`** and **`CheckboxList`** explain each option beneath it with `descriptions`, and a radio's `inline()` sets its options in a row. Both lay their options out in `columns(2)`, of which the field's container shows as many as keep 14 rem each, or in a `Responsive` count such as `Responsive::new(1).at(ContainerSize::Md, 3)`, filled row by row, or with `grid_direction(GridDirection::Column)` down each column in turn, which keeps an alphabetical list reading downwards.
 - A **`CheckboxList`** with `searchable()` gets a search box that keeps the options whose label contains what the user types, and with `bulk_toggleable()` a link that checks or unchecks every box.
 - **`ToggleButtons`** shows the options as buttons with `icons` and `colors`, and `grouped()` joins the buttons into a single control. `columns` and `grid_direction` lay them out as a radio's options are laid out, `full_width()` stretches them across the field, and `size(ActionSize::Large)` sizes them as action buttons, which are `ActionSize::Medium` unless set. `tooltips([..])` gives each button a tooltip, after which `hidden_button_labels()` shows only each button's icon, while its label still names it to screen readers. That needs an icon and a tooltip on every option, so `hidden_button_labels` compiles only after `tooltips`, and an option that lacks either panics while the panel builds the form.
 - **`Toggle`** turns a `bool` on or off, with `on_icon`, `off_icon`, `on_color` and `off_color`. Its label stands beside the switch, and `inline(false)` puts it above, where the other fields keep their labels.
@@ -703,7 +703,7 @@ impl PostResource {
 
 ### Creating and editing the related record in place
 
-A relationship select can open the related resource's own form in a modal, so that the user adds a record that doesn't exist yet, or corrects the chosen one, without leaving the page. `create_option_form()` sets a button beside the select that opens the related resource's create form, and `edit_option_form()` one that opens the chosen record's edit form. The Forge's meetup form does both for its venue, with `Select::relationship(Meetup::venue_id, Venue::name).create_option_form().edit_option_form()`, so that a moderator who schedules a meetup books a venue, or fixes a venue's address, on the way.
+A relationship select can open the related resource's own form in a modal, so that the user adds a record that doesn't exist yet, or corrects the chosen one, without leaving the page. `create_option_form()` sets a button beside the select that opens the related resource's create form, and `edit_option_form()` one that opens the chosen record's edit form. Below the window's `sm` breakpoint, 40 rem, the modal opens as a sheet from the bottom of the screen. The Forge's meetup form does both for its venue, with `Select::relationship(Meetup::venue_id, Venue::name).create_option_form().edit_option_form()`, so that a moderator who schedules a meetup books a venue, or fixes a venue's address, on the way.
 
 - **The form is the related resource's.** The modal holds that resource's form as the user may see it, with its fields, rules and hooks, and its save runs that resource's write path, so its policy, validation, unique rules and [write events](resources.md#transactions-and-write-events) all apply.
 - **The saved record becomes the choice.** It returns as an option, labelled the way the select labels its options, and the select takes it: a multiple select adds it, and a single select takes it as its value, or relabels the record that it already holds.
@@ -762,7 +762,7 @@ Days and wall times belong to no zone:
 - A `timezone` on a `civil::Date` or `civil::DateTime` column panics as the panel builds the form.
 - A `TimePicker` picks a time of day, for a `civil::Time` column.
 
-The picker is a date input with a button at its end that opens a calendar, beside a time input unless it picks only a day. The date input reads a date typed in the user's language, such as `3/4/2027` in American English, or an ISO date, once the user presses Enter or leaves it. The time input takes its parts one at a time, on the clock of the user's locale, and the arrow keys step the part that has the focus. A date picked without a time takes midnight until the user sets one. Below the `sm` breakpoint, the time and the zone's offset move under the date. `native()` puts the browser's own input in its place, drawn and worded by the browser: it keeps the bounds, but neither the calendar's options nor the stepped list of times described below, which the server checks all the same.
+The picker is a date input with a button at its end that opens a calendar, beside a time input unless it picks only a day. The date input is as wide as its container lets it, up to 10 rem, or 11 rem with a suffix icon, a width that the schema carries so that every renderer draws it alike. It reads a date typed in the user's language, such as `3/4/2027` in American English, or an ISO date, once the user presses Enter or leaves it. The time input takes its parts one at a time, on the clock of the user's locale, and the arrow keys step the part that has the focus. A date picked without a time takes midnight until the user sets one. The date, the time and the zone's offset sit in one row, which wraps in a narrow column such as an aside's. `native()` puts the browser's own input in its place, drawn and worded by the browser: it keeps the bounds, but neither the calendar's options nor the stepped list of times described below, which the server checks all the same.
 
 The calendar takes these options:
 
@@ -1186,7 +1186,7 @@ A custom block is content that the application draws. The user inserts it throug
 
 The form is built for each request, so its options may come from the database. It takes only fields of its own form: a field that is `unique`, uploads files, chooses a relationship, or carries `visible_to` or `editable_by` turns the form's request into a server error that names the field.
 
-`custom_block::<MeetupCard>()` declares a block on an editor whose toolbar holds `RichEditorTool::CustomBlocks`. That tool lists the editor's blocks, and the one the user picks opens its form in a modal. On insert, the browser sends the form's values to the server, which validates them by the form's rules, shows any errors under their fields, and answers with the block's config and its preview. The content stores the block as `<div data-type="customBlock" data-id="meetup-card" data-config="{..}">`, or as a `customBlock` node in a JSON document, and the editor shows the preview in a frame that names the block, from which the user edits or removes it. A block that the content already holds shows its preview as well, fetched once for each config from the config as a save keeps it, without the form's rules. Those rules check a block only as the user inserts it, so a card whose meetup has since started keeps its preview.
+`custom_block::<MeetupCard>()` declares a block on an editor whose toolbar holds `RichEditorTool::CustomBlocks`. That tool lists the editor's blocks, and the one the user picks opens its form in a modal, which opens as a sheet from the bottom of the screen below the window's `sm` breakpoint. On insert, the browser sends the form's values to the server, which validates them by the form's rules, shows any errors under their fields, and answers with the block's config and its preview. The content stores the block as `<div data-type="customBlock" data-id="meetup-card" data-config="{..}">`, or as a `customBlock` node in a JSON document, and the editor shows the preview in a frame that names the block, from which the user edits or removes it. A block that the content already holds shows its preview as well, fetched once for each config from the config as a save keeps it, without the form's rules. Those rules check a block only as the user inserts it, so a card whose meetup has since started keeps its preview.
 
 A save keeps a block only when the editor declares its type and its config decodes into the block's struct, which then writes the config afresh. Any other block is dropped with whatever it holds, whether a request slipped it past the editor or the editor has stopped declaring its type.
 
@@ -1498,7 +1498,7 @@ impl MeetupResource {
 By default each item is a card under a heading, which is the value of its `item_label` field, or "Item 2" while that value is blank. Three modes lay the items out another way:
 
 - **`table([TableColumn::new("Title"), ..])`** makes each item a row of a table, whose columns head the item form's components in their order. A cell holds its field without the label, which the column's header shows and screen readers still read. The panel fails to boot when the table has another number of columns than the item form has components. A `TableColumn` takes `mark_as_required()`, which puts the required mark in its header, `hidden_header_label()`, which leaves the header to screen readers, `wrap_header()`, `alignment(Alignment::End)`, and `width("8rem")`, a CSS length. A table wider than the page scrolls sideways instead of squeezing its cells.
-- **`grid(2)`** sets the cards side by side in columns, or in `Breakpoints` whose count follows the screen's width.
+- **`grid(2)`** sets the cards side by side in columns, as many as keep 14 rem each in the list's container, or in a `Responsive` count of them.
 - **`simple(TextInput::new(Link::url).url())`** reduces each item to its one field, which shows alone between the item's handle and its buttons, with no card and no heading, as a list of links or of email addresses reads best. The items stay objects of the item struct, as `[{ "url": .. }]`, so the column keeps its type. A list of plain texts belongs to a [`TagsInput`](#tags-and-pairs).
 
 `compact()` fits the items, a table's cells or the cards, into less room. `item_numbers()` starts each item's heading with its position, as "2. Ada Lovelace". A heading longer than its line ends in an ellipsis, unless `without_item_label_truncation()` wraps it.
@@ -1600,7 +1600,7 @@ The builder shapes its picker and its blocks with these options:
 
 | Option | Effect |
 |---|---|
-| `block_picker_columns(2)`, `block_picker_width(Width::Large)` | Lays the picker's types out in columns, or in `Breakpoints` whose count follows the screen's width, each group whole in one column, and lets the picker grow that wide. |
+| `block_picker_columns(2)`, `block_picker_width(Width::Large)` | Lays the picker's types out in columns, as many as keep 14 rem each in the picker, or in a `Responsive` count of them, each group whole in one column, and lets the picker grow that wide. |
 | `searchable()` | Filters the picker's types by label as the user types, in the browser, for a builder of many types. |
 | `block_icons()` | Shows each block's icon in its heading, beside its type's label. |
 | `without_block_numbers()` | Leaves each block's position out of its heading. |
@@ -1740,32 +1740,42 @@ A layout arranges the components that it holds and writes nothing of its own: it
 | Component | How it shows what it holds |
 |---|---|
 | `Section::new("Publishing")` | Under a heading, with a `description` and an `icon`, in the form's columns or in `columns` of its own. It takes the styles, the collapsing and the actions of [its options](#options-of-sections-tabs-and-wizards), and on the edit page, with `SaveSectionAction` among its `footer_actions`, it [saves alone](#saving-a-section-alone). With `lazy`, a View page loads its entries once it scrolls into view. |
-| `Grid::new()` | In a grid of two columns from `sm` up, of `columns(3)`, or of `Breakpoints` whose count follows the screen's width. |
-| `Flex::new().from(Breakpoint::Xl)` | In a row from that breakpoint up, and stacked below it, or without `from`, in a row on every screen. A `Section` or a `Group` with `without_grow()` keeps the fixed width of an aside, and the others share the rest of the row, as a main column and a sidebar do. |
+| `Grid::new()` | In a grid of `columns(2)` unless `columns` sets another count or a `Responsive` one. |
+| `Flex::new().from(ContainerSize::Xl4)` | In a row once its container is that wide, 56 rem for `Xl4`, and stacked in a narrower one, or without `from`, in a row at every width. A `Section` or a `Group` with `without_grow()` keeps the fixed width of an aside, 20 rem, and the others share the rest of the row, as a main column and a sidebar do. |
 | `Group::new()` | Without a frame, in one column or in `columns(2)`, most often so that one condition shows and hides them together, or so that an aside of a `Flex` row stacks its sections. |
-| `Fieldset::new("Address")` | In a border, under a legend, in two columns from `sm` up unless `columns` sets another count. `without_border()` leaves the border out, and the legend heads the fields as a heading. |
+| `Fieldset::new("Address")` | In a border, under a legend, in `columns(2)` unless `columns` sets another count. `without_border()` leaves the border out, and the legend heads the fields as a heading. |
 | `FusedGroup::new("Postal code and city")` | As one control under one label: side by side in one box, one column each unless `columns` sets the columns that they share, which each field spans one of unless its `column_span` says otherwise. Each field keeps its own label for assistive technology and is validated and written on its own, and their errors show together under the box. |
-| `Tabs::new().tab(Tab::new("Profile").icon(..).schema(..))` | One tab at a time, with the open tab kept in the `?tab=` query string, by the slug of its label. `vertical()` lists the tabs beside their content from `md` up, and in a strip above it that scrolls below `md`. After a failed save, each tab shows its count of errors, which screen readers hear with its label, as "Profile, 1 error". |
-| `Wizard::new().step(Step::new("Compose").description(..).schema(..))` | One step at a time, with the open step kept in `?step=`, and the form submitted from the last one. When a save's errors belong to an earlier step, the wizard goes back to it. On a phone, the steps read as "Step 2 of 3", and on the View page every step opens from the list of steps. |
+| `Tabs::new().tab(Tab::new("Profile").icon(..).schema(..))` | One tab at a time, with the open tab kept in the `?tab=` query string, by the slug of its label. `vertical()` lists the tabs beside their content from the window's `md` breakpoint up, 48 rem, and in a strip above it that scrolls in a narrower window. After a failed save, each tab shows its count of errors, which screen readers hear with its label, as "Profile, 1 error". |
+| `Wizard::new().step(Step::new("Compose").description(..).schema(..))` | One step at a time, with the open step kept in `?step=`, and the form submitted from the last one. When a save's errors belong to an earlier step, the wizard goes back to it. In a wizard narrower than the `2xl` container size, 42 rem, the row of steps reads as "Step 2 of 3", and on the View page every step opens from the list of steps. |
 | `Callout::new("..")` | A notice among the fields, with a `description`, and a `status` that sets its color and icon, or a `color` and an `icon` of its own, gray with neither. `footer_actions` places [form actions](actions.md#form-actions) under its description, and `control_actions` at the end of its heading's row. |
 | `Actions::new().add::<LocateOnMap>()` | A row of [form actions](actions.md#form-actions) among the fields, for actions that belong to no single field, such as "Locate on map" under a venue's address. `add_client` adds one that the browser runs alone. |
 
-The form sets its components on a grid of two columns from the `sm` breakpoint up, unless `form.columns(..)` sets others, and of a single column below the first breakpoint that sets them. On the form's own grid, and in a `Section`, a `Tab` or a `Step` that keeps the form's columns, each component spans every column unless its `column_span` says otherwise. In a layout with columns of its own, a `Grid`, a `Group`, a `Fieldset`, or a `Section`, a `Tab` or a `Step` with `columns`, each component spans one column unless its `column_span` widens it. A layout takes its own place on its parent's grid with `column_span` and `column_start`, and every layout but a `Flex` row with `column_span_full` as well.
+Every layout measures the region that holds it rather than the window. A grid's columns, a `Flex` row's `from` and a section's `aside` respond to the width of the form, the modal, the slide-over or the card that the layout sits in, so one form lays out alike on a page, in an [action's modal](actions.md#modals-and-input) and beside a relation manager. These widths are `ContainerSize`s, from `halogen::form`, each the width of a container from which a value holds:
 
-`Section`, `Grid`, `Fieldset`, `Group` and `Tabs` take `inline_label()`, which from the `sm` breakpoint up sets each field's label beside its input, in a third of the row, with the input, its helper text and its error in the other two thirds. Below `sm`, the labels go back above their inputs, so that a phone gives an input the whole width. A short settings form reads best this way, which is how The Forge's Settings page lays out its publication's name, tagline and contact address.
+| `ContainerSize` | `Xs` | `Sm` | `Md` | `Lg` | `Xl` | `Xl2` | `Xl3` | `Xl4` | `Xl5` | `Xl6` | `Xl7` |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| From | 20 rem | 24 rem | 28 rem | 32 rem | 36 rem | 42 rem | 48 rem | 56 rem | 64 rem | 72 rem | 80 rem |
+
+A `Responsive<T>` gives a value at each size: `Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3)` holds 1 in a container narrower than 28 rem, 2 from there and 3 from 36 rem, and a bare value, such as `column_span(2)`, holds at every size. The schema writes it under Tailwind's container names, as `{ "default": 1, "md": 2, "xl": 3 }`, which every renderer reads.
+
+A count of columns, as `columns` takes it everywhere, is a `Columns`: a bare number, or a `Responsive` one. A bare `columns(n)` shows as many of its `n` columns as keep at least 14 rem each in the container: one below `md`, two from `md`, three from `2xl`, four from `4xl`, five from `6xl`, and all of them from `7xl`. So `columns(2)` sets two fields side by side in a section 28 rem wide and stacks them in a narrower one, such as an aside or a phone's screen, with no step to write. A `Responsive` count holds as written, at least one column at each size, for a grid that wants other steps.
+
+The form sets its components on a grid of `columns(2)`, unless `form.columns(..)` sets another. On the form's own grid, and in a `Section`, a `Tab` or a `Step` that keeps the form's columns, each component spans every column unless its `column_span` says otherwise. In a layout with columns of its own, a `Grid`, a `Group`, a `Fieldset`, or a `Section`, a `Tab` or a `Step` with `columns`, each component spans one column unless its `column_span` widens it. A layout takes its own place on its parent's grid with `column_span` and `column_start`, and every layout but a `Flex` row with `column_span_full` as well. `column_order(-1)` moves a component before the others in its grid's order, and a positive order after them, at every size, or at some sizes alone, as `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))` puts a summary first in a narrow column and back in its place in a wide one. The order moves what the eye sees, while the keyboard and screen readers follow the form's own order.
+
+`Section`, `Grid`, `Fieldset`, `Group` and `Tabs` take `inline_label()`, which sets each field's label beside its input, in a third of the row, with the input, its helper text and its error in the other two thirds, once the field's container is `sm` wide, 24 rem. In a narrower one, the labels go back above their inputs, so that a phone gives an input the whole width. A short settings form reads best this way, which is how The Forge's Settings page lays out its publication's name, tagline and contact address.
 
 Every layout shows and hides as a field does, and so do each `Tab` of a set of tabs and each `Step` of a wizard. `hidden_on(Operation::Create)` leaves it off a page, `visible_when` and `hidden_when` take a [condition](#conditions), and `visible_to(UserPolicy::manage_api_tokens)` shows it only to the users whom a policy method allows. Whatever hides a layout hides its components too. A user whom `visible_to` denies receives neither the layout nor its fields, which the server neither validates nor writes, as with The Forge's "API access" section for anyone who isn't an admin. A layout whose components are all hidden doesn't show either, so no empty section, tab or step remains on the page, and a wizard skips a step that its conditions hide.
 
 ### The form's width and contents
 
-A form spans the content width of the page, as the relation managers below it do, and its sections stand on the page without a card around them. `form.max_width(Width::FourExtraLarge)` bounds a short form whose fields would otherwise stretch across a wide screen, with a `halogen::form::Width` from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. The setting belongs to the form, so a custom page's form, such as The Forge's Settings page, takes it just as a resource's form does. `form.table_of_contents()` lists the headings of the form's sections above them, as links that jump to each, for a long form such as an article's.
+A form spans the content width of the page, as the relation managers below it do. On a page, each section is a card, and each run of components between the sections shares a card of its own, so nothing stands loose on the page; a section inside another card, such as a tab's, is drawn flat. In a modal, the form holds its components itself, without cards. `form.max_width(Width::FourExtraLarge)` bounds a short form whose fields would otherwise stretch across a wide screen, with a `halogen::form::Width` from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`. The setting belongs to the form, so a custom page's form, such as The Forge's Settings page, takes it just as a resource's form does. `form.table_of_contents()` lists the headings of the form's sections above them, as links that jump to each, for a long form such as an article's. The list stays in sight under the top bar as the page scrolls, and marks the section in view as the current one.
 
 A post is written in a wide column beside an aside that keeps its publishing details in view, and its form opens with the list of its sections. A venue's address sits in a fieldset, with the postal code and the city fused into one control, beside the action that finds the address on the map:
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::form::{
-    Actions, Breakpoint, Breakpoints, DateTimePicker, Fieldset, Flex, Form, FusedGroup, Grid, Group, Section, Select,
+    Actions, ContainerSize, DateTimePicker, Fieldset, Flex, Form, FusedGroup, Grid, Group, Responsive, Section, Select,
     TextInput, Toggle, field,
 };
 use halogen::table::{Table, TextColumn};
@@ -1774,21 +1784,14 @@ use halogen::{Color, Icon};
 use crate::admin::actions::{LocateOnMap, PublishNow};
 use crate::models::{Post, PostPolicy, Stage, Tag, Venue, VenuePolicy};
 
-/// One column on phones, two from `md` up.
-fn two_from_md() -> Breakpoints<u8> {
-    Breakpoints {
-        md: Some(2),
-        ..Breakpoints::default()
-    }
-}
-
 #[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
 impl PostResource {
     fn form(form: Form<Post>) -> Form<Post> {
-        form.table_of_contents().components((Flex::new().from(Breakpoint::Xl).schema((
+        form.table_of_contents().components((Flex::new().from(ContainerSize::Xl4).schema((
             Section::new("Content").schema((
                 TextInput::new(Post::title).required().max_length(255).autofocus(),
-                Grid::new().columns(two_from_md()).schema((
+                // The stage and the tags are short, so they share a line from 24rem.
+                Grid::new().columns(Responsive::new(1).at(ContainerSize::Sm, 2)).schema((
                     Select::new(Post::stage).enum_options().default(Stage::Draft),
                     Select::belongs_to_many(Post::tags, Tag::name),
                 )),
@@ -1857,7 +1860,7 @@ Besides its heading, its description and its icon, a **section** takes the follo
 
 - `columns(..)` lays its components out in columns of its own, each spanning one unless it says otherwise. Without it, the section keeps the form's columns.
 - `collapsible()` lets the user collapse the section, and `collapsed()` starts it collapsed, opening it again when one of its fields has an error. `persist_collapsed()` makes it collapsible and has the browser remember the user's choice on every page that shows the section.
-- `aside()` puts the heading and the description beside the components from `md` up, the way a settings page reads.
+- `aside()` puts the heading and the description beside the components once the section is `3xl` wide, 48 rem, the way a settings page reads, and above them in a narrower one.
 - `compact()` draws the section tighter, for a narrow column, and `secondary()` draws it lighter, on the inset surface, for what matters less than the rest of the form.
 - `header_actions(Actions::new().add::<PublishNow>())` sets form actions beside the heading, and `footer_actions` sets them under the fields.
 
@@ -2150,8 +2153,8 @@ A field shows on the create, edit and View pages to everyone who opens them, and
 | Option | Effect |
 |---|---|
 | `hidden_on(Operation::Edit)`, `visible_on(Operation::View)` | Leaves the field off one of the three pages, or off every page but one. |
-| `disabled()`, `disabled_on(Operation::Edit)` | Disables the field on every page, or on one. |
-| `read_only()` | Shows the value without any way to change it. |
+| `disabled()`, `disabled_on(Operation::Edit)` | Disables the field on every page, or on one. A disabled input sits on the inset surface in muted text, legible in both themes. |
+| `read_only()` | Shows the value in full, on a clear surface inside a dashed edge, without any way to change it, so it reads apart from both an editable and a disabled input. |
 | `visible_to(PostPolicy::feature)` | Shows the field to the users whom the policy method allows, and to no one else. |
 | `editable_by(PostPolicy::publish_posts)` | Shows the field to everyone, and lets only the users whom the policy method allows change it; the others see it read-only. |
 
