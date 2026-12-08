@@ -698,7 +698,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
 
             async fn delete(user: &#user, record: &ResourceModel) -> ::laravel::Result<()> {
                 let related = related_resource().await?;
-                delete_record(related.slug(), user, ::core::clone::Clone::clone(record)).await
+                delete_record(related.slug(), user, ::core::clone::Clone::clone(record), ::core::option::Option::None).await
             }
         }
 
@@ -1034,7 +1034,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
                     let mut record = find_locked(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))?;
                     trace.authorize(action.authorize(user, &record)).await?;
                     if builtin(::halogen::schema::BuiltinActionName::Delete) {
-                        delete_record(scope.related.slug(), user, record).await?;
+                        delete_record(scope.related.slug(), user, record, action.delete_using()).await?;
                         return ::core::result::Result::Ok(::halogen::ActionResult::none());
                     }
                     let before = ::core::clone::Clone::clone(&record);

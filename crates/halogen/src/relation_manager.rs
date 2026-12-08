@@ -507,6 +507,8 @@ struct Modal {
     allow_duplicates: bool,
     search_columns: Vec<&'static str>,
     scope: Option<RecordOptions>,
+    /// The create that [`CreateAction::using`] puts in place of the relation's insert.
+    write: Option<Arc<dyn Any + Send + Sync>>,
 }
 
 impl fmt::Debug for Modal {
@@ -519,6 +521,7 @@ impl fmt::Debug for Modal {
             .field("allow_duplicates", &self.allow_duplicates)
             .field("search_columns", &self.search_columns)
             .field("options_scope", &self.scope.is_some())
+            .field("replaces_write", &self.write.is_some())
             .finish()
     }
 }
@@ -577,6 +580,12 @@ impl<N> ManagerModal<N> {
         self.modal.allow_duplicates = true;
         self
     }
+
+    /// Puts `write`, a [`CreateUsing`](crate::CreateUsing), in place of the relation's insert.
+    pub(crate) fn replace_write(mut self, write: Arc<dyn Any + Send + Sync>) -> Self {
+        self.modal.write = Some(write);
+        self
+    }
 }
 
 /// A header action of a relation manager, with its modal.
@@ -590,6 +599,18 @@ impl HeaderAction {
     /// The action.
     pub fn action(&self) -> ManagerAction {
         self.action
+    }
+
+    /// The create that [`CreateAction::using`] puts in place of the relation's insert: none without
+    /// one, or when it takes another model than `M` or another user than `U`, which
+    /// [`replaces_write`](Self::replaces_write) tells apart.
+    pub fn create_using<M: 'static, U: 'static>(&self) -> Option<&crate::CreateUsing<M, U>> {
+        self.modal.write.as_deref()?.downcast_ref()
+    }
+
+    /// Whether [`CreateAction::using`] replaces the action's write.
+    pub fn replaces_write(&self) -> bool {
+        self.modal.write.is_some()
     }
 
     /// Whether the action's picker offers the records the owner has already.
@@ -767,6 +788,11 @@ impl<M: ModelResource> HeaderActions<M> {
             !picks || action != ManagerAction::Create,
             "the action `create` picks no records, so its modal has no `preload`, `search_columns`, \
              `options_scope` or `allow_duplicates`"
+        );
+        assert!(
+            modal.write.is_none() || action == ManagerAction::Create,
+            "the action `{}` creates nothing, so it takes no `using`: only `CreateAction` does",
+            action.name()
         );
         assert!(
             !modal.allow_duplicates || action == ManagerAction::Attach,

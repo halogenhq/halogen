@@ -217,6 +217,8 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) requires_version: bool,
     pub(super) undoable: bool,
     pub(super) queued: bool,
+    /// The write that `EditAction::using` or `DeleteAction::using` puts in place of the model's.
+    pub(super) write: Option<Box<dyn Any + Send + Sync>>,
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -248,6 +250,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             requires_version: false,
             undoable: false,
             queued: false,
+            write: None,
         }
     }
 

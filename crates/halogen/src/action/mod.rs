@@ -141,7 +141,7 @@ use crate::http::precognition::Precognition;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };
-use crate::resource::{BoxFuture, ModelResource};
+use crate::resource::{BoxFuture, DeleteUsing, ModelResource, SaveUsing};
 use crate::schema::BuiltinActionName;
 pub use crate::schema::Outcome;
 use crate::{Notification, NotificationAction, Panel, schema};
@@ -1106,6 +1106,8 @@ pub struct RecordAction<R: ModelResource> {
     undoable: bool,
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
     queued: bool,
+    /// The write that [`EditAction::using`] or [`DeleteAction::using`] puts in place of the model's.
+    write: Option<builtin::ReplacedWrite<R>>,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -1173,6 +1175,7 @@ impl<R: ModelResource> RecordAction<R> {
             }
         };
         let selected_records = definition.selected_records.take();
+        let write = definition.write.take().map(builtin::ReplacedWrite::new::<A>);
         let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
@@ -1213,6 +1216,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            write,
         }
     }
 
@@ -1241,6 +1245,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: false,
             undoable: false,
             queued: false,
+            write: None,
         }
     }
 
@@ -1496,6 +1501,24 @@ impl<R: ModelResource> RecordAction<R> {
     /// resource creates through the create form, rather than [`run`](Self::run).
     pub fn replica(&self) -> Option<&Replica<R::Model>> {
         self.replica.as_ref()
+    }
+
+    /// The update that [`EditAction::using`] puts in place of the model's, which the resource's
+    /// write path calls when the action edits in a modal.
+    pub fn save_using(&self) -> Option<&SaveUsing<R::Model, R::User>> {
+        match &self.write {
+            Some(builtin::ReplacedWrite::Save(using)) => Some(using),
+            _ => None,
+        }
+    }
+
+    /// The delete that [`DeleteAction::using`] puts in place of the model's, which the resource's
+    /// write path calls rather than [`run`](Self::run).
+    pub fn delete_using(&self) -> Option<&DeleteUsing<R::Model, R::User>> {
+        match &self.write {
+            Some(builtin::ReplacedWrite::Delete(using)) => Some(using),
+            _ => None,
+        }
     }
 
     fn is_visible(&self, record: &R::Model) -> bool {

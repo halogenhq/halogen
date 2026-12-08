@@ -47,6 +47,7 @@ mod resource_url;
 pub mod rich_content;
 mod routes;
 mod saved_views;
+pub mod store;
 pub mod table;
 pub mod testing;
 mod trace;
@@ -86,7 +87,10 @@ pub use render_hook::RenderHook;
 #[cfg(feature = "custom-components")]
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
-pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
+pub use resource::{
+    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility,
+    Resource, ResourceAbility, SaveUsing, SaveWrite, SoftDeletes,
+};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

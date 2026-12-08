@@ -20,7 +20,7 @@ use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
-use crate::form::{Field, FieldAccess, FileRules};
+use crate::form::{Field, FieldAccess, FileRules, FormData};
 use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::page::SubNavigationPage;
@@ -685,12 +685,12 @@ pub trait Resource<U>: Send + Sync {
         })
     }
 
-    /// Deletes `record`, a record of the resource's model, as the resource deletes its records: through
-    /// the model, or into the trash when it [soft-deletes](SoftDeletes) them, as a relation manager of
-    /// the model deletes its rows. The caller runs the hooks and dispatches the events. A record of
+    /// Deletes `record`, a record of the resource's model, for `user`, as the resource deletes its
+    /// records: through its `delete_using`, the model, or into the trash when it
+    /// [soft-deletes](SoftDeletes) them, as a relation manager of the model deletes its rows. The caller runs the hooks and dispatches the events. A record of
     /// another model is a `500`.
-    fn delete_model<'a>(&'a self, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
-        let _ = record;
+    fn delete_model<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, ()> {
+        let _ = (user, record);
         Box::pin(async { Err(laravel::abort(500)) })
     }
 
@@ -1613,6 +1613,145 @@ impl TableQuery {
         Self::parse(&scoped_query(query, namespace))
     }
 }
+
+/// A create that one action makes in place of the model's insert, as `CreateAction::using(..)` gives
+/// it: an `async fn` or an async closure that takes the form's valid values and the user and
+/// returns the saved record, whose future is `Send`.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't create a `{M}` for a `{U}`",
+    label = "expected an async closure or function that takes `FormData<{M}>` and `&{U}`",
+    note = "write it as `async fn create_tag(data: FormData<{M}>, user: &{U}) -> laravel::Result<{M}>`; its future \
+            must be `Send`"
+)]
+pub trait CreateWrite<'a, M: 'a, U: 'a>: Fn(FormData<M>, &'a U) -> Self::Future {
+    /// The write's future.
+    type Future: Future<Output = laravel::Result<M>> + Send + 'a;
+}
+
+impl<'a, M: 'a, U: 'a, F, Fut> CreateWrite<'a, M, U> for F
+where
+    F: Fn(FormData<M>, &'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<M>> + Send + 'a,
+{
+    type Future = Fut;
+}
+
+/// An update that one action makes in place of the model's, as `EditAction::using(..)` gives it: an
+/// `async fn` or an async closure that takes the record as it is stored, the form's valid values and
+/// the user, and returns the saved record.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't save a `{M}` for a `{U}`",
+    label = "expected an async closure or function that takes `{M}`, `FormData<{M}>` and `&{U}`",
+    note = "write it as `async fn save_tag(tag: {M}, data: FormData<{M}>, user: &{U}) -> laravel::Result<{M}>`; its \
+            future must be `Send`"
+)]
+pub trait SaveWrite<'a, M: 'a, U: 'a>: Fn(M, FormData<M>, &'a U) -> Self::Future {
+    /// The write's future.
+    type Future: Future<Output = laravel::Result<M>> + Send + 'a;
+}
+
+impl<'a, M: 'a, U: 'a, F, Fut> SaveWrite<'a, M, U> for F
+where
+    F: Fn(M, FormData<M>, &'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<M>> + Send + 'a,
+{
+    type Future = Fut;
+}
+
+/// A delete that one action makes in place of the model's, as `DeleteAction::using(..)` gives it:
+/// an `async fn` or an async closure that takes the record and the user.
+#[diagnostic::on_unimplemented(
+    message = "`{Self}` doesn't delete a `{M}` for a `{U}`",
+    label = "expected an async closure or function that takes `{M}` and `&{U}`",
+    note = "write it as `async fn retire(tag: {M}, user: &{U}) -> laravel::Result<()>`; its future must be `Send`"
+)]
+pub trait DeleteWrite<'a, M: 'a, U: 'a>: Fn(M, &'a U) -> Self::Future {
+    /// The write's future.
+    type Future: Future<Output = laravel::Result<()>> + Send + 'a;
+}
+
+impl<'a, M: 'a, U: 'a, F, Fut> DeleteWrite<'a, M, U> for F
+where
+    F: Fn(M, &'a U) -> Fut,
+    Fut: Future<Output = laravel::Result<()>> + Send + 'a,
+{
+    type Future = Fut;
+}
+
+type CreateFn<M, U> = dyn for<'a> Fn(FormData<M>, &'a U) -> BoxFuture<'a, M> + Send + Sync;
+type SaveFn<M, U> = dyn for<'a> Fn(M, FormData<M>, &'a U) -> BoxFuture<'a, M> + Send + Sync;
+type DeleteFn<M, U> = dyn for<'a> Fn(M, &'a U) -> BoxFuture<'a, ()> + Send + Sync;
+
+/// The create of a record of the model `M` by a `U` that replaces the model's insert for one action
+/// (S-AC-27). The generated write path still authorizes, validates, runs `mutate_before_create`,
+/// opens the transaction, then calls it in place of the insert, and runs the after hooks, the write
+/// events and the log as for the insert.
+pub struct CreateUsing<M, U>(Arc<CreateFn<M, U>>);
+
+/// The update of a record of the model `M` by a `U` that replaces the model's for one action, inside
+/// the generated write path, as [`CreateUsing`] replaces an insert.
+pub struct SaveUsing<M, U>(Arc<SaveFn<M, U>>);
+
+/// The delete of a record of the model `M` by a `U` that replaces the model's for one action, between
+/// the `before_delete` and `after_delete` hooks and before `RecordDeleted`, as [`CreateUsing`] replaces
+/// an insert.
+pub struct DeleteUsing<M, U>(Arc<DeleteFn<M, U>>);
+
+impl<M: Send + 'static, U: Sync + 'static> CreateUsing<M, U> {
+    /// The create that `write` makes.
+    pub fn new<F: for<'a> CreateWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
+        Self(Arc::new(move |data, user| Box::pin(write(data, user))))
+    }
+
+    /// Creates the record from `data` for `user`.
+    pub fn call<'a>(&self, data: FormData<M>, user: &'a U) -> BoxFuture<'a, M> {
+        (self.0)(data, user)
+    }
+}
+
+impl<M: Send + 'static, U: Sync + 'static> SaveUsing<M, U> {
+    /// The update that `write` makes.
+    pub fn new<F: for<'a> SaveWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
+        Self(Arc::new(move |record, data, user| Box::pin(write(record, data, user))))
+    }
+
+    /// Saves `record` with `data` for `user`.
+    pub fn call<'a>(&self, record: M, data: FormData<M>, user: &'a U) -> BoxFuture<'a, M> {
+        (self.0)(record, data, user)
+    }
+}
+
+impl<M: Send + 'static, U: Sync + 'static> DeleteUsing<M, U> {
+    /// The delete that `write` makes.
+    pub fn new<F: for<'a> DeleteWrite<'a, M, U> + Send + Sync + 'static>(write: F) -> Self {
+        Self(Arc::new(move |record, user| Box::pin(write(record, user))))
+    }
+
+    /// Deletes `record` for `user`.
+    pub fn call<'a>(&self, record: M, user: &'a U) -> BoxFuture<'a, ()> {
+        (self.0)(record, user)
+    }
+}
+
+macro_rules! clone_using {
+    ($($using:ident),*) => {
+        $(
+            impl<M, U> Clone for $using<M, U> {
+                fn clone(&self) -> Self {
+                    Self(Arc::clone(&self.0))
+                }
+            }
+
+            impl<M, U> fmt::Debug for $using<M, U> {
+                fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                    formatter.write_str(stringify!($using))
+                }
+            }
+        )*
+    };
+}
+
+clone_using!(CreateUsing, SaveUsing, DeleteUsing);
 
 type CheckFn<U> = dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Access> + Send + Sync;
 
