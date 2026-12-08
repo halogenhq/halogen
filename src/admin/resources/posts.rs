@@ -52,13 +52,15 @@ pub struct ReadingTime {
 }
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
-/// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
+/// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
+/// where a mention notifies only those who may read the post. Its list is the widest, so its pages
 /// take the window's whole width. A post's edit page saves on its own five seconds after the writer
 /// stops typing, so that a long piece is never lost to a closed tab.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
     view = true,
+    discussions,
     version = Post::lock_version,
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,

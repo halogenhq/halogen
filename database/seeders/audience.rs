@@ -2,10 +2,13 @@ use laravel::db::{Json, seeder};
 use laravel::model::{IntoRow, create, row};
 use laravel::time::ToSpan;
 
-use super::at;
+use serde_json::json;
+
+use super::staff::member;
+use super::{at, message_id};
 use crate::models::{
-    EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Setting, SponsorBlock, StoryBlock, Subscriber,
-    SubscriberStatus,
+    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Setting, SponsorBlock, StoryBlock,
+    Subscriber, SubscriberStatus,
 };
 
 const FIRST_NAMES: [&str; 20] = [
@@ -53,12 +56,14 @@ const ISSUES: [(&str, &str, &str); 6] = [
 ];
 
 /// The audience desk: 500 subscribers across statuses, editions and languages, six issues of the
-/// newsletter (four sent, one scheduled, one draft), and the publication's settings.
+/// newsletter (four sent, one scheduled, one draft), the editors' thread on the scheduled one, and
+/// the publication's settings.
 #[seeder]
 pub async fn audience() -> laravel::Result<()> {
     let subscribers = (0..500).map(subscriber).collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(subscribers).await?;
 
+    let mut next = None;
     for (number, (subject, preheader, intro)) in (1..).zip(ISSUES) {
         let status = match number {
             1..=4 => IssueStatus::Sent,
@@ -76,7 +81,7 @@ pub async fn audience() -> laravel::Result<()> {
         let intro = format!(
             r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{{{ First name }}}}</span>,</p><p>{intro}</p>"#
         );
-        create!(Issue {
+        let issue = create!(Issue {
             number,
             subject,
             preheader,
@@ -89,6 +94,12 @@ pub async fn audience() -> laravel::Result<()> {
             created_at: at(written, 1, 0)?,
         })
         .await?;
+        if status == IssueStatus::Scheduled {
+            next = Some(issue);
+        }
+    }
+    if let Some(issue) = next {
+        planning_thread(&issue).await?;
     }
 
     create!(Setting {
@@ -100,6 +111,37 @@ pub async fn audience() -> laravel::Result<()> {
     })
     .await?;
 
+    Ok(())
+}
+
+/// The editors' thread on the next issue, which leads with the Hanoi meetup.
+async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
+    let (admin, editor) = (member("test@example.com").await?, member("editor@example.com").await?);
+    let asked = at(-2, 2, 0)?;
+    let lead = create!(DiscussionMessage {
+        id: message_id(asked),
+        user_id: Some(admin.id),
+        panel: "/admin",
+        context_type: "issues",
+        context_key: issue.id.to_string(),
+        body: "The Hanoi meetup is confirmed. @Minh Nguyen, can we lead with its WebAssembly story?",
+        mentions: Json(vec![json!(editor.id)]),
+        created_at: asked,
+    })
+    .await?;
+    let answered = at(-2, 4, 0)?;
+    create!(DiscussionMessage {
+        id: message_id(answered),
+        user_id: Some(editor.id),
+        panel: "/admin",
+        context_type: "issues",
+        context_key: issue.id.to_string(),
+        parent_id: Some(lead.id),
+        body: "Yes. I'll move the sponsor below it and keep the year in review for the last issue.",
+        mentions: Json(Vec::new()),
+        created_at: answered,
+    })
+    .await?;
     Ok(())
 }
 

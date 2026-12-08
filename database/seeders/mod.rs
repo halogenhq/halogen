@@ -8,6 +8,7 @@ mod newsroom;
 mod staff;
 
 use laravel::db::seeder;
+use laravel::str::Ulid;
 use laravel::time::{Dates, Timestamp, ToSpan, today};
 
 pub use audience::audience;
@@ -23,6 +24,12 @@ pub async fn database() -> laravel::Result<()> {
     audience().await?;
 
     Ok(())
+}
+
+/// The key of a discussion's message posted at `posted`, which orders its thread by that moment, as a
+/// message posted live is keyed, and stays the same from one run to the next.
+fn message_id(posted: Timestamp) -> Ulid {
+    Ulid::from_parts(posted.as_millisecond().unsigned_abs(), 0)
 }
 
 /// The moment `days` from the run's date, at `hour:minute` UTC.

@@ -209,6 +209,16 @@ impl PostPolicy {
         user.role != Role::Contributor
     }
 
+    /// Talks a post over in its review thread: its writer and the editors. The board and the
+    /// moderators read the thread but write in it no more than in the post.
+    pub fn discuss(user: &User, post: &Post) -> Access {
+        if user.role.can_edit() || (user.role.is_writer() && post.user_id == user.id) {
+            Access::allow()
+        } else {
+            Access::deny("The post's writer and the editors discuss it.")
+        }
+    }
+
     pub fn create(user: &User) -> Access {
         match user.role.can_edit() || user.role.is_writer() {
             true => Access::allow(),
