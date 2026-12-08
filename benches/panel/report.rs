@@ -32,9 +32,6 @@ pub struct Scale {
     /// The cases whose requests failed, which fail the run.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub failed: Vec<Failed>,
-    /// The cases that don't apply at this scale.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub skipped: Vec<Skipped>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -59,12 +56,6 @@ pub struct Case {
 pub struct Failed {
     pub name: String,
     pub error: String,
-}
-
-#[derive(Serialize, Deserialize)]
-pub struct Skipped {
-    pub name: String,
-    pub reason: String,
 }
 
 impl Report {
@@ -166,9 +157,6 @@ impl Report {
             }
             for failed in &scale.failed {
                 let _ = writeln!(text, "\nFailed: {}, which {}.", failed.name, failed.error);
-            }
-            for skipped in &scale.skipped {
-                let _ = writeln!(text, "\nNot measured: {}, because {}.", skipped.name, skipped.reason);
             }
             text.push('\n');
         }
