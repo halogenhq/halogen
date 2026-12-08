@@ -1,6 +1,6 @@
 # P62: Resources beyond one ORM
 
-- **Status:** todo
+- **Status:** in progress
 - **Effort:** about 10 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (S-PR-29 and S-AC-27); Filament's `specification/panels-and-resources.md` (§ Resources) and `actions.md` (§ Saving data) at `bc124d5`; D55
 
@@ -11,9 +11,9 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T62.1 | **Replaceable writes (S-AC-27).** See the notes below. | `crates/halogen-macros/src/resource.rs` (the write path), `crates/halogen/src/resource.rs`, `crates/halogen/src/action/builtin.rs` (`using` on the create, edit and delete actions), `examples/demo/src/admin/resources/staff.rs` | todo |
-| T62.2 | **Record stores (S-PR-29).** See the notes below. | `crates/halogen/src/store/{mod,query}.rs` (new), `crates/halogen-macros/src/{resource,args}.rs` (`store = ..`), `crates/halogen/src/table/source.rs` (P49 T49.5), `crates/halogen/src/http/handlers/**` (the store's branch), `crates/halogen/src/boot.rs` | todo |
-| T62.3 | **Test kit, docs and demo (D35).** `halogen::testing::assert_store_conforms::<S>(&app, fixtures)` runs a store through list, search, sort, find, create, update with a stale version and delete, and checks its stable order with equal sort values and its not-found for a key outside its scope; the guide page `resources.md` gains a section on stores and replaced writes. Demo: see the notes below. | `crates/halogen/src/testing/store.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/resources.md`, `examples/demo/src/admin/{mod,resources/media}.rs` (`media` new), `examples/demo/src/stores/media.rs` (new), `examples/demo/tests/{staff,media}/**`, `examples/demo/README.md` | todo |
+| T62.1 | **Replaceable writes (S-AC-27).** See the notes below. | `crates/halogen-macros/src/resource.rs` (the write path), `crates/halogen/src/resource.rs`, `crates/halogen/src/action/builtin.rs` (`using` on the create, edit and delete actions), `examples/demo/src/admin/resources/staff.rs` | done |
+| T62.2 | **Record stores (S-PR-29).** See the notes below. | `crates/halogen/src/store/{mod,query}.rs` (new), `crates/halogen-macros/src/{resource,args}.rs` (`store = ..`), `crates/halogen/src/table/source.rs` (P49 T49.5), `crates/halogen/src/http/handlers/**` (the store's branch), `crates/halogen/src/boot.rs` | blocked: `RecordStore`, `Stored::Stale` and `store_problems` are built and unit-tested, but nothing generates a store-backed resource: the `store = ..` argument, the handlers' branch over the store with the policy, validation, version check, events and log, and the boot's call of `store_problems` (`Resource<U>` has 44 required methods), which is a lane of its own |
+| T62.3 | **Test kit, docs and demo (D35).** `halogen::testing::assert_store_conforms::<S>(&app, fixtures)` runs a store through list, search, sort, find, create, update with a stale version and delete, and checks its stable order with equal sort values and its not-found for a key outside its scope; the guide page `resources.md` gains a section on stores and replaced writes. Demo: see the notes below. | `crates/halogen/src/testing/store.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/resources.md`, `examples/demo/src/admin/{mod,resources/media}.rs` (`media` new), `examples/demo/src/stores/media.rs` (new), `examples/demo/tests/{staff,media}/**`, `examples/demo/README.md` | blocked on T62.2: `assert_store_conforms` with `StoreFixtures`, the resources guide and The Forge's `MediaStore` with its conformance test are done; the Media library resource, `MediaPolicy` and its HTTP tests wait for the store-backed resource |
 
 **T62.1 notes**
 - **Replace the write, keep the rest.** A resource may define `create_using(data, user)`, `save_using(record, data, user)` and `delete_using(record, user)`, each returning the saved record or an error. The generated path still authorizes, validates the input, runs `mutate_before_*` (preparing), opens the transaction unless `database_transactions = false`, calls the replacement in place of the model write, then runs the after hooks (following up), the write events and the log. A replacement can't skip any of them.
@@ -26,8 +26,13 @@
 - **Stable order.** The store sorts by its key after every requested sort (P49's D55 note), and boot fails for a store that can't.
 - **Every interface.** MCP's tools (P55) and the API (P59) call the same generated paths, so a store-backed resource exposed there keeps the same rules (S-AC-26).
 
+**T62.2 status**
+- **Built:** `crates/halogen/src/store/{mod,query}.rs`: `RecordStore<U>` over `TableSource<U>` with `CAPABILITIES` (`Find`, `Create`, `Update`, `Delete`), `version`, `find`, `create`, `update(key, version, data)` returning `Stored::{Saved, Stale}`, `delete` and `record_key`, and `store_problems`, which names the resource and the store for a page or an action that needs a capability the store lacks, and for a store that can't sort by its key; its unit tests cover the Edit page over a store without `update`.
+- **To build:** the `store = ..` argument of `#[halogen::resource]` (`crates/halogen-macros/src/{resource,args}.rs`), an implementation of `Resource<U>` over the store for the list, View, Create, Edit and delete pages with the policy, the validation, the version check, the write events and the log, and `store_problems` in the panel's boot. When it lands, the resource resolves its store from the container, as `assert_store_conforms` does (`MediaStore` registers with `#[singleton]`).
+
 **T62.3 notes**
-- **Demo.** A Media library over the public disk, through laravel-rust's storage (`LR/docs/filesystem.md`): the images that writers attach in the rich editor (P31), which editors browse by name, size and date, rename and delete. A `MediaStore` lists the disk's `media/` folder; there is no media table.
+- **Demo.** A Media library over the public disk, through laravel-rust's storage (`LR/docs/filesystem.md`): the images that writers attach in the rich editor (P31), which editors browse by name, size and date, rename and delete. A `MediaStore` lists the disk's `media/` folder; there is no media table. `examples/demo/src/stores/media.rs` and `tests/media` hold the store and its conformance test; the resource over it (`src/admin/resources/media.rs`, `src/policies/media.rs`) waits for T62.2. The rich editor stores the post's attachments on the `local` disk under `posts/` today, so the library fills only once they go to the public disk's `media/` folder, which this task's demo step moves, or the library names the folder the editor uses.
+- **Docs.** `resources.md#testing-a-store` documents `assert_store_conforms` and `StoreFixtures`; `testing.md` lists them once that page is rewritten whole.
 
 **Acceptance**
 - A staff member created from Staff's Create page gets the invitation mail and no password, and a failure in the invitation leaves no account (feature test with the mail fake).

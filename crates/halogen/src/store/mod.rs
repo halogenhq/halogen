@@ -1,0 +1,321 @@
+//! Records that live elsewhere than a model's table, such as the files of a disk's folder or the
+//! entries of another service: a [`RecordStore`] lists them as a [`TableSource`] fills a table, and
+//! finds, creates, updates and deletes them as far as its [`CAPABILITIES`](RecordStore::CAPABILITIES)
+//! say, which the panel checks at boot against what the resource does with them
+//! ([`store_problems`]).
+//!
+//! The record is a `#[derive(halogen::Row)]` struct, whose fields bind the columns, fields and entries
+//! as a model's columns do, so a misspelled field fails to compile. Its key, the field marked
+//! `#[row(key)]`, names the record in the resource's URLs and ends every sort of its list, so that the
+//! list keeps one order from page to page.
+
+mod query;
+
+use std::future::Future;
+
+pub use query::{Stored, record_key};
+
+use crate::form::FormData;
+use crate::table::{Row, Table, TableSource, source_problems};
+
+/// What a [`RecordStore`] can do besides listing its records.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Capability {
+    /// It finds a record by its key, which the View and edit pages and every record action read.
+    Find,
+    /// It creates a record from the form's data, which the Create page writes through.
+    Create,
+    /// It writes the form's data over a record, which the edit page saves through.
+    Update,
+    /// It deletes a record, which the delete actions run.
+    Delete,
+}
+
+impl Capability {
+    /// The store's method that the capability stands for.
+    pub fn method(self) -> &'static str {
+        match self {
+            Self::Find => "find",
+            Self::Create => "create",
+            Self::Update => "update",
+            Self::Delete => "delete",
+        }
+    }
+}
+
+/// Where a resource's records come from when no model reads them, such as the images of the public
+/// disk's `media/` folder. It lists them as a [`TableSource`], for the user, as the list's query asks,
+/// sorted by the record's key after every requested sort.
+///
+/// Each other method is optional: the store names those it implements in
+/// [`CAPABILITIES`](Self::CAPABILITIES), and the panel fails to boot when the resource has a page or
+/// an action that needs one the store doesn't name, such as an Edit page over a store that doesn't
+/// [`update`](Self::update). A method that the store doesn't implement fails when it is called.
+///
+/// Every method receives the user, so a store reaches only what the user may see, and a key outside
+/// that is a record it doesn't [`find`](Self::find).
+pub trait RecordStore<U>: TableSource<U> {
+    /// What the store can do besides listing its records.
+    const CAPABILITIES: &'static [Capability] = &[];
+
+    /// The version of `record` (D24), such as its modification time or a hash of its contents, which
+    /// the edit page sends back with its save, and which [`update`](Self::update) receives to tell
+    /// whether another save changed the record since. A store without one takes every save.
+    fn version(&self, record: &Self::Row) -> Option<String> {
+        let _ = record;
+        None
+    }
+
+    /// The record whose key is `key`, as `user` may see it, or `None` when there is none.
+    fn find(&self, key: &str, user: &U) -> impl Future<Output = laravel::Result<Option<Self::Row>>> + Send {
+        let _ = (key, user);
+        async { Err(unsupported::<U, Self>(Capability::Find)) }
+    }
+
+    /// Creates a record from the form's validated `data`, and returns it.
+    fn create(&self, data: FormData<Self::Row>, user: &U) -> impl Future<Output = laravel::Result<Self::Row>> + Send {
+        let _ = (data, user);
+        async { Err(unsupported::<U, Self>(Capability::Create)) }
+    }
+
+    /// Writes the form's validated `data` over the record whose key is `key`, unless its version is
+    /// no longer `version`, the one that the edit page was given.
+    fn update(
+        &self,
+        key: &str,
+        version: Option<&str>,
+        data: FormData<Self::Row>,
+        user: &U,
+    ) -> impl Future<Output = laravel::Result<Stored<Self::Row>>> + Send {
+        let _ = (key, version, data, user);
+        async { Err(unsupported::<U, Self>(Capability::Update)) }
+    }
+
+    /// Deletes the record whose key is `key`.
+    fn delete(&self, key: &str, user: &U) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (key, user);
+        async { Err(unsupported::<U, Self>(Capability::Delete)) }
+    }
+}
+
+/// The error of a store's method that its capabilities don't name, which the boot check keeps the
+/// panel from calling.
+fn unsupported<U, S: RecordStore<U> + ?Sized>(capability: Capability) -> laravel::Error {
+    laravel::Error::msg(format!(
+        "the store `{}` doesn't {}",
+        std::any::type_name::<S>(),
+        capability.method()
+    ))
+}
+
+/// What a store-backed resource does with its records, from its pages and actions, each of which needs
+/// its store to be able to do something.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct StoreUse {
+    /// It has a View page.
+    pub view: bool,
+    /// It has a Create page, or a create action.
+    pub create: bool,
+    /// It has an Edit page, or an edit action.
+    pub edit: bool,
+    /// It has a delete action, on a record or in bulk.
+    pub delete: bool,
+}
+
+impl StoreUse {
+    /// The capabilities that the store needs, each with the page or the action that needs it.
+    fn needs(self) -> impl Iterator<Item = (Capability, &'static str)> {
+        [
+            (self.view, Capability::Find, "a View page"),
+            (self.create, Capability::Create, "a Create page"),
+            (self.edit, Capability::Find, "an Edit page"),
+            (self.edit, Capability::Update, "an Edit page"),
+            (self.delete, Capability::Find, "a delete action"),
+            (self.delete, Capability::Delete, "a delete action"),
+        ]
+        .into_iter()
+        .filter(|(used, ..)| *used)
+        .map(|(_, capability, by)| (capability, by))
+    }
+}
+
+/// What the resource `owner`, whose records the store `S` holds, does with them that `S` can't, and
+/// what its `table` claims that `S` can't do (see [`source_problems`]), each as a sentence that names
+/// both. The panel refuses to boot with any.
+///
+/// A store must sort by its record's key, with which every sort of its list ends, so that a record
+/// never shows on two pages of the list or on none.
+pub fn store_problems<U, S: RecordStore<U>>(owner: &str, uses: StoreUse, table: &Table<S::Row>) -> Vec<String> {
+    let store = std::any::type_name::<S>();
+    let mut problems: Vec<String> = uses
+        .needs()
+        .filter(|(capability, _)| !S::CAPABILITIES.contains(capability))
+        .map(|(capability, by)| {
+            format!(
+                "{owner} has {by}, which its store `{store}` can't serve: the store's capabilities don't name `{}`",
+                capability.method()
+            )
+        })
+        .collect();
+    let key = <S::Row as Row>::KEY;
+    let sources = source_problems::<U, S>(owner, table);
+    if !S::SORTABLE.contains(&key) && !sources.iter().any(|problem| problem.contains(&format!("`{key}`"))) {
+        problems.push(format!(
+            "{owner}'s store `{store}` doesn't sort by the record's key `{key}`, with which every list of its \
+             records ends"
+        ));
+    }
+    problems.extend(sources);
+    problems
+}
+
+#[cfg(test)]
+mod tests {
+    use serde::Serialize;
+
+    use super::*;
+    use crate::table::{RowField, SourcePage, SourceQuery, TextColumn};
+
+    #[derive(Debug, Clone, PartialEq, Serialize)]
+    struct Image {
+        path: String,
+        size: i64,
+    }
+
+    impl Image {
+        #[allow(non_upper_case_globals)]
+        const path: RowField<Self, String> = RowField::new("path");
+        #[allow(non_upper_case_globals)]
+        const size: RowField<Self, i64> = RowField::new("size");
+    }
+
+    impl Row for Image {
+        const KEY: &'static str = "path";
+    }
+
+    /// A folder of images, which lists them and deletes one, and can't rename any.
+    struct Folder;
+
+    impl TableSource<()> for Folder {
+        type Row = Image;
+
+        const SORTABLE: &'static [&'static str] = &["path", "size"];
+
+        async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<Image>> {
+            Ok(SourcePage {
+                rows: Vec::new(),
+                total: Some(0),
+            })
+        }
+    }
+
+    impl RecordStore<()> for Folder {
+        const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
+
+        async fn find(&self, key: &str, _user: &()) -> laravel::Result<Option<Image>> {
+            Ok((key == "media/cover.png").then(|| Image {
+                path: key.to_owned(),
+                size: 1024,
+            }))
+        }
+    }
+
+    /// A feed that lists the images in the order it holds them, by no field.
+    struct Feed;
+
+    impl TableSource<()> for Feed {
+        type Row = Image;
+
+        async fn records(&self, _query: &SourceQuery, _user: &()) -> laravel::Result<SourcePage<Image>> {
+            Ok(SourcePage {
+                rows: Vec::new(),
+                total: None,
+            })
+        }
+    }
+
+    impl RecordStore<()> for Feed {}
+
+    fn table() -> Table<Image> {
+        Table::new().columns((TextColumn::new(Image::path).sortable(), TextColumn::new(Image::size)))
+    }
+
+    #[test]
+    fn a_store_that_serves_what_its_resource_does_passes_the_boot() {
+        let uses = StoreUse {
+            view: true,
+            delete: true,
+            ..StoreUse::default()
+        };
+        assert_eq!(
+            store_problems::<(), Folder>("MediaResource", uses, &table()),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn an_edit_page_over_a_store_that_doesnt_update_fails_the_boot_naming_both() {
+        let uses = StoreUse {
+            edit: true,
+            ..StoreUse::default()
+        };
+        let problems = store_problems::<(), Folder>("MediaResource", uses, &table());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            problems[0].starts_with("MediaResource has an Edit page, which its store `")
+                && problems[0].contains("Folder` can't serve")
+                && problems[0].ends_with("don't name `update`"),
+            "{}",
+            problems[0]
+        );
+    }
+
+    #[test]
+    fn each_page_and_action_names_the_capability_it_needs() {
+        let uses = StoreUse {
+            view: true,
+            create: true,
+            edit: true,
+            delete: true,
+        };
+        let problems = store_problems::<(), Feed>("MediaResource", uses, &Table::new());
+        let named: Vec<&str> = problems
+            .iter()
+            .filter_map(|problem| problem.rsplit('`').nth(1))
+            .collect();
+        assert_eq!(named, ["find", "create", "find", "update", "find", "delete", "path"]);
+        assert!(
+            problems[0].starts_with("MediaResource has a View page"),
+            "{}",
+            problems[0]
+        );
+    }
+
+    #[test]
+    fn a_store_that_cant_sort_by_its_key_fails_the_boot() {
+        let problems = store_problems::<(), Feed>("MediaResource", StoreUse::default(), &Table::new());
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(
+            problems[0].starts_with("MediaResource") && problems[0].contains("key `path`"),
+            "{}",
+            problems[0]
+        );
+    }
+
+    #[laravel::test]
+    async fn a_method_that_the_store_doesnt_name_fails_when_called() {
+        assert_eq!(
+            Folder
+                .find("media/cover.png", &())
+                .await
+                .unwrap()
+                .map(|image| image.size),
+            Some(1024)
+        );
+        let error = Folder
+            .update("media/cover.png", None, FormData::new(), &())
+            .await
+            .unwrap_err();
+        assert!(error.to_string().ends_with("Folder` doesn't update"), "{error}");
+    }
+}

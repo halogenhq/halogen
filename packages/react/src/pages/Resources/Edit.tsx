@@ -9,6 +9,7 @@ import {
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
+import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
 import { RenderHook } from '@/components/render-hook';
 import { formWidth, ResourceForm } from '@/components/resource-form';
@@ -74,7 +75,7 @@ export default function Edit({
 }
 
 Edit.layout = (props: Props & SharedProps): LayoutProps => {
-    const { resource, record, panel, headerActions, actionStates, canView } = props;
+    const { resource, record, panel, headerActions, actionStates, canView, discussion } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
     const list = `${panel.path}/${resource.slug}`;
@@ -89,13 +90,16 @@ Edit.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.edit.breadcrumb') },
             ],
             actions: (
-                <HeaderActions
-                    resource={resource}
-                    record={record}
-                    actions={headerActions}
-                    states={actionStates}
-                    choice="none"
-                />
+                <>
+                    {discussion && <DiscussionButton discussion={discussion} />}
+                    <HeaderActions
+                        resource={resource}
+                        record={record}
+                        actions={headerActions}
+                        states={actionStates}
+                        choice="none"
+                    />
+                </>
             ),
         },
         props.heading,

@@ -40,6 +40,12 @@
 //! | [`AuthorizationDenied`] | A `403` to a logged-in user, or a denied save that goes back to its form | `warn` |
 //! | [`ExportDownloaded`] | The download of a streamed export or of a queued export's file | `info` |
 //! | [`ImportStarted`] | An import that the panel queued | `info` |
+//! | [`Registered`] | A guest's sign-up through the panel's registration | `info` |
+//! | [`EmailChangeRequested`] | A user asked to change their email address, which waits for its link | `info` |
+//! | [`EmailChanged`] | A new email address verified through its link | `info` |
+//! | [`EmailChangeReverted`] | The old address's link that undid or blocked a change | `warn` |
+//! | [`ImpersonationStarted`] | A user who began to act as another | `warn` |
+//! | [`ImpersonationStopped`] | A user who stopped acting as another | `info` |
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
@@ -353,6 +359,158 @@ impl SecurityEvent for ImportStarted {
             rows = self.rows,
             "Panel import started"
         );
+    }
+}
+
+/// A guest signed up through the panel's registration, which logged them in. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct Registered {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The new user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for Registered {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel registration");
+    }
+}
+
+/// A user asked to change their email address: the new one received a link to verify it, and the old
+/// one a notice with a link to revert the change. The address stays as it was until the new one is
+/// verified. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct EmailChangeRequested {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+}
+
+impl SecurityEvent for EmailChangeRequested {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, "Panel email change requested");
+    }
+}
+
+/// A user verified their new email address through its link, which made it theirs. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct EmailChanged {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for EmailChanged {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel email changed");
+    }
+}
+
+/// The old address's link undid an email change, or blocked one that waited for its verification.
+/// Logged at `warn`, since the owner of the old address didn't want the change.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct EmailChangeReverted {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for EmailChangeReverted {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel email change reverted");
+    }
+}
+
+/// A user began to act as another, whom the panel then shows them as. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ImpersonationStarted {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who impersonates.
+    pub actor: Value,
+    /// The key of the user impersonated.
+    pub impersonated: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for ImpersonationStarted {
+    fn log(&self) {
+        tracing::warn!(
+            panel = %self.panel,
+            actor = %self.actor,
+            impersonated = %self.impersonated,
+            ip = %self.ip,
+            "Panel impersonation started"
+        );
+    }
+}
+
+/// A user stopped acting as another, and is themselves again. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct ImpersonationStopped {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who impersonated.
+    pub actor: Value,
+    /// The key of the user impersonated.
+    pub impersonated: Value,
+}
+
+impl SecurityEvent for ImpersonationStopped {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            impersonated = %self.impersonated,
+            "Panel impersonation stopped"
+        );
+    }
+}
+
+/// A user confirmed it's them on the confirm page, with their password or their second factor,
+/// before an action that requires it. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordConfirmed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordConfirmed {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password confirmed");
+    }
+}
+
+/// A user answered the confirm page wrong: a password that isn't theirs, or a second factor's code
+/// or passkey that doesn't pass. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordConfirmationFailed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordConfirmationFailed {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password confirmation failed");
     }
 }
 

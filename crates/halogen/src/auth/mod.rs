@@ -6,9 +6,18 @@
 //! authenticator app with recovery codes, [`EmailAuthentication`], codes sent by email, and
 //! [`PasskeyAuthentication`], a passkey. Each is a [`MultiFactorAuthenticationProvider`], whose user
 //! type derives its trait, as `#[derive(HasAppAuthentication)]` on the `#[model]` user.
+//!
+//! The account flows beyond the login: [`Registration`], the page where guests sign up;
+//! [`HasEmailChangeVerification`] with [`request_email_change`], which changes an address only once
+//! the new one is verified; [`HasSocialLogin`] with the [`social`] providers, which log users in
+//! through `laravel::auth::social`; and [`HasImpersonation`], which lets a user act as another
+//! through [`ImpersonateAction`](crate::action::ImpersonateAction).
 
 pub(crate) mod app_authentication;
+pub(crate) mod confirmation;
 mod email_authentication;
+pub(crate) mod email_change;
+pub(crate) mod impersonation;
 mod mfa {
     pub(super) mod provider;
 
@@ -17,9 +26,13 @@ mod mfa {
 }
 pub(crate) mod multi_factor_authentication;
 mod pages;
+pub(crate) mod registration;
+pub mod social;
 
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
 pub use self::email_authentication::{EmailAuthentication, HasEmailAuthentication};
+pub use self::email_change::{HasEmailChangeVerification, request_email_change};
+pub use self::impersonation::HasImpersonation;
 #[cfg(feature = "passkeys")]
 pub use self::mfa::passkey::{HasPasskeys, Passkey, PasskeyAuthentication};
 pub use self::mfa::provider::{
@@ -32,6 +45,13 @@ pub use self::pages::{
     Login, LoginFields, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
     RequestPasswordResetFields, ResetPassword, ResetPasswordFields,
 };
+pub use self::registration::{NewAccount, Registration, RegistrationFields};
+pub use self::social::HasSocialLogin;
 #[cfg(feature = "passkeys")]
 pub use halogen_macros::HasPasskeys;
 pub use halogen_macros::{HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication};
+
+/// The user's key as a signed link names it: its JSON, such as `42`.
+pub(crate) fn user_param<U: laravel::auth::Authenticatable>(user: &U) -> laravel::Result<String> {
+    Ok(serde_json::to_string(&user.auth_id())?)
+}

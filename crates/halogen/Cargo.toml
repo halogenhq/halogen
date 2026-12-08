@@ -40,6 +40,10 @@ sqlx = { version = "0.9", default-features = false, features = ["json"] }
 # Reads the host's model structs for `make:halogen-resource --generate`.
 syn = { version = "2", features = ["full", "visit"], optional = true }
 ammonia = "4.2"
+# Merges the updates of a collaborative field's Yjs document into its stored draft, and answers what a browser lacks.
+yrs = "0.28.2"
+# The Yjs updates in the collaborative sync's JSON and broadcasts.
+base64 = "0.23.1"
 # Renders the Markdown of a field's hint, helper text and slots and of a notification's body, which ammonia then
 # sanitizes.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }

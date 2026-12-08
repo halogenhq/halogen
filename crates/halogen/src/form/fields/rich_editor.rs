@@ -182,6 +182,9 @@ pub(crate) struct Rules {
     pub(crate) merge_tags: Vec<String>,
     /// Whether every merge tag is kept, as a renderer keeps them for its values to replace.
     pub(crate) every_merge_tag: bool,
+    /// Whether the users who may edit a record write the field together, as an editor's
+    /// [`collaborative`](RichEditor::collaborative) makes it.
+    pub(crate) collaborative: bool,
 }
 
 impl fmt::Debug for Rules {
@@ -195,6 +198,7 @@ impl fmt::Debug for Rules {
             )
             .field("mentions", &self.mentions)
             .field("merge_tags", &self.merge_tags)
+            .field("collaborative", &self.collaborative)
             .finish_non_exhaustive()
     }
 }
@@ -323,6 +327,11 @@ impl Content {
     /// What the editor's mentions search, when it takes mentions.
     pub(crate) fn mention_search(&self) -> Option<Arc<MentionSearch>> {
         self.rules().mention_search.clone()
+    }
+
+    /// Whether the editor is [`collaborative`](RichEditor::collaborative).
+    pub(crate) fn is_collaborative(&self) -> bool {
+        self.rules().collaborative
     }
 
     fn rules(&self) -> std::sync::RwLockReadGuard<'_, Rules> {
@@ -811,6 +820,22 @@ impl<M, V> RichEditor<M, V> {
         self
     }
 
+    /// Lets the users who may edit a record write the field together, as one shared Yjs document per
+    /// record and field, each seeing the others' carets and selections. A user joins the document
+    /// only when the resource's policy lets them `update` the record, and the field is theirs to
+    /// write: not hidden from them by `visible_to`, read-only for them, or disabled on the edit page.
+    ///
+    /// Syncing never publishes: the document is a draft, kept in the table of the panel's
+    /// [`collaboration_drafts`](crate::Panel::collaboration_drafts), and it is the field's value in
+    /// each open form. The record changes only when someone saves, through the resource's update, its
+    /// validation and its version check, and a document with no draft starts from the field's saved
+    /// value. The panel must broadcast through Reverb, which carries the edits between the browsers;
+    /// without it, the field is a plain editor.
+    pub fn collaborative(mut self) -> Self {
+        self.rules_mut().collaborative = true;
+        self
+    }
+
     fn rules_mut(&mut self) -> std::sync::RwLockWriteGuard<'_, Rules> {
         self.rules.write().unwrap_or_else(PoisonError::into_inner)
     }
@@ -927,6 +952,7 @@ impl<M, V> RichEditor<M, V> {
                     label: label.clone(),
                 })
                 .collect(),
+            collaborative: self.rules.read().unwrap_or_else(PoisonError::into_inner).collaborative,
         }
     }
 }
@@ -1608,6 +1634,15 @@ mod tests {
             true,
             Value::String(value.to_owned()),
         )
+    }
+
+    #[test]
+    fn a_collaborative_editor_says_so_and_its_content_knows_it() {
+        assert!(schema(RichEditor::new(Post::BODY)).get("collaborative").is_none());
+        let editor = RichEditor::new(Post::CONTENT).collaborative();
+        let content = editor.field.upload().and_then(Upload::content).cloned().unwrap();
+        assert!(content.is_collaborative());
+        assert_eq!(schema(editor)["collaborative"], json!(true));
     }
 
     #[test]

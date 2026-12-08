@@ -1,0 +1,18 @@
+{#- The notice that a panel's email change verification queues to the old address, with the link that reverts the change in `url`. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your email address is changing</h1>
+    <p>Someone asked to change the email address of your {{ app_name }} account to {{ email }}. It changes once that address is verified.</p>
+
+    <p>If this wasn't you, use the button below to keep this address. It puts it back if the change already went through, and then change your password, since someone may know it.</p>
+
+    {{ mail.button("Keep this email address", url) }}
+
+    <p>This link expires in {{ expires_in_hours }} hours.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

@@ -163,7 +163,7 @@ pub(crate) fn of<S: DatabaseNotificationStore<U>, U: Sync + 'static>() -> Arc<dy
 }
 
 /// Stores `notification` through the registered store.
-pub(super) async fn store(user: NotifiableKey, notification: schema::Notification) -> laravel::Result<()> {
+pub(crate) async fn store(user: NotifiableKey, notification: schema::Notification) -> laravel::Result<()> {
     let store = laravel::resolve::<dyn StoreNotification>().await.map_err(|_| {
         laravel::Error::msg(
             "the panel has no database notifications: add `.database_notifications::<DatabaseNotification>()` \

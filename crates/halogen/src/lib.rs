@@ -12,6 +12,7 @@ mod boot;
 mod branding;
 pub mod broadcast;
 pub mod cluster;
+pub mod collaboration;
 mod console;
 pub mod csp;
 #[cfg(feature = "custom-components")]
@@ -19,6 +20,7 @@ pub mod custom;
 mod custom_elements;
 mod dashboard;
 mod database_notifications;
+pub mod discussions;
 pub mod entries;
 mod errors;
 pub mod events;
@@ -45,6 +47,7 @@ mod resource_url;
 pub mod rich_content;
 mod routes;
 mod saved_views;
+pub mod store;
 pub mod table;
 pub mod testing;
 mod trace;
@@ -59,9 +62,10 @@ pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
+pub use discussions::{DiscussionChannel, DiscussionStore};
 pub use halogen_macros::{
     Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
-    database_notification, page, relation_manager, resource, saved_view,
+    collaboration_draft, database_notification, discussion, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
@@ -83,7 +87,10 @@ pub use render_hook::RenderHook;
 #[cfg(feature = "custom-components")]
 pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
-pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
+pub use resource::{
+    CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, HeadingPage, ModelResource, ParentRecord, RecordAbility,
+    Resource, ResourceAbility, SaveUsing, SaveWrite, SoftDeletes,
+};
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
 #[cfg(feature = "custom-components")]

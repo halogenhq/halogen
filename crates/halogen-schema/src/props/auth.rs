@@ -1,11 +1,12 @@
-//! The props of the login pages, the multi-factor challenge and the multi-factor set-up.
+//! The props of the login pages, the multi-factor challenge, the multi-factor set-up and the confirm
+//! page.
 
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
 use super::SharedProps;
-use crate::Form;
+use crate::{Form, Icon};
 
 /// The props of the login page, `Halogen/Auth/Login`.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -26,6 +27,50 @@ pub struct AuthLoginProps {
     /// The page that asks for a link to reset a forgotten password, when the panel has one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request_password_reset_url: Option<String>,
+    /// The sign-up page, when the panel has a registration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration_url: Option<String>,
+    /// The buttons of the providers that the social login offers and the application configured, in
+    /// order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub social_providers: Vec<SocialLoginProvider>,
+}
+
+/// A provider that the login page offers a button for, as in "Continue with GitHub".
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SocialLoginProvider {
+    /// The provider's name, such as `github`.
+    pub name: String,
+    /// The provider's name on its button, such as `GitHub`.
+    pub label: String,
+    /// The button's icon.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<Icon>,
+    /// Where the button leads: the panel's redirect to the provider.
+    pub url: String,
+}
+
+/// The props of the sign-up page, `Halogen/Auth/Register`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthRegisterProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The sign-up form: the name, the login, the password and its confirmation, unless the page sets
+    /// others.
+    #[serde(default)]
+    pub form: Form,
+    /// Where the form posts.
+    #[serde(default)]
+    pub url: String,
+    /// The login page, which the page links to for those who have an account, when the panel has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub login_url: Option<String>,
 }
 
 /// The props of the page that asks for the login of the account whose password to reset,
@@ -132,6 +177,41 @@ pub struct AuthMultiFactorChallengeProps {
     /// The login page, which a user who isn't logged in yet may go back to.
     #[serde(default)]
     pub login_url: String,
+}
+
+/// The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
+/// password confirmation leads to: it asks for the user's password, or for their second factor when
+/// they turned one on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthConfirmPasswordProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+    #[serde(default)]
+    pub url: String,
+    /// The second factors that the user turned on, in the panel's order, which the page asks for
+    /// instead of the password, and offers a choice between when there are several. None asks for the
+    /// password.
+    #[serde(default)]
+    pub providers: Vec<MultiFactorChallengeProvider>,
+    /// The second factor that the page asks for, by its ID, when the user has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resend_url: Option<String>,
+    /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+    /// when the provider is a passkey.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "unknown"))]
+    pub passkey_options: Option<serde_json::Value>,
+    /// The page that the user returns to without confirming: the one the action ran from.
+    #[serde(default)]
+    pub cancel_url: String,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.

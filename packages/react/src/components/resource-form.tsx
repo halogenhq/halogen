@@ -65,7 +65,8 @@ const ANOTHER = 'another';
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
  * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
  * says whether it is saving, saved or not saved, and a save that another overtook opens the conflict dialog. A failed
- * autosave waits for the user's next change before it tries again.
+ * autosave waits for the user's next change before it tries again. A collaborative field's edits, the user's and the
+ * others', start no autosave: its shared draft keeps them, and only a save publishes them.
  *
  * The form remembers its unsaved values, its secrets aside, in the page's entry in the browser's history
  * (`rememberDraft`), so that coming back to the page through the history restores them, under a bar that offers to
@@ -143,6 +144,7 @@ function DraftedForm({
               conflictOf: (id) =>
                   store.recordConflicts.some(({ field }) => field.name === id) ? { by: change?.by } : undefined,
               review: () => setReviewing(true),
+              record: { url: endpoint.url, presence: channel },
           }
         : null;
     const [offline, setOffline] = useState(false);
@@ -170,6 +172,31 @@ function DraftedForm({
         latest.current = store;
     });
     const delay = record && !locked ? (resource.autosave ?? undefined) : undefined;
+    // The fields whose value is a shared document's, as a collaborative editor's is in a live form of a panel that
+    // broadcasts, and the changes of the others, which each start the autosave's delay again.
+    const shared = useMemo(
+        () =>
+            new Set(
+                channel && panel.broadcasting
+                    ? store.fields.flatMap((field) =>
+                          isBuiltin(field) && field.component === 'RichEditor' && field.collaborative
+                              ? [field.name]
+                              : [],
+                      )
+                    : [],
+            ),
+        [channel, panel.broadcasting, store.fields],
+    );
+    const [changes, setChanges] = useState(0);
+    const seen = useRef(store.values);
+    useEffect(() => {
+        const before = seen.current;
+        seen.current = store.values;
+        const names = new Set([...Object.keys(before), ...Object.keys(store.values)]);
+        if ([...names].some((name) => !shared.has(name) && before[name] !== store.values[name])) {
+            setChanges((count) => count + 1);
+        }
+    }, [store.values]);
     useEffect(() => {
         if (delay === undefined) return;
         const timer = setTimeout(() => {
@@ -179,7 +206,7 @@ function DraftedForm({
             now.autosave((saved) => setAutosave(saved ? 'saved' : 'failed'));
         }, delay);
         return () => clearTimeout(timer);
-    }, [delay, store.values]);
+    }, [delay, changes]);
 
     useKeyBindings(
         wizard || locked

@@ -22,6 +22,7 @@ import { UpdatePasswordForm } from '@/components/update-password-form';
 import { TableWidget } from '@/components/widgets/table';
 import { Widgets } from '@/components/widgets/widget';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
+import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
@@ -117,6 +118,12 @@ Show.layout = (props: Props & SharedProps): LayoutProps => ({
     title: props.page.title,
     description: props.page.subheading ?? undefined,
     breadcrumbs: breadcrumbItems(props.breadcrumbs),
-    actions: props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : undefined,
+    actions:
+        props.page.headerActions?.length || props.discussion ? (
+            <>
+                {props.discussion && <DiscussionButton discussion={props.discussion} />}
+                {props.page.headerActions?.length ? <PageHeaderActions actions={props.page.headerActions} /> : null}
+            </>
+        ) : undefined,
     maxContentWidth: props.page.maxContentWidth,
 });

@@ -23,42 +23,49 @@ pub(crate) enum Kind {
     Custom,
     /// The user's profile: a schema page of their name and email.
     Profile,
+    /// The sign-up page: a [`Registration`](crate::auth::Registration) that creates the user.
+    Registration,
 }
 
 /// Create a page of the panel: a schema page and its test, with `--form` one that edits its data and
 /// with `--read-only` one that shows it, or with `--custom`, a page that a component of the host's
 /// asset module renders, written for the panel's renderer, or with `--element` too, as a custom
-/// element, which every renderer hosts.
+/// element, which every renderer hosts. `--profile` makes the user's profile, and `--registration`
+/// the page where guests sign up.
 #[command("make:halogen-page")]
 pub async fn make_page(
     renderer: Inject<PanelRenderer>,
     /// The page, such as `Settings` or `Reports`.
     name: String,
     /// Make a schema page whose form `mount` fills and `submit` saves.
-    #[arg(long, conflicts_with_all = ["read_only", "custom", "profile"])]
+    #[arg(long, conflicts_with_all = ["read_only", "custom", "profile", "registration"])]
     form: bool,
     /// Make a schema page whose entries show what `mount` reads, with no submit.
-    #[arg(long, conflicts_with_all = ["custom", "profile"])]
+    #[arg(long, conflicts_with_all = ["custom", "profile", "registration"])]
     read_only: bool,
     /// Make a custom page, which a component of the host's asset module renders with typed props.
-    #[arg(long, conflicts_with = "profile")]
+    #[arg(long, conflicts_with_all = ["profile", "registration"])]
     custom: bool,
     /// Write the custom page's component as a custom element, which imports no framework, rather than
     /// for the panel's renderer.
     #[arg(long, requires = "custom")]
     element: bool,
     /// Make the page the user's profile, which edits their name and email and leads the user menu.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "registration")]
     profile: bool,
+    /// Make the page where guests sign up, whose `register` creates the user.
+    #[arg(long)]
+    registration: bool,
     #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let kind = match (form, read_only, custom, profile) {
+    let kind = match (form, read_only, custom, profile, registration) {
         (true, ..) => Kind::Form,
         (_, true, ..) => Kind::ReadOnly,
-        (.., true, _) => Kind::Custom,
-        (.., true) => Kind::Profile,
+        (_, _, true, ..) => Kind::Custom,
+        (.., true, _) => Kind::Profile,
+        (.., true) => Kind::Registration,
         _ => Kind::Schema,
     };
     let module = match element {
@@ -88,7 +95,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let test_stub = match kind {
         Kind::Schema | Kind::ReadOnly => Some("page.test.rs.stub"),
         Kind::Form => Some("page.form.test.rs.stub"),
-        Kind::Custom | Kind::Profile => None,
+        Kind::Custom | Kind::Profile | Kind::Registration => None,
     };
     let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
     for file in [Some(&file), custom.then_some(&component), test.as_ref()]
@@ -121,6 +128,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::ReadOnly => "page.read-only.rs.stub",
         Kind::Custom => "page.custom.rs.stub",
         Kind::Profile => "page.profile.rs.stub",
+        Kind::Registration => "page.registration.rs.stub",
     };
     project.write(&file, &render(&project.stub(stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
@@ -141,6 +149,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::Schema | Kind::Form | Kind::ReadOnly => format!(".page::<pages::{page}>()"),
         Kind::Custom => format!(".custom_page::<pages::{page}>()"),
         Kind::Profile => format!(".profile::<pages::{page}>()"),
+        Kind::Registration => format!(".registration::<pages::{page}>()"),
     };
     match project.read(admin) {
         Ok(source) => {
@@ -468,5 +477,32 @@ mod tests {
             "{admin}"
         );
         assert!(!project.0.join(EXTENSIONS).exists());
+    }
+
+    #[test]
+    fn a_registration_page_creates_the_user_and_joins_the_panel() {
+        let project = Scratch::new("registration");
+
+        make(
+            &project.0,
+            &Module::Extensions(&PanelRenderer::of::<Fixture>()),
+            "Register",
+            Kind::Registration,
+            false,
+        )
+        .unwrap();
+
+        let page = project.read("src/admin/pages/register.rs");
+        assert!(page.contains("pub struct RegisterPage;"), "{page}");
+        assert!(page.contains("impl Registration for RegisterPage {"), "{page}");
+        assert!(page.contains("Rule::unique(User::email)"), "{page}");
+        assert!(!project.0.join("tests/register_page.rs").exists());
+        let admin = project.read("src/admin/mod.rs");
+        assert!(
+            admin.contains(
+                "        .resource::<resources::UserResource>()\n        .registration::<pages::RegisterPage>()\n}"
+            ),
+            "{admin}"
+        );
     }
 }

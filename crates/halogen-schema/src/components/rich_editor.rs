@@ -74,6 +74,16 @@ pub struct RichEditor {
     /// The merge tags that the user inserts by typing `{{` or from the merge tags tool, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub merge_tags: Vec<MergeTag>,
+    /// Whether the users who may edit a record write the field together, as one Yjs document of
+    /// TipTap's collaboration extension, in the field `default` of the document. On a record's edit
+    /// page that has a presence channel, `halogen.{panel}.{resource}.{key}`, the editor syncs its
+    /// document at `{record}/fields/{name}/collaboration` ([`CollaborationSync`],
+    /// [`CollaborationUpdate`]) and hears the others' updates ([`CollaborationUpdated`]) on the
+    /// private channel `halogen-collaboration.{panel}.{resource}.{key}.{name}`, where the carets
+    /// travel as `client-awareness` events of Yjs's awareness protocol, in base64, whose state's
+    /// `user` is the user's `PresenceMember`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub collaborative: bool,
 }
 
 builtin!(RichEditor);
@@ -118,6 +128,53 @@ pub struct RichEditorBlockPreview {
     pub config: serde_json::Value,
     /// The block's preview, HTML that the application renders and trusts.
     pub preview: String,
+}
+
+/// A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:
+/// with `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the
+/// whole draft.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CollaborationSync {
+    /// The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.
+    pub update: Option<String>,
+}
+
+/// An update of a collaborative document that a browser sends: `POST
+/// {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CollaborationUpdate {
+    /// The update, in Yjs's first encoding and base64.
+    pub update: String,
+    /// Whether the update is the document's first content, from the field's saved value, which
+    /// starts its draft unless another browser started it first.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub initial: bool,
+}
+
+/// Whether the draft took an update. One that it didn't take, an initial update of a document that
+/// has a draft, or an update of a document whose draft is gone, tells the browser to sync again.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CollaborationAccepted {
+    /// Whether the draft took the update.
+    pub accepted: bool,
+}
+
+/// What the others' browsers hear of an update that a browser sent, as the message
+/// `halogen.collaboration` on the document's channel: the update itself while it is small, or
+/// `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
+/// by its state vector.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct CollaborationUpdated {
+    /// The update, in Yjs's first encoding and base64.
+    pub update: Option<String>,
 }
 
 /// A merge tag, which the content stores by its name and the application replaces as it renders it.

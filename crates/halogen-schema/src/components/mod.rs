@@ -150,8 +150,9 @@ pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
 pub use repeater::{Repeater, RepeaterColumn};
 pub use responsive::{COLUMN_FLOOR_REM, Columns, ContainerSize, Responsive};
 pub use rich_editor::{
-    MergeTag, RichEditor, RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool,
-    RichEditorToolbarItem, TextColor, ToolbarButtonGroup,
+    CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, MergeTag, RichEditor,
+    RichEditorBlock, RichEditorBlockForm, RichEditorBlockPreview, RichEditorTool, RichEditorToolbarItem, TextColor,
+    ToolbarButtonGroup,
 };
 pub use section::{Section, SectionAction, SectionFooterAction};
 pub use select::{OptionForm, OptionGroup, OptionsFrom, Relationship, Select, SelectOption, SelectPosition};

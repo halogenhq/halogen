@@ -7,18 +7,19 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 
 use crate::cluster::InCluster;
+use crate::collaboration;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
-    database_notifications, email_authentication, email_authentication_codes, exports, field_options, filter_options,
-    form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge, multi_factor_set_up,
-    passwords, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources, saved_views, undo,
-    uploads, user_menu_actions,
+    database_notifications, discussions, email_authentication, email_authentication_codes, exports, field_options,
+    filter_options, form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge,
+    multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers, relation_pages,
+    resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
-    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequireVerifiedEmail, SCHEME_COOKIE,
-    SET_UP_PATH, SetLocale, compression,
+    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequirePasswordConfirmation,
+    RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -60,6 +61,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let pages = panel.pages.clone();
     let (password_reset, verification, has_profile) =
         (panel.password_reset, panel.verification, panel.profile.is_some());
+    let (registration, email_change, impersonation) = (panel.registration, panel.email_change, panel.impersonation);
+    let social_login = panel.social_login.as_ref().map(|social| social.routes);
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let has_saved_views = panel.saved_views.is_some();
@@ -84,7 +87,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with(RequireMultiFactorChallenge(panel.clone()));
     let panel_routes = challenged
         .clone()
-        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()));
+        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()))
+        .with(RequirePasswordConfirmation(panel.clone()));
     let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
         app: mfa.app.is_some(),
         email: mfa.email.is_some(),
@@ -130,16 +134,27 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 register(route);
             }
             route.middleware(guest).group(|route| {
-                for routes in [login, password_reset].into_iter().flatten() {
+                for routes in [login, password_reset, registration].into_iter().flatten() {
                     routes(route, &slugs);
                 }
+                if let Some(routes) = social_login {
+                    routes(route);
+                }
             });
+            // The old address's link, which works for whoever opens it, logged in or not.
+            if let Some(email_change) = email_change {
+                (email_change.revert)(route);
+            }
 
             route.middleware(authenticate.clone()).group(|route| {
                 route.post("/logout", auth::logout::<U>);
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
+                }
+                // An impersonated user who hasn't verified their address or set up a second factor still stops.
+                if let Some(impersonation) = impersonation {
+                    (impersonation.stop)(route);
                 }
             });
 
@@ -152,6 +167,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
 
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U>);
+                password_confirmations::routes::<U>(route);
                 route.post("/uploads", uploads::store::<U>);
                 route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
                 route
@@ -159,6 +175,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .middleware(HandlePrecognitiveRequests);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
+                }
+                if let Some(email_change) = email_change {
+                    (email_change.verify)(route);
+                }
+                if let Some(impersonation) = impersonation {
+                    (impersonation.start)(route);
                 }
                 if let Some(channels) = channels {
                     route.post("/broadcasting/auth", channels);
@@ -298,6 +320,14 @@ fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, impo
         .patch("/{resource}/{key}", resources::update::<U>)
         .middleware(HandlePrecognitiveRequests);
     route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
+    route.get(
+        "/{resource}/{key}/fields/{field}/collaboration",
+        collaboration::sync::show::<U>,
+    );
+    route.post(
+        "/{resource}/{key}/fields/{field}/collaboration",
+        collaboration::sync::update::<U>,
+    );
     route
         .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
         .middleware(HandlePrecognitiveRequests);
@@ -338,6 +368,11 @@ fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, impo
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
         relation_managers::field_options::index::<U>,
     );
+    route.get("/{resource}/{key}/discussion", discussions::index::<U>);
+    route.post("/{resource}/{key}/discussion", discussions::store::<U>);
+    route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U>);
+    route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U>);
+    route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U>);
     // A record's own pages, its relation pages and the lists of the resources nested
     // under it, whose records' pages and writes follow.
     route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);

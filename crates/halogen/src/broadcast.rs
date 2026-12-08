@@ -97,7 +97,7 @@ pub(crate) fn user_channel(key: &Value) -> String {
 
 /// The panel's segment of its channels: its path without its slashes, `admin` for `/admin`, and
 /// `root` for a panel at `/`.
-fn panel_segment(path: &str) -> String {
+pub(crate) fn panel_segment(path: &str) -> String {
     match segment(path) {
         segment if segment.is_empty() => "root".to_owned(),
         segment => segment,
@@ -106,7 +106,7 @@ fn panel_segment(path: &str) -> String {
 
 /// `text` as one segment of a channel's name, which dots separate: without its outer slashes, and
 /// with each inner one written `;`, which no slug holds.
-fn segment(text: &str) -> String {
+pub(crate) fn segment(text: &str) -> String {
     text.trim_matches('/').replace('/', ";")
 }
 
@@ -202,19 +202,27 @@ pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U>);
     channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
+    channels.private(
+        &crate::collaboration::sync::channel(&panel.path, "{resource}", "{key}", "{field}"),
+        crate::collaboration::sync::channel_access::<U>,
+    );
     channels
 }
 
 /// Whether the user may subscribe to the channel of the resource whose segment is `resource`: when
-/// its policy lets them list its records.
+/// its policy lets them list its records. A page with a discussion has a channel of the same form,
+/// which the users who may open the page subscribe to.
 async fn resource_channel_access<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(resource): Params<String>,
 ) -> laravel::Result<bool> {
-    match find(&panel, &resource) {
-        Some(resource) => resource.can_view_any(&user).await,
-        None => Ok(false),
+    if let Some(resource) = find(&panel, &resource) {
+        return resource.can_view_any(&user).await;
+    }
+    match panel.pages.iter().find(|page| segment(page.slug()) == resource) {
+        Some(page) if page.has_discussions() => page.can_access(&user).await,
+        _ => Ok(false),
     }
 }
 

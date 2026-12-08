@@ -1,0 +1,57 @@
+{
+    "description": "A collaborative RichEditor, which a form without a record's presence channel draws as any editor.",
+    "cases": [
+        {
+            "name": "a collaborative editor",
+            "operation": "edit",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "RichEditor",
+                        "collaborative": true,
+                        "name": "content",
+                        "label": "Content",
+                        "required": false,
+                        "nullable": true,
+                        "toolbarButtons": [
+                            [
+                                "bold",
+                                "italic"
+                            ],
+                            [
+                                "undo",
+                                "redo"
+                            ]
+                        ],
+                        "fileAttachmentsAcceptedFileTypes": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                        ],
+                        "fileAttachmentsMaxSize": 12288
+                    }
+                ]
+            },
+            "record": {
+                "content": "<p>Begin with the smallest change.</p>"
+            },
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Content"
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "forms.fields.editor.bold"
+                    }
+                }
+            ]
+        }
+    ]
+}

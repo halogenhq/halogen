@@ -81,6 +81,7 @@ mod definition;
 mod force_delete;
 pub(crate) mod form_action;
 mod group;
+mod impersonate;
 pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
@@ -118,6 +119,7 @@ use self::definition::{Authorization, Denied, Fill, PerRecord, RecordFn};
 pub use self::force_delete::{ForceDeleteAction, ForceDeleteBulkAction};
 pub use self::form_action::{ClientAction, FormAction};
 pub use self::group::ActionGroup;
+pub use self::impersonate::ImpersonateAction;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
 pub use self::page::{PageAction, PageActionGroup, PageActions};
@@ -132,6 +134,7 @@ pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
+use crate::auth::confirmation;
 use crate::form::state::live_fields_problem;
 use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
@@ -139,7 +142,7 @@ use crate::http::precognition::Precognition;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };
-use crate::resource::{BoxFuture, ModelResource};
+use crate::resource::{BoxFuture, DeleteUsing, ModelResource, SaveUsing};
 use crate::schema::BuiltinActionName;
 pub use crate::schema::Outcome;
 use crate::{Notification, NotificationAction, Panel, schema};
@@ -1104,6 +1107,8 @@ pub struct RecordAction<R: ModelResource> {
     undoable: bool,
     /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
     queued: bool,
+    /// The write that [`EditAction::using`] or [`DeleteAction::using`] puts in place of the model's.
+    write: Option<builtin::ReplacedWrite<R>>,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -1171,6 +1176,7 @@ impl<R: ModelResource> RecordAction<R> {
             }
         };
         let selected_records = definition.selected_records.take();
+        let write = definition.write.take().map(builtin::ReplacedWrite::new::<A>);
         let footers: Vec<Footer<R, A::Input>> = std::mem::take(&mut definition.footers)
             .into_iter()
             .map(|entry| {
@@ -1211,6 +1217,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: definition.requires_version,
             undoable: definition.undoable,
             queued: definition.queued,
+            write,
         }
     }
 
@@ -1239,6 +1246,7 @@ impl<R: ModelResource> RecordAction<R> {
             requires_version: false,
             undoable: false,
             queued: false,
+            write: None,
         }
     }
 
@@ -1496,6 +1504,24 @@ impl<R: ModelResource> RecordAction<R> {
         self.replica.as_ref()
     }
 
+    /// The update that [`EditAction::using`] puts in place of the model's, which the resource's
+    /// write path calls when the action edits in a modal.
+    pub fn save_using(&self) -> Option<&SaveUsing<R::Model, R::User>> {
+        match &self.write {
+            Some(builtin::ReplacedWrite::Save(using)) => Some(using),
+            _ => None,
+        }
+    }
+
+    /// The delete that [`DeleteAction::using`] puts in place of the model's, which the resource's
+    /// write path calls rather than [`run`](Self::run).
+    pub fn delete_using(&self) -> Option<&DeleteUsing<R::Model, R::User>> {
+        match &self.write {
+            Some(builtin::ReplacedWrite::Delete(using)) => Some(using),
+            _ => None,
+        }
+    }
+
     fn is_visible(&self, record: &R::Model) -> bool {
         self.visible.as_ref().is_none_or(|visible| visible(record))
     }
@@ -1532,8 +1558,11 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     /// A download action counts the run of its download's link, which runs it, rather than the request
-    /// that checks it, and a queued action the request that queues it, rather than its job.
+    /// that checks it, and a queued action the request that queues it, rather than its job. A run that
+    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
+    /// hasn't given recently is a `423`.
     pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
+        confirmation::require::<R::User>(&self.schema, Some((slug, key))).await?;
         if (self.downloads && !is_downloading()) || (self.queued && queued::is_running()) {
             return Ok(());
         }

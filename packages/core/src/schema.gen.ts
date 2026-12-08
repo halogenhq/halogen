@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
 
 /**
  * The props that every page of the panel shares.
@@ -64,7 +64,11 @@ export type Auth = {
 /**
  * The user, or none for a guest.
  */
-user: PanelUser | null, };
+user: PanelUser | null,
+/**
+ * The impersonation that the user is in, when another user acts as them.
+ */
+impersonation?: Impersonation | null, };
 
 /**
  * A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
@@ -109,7 +113,16 @@ url: string,
 /**
  * The page that asks for a link to reset a forgotten password, when the panel has one.
  */
-requestPasswordResetUrl?: string | null, };
+requestPasswordResetUrl?: string | null,
+/**
+ * The sign-up page, when the panel has a registration.
+ */
+registrationUrl?: string | null,
+/**
+ * The buttons of the providers that the social login offers and the application configured, in
+ * order.
+ */
+socialProviders?: Array<SocialLoginProvider>, };
 
 /**
  * The props of the page that asks for the login of the account whose password to reset,
@@ -158,6 +171,54 @@ isExpired: boolean,
  * The page that asks for a new link, which an expired link's page offers.
  */
 requestPasswordResetUrl: string, };
+
+/**
+ * The props of the sign-up page, `Halogen/Auth/Register`.
+ */
+export type AuthRegisterProps = {
+/**
+ * The sign-up form: the name, the login, the password and its confirmation, unless the page sets
+ * others.
+ */
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The login page, which the page links to for those who have an account, when the panel has one.
+ */
+loginUrl?: string | null, };
+
+/**
+ * A provider that the login page offers a button for, as in "Continue with GitHub".
+ */
+export type SocialLoginProvider = {
+/**
+ * The provider's name, such as `github`.
+ */
+name: string,
+/**
+ * The provider's name on its button, such as `GitHub`.
+ */
+label: string,
+/**
+ * The button's icon.
+ */
+icon?: Icon | null,
+/**
+ * Where the button leads: the panel's redirect to the provider.
+ */
+url: string, };
+
+/**
+ * Another user's acting as the logged-in user, which every page's banner shows with a way to stop.
+ */
+export type Impersonation = {
+/**
+ * Where "Stop impersonating" sends its `DELETE`.
+ */
+stopUrl: string, };
 
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.
@@ -250,6 +311,40 @@ multiFactorAuthentication: MultiFactorAuthenticationState,
  * panel's home. None while the user has no provider on.
  */
 continueUrl?: string | null, };
+
+/**
+ * The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
+ * password confirmation leads to: it asks for the user's password, or for their second factor when
+ * they turned one on.
+ */
+export type AuthConfirmPasswordProps = {
+/**
+ * Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+ */
+url: string,
+/**
+ * The second factors that the user turned on, in the panel's order, which the page asks for
+ * instead of the password, and offers a choice between when there are several. None asks for the
+ * password.
+ */
+providers: Array<MultiFactorChallengeProvider>,
+/**
+ * The second factor that the page asks for, by its ID, when the user has one.
+ */
+provider?: string | null,
+/**
+ * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+ */
+resendUrl?: string | null,
+/**
+ * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+ * when the provider is a passkey.
+ */
+passkeyOptions?: unknown,
+/**
+ * The page that the user returns to without confirming: the one the action ran from.
+ */
+cancelUrl: string, };
 
 /**
  * The user's multi-factor authentication, by provider, which the profile's section and the set-up
@@ -451,7 +546,11 @@ breadcrumbs?: Array<Breadcrumb>,
  * A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
  * page's, the cluster's members that the user may open.
  */
-subNavigation?: Array<SubNavigationItem>, } & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * The page's discussion, when it has one.
+ */
+discussion?: Discussion | null, } & WidgetData;
 
 /**
  * The props of a resource's list, `Halogen/Resources/Index`.
@@ -683,7 +782,11 @@ subNavigation?: Array<SubNavigationItem>,
  * The name of the record's presence channel without its `presence-` prefix, in a panel that
  * broadcasts: the form shows who else has the record open, and the field each of them is in.
  */
-presence?: string | null, } & RelationManagerTables & WidgetData;
+presence?: string | null,
+/**
+ * The record's discussion, for a user who may read it, when the resource has one.
+ */
+discussion?: Discussion | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -776,7 +879,11 @@ activity?: ActivityPage | null,
 /**
  * The panel's Activity page filtered by the record, when the user may open it.
  */
-activityUrl?: string | null, } & RelationManagerTables & WidgetData;
+activityUrl?: string | null,
+/**
+ * The record's discussion, for a user who may read it, when the resource has one.
+ */
+discussion?: Discussion | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
@@ -939,6 +1046,137 @@ masked?: boolean,
  * The form's field, which formats both values as the record's View page would.
  */
 component?: Component | null, };
+
+/**
+ * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
+ * the discussion answers, and the newest message, which a new message changes. In a panel that
+ * broadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.
+ */
+export type Discussion = {
+/**
+ * The discussion's URL: `{panel}/{resource}/{key}/discussion`, or `{panel}/{page}/discussion`.
+ */
+url: string,
+/**
+ * The ID of the newest message that the user may read, a ULID, which orders the messages: none
+ * before the first message.
+ */
+latest?: string | null,
+/**
+ * Whether the user may post and reply: the policy's `discuss`, which defaults to `view`.
+ */
+canPost?: boolean,
+/**
+ * How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
+ * none when the prop is live.
+ */
+pollingInterval?: number | null, };
+
+/**
+ * A user as a discussion shows them, its messages' authors and the people that the mention picker
+ * offers: what the panel shows of them, never their email address.
+ */
+export type DiscussionUser = {
+/**
+ * The ID that the session stores.
+ */
+id: number | string,
+/**
+ * The user's name.
+ */
+name: string,
+/**
+ * The URL of the user's avatar, when they have one.
+ */
+avatarUrl?: string | null, };
+
+/**
+ * A message of a discussion, as a reader sees it.
+ */
+export type DiscussionMessage = {
+/**
+ * The message's ID, a ULID.
+ */
+id: string,
+/**
+ * The message that this one replies to, which is never a reply itself.
+ */
+parentId?: string | null,
+/**
+ * Who wrote it: none once their account is gone.
+ */
+author?: DiscussionUser | null,
+/**
+ * Whether the reader wrote it.
+ */
+isOwn?: boolean,
+/**
+ * The Markdown as written, which only a reader who may edit the message receives, for its editor.
+ */
+body?: string | null,
+/**
+ * The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw
+ * HTML: empty once the message is deleted.
+ */
+bodyHtml: string,
+/**
+ * When it was posted, in RFC 3339.
+ */
+createdAt: string,
+/**
+ * When its author last edited it, in RFC 3339.
+ */
+editedAt?: string | null,
+/**
+ * Whether it was deleted, which leaves its place among its replies.
+ */
+deleted?: boolean,
+/**
+ * Whether the reader may edit it: its author.
+ */
+canEdit?: boolean,
+/**
+ * Whether the reader may delete it: its author, or a moderator.
+ */
+canDelete?: boolean, };
+
+/**
+ * A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
+ * the newest, or up to the message before which the request asked.
+ */
+export type DiscussionThread = {
+/**
+ * The page's messages, oldest first.
+ */
+messages: Array<DiscussionMessage>,
+/**
+ * The cursor of the page of older messages, the ID of the oldest of this one: none when there are
+ * no older messages.
+ */
+before?: string | null,
+/**
+ * How many messages of the others came after the one that the request said the reader saw last.
+ */
+unread: number,
+/**
+ * Whether the reader may post and reply.
+ */
+canPost?: boolean, };
+
+/**
+ * What a post or an edit answers: the message as its author sees it, and the users whom it
+ * mentioned and who weren't notified, since they may not read the discussion, or don't exist, by the
+ * IDs that the request sent.
+ */
+export type DiscussionPosted = {
+/**
+ * The message.
+ */
+message: DiscussionMessage,
+/**
+ * The mentioned users who weren't notified.
+ */
+unnotified: Array<number | string>, };
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.
@@ -3019,6 +3257,11 @@ badge?: NavigationBadge | null,
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
+/**
+ * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+ * timeout: a run without it leads to the confirm page first.
+ */
+requiresPasswordConfirmation?: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */
@@ -8400,6 +8643,17 @@ mentions?: boolean,
  */
 mergeTags?: Array<MergeTag>,
 /**
+ * Whether the users who may edit a record write the field together, as one Yjs document of
+ * TipTap's collaboration extension, in the field `default` of the document. On a record's edit
+ * page that has a presence channel, `halogen.{panel}.{resource}.{key}`, the editor syncs its
+ * document at `{record}/fields/{name}/collaboration` ([`CollaborationSync`],
+ * [`CollaborationUpdate`]) and hears the others' updates ([`CollaborationUpdated`]) on the
+ * private channel `halogen-collaboration.{panel}.{resource}.{key}.{name}`, where the carets
+ * travel as `client-awareness` events of Yjs's awareness protocol, in base64, whose state's
+ * `user` is the user's `PresenceMember`.
+ */
+collaborative?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -8661,6 +8915,54 @@ config: Record<string, unknown>,
  * The block's preview, HTML that the application renders and trusts.
  */
 preview: string, };
+
+/**
+ * A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:
+ * with `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the
+ * whole draft.
+ */
+export type CollaborationSync = {
+/**
+ * The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.
+ */
+update: string | null, };
+
+/**
+ * An update of a collaborative document that a browser sends: `POST
+ * {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
+ */
+export type CollaborationUpdate = {
+/**
+ * The update, in Yjs's first encoding and base64.
+ */
+update: string,
+/**
+ * Whether the update is the document's first content, from the field's saved value, which
+ * starts its draft unless another browser started it first.
+ */
+initial?: boolean, };
+
+/**
+ * Whether the draft took an update. One that it didn't take, an initial update of a document that
+ * has a draft, or an update of a document whose draft is gone, tells the browser to sync again.
+ */
+export type CollaborationAccepted = {
+/**
+ * Whether the draft took the update.
+ */
+accepted: boolean, };
+
+/**
+ * What the others' browsers hear of an update that a browser sent, as the message
+ * `halogen.collaboration` on the document's channel: the update itself while it is small, or
+ * `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
+ * by its state vector.
+ */
+export type CollaborationUpdated = {
+/**
+ * The update, in Yjs's first encoding and base64.
+ */
+update: string | null, };
 
 /**
  * A merge tag, which the content stores by its name and the application replaces as it renders it.
@@ -12398,6 +12700,11 @@ badge?: NavigationBadge | null,
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
+/**
+ * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+ * timeout: a run without it leads to the confirm page first.
+ */
+requiresPasswordConfirmation?: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */

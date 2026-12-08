@@ -3,9 +3,11 @@ use std::sync::Arc;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
 use laravel::stream::TryStreamExt;
-use laravel::time::Span;
+use laravel::time::{Span, ZonedDateTime};
 
 use crate::activity_log::store::PruneActivity;
+use crate::collaboration::drafts::PanelDrafts;
+use crate::discussions::PruneDiscussions;
 use crate::export::DIRECTORY;
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
 use crate::resource::BoxFuture;
@@ -27,6 +29,10 @@ pub(crate) struct PanelFiles {
     activity_log: Option<(String, Span, Arc<dyn PruneActivity>)>,
     /// The resources with an import, whose record of the rows that old imports wrote goes.
     imports: Vec<Arc<dyn PruneImportedRows>>,
+    /// The discussions, whose messages of the records that no longer exist go.
+    discussions: Option<PruneDiscussions>,
+    /// The collaborative fields' drafts, whose idle ones go, with their panel's path and how long they stay.
+    collaboration_drafts: Option<(String, Span, Arc<dyn PanelDrafts>)>,
 }
 
 /// A resource's [`Resource::prune_imported_rows`], for any panel's user.
@@ -64,12 +70,18 @@ impl PanelFiles {
             .filter(|resource| resource.importer().is_some())
             .map(|resource| Arc::new(Arc::clone(resource)) as Arc<dyn PruneImportedRows>)
             .collect();
+        let collaboration_drafts = panel
+            .collaboration_drafts
+            .as_ref()
+            .map(|drafts| (panel.path.to_string(), drafts.retention, Arc::clone(&drafts.store)));
         Self {
             uploads: panel.files_disk.clone(),
             files,
             retention: panel.exports_retention,
             activity_log,
             imports,
+            discussions: PruneDiscussions::of(panel),
+            collaboration_drafts,
         }
     }
 }
@@ -91,7 +103,10 @@ impl Pruned {
 /// Delete the panel's stale files and old activity: the uploads that no save took within a day, the
 /// files of exports and imports older than the panel's `exports_retention`, a week unless set, with
 /// the record of the rows that those imports wrote, and the activity log's entries older than its
-/// `activity_log_retention`, which it keeps forever unless set. Schedule it, as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
+/// `activity_log_retention`, which it keeps forever unless set, the discussions' messages of the
+/// records that no longer exist, and the collaborative drafts that no edit changed within the
+/// panel's `collaboration_draft_retention`, 30 days unless set. Schedule it, as in
+/// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
 pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel::Result<u8> {
@@ -136,6 +151,34 @@ pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel:
             }
         }
     }
+    if let Some(discussions) = &files.discussions {
+        match discussions.prune().await {
+            Ok(deleted) => console.success(format!(
+                "Deleted {deleted} discussion messages of records that no longer exist."
+            )),
+            Err(error) => {
+                laravel::report(error);
+                console.error("The discussions of deleted records couldn't be deleted, as the error log reports.");
+                failed = true;
+            }
+        }
+    }
+    if let Some((panel, retention, store)) = &files.collaboration_drafts {
+        let pruned = match retained_since(laravel::now(), *retention, "the collaborative drafts' retention") {
+            Ok(since) => store.prune(panel, &since).await,
+            Err(error) => Err(error),
+        };
+        match pruned {
+            Ok(deleted) => console.success(format!(
+                "Deleted {deleted} collaborative drafts left idle for more than {retention:#}."
+            )),
+            Err(error) => {
+                laravel::report(error);
+                console.error("The idle collaborative drafts couldn't be deleted, as the error log reports.");
+                failed = true;
+            }
+        }
+    }
     Ok(u8::from(failed))
 }
 
@@ -150,10 +193,20 @@ fn imports_before(now: i64, seconds: i64) -> String {
 /// Deletes the entries of the activity log of `panel` written more than `retention` ago, counted back
 /// on the calendar from now, and returns how many it deleted.
 async fn prune_activity(store: &dyn PruneActivity, panel: &str, retention: Span) -> laravel::Result<u64> {
-    let before = laravel::now()
+    store
+        .prune(
+            panel,
+            &retained_since(laravel::now(), retention, "the activity log's retention")?,
+        )
+        .await
+}
+
+/// The moment `retention` before `now`, counted back on the calendar, in RFC 3339.
+fn retained_since(now: ZonedDateTime, retention: Span, what: &str) -> laravel::Result<String> {
+    let before = now
         .checked_sub(retention)
-        .map_err(|error| laravel::Error::msg(format!("the activity log's retention `{retention}`: {error}")))?;
-    store.prune(panel, &before.timestamp().to_string()).await
+        .map_err(|error| laravel::Error::msg(format!("{what} `{retention}`: {error}")))?;
+    Ok(before.timestamp().to_string())
 }
 
 /// Deletes the files in `directory` of the disk `name`, at any depth, last written more than
@@ -202,6 +255,71 @@ mod tests {
             imports_before(0, 3600),
             "00000000000000000000000000",
             "before the epoch"
+        );
+    }
+
+    /// The drafts of one test, by panel and when an edit last changed them.
+    static DRAFTS: std::sync::Mutex<Vec<(&'static str, laravel::time::Timestamp)>> = std::sync::Mutex::new(Vec::new());
+
+    struct Memory;
+
+    impl crate::collaboration::CollaborationDraftStore for Memory {
+        async fn find(_: &crate::collaboration::Document<'_>) -> laravel::Result<Option<crate::collaboration::Draft>> {
+            Ok(None)
+        }
+
+        async fn create(_: &crate::collaboration::Document<'_>, _: Vec<u8>) -> laravel::Result<bool> {
+            Ok(false)
+        }
+
+        async fn replace(_: &crate::collaboration::Document<'_>, _: i64, _: Vec<u8>) -> laravel::Result<bool> {
+            Ok(false)
+        }
+
+        async fn prune(panel: &str, before: &str) -> laravel::Result<u64> {
+            let before: laravel::time::Timestamp = before
+                .parse()
+                .map_err(|error| laravel::Error::msg(format!("{error}")))?;
+            let mut drafts = DRAFTS.lock().unwrap();
+            let count = drafts.len();
+            drafts.retain(|(draft_panel, updated_at)| *draft_panel != panel || *updated_at >= before);
+            Ok((count - drafts.len()) as u64)
+        }
+    }
+
+    /// The output of a future that is ready at once, as the in-memory store's are.
+    fn block_on<T>(future: impl std::future::Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
+    #[test]
+    fn a_draft_idle_past_the_retention_is_pruned() {
+        use laravel::time::ToSpan;
+
+        let now = laravel::time::Timestamp::now();
+        let days_ago = |days: i64| now.checked_sub((days * 24).hours()).unwrap();
+        *DRAFTS.lock().unwrap() = vec![
+            ("/admin", days_ago(31)),
+            ("/admin", days_ago(29)),
+            ("/members", days_ago(90)),
+        ];
+        let drafts = crate::collaboration::drafts::Drafts::of::<Memory>();
+        assert_eq!(drafts.retention.get_days(), 30, "a month unless the panel sets one");
+        let since = retained_since(
+            now.to_zoned_datetime(laravel::time::tz::TimeZone::UTC),
+            drafts.retention,
+            "the retention",
+        )
+        .unwrap();
+        assert_eq!(block_on(drafts.store.prune("/admin", &since)).unwrap(), 1);
+        assert_eq!(
+            *DRAFTS.lock().unwrap(),
+            [("/admin", days_ago(29)), ("/members", days_ago(90))],
+            "the draft edited within the retention, and another panel's, stay"
         );
     }
 }

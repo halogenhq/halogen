@@ -8,17 +8,22 @@ This guide ships inside the `halogen` crate. The copy in your Cargo registry is 
 
 - [Installation](installation.md): adding Halogen and its renderer to an application, installing the panel and the policy that lets users in, writing a first resource, and the generators that write resources, pages, widgets, components, actions, themes and plugins from templates you can customize.
 - [Resources](resources.md): the `#[halogen::resource]` macro, the policy that authorizes it, query scopes, hooks, View pages, stale saves, transactions and write events, relation managers, imports and exports, and links to a resource's pages.
-- [Panel configuration](panel.md): the renderer, branding, themes and icons, navigation and layout, the command palette and keyboard shortcuts, languages and time zones, the auth pages, requests and writes, error pages and breadcrumbs, the dashboard and its widgets, schema pages and database notifications.
+- [Panel configuration](panel.md): the renderer, branding, themes and icons, navigation and layout, the command palette and keyboard shortcuts, languages and time zones, the auth pages, requests and writes, error pages and breadcrumbs, the dashboard and its widgets, schema pages, realtime and database notifications.
 
 ## Building blocks
 
-- [Fields](fields.md): the form fields, their validation, conditions, live updates and layouts.
+- [Fields](fields.md): the form fields, their validation, conditions, live updates and layouts, and the rich text that several people write together.
 - [Columns](columns.md): the table's columns, with search, sorting, pagination, tabs and row selection.
 - [Filters](filters.md): the table's filters and their layout.
 - [Actions](actions.md): record, bulk, resource, page, user menu, URL and form actions, their modals and results, rate limits and the built-in actions.
 - [Entries](entries.md): the read-only entries of View pages, action modals and forms.
 - [Plugins](plugins.md): plugins, asset modules, render hooks, and custom fields, columns, entries and pages, written for the panel's renderer or as custom elements that every renderer hosts.
 - [Renderers](renderers.md): what a renderer is, how a panel chooses one, the contract that every renderer keeps, what it hosts, and the conformance suite that proves it complete.
+
+## Working together
+
+- [Discussions](discussions.md): threads about a record or a page beside it, with replies, Markdown and mentions that notify only the people who may read what the thread is about.
+- [Activity log](activity-log.md): who did what to which record and when, with the fields each write changed, a record's timeline and the panel's Activity page.
 
 ## Running a panel
 

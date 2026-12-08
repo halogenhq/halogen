@@ -13,10 +13,10 @@ use serde_json::{Map, Value};
 use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
-    ActivityIndexProps, AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps,
-    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps,
-    DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
+    ActivityIndexProps, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps, AuthLoginProps,
+    AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps,
+    ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
 use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
@@ -1128,11 +1128,13 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::AuthLogin => read_props::<AuthLoginProps>(props),
             PageComponent::AuthRequestPasswordReset => read_props::<AuthRequestPasswordResetProps>(props),
             PageComponent::AuthResetPassword => read_props::<AuthResetPasswordProps>(props),
+            PageComponent::AuthRegister => read_props::<AuthRegisterProps>(props),
             PageComponent::AuthEmailVerificationPrompt => read_props::<AuthEmailVerificationPromptProps>(props),
             PageComponent::AuthMultiFactorChallenge => read_props::<AuthMultiFactorChallengeProps>(props),
             PageComponent::AuthSetUpRequiredMultiFactorAuthentication => {
                 read_props::<AuthSetUpRequiredMultiFactorAuthenticationProps>(props)
             }
+            PageComponent::AuthConfirmPassword => read_props::<AuthConfirmPasswordProps>(props),
             PageComponent::Dashboard => read_props::<DashboardProps>(props),
             PageComponent::Error => read_props::<ErrorProps>(props),
             PageComponent::PagesShow => read_props::<PagesShowProps>(props),

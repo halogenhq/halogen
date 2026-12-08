@@ -106,6 +106,10 @@ pub trait Page: PanelPage {
     /// Whether the page submits its form, to [`submit`](Self::submit).
     const HAS_SUBMIT: bool = false;
 
+    /// Whether the page has a discussion, as `#[halogen::page(.., discussions)]` gives it, which
+    /// everyone who may open the page reads and posts in (see [`crate::discussions`]).
+    const HAS_DISCUSSIONS: bool = false;
+
     /// How wide the page's content is at most, as in `max_content_width = Width::Full` on
     /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
     const MAX_CONTENT_WIDTH: Option<Width> = None;
@@ -161,6 +165,13 @@ pub trait Page: PanelPage {
     fn authorize_submit(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send {
         let _ = user;
         async { Ok(Access::allow()) }
+    }
+
+    /// Whether `user` may edit and delete the others' messages in the page's discussion. Nobody may
+    /// by default, and each author keeps their own.
+    fn moderate_discussion(user: &Self::User) -> impl Future<Output = laravel::Result<bool>> + Send {
+        let _ = user;
+        async { Ok(false) }
     }
 
     /// The page's heading and the title of its browser tab for `user`, with the data that `mount`
@@ -402,6 +413,17 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
 
     /// Whether `user` may open the page, with the denial's message.
     fn authorize<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access>;
+
+    /// Whether the page has a discussion.
+    fn has_discussions(&self) -> bool {
+        false
+    }
+
+    /// Whether `user` may edit and delete the others' messages in the page's discussion.
+    fn can_moderate_discussion<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
+        let _ = user;
+        Box::pin(async { Ok(false) })
+    }
 
     /// The actions in the page's header: the [`PageActions`] of the page's type.
     fn header_actions(&self) -> &dyn Any;
@@ -645,6 +667,14 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
         Box::pin(P::authorize(user))
     }
 
+    fn has_discussions(&self) -> bool {
+        P::HAS_DISCUSSIONS
+    }
+
+    fn can_moderate_discussion<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
+        Box::pin(P::moderate_discussion(user))
+    }
+
     fn header_actions(&self) -> &dyn Any {
         &self.actions
     }
@@ -690,6 +720,9 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
                 &format!("{path}/form-actions/{{action}}"),
                 form_action_runs::pages::store::<P>,
             );
+        }
+        if P::HAS_DISCUSSIONS {
+            crate::http::handlers::discussions::page_routes::<P>(route, &path);
         }
     }
 }
@@ -998,7 +1031,7 @@ pub(crate) fn relation_slug(relationship: &str) -> String {
 }
 
 /// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RESERVED_SLUGS: [&str; 4] = ["edit", "columns", "actions", "relations"];
+pub(crate) const RESERVED_SLUGS: [&str; 5] = ["edit", "columns", "actions", "relations", "discussion"];
 
 /// The pages of a record of the resource `R`, in the order of its sub-navigation, which its
 /// `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` lists:

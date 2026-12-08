@@ -70,10 +70,11 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 pub use auth::{
-    AppAuthenticationSecret, AppAuthenticationState, AuthEmailVerificationPromptProps, AuthLoginProps,
-    AuthMultiFactorChallengeProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
-    AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState, MultiFactorAuthenticationState,
-    MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey,
+    AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps,
+    AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps,
+    AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState,
+    MultiFactorAuthenticationState, MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey,
+    SocialLoginProvider,
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{
@@ -197,6 +198,18 @@ pub struct FieldFocus {
 pub struct Auth {
     /// The user, or none for a guest.
     pub user: Option<PanelUser>,
+    /// The impersonation that the user is in, when another user acts as them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub impersonation: Option<Impersonation>,
+}
+
+/// Another user's acting as the logged-in user, which every page's banner shows with a way to stop.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Impersonation {
+    /// Where "Stop impersonating" sends its `DELETE`.
+    pub stop_url: String,
 }
 
 /// A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
