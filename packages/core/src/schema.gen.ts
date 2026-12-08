@@ -10706,7 +10706,7 @@ currency?: string | null,
  */
 divideBy?: number | null,
 /**
- * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+ * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
  */
 locale?: string | null,
 /**

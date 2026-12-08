@@ -14,6 +14,7 @@ import { ChartNoAxesColumnIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -32,7 +33,8 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 }
 
 function StatCard({ stat }: { stat: Stat }) {
-    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}) : stat.value;
+    const locale = useLocale();
+    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}, locale) : stat.value;
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
         <CardContent className="flex flex-col gap-1">

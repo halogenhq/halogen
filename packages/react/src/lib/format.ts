@@ -7,3 +7,8 @@ import { usePage } from '@inertiajs/react';
 export function useTimeZone(): string {
     return usePage().props.panel.timezone;
 }
+
+/** The panel's locale, which core's `formatNumber` writes every number of the panel in. */
+export function useLocale(): string {
+    return usePage().props.panel.locale;
+}
