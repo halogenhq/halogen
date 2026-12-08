@@ -26,8 +26,8 @@ use std::time::{Duration, Instant};
 use laravel::auth::Authenticatable;
 use laravel::cache;
 use laravel::inertia::{LiveChannel, LiveListener};
-
 use laravel::queue::{self, Batch, BatchId};
+use laravel::time::ToSpan;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -454,6 +454,27 @@ fn runs_key(owner: &str) -> String {
     format!("halogen.queued-runs.{owner}")
 }
 
+/// How many seconds a change to a user's runs holds their lock at most, and waits for it.
+const RUNS_LOCK_SECONDS: i64 = 5;
+
+/// Changes the runs that the cache keeps under `key` with `change`, behind a lock, so that the runs
+/// that two tabs follow at once, or that a page stops following while another starts one, are all
+/// kept.
+async fn change_runs(key: &str, change: impl FnOnce(&mut Vec<Followed>)) -> laravel::Result<()> {
+    cache::lock(&format!("{key}:lock"), RUNS_LOCK_SECONDS.seconds())?
+        .block(RUNS_LOCK_SECONDS.seconds())
+        .get(|| async move {
+            let mut runs: Vec<Followed> = cache::get(key).await?.unwrap_or_default();
+            change(&mut runs);
+            if runs.is_empty() {
+                cache::forget(key).await?;
+                return Ok(());
+            }
+            cache::put(key, runs, LIFETIME).await
+        })
+        .await
+}
+
 /// Follows the run `run`, whose batch is `batch`, among the runs of `user` that the panel's pages
 /// show.
 ///
@@ -461,14 +482,12 @@ fn runs_key(owner: &str) -> String {
 ///
 /// Fails when the cache can't be read or written.
 pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: BatchId) -> laravel::Result<()> {
-    let key = runs_key(&crate::export::owner(user));
-    let mut runs: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
-    runs.push(Followed {
+    let followed = Followed {
         batch,
         label: run.label.clone(),
         records: run.keys.len() as u64,
-    });
-    cache::put(&key, runs, LIFETIME).await
+    };
+    change_runs(&runs_key(&crate::export::owner(user)), |runs| runs.push(followed)).await
 }
 
 /// The runs of `user` that go on, with their progress, as the `queuedRuns` prop shows them, and
@@ -480,9 +499,10 @@ pub(crate) async fn runs<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::R
         return Ok(Vec::new());
     }
     let mut shown = Vec::with_capacity(followed.len());
-    let mut going = Vec::with_capacity(followed.len());
+    let mut over = Vec::new();
     for run in followed {
         let Some(batch) = queue::find_batch(run.batch).await? else {
+            over.push(run.batch);
             continue;
         };
         let is_over = batch.is_finished() || batch.is_cancelled();
@@ -495,15 +515,13 @@ pub(crate) async fn runs<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::R
             is_cancelled: batch.is_cancelled(),
             cancel_url: panel.url(&format!("/queued-runs/{}", run.batch)),
         });
-        if !is_over {
-            going.push(run);
+        if is_over {
+            over.push(run.batch);
         }
     }
-    match going.is_empty() {
-        true => {
-            cache::forget(&key).await?;
-        }
-        false => cache::put(&key, going, LIFETIME).await?,
+    // Only the runs read here as over go, and a run followed since stays.
+    if !over.is_empty() {
+        change_runs(&key, |runs| runs.retain(|run| !over.contains(&run.batch))).await?;
     }
     Ok(shown)
 }
