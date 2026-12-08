@@ -2596,23 +2596,26 @@ fn text_column() -> Vec<Value> {
             json!([{ "id": 1, "title": "Rust in production", "author__name": "Ada Lovelace", "author_count": 1, "author_sum_id": 3 }]),
             vec![role("columnheader", "Author"), text("Ada Lovelace")],
         ),
-        list(
-            "columns that the user toggles, a width, a breakpoint and a header tooltip",
-            Table::<Post>::new()
-                .columns((
-                    TextColumn::new(Post::title).toggleable().width("40%"),
-                    TextColumn::new(Post::slug).toggleable_hidden_by_default(),
-                    TextColumn::new(Post::status)
-                        .visible_from(ContainerSize::Xl3)
-                        .header_tooltip("Where the post is in its review"),
-                ))
-                .to_schema(),
-            posts(),
-            vec![
-                role("columnheader", "Title"),
-                role_named("button", "table.columns"),
-                text("Rust in production"),
-            ],
+        clicking(
+            list(
+                "columns that the user toggles, a width, a breakpoint and a header tooltip",
+                Table::<Post>::new()
+                    .columns((
+                        TextColumn::new(Post::title).toggleable().width("40%"),
+                        TextColumn::new(Post::slug).toggleable_hidden_by_default(),
+                        TextColumn::new(Post::status)
+                            .visible_from(ContainerSize::Xl3)
+                            .header_tooltip("Where the post is in its review"),
+                    ))
+                    .to_schema(),
+                posts(),
+                vec![
+                    role("columnheader", "Title"),
+                    role_named("button", "table.columns"),
+                    text("Rust in production"),
+                ],
+            ),
+            role_named("button", "table.view"),
         ),
     ]
 }
@@ -3284,20 +3287,23 @@ fn table_layout() -> Vec<Value> {
     let table =
         || Table::<Post>::new().columns((TextColumn::new(Post::title), TextColumn::new(Post::status).toggleable()));
     vec![
-        list(
-            "a selectable list without bulk actions, comfortable, which forgets its query",
-            table()
-                .selectable()
-                .density(TableDensity::Comfortable)
-                .without_query_persistence()
-                .to_schema(),
-            posts(),
-            vec![
-                role_named("checkbox", "table.selection.select_page"),
-                role_named("button", "table.columns"),
-            ],
-        ),
         clicking(
+            list(
+                "a selectable list without bulk actions, comfortable, which forgets its query",
+                table()
+                    .selectable()
+                    .density(TableDensity::Comfortable)
+                    .without_query_persistence()
+                    .to_schema(),
+                posts(),
+                vec![
+                    role_named("checkbox", "table.selection.select_page"),
+                    role_named("button", "table.columns"),
+                ],
+            ),
+            role_named("button", "table.view"),
+        ),
+        clicking_through(
             list(
                 "a column manager in a modal of two columns",
                 table()
@@ -3307,7 +3313,10 @@ fn table_layout() -> Vec<Value> {
                 posts(),
                 vec![any("dialog"), role_named("button", "table.layout.apply")],
             ),
-            role_named("button", "table.columns"),
+            vec![
+                role_named("button", "table.view"),
+                role_named("button", "table.columns"),
+            ],
         ),
         list(
             "a list without a column to toggle, which shows no column manager",
@@ -3474,7 +3483,7 @@ fn saved_views() -> Vec<Value> {
     let table = Table::<Post>::new()
         .columns((TextColumn::new(Post::title), TextColumn::new(Post::status).sortable()))
         .to_schema();
-    vec![clicking(
+    vec![clicking_through(
         with_props(
             list(
                 "a Views menu with the user's own default view and one that the team shares",
@@ -3510,7 +3519,10 @@ fn saved_views() -> Vec<Value> {
                 },
             }),
         ),
-        role_named("button", "table.views.label"),
+        vec![
+            role_named("button", "table.view"),
+            role_named("button", "table.views.label"),
+        ],
     )]
 }
 
@@ -3560,29 +3572,32 @@ fn table_query() -> Vec<Value> {
         .groups([halogen::table::Group::new(Post::status).label("Status").collapsible()])
         .to_schema();
     vec![
-        with_props(
-            list(
-                "a list grouped by status under collapsible group rows, sorted by two columns in turn",
-                grouped.clone(),
-                posts(),
-                vec![
-                    role("button", "Published"),
-                    role("button", "Draft"),
-                    role_named("combobox", "table.group.label"),
-                    role("columnheader", "Title"),
-                    text("Rust in production"),
-                ],
+        clicking(
+            with_props(
+                list(
+                    "a list grouped by status under collapsible group rows, sorted by two columns in turn",
+                    grouped.clone(),
+                    posts(),
+                    vec![
+                        role("button", "Published"),
+                        role("button", "Draft"),
+                        role_named("combobox", "table.group.label"),
+                        role("columnheader", "Title"),
+                        text("Rust in production"),
+                    ],
+                ),
+                json!({
+                    "query": {
+                        "group": { "name": "status", "descending": true },
+                        "sort": [{ "name": "status", "descending": false }, { "name": "title", "descending": true }],
+                    },
+                    "groups": [
+                        { "key": "published", "title": "Published", "start": 0, "count": 1 },
+                        { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
+                    ],
+                }),
             ),
-            json!({
-                "query": {
-                    "group": { "name": "status", "descending": true },
-                    "sort": [{ "name": "status", "descending": false }, { "name": "title", "descending": true }],
-                },
-                "groups": [
-                    { "key": "published", "title": "Published", "start": 0, "count": 1 },
-                    { "key": "draft", "title": "Draft", "start": 1, "count": 1 },
-                ],
-            }),
+            role_named("button", "table.view"),
         ),
         clicking(
             with_props(
@@ -3655,16 +3670,19 @@ fn table_cards() -> Vec<Value> {
             .to_schema()
     };
     vec![
-        list(
-            "a columns layout in a grid of cards, with a collapsed panel",
-            cards(),
-            posts(),
-            vec![
-                role("list", "Posts"),
-                text("Rust in production"),
-                role_named("button", "table.panel.show"),
-                role_named("combobox", "table.sort.label"),
-            ],
+        clicking(
+            list(
+                "a columns layout in a grid of cards, with a collapsed panel",
+                cards(),
+                posts(),
+                vec![
+                    role("list", "Posts"),
+                    text("Rust in production"),
+                    role_named("button", "table.panel.show"),
+                    role_named("combobox", "table.sort.label"),
+                ],
+            ),
+            role_named("button", "table.view"),
         ),
         clicking(
             list(
