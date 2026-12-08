@@ -193,6 +193,10 @@ pub struct Panel {
     /// scroll prop `databaseNotifications`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotifications>,
+    /// The global search, when the panel searches its resources' records: the command palette then
+    /// searches them as the user types, from the top bar's search field or a key binding.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub global_search: Option<GlobalSearch>,
     /// Where a guest logs in, which the error page links to. Only a guest receives it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_url: Option<String>,
@@ -277,6 +281,20 @@ pub struct DatabaseNotifications {
     /// Where the bell sits, in the header unless set.
     #[serde(default, skip_serializing_if = "DatabaseNotificationsPosition::is_topbar")]
     pub position: DatabaseNotificationsPosition,
+}
+
+/// How the command palette searches the panel's records.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct GlobalSearch {
+    /// How long the palette waits for the user to stop typing before it searches, in milliseconds.
+    pub debounce: u64,
+    /// The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK
+    /// takes them: `mod+k`. The top bar's search field shows the first.
+    #[serde(with = "crate::components::key_binding::spaced")]
+    #[cfg_attr(test, ts(type = "string"))]
+    pub key_bindings: Vec<KeyBinding>,
 }
 
 /// A model managed by a panel.
@@ -1518,6 +1536,22 @@ mod tests {
         assert_eq!(panel["withoutErrorNotifications"], json!(true));
         let default = round_trip(Panel::default());
         assert!(default.get("errorNotifications").is_none() && default.get("withoutBreadcrumbs").is_none());
+    }
+
+    #[test]
+    fn the_panel_shares_its_global_search_with_the_palette_s_key_bindings() {
+        let panel = round_trip(Panel {
+            global_search: Some(GlobalSearch {
+                debounce: 500,
+                key_bindings: vec![KeyBinding::primary(Key::K), KeyBinding::new(Key::Slash)],
+            }),
+            ..Panel::default()
+        });
+        assert_eq!(
+            panel["globalSearch"],
+            json!({ "debounce": 500, "keyBindings": "mod+k /" })
+        );
+        assert!(round_trip(Panel::default()).get("globalSearch").is_none());
     }
 
     #[test]

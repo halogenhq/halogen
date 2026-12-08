@@ -38,7 +38,7 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 7] = [
+pub(crate) const RESERVED_SLUGS: [&str; 8] = [
     "logout",
     "uploads",
     "verify-email",
@@ -46,6 +46,7 @@ pub(crate) const RESERVED_SLUGS: [&str; 7] = [
     "database-notifications",
     "multi-factor-authentication",
     "queued-runs",
+    "global-search",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
@@ -1011,6 +1012,24 @@ mod tests {
 
         filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
         assert!(panel().files_disk("loop").files_disk_problems(&filesystems).is_empty());
+    }
+
+    #[test]
+    fn the_global_search_waits_at_most_five_seconds_and_keeps_a_key_binding() {
+        use std::time::Duration;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert!(panel().global_search_debounce(Duration::from_secs(5)).checks.problems.is_empty());
+        assert_eq!(
+            panel().global_search_debounce(Duration::from_secs(6)).checks.problems,
+            ["the global search can't wait more than 5 seconds for the typing to stop"]
+        );
+        assert_eq!(
+            panel().global_search_key_bindings([]).checks.problems,
+            ["the global search needs a key binding that opens the palette"]
+        );
+        // A panel without a searchable resource shares no search, so that the palette searches nothing.
+        assert!(panel().global_search_schema().is_none());
     }
 
     #[test]

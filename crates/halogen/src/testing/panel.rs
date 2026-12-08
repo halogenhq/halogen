@@ -501,6 +501,17 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app.get(self.url::<R>(&format!("/filters/{filter}/options")))
     }
 
+    /// Searches the panel's records for `search` as the command palette does,
+    /// `GET {panel}/global-search?search=…`, whose answer
+    /// [`assert_global_search`](super::AssertsGlobalSearch::assert_global_search) reads.
+    #[track_caller]
+    pub fn global_search(&self, search: &str) -> TestRequest {
+        let query = form_urlencoded::Serializer::new(String::new())
+            .append_pair("search", search)
+            .finish();
+        self.app.get(format!("{}/global-search?{query}", self.path))
+    }
+
     /// Runs the action `A` on the record whose route key is `key`, with the `input` its modal
     /// collects, as the row's action does: `call_action::<PostResource, Publish>(post.id, ())`. The
     /// built-in actions run as any other, such as `call_action::<PostResource, DeleteAction>(post.id,

@@ -5,7 +5,7 @@ import { cn } from 'cn';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
-import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
+import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
 import { RenderHook, useRenderHook } from '@/components/render-hook';
@@ -214,9 +214,9 @@ function ContentBreadcrumbs({
 }
 
 /**
- * The panel's own shortcuts: ⌘K or Ctrl+K, which opens the command palette, and `?`, which opens the sheet of the
- * shortcuts. A component of its own, so that the shortcuts that the page's rows declare as they mount don't render the
- * layout again.
+ * The panel's own shortcuts: the global search's key bindings, ⌘K or Ctrl+K unless set, which open the command
+ * palette, and `?`, which opens the sheet of the shortcuts. A component of its own, so that the shortcuts that the
+ * page's rows declare as they mount don't render the layout again.
  */
 function KeyboardShortcuts({
     openPalette,
@@ -226,11 +226,12 @@ function KeyboardShortcuts({
     openSheet: (open: boolean) => void;
 }) {
     const t = useTranslator();
+    const { panel } = usePage().props;
     useKeyBindings([
         {
             id: 'halogen:command-palette',
             label: t('shortcuts.open_palette'),
-            keys: 'mod+k',
+            keys: paletteKeys(panel),
             isPanel: true,
             run: () => openPalette(true),
         },

@@ -122,6 +122,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
                     position: self.0.shell.bell_position(self.0.database_notifications_position),
                 }),
+            // The palette searches the records of a user the panel lets in.
+            global_search: member.as_ref().and_then(|_| self.0.global_search_schema()),
             login_url: user.is_none().then(|| self.0.login_url()),
             home_url: self.0.home_url.as_deref().map(Into::into),
             without_breadcrumbs: self.0.shell.without_breadcrumbs,

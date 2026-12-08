@@ -50,6 +50,7 @@ mod events;
 mod form_action;
 mod form_data;
 mod form_state;
+mod global_search;
 mod multi_factor_authentication;
 mod page;
 mod panel;
@@ -73,6 +74,7 @@ pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
+pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
 pub use self::multi_factor_authentication::{
     EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
 };
@@ -91,6 +93,7 @@ pub use self::widgets::WidgetData;
 /// the mail fake their Halogen methods, the forms' typed input, the codes of multi-factor
 /// authentication and the assertions of write and security events.
 pub mod prelude {
+    pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{
         AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions,
         DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,

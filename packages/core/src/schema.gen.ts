@@ -1382,6 +1382,11 @@ broadcasting?: Broadcasting | null,
  */
 databaseNotifications?: DatabaseNotifications | null,
 /**
+ * The global search, when the panel searches its resources' records: the command palette then
+ * searches them as the user types, from the top bar's search field or a key binding.
+ */
+globalSearch?: GlobalSearch | null,
+/**
  * Where a guest logs in, which the error page links to. Only a guest receives it.
  */
 loginUrl?: string | null,
@@ -1435,6 +1440,20 @@ pollingInterval?: number | null,
  * Where the bell sits, in the header unless set.
  */
 position?: DatabaseNotificationsPosition, };
+
+/**
+ * How the command palette searches the panel's records.
+ */
+export type GlobalSearch = {
+/**
+ * How long the palette waits for the user to stop typing before it searches, in milliseconds.
+ */
+debounce: number,
+/**
+ * The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK
+ * takes them: `mod+k`. The top bar's search field shows the first.
+ */
+keyBindings: string, };
 
 /**
  * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.

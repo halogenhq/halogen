@@ -14,6 +14,7 @@ pub mod field_options;
 pub mod filter_options;
 pub mod form_action_runs;
 pub mod form_states;
+pub mod global_search;
 pub mod imports;
 pub mod manifest;
 pub mod multi_factor_challenge;
