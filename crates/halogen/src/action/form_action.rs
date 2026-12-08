@@ -423,11 +423,11 @@ impl<'a> FormActions<'a> {
         scope: &str,
         input: Map<String, Value>,
     ) -> laravel::Result<FormActionResult> {
-        let server = self
+        let (action, server) = self
             .actions
             .iter()
             .filter(|action| action.name() == name && action.is_reached(&self.reach))
-            .find_map(|action| action.server.as_deref())
+            .find_map(|action| Some((&action.schema.action, action.server.as_deref()?)))
             .ok_or_else(|| laravel::abort(404))?;
         let erased: &(dyn Any + Send + Sync) = user;
         if server.visible.as_ref().is_some_and(|visible| !visible(&())) {
@@ -437,6 +437,7 @@ impl<'a> FormActions<'a> {
         if server.disabled.as_ref().is_some_and(|disabled| disabled(&())) {
             return Err(laravel::abort(403));
         }
+        crate::auth::confirmation::require::<U>(action, None).await?;
         super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
         let panel = laravel::resolve::<crate::Panel<U>>().await?;

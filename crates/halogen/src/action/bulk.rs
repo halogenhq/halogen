@@ -930,8 +930,11 @@ impl<R: ModelResource> BulkRecordAction<R> {
 impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
     /// Counts a run by `user` on the selected records of the resource `slug`, whichever they are,
     /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
-    /// A queued action counts the request that queues it, rather than its jobs.
+    /// A queued action counts the request that queues it, rather than its jobs. A run that
+    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
+    /// hasn't given recently is a `423`.
     pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<R::User>(&self.schema, None).await?;
         if self.queued && super::queued::is_running() {
             return Ok(());
         }

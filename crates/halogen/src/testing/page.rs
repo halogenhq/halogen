@@ -13,8 +13,8 @@ use serde_json::{Map, Value};
 use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
-    ActivityIndexProps, AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps,
-    AuthRegisterProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    ActivityIndexProps, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps, AuthLoginProps,
+    AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
     AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps,
     ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
@@ -1134,6 +1134,7 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::AuthSetUpRequiredMultiFactorAuthentication => {
                 read_props::<AuthSetUpRequiredMultiFactorAuthenticationProps>(props)
             }
+            PageComponent::AuthConfirmPassword => read_props::<AuthConfirmPasswordProps>(props),
             PageComponent::Dashboard => read_props::<DashboardProps>(props),
             PageComponent::Error => read_props::<ErrorProps>(props),
             PageComponent::PagesShow => read_props::<PagesShowProps>(props),

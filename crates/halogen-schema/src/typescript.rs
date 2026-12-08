@@ -78,6 +78,7 @@ fn generate() -> String {
         MultiFactorChallengeProvider,
         MultiFactorChallengeInput,
         AuthSetUpRequiredMultiFactorAuthenticationProps,
+        AuthConfirmPasswordProps,
         MultiFactorAuthenticationState,
         AppAuthenticationState,
         AppAuthenticationSecret,

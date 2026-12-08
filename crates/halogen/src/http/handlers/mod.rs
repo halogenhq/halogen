@@ -26,6 +26,7 @@ pub mod page_action_runs;
 pub mod pages;
 #[cfg(feature = "passkeys")]
 pub mod passkeys;
+pub mod password_confirmations;
 pub mod password_resets;
 pub mod passwords;
 pub mod recovery_codes;

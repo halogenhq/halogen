@@ -49,6 +49,7 @@ pub(super) fn respond<U: crate::http::PanelUser>(
                     StatusCode::NOT_FOUND,
                     StatusCode::UNPROCESSABLE_ENTITY,
                     StatusCode::TOO_MANY_REQUESTS,
+                    StatusCode::LOCKED,
                 ]
                 .contains(&error.status()) =>
         {

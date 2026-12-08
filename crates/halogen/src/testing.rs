@@ -57,6 +57,7 @@ mod impersonation;
 mod multi_factor_authentication;
 mod page;
 mod panel;
+mod password_confirmation;
 mod plugin;
 mod queue;
 mod renderer;
@@ -86,6 +87,7 @@ pub use self::multi_factor_authentication::{
 };
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
+pub use self::password_confirmation::ConfirmsPasswords;
 pub use self::plugin::assert_plugin_conforms;
 pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
@@ -103,7 +105,7 @@ pub mod prelude {
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions,
+        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions, ConfirmsPasswords,
         DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,
         ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
         SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,

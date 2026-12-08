@@ -148,6 +148,7 @@ impl<U: PanelUser> MenuAction<U> {
             return Err(laravel::abort(403));
         }
         self.runner.authorize(user).await?.authorize()?;
+        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         super::throttle(self.rate_limit.as_ref(), user, &format!("user-menu|{}", self.name())).await?;
         self.runner.run(user, input).await
     }

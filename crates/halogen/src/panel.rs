@@ -18,6 +18,7 @@ use serde::Serialize;
 
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
+use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
 use crate::auth::social::{Provider, SocialLogin};
@@ -97,6 +98,9 @@ pub struct Panel<U> {
     pub(crate) social_login: Option<SocialLogin>,
     /// The routes of the impersonation, which [`impersonation`](Self::impersonation) adds.
     pub(crate) impersonation: Option<ImpersonationRoutes>,
+    /// How many seconds a user's confirmation that it's them lasts, which
+    /// [`password_confirmation`](Self::password_confirmation) sets.
+    pub(crate) password_confirmation_timeout: i64,
     /// The path segments of the login pages.
     pub(crate) auth_slugs: AuthSlugs,
     /// Whether the password inputs of the panel's own forms show what was typed on demand.
@@ -272,6 +276,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             email_change: None,
             social_login: None,
             impersonation: None,
+            password_confirmation_timeout: confirmation::DEFAULT_TIMEOUT_SECONDS,
             auth_slugs: AuthSlugs::default(),
             revealable_passwords: true,
             verification: None,
@@ -587,6 +592,36 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             start: impersonations::start_routes::<U>,
             stop: impersonations::stop_routes::<U>,
         });
+        self
+    }
+
+    /// How long a user's confirmation that it's them lasts, which the actions that
+    /// [require it](crate::ActionDefinition::requires_password_confirmation) ask for: three hours unless
+    /// set, as Laravel's `auth.password_timeout`, as in `.password_confirmation(15.minutes())`.
+    ///
+    /// The confirm page, `{panel}/confirm-password`, asks for the user's password, or for a code or a
+    /// passkey of their second factor when they turned one on, and keeps when they answered in the
+    /// session, for that user alone. It allows 5 wrong answers a minute for a user from an address and
+    /// the [`login_rate_limit`](Self::login_rate_limit) for the address, and dispatches
+    /// [`PasswordConfirmed`](crate::events::PasswordConfirmed) or
+    /// [`PasswordConfirmationFailed`](crate::events::PasswordConfirmationFailed).
+    ///
+    /// # Panics
+    ///
+    /// When `timeout` isn't positive, or counts months or years, whose length varies, so that the
+    /// panel fails to build.
+    #[track_caller]
+    pub fn password_confirmation(mut self, timeout: Span) -> Self {
+        let seconds = timeout
+            .total(SpanTotal::from(Unit::Second).days_are_24_hours())
+            .unwrap_or_else(|error| {
+                panic!("the password confirmation's timeout `{timeout}` has no fixed length: {error}")
+            });
+        assert!(
+            seconds >= 1.0,
+            "the password confirmation's timeout `{timeout}` isn't positive"
+        );
+        self.password_confirmation_timeout = seconds as i64;
         self
     }
 
@@ -1793,6 +1828,7 @@ impl<U> Clone for Panel<U> {
             email_change: self.email_change,
             social_login: self.social_login.clone(),
             impersonation: self.impersonation,
+            password_confirmation_timeout: self.password_confirmation_timeout,
             auth_slugs: self.auth_slugs.clone(),
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,

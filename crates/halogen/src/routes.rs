@@ -13,13 +13,13 @@ use crate::http::handlers::{
     action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
     database_notifications, discussions, email_authentication, email_authentication_codes, exports, field_options,
     filter_options, form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge,
-    multi_factor_set_up, passwords, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources,
-    saved_views, undo, uploads, user_menu_actions,
+    multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers, relation_pages,
+    resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
-    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequireVerifiedEmail, SCHEME_COOKIE,
-    SET_UP_PATH, SetLocale, compression,
+    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequirePasswordConfirmation,
+    RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -87,7 +87,8 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with(RequireMultiFactorChallenge(panel.clone()));
     let panel_routes = challenged
         .clone()
-        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()));
+        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()))
+        .with(RequirePasswordConfirmation(panel.clone()));
     let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
         app: mfa.app.is_some(),
         email: mfa.email.is_some(),
@@ -166,6 +167,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
 
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U>);
+                password_confirmations::routes::<U>(route);
                 route.post("/uploads", uploads::store::<U>);
                 route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
                 route

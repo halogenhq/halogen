@@ -250,8 +250,11 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
 
 impl<U: PanelUser> RecordLessAction<U> {
     /// Counts a run by `user` against the action's [`rate_limit`](ActionDefinition::rate_limit),
-    /// under `owner`, the resource's slug or the page's. A run over it is a `429`.
+    /// under `owner`, the resource's slug or the page's. A run over it is a `429`, and one that
+    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
+    /// hasn't given recently a `423`.
     pub async fn throttle(&self, user: &U, owner: &str) -> laravel::Result<()> {
+        crate::auth::confirmation::require::<U>(&self.schema, None).await?;
         throttle(self.rate_limit.as_ref(), user, &format!("{owner}|{}", self.name())).await
     }
 }

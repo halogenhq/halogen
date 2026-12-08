@@ -134,6 +134,7 @@ pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
+use crate::auth::confirmation;
 use crate::form::state::live_fields_problem;
 use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
@@ -1557,8 +1558,11 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     /// A download action counts the run of its download's link, which runs it, rather than the request
-    /// that checks it, and a queued action the request that queues it, rather than its job.
+    /// that checks it, and a queued action the request that queues it, rather than its job. A run that
+    /// [requires a password confirmation](ActionDefinition::requires_password_confirmation) the user
+    /// hasn't given recently is a `423`.
     pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
+        confirmation::require::<R::User>(&self.schema, Some((slug, key))).await?;
         if (self.downloads && !is_downloading()) || (self.queued && queued::is_running()) {
             return Ok(());
         }

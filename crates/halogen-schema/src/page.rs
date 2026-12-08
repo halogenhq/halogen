@@ -33,6 +33,10 @@ pub enum PageComponent {
     /// The page that a user whom the panel requires multi-factor authentication of sets it up on.
     #[serde(rename = "Halogen/Auth/SetUpRequiredMultiFactorAuthentication")]
     AuthSetUpRequiredMultiFactorAuthentication,
+    /// The page where a logged-in user confirms it's them, with their password or their second factor,
+    /// before an action that requires it.
+    #[serde(rename = "Halogen/Auth/ConfirmPassword")]
+    AuthConfirmPassword,
     /// The panel's home page, with its dashboard's widgets.
     #[serde(rename = "Halogen/Dashboard")]
     Dashboard,
@@ -73,6 +77,7 @@ impl PageComponent {
             Self::AuthEmailVerificationPrompt => "Halogen/Auth/EmailVerificationPrompt",
             Self::AuthMultiFactorChallenge => "Halogen/Auth/MultiFactorChallenge",
             Self::AuthSetUpRequiredMultiFactorAuthentication => "Halogen/Auth/SetUpRequiredMultiFactorAuthentication",
+            Self::AuthConfirmPassword => "Halogen/Auth/ConfirmPassword",
             Self::Dashboard => "Halogen/Dashboard",
             Self::Error => "Halogen/Error",
             Self::PagesShow => "Halogen/Pages/Show",
@@ -117,6 +122,7 @@ mod tests {
             PageComponent::AuthEmailVerificationPrompt,
             PageComponent::AuthMultiFactorChallenge,
             PageComponent::AuthSetUpRequiredMultiFactorAuthentication,
+            PageComponent::AuthConfirmPassword,
             PageComponent::Dashboard,
             PageComponent::Error,
             PageComponent::PagesShow,

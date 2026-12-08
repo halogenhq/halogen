@@ -14,6 +14,7 @@
 //! through [`ImpersonateAction`](crate::action::ImpersonateAction).
 
 pub(crate) mod app_authentication;
+pub(crate) mod confirmation;
 mod email_authentication;
 pub(crate) mod email_change;
 pub(crate) mod impersonation;

@@ -478,6 +478,42 @@ impl SecurityEvent for ImpersonationStopped {
     }
 }
 
+/// A user confirmed it's them on the confirm page, with their password or their second factor,
+/// before an action that requires it. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordConfirmed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordConfirmed {
+    fn log(&self) {
+        tracing::info!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password confirmed");
+    }
+}
+
+/// A user answered the confirm page wrong: a password that isn't theirs, or a second factor's code
+/// or passkey that doesn't pass. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct PasswordConfirmationFailed {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The user's key.
+    pub actor: Value,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for PasswordConfirmationFailed {
+    fn log(&self) {
+        tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password confirmation failed");
+    }
+}
+
 /// Logs `event` and dispatches it. A listener that fails is reported, so that the request goes on.
 pub(crate) async fn dispatch_security<E: SecurityEvent>(event: E) {
     event.log();
