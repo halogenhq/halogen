@@ -2,6 +2,7 @@ import { breadcrumbItems, recordTitle, translator, type SharedProps, type Resour
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
+import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
 import { formWidth } from '@/components/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
@@ -16,7 +17,8 @@ type Props = ResourcesViewProps;
 /**
  * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
  * resource combines them, beside the record's sub-navigation when it has one. A lazy section of the infolist loads
- * its entries into `lazyEntries` once it shows.
+ * its entries into `lazyEntries` once it shows. Below them, the record's timeline of the panel's activity log loads
+ * into `activity` as its section scrolls into view, for a user who may see it.
  */
 export default function View({
     resource,
@@ -30,6 +32,8 @@ export default function View({
     headerWidgets,
     footerWidgets,
     subNavigation,
+    hasActivity,
+    activityUrl,
 }: Props) {
     const t = useTranslator();
     const view = (
@@ -66,6 +70,7 @@ export default function View({
                         <RenderHook hook="relationManagerAfter" />
                     </>
                 )}
+                {hasActivity && <ActivitySection url={activityUrl} />}
                 <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
                 <RenderHook hook="pageFooterWidgetsAfter" />

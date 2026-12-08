@@ -16,21 +16,31 @@ use crate::http::middleware::panel_user;
 use crate::schema::{self, ActivityKind};
 use crate::{Panel, Resource};
 
-/// The events of the writes that have no action, which name their own kinds.
-const WRITES: [(&str, ActivityKind); 3] = [
-    ("created", ActivityKind::Created),
-    ("updated", ActivityKind::Updated),
-    ("deleted", ActivityKind::Deleted),
+/// The events of the writes that have no action, which name their own kinds, with their labels' keys.
+pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
+    ("created", ActivityKind::Created, "activity.event.created"),
+    ("updated", ActivityKind::Updated, "activity.event.updated"),
+    ("deleted", ActivityKind::Deleted, "activity.event.deleted"),
 ];
 
-/// The events that the panel records without a record, which `halogen::events` dispatches.
-pub(crate) const SECURITY: [&str; 6] = [
-    "logged_in",
-    "logged_out",
-    "password_reset",
-    "authorization_denied",
-    "export_downloaded",
-    "import_started",
+/// The events that the panel records without a record, which `halogen::events` dispatches, with their
+/// labels' keys.
+pub(crate) const SECURITY: [(&str, &str); 6] = [
+    ("logged_in", "activity.event.logged_in"),
+    ("logged_out", "activity.event.logged_out"),
+    ("password_reset", "activity.event.password_reset"),
+    ("authorization_denied", "activity.event.authorization_denied"),
+    ("export_downloaded", "activity.event.export_downloaded"),
+    ("import_started", "activity.event.import_started"),
+];
+
+/// The details of the security events, with their labels' keys.
+const DETAILS: [(&str, &str); 5] = [
+    ("ip", "activity.detail.ip"),
+    ("method", "activity.detail.method"),
+    ("path", "activity.detail.path"),
+    ("file", "activity.detail.file"),
+    ("rows", "activity.detail.rows"),
 ];
 
 /// How many entries a page of a record's timeline holds.
@@ -210,11 +220,11 @@ pub(crate) fn entry<U: PanelUser>(
         Some(actor) => Some(panel_user(panel, actor, &serde_json::to_value(actor)?)?),
         None => None,
     };
-    let (kind, label) = if let Some((name, kind)) = WRITES.iter().find(|(name, _)| *name == stored.event) {
-        (*kind, panel.trans(&format!("activity.event.{name}"), &[]))
-    } else if stored.record_key.is_none() && SECURITY.contains(&stored.event.as_str()) {
-        let label = panel.trans(&format!("activity.event.{}", stored.event), &[]);
-        (ActivityKind::Security, label)
+    let security = SECURITY.iter().find(|(name, _)| *name == stored.event);
+    let (kind, label) = if let Some((_, kind, key)) = WRITES.iter().find(|(name, ..)| *name == stored.event) {
+        (*kind, panel.trans(key, &[]))
+    } else if let Some((_, key)) = security.filter(|_| stored.record_key.is_none()) {
+        (ActivityKind::Security, panel.trans(key, &[]))
     } else {
         let kind = match stored.batch {
             Some(_) => ActivityKind::BulkAction,
@@ -253,7 +263,10 @@ fn details<U: PanelUser>(panel: &Panel<U>, changes: &[FieldChange]) -> Vec<schem
         .iter()
         .map(|change| schema::ActivityChange {
             field: change.field.clone(),
-            label: panel.trans(&format!("activity.detail.{}", change.field), &[]),
+            label: DETAILS
+                .iter()
+                .find(|(field, _)| *field == change.field)
+                .map_or_else(|| headline(&change.field), |(_, key)| panel.trans(key, &[])),
             old: Value::Null,
             new: change.new.clone(),
             masked: false,

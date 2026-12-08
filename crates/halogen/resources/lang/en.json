@@ -63,7 +63,6 @@
     "activity.changed": "changed",
     "activity.empty_value": "Empty",
     "activity.show_change": "Show the change",
-    "activity.hide_change": "Hide the change",
     "activity.no_changes": "No field that you can see changed.",
     "activity.batch.one": ":label on :count record",
     "activity.batch.other": ":label on :count records",

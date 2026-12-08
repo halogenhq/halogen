@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
-use super::timeline::{self, Narrowing, SECURITY};
+use super::timeline::{self, Narrowing, SECURITY, WRITES};
 use crate::http::PanelUser;
 use crate::resource::key_segment;
 use crate::schema;
@@ -71,10 +71,11 @@ pub(crate) async fn table<U: PanelUser>(
         let shown = crate::http::middleware::panel_user(panel, &actor, &attributes)?;
         actors.push((super::key_text(&shown.id), shown.name));
     }
-    let mut events: Vec<(String, String)> = ["created", "updated", "deleted"]
-        .into_iter()
+    let mut events: Vec<(String, String)> = WRITES
+        .iter()
+        .map(|(event, _, key)| (*event, *key))
         .chain(SECURITY)
-        .map(|event| (event.to_owned(), panel.trans(&format!("activity.event.{event}"), &[])))
+        .map(|(event, key)| (event.to_owned(), panel.trans(key, &[])))
         .collect();
     for resource in &resources {
         let schema = resource.schema();
@@ -89,35 +90,37 @@ pub(crate) async fn table<U: PanelUser>(
             }
         }
     }
-    let trans = |key: &str| panel.trans(&format!("activity.column.{key}"), &[]);
+    let trans = |key: &str| panel.trans(key, &[]);
     Ok(Table::new()
         .columns((
-            TextColumn::new(ActivityRow::created_at).label(trans("time")).since(),
-            TextColumn::new(ActivityRow::actor).label(trans("actor")),
-            TextColumn::new(ActivityRow::label).label(trans("event")),
-            TextColumn::new(ActivityRow::resource_label).label(trans("resource")),
+            TextColumn::new(ActivityRow::created_at)
+                .label(trans("activity.column.time"))
+                .since(),
+            TextColumn::new(ActivityRow::actor).label(trans("activity.column.actor")),
+            TextColumn::new(ActivityRow::label).label(trans("activity.column.event")),
+            TextColumn::new(ActivityRow::resource_label).label(trans("activity.column.resource")),
             TextColumn::new(ActivityRow::record_key)
-                .label(trans("record"))
+                .label(trans("activity.column.record"))
                 .searchable(),
         ))
         .filters((
             SelectFilter::new(ActivityRow::user_id)
-                .label(trans("actor"))
+                .label(trans("activity.column.actor"))
                 .options(actors)
                 .multiple()
                 .searchable(),
             SelectFilter::new(ActivityRow::resource)
-                .label(trans("resource"))
+                .label(trans("activity.column.resource"))
                 .options(resources.iter().map(|resource| {
                     let schema = resource.schema();
                     (resource.slug().to_owned(), schema.navigation_label)
                 }))
                 .multiple(),
             SelectFilter::new(ActivityRow::event)
-                .label(trans("event"))
+                .label(trans("activity.column.event"))
                 .options(events)
                 .multiple(),
-            DateFilter::new(ActivityRow::created_at).label(trans("time")),
+            DateFilter::new(ActivityRow::created_at).label(trans("activity.column.time")),
         ))
         .search_placeholder(panel.trans("activity.search", &[]))
         .empty_state_heading(panel.trans("activity.empty", &[]))
