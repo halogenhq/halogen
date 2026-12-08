@@ -44,22 +44,27 @@ A record with more to show than one page has a sub-navigation of its pages, each
 
 Categories and Tags are simple resources: their lists create and edit a record in a modal, with no create or edit page.
 
+### The publisher's titles
+
+The Forge's publisher also runs a sister title, The Anvil, on hardware and the code that runs on it. Each title is a `Publication`, with its name, its slug, a tagline, a logo on the `public` disk and an accent, and lists the staff who work for it. The writers work for one title. The section editor, the community manager and the board serve both, and the admins run every title without being listed. A freelance writer who signs up works for no title until an editor adds them to one.
+
 ## Logins
 
 `migrate:fresh --seed` gives every role one member of staff, and adds an author who was invited and hasn't joined yet. They all log in with the password `password`, on a login page that tells a visitor the panel is for the magazine's staff. The panel requires a second factor of admins and editors, so the admin and the editor then enter a code from their authenticator app: the seed gives each a fixed secret (`database/seeders/staff.rs`), which an authenticator app takes as its setup key and from which the E2E scenarios compute the codes.
 
-| Email | Name | Role | Language | Time zone |
-|---|---|---|---|---|
-| `test@example.com` | Linh Tran | Admin | English | Hanoi, the panel's |
-| `editor@example.com` | Minh Nguyen | Editor | Vietnamese | Hanoi, the panel's |
-| `author@example.com` | An Pham | Author | English | Hanoi, the panel's |
-| `contributor@example.com` | Bao Le | Contributor | Vietnamese | Hanoi, the panel's |
-| `moderator@example.com` | Chi Vo | Moderator | Vietnamese | Hanoi, the panel's |
-| `viewer@example.com` | Dung Hoang | Viewer | English | `Europe/Berlin` |
-| `invited@example.com` | Hai Do | Author, invited, with an unverified email | English | Hanoi, the panel's |
+| Email | Name | Role | Titles | Language | Time zone |
+|---|---|---|---|---|---|
+| `test@example.com` | Linh Tran | Admin | Every title | English | Hanoi, the panel's |
+| `editor@example.com` | Minh Nguyen | Editor | The Forge and The Anvil | Vietnamese | Hanoi, the panel's |
+| `author@example.com` | An Pham | Author | The Forge | English | Hanoi, the panel's |
+| `contributor@example.com` | Bao Le | Contributor | The Forge | Vietnamese | Hanoi, the panel's |
+| `moderator@example.com` | Chi Vo | Moderator | The Forge and The Anvil | Vietnamese | Hanoi, the panel's |
+| `viewer@example.com` | Dung Hoang | Viewer | The Forge and The Anvil | English | `Europe/Berlin` |
+| `invited@example.com` | Hai Do | Author, invited, with an unverified email | The Forge | English | Hanoi, the panel's |
 
 The seed is deterministic. Each run writes the same rows, and dates them at fixed distances from the day it runs:
 
+- the publisher's two titles, The Forge, with its anvil for a logo, and The Anvil, with the staff who work for each;
 - the sections with their subsections: News › Releases and Industry, Tutorials › Databases and Web, and Opinion;
 - the editors' beats and the tags;
 - 60 posts spread over the writers, half of them published. Some carry licensed covers, one is syndicated, and one comes from a partner whose copy kept the script of its embed. The performance posts hold a benchmark table and the field guides an FAQ of collapsible sections, the newsroom's latest post invites its readers to the next meetup through the meetup's card, and every post in review mentions its reviewer;
@@ -117,14 +122,14 @@ Halogen's root `package.json` lists The Forge among its workspaces, so `@halogen
 
 ## Layout
 
-- `src/models/`: the models with their enums, factories and policies, among them `SavedView`, in which the staff keep their views of the lists, and `ActivityEntry`, the newsroom's activity log. `AdminPolicy`, in `src/policies/admin.rs`, decides who may enter the panel, who reads Analytics, the style guide and the activity log, and who sees and changes the settings, and `MediaPolicy`, beside it, who keeps the articles' images.
+- `src/models/`: the models with their enums, factories and policies, among them `SavedView`, in which the staff keep their views of the lists, and `ActivityEntry`, the newsroom's activity log. `Publication` is a title of the publisher, which a `User` switches between as `HasTenants<Publication>` says. `AdminPolicy`, in `src/policies/admin.rs`, decides who may enter the panel, who reads Analytics, the style guide and the activity log, and who sees and changes the settings. Beside it, `MediaPolicy` decides who keeps the articles' images, and `PublicationPolicy` who launches a title and edits its profile.
 - `src/stores/`: the records that no table holds, which Halogen reads and writes through record stores: `MediaStore`, the images of the rich editor's folder.
 - `src/admin/mod.rs`: the panel. Its parts live in the folders and files next to it:
   - `resources/`: a resource for each model, `AgendaItemResource` among them, nested under `MeetupResource`, and `MediaResource` over `MediaStore`;
   - `relation_managers/`: Staff → Posts and Reviews, Post → Comments and Tags, which are pages of the post's own, and Venue → Meetups;
   - `actions/`: the record, bulk, resource and form actions, such as `Publish`, `PublishNow`, `ChangeAuthor`, `Approve`, `MarkAsSpam`, `AddSpeakers`, `UploadSlides`, `CancelMeetup`, `SyncPartnerFeed`, `SendIssue`, `TestStream`, `RegenerateApiToken` and `ResetMultiFactorAuthentication`; the URL actions `open_original`, `add_comment` and `preview_post`; and `ClearMyDrafts`, which runs from the user menu;
   - `auth/`: `StaffLogin`, the panel's login page, with its notice to the staff;
-  - `pages/`: the Settings page and its page actions; the Calendar, a custom page, with its `MoveMeetup` handler; and two record pages, a post's SEO preview and a staff member's Contact details;
+  - `pages/`: the Settings page and its page actions; the Calendar, a custom page, with its `MoveMeetup` handler; two record pages, a post's SEO preview and a staff member's Contact details; and, in `publications/`, the pages that launch a title and edit its profile, which no panel registers until one serves the titles as its tenants;
   - `components/`: the map picker, and the column and the entry that show a venue's location;
   - `blocks.rs`: `MeetupCard`, a custom block of the rich editor that invites the readers to a meetup;
   - `dashboard.rs` and `widgets/`: the two dashboards, which are the editor-in-chief's home and the Audience desk's Overview, with their filters and `RemoveBouncedReaders`, and every widget, including those above and below a resource's pages;
@@ -136,7 +141,7 @@ Halogen's root `package.json` lists The Forge among its workspaces, so `@halogen
 - `src/console/`: the schedule, which runs `halogen:prune` every hour to hold the files and the activity log to their retention, and the `make:halogen-user` command that `halogen:install` writes, extended with the role that The Forge's users need.
 - `src/docs.rs`: the doctests that compile the code samples of Halogen's guide, READMEs and agent skill against The Forge, so that every example comes from the magazine's domain.
 - `src/testing.rs`: the tests' setup, which sets `APP_URL` to `http://localhost` whatever URL the `.env` serves, so that the tests compare URLs on a single origin.
-- `database/`: the migrations, among them the saved views' table, the activity log's table and the search indexes, and a seeder for each desk (`staff.rs`, `newsroom.rs`, `events.rs`, `audience.rs`) with that desk's media.
+- `database/`: the migrations, among them the publisher's titles with their staff, the saved views' table, the activity log's table and the search indexes, and a seeder for the staff and their titles (`staff.rs`, `publications.rs`) and for each desk (`newsroom.rs`, `events.rs`, `audience.rs`), with their media.
 - `public/`: the logos, the staff's portraits, the built asset module (`build/halogen-extensions.js`, whose components are in `build/halogen/`) and the compiled theme (`build/halogen/theme.css`).
 - `resources/css/halogen/theme.css`: the theme's entry, which [Building the theme](#building-the-theme) describes.
 - `resources/js/halogen-extensions.ts`: the asset module's source, which registers the components and the Calendar.

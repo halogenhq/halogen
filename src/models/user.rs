@@ -1,3 +1,4 @@
+use halogen::HasTenants;
 use halogen::auth::{
     AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
@@ -12,7 +13,7 @@ use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory,
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Post};
+use crate::models::{Category, Post, Publication};
 
 /// What a staff member does at the magazine, which decides what the panel lets them do.
 #[derive(
@@ -113,6 +114,9 @@ pub struct User {
     /// The sections the staff member covers, their beats.
     #[belongs_to_many]
     pub categories: BelongsToMany<Category>,
+    /// The titles the staff member works for. Admins run every title, whether or not it lists them.
+    #[belongs_to_many]
+    pub publications: BelongsToMany<Publication>,
 }
 
 halogen::columns!(User);
@@ -156,6 +160,29 @@ impl HasImpersonation for User {
 
     async fn find_for_impersonation(id: i64) -> laravel::Result<Option<Self>> {
         User::find(id).await
+    }
+}
+
+/// The titles a staff member switches between: admins run all of them, and everyone else the titles they
+/// work for, which a new contributor has none of until an editor adds them to one.
+impl HasTenants<Publication> for User {
+    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
+        let publications = match self.is_admin() {
+            true => Publication::query(),
+            false => Publication::query().has_where(Publication::users, User::id.eq(self.id)),
+        };
+        publications.order_by(Publication::name.asc()).get().await
+    }
+
+    async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
+        if self.is_admin() {
+            return Ok(true);
+        }
+        self.publications()
+            .query()
+            .filter(Publication::id.eq(publication.id))
+            .exists()
+            .await
     }
 }
 

@@ -5,6 +5,7 @@
 mod audience;
 mod events;
 mod newsroom;
+mod publications;
 mod staff;
 
 use laravel::db::seeder;
@@ -14,11 +15,13 @@ use laravel::time::{Dates, Timestamp, ToSpan, today};
 pub use audience::audience;
 pub use events::events;
 pub use newsroom::newsroom;
+pub use publications::publications;
 pub use staff::staff;
 
 #[seeder(default, without_events)]
 pub async fn database() -> laravel::Result<()> {
     staff().await?;
+    publications().await?;
     newsroom().await?;
     events().await?;
     audience().await?;
