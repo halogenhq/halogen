@@ -1,19 +1,19 @@
 use halogen::action::{FormAction, PageAction, PageActionGroup, PageActions};
 use halogen::form::{CodeEditor, Form, FormState, Language, Repeater, Section, Select, TextInput, Toggle};
-use halogen::{Action, ActionDefinition, ActionResult, HasLabel, Icon, Input, Notification, Status};
+use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Notification, Status};
 use laravel::auth::Access;
 use laravel::cache;
+use laravel::db;
 use laravel::db::Json;
 use laravel::mail::{self, Message};
-use laravel::model::create;
 use laravel::rate_limit::Limit;
 use laravel::time::ToSpan;
-use laravel::url;
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::admin::navigation::WebsiteCluster;
+use crate::invitations;
 use crate::models::{Role, Setting, User};
 use crate::policies::AdminPolicy;
 
@@ -203,8 +203,9 @@ pub struct InviteStaffInput {
     pub staff: Json<Vec<Invitee>>,
 }
 
-/// Opens accounts for new staff and mails each one an invitation, whose link leads to the panel's
-/// password reset, where they set their password. Their email stays unverified until they do.
+/// Invites new staff, each through the invitation that Staff's Create page sends too: an account
+/// and a mail whose link leads to the panel's password reset, where they set their password. The
+/// colleagues are invited together or not at all.
 #[derive(Action)]
 pub struct InviteStaff;
 
@@ -254,25 +255,13 @@ impl PageAction<SettingsPage> for InviteStaff {
             return Err(errors.into());
         }
 
-        let link = url::to("/admin/forgot-password");
-        for invitee in &invitees {
-            // Nobody knows this password: the invitee sets their own through the reset link.
-            let staff = create!(User {
-                name: invitee.name.as_str(),
-                email: invitee.email.trim().to_lowercase(),
-                password: laravel::str::random(40),
-                role: invitee.role,
-            })
-            .await?;
-            let message = Message::new()
-                .subject("You're invited to The Forge's panel")
-                .text(format!(
-                    "Hi {},\n\nYou join The Forge as {}. Set your password at {link} with this address, then log in.",
-                    staff.name,
-                    staff.role.label().to_lowercase(),
-                ));
-            mail::to(&staff).queue(message).await?;
-        }
+        db::transaction(async |_| {
+            for invitee in &invitees {
+                invitations::invite(&invitee.name, &invitee.email, invitee.role).await?;
+            }
+            Ok(())
+        })
+        .await?;
         Ok(ActionResult::success(format!(
             "{} invited.",
             invitation_count(invitees.len())

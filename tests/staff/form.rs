@@ -1,5 +1,6 @@
 //! The staff form: its vertical tabs, the password typed twice, the role that only admins set, the
-//! public avatar, the beats, and the View page that reads the form.
+//! public avatar, the beats, and the View page that reads the form. A new colleague's create is an
+//! invitation, which `invitations.rs` covers.
 
 use app::admin::resources::{StaffInput, StaffResource};
 use app::models::{Category, Role, User};
@@ -24,9 +25,10 @@ fn member(name: &str, email: &str, role: Role) -> FormData<User> {
 #[laravel::test]
 async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
+    let tess = staff(Role::Author).await?;
     let page = app
         .halogen()
-        .create::<StaffResource>()
+        .edit::<StaffResource>(tess.id)
         .acting_as_staff(&admin)
         .await
         .assert_halogen();
@@ -45,7 +47,6 @@ async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<
     assert_eq!(page.form_field("role")["component"], "Select");
 
     // A field in a tab is validated and written as any other.
-    let tess = staff(Role::Author).await?;
     app.halogen()
         .update::<StaffResource>(
             tess.id,
@@ -67,22 +68,14 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
         .acting_as_staff(&admin)
         .submitted_from("/admin/staff/create")
         .await
-        .assert_redirect_back_with_errors(&["name", "email", "password"]);
+        .assert_redirect_back_with_errors(&["name", "email"]);
 
     app.halogen()
-        .store::<StaffResource>(member("Taken", &admin.email, Role::Author).set(User::password, "secret123"))
+        .store::<StaffResource>(member("Taken", &admin.email, Role::Author))
         .acting_as_staff(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
-
-    // Longer than bcrypt hashes.
-    app.halogen()
-        .store::<StaffResource>(member("Long", "long@example.com", Role::Author).set(User::password, "a".repeat(73)))
-        .acting_as_staff(&admin)
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["password"]);
 
     app.halogen()
         .store_raw::<StaffResource>(json!({
@@ -104,7 +97,10 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
     assert_ne!(zed.id, admin.id);
     assert_eq!(zed.role, Role::Author);
     assert!(zed.email_verified_at.is_none(), "email_verified_at isn't a form field");
-    assert!(laravel::hash::check("secret123", zed.password.as_ref()).await);
+    assert!(
+        !laravel::hash::check("secret123", zed.password.as_ref()).await,
+        "the create page sets no password: the invitee sets their own"
+    );
     app.assert_database_has(
         "users",
         json!({ "id": admin.id, "name": admin.name, "email": admin.email }),
@@ -117,44 +113,49 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
 async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
 
-    let create = app
+    let pat = create!(User::factory().author() { name: "Pat", email: "pat@example.com" }).await?;
+    let edit = app
         .halogen()
-        .create::<StaffResource>()
+        .edit::<StaffResource>(pat.id)
         .acting_as_staff(&admin)
         .await
         .assert_halogen();
-    let password = create.form_field("password");
+    let password = edit.form_field("password");
     assert_eq!(
         (&password["component"], &password["type"]),
         (&json!("TextInput"), &json!("password"))
     );
     assert_eq!(password["revealable"], true);
-    assert_eq!(password["requiredOn"], json!(["create"]));
     assert_eq!(password["minLength"], 8);
-    let confirmation = create.form_field("password_confirmation");
+    let confirmation = edit.form_field("password_confirmation");
     assert_eq!(
         (&confirmation["label"], &confirmation["type"]),
         (&json!("Confirm password"), &json!("password"))
     );
 
-    let pat = |password: &str, confirmation: &str| {
-        member("Pat", "pat@example.com", Role::Author)
-            .set(User::password, password)
-            .set(StaffInput::password_confirmation, confirmation)
+    let update = |password: &str, confirmation: &str| {
+        app.halogen().update::<StaffResource>(
+            pat.id,
+            member("Pat", "pat@example.com", Role::Author)
+                .set(User::password, password)
+                .set(StaffInput::password_confirmation, confirmation),
+        )
     };
-    for (password, confirmation) in [("", ""), ("short", "short"), ("correct horse", "correct hoarse")] {
-        app.halogen()
-            .store::<StaffResource>(pat(password, confirmation))
+    // Longer than bcrypt hashes.
+    let long = "a".repeat(73);
+    for (password, confirmation) in [
+        ("short", "short"),
+        ("correct horse", "correct hoarse"),
+        (&*long, &*long),
+    ] {
+        update(password, confirmation)
             .acting_as_staff(&admin)
             .await
             .assert_unprocessable()
             .assert_invalid(&["password"]);
     }
-    app.assert_database_missing("users", json!({ "email": "pat@example.com" }))
-        .await;
 
-    app.halogen()
-        .store::<StaffResource>(pat("correct horse", "correct horse"))
+    update("correct horse", "correct horse")
         .acting_as_staff(&admin)
         .await
         .assert_redirect_contains("/edit");
@@ -163,9 +164,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
         json!({ "email": "pat@example.com", "password": "correct horse" }),
     )
     .await;
-    let pat = User::first_where(User::email.eq("pat@example.com"))
-        .await?
-        .expect("the staff member was created");
+    let pat = User::find_or_fail(pat.id).await?;
     assert!(laravel::hash::check("correct horse", pat.password.as_ref()).await);
 
     app.halogen()
@@ -231,11 +230,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
     }
     let denied = app
         .halogen()
-        .store::<StaffResource>(
-            member("New", "new@example.com", Role::Author)
-                .set(User::password, "secret123")
-                .set(StaffInput::password_confirmation, "secret123"),
-        )
+        .store::<StaffResource>(member("New", "new@example.com", Role::Author))
         .acting_as_staff(&masthead.editor)
         .from("/admin/staff")
         .await;
@@ -337,9 +332,10 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
 
+    // A new colleague sets their portrait themselves, once invited.
     let avatar = app
         .halogen()
-        .create::<StaffResource>()
+        .edit::<StaffResource>(writer.id)
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
@@ -352,7 +348,11 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
         .post("/admin/uploads")
         .acting_as_staff(&admin)
         .header("accept", "application/json")
-        .form([("resource", "staff"), ("field", "avatar")])
+        .form([
+            ("resource", "staff"),
+            ("field", "avatar"),
+            ("record", &writer.id.to_string()),
+        ])
         .attach("file", Attachment::fake_image("portrait.png", 64, 64))
         .await;
     uploaded.assert_ok();

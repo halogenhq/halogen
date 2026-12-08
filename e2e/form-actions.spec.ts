@@ -10,9 +10,6 @@ test("an admin regenerates a staff member's API token in the form", async ({ con
     await page.goto('/admin/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Token Holder ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`token-${run}@example.com`);
-    await page.getByRole('tab', { name: 'Security' }).click();
-    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
-    await page.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
     const edit = page.url().split('?')[0];

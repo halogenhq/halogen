@@ -2,6 +2,7 @@ pub mod admin;
 mod app;
 mod console;
 pub mod http;
+pub mod invitations;
 pub mod jobs;
 pub mod models;
 pub mod policies;
