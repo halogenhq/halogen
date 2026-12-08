@@ -1,5 +1,6 @@
 //! What a message notifies: the users it mentions, and a reply its thread's participants, each only
-//! while they may read the discussion, which the delivery checks again.
+//! while they may read the discussion, which the delivery checks again before it stores the
+//! notification, and mails it too where the panel asks.
 
 use std::sync::Arc;
 
@@ -12,13 +13,16 @@ use super::context;
 use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
+use crate::mail::DiscussionEmail;
 use crate::resource::BoxFuture;
 use crate::{Panel, schema};
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
 /// delivers it, that the user may still open the panel and read the discussion; a notification to
-/// a user who has lost access since is dropped.
+/// a user who has lost access since is dropped. Under the same check, a panel with
+/// [`discussion_mail`](crate::Panel::discussion_mail) queues it by email too, as a
+/// [`DiscussionEmail`] with the same link.
 ///
 /// `#[halogen::discussion(user = User)]` makes `User` receive it.
 #[derive(Debug, Clone, Copy)]
@@ -39,16 +43,29 @@ impl DiscussionChannel {
 }
 
 /// A discussion's notification to one user, which the queue keeps until it is delivered: the
-/// discussion as the table keys it, and the notification itself, whose Open action the delivery
-/// points at the page that the user reaches the record through, its View page or else its edit page.
+/// discussion as the table keys it, why the message notifies the user, and the notification itself,
+/// whose Open action the delivery points at the page that the user reaches the record through, its
+/// View page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscussionDelivery {
     /// The resource's slug, or the page's.
     pub context_type: String,
     /// The record's primary key, as text, or empty for a page.
     pub context_key: String,
+    /// Why the message notifies the user.
+    pub reason: DiscussionReason,
     /// The notification that the user's notifications store.
     pub notification: schema::Notification,
+}
+
+/// Why a message notifies a user, which [`Panel::discussion_mail`] mails for those it names.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiscussionReason {
+    /// The message mentions them.
+    Mention,
+    /// The message replies in a thread they took part in.
+    Reply,
 }
 
 /// The notification of a message, which the panel queues to each user that it notifies.
@@ -92,8 +109,32 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
             for action in &mut notification.actions {
                 action.url = Some(context.link.clone());
             }
-            crate::database_notifications::store::store(user, notification).await
+            let email = panel
+                .discussions
+                .as_ref()
+                .and_then(|discussions| discussions.mail.as_ref())
+                .filter(|mail| mail.reasons.contains(&delivery.reason))
+                .map(|mail| ((mail.address)(&recipient), email(&notification, &context.link)));
+            crate::database_notifications::store::store(user, notification).await?;
+            if let Some((address, email)) = email {
+                laravel::mail::to(address).queue(email).await?;
+            }
+            Ok(())
         })
+    }
+}
+
+/// The email of `notification`, whose action links to `link`.
+fn email(notification: &schema::Notification, link: &str) -> DiscussionEmail {
+    DiscussionEmail {
+        title: notification.title.clone(),
+        excerpt: notification.body.clone(),
+        action: notification
+            .actions
+            .first()
+            .map(|action| action.label.clone())
+            .unwrap_or_default(),
+        url: link.to_owned(),
     }
 }
 
@@ -141,6 +182,7 @@ mod tests {
         DiscussionDelivery {
             context_type: "posts".into(),
             context_key: "1".into(),
+            reason: DiscussionReason::Mention,
             notification: Notification::new("Ann mentioned you")
                 .actions([NotificationAction::new("Open").url(url)])
                 .into(),

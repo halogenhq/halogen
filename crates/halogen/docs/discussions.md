@@ -5,6 +5,7 @@
 - [Who reads and who writes](#who-reads-and-who-writes)
 - [Messages](#messages)
 - [Mentions and notifications](#mentions-and-notifications)
+- [Email](#email)
 - [Live discussions](#live-discussions)
 - [Retention](#retention)
 - [Testing](#testing)
@@ -14,9 +15,9 @@
 
 A discussion is a thread of messages about one record or one page, held by the people who may read it. The page's header has a Discussion button, with the count of the messages the user hasn't seen, and the button opens the discussion in a sheet beside the page, so the form or the record stays in view while people talk about it. Messages are Markdown, a reply joins its thread one level deep, and an `@` mention notifies the person it names, but only when that person may read what the discussion is about.
 
-At The Forge, a post's writer and the editor who reviews it talk the post over in its review thread. Bao Le, a contributor, asks Minh Nguyen whether he may cut the benchmarks; Minh answers and mentions Linh Tran, the editor-in-chief, who gets the bell's notification. The editors plan each newsletter issue in a thread of its own.
+At The Forge, a post's writer and the editor who reviews it talk the post over in its review thread. Bao Le, a contributor, asks Minh Nguyen whether he may cut the benchmarks; Minh answers and mentions Linh Tran, the editor-in-chief, who gets the bell's notification and an email. The editors plan each newsletter issue in a thread of its own.
 
-The messages live in a table of your application, whose model Halogen implements the queries for, so the `halogen` crate itself needs no database driver. A message notifies through the panel's [database notifications](panel.md#database-notifications), and in a panel that [broadcasts](panel.md#broadcasting), the open sheets of everyone else show a new message as it is posted.
+The messages live in a table of your application, whose model Halogen implements the queries for, so the `halogen` crate itself needs no database driver. A message notifies through the panel's [database notifications](panel.md#database-notifications), and by email too where the panel asks for it. In a panel that [broadcasts](panel.md#broadcasting), the open sheets of everyone else show a new message as it is posted.
 
 ## Turning discussions on
 
@@ -123,6 +124,47 @@ A notification is titled with the author and the context, such as "Minh Nguyen m
 
 Notifications are queued on the `DiscussionChannel`, which checks the user's access again as each one is delivered and points its Open action at the page the user reaches then. A notification to a user who lost access between the message and the delivery, such as an editor who left the desk, is dropped.
 
+## Email
+
+`Panel::discussion_mail` sends the discussions' notifications by email too, for the reasons it names: `DiscussionReason::Mention` for the users a message mentions, and `DiscussionReason::Reply` for a thread's participants that a reply notifies. The Forge mails a mention, so that the editors whom a contributor asks in a review thread hear of it away from the desk, and keeps a reply to the bell:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{DiscussionReason, Panel};
+
+use crate::models::{DatabaseNotification, DiscussionMessage, User};
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .database_notifications::<DatabaseNotification>()
+        .discussions::<DiscussionMessage>()
+        .discussion_mail([DiscussionReason::Mention])
+}
+# fn main() {}
+```
+
+It comes after `discussions`, and the boot check names a panel that calls it without them. The user type gives each user's address, as the panel's other emails take it, through `From<&User> for Address`:
+
+```rust,standalone_crate
+# use app::*;
+use laravel::mail::Address;
+
+pub struct Staff {
+    pub name: String,
+    pub email: String,
+}
+
+impl From<&Staff> for Address {
+    fn from(staff: &Staff) -> Self {
+        Address::new(&staff.email).with_name(&staff.name)
+    }
+}
+# fn main() {}
+```
+
+The email goes out under the same check as the notification it repeats. The `DiscussionChannel` checks the user's access as it delivers, stores the notification in their database notifications, and only then queues the email, so a user who lost access since the message gets neither. The email is a `halogen::mail::DiscussionEmail`, whose subject is the notification's title, whose text quotes the start of the message, and whose button is the notification's Open link, to the page that this user reaches the discussion on. Its view is `halogen::mail.discussion-notification`, on laravel-rust's mail layout, and the application's mailer sends it as `config/mail` configures it, from the mail queue, `MAIL_QUEUE_CONNECTION` and `MAIL_QUEUE`.
+
 ## Live discussions
 
 In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, `halogen.{panel}.{resource}.{key}` or `halogen.{panel}.{page}`, which the panel authorizes under the context's read access. The event carries the message's ID alone, never its text. Each open sheet loads the change as its own user, so the policy decides what each reader sees. It reads again every message it shows, back to the oldest that the user loaded, so an edit or a deletion of an older message shows as well as one of the newest. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls instead.
@@ -145,23 +187,25 @@ A test runs each request as a user with `acting_as`. Under `laravel::notificatio
 - `assert_not_notified(&user)` passes when none was;
 - `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would. A test can change the user's access first and see the delivery dropped, or read the delivered notification from the user's database notifications, with the Open action that leads to their page.
 
-Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel. The Forge tests that a mention of someone who can't read the post notifies nobody and tells the author:
+A delivery queues its email under `laravel::mail::fake()`, where `DiscussionMailAssertions` reads it: `assert_discussion_mailed(&user)` passes when a discussion's email was queued to the user's address, and `assert_discussion_not_mailed(&user)` when none was. The mail fake's own `assert_queued_where::<DiscussionEmail>(..)` reads the email's subject and its link. Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel.
+
+The Forge tests that a mention of someone who can't read the post notifies nobody and tells the author, and that the editor it does notify is mailed once the queue delivers:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
 use app::models::{Post, User};
 use halogen::testing::prelude::*;
 use laravel::model::create;
-use laravel::notification;
 use laravel::testing::prelude::*;
+use laravel::{mail, notification};
 
 #[laravel::test]
-async fn a_mention_notifies_only_those_who_may_read_the_post(app: Application) -> laravel::Result<()> {
+async fn a_mention_notifies_and_mails_only_those_who_may_read_the_post(app: Application) -> laravel::Result<()> {
     let writer = User::factory().contributor().create().await?;
     let reviewer = User::factory().editor().create().await?;
     let colleague = User::factory().contributor().create().await?;
     let post = create!(Post::factory() { user: &writer, reviewer_id: Some(reviewer.id) }).await?;
-    let notifications = notification::fake();
+    let (notifications, mails) = (notification::fake(), mail::fake());
 
     app.halogen()
         .post_message::<PostResource>(
@@ -175,6 +219,11 @@ async fn a_mention_notifies_only_those_who_may_read_the_post(app: Application) -
     notifications
         .assert_discussion_notified(&reviewer)
         .assert_not_notified(&colleague);
+
+    notifications.deliver_discussion_notification(&reviewer).await?;
+    mails
+        .assert_discussion_mailed(&reviewer)
+        .assert_discussion_not_mailed(&colleague);
     Ok(())
 }
 ```
@@ -186,6 +235,7 @@ async fn a_mention_notifies_only_those_who_may_read_the_post(app: Application) -
 | `laravel halogen:install --discussions` | Writes the model and the migration of `halogen_discussion_messages` |
 | `#[halogen::discussion(user = User)]` | Implements `DiscussionStore` for the model, and `Receives<DiscussionChannel>` for the user |
 | `Panel::discussions::<S>()` | Turns discussions on over the model `S`, after `database_notifications` |
+| `Panel::discussion_mail(reasons)` | Mails the notifications of the `DiscussionReason`s it names too, after `discussions` |
 | `#[halogen::resource(.., discussions)]` | Gives each record a discussion on its View and edit pages |
 | `#[halogen::page(.., discussions)]` | Gives a schema page a discussion |
 | The policy's `discuss` | Who posts and replies; the read access by default |
@@ -194,4 +244,5 @@ async fn a_mention_notifies_only_those_who_may_read_the_post(app: Application) -
 | `GET {panel}/{resource}/{key}/discussion/mentions?search=` | The mention picker's candidates |
 | `PATCH`, `DELETE {panel}/{resource}/{key}/discussion/{message}` | Edits or deletes a message |
 | `DiscussionChanged` | Broadcast with the message's ID on the context's private channel |
+| `halogen::mail::DiscussionEmail` | A notification's email, on the view `halogen::mail.discussion-notification` |
 | `halogen:prune` | Deletes the messages of records that no longer exist |

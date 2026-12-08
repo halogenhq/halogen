@@ -1,0 +1,16 @@
+{#- A discussion's notification by email: who mentioned the user or replied, and where, in `title`, the start of the message in `excerpt`, and the link to the page they reach the discussion on in `url`, labelled `action`. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    {% if excerpt %}<p>{{ excerpt }}</p>{% endif %}
+
+    {{ mail.button(action, url) }}
+
+    <p>You get this email because you can read this discussion in {{ app_name }}.</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}If the button doesn't work, paste this URL into your browser: <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}
