@@ -107,12 +107,12 @@ On a `sync` default queue, that work runs inside the request instead, and `halog
 
 An import keeps its run in the framework's workflow tables, and records each row that it writes in an `imported_rows` table, so that a run that a stopped worker left goes on without writing a row twice. A panel with an import needs both migrations:
 
-```rust,ignore
+```rust,standalone_crate
 // database/migrations/2026_01_01_000000_create_workflow_tables.rs
 laravel::workflow::tables!();
 ```
 
-```rust,ignore
+```rust,standalone_crate
 // database/migrations/2026_01_01_000001_create_imported_rows_table.rs
 use laravel::db::AnyTransaction;
 
