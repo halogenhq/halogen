@@ -124,10 +124,11 @@ pub async fn show<U: PanelUser>(
             },
         })
         .collect();
+    // A user who spent every recovery code has none to offer.
     let has_recovery = mfa
         .app
         .as_ref()
-        .is_some_and(|app| app.is_recoverable() && app.is_enabled(user));
+        .is_some_and(|app| app.is_recoverable() && app.is_enabled(user) && app.remaining_recovery_codes(user) > 0);
     let resend_url = (mfa::prepared(session, provider.id()) == Some(true)).then(|| panel.url(&format!("{PATH}/codes")));
     Ok(inertia::render(
         PageComponent::AuthMultiFactorChallenge,
