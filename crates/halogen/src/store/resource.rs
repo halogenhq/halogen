@@ -473,7 +473,9 @@ impl<R: StoreResource> StoreParts<R> {
             (asked.page, asked.per_page) = (1, limit);
         }
         let page = store.records(&asked, user).await?;
-        let schema = self.schema();
+        let mut schema = self.schema();
+        // The columns that the user may see, those with a visibility check included, as the page shows them.
+        schema.table = crate::macro_support::resource_table(&table, self.declaration.record_title_attribute);
         let shown = index_attributes(&schema);
         let mut rows = Vec::with_capacity(page.rows.len());
         let mut index = IndexRecords {
@@ -1026,20 +1028,21 @@ impl<R: StoreResource> Resource<R::User> for R {
                 .await?;
             let created = async {
                 let store = laravel::resolve::<R::Store>().await?;
-                let record = trace.write(store.create(data, user)).await?;
-                let (panel, actor) = origin(user)?;
-                laravel::event::dispatch(RecordCreated {
-                    panel,
-                    resource: self.slug().to_owned(),
-                    key: key_value(&record)?,
-                    actor,
-                    changes: changes(None, Some(&record))?,
-                })
-                .await?;
-                parts.saved(user, &record).await
+                trace.write(store.create(data, user)).await
             }
             .await;
-            files.settle(created).await
+            // Once the store holds the record, it holds its files too, whatever fails after.
+            let record = files.settle(created).await?;
+            let (panel, actor) = origin(user)?;
+            laravel::event::dispatch(RecordCreated {
+                panel,
+                resource: self.slug().to_owned(),
+                key: key_value(&record)?,
+                actor,
+                changes: changes(None, Some(&record))?,
+            })
+            .await?;
+            parts.saved(user, &record).await
         })
     }
 
@@ -1058,7 +1061,11 @@ impl<R: StoreResource> Resource<R::User> for R {
                 return Err(laravel::abort(404));
             }
             let mut input = input;
-            let sent = input.remove("version").filter(|_| parts.declaration.version_check);
+            // Without the version check, a field of the form may be named `version`.
+            let sent = match parts.declaration.version_check {
+                true => input.remove("version"),
+                false => None,
+            };
             let trace = Trace::new(self.slug(), "update");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -1087,42 +1094,41 @@ impl<R: StoreResource> Resource<R::User> for R {
             let (data, files) = trace
                 .validate(parts.validate(user, Operation::Edit, Some(&record), input, related))
                 .await?;
-            let updated = async {
-                // A store without versions of its own was checked above.
-                let version = sent
-                    .as_ref()
-                    .filter(|_| store.version(&record).is_some())
-                    .map(crate::action::version_text);
-                let saved = match trace.write(store.update(key, version.as_deref(), data, user)).await? {
-                    Stored::Saved(saved) => saved,
-                    Stored::Stale(theirs) => {
-                        let version = parts.version(&store, &theirs, &schema)?;
-                        return conflict(&theirs, version);
-                    }
-                };
-                let changes = changes(Some(&record), Some(&saved))?;
-                if !changes.is_empty() {
-                    let (panel, actor) = origin(user)?;
-                    laravel::event::dispatch(RecordUpdated {
-                        panel,
-                        resource: self.slug().to_owned(),
-                        key: key_value(&saved)?,
-                        actor,
-                        changes,
-                    })
-                    .await?;
+            // A store without versions of its own was checked above.
+            let version = sent
+                .as_ref()
+                .filter(|_| store.version(&record).is_some())
+                .map(crate::action::version_text);
+            let saved = match trace.write(store.update(key, version.as_deref(), data, user)).await {
+                // Once the store holds the record, it holds its files too, whatever fails after.
+                Ok(Stored::Saved(saved)) => {
+                    files.commit().await?;
+                    saved
                 }
-                Ok(Update::Saved(parts.saved(user, &saved).await?))
-            }
-            .await;
-            // A conflict wrote nothing, so the files it stored go with it.
-            match updated {
-                Ok(Update::Conflict(conflict)) => {
+                // A conflict wrote nothing, so the files it stored go with it.
+                Ok(Stored::Stale(theirs)) => {
                     files.discard().await;
-                    Ok(Update::Conflict(conflict))
+                    let version = parts.version(&store, &theirs, &schema)?;
+                    return conflict(&theirs, version);
                 }
-                updated => files.settle(updated).await,
+                Err(error) => {
+                    files.discard().await;
+                    return Err(error);
+                }
+            };
+            let changes = changes(Some(&record), Some(&saved))?;
+            if !changes.is_empty() {
+                let (panel, actor) = origin(user)?;
+                laravel::event::dispatch(RecordUpdated {
+                    panel,
+                    resource: self.slug().to_owned(),
+                    key: key_value(&saved)?,
+                    actor,
+                    changes,
+                })
+                .await?;
             }
+            Ok(Update::Saved(parts.saved(user, &saved).await?))
         })
     }
 
@@ -1293,16 +1299,24 @@ impl<R: StoreResource> Resource<R::User> for R {
                     outcome.set(key, title, rejected);
                     continue;
                 }
+                // A record changed since the list showed it is left out, of a collection's run too.
+                if run.requires_version() {
+                    let checked = async {
+                        run.check_version(key, parts.version(&store, &record, &schema)?.as_ref())
+                            .await
+                    }
+                    .await;
+                    if let Err(stale) = checked {
+                        outcome.record(key, title, Err(stale));
+                        continue;
+                    }
+                }
                 if run.handles_all() {
                     outcome.set(key, title, RecordOutcome::NotAttempted(None));
                     allowed.push(record);
                     continue;
                 }
                 let ran = async {
-                    if run.requires_version() {
-                        run.check_version(key, parts.version(&store, &record, &schema)?.as_ref())
-                            .await?;
-                    }
                     let before = record.clone();
                     trace.write(run.run(user, &mut record)).await?;
                     bulk_action_ran::<R>(slug, user, run.name(), &before, &record).await?;

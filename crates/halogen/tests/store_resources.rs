@@ -1,25 +1,31 @@
 //! A resource over a record store, which the reference app's Media library stands on: its list, its
-//! pages and its writes under its policy, the version check against the store's own versions, the
-//! write events, and the boot's refusal of a page or an action that its store can't serve, or of an
-//! `ImpersonateAction` in a panel without impersonation. The stores live in memory here, so that the
+//! pages and its writes under its policy, the columns that a policy shows, the version check against
+//! the store's own versions or its opt-out, a collection's run on the records as the list showed them,
+//! the write events, the files that a save keeps once the store holds it, and the boot's refusal of a
+//! page or an action that its store can't serve, or of an `ImpersonateAction` in a panel without
+//! impersonation. The stores live in memory here, so that the
 //! panel's guarantees are tested apart from a disk or a directory.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 
-use halogen::action::{Actions, DeleteAction, EditAction, ImpersonateAction};
+use halogen::action::{Actions, BulkActions, DeleteAction, EditAction, ImpersonateAction};
 use halogen::auth::HasImpersonation;
 use halogen::events::{RecordDeleted, RecordUpdated};
-use halogen::form::{Form, TextInput};
+use halogen::form::{FileUpload, Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SourcePage, SourceQuery, Table, TableSource, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Panel, Renderer, Row, Status, any_user, schema};
-use laravel::auth::{Authenticatable, UserProvider};
+use halogen::{
+    Action, ActionDefinition, ActionResult, BulkCollectionAction, Panel, Renderer, Row, Status, any_user, schema,
+};
+use laravel::auth::{Access, Authenticatable, UserProvider};
 use laravel::embed::Embedded;
-use laravel::event;
+use laravel::event::{self, Event};
 use laravel::foundation::ApplicationBuilder;
 use laravel::hash::PasswordHash;
+use laravel::http::client::Attachment;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use serde::Serialize;
 use serde_json::json;
@@ -93,6 +99,8 @@ pub struct Image {
     size: i64,
     /// How many times it was saved, which versions it.
     revision: i64,
+    /// The path of its print-quality original, on the `local` disk.
+    original: Option<String>,
 }
 
 /// The library, which lists, finds, renames and deletes its images, in memory, and creates none.
@@ -110,6 +118,7 @@ async fn hold(app: &Application, names: &[&str]) {
             name: (*name).to_owned(),
             size: 100 * (index as i64 + 1),
             revision: 1,
+            original: None,
         })
         .collect();
 }
@@ -176,6 +185,9 @@ impl RecordStore<User> for Library {
         if let Some(name) = data.get(Image::name) {
             image.name = name;
         }
+        if let Some(original) = data.get(Image::original) {
+            image.original = original;
+        }
         image.revision += 1;
         Ok(Stored::Saved(image.clone()))
     }
@@ -205,18 +217,166 @@ impl ImagePolicy {
     pub fn delete(user: &User, _image: &Image) -> bool {
         user.id == EDITOR.id
     }
+
+    /// The editors see how large each image is, as they weigh which to keep.
+    pub fn view_size(user: &User) -> bool {
+        user.id == EDITOR.id
+    }
 }
 
 #[halogen::resource(store = Library, policy = ImagePolicy, user = User, slug = "media", without_create_page)]
 impl ImageResource {
     fn form(form: Form<Image>) -> Form<Image> {
-        form.components((TextInput::new(Image::name).required(),))
+        form.components((
+            TextInput::new(Image::name).required(),
+            FileUpload::new(Image::original).disk("local").directory("originals"),
+        ))
     }
 
     fn table(table: Table<Image>) -> Table<Image> {
         table
-            .columns((TextColumn::new(Image::name).sortable(), TextColumn::new(Image::size)))
+            .columns((
+                TextColumn::new(Image::name).sortable(),
+                TextColumn::new(Image::size).visible_when(ImagePolicy::view_size),
+            ))
             .paginated([2])
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add_collection::<Shortlist>()
+    }
+}
+
+/// The images that the last [`Shortlist`] ran on.
+static SHORTLISTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Shortlists the selected images together, as the list showed them.
+#[derive(Action)]
+pub struct Shortlist;
+
+impl BulkCollectionAction<ImageResource> for Shortlist {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Image, ()>) -> ActionDefinition<Image, ()> {
+        definition.label("Shortlist").requires_version()
+    }
+
+    async fn authorize(_user: &User, _image: &Image) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(images: &mut [Image], _user: &User, _input: &()) -> laravel::Result<ActionResult> {
+        *SHORTLISTED.lock().unwrap() = images.iter().map(|image| image.name.clone()).collect();
+        Ok(ActionResult::success("Shortlisted."))
+    }
+}
+
+/// A release, whose form names its version, which the store keeps as it is told.
+#[derive(Debug, Clone, PartialEq, Serialize, Row)]
+pub struct Release {
+    #[row(key)]
+    name: String,
+    version: String,
+}
+
+/// The releases, in memory, which keep no versions of their own.
+pub struct Releases {
+    releases: Mutex<Vec<Release>>,
+}
+
+impl Default for Releases {
+    fn default() -> Self {
+        Self {
+            releases: Mutex::new(vec![Release {
+                name: "halogen".to_owned(),
+                version: "0.1.0".to_owned(),
+            }]),
+        }
+    }
+}
+
+impl TableSource<User> for Releases {
+    type Row = Release;
+
+    const SORTABLE: &'static [&'static str] = &["name"];
+
+    async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Release>> {
+        let rows = self.releases.lock().unwrap().clone();
+        let total = rows.len() as u64;
+        Ok(SourcePage {
+            rows,
+            total: Some(total),
+        })
+    }
+}
+
+impl RecordStore<User> for Releases {
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Update];
+
+    async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<Release>> {
+        Ok(self
+            .releases
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|release| release.name == key)
+            .cloned())
+    }
+
+    async fn update(
+        &self,
+        key: &str,
+        _version: Option<&str>,
+        data: halogen::form::FormData<Release>,
+        _user: &User,
+    ) -> laravel::Result<Stored<Release>> {
+        let mut releases = self.releases.lock().unwrap();
+        let release = releases
+            .iter_mut()
+            .find(|release| release.name == key)
+            .ok_or_else(|| laravel::abort(404))?;
+        if let Some(version) = data.get(Release::version) {
+            release.version = version;
+        }
+        Ok(Stored::Saved(release.clone()))
+    }
+}
+
+/// Everyone tags the releases.
+pub struct ReleasePolicy;
+
+impl ReleasePolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _release: &Release) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _release: &Release) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(
+    store = Releases,
+    policy = ReleasePolicy,
+    user = User,
+    without_create_page,
+    without_version_check
+)]
+impl ReleaseResource {
+    fn form(form: Form<Release>) -> Form<Release> {
+        form.components((TextInput::new(Release::version).required(),))
+    }
+
+    fn table(table: Table<Release>) -> Table<Release> {
+        table.columns((TextColumn::new(Release::name),))
     }
 }
 
@@ -327,6 +487,7 @@ fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
         .resource::<ImageResource>()
+        .resource::<ReleaseResource>()
 }
 
 fn configure() -> ApplicationBuilder {
@@ -335,9 +496,19 @@ fn configure() -> ApplicationBuilder {
         .with_services(|app| {
             app.instance(Users);
             app.instance(Library::default());
+            app.instance(Releases::default());
         })
         .with_auth(|auth, _| {
             auth.session::<Users>();
+        })
+        .with_events(|events, _| {
+            // A listener that fails once the store holds the image renamed `broken.jpg`.
+            events.listen(async |event: Event<RecordUpdated>| -> laravel::Result<()> {
+                match event.key == "broken.jpg" {
+                    true => Err(laravel::Error::msg("the listener failed")),
+                    false => Ok(()),
+                }
+            });
         })
         .with_providers(|providers| {
             providers.add(panel());
@@ -400,6 +571,7 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .equals("records.total", 3)
         .equals("records.data.0.name", "cover")
         .equals("records.data.1.name", "hanoi")
+        .equals("records.data.1.size", 300)
         .equals("can.cover", json!(["view", "update", "delete"]));
     app.get("/admin/media?page=2")
         .acting_as(&WRITER)
@@ -408,6 +580,7 @@ async fn the_list_pages_the_stores_records_with_what_each_user_may_do(app: Appli
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .equals("records.data.0.name", "saigon")
+        .missing("records.data.0.size")
         .equals("can.saigon", json!([]));
 }
 
@@ -503,4 +676,65 @@ async fn a_key_that_the_store_doesnt_find_is_not_found(app: Application) {
         .acting_as(&EDITOR)
         .await
         .assert_not_found();
+}
+
+#[laravel::test(app = create)]
+async fn a_collections_run_leaves_out_the_images_changed_since_the_list_showed_them(app: Application) {
+    hold(&app, &["cover.jpg", "hanoi.png"]).await;
+    app.resolve::<Library>().await.images.lock().unwrap()[1].revision = 2;
+    app.halogen()
+        .versions([("cover.jpg", json!("1")), ("hanoi.png", json!("1"))])
+        .call_bulk_collection_action::<ImageResource, Shortlist>(["cover.jpg", "hanoi.png"], ())
+        .acting_as(&EDITOR)
+        .from("/admin/media")
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_outcome("hanoi.png", schema::Outcome::Rejected);
+    assert_eq!(*SHORTLISTED.lock().unwrap(), ["cover.jpg"]);
+}
+
+#[laravel::test(app = create)]
+async fn a_form_without_the_version_check_keeps_its_own_version_field(app: Application) {
+    app.halogen()
+        .update_raw::<ReleaseResource>("halogen", json!({ "version": "0.2.0" }))
+        .acting_as(&WRITER)
+        .await
+        .assert_redirect();
+    let releases = app.resolve::<Releases>().await;
+    assert_eq!(releases.releases.lock().unwrap()[0].version, "0.2.0");
+}
+
+#[laravel::test(app = create)]
+async fn a_save_that_the_store_holds_keeps_its_files_when_a_listener_fails_after(app: Application) {
+    let local = storage::fake("local").unwrap();
+    hold(&app, &["cover.jpg"]).await;
+    let uploaded = app
+        .post("/admin/uploads")
+        .acting_as(&EDITOR)
+        .header("accept", "application/json")
+        .form([("resource", "media"), ("record", "cover.jpg"), ("field", "original")])
+        .attach("file", Attachment::fake("cover-original.pdf", 4))
+        .await;
+    uploaded.assert_ok();
+    let token = uploaded.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+
+    app.halogen()
+        .update_raw::<ImageResource>(
+            "cover.jpg",
+            json!({ "name": "broken.jpg", "original": token, "version": "1" }),
+        )
+        .acting_as(&EDITOR)
+        .with_cookies_from(&uploaded)
+        .await
+        .assert_redirect();
+
+    let library = app.resolve::<Library>().await;
+    let original = library.images.lock().unwrap()[0].original.clone();
+    let original = original.expect("the store holds the original");
+    assert!(original.starts_with("originals/"), "{original}");
+    local.assert_exists(&original).await;
 }
