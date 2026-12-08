@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -19,7 +20,7 @@ use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
-use crate::import::{Importer, QueuedImport};
+use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -340,21 +341,40 @@ pub trait Resource<U>: Send + Sync {
     /// checks, validation, hooks and write events. The import's columns are written even when the form
     /// shows their fields disabled or read-only, as a URL "set on import"; a field that the user may
     /// not see or change, or that a condition hides, still writes nothing. Answers whether it wrote a
-    /// record: an `update_only` import writes nothing when no record matches. A `404` for a resource
-    /// without `import`.
+    /// record: an `update_only` import writes nothing when no record matches. A row of a queued
+    /// import, `imported`, is recorded in [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE)
+    /// in the transaction of its write. A `404` for a resource without `import`.
     fn import_row<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
+        imported: Option<ImportedRow<'a>>,
     ) -> BoxFuture<'a, bool> {
-        let _ = (user, input, related, database_transactions);
+        let _ = (user, input, related, database_transactions, imported);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// Dispatches `import` as a queue batch: one job for each chunk of its rows, then a callback that
-    /// writes the failed rows and notifies `user`. A `404` for a resource without `import`.
+    /// Which of the rows `lines` of the import `import` were written, as
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them. A `404` for a
+    /// resource without `import`.
+    fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>> {
+        let _ = (import, lines);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Deletes the record of the rows that the import `import` wrote, once it has finished. A `404`
+    /// for a resource without `import`.
+    fn forget_imported_rows<'a>(&'a self, import: &'a str) -> BoxFuture<'a, ()> {
+        let _ = import;
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
+    /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
+    /// another import of `user`'s into the resource is running. A `404` for a resource without
+    /// `import`.
     fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()> {
         let _ = (user, import);
         Box::pin(async { Err(laravel::abort(404)) })

@@ -10,6 +10,7 @@ use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
     ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, is_relationship_constraint, shown_columns,
 };
+use crate::import::ImportCode;
 use crate::relation_manager::Manager;
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -1666,137 +1667,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
-    let import_chunk = format_ident!("{resource}ImportChunk");
-    let import_finished = format_ident!("{resource}ImportFinished");
-    let import_items = import.as_ref().map(|_| {
-        quote! {
-            /// A job of an import, which writes the rows of one chunk of the file.
-            #[derive(::laravel::queue::Queueable)]
-            struct #import_chunk {
-                user: #user,
-                import: ::halogen::import::QueuedImport,
-                chunk: u64,
-            }
-
-            // Once at most: a row's write isn't idempotent, so a retry would write the rows that the
-            // attempt before it had written again, and a job reclaimed from a stopped worker fails
-            // rather than running twice. The batch's `catch` then says that the written rows stay.
-            #[::laravel::queue::job(tries = 1)]
-            impl #import_chunk {
-                async fn handle(self) -> ::laravel::Result<()> {
-                    self.import.run_chunk(&self.user, self.chunk).await
-                }
-            }
-
-            /// The callback of an import's batch, which writes the failed rows and notifies the user
-            /// who asked for the import.
-            #[derive(::laravel::queue::Queueable)]
-            struct #import_finished {
-                user: #user,
-                import: ::halogen::import::QueuedImport,
-            }
-
-            #[::laravel::queue::callback]
-            impl #import_finished {
-                async fn then(self) -> ::laravel::Result<()> {
-                    let notification = self.import.finish::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await
-                }
-
-                async fn catch(self, error: &::laravel::Error) -> ::laravel::Result<()> {
-                    let _ = error;
-                    let notification = self.import.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await
-                }
-            }
-        }
-    });
-    let import_methods = import.as_ref().map(|_| {
-        quote! {
-            fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
-                self.import.as_ref().map(::halogen::import::ImportAction::importer)
-            }
-
-            fn import_row<'a>(
-                &'a self,
-                user: &'a #user,
-                mut input: Map<String, Value>,
-                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                database_transactions: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin(async move {
-                    let ::core::option::Option::Some(import) = &self.import else {
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    };
-                    let importer = import.importer();
-                    let scope = self.current_scope();
-                    let resolved = match importer.resolve_column() {
-                        ::core::option::Option::Some(name) => {
-                            // The value that the form's field writes, such as an address lowercased.
-                            let value = input.get(name).cloned().unwrap_or(Value::Null);
-                            let value = match self.form.fields().find(|field| field.name() == name) {
-                                ::core::option::Option::Some(field) => field.dehydrate_state(value),
-                                ::core::option::Option::None => value,
-                            };
-                            match lookup_literal(name, value) {
-                                ::core::option::Option::Some(value) => {
-                                    first(scoped(user, scope).filter(column(name).eq(value))).await?
-                                }
-                                ::core::option::Option::None => ::core::option::Option::None,
-                            }
-                        }
-                        ::core::option::Option::None => ::core::option::Option::None,
-                    };
-                    match resolved {
-                        ::core::option::Option::Some(record) => {
-                            // The update writes the file's columns alone, and the record keeps the rest.
-                            let key = route_key(&to_json(&record)?)?;
-                            let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
-                            let imported: ::std::vec::Vec<&str> =
-                                names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
-                                .await?;
-                        }
-                        ::core::option::Option::None if import.is_update_only() => {
-                            return ::core::result::Result::Ok(false);
-                        }
-                        ::core::option::Option::None => {
-                            importer.fill(&mut input);
-                            self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
-                                .await?;
-                        }
-                    }
-                    ::core::result::Result::Ok(true)
-                })
-            }
-
-            fn queue_import<'a>(
-                &'a self,
-                user: &'a #user,
-                import: ::halogen::import::QueuedImport,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let jobs: ::std::vec::Vec<#import_chunk> = (0..import.chunks())
-                        .map(|chunk| #import_chunk {
-                            user: ::core::clone::Clone::clone(user),
-                            import: ::core::clone::Clone::clone(&import),
-                            chunk,
-                        })
-                        .collect();
-                    let finished = || #import_finished {
-                        user: ::core::clone::Clone::clone(user),
-                        import: ::core::clone::Clone::clone(&import),
-                    };
-                    ::laravel::queue::batch(jobs)
-                        .name(import.batch_name())
-                        .then(finished())
-                        .catch(finished())
-                        .await?;
-                    ::core::result::Result::Ok(())
-                })
-            }
-        }
-    });
+    let ImportCode {
+        items: import_items,
+        methods: import_methods,
+    } = match &import {
+        Some(_) => crate::import::import_code(resource, user),
+        None => ImportCode {
+            items: TokenStream::new(),
+            methods: TokenStream::new(),
+        },
+    };
     let GlobalSearchCode {
         items: global_search_items,
         methods: global_search_methods,

@@ -99,10 +99,36 @@ For a deploy's readiness probe, `Panel::readiness_route()` answers `GET {panel}/
 The panel needs a queue worker, run as the deployment guide describes, when it uses any of these:
 
 - `Panel::password_reset()` or `email_verification()`, which queue their emails;
-- a queued export, an XLSX export or an import, which each run as a queue batch;
+- a queued export or an XLSX export, which runs as a queue batch;
+- an import, which runs on a durable workflow of queue batches;
 - notifications that your own code queues with `notification::to(..).queue(..)`.
 
 On a `sync` default queue, that work runs inside the request instead, and `halogen:doctor` reports such a queue outside `local` and `testing`. A worker runs the code that it was compiled with, so restart it with the server on every deploy.
+
+An import keeps its run in the framework's workflow tables, and records each row that it writes in an `imported_rows` table, so that a run that a stopped worker left goes on without writing a row twice. A panel with an import needs both migrations:
+
+```rust,ignore
+// database/migrations/2026_01_01_000000_create_workflow_tables.rs
+laravel::workflow::tables!();
+```
+
+```rust,ignore
+// database/migrations/2026_01_01_000001_create_imported_rows_table.rs
+use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("imported_rows", |table| {
+            table.string("import_id").length(26);
+            table.big_integer("line");
+
+            table.primary(["import_id", "line"]);
+        })
+        .await
+}
+```
+
+Schedule the framework's `workflow:recover`, which requeues a run whose wake-up a stopped worker lost, and `workflow:prune`, which deletes the finished runs, as the [workflows guide](https://laravel.com/rust/docs/workflows#commands) describes. `laravel workflow:list --name=halogen.import.SubscriberResource` lists the runs of one resource's imports, `workflow:cancel {id}` stops one, and `workflow:retry {id}` resumes a failed one from the step that failed.
 
 ## Uploads and files
 

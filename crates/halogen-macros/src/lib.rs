@@ -9,6 +9,7 @@ mod catalog;
 mod cluster;
 mod columns;
 mod database_notification;
+mod import;
 mod input;
 mod options;
 mod page;
