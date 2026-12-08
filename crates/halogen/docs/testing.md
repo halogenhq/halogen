@@ -55,7 +55,8 @@ The module gives you:
 - `undo_url` and `toast_action_url`, which read the Undo and the Restore that a toast offers, for the request that its button sends;
 - `save_view`, `update_view` and `delete_view`, the Views menu's requests, with `saved_views` and `saved_view` to read the views that a user may apply;
 - the account flows' helpers: `with_multi_factor_challenge_passed` and the second factor's codes, `with_password_confirmed` for an action that asks the user to confirm it's them, `impersonated_by`, `impersonation_url` and `assert_impersonated_by` for an admin who acts as another user, and the email change's links;
-- `post_message` and the discussions' notification, mail and broadcast assertions, and `start_draft` and `sync_draft` for a collaborative field's document;
+- `post_message` and `post_page_message` with the discussions' notification, mail and broadcast assertions, and `start_draft` and `sync_draft` for a collaborative field's document;
+- `assert_activity_logged` and `assert_activity_not_logged`, which read the [activity log](activity-log.md#testing) of the panel that the requests go to;
 - `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks in the form of tests, `assert_store_conforms`, which runs a record store through its contract, and `assert_renderer_conforms`, the test that a renderer's own crate runs against the renderer contract;
 - `assert_resource_smoke`, a single call that opens a resource's list and pages, makes its writes, and makes sure that whatever the policy denies, the panel refuses;
 - `assert_schema_snapshot`, which keeps in a file what each role sees of a resource;
@@ -297,7 +298,7 @@ During the application's boot, the panel goes over its renderer, resources, page
 - a render hook whose component is empty or whose props don't serialize to JSON, and a stylesheet that is neither a path of the public directory nor a URL on an origin that the Content Security Policy allows in `style-src`;
 - from the application's configuration: a files disk that is public or not configured, a plugin's config section that isn't set, and an asset module, a stylesheet or a host theme with no file in the public directory.
 
-The application's boot also fails when two of its [panels](panel.md#several-panels) of one user type share an ID, and when two panels share a domain and a path, naming both.
+The application's boot also fails when two of its [panels](panel.md#several-panels) of one user type share an ID, and when two panels share a domain and a path, naming both. Each panel checks every place with the actions of every panel in it, those that a place adds for [one panel alone](actions.md#a-resource-or-a-page-that-several-panels-share) included, so an action is checked whichever panel shows it.
 
 A nested resource's exports and imports, bulk actions, list header actions, relation managers, sub-navigation of its own, widgets, navigation badge and soft deletes fail to compile rather than to boot.
 
@@ -423,7 +424,7 @@ Before the comparison, the snapshot is redacted, so that it reads the same on ev
 
 ## Visiting pages
 
-`app.halogen()` returns a `TestPanel` for the panel `Admin`, at the path that it registered, `/admin` unless `Panel::path` gives another. `app.halogen().panel::<Write>()` sends the requests to the panel `Write` instead, at its own path and, for a panel on a [domain](panel.md#domains), on its host, so that one test reaches each of the application's [panels](panel.md#several-panels) as their users do. Its helpers take the resource or the page as a type parameter, and return the framework's `TestRequest`, which you authenticate and send like any other request.
+`app.halogen()` returns a `TestPanel` for the panel `Admin`, at the path that it registered, `/admin` unless `Panel::path` gives another. `app.halogen().panel::<Write>()` turns it to the panel `Write` instead: its requests go to that panel's own path and, for a panel on a [domain](panel.md#domains), to its host, and the assertions that read a panel's [activity log](activity-log.md#testing) read that panel's. One test thus reaches each of the application's [panels](panel.md#several-panels) as their users do, and runs one action in each of them (see [In several panels](#in-several-panels)). Its helpers take the resource or the page as a type parameter, and return the framework's `TestRequest`, which you authenticate and send like any other request.
 
 Before sending the request, give the table the state that its controls would give it, as Filament's `searchTable`, `sortTable` and `filterTable` do:
 
@@ -739,7 +740,7 @@ async fn the_view_page_shows_the_post(app: Application) -> laravel::Result<()> {
 
 For each row, the list tells the table which abilities the policy grants, and `assert_record_allowed` and `assert_record_forbidden` read them: `view`, `update` and `delete`. A restore and a permanent delete aren't among them, so assert those through the state of `RestoreAction` and `ForceDeleteAction` on the record, as [The trash](#the-trash) does; `RecordAbility::Restore` and `ForceDelete` make the two assertions panic and say so. The assertions on record actions take the action as a type and the record by its route key, and look at the record's row on the list or the header of its edit and View pages. Each action there is shown, hidden or disabled. Its `visible` closure or its policy can hide it; its `disabled` closure can disable it, and so can its policy under `authorization_tooltip`, which turns the denial into the tooltip. Pass `assert_record_action_disabled` that tooltip, or `None` if there is none. A URL action such as "Open original" isn't a type but a value, so `assert_record_action_has_url` receives it the way the resource's `record_actions` adds it.
 
-A bulk action is visible when the selection bar would offer it: the toolbar lists it, inside a group or on its own, and at least one record on the page allows it. `assert_header_action_visible` reads the header of any of the resource's pages, with the [resource actions](actions.md#resource-actions) of the list and the create page and the record actions of the edit and View pages, each there when the policy lets the user run it. `assert_page_action_visible` reads the header of a schema page, a custom page or a dashboard, where the [page actions](actions.md#page-actions) appear that their `authorize` allows and their `visible` keeps. `assert_action_has_label` and `assert_action_has_color` look through all the page's lists of actions, groups included: rows, toolbar, the table's header and the page's own.
+A bulk action is visible when the selection bar would offer it: the toolbar lists it, inside a group or on its own, and at least one record on the page allows it. `assert_header_action_visible` reads the header of any of the resource's pages, with the [resource actions](actions.md#resource-actions) of the list and the create page and the record actions of the edit and View pages, each there when the policy lets the user run it. `assert_page_action_visible` reads the header of a schema page, a custom page or a dashboard, where the [page actions](actions.md#page-actions) appear that their `authorize` allows and their `visible` keeps. `assert_action_has_label` and `assert_action_has_color` look through all the page's lists of actions, groups included: rows, toolbar, the table's header and the page's own. Each reads the page of the panel that the request went to, so an action that a place shows in [one panel alone](actions.md#a-resource-or-a-page-that-several-panels-share) is visible there and missing from the others.
 
 Everyone on The Forge's staff can read the comment queue, yet only moderators and editors may act on it, so an author finds "Mark as spam" disabled and is told why:
 
@@ -1850,6 +1851,12 @@ async fn the_selected_readers_share_one_email(app: Application) -> laravel::Resu
 
 With the framework's Precognition headers, `precognition: true` and a `precognition-validate-only` that lists the fields to check, a run only validates, as a modal's step or footer action does before it goes on. Nothing runs: valid input answers `204`, and invalid input `422` with the fields' errors.
 
+### In several panels
+
+An action that several [panels](actions.md#several-panels) show is written once, and one test runs it in each. `call_action::<R, A>(..)` runs it in the panel `Admin`, and `app.halogen().panel::<Write>().call_action::<R2, A>(..)` in the panel `Write`, where `R2` may be the same resource or the one that the panel lists the model through, so the test asserts on its outcome in each, under each panel's access rule. The Forge's writers send a draft to review from the Posts list in `/admin`, and its contributors from a draft's edit page in `/write`: `call_action::<PostResource, SubmitForReview>(post.id, ())` and `panel::<Write>().call_action::<DraftResource, SubmitForReview>(draft.id, ())` run the same type, whose policy refuses a post that is already in review in both.
+
+A panel that doesn't list the action has no run of it: a run posted there answers `404`, as for an action that the place doesn't have, and so does an action that a shared resource or page adds with [`in_panel`](actions.md#a-resource-or-a-page-that-several-panels-share) for another panel. The page of each panel shows the actions that its places list, which `assert_record_action_visible`, `assert_header_action_visible` and `assert_page_action_visible` read there. A test of an action whose handler differs by panel through `halogen::is_panel::<Write>()` runs it in each panel and asserts on each outcome, and the [activity log](activity-log.md#testing) assertions read the log of the panel that the test's requests go to.
+
 ### Each record's outcome
 
 After a bulk run, the flash of the page it redirects to records the run's result for every selected record. `assert_outcome(key, outcome)` checks a single record against `Outcome::Succeeded`, `Rejected`, `Failed` or `NotAttempted`, all from the prelude. `bulk_outcome()` gives back the outcomes of the whole selection, in selection order, each with the record's title and the reason, and panics if no bulk run led to the page. `assert_partial()` checks for a run that did only part of its work, which its warning toast reports: a bulk run that wrote some of its records and not others, or any run that returned [`ActionResult::partial`](actions.md#partial-work-and-data).
@@ -2334,7 +2341,7 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Two checks guard a page action: the page's policy, and then the action's own `authorize`. Failing either one means `403`, which is also the answer for an action that `visible` hides or `disabled` disables, whereas an action name missing from the page means `404`. A page action that [requires a password confirmation](#password-confirmation), as The Forge's Invite staff does, runs only with `with_password_confirmed`.
+Two checks guard a page action: the page's policy, and then the action's own `authorize`. Failing either one means `403`, which is also the answer for an action that `visible` hides or `disabled` disables, whereas an action name missing from the page, in the panel that the request goes to, means `404`. A page action that [requires a password confirmation](#password-confirmation), as The Forge's Invite staff does, runs only with `with_password_confirmed`.
 
 A user whom the page's [`authorize_submit`](panel.md#who-may-submit) denies opens the same page without `page.hasSubmit`, with the denial's message in `page.submitDenial`, and a submit that they send anyway answers `403` with that message. The Forge's viewers and authors read the settings that way, under "Only editors change the settings.". A widget in the page's header or footer is read as on a dashboard (see [Widgets](#widgets)), and a [table under the form](panel.md#a-table-under-the-form) comes with the page, its state in the query string under `table`.
 
@@ -2564,7 +2571,7 @@ async fn a_save_dispatches_its_changes(app: Application) -> laravel::Result<()> 
 }
 ```
 
-Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run). A store-backed resource's writes dispatch the same events, with the record's key as the store names it.
+Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run) and leaves no entry in the [activity log](activity-log.md#testing). A store-backed resource's writes dispatch the same events, with the record's key as the store names it.
 
 ## Security events
 
@@ -2630,17 +2637,17 @@ With no fake in place, the notification lands in the user's drawer. Each page ca
 
 ## Discussions
 
-A record's [discussion](discussions.md) is JSON requests beside its pages, and three helpers send them as its side sheet does:
+A [discussion](discussions.md) is JSON requests beside the pages of its record or its page, and these helpers send them as its side sheet does:
 
-- `discussion::<R>(key)` reads the newest page of the record's discussion, a `DiscussionThread`;
-- `post_message::<R>(key, message)` posts a `MessageInput`: `MessageInput::new(body)`, a reply with `reply_to(id)`, and its mentions with `mention(&user)`, as the picker sends them, or `mention_key(key)`, as a forged request might. It answers `201` with a `DiscussionPosted`, whose `unnotified` holds the mentions that notified nobody;
+- `discussion::<R>(key)` reads the newest page of a record's discussion, a `DiscussionThread`, and `page_discussion::<P>()` the newest page of the page `P`'s;
+- `post_message::<R>(key, message)` posts a `MessageInput` in a record's discussion, and `post_page_message::<P>(message)` in a page's: `MessageInput::new(body)`, a reply with `reply_to(id)`, and its mentions with `mention(&user)`, as the picker sends them, or `mention_key(key)`, as a forged request might. Each answers `201` with a `DiscussionPosted`, whose `unnotified` holds the mentions that notified nobody;
 - `mention_candidates::<R>(key, search)` reads the picker's candidates, the users who may read the record.
 
-Each runs as a user with `acting_as`, and answers as the record's pages would refuse the user: `404` outside their query scope, and `403` when the policy doesn't let them read or, for a post, discuss the record.
+Each runs as a user with `acting_as`, in the panel that `panel::<Write>()` names or else in `Admin`, and answers as the record's or the page's own requests would refuse the user: `404` outside their query scope, and `403` when the policy doesn't let them read or, for a post, discuss the record. In a panel with tenancy, a page's discussion is the thread of the request's tenant, so a page's messages posted under one tenant never show under another.
 
 What a message notifies goes through the framework's fakes, and the prelude reads each:
 
-- under `laravel::notification::fake()`, `DiscussionNotificationAssertions` passes `assert_discussion_notified(&user)` when a discussion's notification was queued to the user, `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, and `assert_not_notified(&user)` when none was. `deliver_discussion_notification(&user)` delivers the first one queued to the user as the queue's worker would, checking again that they may read the record, so a test that takes the user's access away first sees the delivery dropped;
+- under `laravel::notification::fake()`, `DiscussionNotificationAssertions` passes `assert_discussion_notified(&user)` when a discussion's notification was queued to the user, `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, and `assert_not_notified(&user)` when none was. `deliver_discussion_notification(&user)` delivers the first one queued to the user as the queue's worker would, through the panel that the message was posted in, checking again that they may open that panel and read the discussion, so a test that takes the user's access away first sees the delivery dropped, and a delivered notification's Open action leads into the panel that it came from;
 - under `laravel::mail::fake()`, a delivery with the panel's `discussion_mail` queues its email, and `DiscussionMailAssertions` passes `assert_discussion_mailed(&user)` and `assert_discussion_not_mailed(&user)`;
 - under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message's post, edit or delete broadcast its ID on the record's channel.
 
@@ -2852,13 +2859,15 @@ For actions:
 | `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>(keys, input)` | `POST /admin/subscribers/bulk-actions/email-selected-subscribers`, with `{ "keys": [...], "input": {...} }` |
 | `global_search(search)` | `GET /admin/global-search?search=…` |
 
-For a record's discussion and its collaborative fields:
+For discussions and a record's collaborative fields:
 
 | Helper | Sends |
 |---|---|
 | `discussion::<PostResource>(key)` | `GET /admin/posts/{key}/discussion`, as JSON |
 | `post_message::<PostResource>(key, message)` | `POST /admin/posts/{key}/discussion`, with a `MessageInput` as JSON |
 | `mention_candidates::<PostResource>(key, search)` | `GET /admin/posts/{key}/discussion/mentions?search=…` |
+| `page_discussion::<BoardPage>()` | `GET /admin/board/discussion`, as JSON, the discussion of a page, under its cluster's path when it joins one |
+| `post_page_message::<BoardPage>(message)` | `POST /admin/board/discussion`, with a `MessageInput` as JSON |
 | `collaboration_draft::<PostResource>(key, field)` | `GET /admin/posts/{key}/fields/{field}/collaboration`, as JSON |
 | `start_draft::<PostResource>(key, field, &update)` | `POST /admin/posts/{key}/fields/{field}/collaboration`, with the update in base64 and `"initial": true` |
 | `sync_draft::<PostResource>(key, field, &update)` | `POST /admin/posts/{key}/fields/{field}/collaboration`, with the update in base64 and `"initial": false` |
@@ -2876,7 +2885,7 @@ For a record's other pages, and for pages, schema, custom or dashboard:
 | `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/website/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
 | `page_options::<AdminDashboard>(field)` | `GET /admin/fields/{field}/options`, the options of a relationship select among a dashboard's filters, under `/admin/{slug}` for a dashboard at a slug of its own |
 
-`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs and cell writes that follow it, `under::<MeetupResource>(key)` puts the resource requests that follow it under a parent record, for a nested resource, and `panel::<Write>()` sends them to another panel than `Admin`, at its path and on its domain (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
+`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs and cell writes that follow it, `under::<MeetupResource>(key)` puts the resource requests that follow it under a parent record, for a nested resource, and `panel::<Write>()` sends them to another panel than `Admin`, at its path and on its domain, and points the activity log's assertions at that panel's log (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
 
 ### Helpers without a request
 
@@ -2920,6 +2929,6 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `RunsImportWorkflows` | `Application` | `app.run_import_workflow::<R>(user, import)`, which advances an import's workflow step by step |
 | `BroadcastAssertions` | the broadcast fake | `assert_record_broadcast::<R, U>(key)`, `assert_notification_broadcast(&user, title)` |
 | `AssertsGlobalSearch` | `TestResponse` | `response.assert_global_search()` |
-| `ActivityLogAssertions` | `Application` | `assert_activity_logged::<R>(&key, matches)`, `assert_activity_not_logged::<R>(&key)` (see [Activity log](activity-log.md#testing)) |
+| `ActivityLogAssertions` | `TestPanel` | `assert_activity_logged::<R>(&key, matches)`, `assert_activity_not_logged::<R>(&key)`, on the log of the panel that the `TestPanel` names (see [Activity log](activity-log.md#testing)) |
 
 With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `SortDirection` and `Outcome`, and the functions `app_authentication_code`, `assert_panel_boots`, `assert_plugin_conforms`, `assert_store_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.

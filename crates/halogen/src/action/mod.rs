@@ -141,6 +141,7 @@ use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_fi
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::panel::AnyPanel;
+use crate::panel_id::PanelKey;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };
@@ -737,8 +738,9 @@ fn is_downloading() -> bool {
 
 /// The actions of the resource `R` in one place, such as its rows or a page's header, in the order
 /// they show: record actions, groups of them in a dropdown menu, and actions that run on no record.
+/// Those that [`in_panel`](Self::in_panel) adds show in one panel only.
 pub struct Actions<R: ModelResource> {
-    entries: Vec<Entry<R>>,
+    entries: Vec<(Option<PanelKey>, Entry<R>)>,
 }
 
 enum Entry<R: ModelResource> {
@@ -755,6 +757,14 @@ impl<R: ModelResource> Entry<R> {
             Self::Action(action) => vec![action],
             Self::Group(group) => group.actions(),
             Self::RecordLess(_) => Vec::new(),
+        }
+    }
+
+    /// The name of each of the entry's actions.
+    fn names(&self) -> Vec<&str> {
+        match self {
+            Self::RecordLess(action) => vec![action.name()],
+            entry => entry.actions().into_iter().map(RecordAction::name).collect(),
         }
     }
 
@@ -793,9 +803,9 @@ impl<R: ModelResource> Actions<R> {
     /// As [`add`](Self::add) does, and when the definition opens a page in a modal for an action
     /// other than `ViewAction`.
     pub fn add_with<A: Action<R>>(mut self, configure: impl FnOnce(Definition<A, R>) -> Definition<A, R>) -> Self {
-        assert_new(self.names(), A::NAME);
+        assert_new(self.names_in(None), A::NAME);
         self.entries
-            .push(Entry::Action(Box::new(RecordAction::new::<A>(configure))));
+            .push((None, Entry::Action(Box::new(RecordAction::new::<A>(configure)))));
         self
     }
 
@@ -805,9 +815,9 @@ impl<R: ModelResource> Actions<R> {
     ///
     /// When the resource has an action of the same name, or when `action` has no URL.
     pub fn add_url(mut self, action: UrlAction<R::Model>) -> Self {
-        assert_new(self.names(), &action.name);
+        assert_new(self.names_in(None), &action.name);
         self.entries
-            .push(Entry::Action(Box::new(RecordAction::from_url(action))));
+            .push((None, Entry::Action(Box::new(RecordAction::from_url(action)))));
         self
     }
 
@@ -818,10 +828,57 @@ impl<R: ModelResource> Actions<R> {
     /// When the resource has an action of the same name as one of the group's.
     pub fn group(mut self, group: ActionGroup<R>) -> Self {
         for action in group.actions() {
-            assert_new(self.names(), action.name());
+            assert_new(self.names_in(None), action.name());
         }
-        self.entries.push(Entry::Group(group));
+        self.entries.push((None, Entry::Group(group)));
         self
+    }
+
+    /// Adds the actions that `actions` adds, to show and run in the panel `P` alone, for a resource
+    /// that several panels share and that each shows its own way:
+    ///
+    /// ```ignore
+    /// actions
+    ///     .in_panel::<Admin>(|actions| actions.add::<SubmitForReview>())
+    ///     .in_panel::<Write>(|actions| {
+    ///         actions.add_with::<SubmitForReview>(|action| action.label(Portal::SubmitForReview).button())
+    ///     })
+    /// ```
+    ///
+    /// Another panel neither shows them nor runs them: a run posted there is a `404`, as for an action
+    /// that the place doesn't have. So one action may be added once for each panel, with a label, an
+    /// icon, a color or a visibility of its own in each.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, when an action of the same name shows in `P` already, and when
+    /// `actions` adds an action for another panel with a nested `in_panel`.
+    pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
+        let panel = PanelKey::of::<P>();
+        for (inner, entry) in actions(Self::new()).entries {
+            assert_same_panel(inner, panel);
+            for name in entry.names() {
+                assert_new(self.names_in(Some(panel)), name);
+            }
+            self.entries.push((Some(panel), entry));
+        }
+        self
+    }
+
+    /// The names of the actions that show in `panel` too, or of every action without one.
+    fn names_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .filter(move |(other, _)| overlaps(*other, panel))
+            .flat_map(|(_, entry)| entry.names())
+    }
+
+    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
+    fn shown(&self) -> impl Iterator<Item = &Entry<R>> {
+        self.entries
+            .iter()
+            .filter(|(panel, _)| shows_in(*panel))
+            .map(|(_, entry)| entry)
     }
 
     /// Adds the resource action `A`, which runs on no record.
@@ -857,15 +914,15 @@ impl<R: ModelResource> Actions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new(self.names(), action.name());
-        self.entries.push(Entry::RecordLess(Box::new(action)));
+        assert_new(self.names_in(None), action.name());
+        self.entries.push((None, Entry::RecordLess(Box::new(action))));
         self
     }
 
     /// The actions as the place shows them, such as the table's `recordActions`, with every field of
     /// their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.entries.iter().map(Entry::to_schema).collect()
+        self.shown().map(Entry::to_schema).collect()
     }
 
     /// The actions as `user` sees them, which the pages receive: their modals without the fields that
@@ -873,7 +930,7 @@ impl<R: ModelResource> Actions<R> {
     /// read-only.
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::with_capacity(self.entries.len());
-        for entry in &self.entries {
+        for entry in self.shown() {
             if let Entry::RecordLess(action) = entry {
                 items.push(action.schema_for(user).await?.into());
                 continue;
@@ -1032,33 +1089,57 @@ impl<R: ModelResource> Actions<R> {
 
     /// Whether the place shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
-        self.names().any(|action| action == name.as_str())
+        self.shown()
+            .flat_map(Entry::names)
+            .any(|action| action == name.as_str())
     }
 
     /// Every action that runs on a record, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &RecordAction<R>> {
-        self.entries.iter().flat_map(Entry::actions)
+        self.shown().flat_map(Entry::actions)
     }
 
     /// Every action that runs on no record.
     fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
-        self.entries.iter().filter_map(|entry| match entry {
+        self.shown().filter_map(|entry| match entry {
             Entry::RecordLess(action) => Some(&**action),
             _ => None,
         })
-    }
-
-    /// The name of every action.
-    fn names(&self) -> impl Iterator<Item = &str> {
-        self.actions()
-            .map(RecordAction::name)
-            .chain(self.record_less().map(RecordLessAction::name))
     }
 }
 
 /// Asserts that no action of `names` is named `name`, so that each name finds one action.
 fn assert_new<'a>(mut names: impl Iterator<Item = &'a str>, name: &str) {
     assert!(names.all(|other| other != name), "the action `{name}` is added twice");
+}
+
+/// Whether an entry of a place that shows in `panel`, or in every panel without one, shows in the
+/// panel that serves the request, or served the request that dispatched the current job. Outside a
+/// panel's request every entry shows, as the panel's boot checks each.
+pub(crate) fn shows_in(panel: Option<PanelKey>) -> bool {
+    let Some(panel) = panel else {
+        return true;
+    };
+    laravel::context::Context::current()
+        .and_then(|_| laravel::context::get_hidden::<String>(crate::panel::CURRENT))
+        .is_none_or(|current| current == panel.name)
+}
+
+/// Whether two entries of a place, each shown in one panel or in every panel, show in one panel
+/// together, where their names must differ.
+pub(crate) fn overlaps(first: Option<PanelKey>, second: Option<PanelKey>) -> bool {
+    first.is_none() || second.is_none() || first == second
+}
+
+/// Asserts that an entry that `in_panel::<P>` adds, which a nested `in_panel` may have given the
+/// panel `inner`, shows in `panel`.
+pub(crate) fn assert_same_panel(inner: Option<PanelKey>, panel: PanelKey) {
+    if let Some(inner) = inner.filter(|inner| *inner != panel) {
+        panic!(
+            "`in_panel::<{}>` adds an action that `in_panel::<{}>` shows in another panel",
+            panel.name, inner.name
+        );
+    }
 }
 
 /// The states of `actions`, which run on no record, for `user`, by name: those that the user may not

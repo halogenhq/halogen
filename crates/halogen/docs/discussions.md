@@ -6,6 +6,7 @@
 - [Messages](#messages)
 - [Mentions and notifications](#mentions-and-notifications)
 - [Email](#email)
+- [Several panels and tenants](#several-panels-and-tenants)
 - [Live discussions](#live-discussions)
 - [Retention](#retention)
 - [Testing](#testing)
@@ -25,7 +26,7 @@ The messages live in a table of your application, whose model Halogen implements
 
 - a ULID key, which orders the messages by the time they were posted;
 - the author's key, of the user model's key type. It is nullable, and set to null when the user is deleted, so that the discussion outlives the account and shows the message as a former user's;
-- the panel's path, and the discussion's context: the resource's slug and the record's key, or the page's slug, as text;
+- the panel's path, and the discussion's context: the resource's slug and the record's key, or the page's slug and, in a panel with tenancy, the key of the tenant it is held under, as text;
 - the key of the message it replies to, if it is a reply;
 - the body, as Markdown;
 - the keys of the users it mentions, as JSON;
@@ -52,7 +53,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A resource asks for its records' discussions with `discussions` in its `#[halogen::resource]` attribute, and a schema page asks for its own with `discussions` in `#[halogen::page]`. A record's discussion shows on its View and edit pages, and a page's on the page. The discussion's routes hang under the record at `discussion`, which no record page can take as its slug. The Forge's newsletter issues have one each, where the editors plan the next issue:
+A resource asks for its records' discussions with `discussions` in its `#[halogen::resource]` attribute, and a schema page asks for its own with `discussions` in `#[halogen::page]`. A record's discussion shows on its View and edit pages, and a page's on the page. The discussion's routes hang under the record at `discussion`, which no record page can take as its slug, and under the page at `{panel}/{page}/discussion`. The Forge's newsletter issues have one each, where the editors plan the next issue:
 
 ```rust,standalone_crate
 # use app::*;
@@ -167,6 +168,14 @@ An email waits on the queue like the notification it repeats, and is checked the
 
 The email is a `halogen::mail::DiscussionEmail`, whose subject is the notification's title, whose text quotes the start of the message, and whose button is the notification's Open link, to the page that this user reaches the discussion on when the email goes out. Its view is `halogen::mail.discussion-notification`, on laravel-rust's mail layout, and the application's mailer sends it as `config/mail` configures it. The job runs on the application's default queue connection, as the notification's delivery does.
 
+## Several panels and tenants
+
+Each panel holds its own discussions. A discussion's context names its panel's path, so when two [panels](panel.md#several-panels) show one record, such as a post that its writer opens in the contributors' portal at `/write` and its editor in the staff's panel at `/admin`, each panel has its own thread of it, under its own access rule, and turns discussions on with its own `discussions::<S>()`, which may name the same model.
+
+Each panel delivers its own discussions' notifications. A notification remembers the panel that its message was posted in, and that panel checks, as the notification and its email go out, that the reader may still open it and read the discussion there, and points the Open action at the page they reach the discussion on in that panel. A contributor whom an editor mentions in the portal is led back to the portal, and a member of the staff whom the portal keeps out is never notified from it.
+
+A record belongs to one tenant, so its discussion is its tenant's alone. A page has no record, so in a panel with tenancy a page's discussion is keyed under the tenant it is held in as well: the editors of The Forge and those of The Anvil each have a thread of their own on the same page, and neither reads the other's.
+
 ## Live discussions
 
 In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, `halogen.{panel}.{resource}.{key}` or `halogen.{panel}.{page}`, which the panel authorizes under the context's read access. The event carries the message's ID alone, never its text. Each open sheet loads the change as its own user, so the policy decides what each reader sees. It reads again every message it shows, back to the oldest that the user loaded, so an edit or a deletion of an older message shows as well as one of the newest. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls instead.
@@ -179,15 +188,15 @@ In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionC
 
 `halogen::testing` posts and reads discussions as a browser does, and the testing prelude brings in its assertions:
 
-- `app.halogen().discussion::<R>(key)` reads the first page of a record's discussion, as a `DiscussionThread`;
-- `post_message::<R>(key, MessageInput::new(body))` posts a message, which answers `201` with a `DiscussionPosted`, its `message` and its `unnotified` keys. `MessageInput` replies with `reply_to(id)`, and mentions with `mention(&user)` or `mention_key(key)`;
+- `app.halogen().discussion::<R>(key)` reads the first page of a record's discussion, as a `DiscussionThread`, and `page_discussion::<P>()` the first page of the page `P`'s;
+- `post_message::<R>(key, MessageInput::new(body))` posts a message in a record's discussion, and `post_page_message::<P>(message)` in a page's, which answer `201` with a `DiscussionPosted`, its `message` and its `unnotified` keys. `MessageInput` replies with `reply_to(id)`, and mentions with `mention(&user)` or `mention_key(key)`;
 - `mention_candidates::<R>(key, search)` reads the mention picker's candidates.
 
-A test runs each request as a user with `acting_as`. Under `laravel::notification::fake()`, `DiscussionNotificationAssertions` reads the notifications that a message queued:
+These requests go to the panel `halogen::Admin`, and `app.halogen().panel::<Write>()` sends them to another panel. A test runs each request as a user with `acting_as`. Under `laravel::notification::fake()`, `DiscussionNotificationAssertions` reads the notifications that a message queued:
 
 - `assert_discussion_notified(&user)` passes when a discussion notification was queued to the user, and `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, as a `halogen::schema::Notification` with its title, body and actions, as the message queued it;
 - `assert_not_notified(&user)` passes when none was;
-- `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would. A test can change the user's access first and see the delivery dropped, or read the delivered notification from the user's database notifications, with the Open action that leads to their page.
+- `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would, in the panel that its message was posted in. A test can change the user's access first and see the delivery dropped, or read the delivered notification from the user's database notifications, with the Open action that leads to their page.
 
 In a panel that mails the notification, the delivery dispatches its `SendDiscussionEmail`. Tests run dispatched jobs at once on laravel-rust's `sync` connection, so under `laravel::mail::fake()` the email is sent by the time the delivery returns, and `DiscussionMailAssertions` reads it: `assert_discussion_mailed(&user)` passes when a discussion's email was sent to the user's address, and `assert_discussion_not_mailed(&user)` when none was. The mail fake's own `assert_sent_where::<DiscussionEmail>(..)` reads the email's subject and its link. To change the user's access while the email waits, a test holds the job with `laravel::queue::fake().only::<SendDiscussionEmail>()`, delivers the notification, takes the job from the fake's `pushed::<SendDiscussionEmail>()`, drops the fake, changes the access, and runs the job with `dispatch_sync()`. Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel.
 
@@ -236,13 +245,14 @@ async fn a_mention_notifies_and_mails_only_those_who_may_read_the_post(app: Appl
 |---|---|
 | `laravel halogen:install --discussions` | Writes the model and the migration of `halogen_discussion_messages` |
 | `#[halogen::discussion(user = User)]` | Implements `DiscussionStore` for the model, and `Receives<DiscussionChannel>` for the user |
-| `Panel::discussions::<S>()` | Turns discussions on over the model `S`, after `database_notifications` |
+| `Panel::discussions::<S>()` | Turns discussions on over the model `S`, after `database_notifications`, in this panel |
 | `Panel::discussion_mail(reasons)` | Mails the notifications of the `DiscussionReason`s it names too, after `discussions` |
 | `#[halogen::resource(.., discussions)]` | Gives each record a discussion on its View and edit pages |
-| `#[halogen::page(.., discussions)]` | Gives a schema page a discussion |
+| `#[halogen::page(.., discussions)]` | Gives a schema page a discussion, one for each tenant in a panel with tenancy |
 | The policy's `discuss` | Who posts and replies; the read access by default |
 | The policy's `moderate_discussion` | Who edits and deletes the others' messages; nobody by default |
-| `GET`, `POST {panel}/{resource}/{key}/discussion` | A page of the discussion, and a new message |
+| `GET`, `POST {panel}/{resource}/{key}/discussion` | A page of a record's discussion, and a new message |
+| `GET`, `POST {panel}/{page}/discussion` | A page of a page's discussion, and a new message |
 | `GET {panel}/{resource}/{key}/discussion/mentions?search=` | The mention picker's candidates |
 | `PATCH`, `DELETE {panel}/{resource}/{key}/discussion/{message}` | Edits or deletes a message |
 | `DiscussionChanged` | Broadcast with the message's ID on the context's private channel |

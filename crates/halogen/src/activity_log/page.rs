@@ -2,7 +2,9 @@
 //! store, newest first, filtered by actor, resource, event and date, searched by record key.
 //!
 //! An entry of a record that the viewer may not `view` is left out of the page, and so is every
-//! entry of a resource whose records they may not list. The store can't ask the policies, so the
+//! entry of a resource whose records they may not list. Under a tenant, the entries of a record that
+//! no longer exists show only when they were written under the viewer's tenant, which the policy
+//! can't check once the record is gone. The store can't ask the policies, so the
 //! source reads the entries in chunks and keeps those that the viewer may see until it fills the
 //! page; it counts none, and the pagination offers the next page while this one is full.
 
@@ -171,6 +173,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.without_record = false;
         }
 
+        let tenant = super::tenant_key();
         let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
         let (mut skipped, mut rows) = (0, Vec::new());
         loop {
@@ -181,6 +184,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             for (entry, reach) in chunk.into_iter().zip(reach) {
                 let url = match (&entry.resource, reach) {
                     (_, Some(ActivityReach::Hidden)) => continue,
+                    (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
                     (Some(slug), Some(ActivityReach::Viewable { route_key })) => resources
                         .iter()
                         .find(|resource| resource.slug() == slug && resource.parent_model().is_none())
@@ -213,6 +217,13 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             }
         }
     }
+}
+
+/// Whether `entry`, whose record is gone, was written under `tenant`, the viewer's: the policy can't
+/// say whose a record was once it is gone, so under a tenant the page keeps only its own tenant's.
+/// Without one, as in a panel without tenancy, every entry is.
+fn is_under<U>(entry: &StoredActivity<U>, tenant: Option<&str>) -> bool {
+    tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant))
 }
 
 /// Narrows `query` by one of the table's filters.
@@ -319,6 +330,30 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn entry(tenant: Option<&str>) -> StoredActivity<()> {
+        StoredActivity {
+            id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
+            actor: None,
+            resource: Some("posts".into()),
+            record_key: Some("7".into()),
+            event: "deleted".into(),
+            batch: None,
+            batch_size: None,
+            tenant: tenant.map(str::to_owned),
+            changes: Vec::new(),
+            created_at: "2026-12-09T09:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn a_gone_records_entries_show_under_their_own_tenant_alone() {
+        assert!(is_under(&entry(Some("forge")), Some("forge")));
+        assert!(!is_under(&entry(Some("anvil")), Some("forge")));
+        assert!(!is_under(&entry(None), Some("forge")));
+        assert!(is_under(&entry(Some("anvil")), None));
+        assert!(is_under(&entry(None), None));
+    }
 
     #[test]
     fn the_filters_narrow_the_query() {

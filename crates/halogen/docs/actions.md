@@ -42,6 +42,10 @@
 - [Page actions](#page-actions)
   - [Menus in a page's header](#menus-in-a-pages-header)
   - [On a custom page](#on-a-custom-page)
+- [Several panels](#several-panels)
+  - [One action in each panel's resources](#one-action-in-each-panels-resources)
+  - [A resource or a page that several panels share](#a-resource-or-a-page-that-several-panels-share)
+  - [The panel in the action's code](#the-panel-in-the-actions-code)
 - [User menu actions](#user-menu-actions)
 - [URL actions](#url-actions)
 - [Form actions](#form-actions)
@@ -59,7 +63,7 @@
 
 A panel's users do more than create, edit and delete records. They publish a post, approve a comment, or pull a partner's feed into the magazine. That work belongs to the application rather than to the panel, and Halogen calls each such operation an action. Every action is a Rust type. `#[derive(halogen::Action)]` gives the type its name on the wire, in kebab case, so `PublishSelected` travels as `publish-selected`, and the trait of the action's kind ties it to the resource or the page that owns it.
 
-No code names an action by a string. A resource lists one with `actions.add::<Publish>()`, a test runs it with `call_action::<PostResource, Publish>(..)`, and a notification's button runs it with `run::<CommentResource, Approve>(..)`. Naming an action where it doesn't belong, in another resource's list or another page's header, is a compile error.
+No code names an action by a string. A resource lists one with `actions.add::<Publish>()`, a test runs it with `call_action::<PostResource, Publish>(..)`, and a notification's button runs it with `run::<CommentResource, Approve>(..)`. Naming an action where it doesn't belong, in another resource's list or another page's header, is a compile error. An action is written once, whichever panels show it: each [panel](#several-panels) of the application lists it where and as it chooses, and one that doesn't list it doesn't run it.
 
 | Kind | Declared as | Runs on | Shows in |
 |---|---|---|---|
@@ -138,9 +142,9 @@ impl Action<PostResource> for Publish {
 - `authorize` decides whether the user may run the action on a record, usually through a policy method. A record that it denies shows no trigger for the action, unless the action [shows the denial](#when-the-policy-denies).
 - `handle` does the work and returns the [result](#results-and-notifications) that the user sees. Its writes go through the model, as `post.update().published(true).await` does, so the model's hooks and events run.
 
-An action may serve several resources of one model. The Forge's `Approve` implements `Action<R>` for every `R: ModelResource<Model = Comment, User = User>`, so the comments queue and the Comments page of a post run the same type.
+An action may serve several resources of one model. The Forge's `Approve` implements `Action<R>` for every `R: ModelResource<Model = Comment, User = User>`, so the comments queue and the Comments page of a post run the same type, and so may the resources of several panels (see [Several panels](#several-panels)).
 
-A run posts to `{panel}/{resource}/{key}/actions/{name}`, where `{resource}` is the resource's whole slug, its [cluster's](resources.md#a-resource-in-a-cluster) path included. It takes these steps, in order:
+A run posts to `{panel}/{resource}/{key}/actions/{name}`, where `{resource}` is the resource's whole slug, its [cluster's](resources.md#a-resource-in-a-cluster) path included. A name that none of the resource's places lists, in the panel that serves the request, answers `404`. The run takes these steps, in order:
 
 1. It finds the record within the resource's `query` scope, and answers `404` for a key outside it.
 2. It checks that the record offers the action to this user. When `authorize` denies the record, `visible` hides the action on it or `disabled` disables it there, the run answers `403` with the denial's message. The page offers an action only on the records that offer it, so this step refuses a hand-made request, or one from a page that loaded before the user's rights changed.
@@ -229,12 +233,13 @@ Each function receives an empty list and returns it with what it adds:
 | Method | Adds |
 |---|---|
 | `add::<A>()` | A record action to an `Actions` list, or a bulk action to a `BulkActions` list |
-| `add_with::<A>(\|definition\| ..)` | An action, with a closure that adjusts its definition, as a [built-in action](#built-in-actions) often needs |
+| `add_with::<A>(\|definition\| ..)` | An action, with a closure that adjusts its definition, as a [built-in action](#built-in-actions) often needs, or as a place shows an action its own way, with a label, an icon, a color or a visibility of its own |
 | `add_collection::<A>()` | A [collection action](#collection-actions), which runs once on the whole selection |
 | `add_resource_action::<A>()` | A [resource action](#resource-actions), which runs on no record |
 | `add_url(action)` | A [URL action](#url-actions), which opens a page |
 | `add_export()`, `add_import()` | The list's [export and import](#the-export-and-the-import) |
 | `group(group)` | An `ActionGroup` or a `BulkActionGroup`, which gathers several actions into one menu (see [Groups](#groups)) |
+| `in_panel::<P>(\|actions\| ..)` | The actions that the closure adds, which show and run in the panel `P` alone, for a resource that [several panels](#a-resource-or-a-page-that-several-panels-share) register |
 
 A list that the resource declares replaces the default whole: the edit page keeps Delete only when `edit_header_actions` adds `DeleteAction`. The edit and View pages show each record action as their record's row would show it, with the resource actions beside them. A resource over a [record store](resources.md#a-resource-over-a-store) takes its defaults from its pages and its store: Edit only when it has an edit page, and Delete only when its store deletes.
 
@@ -246,7 +251,7 @@ The compiler accepts an action into a list only when the action belongs to that 
 
 - a record action stands where there is no record, as in the list's header or the create page's, or a resource action stands in a row;
 - the export or the import stands somewhere other than the list's header or the toolbar, stands without the `fn export` or `fn import` that configures it, or is configured and shown nowhere. `ExportBulkAction` counts as the export for this check, so it needs `fn export` as well;
-- two actions in one place have the same name, or an action takes the name of a built-in action;
+- two actions that one place shows in one panel have the same name, or an action takes the name of a built-in action;
 - a modal could never be submitted, because its fields' conditions depend on one another in a cycle (see [Modals and input](#modals-and-input));
 - two key bindings of one page clash, or a binding is one that the browser can't match (see [Key bindings](#key-bindings));
 - an [`ImpersonateAction`](#acting-as-another-user) stands in a panel without impersonation.
@@ -1667,7 +1672,7 @@ The request validates the input, authorizes the run and counts it against the ac
 - a bulk action freezes the selected keys and runs them in chunks of 100 records, one job each, on up to 100,000 records rather than the table's [`max_selectable_records`](#the-selection);
 - a bulk [collection action](#collection-actions) runs as one job over every selected record that the user may run it on, under the table's `max_selectable_records`.
 
-While the run goes on, every page shows it under the top bar with its progress and a button that cancels it. The progress arrives live on the user's channel in a panel that [broadcasts](panel.md#realtime), and the page polls it otherwise. Cancelling skips the jobs that haven't started. Once the run ends, a [database notification](panel.md#database-notifications) sums it up as a toast would: what ran, what was skipped and why, and what wasn't attempted. So a queued action needs the panel's `database_notifications()` and a [queue worker](deployment.md#queue-workers), and it neither downloads a file, nor shows its outcome at once, nor offers an undo. A queued action that [requires a password confirmation](#requiring-a-password-confirmation) asks for it in the request that queues it, and its jobs run under that confirmation.
+While the run goes on, every page shows it under the top bar with its progress and a button that cancels it. The progress arrives live on the user's channel in a panel that [broadcasts](panel.md#realtime), and the page polls it otherwise. Cancelling skips the jobs that haven't started. Once the run ends, a [database notification](panel.md#database-notifications) sums it up as a toast would: what ran, what was skipped and why, and what wasn't attempted. So a queued action needs the panel's `database_notifications()` and a [queue worker](deployment.md#queue-workers), and it neither downloads a file, nor shows its outcome at once, nor offers an undo. A queued action that [requires a password confirmation](#requiring-a-password-confirmation) asks for it in the request that queues it, and its jobs run under that confirmation. The jobs inherit the panel that the request served, so they find the action in the same panel's list.
 
 `#[halogen::resource]` generates each resource's job and batch callback in the application's crate, as it does its queries, and the [test kit](testing.md) asserts that a run was queued and runs its batch.
 
@@ -1853,11 +1858,11 @@ The export and the import stand where resource actions stand, in the header or t
 
 ## Page actions
 
-A page action also works on no record. It runs from the header of one of the panel's own pages: a [schema page](panel.md#schema-pages), which Halogen draws from its form, a [custom page](plugins.md#custom-pages), whose content a component of an asset module renders, or a [dashboard](panel.md#dashboards), above its widgets. It implements `PageAction<P>` for its page `P`, of any of these kinds. Its `authorize` and `handle` take the user alone, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`. The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as `actions.add::<PurgeCache>()`, and an action that belongs to another page fails to compile there.
+A page action also works on no record. It runs from the header of one of the panel's own pages: a [schema page](panel.md#schema-pages), which Halogen draws from its form, a [custom page](plugins.md#custom-pages), whose content a component of an asset module renders, or a [dashboard](panel.md#dashboards), above its widgets. It implements `PageAction<P>` for its page `P`, of any of these kinds. Its `authorize` and `handle` take the user alone, and its `definition` is an `ActionDefinition<(), I>`, whose `visible` and `disabled` closures receive `&()`. The page lists it in `fn header_actions(actions: PageActions<Self>) -> PageActions<Self>`, as `actions.add::<PurgeCache>()`, or as `actions.add_with::<PurgeCache>(|definition| ..)` to adjust its definition on this page, and an action that belongs to another page fails to compile there.
 
 A page action's modal collects input as a record action's does, as The Forge's "Invite staff" collects a repeater of colleagues in a slide-over, behind the admin's [password confirmation](#requiring-a-password-confirmation), and its [file fields](#file-fields) upload for it. A relationship select can't stand in it, since such a select needs a resource's form: a page that lists an action whose modal holds one panics as it lists it.
 
-The page receives the actions of its header as the user may see them: without an action that `visible` hides, without one that `authorize` denies unless the action [shows the denial](#when-the-policy-denies), and with one that `disabled` disables shown disabled. An action runs at `POST {panel}/{slug}/actions/{name}`, under the page's own authorization first, then under the action's `authorize`, `visible` and `disabled`. A name that the page doesn't list answers `404`, and an action that is denied, hidden or disabled answers `403`, since the page never sends such a request. The run happens inside the page's `transaction`: a schema page's is the panel's database transaction when the panel has [`database_transactions()`](panel.md#writes), as its `submit`'s is, while a custom page or a dashboard implements `PanelPage::transaction` itself, whose default runs the writes without one (see [Handlers](plugins.md#handlers)). The modal, the Precognition requests, the [rate limit](#rate-limits) and the result work as they do for any other action.
+The page receives the actions of its header as the user may see them: without an action that `visible` hides, without one that `authorize` denies unless the action [shows the denial](#when-the-policy-denies), and with one that `disabled` disables shown disabled. An action runs at `POST {panel}/{slug}/actions/{name}`, under the page's own authorization first, then under the action's `authorize`, `visible` and `disabled`. A name that the page doesn't list in the panel that serves the request answers `404`, and an action that is denied, hidden or disabled answers `403`, since the page never sends such a request. The run happens inside the page's `transaction`: a schema page's is the panel's database transaction when the panel has [`database_transactions()`](panel.md#writes), as its `submit`'s is, while a custom page or a dashboard implements `PanelPage::transaction` itself, whose default runs the writes without one (see [Handlers](plugins.md#handlers)). The modal, the Precognition requests, the [rate limit](#rate-limits) and the result work as they do for any other action.
 
 After a correction goes in, The Forge's Settings page purges the website's cache once the editor confirms:
 
@@ -1906,7 +1911,7 @@ The policy method of a schema page's `#[halogen::page(policy = ..)]` authorizes 
 
 ### Menus in a page's header
 
-`PageActionGroup` gathers several of a page's actions into one menu, as `ActionGroup` does for a record's. `PageActions::group(group)` places it among the header's other actions, and the group takes the actions with `add::<A>()`, typed by the same page. Its trigger is an icon button unless `button()` or `link()` shows it otherwise, and it takes the [trigger](#triggers) options that shape that button, such as `label`, `icon`, `color` and `outlined()`. A group added to the group with `group(section)` becomes a section of the menu, set apart from the others by a divider and headed by its label when it has one. `dropdown_placement` and `dropdown_width` place and size the menu as they do for an `ActionGroup`.
+`PageActionGroup` gathers several of a page's actions into one menu, as `ActionGroup` does for a record's. `PageActions::group(group)` places it among the header's other actions, and the group takes the actions with `add::<A>()`, or `add_with::<A>(|definition| ..)`, typed by the same page. Its trigger is an icon button unless `button()` or `link()` shows it otherwise, and it takes the [trigger](#triggers) options that shape that button, such as `label`, `icon`, `color` and `outlined()`. A group added to the group with `group(section)` becomes a section of the menu, set apart from the others by a divider and headed by its label when it has one. `dropdown_placement` and `dropdown_width` place and size the menu as they do for an `ActionGroup`.
 
 The menu shows the actions that the user may see, and a group in which the user sees none of them doesn't show at all. Every action keeps its own name across the header, inside groups and out, and one added twice panics as the page lists it. A run goes to the action's own endpoint, wherever the action stands.
 
@@ -1942,6 +1947,93 @@ A custom page's header belongs to the panel, not to the page's component. `Custo
 The page's `authorize` stands in for a schema page's policy. A user whom it refuses gets `403` from a run, with the refusal's message, before the action's own `authorize` is consulted. The boot checks a custom page's actions as it does a schema page's: their labels, and their [key bindings](#key-bindings) against each other and against the panel's.
 
 `laravel make:halogen-action ShareCalendar --page Calendar --input` writes a page action of the custom page `CalendarPage`, whose `authorize` calls `CalendarPage::authorize(user)`, together with its test, which runs it through `call_page_action::<CalendarPage, ShareCalendar>(..)` (see [Testing](testing.md#custom-pages)). For a schema page, the generated `authorize` asks the page's policy method instead.
+
+## Several panels
+
+An application may serve several audiences from [panels of their own](panel.md#several-panels), as The Forge serves its staff from `/admin` and its freelance contributors from `/write`. An action is written once, whichever panels show it: its input, its `authorize`, its confirmation, its handler and its toast. Each panel decides only where the action shows and how its trigger looks, through the lists of the resources and pages that the panel registers, and a panel that lists the action nowhere doesn't run it: a run posted there answers `404`, as for any action that a place doesn't have.
+
+Filament configures an action that several panels share through each panel's own configuration, which names the panel by a string. Halogen keeps both the action and the panel types, so each list that shows the action is checked against the action's resource or page by the compiler, and a configuration for a panel that doesn't exist fails to compile.
+
+### One action in each panel's resources
+
+A panel usually lists a model through a resource of its own, as the contributors' portal lists the posts of its contributors as drafts, beside the staff's posts list in `/admin`. An action that implements `Action<R>` for every resource of its model serves both, and each resource lists it where its panel needs it, with `add_with` giving it a label, an icon, a color or a visibility of its own there. The Forge's writers send a draft to review from a row of the Posts list in `/admin`, and its contributors from the primary button of a draft's edit page in `/write`, labelled in the portal's own words; the policy, the confirmation and the toast are the same in both:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{Action, ActionDefinition, ActionResult, Icon, ModelResource};
+use laravel::auth::Access;
+
+use crate::models::{Post, PostPolicy, Stage, User};
+
+/// Sends a draft to the editors' review, from any resource of the posts in any panel.
+#[derive(Action)]
+pub struct SubmitForReview;
+
+impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
+        definition
+            .label("Submit for review")
+            .icon(Icon::Send)
+            .requires_confirmation()
+            .modal_description("The editors read it next, and you can't change it while they do.")
+            .visible(|post| post.stage == Stage::Draft)
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(PostPolicy::update(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        post.update().stage(Stage::InReview).await?;
+        Ok(ActionResult::success("Sent to review."))
+    }
+}
+# fn main() {}
+```
+
+The staff's `PostResource` lists it in its rows with `actions.add::<SubmitForReview>()`, and the portal's drafts resource in its edit page's header with `actions.add_with::<SubmitForReview>(|action| action.label(Portal::SubmitForReview).button().color(Color::Primary))`, whose label comes from the portal's [catalog](panel.md#several-panels). A test of each runs the same type, `call_action::<PostResource, SubmitForReview>(..)` in `/admin` and `panel::<Write>().call_action::<DraftResource, SubmitForReview>(..)` in `/write`.
+
+### A resource or a page that several panels share
+
+A resource that several panels register, or a page that `page_with` and `custom_page_with` register in several panels, has one list of actions in each place. `in_panel::<P>(|actions| ..)` adds actions that show and run in the panel `P` alone, beside those that show in every panel. `Actions`, `BulkActions` and `PageActions` all take it, so a row, the toolbar, a page's header and a page action may each differ by panel:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::action::{ActionGroup, Actions, DeleteAction, EditAction};
+use halogen::{Admin, PanelId};
+
+use crate::admin::actions::{Feature, Publish};
+use crate::admin::resources::PostResource;
+
+/// The contributors' portal.
+pub struct Write;
+
+impl PanelId for Write {
+    const ID: &'static str = "write";
+}
+
+/// The staff publish and feature a post from its row, and the contributors only edit it.
+fn record_actions(actions: Actions<PostResource>) -> Actions<PostResource> {
+    actions
+        .in_panel::<Admin>(|actions| {
+            actions
+                .add::<Publish>()
+                .group(ActionGroup::new().add::<Feature>().add::<EditAction>().add::<DeleteAction>())
+        })
+        .in_panel::<Write>(|actions| actions.add_with::<EditAction>(|action| action.label("Keep writing")))
+}
+# fn main() {}
+```
+
+One action may be added once for each panel, with a label, an icon, a color or a visibility of its own in each, as `EditAction` is above. Two places that show one action in one panel, such as an `add` for every panel and an `in_panel` for one of them, keep the list from being built, with a panic that names the action. An `in_panel` nested in another names the panel of the outer one or none, and one that names another panel panics too. A page's header differs by panel the same way: the Calendar that both of The Forge's panels show could offer `actions.in_panel::<Write>(|actions| actions.add::<PitchTalk>())` to the contributors alone.
+
+The panel's boot checks every place with every panel's actions in it, so a label, a modal or a key binding that one panel shows is checked as any other. Outside a panel's request, as in a test that calls the list's `to_schema()` itself, every action shows.
+
+### The panel in the action's code
+
+An action's handler, its `authorize` or its `definition`'s closures may differ by panel too. `halogen::is_panel::<Write>()` says whether the panel `Write` serves the request, or served the request that dispatched the current job, as for a [queued](#queued-actions) run, so a shared action decides by a type rather than a string: a toast that thanks a contributor in the portal and informs an editor in `/admin`, or a run that writes a note in the portal's own log. Outside a panel's request, no panel is current, and `is_panel` answers `false` (see [The panel in context](panel.md#the-panel-in-context)).
 
 ## User menu actions
 

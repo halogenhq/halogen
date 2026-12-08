@@ -51,6 +51,9 @@ pub struct NewActivity {
     pub event: String,
     /// The bulk run that the entry belongs to, which its other records' entries share.
     pub batch: Option<String>,
+    /// The key of the tenant that the write ran under, as text, in a panel with tenancy: the
+    /// Activity page shows the entries of a record that no longer exists only under that tenant.
+    pub tenant: Option<String>,
     /// The fields that the write changed, projected and masked.
     pub changes: Vec<FieldChange>,
 }
@@ -109,6 +112,8 @@ pub struct StoredActivity<U> {
     pub batch: Option<String>,
     /// How many entries the bulk run of the entry wrote.
     pub batch_size: Option<u64>,
+    /// The key of the tenant that the write ran under, as text.
+    pub tenant: Option<String>,
     /// The fields that the write changed, as the event carried them.
     pub changes: Vec<FieldChange>,
     /// When it happened, in RFC 3339.
