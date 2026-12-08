@@ -124,6 +124,8 @@ fn generate() -> String {
         RenderHook,
         RenderHookComponent,
         Broadcasting,
+        PresenceMember,
+        FieldFocus,
         Icon,
         IconAlias,
         Color,

@@ -11,6 +11,7 @@ use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
 use std::sync::{Arc, LazyLock};
 
 use laravel::auth::Ability;
+use laravel::inertia;
 use serde_json::Value;
 
 use crate::action::{MenuAction, UserMenuAction};
@@ -1264,6 +1265,28 @@ pub(crate) async fn badges<U: PanelUser>(
         badges.extend(item_badge(panel, user, item).await?);
     }
     Ok(badges)
+}
+
+/// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
+/// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
+/// whose badge the user may see reloads them, throttled, in place of the next page's reload.
+pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> laravel::Result<inertia::Prop> {
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(&panel) {
+        for resource in &panel.resources {
+            if resource.should_register_navigation()
+                && resource.navigation_badge(&user).is_some()
+                && resource.can_view_any(&user).await?
+            {
+                listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
+            }
+        }
+    }
+    let prop = inertia::optional(async move || badges(&panel, &user).await);
+    Ok(match listeners.is_empty() {
+        true => prop,
+        false => crate::broadcast::live(prop, &listeners),
+    })
 }
 
 /// Whether an item that `user` may be shown has a badge, which the pages then load.

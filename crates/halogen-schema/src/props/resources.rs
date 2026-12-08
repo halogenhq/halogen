@@ -215,6 +215,10 @@ pub struct ResourcesEditProps {
     /// sub-navigation of the cluster that the resource joins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
+    /// The name of the record's presence channel without its `presence-` prefix, in a panel that
+    /// broadcasts: the form shows who else has the record open, and the field each of them is in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub presence: Option<String>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,

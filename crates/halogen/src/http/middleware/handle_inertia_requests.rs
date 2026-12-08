@@ -134,10 +134,10 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
-        let badges = member.clone().filter(|_| has_badges).map(|user| {
-            let panel = self.0.clone();
-            inertia::optional(async move || navigation::badges(&panel, &user).await)
-        });
+        let badges = match member.clone().filter(|_| has_badges) {
+            Some(user) => Some(navigation::badges_prop(self.0.clone(), user).await?),
+            None => None,
+        };
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
             panel = self.with_navigation(panel, user, attributes, &locale);
@@ -145,7 +145,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let panel_user = user
             .as_ref()
             .zip(attributes.as_ref())
-            .map(|(user, attributes)| self.panel_user(user, attributes))
+            .map(|(user, attributes)| panel_user(&self.0, user, attributes))
             .transpose()?;
         // A hook's props for the user, which a page that shows one of those hooks asks for.
         let hook_props = member
@@ -239,30 +239,34 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
                 .once_as(format!("halogen.userMenu.{key}")),
         )
     }
+}
 
-    /// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
-    /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
-    /// `email` attribute when the model has one. `attributes` is the user as JSON.
-    fn panel_user(&self, user: &U, attributes: &Value) -> laravel::Result<schema::PanelUser> {
-        let text = |key: &str| attributes.get(key).and_then(Value::as_str).map(str::to_owned);
-        let id = serde_json::to_value(user.auth_id())?;
-        let name = match &self.0.user_name {
-            Some(name) => name(user),
-            None => text("name")
-                .or_else(|| text(U::LOGIN_FIELD))
-                .unwrap_or_else(|| id.to_string()),
-        };
-        let avatar_url = match &self.0.user_avatar {
-            Some(avatar) => avatar(user),
-            None => text("avatar_url"),
-        };
-        Ok(schema::PanelUser {
-            id,
-            name,
-            email: text("email"),
-            avatar_url,
-        })
-    }
+/// The user's name and avatar as the panel's `user_name` and `user_avatar` give them, or else
+/// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
+/// `email` attribute when the model has one. `attributes` is the user as JSON.
+pub(crate) fn panel_user<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    attributes: &Value,
+) -> laravel::Result<schema::PanelUser> {
+    let text = |key: &str| attributes.get(key).and_then(Value::as_str).map(str::to_owned);
+    let id = serde_json::to_value(user.auth_id())?;
+    let name = match &panel.user_name {
+        Some(name) => name(user),
+        None => text("name")
+            .or_else(|| text(U::LOGIN_FIELD))
+            .unwrap_or_else(|| id.to_string()),
+    };
+    let avatar_url = match &panel.user_avatar {
+        Some(avatar) => avatar(user),
+        None => text("avatar_url"),
+    };
+    Ok(schema::PanelUser {
+        id,
+        name,
+        email: text("email"),
+        avatar_url,
+    })
 }
 
 /// The shell that the first page paints before the bundle runs, by the layout that its component

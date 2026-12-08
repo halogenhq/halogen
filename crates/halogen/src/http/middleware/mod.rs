@@ -14,6 +14,7 @@ pub use authenticate::Authenticate;
 pub(crate) use authenticate::{note_denial, panel_access};
 pub use handle_appearance::{COOKIE, HandleAppearance, SCHEME_COOKIE, appearance, is_dark};
 pub use handle_inertia_requests::HandleInertiaRequests;
+pub(crate) use handle_inertia_requests::panel_user;
 pub use page_expired::PageExpired;
 pub use redirect_if_authenticated::RedirectIfAuthenticated;
 pub use require_verified_email::RequireVerifiedEmail;

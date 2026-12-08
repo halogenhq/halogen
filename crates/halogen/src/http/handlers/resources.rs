@@ -666,6 +666,18 @@ async fn record_page<U: PanelUser>(
         });
         props = props.with("heading", heading);
     }
+    // In a panel that broadcasts, the edit form follows the saves that other browsers make, and shows
+    // who else has the record open.
+    let record = match operation {
+        Operation::Edit => {
+            let (record, presence) = crate::broadcast::edit_record(panel, resource.slug(), key, record);
+            if let Some(presence) = presence {
+                props = props.with("presence", presence);
+            }
+            record
+        }
+        _ => inertia::Prop::value(record),
+    };
     let props = props
         .with("resource", schema_prop)
         .with("record", record)

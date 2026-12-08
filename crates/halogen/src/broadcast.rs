@@ -5,8 +5,8 @@
 //!
 //! The panel's own listeners hear its write events, [`RecordCreated`], [`RecordUpdated`],
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], once the write commits, and broadcast a
-//! [`RecordsChanged`], which carries the record's IDs alone, to the browsers of everyone but the tab
-//! that wrote it. The channels are private, and the panel authorizes them at
+//! [`RecordsChanged`], which carries the IDs of the record and of its writer alone, to the browsers
+//! of everyone but the tab that wrote it. The channels are private, and the panel authorizes them at
 //! `POST {panel}/broadcasting/auth`, under its own middleware:
 //!
 //! | Channel | Who may subscribe |
@@ -15,12 +15,15 @@
 //! | `halogen.{panel}.{resource}.{key}` | A user who may open the record's View page or edit it |
 //! | `halogen-user.{key}` | The user whose key it is, for their notifications |
 //!
-//! `{panel}` is the panel's path without its slashes, as `admin`, and `{resource}` the resource's
-//! slug, a cluster's `/` written `;`.
+//! The record's channel is also a presence channel, `presence-halogen.{panel}.{resource}.{key}`,
+//! which the same users join from the record's edit page, as the [`PresenceMember`] that the others
+//! see, and on which each form tells the others the field its user is in
+//! ([`FieldFocus`](crate::schema::props::FieldFocus)). `{panel}` is the panel's path without its
+//! slashes, as `admin`, and `{resource}` the resource's slug, a cluster's `/` written `;`.
 
 use std::sync::Arc;
 
-use laravel::broadcast::{self, Broadcast, Channel, Channels};
+use laravel::broadcast::{self, Broadcast, Channel, Channels, Member};
 use laravel::config::Config;
 use laravel::container::Registrar;
 use laravel::event::Event;
@@ -32,6 +35,7 @@ use serde_json::Value;
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::http::PanelUser;
 use crate::resource::RecordPage;
+use crate::schema::props::PresenceMember;
 use crate::{Panel, Resource, schema};
 
 /// The name that a database notification broadcast to its user arrives under, on their
@@ -43,8 +47,8 @@ pub(crate) const NOTIFICATION_EVENT: &str = "halogen.notification";
 const RECORDS_THROTTLE: std::time::Duration = std::time::Duration::from_secs(2);
 
 /// A panel wrote a record of one of its resources: it created, updated, deleted or ran an action on
-/// it. It carries the record's IDs alone, never its values, since everyone on the channel receives
-/// it, and each browser that shows the record reloads it under its user's policy.
+/// it. It carries IDs alone, the record's and its writer's, never its values, since everyone on the
+/// channel receives it, and each browser that shows the record reloads it under its user's policy.
 ///
 /// It broadcasts on the resource's channel, `halogen.{panel}.{resource}`, and on the record's,
 /// `halogen.{panel}.{resource}.{key}`, unless the key holds a character that a channel can't.
@@ -57,6 +61,11 @@ pub struct RecordsChanged {
     pub resource: String,
     /// The record's key, such as `42`.
     pub key: Value,
+    /// The key of the user who wrote it, by whom a form that has the record open names them among
+    /// those on the record's presence channel.
+    pub actor: Value,
+    /// Whether the write deleted the record, which a form that edits it can no longer save.
+    pub deleted: bool,
 }
 
 impl Broadcast for RecordsChanged {
@@ -127,12 +136,25 @@ pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
     LiveListener::new(LiveChannel::private(user_channel(user)), [NOTIFICATION_EVENT])
 }
 
+/// The edit page's `record` prop, live on the record's channel in a panel that broadcasts, and the
+/// name of the record's presence channel, which the page's `presence` prop carries. The form reloads
+/// the record itself on each write that another browser makes, so the prop has no throttle.
+pub(crate) fn edit_record<U>(panel: &Panel<U>, slug: &str, key: &str, record: Value) -> (Prop, Option<String>) {
+    let prop = Prop::value(record);
+    let name = record_channel(&panel.path, slug, &Value::String(key.to_owned()));
+    match Channel::private(name.clone()) {
+        Ok(channel) if is_connected(panel) => (prop.live(inertia::on_channel::<RecordsChanged>(channel)), Some(name)),
+        // A key that a channel can't hold, which no broadcast reaches either.
+        _ => (prop, None),
+    }
+}
+
 /// Registers the panel's listeners, which broadcast a [`RecordsChanged`] for each write of the
 /// panel at `path` once it commits.
 pub(crate) fn listen(app: &mut Registrar, path: &str) {
     let path: Arc<str> = path.into();
     macro_rules! announce {
-        ($($event:ty),*) => {
+        ($($event:ty => $deleted:literal),*) => {
             $({
                 let path = Arc::clone(&path);
                 app.events().listen(move |event: Event<$event>| {
@@ -140,13 +162,21 @@ pub(crate) fn listen(app: &mut Registrar, path: &str) {
                         panel: event.panel.clone(),
                         resource: event.resource.clone(),
                         key: event.key.clone(),
+                        actor: event.actor.clone(),
+                        deleted: $deleted,
                     });
                     announce(changed)
                 });
             })*
         };
     }
-    announce!(RecordCreated, RecordUpdated, RecordDeleted, ActionRan, BulkActionRan);
+    announce!(
+        RecordCreated => false,
+        RecordUpdated => false,
+        RecordDeleted => true,
+        ActionRan => false,
+        BulkActionRan => false
+    );
 }
 
 /// Broadcasts `changed` to every browser but the tab whose request wrote the record. A broadcast
@@ -167,6 +197,7 @@ pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
     let prefix = format!("halogen.{}", panel_segment(&panel.path));
     channels.private(&format!("{prefix}.{{resource}}"), resource_channel_access::<U>);
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U>);
+    channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
     channels
 }
@@ -191,11 +222,36 @@ async fn record_channel_access<U: PanelUser>(
     Authenticated(user): Authenticated<U>,
     Params((resource, key)): Params<(String, String)>,
 ) -> laravel::Result<bool> {
-    let Some(resource) = find(&panel, &resource) else {
+    may_open(&panel, &user, &resource, &key).await
+}
+
+/// The user as the others on a record's presence channel see them, when they may subscribe to the
+/// record's channel: their key, name and avatar as the panel shows them.
+async fn record_presence<U: PanelUser>(
+    panel: Inject<Panel<U>>,
+    Authenticated(user): Authenticated<U>,
+    Params((resource, key)): Params<(String, String)>,
+) -> laravel::Result<Option<Member>> {
+    if !may_open(&panel, &user, &resource, &key).await? {
+        return Ok(None);
+    }
+    let shown = crate::http::middleware::panel_user(&panel, &user, &serde_json::to_value(&user)?)?;
+    let member = PresenceMember {
+        id: shown.id,
+        name: shown.name,
+        avatar_url: shown.avatar_url,
+    };
+    Ok(Some(Member::new(key_text(&member.id), member)?))
+}
+
+/// Whether `user` may open the record whose key is `key` of the resource whose segment is
+/// `resource`: its View page, or else its edit page, within their query scope.
+async fn may_open<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &str, key: &str) -> laravel::Result<bool> {
+    let Some(resource) = find(panel, resource) else {
         return Ok(false);
     };
     for page in [RecordPage::View, RecordPage::Edit] {
-        if resource.owner(&user, &key, page).await.is_ok() {
+        if resource.owner(user, key, page).await.is_ok() {
             return Ok(true);
         }
     }
@@ -299,6 +355,8 @@ mod tests {
             panel: "/admin".into(),
             resource: "posts".into(),
             key: json!(42),
+            actor: json!(7),
+            deleted: false,
         };
         let names: Vec<String> = changed
             .broadcast_on()
