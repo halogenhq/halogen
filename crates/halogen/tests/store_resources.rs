@@ -1,12 +1,14 @@
 //! A resource over a record store, which the reference app's Media library stands on: its list, its
 //! pages and its writes under its policy, the version check against the store's own versions, the
-//! write events, and the boot's refusal of a page or an action that its store can't serve. The store
-//! lives in memory here, so that the panel's guarantees are tested apart from a disk.
+//! write events, and the boot's refusal of a page or an action that its store can't serve, or of an
+//! `ImpersonateAction` in a panel without impersonation. The stores live in memory here, so that the
+//! panel's guarantees are tested apart from a disk or a directory.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Mutex;
 
-use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::action::{Actions, DeleteAction, EditAction, ImpersonateAction};
+use halogen::auth::HasImpersonation;
 use halogen::events::{RecordDeleted, RecordUpdated};
 use halogen::form::{Form, TextInput};
 use halogen::store::{Capability, RecordStore, Stored};
@@ -27,9 +29,16 @@ mod renderer;
 
 use renderer::Fixture;
 
-#[derive(Clone, Serialize)]
+#[derive(Clone, Serialize, Row)]
 pub struct User {
+    #[row(key)]
     id: i64,
+}
+
+impl HasImpersonation for User {
+    async fn find_for_impersonation(_id: i64) -> laravel::Result<Option<User>> {
+        Ok(None)
+    }
 }
 
 impl Authenticatable for User {
@@ -250,6 +259,70 @@ impl ReadOnlyImageResource {
     }
 }
 
+/// The staff, as a directory outside the application's database lists them.
+pub struct Directory;
+
+impl TableSource<User> for Directory {
+    type Row = User;
+
+    const SORTABLE: &'static [&'static str] = &["id"];
+
+    async fn records(&self, _query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<User>> {
+        Ok(SourcePage {
+            rows: vec![EDITOR, WRITER],
+            total: Some(2),
+        })
+    }
+}
+
+impl RecordStore<User> for Directory {
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find];
+
+    async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<User>> {
+        Ok([EDITOR, WRITER].into_iter().find(|user| user.id.to_string() == key))
+    }
+}
+
+/// Everyone browses the staff, whom no one edits or deletes here.
+pub struct StaffPolicy;
+
+impl StaffPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _member: &User) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _member: &User) -> bool {
+        false
+    }
+}
+
+#[halogen::resource(store = Directory, policy = StaffPolicy, user = User, without_create_page, without_edit_page)]
+impl StaffResource {
+    fn form(form: Form<User>) -> Form<User> {
+        form
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::id),))
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<ImpersonateAction>()
+    }
+
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions
+    }
+}
+
 fn panel() -> Panel<User> {
     Panel::new(any_user::<User>)
         .renderer::<Fixture>()
@@ -297,6 +370,21 @@ fn an_edit_page_over_a_store_that_doesnt_update_fails_the_boot_naming_both() {
             && report.contains("don't name `delete`"),
         "{report}"
     );
+}
+
+#[test]
+fn an_impersonate_action_in_a_panel_without_impersonation_fails_the_boot_naming_the_resource() {
+    let panel = Panel::new(any_user::<User>)
+        .renderer::<Fixture>()
+        .resource::<StaffResource>();
+    let panic = catch_unwind(AssertUnwindSafe(|| assert_panel_boots(&panel))).expect_err("the panel boots");
+    let report = panic.downcast::<String>().expect("the report");
+    assert!(
+        report.contains("the `users` resource's `ImpersonateAction` acts as another user")
+            && report.contains("add `impersonation()` to the panel"),
+        "{report}"
+    );
+    assert_panel_boots(&panel.impersonation());
 }
 
 #[laravel::test(app = create)]
