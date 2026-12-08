@@ -18,8 +18,8 @@ use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
 use halogen::form::FormDefaults;
 use halogen::widgets::CustomWidget;
 use halogen::{
-    AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
-    ThemeColor,
+    AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    ResourcePage, ThemeColor,
 };
 use halogen_react::React;
 use laravel::http::StatusCode;
@@ -135,8 +135,11 @@ pub fn panel() -> Panel<User> {
         )
         .database_notifications::<DatabaseNotification>()
         // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in
-        // its own; a mention notifies only those who may read the post or the issue, and says whom it didn't.
+        // its own; a mention notifies only those who may read the post or the issue, and says whom it didn't. A mention
+        // goes by email too, so that the editors whom a contributor asks in a review thread hear of it away from the
+        // desk; a reply stays in the bell.
         .discussions::<DiscussionMessage>()
+        .discussion_mail([DiscussionReason::Mention])
         // Editors and moderators work the same lists and posts: a post or a comment that one of them changes shows in
         // the others' lists, badges and dashboards, two editors on one post see each other and each other's saves, and
         // a writer whose post an editor publishes sees it as a toast.
