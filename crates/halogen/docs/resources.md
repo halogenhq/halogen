@@ -1364,27 +1364,31 @@ Every write dispatches one of the events in `halogen::events`:
 
 An event holds the panel's path, the resource's slug, the record's key, the acting user's key, and the changes to the form's columns, each with its value before and after; `event.change("title")` picks out one field's change. An update that changes nothing dispatches nothing. A secret reads `[redacted]`: the value of a `PasswordHash` or `Encrypted` column, or of one that the model doesn't serialize. An extra input is no column, so the changes never list one.
 
-A listener marked `at_dispatch` runs inside the write's transaction, and what it stores commits or rolls back along with the write. The Forge keeps its audit log that way:
+A listener marked `at_dispatch` runs inside the write's transaction, and what it stores commits or rolls back along with the write. The panel's [activity log](activity-log.md) records each write that way. The Forge's headlines make its posts' links, so a retitled post keeps its old link as a redirect, which commits with the new title:
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::events::RecordUpdated;
-use laravel::db::Json;
 use laravel::event::{Event, listener};
 use laravel::model::create;
+use laravel::str::Str;
 
-use crate::models::AuditEntry;
+use crate::models::{Redirect, RedirectStatus};
 
-/// Logs an update with the write that made it.
+/// Keeps the old link of a post whose headline a save of the panel changed.
 #[listener(at_dispatch)]
-pub async fn audit_updated(event: Event<RecordUpdated>) -> laravel::Result<()> {
-    create!(AuditEntry {
-        event: "updated",
-        panel: event.panel.as_str(),
-        resource: event.resource.as_str(),
-        record_key: event.key.to_string(),
-        actor: Some(event.actor.to_string()),
-        changes: Json(event.changes.clone()),
+pub async fn keep_old_post_link(event: Event<RecordUpdated>) -> laravel::Result<()> {
+    let Some(title) = event.change("title").filter(|_| event.resource == "posts") else {
+        return Ok(());
+    };
+    let (Some(old), Some(new)) = (title.old.as_str(), title.new.as_str()) else {
+        return Ok(());
+    };
+    create!(Redirect {
+        post_id: event.key.as_i64(),
+        from_path: format!("/posts/{}", old.slug()),
+        to_path: format!("/posts/{}", new.slug()),
+        status: RedirectStatus::MovedPermanently,
     })
     .await?;
     Ok(())
