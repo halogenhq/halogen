@@ -197,7 +197,9 @@ impl PostResource {
             // naming someone else: a new post's author is the staff member who creates it. The edit
             // page shows whose post it is, and Change author hands it over.
             Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
-            Flex::new().from(ContainerSize::Xl4).schema((
+            // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
+            // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
+            Flex::new().from(ContainerSize::Xl3).schema((
                 Section::new("Content").schema((
                     Select::relationship(Post::user_id, User::name)
                         .label("Author")
