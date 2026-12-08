@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
-import type { RichEditor } from '@halogenhq/core';
+import type { AnyComponent, Resource, RichEditor } from '@halogenhq/core';
 import { fromBase64, toBase64, UPDATED } from '@halogenhq/core/collaboration';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { http, usePage } from '@inertiajs/react';
+import { http, router, usePage } from '@inertiajs/react';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
@@ -12,6 +12,7 @@ import * as Y from 'yjs';
 import translations from '../../../../../../crates/halogen/resources/lang/en.json';
 import { RichEditorField } from '@/components/fields/rich-editor';
 import { LiveFieldsContext, type LiveFields } from '@/components/presence-avatars';
+import { ResourceForm } from '@/components/resource-form';
 import { connectRealtime } from '@/lib/realtime';
 
 vi.mock('@/lib/realtime', async (original) => ({
@@ -224,5 +225,78 @@ describe('two editors of one record', () => {
         });
         const caret = await within(ann.container).findByText('Bob');
         expect(caret.closest('.collaboration-caret'), "each editor draws the other's caret").toBeTruthy();
+    });
+});
+
+describe('a collaborative field in a form that autosaves', () => {
+    it("starts no autosave with the shared document's edits, which another field's change does", async () => {
+        const server = new DraftServer();
+        vi.spyOn(http, 'getClient').mockReturnValue({ request: server.request } as unknown as ReturnType<
+            typeof http.getClient
+        >);
+        vi.mocked(connectRealtime).mockImplementation(async () => server.client() as never);
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        const autosaves = () => visit.mock.calls.filter(([url]) => String(url).includes('_autosave=1'));
+        const field = {
+            ...body,
+            toolbarButtons: [['blockquote', 'horizontalRule']] as RichEditor['toolbarButtons'],
+        } satisfies RichEditor;
+        const page = (id: number, name: string) =>
+            vi.mocked(usePage).mockReturnValue({
+                url: '/admin/posts/7/edit',
+                props: {
+                    panel: { locale: 'en', path: '/admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
+                    auth: { user: { id, name, email: `${name.toLowerCase()}@forge.test`, avatarUrl: null } },
+                    translations,
+                    presence: 'halogen.admin.posts.7',
+                },
+            } as unknown as ReturnType<typeof usePage>);
+        const posts = {
+            slug: 'posts',
+            modelLabel: 'post',
+            recordRouteKeyName: 'id',
+            recordTitleAttribute: 'title',
+            autosave: 50,
+            form: {
+                columns: {},
+                components: [
+                    { component: 'TextInput', name: 'title', label: 'Title', required: true },
+                    { component: 'RichEditor', ...field },
+                ] as AnyComponent[],
+            },
+            table: {},
+        } as unknown as Resource;
+
+        // Ann writes in the post's edit form, and Bob in the post's shared document beside her.
+        page(1, 'Ann');
+        const ann = render(<ResourceForm resource={posts} record={{ id: 7, title: 'Spring', body: '<p>Saved</p>' }} />);
+        const annEditor = () => within(ann.container).getByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(annEditor().getAttribute('contenteditable')).toBe('true'));
+        fireEvent.click(within(ann.container).getByRole('button', { name: 'Horizontal rule' }));
+        await waitFor(() => expect(server.text()).toContain('<horizontalrule></horizontalrule>'));
+        page(2, 'Bob');
+        const bob = render(
+            <LiveFieldsContext value={live}>
+                <RichEditorField
+                    component={field}
+                    value="<p>Saved</p>"
+                    onChange={() => {}}
+                    id="body"
+                    disabled={false}
+                />
+            </LiveFieldsContext>,
+        );
+        const bobEditor = () => within(bob.container).getByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(bobEditor().getAttribute('contenteditable')).toBe('true'));
+
+        fireEvent.click(within(bob.container).getByRole('button', { name: 'Horizontal rule' }));
+        await waitFor(() => expect(annEditor().innerHTML.match(/<hr>/g)).toHaveLength(2));
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        expect(autosaves(), 'the shared edits stay in the draft').toEqual([]);
+
+        fireEvent.change(within(ann.container).getByRole('textbox', { name: 'Title' }), {
+            target: { value: 'Spring issue' },
+        });
+        await waitFor(() => expect(autosaves()).toHaveLength(1));
     });
 });
