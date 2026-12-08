@@ -10,6 +10,7 @@ import { TimeInput } from '@ui-sdk/react/time-input';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
 import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
@@ -202,7 +203,12 @@ function CalendarPicker(props: CalendarPickerProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className={cn(INPUT, prefixIcon && 'ps-8', suffixIcon ? 'pe-14' : 'pe-9')}
+                    className={cn(
+                        INPUT,
+                        prefixIcon && 'ps-8',
+                        suffixIcon ? 'pe-14' : 'pe-9',
+                        controlState({ readOnly: component.readOnly }),
+                    )}
                 />
                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className={cn(AFFIX, 'end-8')} />}
                 <DatePickerTrigger

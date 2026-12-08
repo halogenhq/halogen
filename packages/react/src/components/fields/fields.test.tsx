@@ -74,6 +74,31 @@ function controlled(
 }
 
 describe('TextInputField', () => {
+    it('looks apart when read-only and when disabled, at full opacity on the inset surface (B18, U14)', () => {
+        const look = (component: FieldBase, disabled = false) => {
+            controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
+            const input = screen.getByLabelText('Title');
+            const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
+            const classes = { box: box.className, input: input.className };
+            cleanup();
+            return classes;
+        };
+        const editable = look(base);
+        const readOnly = look({ ...base, readOnly: true });
+        const disabled = look(base, true);
+        expect(editable.box).not.toContain('border-dashed');
+        expect(readOnly.box).toContain('border-dashed');
+        expect(readOnly.box).not.toContain('bg-inset');
+        expect(disabled.box).toContain('bg-inset!');
+        expect(disabled.box).toContain('opacity-100!');
+        expect(disabled.box).not.toContain('border-dashed');
+
+        // An affixed input fades once at most, as its group, never twice.
+        const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
+        expect(affixed.box).toContain('opacity-100!');
+        expect(affixed.input).toContain('opacity-100!');
+    });
+
     it('shows the value and writes the text', () => {
         const { onChange, set } = controlled('Hello', (props) => <TextInputField component={base} {...props} />);
         const input = screen.getByLabelText('Title');
