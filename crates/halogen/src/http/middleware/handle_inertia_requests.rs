@@ -143,6 +143,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
             panel = self.with_navigation(panel, user, attributes, &locale);
+        } else if user.is_none() && self.0.guest_access {
+            panel = self.with_guest_navigation(panel, &locale);
         }
         let panel_user = user
             .as_ref()
@@ -243,6 +245,19 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
         Ok(panel_access(&self.0, user).await?.allowed())
     }
 
+    /// `panel` with the sidebar that a guest may see in a panel with
+    /// [`guest_access`](Panel::guest_access), as a `once` prop that every guest shares, and no user
+    /// menu.
+    fn with_guest_navigation(&self, panel: Props, locale: &str) -> Props {
+        let key = navigation::key(&self.0, &Value::Null, locale);
+        let shell = self.0.clone();
+        panel.with(
+            "navigation",
+            inertia::lazy(async move || navigation::navigation::<U>(&shell, None).await)
+                .once_as(format!("halogen.navigation.{key}")),
+        )
+    }
+
     /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see, as
     /// `once` props under [`navigation::key`]: the browser keeps them from page to page, and a visit
     /// from a page that has them computes neither.
@@ -251,7 +266,7 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
         let (shell, member) = (self.0.clone(), user.clone());
         let panel = panel.with(
             "navigation",
-            inertia::lazy(async move || navigation::navigation(&shell, &member).await)
+            inertia::lazy(async move || navigation::navigation(&shell, Some(&member)).await)
                 .once_as(format!("halogen.navigation.{key}")),
         );
         if self.0.shell.without_user_menu {

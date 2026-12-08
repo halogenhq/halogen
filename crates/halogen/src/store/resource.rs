@@ -466,7 +466,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: TableQuery,
         limit: Option<u64>,
     ) -> laravel::Result<IndexRecords> {
-        let table = self.table().visible_to(user).await?;
+        let table = self.table().visible_to(Some(user)).await?;
         let query = client_query(&table, query);
         let mut asked = SourceQuery::new(&table, &query);
         if let Some(limit) = limit {
@@ -561,7 +561,7 @@ impl<R: StoreResource> StoreParts<R> {
         query: &TableQuery,
         mut keep: impl FnMut(String) -> bool,
     ) -> laravel::Result<()> {
-        let table = self.table().visible_to(user).await?;
+        let table = self.table().visible_to(Some(user)).await?;
         let mut asked = SourceQuery::new(&table, query);
         asked.sort = vec![(<R::Model as Row>::KEY, SortDirection::Asc)];
         asked.per_page = READ_PAGE;
@@ -796,8 +796,14 @@ impl<R: StoreResource> Resource<R::User> for R {
         Box::pin(async { Ok(None) })
     }
 
-    fn can_view_any<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(R::check_view_any(user).await?.allowed()) })
+    /// A store reads its records for a user, so a guest lists none of them.
+    fn can_view_any<'a>(&'a self, user: Option<&'a R::User>) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            match user {
+                Some(user) => Ok(R::check_view_any(user).await?.allowed()),
+                None => Ok(false),
+            }
+        })
     }
 
     fn can_create<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
@@ -810,14 +816,17 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn index_schema<'a>(
         &'a self,
-        user: &'a R::User,
+        user: Option<&'a R::User>,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, schema::Resource> {
         let _ = related;
         Box::pin(async move {
             let parts = self.parts();
             let table = parts.table().visible_to(user).await?;
-            let actions = self.table_actions_for(user).await?;
+            let actions = match user {
+                Some(user) => self.table_actions_for(user).await?,
+                None => TableActions::default(),
+            };
             let mut schema = parts.schema();
             schema.table = schema::Table {
                 record_actions: actions.record_actions,
@@ -831,8 +840,14 @@ impl<R: StoreResource> Resource<R::User> for R {
         })
     }
 
-    fn index<'a>(&'a self, user: &'a R::User, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords> {
+    fn index<'a>(
+        &'a self,
+        user: Option<&'a R::User>,
+        query: TableQuery,
+        narrowing: Narrowing,
+    ) -> BoxFuture<'a, IndexRecords> {
         Box::pin(async move {
+            let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
@@ -843,12 +858,13 @@ impl<R: StoreResource> Resource<R::User> for R {
     }
 
     /// The number of records that the query matches: the store's total, or else every key counted.
-    fn count<'a>(&'a self, user: &'a R::User, query: TableQuery) -> BoxFuture<'a, u64> {
+    fn count<'a>(&'a self, user: Option<&'a R::User>, query: TableQuery) -> BoxFuture<'a, u64> {
         Box::pin(async move {
+            let user = member(user)?;
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().visible_to(user).await?;
+            let table = parts.table().visible_to(Some(user)).await?;
             let query = crate::macro_support::validate_filters(&table, client_query(&table, query)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let mut asked = SourceQuery::new(&table, &query);
@@ -878,7 +894,7 @@ impl<R: StoreResource> Resource<R::User> for R {
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
             let parts = self.parts();
-            let table = parts.table().visible_to(user).await?;
+            let table = parts.table().visible_to(Some(user)).await?;
             let query = client_query(&table, crate::macro_support::validate_filters(&table, query).await?);
             let store = laravel::resolve::<R::Store>().await?;
             let mut keys = Vec::new();
@@ -896,12 +912,13 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn view_record<'a>(
         &'a self,
-        user: &'a R::User,
+        user: Option<&'a R::User>,
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, FormRecord> {
         let _ = related;
         Box::pin(async move {
+            let user = member(user)?;
             let parts = self.parts();
             if !parts.declaration.pages.view {
                 return Err(laravel::abort(404));
@@ -919,13 +936,14 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn lazy_entries<'a>(
         &'a self,
-        user: &'a R::User,
+        user: Option<&'a R::User>,
         key: &'a str,
         section: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<R::User>)],
     ) -> BoxFuture<'a, schema::EntryStates> {
         let _ = related;
         Box::pin(async move {
+            let user = member(user)?;
             let trace = Trace::new(self.slug(), "view");
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
@@ -939,28 +957,29 @@ impl<R: StoreResource> Resource<R::User> for R {
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(schema::EntryStates::default());
             };
-            let access = infolist.access_to(user, &record).await?;
+            let access = infolist.access_to(Some(user), &record).await?;
             infolist.lazy_entry_states(section, &record, &attributes, &access).await
         })
     }
 
-    fn expansion<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>> {
+    fn expansion<'a>(&'a self, user: Option<&'a R::User>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>> {
         Box::pin(async move {
+            let user = member(user)?;
             // The expansion belongs to the list, so it shows what the list may.
             let trace = Trace::new(self.slug(), "index");
             trace.authorize(R::check_view_any(user)).await?.authorize()?;
-            let table = self.parts().table().visible_to(user).await?;
+            let table = self.parts().table().visible_to(Some(user)).await?;
             let store = laravel::resolve::<R::Store>().await?;
             let record = trace.query(find::<R>(&store, user, key)).await?;
             let Value::Object(attributes) = to_json(&record)? else {
                 return Ok(None);
             };
-            table.expansion_states(user, &record, &attributes).await
+            table.expansion_states(Some(user), &record, &attributes).await
         })
     }
 
     fn is_table_read_only<'a>(&'a self, user: &'a R::User) -> BoxFuture<'a, bool> {
-        Box::pin(async move { Ok(self.parts().table().visible_to(user).await?.is_read_only()) })
+        Box::pin(async move { Ok(self.parts().table().visible_to(Some(user)).await?.is_read_only()) })
     }
 
     fn edit_record<'a>(&'a self, user: &'a R::User, key: &'a str) -> BoxFuture<'a, FormRecord> {
@@ -1328,7 +1347,7 @@ impl<R: StoreResource> Resource<R::User> for R {
     }
 
     /// A store's records have no model query to narrow.
-    fn scope(&self, user: &R::User, query: ModelQuery) -> ModelQuery {
+    fn scope(&self, user: Option<&R::User>, query: ModelQuery) -> ModelQuery {
         let _ = user;
         query
     }
@@ -1416,6 +1435,12 @@ impl<R: StoreResource> Resource<R::User> for R {
     fn cluster(&self) -> Option<ClusterInfo> {
         self.parts().declaration.cluster
     }
+}
+
+/// `user`, whom a store reads its records for: a guest, `None`, is a `403`, since the store has no
+/// user to read for.
+fn member<U>(user: Option<&U>) -> laravel::Result<&U> {
+    user.ok_or_else(|| laravel::abort(403))
 }
 
 /// The record of the store whose key is `key`, as `user` may see it, or a `404`.

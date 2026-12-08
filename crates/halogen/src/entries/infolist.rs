@@ -173,15 +173,15 @@ impl<M: 'static> Infolist<M> {
         }
     }
 
-    /// What `user` may see of the infolist on every record, as the pages without a record receive
-    /// it: the entries that their `visible_to` hides. A `visible` closure needs a record, so this
-    /// leaves its entry in.
+    /// What `user`, or a guest when `user` is `None`, may see of the infolist on every record, as the
+    /// pages without a record receive it: the entries that their `visible_to` hides. A `visible`
+    /// closure needs a record, so this leaves its entry in.
     ///
     /// # Errors
     ///
     /// When a policy method fails, or checks another user type than the panel's.
-    pub async fn access<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<InfolistAccess> {
-        let user: &(dyn Any + Send + Sync) = user;
+    pub async fn access<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<InfolistAccess> {
+        let user = user.map(|user| -> &(dyn Any + Send + Sync) { user });
         let mut access = InfolistAccess::default();
         for shown in self.all_entries() {
             if !shown.entry.is_visible_to(user).await? {
@@ -191,14 +191,18 @@ impl<M: 'static> Infolist<M> {
         Ok(access)
     }
 
-    /// What `user` may see of the infolist on `record`: the entries that their `visible_to` or
-    /// `visible` hide, without the suffix actions of the others, as an action's modal and a lazy
-    /// section receive it.
+    /// What `user`, or a guest when `user` is `None`, may see of the infolist on `record`: the entries
+    /// that their `visible_to` or `visible` hide, without the suffix actions of the others, as an
+    /// action's modal, a lazy section and a guest's View page receive it.
     ///
     /// # Errors
     ///
     /// When a policy method fails, or checks another user type than the panel's.
-    pub async fn access_to<U: Send + Sync + 'static>(&self, user: &U, record: &M) -> laravel::Result<InfolistAccess> {
+    pub async fn access_to<U: Send + Sync + 'static>(
+        &self,
+        user: Option<&U>,
+        record: &M,
+    ) -> laravel::Result<InfolistAccess> {
         let mut access = self.access(user).await?;
         for shown in self.all_entries() {
             if !access.is_hidden(shown.entry.name()) && !shown.entry.is_visible_on(record) {
@@ -226,7 +230,7 @@ impl<M: 'static> Infolist<M> {
         actions: &[&Actions<R>],
         version: Option<&Value>,
     ) -> laravel::Result<InfolistAccess> {
-        let mut access = self.access_to(user, record).await?;
+        let mut access = self.access_to(Some(user), record).await?;
         let mut places = None;
         for shown in self.all_entries() {
             let name = shown.entry.name();
@@ -444,6 +448,25 @@ mod tests {
 
     fn everything() -> InfolistAccess {
         InfolistAccess::default()
+    }
+
+    #[test]
+    fn a_guest_sees_the_entries_whose_ability_takes_one() {
+        struct Reader;
+        fn staff(_reader: &Reader) -> bool {
+            true
+        }
+        fn anyone(_reader: Option<&Reader>) -> bool {
+            true
+        }
+        let infolist = Infolist::new().components((
+            TextEntry::new(Post::TITLE).visible_to(anyone),
+            TextEntry::new(Post::VIEWS).visible_to(staff),
+        ));
+        let guest = ready(infolist.access_to(None::<&Reader>, &Post)).unwrap();
+        assert!(!guest.is_hidden("title") && guest.is_hidden("views"));
+        let reader = ready(infolist.access_to(Some(&Reader), &Post)).unwrap();
+        assert!(!reader.is_hidden("title") && !reader.is_hidden("views"));
     }
 
     #[test]

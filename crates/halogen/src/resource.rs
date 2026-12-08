@@ -218,8 +218,9 @@ pub trait Resource<U>: Send + Sync {
     /// no record has the key.
     fn tree_node<'a>(&'a self, parent: &'a str, key: &'a Value) -> BoxFuture<'a, Option<(String, Value)>>;
 
-    /// Whether the policy's `view_any` lets `user` list the records.
-    fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+    /// Whether the policy's `view_any` lets `user` list the records, or a guest when `user` is `None`,
+    /// as a panel with [`guest_access`](crate::Panel::guest_access) asks.
+    fn can_view_any<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, bool>;
     /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
@@ -228,21 +229,23 @@ pub trait Resource<U>: Send + Sync {
     fn has_create_page(&self) -> bool {
         !self.is_simple()
     }
-    /// The schema of the list page. A relationship filter whose relation is in `related`, with the
-    /// related model's resource, offers the records of that resource that the user may see; any
-    /// other offers none.
+    /// The schema of the list page, for `user` or a guest. A relationship filter whose relation is in
+    /// `related`, with the related model's resource, offers the records of that resource that the user
+    /// may see; any other offers none. A guest's schema offers no action.
     fn index_schema<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, schema::Resource>;
     /// The page of the records that the query's search, filters and tab match, in its sort, within
-    /// what `narrowing` keeps of them, which only a table widget narrows.
-    fn index<'a>(&'a self, user: &'a U, query: TableQuery, narrowing: Narrowing) -> BoxFuture<'a, IndexRecords>;
+    /// what `narrowing` keeps of them, which only a table widget narrows, for `user` or a guest, to
+    /// whom no record offers an action.
+    fn index<'a>(&'a self, user: Option<&'a U>, query: TableQuery, narrowing: Narrowing)
+    -> BoxFuture<'a, IndexRecords>;
 
     /// How many records the query's search, filters and tab match, which one count query reads without
-    /// listing any, as a tab's badge shows them, however the table pages.
-    fn count<'a>(&'a self, user: &'a U, query: TableQuery) -> BoxFuture<'a, u64>;
+    /// listing any, as a tab's badge shows them, however the table pages, for `user` or a guest.
+    fn count<'a>(&'a self, user: Option<&'a U>, query: TableQuery) -> BoxFuture<'a, u64>;
 
     /// The route keys of the records that the query's search, filters and tab match, but those that
     /// `except` names, at most `limit` of them, in key order. The sort and page are ignored, and so
@@ -410,10 +413,10 @@ pub trait Resource<U>: Send + Sync {
     /// holds the resources of the [`entry_relations`](Self::entry_relations)' related models, by
     /// relation: an entry shows only the related records of that resource's `query` scope, and none
     /// to a user whom its policy doesn't allow to `view_any`. A relation without a resource there
-    /// loads all of its records.
+    /// loads all of its records. A guest's record offers no action.
     fn view_record<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         key: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
     ) -> BoxFuture<'a, FormRecord>;
@@ -422,7 +425,7 @@ pub trait Resource<U>: Send + Sync {
     /// authorized, and its relations loaded through `related`, as for [`view_record`](Self::view_record).
     fn lazy_entries<'a>(
         &'a self,
-        user: &'a U,
+        user: Option<&'a U>,
         key: &'a str,
         section: &'a str,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
@@ -431,7 +434,7 @@ pub trait Resource<U>: Send + Sync {
     /// whose key is `key`, which the list loads as the record's row expands: `None` when the table
     /// doesn't expand. The record is found within the resource's query, under the policy's
     /// `view_any`, as the list's are.
-    fn expansion<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>>;
+    fn expansion<'a>(&'a self, user: Option<&'a U>, key: &'a str) -> BoxFuture<'a, Option<schema::EntryStates>>;
     /// Whether the table is read-only for `user` (see
     /// [`Table::read_only_when`](crate::table::Table::read_only_when)).
     fn is_table_read_only<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
@@ -599,9 +602,9 @@ pub trait Resource<U>: Send + Sync {
     /// `403`.
     fn owner<'a>(&'a self, user: &'a U, key: &'a str, page: RecordPage) -> BoxFuture<'a, Owner>;
 
-    /// `query`, a query of the resource's model, narrowed to the user's query scope, as a relation
-    /// manager of the model reads its records.
-    fn scope(&self, user: &U, query: ModelQuery) -> ModelQuery;
+    /// `query`, a query of the resource's model, narrowed to the query scope of `user` or a guest, as
+    /// a relation manager of the model reads its records.
+    fn scope(&self, user: Option<&U>, query: ModelQuery) -> ModelQuery;
 
     /// What the policy says of `ability` on `record`, a record of the resource's model, as a relation
     /// manager of the model checks its records. A record of another model is a `500`.
@@ -1761,9 +1764,11 @@ macro_rules! clone_using {
 
 clone_using!(CreateUsing, SaveUsing, DeleteUsing);
 
-type CheckFn<U> = dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Access> + Send + Sync;
+type CheckFn<U> = dyn for<'a> Fn(Option<&'a U>) -> BoxFuture<'a, Access> + Send + Sync;
 
-/// A boxed `#[policy]` method without a record, such as the panel's access rule.
+/// A boxed `#[policy]` method without a record, such as the panel's access rule. A method that takes
+/// `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with
+/// `None`, as laravel-rust's `Ability` does.
 pub(crate) struct BoxAbility<U>(Arc<CheckFn<U>>);
 
 impl<U: Send + Sync + 'static> BoxAbility<U> {
@@ -1772,10 +1777,15 @@ impl<U: Send + Sync + 'static> BoxAbility<U> {
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
-        Self(Arc::new(move |user| Box::pin(ability.check(Some(user), ()))))
+        Self(Arc::new(move |user| Box::pin(ability.check(user, ()))))
     }
 
     pub fn check<'a>(&'a self, user: &'a U) -> BoxFuture<'a, Access> {
+        (self.0)(Some(user))
+    }
+
+    /// What the method says of `user`, or of a guest when `user` is `None`.
+    pub fn check_viewer<'a>(&'a self, user: Option<&'a U>) -> BoxFuture<'a, Access> {
         (self.0)(user)
     }
 }
@@ -1796,6 +1806,29 @@ mod tests {
         assert_eq!(key_segment("my-post_1.v2~"), "my-post_1.v2~");
         assert_eq!(key_segment("a/b?c#d e%"), "a%2Fb%3Fc%23d%20e%25");
         assert_eq!(key_segment("café"), "caf%C3%A9");
+    }
+
+    #[test]
+    fn a_policy_method_runs_for_a_guest_only_when_it_takes_one() {
+        struct Reader;
+        fn members(_reader: &Reader) -> bool {
+            true
+        }
+        fn anyone(reader: Option<&Reader>) -> bool {
+            reader.is_none()
+        }
+        let check = |ability: BoxAbility<Reader>, user: Option<&Reader>| {
+            crate::entries::tests::ready(ability.check_viewer(user))
+                .unwrap()
+                .allowed()
+        };
+        assert!(!check(BoxAbility::new(members), None), "`&Reader` denies a guest");
+        assert!(check(BoxAbility::new(members), Some(&Reader)));
+        assert!(
+            check(BoxAbility::new(anyone), None),
+            "`Option<&Reader>` runs with `None`"
+        );
+        assert!(!check(BoxAbility::new(anyone), Some(&Reader)));
     }
 
     #[test]

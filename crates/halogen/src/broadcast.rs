@@ -218,7 +218,7 @@ async fn resource_channel_access<U: PanelUser>(
     Params(resource): Params<String>,
 ) -> laravel::Result<bool> {
     if let Some(resource) = find(&panel, &resource) {
-        return resource.can_view_any(&user).await;
+        return resource.can_view_any(Some(&user)).await;
     }
     match panel.pages.iter().find(|page| segment(page.slug()) == resource) {
         Some(page) if page.has_discussions() => page.can_access(&user).await,
