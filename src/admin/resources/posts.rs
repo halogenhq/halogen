@@ -264,8 +264,11 @@ impl PostResource {
                     // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
                     // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
                     // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
-                    // colleague to check a passage with an @-mention. Images stay on the private disk.
+                    // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
+                    // the writer and the editor write the article together, each seeing the other's caret, in a draft
+                    // that reaches the post only when one of them saves.
                     RichEditor::new(Post::content)
+                        .collaborative()
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),

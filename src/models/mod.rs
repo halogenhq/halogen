@@ -1,6 +1,7 @@
 mod activity_entry;
 mod agenda_item;
 mod category;
+mod collaboration_draft;
 mod comment;
 mod database_notification;
 mod discussion_message;
@@ -18,6 +19,7 @@ mod venue;
 pub use activity_entry::ActivityEntry;
 pub use agenda_item::{AgendaItem, AgendaItemFactory, AgendaItemPolicy};
 pub use category::{Category, CategoryFactory, CategoryPolicy};
+pub use collaboration_draft::CollaborationDraft;
 pub use comment::{Comment, CommentFactory, CommentPolicy, CommentStatus};
 pub use database_notification::DatabaseNotification;
 pub use discussion_message::DiscussionMessage;

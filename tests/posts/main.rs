@@ -1,13 +1,14 @@
 //! The newsroom's posts: the resource's list, form, View page and the related records it shows,
 //! actions, the pages beside them in its sub-navigation (Comments, Tags and the SEO preview), header
-//! widget, the notifications its writes send, its review thread, and the old links that the Redirects
-//! plugin keeps.
+//! widget, the notifications its writes send, its review thread, the article its writer and editor
+//! write together, and the old links that the Redirects plugin keeps.
 
 #[path = "../support/mod.rs"]
 mod support;
 
 mod actions;
 mod bulk_actions;
+mod collaboration;
 mod conflicts;
 mod crud;
 mod discussions;

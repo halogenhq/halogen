@@ -33,7 +33,9 @@ use self::navigation::Desk;
 use self::pages::CalendarPage;
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
-use crate::models::{ActivityEntry, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User};
+use crate::models::{
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
+};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -141,6 +143,9 @@ pub fn panel() -> Panel<User> {
         .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
+        // The writer and the editor of a post in review write its article together, in a draft that reaches the post only
+        // when one of them saves; a draft that nobody touched for a month goes with the schedule's `halogen:prune`.
+        .collaboration_drafts::<CollaborationDraft>()
         // Every write, action and login lands in the newsroom's activity log, with the fields it changed: a post's
         // View page shows its own history, and admins and the board review the day's changes on the Activity page.
         // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
