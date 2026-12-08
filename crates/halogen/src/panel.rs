@@ -155,6 +155,8 @@ pub struct Panel<U> {
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
     /// The panel's activity log, which [`activity_log`](Self::activity_log) turns on.
     pub(crate) activity_log: Option<ActivityLog<U>>,
+    /// The discussions of the resources and pages that have one, which [`discussions`](Self::discussions) turns on.
+    pub(crate) discussions: Option<crate::discussions::Discussions<U>>,
     /// The palette's search of the resources' records, unless
     /// [`without_global_search`](Self::without_global_search) turned it off.
     pub(crate) global_search: Option<GlobalSearchOptions>,
@@ -290,6 +292,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             database_notifications_position: DatabaseNotificationsPosition::Topbar,
             activity_log: None,
+            discussions: None,
             global_search: Some(GlobalSearchOptions::default()),
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
@@ -1531,6 +1534,7 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if panel.broadcasting {
             crate::broadcast::listen(app, &panel.path);
         }
+        crate::discussions::register(app, &panel);
         if let Some(log) = &panel.activity_log {
             let without = panel
                 .resources
@@ -1675,6 +1679,7 @@ impl<U> Clone for Panel<U> {
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             database_notifications_position: self.database_notifications_position,
             activity_log: self.activity_log.clone(),
+            discussions: self.discussions.clone(),
             global_search: self.global_search.clone(),
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),

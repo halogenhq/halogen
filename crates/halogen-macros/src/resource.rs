@@ -1806,6 +1806,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let activity_methods = manager
         .is_none()
         .then(|| crate::activity_log::resource_methods(user, args.without_activity_log));
+    let discussion_methods = (manager.is_none() && args.discussions).then(|| crate::discussion::resource_methods(user));
     let ability_method = (export.is_some() || import.is_some()).then(|| {
         quote! {
             fn can<'a>(
@@ -2183,6 +2184,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 #ability_method
                 #share_views_method
                 #activity_methods
+                #discussion_methods
                 #export_method
                 #queue_method
 
@@ -5061,6 +5063,9 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     };
     let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
     let activity_items = crate::activity_log::resource_items(policy, user);
+    let discussion_items = args
+        .discussions
+        .then(|| crate::discussion::resource_items(policy, user));
     let title_name = title_name(args.record_title_attribute.as_ref());
     let bulk_items = bulk_items(
         context,
@@ -5184,6 +5189,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
         #share_views_items
         #activity_items
+        #discussion_items
 
         /// A policy method that takes no record, or the default that stands for a missing one.
         trait PickAbility<M> {

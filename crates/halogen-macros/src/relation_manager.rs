@@ -265,6 +265,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         version,
         without_version_check,
         without_activity_log: false,
+        discussions: false,
         max_content_width: None,
         without_sticky_form_actions: false,
         autosave: None,

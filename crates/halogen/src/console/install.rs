@@ -28,6 +28,8 @@ const SAVED_VIEW_MODEL: &str = "src/models/saved_view.rs";
 const SAVED_VIEWS_MIGRATION: &str = "_create_saved_views_table.rs";
 const ACTIVITY_MODEL: &str = "src/models/activity_entry.rs";
 const ACTIVITY_MIGRATION: &str = "_create_activity_log_table.rs";
+const DISCUSSION_MODEL: &str = "src/models/discussion_message.rs";
+const DISCUSSION_MIGRATION: &str = "_create_halogen_discussion_messages_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -94,6 +96,9 @@ pub async fn install(
     /// Also write the model and the migration of the panel's activity log.
     #[arg(long)]
     activity_log: bool,
+    /// Also write the model and the migration of the discussions of records and pages.
+    #[arg(long)]
+    discussions: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -105,6 +110,7 @@ pub async fn install(
         notifications,
         saved_views,
         activity_log,
+        discussions,
         agents,
     };
     report(console, scaffold(&base, &renderer, options))
@@ -119,6 +125,8 @@ pub(crate) struct Options {
     pub(crate) saved_views: bool,
     /// The table of the panel's activity log.
     pub(crate) activity_log: bool,
+    /// The table of the discussions.
+    pub(crate) discussions: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -148,6 +156,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.activity_log {
         project.activity_log(user.as_deref(), &mut notes)?;
+    }
+    if options.discussions {
+        project.discussions(user.as_deref(), &mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -350,6 +361,43 @@ impl Project<'_> {
                 format!("Keep the panel's activity log, with its Activity page, in {PANEL}"),
                 "use crate::models::ActivityEntry;\n\nPanel::new(AdminPolicy::view_panel)\n    \
                  .activity_log::<ActivityEntry>()\n    .activity_log_page(AdminPolicy::view_activity)"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the discussions and the migration of its table, and exports the model from
+    /// `crate::models`.
+    fn discussions(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the discussions' `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(DISCUSSION_MODEL) {
+            self.write(DISCUSSION_MODEL, &discussion_model(&key))?;
+            notes.push(Note::Done(format!("Created {DISCUSSION_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "discussion_message", "DiscussionMessage");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `DiscussionMessage` from {MODELS}.")));
+        }
+        self.migration(DISCUSSION_MIGRATION, &discussion_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".discussions::<") {
+            notes.push(Note::Snippet(
+                format!(
+                    "Keep the discussions in {PANEL}, after the database notifications that they notify through, and \
+                     give a resource one with `#[halogen::resource(.., discussions)]`"
+                ),
+                "use crate::models::DiscussionMessage;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .database_notifications::<DatabaseNotification>()\n    .discussions::<DiscussionMessage>()"
                     .to_owned(),
             ));
         }
@@ -710,6 +758,73 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
             table.index([\"panel\", \"resource\", \"record_key\", \"created_at\"]);
             table.index([\"user_id\", \"created_at\"]);
             table.index([\"batch\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
+
+/// The model of the discussions' messages.
+fn discussion_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A message of a discussion of a record or a page, in Markdown, which may reply to another and
+/// mention users.
+#[model(table = \"halogen_discussion_messages\")]
+#[halogen::discussion(user = User)]
+pub struct DiscussionMessage {{
+    pub id: Ulid,
+    pub user_id: Option<{ty}>,
+    pub panel: String,
+    pub context_type: String,
+    pub context_key: String,
+    pub parent_id: Option<Ulid>,
+    pub body: String,
+    pub mentions: Json<Vec<serde_json::Value>>,
+    pub edited_at: Option<Timestamp>,
+    pub deleted_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the discussions' messages, which outlive their author: a deleted message keeps
+/// its place in its thread, and `halogen:prune` deletes those of the records that no longer exist.
+fn discussion_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"halogen_discussion_messages\", |table| {{
+            table.ulid(\"id\").primary();
+            table.string(\"panel\");
+            table.string(\"context_type\");
+            table.string(\"context_key\");
+            table.ulid(\"parent_id\").nullable();
+            table.{column}(\"user_id\").nullable().constrained().null_on_delete();
+            table.text(\"body\");
+            table.json(\"mentions\");
+            table.timestamp(\"edited_at\").nullable();
+            table.timestamp(\"deleted_at\").nullable();
+            table.timestamp(\"created_at\");
+
+            table.index([\"panel\", \"context_type\", \"context_key\", \"id\"]);
+            table.index([\"parent_id\"]);
         }})
         .await
 }}
@@ -1254,6 +1369,7 @@ pub struct User {
         notifications: true,
         saved_views: false,
         activity_log: false,
+        discussions: false,
         agents: false,
     };
 
@@ -1261,6 +1377,7 @@ pub struct User {
         notifications: false,
         saved_views: true,
         activity_log: false,
+        discussions: false,
         agents: false,
     };
 
@@ -1268,6 +1385,7 @@ pub struct User {
         notifications: false,
         saved_views: false,
         activity_log: true,
+        discussions: false,
         agents: false,
     };
 
@@ -1275,6 +1393,7 @@ pub struct User {
         notifications: false,
         saved_views: false,
         activity_log: false,
+        discussions: false,
         agents: true,
     };
 
@@ -1395,6 +1514,45 @@ pub struct User {
         scaffold(&project.0, &PanelRenderer::of::<Fixture>(), ACTIVITY_LOG).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(ACTIVITY_MODEL), model);
+    }
+
+    #[test]
+    fn writes_the_discussions_model_and_migration_once() {
+        let project = Scratch::new("discussions");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+        let options = Options {
+            discussions: true,
+            ..Options::default()
+        };
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), options).unwrap();
+        let model = project.read(DISCUSSION_MODEL);
+        assert!(model.contains("#[halogen::discussion(user = User)]\npub struct DiscussionMessage {"));
+        assert!(model.contains("    pub user_id: Option<i64>,\n"));
+        assert!(model.contains("    pub parent_id: Option<Ulid>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod discussion_message;\nmod user;\n\npub use discussion_message::DiscussionMessage;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(migration.ends_with(DISCUSSION_MIGRATION), "{migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.foreign_id(\"user_id\").nullable().constrained().null_on_delete();"));
+        assert!(migration.contains("table.index([\"panel\", \"context_type\", \"context_key\", \"id\"]);"));
+        assert!(notes.iter().any(
+            |note| matches!(note, Note::Snippet(_, code) if code.contains(".discussions::<DiscussionMessage>()"))
+        ));
+
+        let installed = migrations(&project);
+        let options = Options {
+            discussions: true,
+            ..Options::default()
+        };
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), options).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(DISCUSSION_MODEL), model);
     }
 
     #[test]

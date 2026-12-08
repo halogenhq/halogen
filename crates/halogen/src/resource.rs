@@ -630,6 +630,30 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async move { Ok(vec![ActivityReach::Hidden; keys.len()]) })
     }
 
+    /// Whether each record has a discussion on its View and edit pages, as
+    /// `#[halogen::resource(.., discussions)]` gives it.
+    fn has_discussions(&self) -> bool {
+        false
+    }
+
+    /// The discussion of the record that `key` names, when the record is in `user`'s scope and the
+    /// policy's `view` lets them read it, with what else the policy lets them do there. None when
+    /// they may not read it, or the resource has no discussions.
+    fn discussion<'a>(
+        &'a self,
+        user: &'a U,
+        key: crate::discussions::DiscussionKey<'a>,
+    ) -> BoxFuture<'a, Option<crate::discussions::RecordDiscussion>> {
+        let _ = (user, key);
+        Box::pin(async { Ok(None) })
+    }
+
+    /// The keys among `keys`, primary keys as the discussions keep them, of the records that still
+    /// exist, which `halogen:prune` keeps the messages of.
+    fn existing_keys<'a>(&'a self, keys: &'a [String]) -> BoxFuture<'a, Vec<String>> {
+        Box::pin(async move { Ok(keys.to_vec()) })
+    }
+
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`
     /// gives it, which the record carries under [`RECORD_TITLE`](crate::schema::RECORD_TITLE), or else
     /// the value of its `record_title_attribute`, or its route key. A record of another model is a

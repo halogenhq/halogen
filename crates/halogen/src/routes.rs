@@ -10,10 +10,10 @@ use crate::cluster::InCluster;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
-    database_notifications, email_authentication, email_authentication_codes, exports, field_options, filter_options,
-    form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge, multi_factor_set_up,
-    passwords, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources, saved_views, undo,
-    uploads, user_menu_actions,
+    database_notifications, discussions, email_authentication, email_authentication_codes, exports, field_options,
+    filter_options, form_action_runs, form_states, global_search, imports, manifest, multi_factor_challenge,
+    multi_factor_set_up, passwords, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources,
+    saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
@@ -338,6 +338,11 @@ fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, impo
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
         relation_managers::field_options::index::<U>,
     );
+    route.get("/{resource}/{key}/discussion", discussions::index::<U>);
+    route.post("/{resource}/{key}/discussion", discussions::store::<U>);
+    route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U>);
+    route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U>);
+    route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U>);
     // A record's own pages, its relation pages and the lists of the resources nested
     // under it, whose records' pages and writes follow.
     route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);

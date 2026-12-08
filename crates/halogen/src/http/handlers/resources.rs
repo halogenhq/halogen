@@ -682,6 +682,7 @@ async fn record_page<U: PanelUser>(
     if operation == Operation::View {
         props = crate::activity_log::timeline::record_props(panel, user, resource, key, props).await?;
     }
+    props = crate::discussions::context::record_props(panel, user, resource, key, props).await?;
     let props = props
         .with("resource", schema_prop)
         .with("record", record)

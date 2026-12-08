@@ -319,6 +319,16 @@ async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The activity log's table can't be read: {error}")),
         }
     }
+    if let Some(discussions) = &panel.discussions {
+        match discussions.store.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(
+                "The database has no table of discussion messages, which the discussions keep: run its migration."
+                    .to_owned(),
+            ),
+            Err(error) => findings.push(format!("The table of discussion messages can't be read: {error}")),
+        }
+    }
     if let Err(error) = probe(panel.files_disk.as_deref()).await {
         findings.push(format!(
             "The panel's files disk `{}` can't be written to: {error}",

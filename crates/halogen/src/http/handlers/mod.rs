@@ -7,6 +7,7 @@ pub mod bulk_action_runs;
 pub mod column_updates;
 pub mod dashboard;
 pub mod database_notifications;
+pub mod discussions;
 pub mod email_authentication;
 pub mod email_authentication_codes;
 pub mod exports;

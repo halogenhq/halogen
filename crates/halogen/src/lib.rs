@@ -19,6 +19,7 @@ pub mod custom;
 mod custom_elements;
 mod dashboard;
 mod database_notifications;
+pub mod discussions;
 pub mod entries;
 mod errors;
 pub mod events;
@@ -59,9 +60,10 @@ pub use cluster::Cluster;
 pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
+pub use discussions::{DiscussionChannel, DiscussionStore};
 pub use halogen_macros::{
     Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
-    database_notification, page, relation_manager, resource, saved_view,
+    database_notification, discussion, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{
