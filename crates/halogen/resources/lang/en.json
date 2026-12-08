@@ -5,6 +5,7 @@
     "layout.back": "Back to :title",
     "layout.navigation": "Navigation",
     "layout.sub_navigation": "Pages",
+    "layout.sidebar.heading": "Sidebar",
     "layout.sidebar.toggle": "Toggle Sidebar",
     "layout.page_actions": "Page actions",
     "layout.search": "Search",

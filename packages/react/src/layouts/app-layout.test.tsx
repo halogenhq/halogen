@@ -89,6 +89,14 @@ describe('the sidebar', () => {
         expect(posts.hasAttribute('aria-current')).toBe(false);
     });
 
+    it('is a landmark that holds the navigation and that its toggle controls', () => {
+        renderLayout('/admin/posts');
+        const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
+        expect(within(sidebar).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
+    });
+
     it('shows an item with its active icon while it is current', async () => {
         const { container } = renderLayout('/admin/comments');
         await vi.waitFor(() =>

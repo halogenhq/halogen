@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy, Suspense } from 'react';
+import { SIDEBAR_ID } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
@@ -59,6 +60,7 @@ export function AppSidebarHeader({
                     <SidebarTrigger
                         aria-label={t('layout.sidebar.toggle')}
                         aria-expanded={isMobile ? openMobile : open}
+                        aria-controls={isMobile ? undefined : SIDEBAR_ID}
                     />
                     <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
                 </>

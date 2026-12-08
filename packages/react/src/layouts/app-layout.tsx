@@ -3,7 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AppSidebar } from '@/components/app-sidebar';
+import { AppSidebar, SIDEBAR_ID } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
@@ -186,7 +186,11 @@ function ContentBreadcrumbs({
     return (
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
             {toggle && (
-                <SidebarTrigger aria-label={t('layout.sidebar.toggle')} aria-expanded={isMobile ? openMobile : open} />
+                <SidebarTrigger
+                    aria-label={t('layout.sidebar.toggle')}
+                    aria-expanded={isMobile ? openMobile : open}
+                    aria-controls={isMobile ? undefined : SIDEBAR_ID}
+                />
             )}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
         </div>
