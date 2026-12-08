@@ -53,7 +53,7 @@
 //! participants, under the same check, through the panel's database notifications, on the
 //! [`DiscussionChannel`], which checks again as each queued notification is delivered and drops one
 //! to a user who has lost access since. A notification names the context by its record's title and
-//! links to its page.
+//! links each user to the page they reach it through: the record's View page, or else its edit page.
 //!
 //! # Live
 //!

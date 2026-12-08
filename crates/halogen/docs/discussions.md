@@ -12,15 +12,15 @@
 
 ## Introduction
 
-A discussion is a thread of messages about one record or one page, held by the people who may read it. Its page's header has a Discussion button, with the count of the messages the user hasn't seen, which opens the discussion in a sheet beside the page, so the form or the record stays in view while people talk about it. Messages are Markdown, a reply joins its thread one level deep, and an `@` mention notifies the person it names, but only when that person may read what the discussion is about.
+A discussion is a thread of messages about one record or one page, held by the people who may read it. The page's header has a Discussion button, with the count of the messages the user hasn't seen, and the button opens the discussion in a sheet beside the page, so the form or the record stays in view while people talk about it. Messages are Markdown, a reply joins its thread one level deep, and an `@` mention notifies the person it names, but only when that person may read what the discussion is about.
 
-At The Forge, a post's writer and the editor who reviews it talk the post over in its review thread: Bao Le, a contributor, asks Minh Nguyen whether he may cut the benchmarks, Minh answers and mentions Linh Tran, the editor-in-chief, who gets the bell's notification. The editors plan each newsletter issue in a thread of its own.
+At The Forge, a post's writer and the editor who reviews it talk the post over in its review thread. Bao Le, a contributor, asks Minh Nguyen whether he may cut the benchmarks; Minh answers and mentions Linh Tran, the editor-in-chief, who gets the bell's notification. The editors plan each newsletter issue in a thread of its own.
 
 The messages live in a table of your application, whose model Halogen implements the queries for, so the `halogen` crate itself needs no database driver. A message notifies through the panel's [database notifications](panel.md#database-notifications), and in a panel that [broadcasts](panel.md#broadcasting), the open sheets of everyone else show a new message as it is posted.
 
 ## Turning discussions on
 
-`laravel halogen:install --discussions` writes the discussions' model to `src/models/discussion_message.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_discussion_messages`. The model is marked `#[halogen::discussion(user = User)]`, which implements `halogen::DiscussionStore` for it, typed queries of one record's or one page's messages, and implements `Receives<DiscussionChannel>` for `User`, so that a message's notifications reach its users. The table holds one row for each message:
+`laravel halogen:install --discussions` writes the discussions' model to `src/models/discussion_message.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_discussion_messages`. The model is marked `#[halogen::discussion(user = User)]`. The macro implements `halogen::DiscussionStore` for it, the typed queries of one record's or one page's messages, and implements `Receives<DiscussionChannel>` for `User`, so that a message's notifications reach its users. The table holds one row for each message:
 
 - a ULID key, which orders the messages by the time they were posted;
 - the author's key, of the user model's key type. It is nullable, and set to null when the user is deleted, so that the discussion outlives the account and shows the message as a former user's;
@@ -28,7 +28,7 @@ The messages live in a table of your application, whose model Halogen implements
 - the key of the message it replies to, if it is a reply;
 - the body, as Markdown;
 - the keys of the users it mentions, as JSON;
-- when it was last edited and when it was deleted, if it was;
+- when it was last edited, and when it was deleted, if it was;
 - when it was posted.
 
 Its indexes serve a discussion's pages, on the panel, the context and the key, and a thread's replies, on the parent. The macro names a missing column, or an author's key that isn't nullable, as it compiles.
@@ -51,7 +51,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A resource then asks for its records' discussions with `discussions` in its `#[halogen::resource]` attribute, and a schema page asks for its own with `discussions` in `#[halogen::page]`. A record's discussion shows on its View and edit pages, and a page's on the page. The Forge's newsletter issues have one each, where the editors plan the next issue:
+A resource asks for its records' discussions with `discussions` in its `#[halogen::resource]` attribute, and a schema page asks for its own with `discussions` in `#[halogen::page]`. A record's discussion shows on its View and edit pages, and a page's on the page. The discussion's routes hang under the record at `discussion`, which no record page can take as its slug. The Forge's newsletter issues have one each, where the editors plan the next issue:
 
 ```rust,standalone_crate
 # use app::*;
@@ -77,7 +77,7 @@ impl IssueResource {
 
 Reading a discussion takes what reading its context takes. For a record, that is the record in the user's [query scope](resources.md) and the policy's `view`, or its `update` for a user who reaches the record through its edit page alone, as The Forge's contributors reach their own posts. For a page, it is the page's own access. A record outside the user's query scope answers `404`, so a contributor who asks for another writer's thread learns nothing of it, not even that it exists.
 
-Posting and replying take the policy's optional `discuss`, which defaults to the read access. A message is its author's to edit or delete, and a moderator's, whom the policy's optional `moderate_discussion` names, and nobody by default. A page's moderators are those whom its `moderate_discussion` names. Every request asks again, so a user who loses access to a record loses its discussion at once.
+Posting and replying take the policy's optional `discuss`, which defaults to the read access. A message is its author's to edit or delete, and a moderator's, whom the policy's optional `moderate_discussion` names: nobody, by default. A page's moderators are those whom its `moderate_discussion` names. Every request asks again, so a user who loses access to a record loses its discussion at once.
 
 The Forge's board members and moderators read every post, and so read its review thread, but they write no more in it than in the post. The post's writer and the editors discuss it:
 
@@ -107,23 +107,25 @@ A user who may read but not post sees the thread with a line saying so in place 
 
 ## Messages
 
-A message is Markdown of up to 10,000 characters, with GitHub's strikethrough, tables and task lists. The server renders it to HTML, where raw HTML shows as the text it is, so a `<script>` in a message reads as `<script>`, and then sanitizes it with the rich editor's allow-list, which drops a link or an image whose URL has a scheme that the panel doesn't allow, such as `javascript:`. The renderer draws that HTML and nothing else.
+A message is Markdown of up to 10,000 characters, with GitHub's strikethrough, tables and task lists. The server renders it to HTML, where raw HTML shows as the text it is, so a `<script>` in a message reads as `<script>`. It then sanitizes the HTML with the rich editor's allow-list, which drops a link or an image whose URL has a scheme that the panel doesn't allow, such as `javascript:`. The renderer draws that HTML and nothing else.
 
 The sheet shows the newest 50 messages, and loads older ones as the user asks. A reply joins its thread one level deep: replying to a reply adds to the thread of the message that started it, and the thread shows its replies' count. A message whose parent was deleted can't be replied to, and the composer says why. Its author edits a message in place, which marks it edited, and deleting it leaves a line in its place, so the replies under it keep their thread. Each user posts and edits at most 30 messages a minute.
 
-The Discussion button counts the others' messages that the user hasn't seen in this browser, from the newest message they saw, and the server counts them only when the discussion's newest message is one the user hasn't seen, so opening a page costs nothing more when nothing is new.
+The Discussion button counts the others' messages that the user hasn't seen in this browser, from the newest message they saw. The server counts them only when the discussion's newest message is one the user hasn't seen, so opening a page costs nothing more when nothing is new.
 
 ## Mentions and notifications
 
 Typing `@` in the composer opens the mention picker, which offers the users who may read the context, by name, eight at a time, the author aside. Each candidate passes the same check through the policy as a reader does, so the picker of a contributor's post never offers another writer, who can't read it. A message mentions at most 20 users.
 
-A message notifies the users it mentions, and a reply notifies its thread's participants too, each under that check. A mention of anyone else, typed by hand or forged in the request, notifies nobody, and the author is told whom it didn't notify, in a line under the composer: "Chi Vo wasn't notified, because they can't see this." A notification is titled with the author and the context, such as "Minh Nguyen mentioned you in WebAssembly components in practice", quotes the start of the message, and links to the record's View page, or to the page, from the bell's drawer.
+A message notifies the users it mentions, and a reply notifies its thread's participants too, each under that check. A mention of anyone else, typed by hand or forged in the request, notifies nobody, and the author is told whom it didn't notify, in a line under the composer: "Chi Vo wasn't notified, because they can't see this." An edit notifies only the mentions it added.
 
-Notifications are queued, on the `DiscussionChannel`, which checks the user's access again as each one is delivered. One to a user who lost access between the message and the delivery, such as an editor who left the desk, is dropped.
+A notification is titled with the author and the context, such as "Minh Nguyen mentioned you in WebAssembly components in practice", and quotes the start of the message. Its Open action, in the bell's drawer, leads each reader to the page they reach the discussion on: the record's View page when the policy's `view` lets them open it, or else its edit page, and a page's own discussion to the page. When Minh mentions Bao, Bao's notification opens his post's edit page, since contributors open no View page, and Linh's opens the View page.
+
+Notifications are queued on the `DiscussionChannel`, which checks the user's access again as each one is delivered and points its Open action at the page the user reaches then. A notification to a user who lost access between the message and the delivery, such as an editor who left the desk, is dropped.
 
 ## Live discussions
 
-In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, `halogen.{panel}.{resource}.{key}` or `halogen.{panel}.{page}`, which the panel authorizes under the context's read access. The event carries the message's ID alone, never its text, and each open sheet loads the change as its own user, so the policy decides what each reader sees. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls instead.
+In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, `halogen.{panel}.{resource}.{key}` or `halogen.{panel}.{page}`, which the panel authorizes under the context's read access. The event carries the message's ID alone, never its text. Each open sheet loads the change as its own user, so the policy decides what each reader sees. It reads again every message it shows, back to the oldest that the user loaded, so an edit or a deletion of an older message shows as well as one of the newest. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls instead.
 
 ## Retention
 
@@ -139,9 +141,9 @@ In a panel that broadcasts, each post, edit and delete broadcasts a `DiscussionC
 
 A test runs each request as a user with `acting_as`. Under `laravel::notification::fake()`, `DiscussionNotificationAssertions` reads the notifications that a message queued:
 
-- `assert_discussion_notified(&user)` passes when a discussion notification was queued to the user, and `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, as a `halogen::schema::Notification` with its title, body and actions;
+- `assert_discussion_notified(&user)` passes when a discussion notification was queued to the user, and `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, as a `halogen::schema::Notification` with its title, body and actions, as the message queued it;
 - `assert_not_notified(&user)` passes when none was;
-- `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would, so that a test can change the user's access first and see the delivery dropped.
+- `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would. A test can change the user's access first and see the delivery dropped, or read the delivered notification from the user's database notifications, with the Open action that leads to their page.
 
 Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel. The Forge tests that a mention of someone who can't read the post notifies nobody and tells the author:
 

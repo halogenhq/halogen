@@ -317,15 +317,17 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
         }
 
         /// What `user` may do in the discussion of `record`, when the policy lets them read it, on its
-        /// View page or its edit page: none when it lets them do neither.
+        /// View page or its edit page: whether they reach the View page, post and moderate. None when it
+        /// lets them do neither.
         async fn discussion_access(
             scope: Scope<'_>,
             user: &#user,
             record: &ResourceModel,
-        ) -> ::laravel::Result<::core::option::Option<(bool, bool)>> {
+        ) -> ::laravel::Result<::core::option::Option<(bool, bool, bool)>> {
             use discussion_policy::DiscussionDefaults as _;
             let mut read = allows(scope, user, record, ::halogen::RecordAbility::View).await?;
-            if !read.allowed() {
+            let can_view = read.allowed();
+            if !can_view {
                 read = allows(scope, user, record, ::halogen::RecordAbility::Update).await?;
             }
             if !read.allowed() {
@@ -333,7 +335,7 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
             }
             let can_post = PickDiscussion::pick(#policy::discuss, user, record, read.clone()).await?.allowed();
             let can_moderate = PickDiscussion::pick(#policy::moderate_discussion, user, record, read).await?.allowed();
-            ::core::result::Result::Ok(::core::option::Option::Some((can_post, can_moderate)))
+            ::core::result::Result::Ok(::core::option::Option::Some((can_view, can_post, can_moderate)))
         }
     }
 }
@@ -372,7 +374,7 @@ pub fn resource_methods(user: &Path) -> TokenStream {
                 let ::core::option::Option::Some(model) = model else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 };
-                let ::core::option::Option::Some((can_post, can_moderate)) =
+                let ::core::option::Option::Some((can_view, can_post, can_moderate)) =
                     discussion_access(scope, user, &model).await?
                 else {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -381,6 +383,7 @@ pub fn resource_methods(user: &Path) -> TokenStream {
                     key: ::halogen::activity_log::key_text(&key_value(&model)?),
                     route_key: route_key(&to_json(&model)?)?,
                     title: ::halogen::Resource::<#user>::record_title(self, &model)?,
+                    can_view,
                     can_post,
                     can_moderate,
                 }))

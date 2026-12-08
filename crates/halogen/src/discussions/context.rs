@@ -37,6 +37,9 @@ pub struct RecordDiscussion {
     pub route_key: String,
     /// The record's title, which a notification names it by.
     pub title: String,
+    /// Whether the policy's `view` lets the user open the record's View page, which a notification
+    /// links to. Otherwise it links to the edit page, which `update` opens to them.
+    pub can_view: bool,
     /// Whether the user may post and reply: the policy's `discuss`, or else the read access.
     pub can_post: bool,
     /// Whether the user may edit or delete the others' messages: the policy's `moderate_discussion`,
@@ -53,7 +56,7 @@ pub(crate) struct Context {
     pub(crate) key: String,
     /// The record's title, or the page's.
     pub(crate) title: String,
-    /// The page that the discussion is on.
+    /// The page that the user reaches the discussion on, which a notification to them links to.
     pub(crate) link: String,
     /// The discussion's own URL.
     pub(crate) url: String,
@@ -93,7 +96,11 @@ pub(crate) async fn record<U: PanelUser>(
     Ok(Some(Context {
         context_type: slug.to_owned(),
         url: panel.url(&format!("/{slug}/{route_key}/discussion")),
-        link: panel.url(&format!("/{slug}/{route_key}")),
+        link: panel.url(&if record.can_view {
+            format!("/{slug}/{route_key}")
+        } else {
+            format!("/{slug}/{route_key}/edit")
+        }),
         channel: broadcast::record_channel(&panel.path, slug, &Value::String(record.key.clone())),
         key: record.key,
         title: record.title,

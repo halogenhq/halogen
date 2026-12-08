@@ -39,7 +39,8 @@ impl DiscussionChannel {
 }
 
 /// A discussion's notification to one user, which the queue keeps until it is delivered: the
-/// discussion as the table keys it, and the notification itself.
+/// discussion as the table keys it, and the notification itself, whose Open action the delivery
+/// points at the page that the user reaches the record through, its View page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscussionDelivery {
     /// The resource's slug, or the page's.
@@ -82,26 +83,43 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
             let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
                 return Ok(());
             };
-            if !may_read(&panel, &recipient, &delivery.context_type, &delivery.context_key).await? {
+            let Some(context) = reachable(&panel, &recipient, &delivery.context_type, &delivery.context_key).await?
+            else {
                 return Ok(());
+            };
+            // The author reaches the record through their page, and the recipient perhaps through another.
+            let mut notification = delivery.notification;
+            for action in &mut notification.actions {
+                action.url = Some(context.link.clone());
             }
-            crate::database_notifications::store::store(user, delivery.notification).await
+            crate::database_notifications::store::store(user, notification).await
         })
     }
 }
 
 /// Whether `user` may open the panel and read the discussion that the table keys as
-/// `context_type` and `key`, which a mention, a reply and a delivery each ask.
+/// `context_type` and `key`, which a mention and a reply ask.
 pub(crate) async fn may_read<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
     context_type: &str,
     key: &str,
 ) -> laravel::Result<bool> {
+    Ok(reachable(panel, user, context_type, key).await?.is_some())
+}
+
+/// The discussion that the table keys as `context_type` and `key`, as `user` reaches it now, when
+/// they may open the panel and read it, which a delivery asks.
+async fn reachable<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    context_type: &str,
+    key: &str,
+) -> laravel::Result<Option<context::Context>> {
     if !panel.access.check(user).await?.allowed() {
-        return Ok(false);
+        return Ok(None);
     }
-    Ok(context::stored(panel, user, context_type, key).await?.is_some())
+    context::stored(panel, user, context_type, key).await
 }
 
 /// Makes the panel the one that the channel delivers through.
