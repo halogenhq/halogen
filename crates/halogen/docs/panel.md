@@ -225,6 +225,51 @@ The form is a Halogen form of one column, with every field and layout that a res
 
 Each has its own `Data` and `authenticate`. `password_reset()` is this call with the panel's own two pages.
 
+### Multi-factor authentication
+
+`multi_factor_authentication(..)` asks for a second factor after the password, from the providers that each user turns on. The Forge offers its staff three, and requires one of editors and admins:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::Panel;
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
+
+use crate::admin::profile::ProfilePage;
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .profile::<ProfilePage>()
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new())
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
+        )
+}
+# fn main() {}
+```
+
+Each provider needs columns on the user model, which a derive reads and writes with typed queries, so a user type without them fails `cargo check`. The secrets and the recovery codes are `#[serde(skip)]`, so that no page ever sends them:
+
+| Provider | Derive | Columns |
+|---|---|---|
+| `AppAuthentication`: codes from an authenticator app | `HasAppAuthentication` | `app_authentication_secret: Option<Encrypted<String>>`, `app_authentication_last_step: Option<i64>` |
+| `.recoverable()`: recovery codes for a lost device | `HasAppAuthenticationRecovery` | `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>` |
+| `EmailAuthentication`: a code by email | `HasEmailAuthentication` | `has_email_authentication: bool` |
+| `PasskeyAuthentication`: a passkey | `HasPasskeys` | `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>` |
+
+- **App codes** are the six digits of SHA-1 every 30 seconds that every authenticator app reads from an `otpauth://` URL, checked one period either side of now. A code passes once: the step that passed goes into the user's row through a conditional update, so the same code fails afterwards, on any server. The secret is encrypted with `APP_KEY`. `recoverable()` gives the user 8 recovery codes as they set the app up, each of which passes once in place of a code; `recovery_code_count(n)` gives another number, `without_recovery_code_regeneration()` keeps users from replacing theirs, and `brand_name(..)` names the account's issuer in the app rather than the panel's brand.
+- **Email codes** are six digits from the system's secure random source, mailed through the queue as the challenge opens, valid for 4 minutes unless `code_expiry_minutes(n)` says otherwise. The cache holds the code's hash for that browser's session alone, a new code replaces the old one, a user may ask for two a minute, and a code passes once.
+- **Passkeys** sign in with the device's fingerprint, face or PIN, on WebAuthn. Their relying party is `APP_URL`'s host, so they work only there and over HTTPS (see [Deployment](deployment.md#the-environment)). A passkey's signature counter must grow, which refuses a cloned authenticator. They come with the `passkeys` [cargo feature](installation.md#cargo-features), on by default.
+- **A provider of your own** implements `MultiFactorAuthenticationProvider` and joins with `provider(..)`.
+
+A user with a provider on isn't logged in by the password: it leads to `{panel}/multi-factor-authentication/challenge`, which logs them in once a provider accepts its answer. The challenge lasts 10 minutes and allows 5 attempts a minute per user, and its code inputs are [`OneTimeCodeInput`](fields.md)s, one box per digit, which a pasted or autofilled code fills at once. Every logged-in route asks for the challenge too, of a session that logged in anywhere else in the application. `required()` or `required_for(ability)` makes the users it covers turn a provider on: until they do, every page leads them to `{panel}/multi-factor-authentication/set-up`.
+
+Users turn their providers on and off, see how many recovery codes they have left, replace them, and add and remove passkeys on their [profile](#authentication-pages), which the panel fails to boot without. The Forge's Staff resource has a "Reset multi-factor authentication" action for an admin, which turns every factor of a colleague off when they lost their phone and their recovery codes. The [test kit](testing.md) computes a user's current app code, so a feature test logs in through the challenge.
+
 ### Paths and passwords
 
 `login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`. `request_password_reset_route_slug` and `reset_password_route_slug` move the two password reset pages, and the emailed link then opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. Any other slug fails the boot. So does a resource, page or cluster whose slug is one of these, since the login pages would hide its routes.
@@ -623,9 +668,18 @@ From then on, a visit loads only the next page's props:
 - **Recent records**: the last five records whose edit or View page the user opened, the newest first, each with its model's label. The browser keeps only their titles and keys, for the user who opened them, and forgets them at logout.
 - **Actions**: "Create {model}" on a list whose policy lets the user create, and the page's shortcuts, which are the header actions that declare [key bindings](actions.md#key-bindings) and the form's save. Each shows its keys, and is disabled while it can't run.
 - **Pages**: the home dashboard and the navigation's items, under their groups' labels. The server has already left out whatever the user may not open, so the palette never offers a resource that the user can't list. An item that opens in another tab does so from the palette as well. A list opened from here opens on the user's default [saved view](#saved-views), when they have one.
+- **Records**: what the [global search](resources.md#global-search) finds in the resources that opt in, a group for each resource under its plural label, each record with its title, its details and its URL actions.
 - **Help**: the keyboard shortcuts, another way into the [shortcut sheet](#keyboard-shortcuts).
 
-The filter matches loosely, on the typed letters in order rather than on whole words, against each item's label, a record's model and a page's group, so "post" finds the recent posts by their model. It narrows only what the palette lists, and doesn't search the records themselves. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal.
+The filter matches loosely, on the typed letters in order rather than on whole words, against each item's label, a record's model and a page's group, so "post" finds the recent posts by their model. The records come from the server: once the user stops typing for 500 ms, the palette asks `{panel}/global-search` for them, and a status line says how many it found. The server searches only the resources whose policy lets the user list their records, under each resource's query scope, and returns only the records that the user may view or edit, so the palette shows nothing that the lists and the record pages wouldn't. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal.
+
+Three options shape it:
+
+- `global_search_key_bindings([..])` sets the shortcuts that open the palette, `[KeyBinding::primary(Key::K)]` unless set. The top bar's search field shows the first. The panel fails to boot without one, since the palette is how the keyboard reaches the panel's pages.
+- `global_search_debounce(Duration::from_millis(300))` sets how long the palette waits for the user to stop typing before it searches the records, at most 5 seconds.
+- `without_global_search()` leaves the records out of the palette, whichever resources opt in, and keeps its pages and actions.
+
+The palette and the sheet load the first time the user opens them, so a page where neither opens never downloads them.
 
 ## Keyboard shortcuts
 
@@ -644,8 +698,6 @@ The panel checks key bindings as it boots. These fail the boot, naming the actio
 - two actions of one page with the same binding;
 - an action that takes `⌘K`, `?`, or `⌘S` on a create or edit page;
 - a binding that the browser can't match on every keyboard.
-
-The palette and the sheet load the first time the user opens them, so a page where neither opens never downloads them.
 
 ## Errors and breadcrumbs
 
@@ -787,7 +839,7 @@ The channels are private, and the panel authorizes them at `POST {panel}/broadca
 
 `{panel}` is the panel's path without its slashes, as `admin`, and `{resource}` the resource's slug, with a cluster's `/` written `;`. A record whose key holds a character that a channel name can't, such as a space, has no channel of its own, and its edit form isn't live.
 
-When the default connection is Reverb's, each page carries the server's key, host and port, and the panel adds the server's origin to its Content Security Policy's `connect-src`. With any other connection, as with `BROADCAST_CONNECTION=log` in development or in tests, the pages connect to nothing: a list polls its records every 15 seconds, and forms, widgets and badges load with the page.
+When the default connection is Reverb's, each page carries the server's key, host and port, and the panel adds the server's origin to its Content Security Policy's `connect-src`. With any other connection, as with `BROADCAST_CONNECTION=log` in development or in tests, the pages connect to nothing: a list polls its records every 15 seconds, and forms, widgets and badges load with the page. Broadcasts go through the queue, so a worker delivers them; [Deployment](deployment.md#realtime) covers the Reverb server and its settings.
 
 [`Notification::broadcast(&user)`](actions.md#results-and-notifications) shows a notification as a toast in each page of the panel that the user has open, on the user's channel, and reloads the count of their bell. A page that is closed misses it, so a notification that must wait for the user also goes [to the database](#database-notifications). The Forge tells a writer both ways that an editor published their post.
 

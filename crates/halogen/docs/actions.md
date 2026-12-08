@@ -34,6 +34,7 @@
   - [All or nothing](#all-or-nothing)
   - [Collection actions](#collection-actions)
   - [Actions that read the selection](#actions-that-read-the-selection)
+- [Queued actions](#queued-actions)
 - [Undoing a run](#undoing-a-run)
   - [Undoing with another action](#undoing-with-another-action)
 - [Resource actions](#resource-actions)
@@ -1298,7 +1299,7 @@ impl BulkAction<PostResource> for PublishSelected {
 
 The panel authorizes every selected record on its own. A record that `authorize` denies, on which `visible` hides the action or `disabled` disables it, is rejected, and the run moves on to the next one. A row can be selected at all only when it allows at least one of the table's bulk actions.
 
-The run loads the selection 100 records at a time. On a panel that wraps its writes in transactions, each record gets a transaction of its own: the run reads the record again, locks it and authorizes it again, then calls `handle`, and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some, and a danger when it ran on none.
+The run loads the selection 100 records at a time. On a panel that wraps its writes in transactions, each record gets a transaction of its own: the run reads the record again, locks it and authorizes it again, then calls `handle`, and the record dispatches `halogen::events::BulkActionRan`. A record whose run fails leaves the others written. A run during the request stops between two records once it has gone on for 20 seconds, well within the timeout that a proxy commonly gives a request, and counts the records it didn't get to as not attempted; a selection too long for that runs on the queue instead (see [Queued actions](#queued-actions)). The toast then sums the run up: a success when the action ran on every selected record, a warning when it didn't on some, and a danger when it ran on none.
 
 The selection stays after a run, so another bulk action can run on the same records, unless the action calls `deselect_records_after_completion()`. A Precognition request to a bulk action's endpoint validates the input once, whatever the selection holds. A bulk action's modal can't hold a [file field](#file-fields), since the run takes no uploads, and the action can't [download](#downloads) a file; `ExportBulkAction` writes the selection's file through the export's own dialog instead (see [The export and the import](#the-export-and-the-import)).
 
@@ -1552,6 +1553,56 @@ impl Action<PostResource> for CopyCategoryToSelected {
 ```
 
 In a test, `halogen::testing` receives the selection in that field of the input: `call_action::<PostResource, CopyCategoryToSelected>(&post.id, CopyCategoryInput { posts: vec![2, 3] })` (see [Testing](testing.md#actions)).
+
+## Queued actions
+
+`queued()` runs an action on the queue rather than during the request, for work that takes longer than a page should wait, such as a bulk action over a whole list or one that calls a slow service. The Forge's editors unsubscribe readers this way, and send an issue of the newsletter to its subscribers:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{Action, ActionDefinition, BulkAction, Icon};
+use laravel::auth::Access;
+
+use crate::admin::resources::SubscriberResource;
+use crate::models::{Subscriber, SubscriberPolicy, SubscriberStatus, User};
+
+/// Stops sending the newsletter to the selected readers, a chunk of them at a time on the queue, each
+/// of which the policy checks again, so an editor can select the whole list and cancel it as it goes.
+#[derive(Action)]
+pub struct UnsubscribeSelected;
+
+impl BulkAction<SubscriberResource> for UnsubscribeSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Subscriber>) -> ActionDefinition<Subscriber> {
+        definition
+            .label("Unsubscribe")
+            .icon(Icon::MailX)
+            .requires_confirmation()
+            .visible(|subscriber| subscriber.status != SubscriberStatus::Unsubscribed)
+            .queued()
+    }
+
+    async fn authorize(user: &User, subscriber: &Subscriber) -> laravel::Result<Access> {
+        Ok(SubscriberPolicy::update(user, subscriber))
+    }
+
+    async fn handle(subscriber: &mut Subscriber, _user: &User, _input: &()) -> laravel::Result<()> {
+        subscriber.update().status(SubscriberStatus::Unsubscribed).await
+    }
+}
+# fn main() {}
+```
+
+The request validates the input, authorizes the run and counts it against the action's [rate limit](#rate-limits), then dispatches a queue batch and answers at once. The run's jobs check the panel's access rule, validate the input and authorize each record again, since the user may have lost access in between, and skip a record that they may no longer run the action on:
+
+- a record action runs as one job;
+- a bulk action freezes the selected keys and runs them in chunks of 100 records, one job each, on up to 100,000 records rather than the table's [`max_selectable_records`](#the-selection);
+- a bulk [collection action](#collection-actions) runs as one job over every selected record that the user may run it on, under the table's `max_selectable_records`.
+
+While the run goes on, every page shows it under the top bar with its progress and a button that cancels it. The progress arrives live on the user's channel in a panel that [broadcasts](panel.md#realtime), and the page polls it otherwise. Cancelling skips the jobs that haven't started. Once the run ends, a [database notification](panel.md#database-notifications) sums it up as a toast would: what ran, what was skipped and why, and what wasn't attempted. So a queued action needs the panel's `database_notifications()` and a [queue worker](deployment.md#queue-workers), and it neither downloads a file, nor shows its outcome at once, nor offers an undo.
+
+`#[halogen::resource]` generates each resource's job and batch callback in the application's crate, as it does its queries, and the [test kit](testing.md) asserts that a run was queued and runs its batch.
 
 ## Undoing a run
 
