@@ -83,17 +83,12 @@ use crate::resource::BoxAbility;
 /// which each of its entries shares.
 pub(crate) const BATCH: &str = "halogen.activity.batch";
 
-/// The hidden context value that holds the key of the tenant that a request of a panel with tenancy
-/// runs under, which the panel's tenant middleware adds, and the jobs that the request dispatches
-/// inherit.
-pub(crate) const TENANT: &str = "halogen.tenant";
-
 /// The key of the tenant that the request runs under, or that the request that dispatched the
 /// current job ran under, as text, which the activity log and the discussions store without the
 /// tenant's type: `None` outside a tenant.
 pub(crate) fn tenant_key() -> Option<String> {
     laravel::context::Context::current()
-        .and_then(|_| laravel::context::get_hidden::<serde_json::Value>(TENANT))
+        .and_then(|_| laravel::context::get_hidden::<serde_json::Value>(crate::tenancy::KEY))
         .filter(|key| !key.is_null())
         .map(|key| key_text(&key))
 }
