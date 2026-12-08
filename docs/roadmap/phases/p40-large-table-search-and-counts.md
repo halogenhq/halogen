@@ -1,6 +1,6 @@
 # P40: Large-table search and counts
 
-- **Status:** review
+- **Status:** in progress
 - **Effort:** 6 d (+3 d for the v1 audit additions, +2 d for FTS5 on SQLite, the maintainer's decision of 2026-12-04)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
@@ -15,6 +15,7 @@
 | T40.2 | **Search-engine mode.** See the notes below. | `crates/halogen/src/table/search.rs`, `crates/halogen-macros/src/resource.rs`, `packages/react/src/components/data-table.tsx` | done, without a place in the demo: The Forge keeps no search engine, so the mode is in the coverage map's "Not placed" list and the acceptance's feature test of an author's scope is unwritten |
 | T40.3 | **Count modes (D42).** See the notes below. | `crates/halogen-macros/src/resource.rs` (`paginate`), `crates/halogen/src/table/count.rs` (new), `packages/react/src/components/data-table-pagination.tsx` | done |
 | T40.4 | **Search shape and deep pages (PF-11, PF-15).** Relationship search columns as `related_key IN (subquery)`; a term that decodes as the key as its own exact branch; `SearchMode::Trigram` on Postgres with no `::text` cast on text columns, and the `gin_trgm_ops` migration documented; P49's `Table::search_using(name)` as the primitive the modes build on; the last pages of a key-sorted table answered by reversing the order. Demo: the Posts search over title, author, slug and ID; the Subscribers last page at 1M. | `crates/halogen-macros/src/resource.rs` (`filtered`, `paginate`), `crates/halogen/src/table/search.rs` | done: the Subscribers count up to 10,000 (T40.3), which has no last page, so the reversed last pages run on the Posts, and the Subscribers' last page shows once a search or a filter brings them under the limit |
+| T40.5 | **A full-text column hidden from some users.** MySQL and MariaDB need a FULLTEXT index on exactly the MATCH column list. A table that searches with `SearchMode::FullText` and hides one of its full-text columns from a user (`visible_when`, `visible_to`) MATCHes a smaller set for that user, which no index covers, so the list answers 500 on those engines. The global search reads the index only over its exact column set (P12, `GlobalSearch::full_text_columns`); the list needs the same rule, falling back as the global search does, or a boot check. Demo: none of The Forge's full-text columns is hidden today; a test fixture of a hostile configuration covers it. | `crates/halogen-macros/src/resource.rs`, `crates/halogen/src/table/` | todo |
 
 **T40.2 notes**
 - **API:** `SearchMode::Engine`, available when `M: laravel::search::Searchable`.
