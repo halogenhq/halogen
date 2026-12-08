@@ -1,6 +1,6 @@
 # P39: Durable background work
 
-- **Status:** todo
+- **Status:** in progress
 - **Effort:** 6.5 d (+2 d for the v1 audit additions)
 - **Source:** `docs/research/rust-first-differentiators-2026-12-02.md`
 
@@ -11,10 +11,12 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T39.1 | **Queued actions and bulk actions.** `Action::queued()` and `BulkAction::queued()` run as chunked, re-authorized queue batches with progress and cancel. See the notes below. | `crates/halogen-macros/src/{resource,action}.rs`, `crates/halogen/src/action/queued.rs` (new), `packages/react/src/components/action-progress.tsx` (new) | todo |
-| T39.2 | **Durable imports on a host-generated workflow.** P17's batch import becomes a resumable workflow. See the notes below. | `crates/halogen-macros/src/import.rs` (new), `crates/halogen/src/import/workflow.rs` (new) | todo |
-| T39.3 | **Fake assertions (D35).** `assert_action_queued::<Publish>()` and `assert_bulk_batch(n)` over `queue::fake()`, and `run_import_workflow(..)` over the workflow test helpers. | `crates/halogen/src/testing/queue.rs` (new) | todo |
-| T39.4 | **Queued export on key ranges (PF-17).** The export is planned as key ranges snapshotted at dispatch, each job keyset-paged within its range; jobs append parts that `finish` concatenates as streams, with a streaming XLSX writer (verified on crates.io); parts are cleaned up on failure and timeout; T38.2's bench asserts its memory. Demo: the Posts export above the 50k cap. | `crates/halogen/src/export/queued.rs`, `crates/halogen-macros/src/resource.rs` (export jobs) | todo |
+| T39.1 | **Queued actions and bulk actions.** `Action::queued()` and `BulkAction::queued()` run as chunked, re-authorized queue batches with progress and cancel. See the notes below. | `crates/halogen-macros/src/{resource,action}.rs`, `crates/halogen/src/action/queued.rs` (new), `packages/react/src/components/action-progress.tsx` (new) | done |
+| T39.2 | **Durable imports on a host-generated workflow.** P17's batch import becomes a resumable workflow. See the notes below. | `crates/halogen-macros/src/import.rs` (new), `crates/halogen/src/import/workflow.rs` (new) | done |
+| T39.3 | **Fake assertions (D35).** `assert_action_queued::<Publish>()` and `assert_bulk_batch(n)` over `queue::fake()`, and `run_import_workflow(..)` over the workflow test helpers. | `crates/halogen/src/testing/queue.rs` (new) | done |
+| T39.4 | **Queued export on key ranges (PF-17).** The export is planned as key ranges snapshotted at dispatch, each job keyset-paged within its range; jobs append parts that `finish` concatenates as streams, with a streaming XLSX writer (verified on crates.io); parts are cleaned up on failure and timeout; T38.2's bench asserts its memory. Demo: the Posts export above the 50k cap. | `crates/halogen/src/export/queued.rs`, `crates/halogen-macros/src/resource.rs` (export jobs) | done |
+| T39.5 | **Queued actions in relation managers, and their boot check.** A `.queued()` action of a relation manager answers `404` at dispatch, since `Resource::queue_run` is generated for a resource's own record and toolbar actions alone: the relation manager's macro generates its job, re-authorized through the owner and the related resource's policy. A panel with a queued action and no `database_notifications` fails to boot, as one with a queued export does, rather than at dispatch through `can_send()`. Demo: no relation manager of The Forge needs a queued action yet, so it stays under Not placed; the boot check covers Issues' Send and Subscribers' Unsubscribe. | `crates/halogen-macros/src/{resource,relation_manager}.rs`, `crates/halogen/src/{resource,boot}.rs` | todo |
+| T39.6 | **The durable import's tables in the installer and the doctor.** `halogen:install` writes the workflow tables' and the `imported_rows` table's migrations for a panel with an import, and `halogen:doctor` reports a missing one, as it does the activity log's table. Demo: the subscribers import (audience). | `crates/halogen/src/console/{install,doctor}.rs` | todo |
 
 **T39.1 notes**
 - **Opt-in:** synchronous stays the default, capped by D12's processing caps.
@@ -34,6 +36,10 @@
 - **Run options:** `.unique("halogen.import.{user}.{slug}")` and `.purge_when_finished()`; cancel uses `workflow::cancel`.
 - **Retry:** retrying from the failed step in the panel waits for upstream ask U9. Until then, retry is documented as the framework's CLI command.
 - **Rows once:** P17's chunk job runs once at most (`tries = 1`), because a row's write isn't idempotent: an import without `resolve_record` would create the row twice, and an upsert would run its hooks twice. A resumed or retried chunk records each row's outcome with its write, in the same transaction, and skips the rows already written, with a test that replays a chunk after part of it was written.
+
+**As built**
+- **Imports keep a failed run's state.** The run isn't purged when it finishes, so `workflow:retry` resumes a failed step with its chunk files and its `imported_rows` receipts. The last step, `forget`, deletes them after the notification of a run that finished; a failed run keeps them until `halogen:prune`, which deletes the import's receipts older than the exports retention, and `workflow:prune` deletes the run.
+- **The queued export freezes its records' keys** rather than the sort values at every 10,000th place. `plan_export` reads the keys once in the list's order, through one query of the qualified key, and writes them to the files disk in files of 10,000; each job reads its file's records by key and writes them in the frozen order. A record is in the file once however it moves in the list's order while the jobs run, a record deleted meanwhile is left out, and one added waits for the next export. Every order is split, a `#[sort]` method's and a relationship column's included, and a sort column that the model's JSON hides needs no value.
 
 **Acceptance**
 - **Queued bulk action:** `UnsubscribeSelected` on 10k demo subscribers returns at once, and the progress toast reaches 100%. One denied record is counted as skipped. Cancel stops the remaining chunks.
