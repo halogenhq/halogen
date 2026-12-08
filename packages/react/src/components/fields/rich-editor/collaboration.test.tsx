@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import type { RichEditor } from '@halogenhq/core';
-import { fromBase64, toBase64 } from '@halogenhq/core/collaboration';
+import { fromBase64, toBase64, UPDATED } from '@halogenhq/core/collaboration';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http, usePage } from '@inertiajs/react';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import translations from '../../../../../../crates/halogen/resources/lang/en.json';
@@ -108,5 +108,121 @@ describe('a collaborative RichEditor', () => {
         Y.applyUpdate(seeded, fromBase64(update.update));
         expect(seeded.getXmlFragment('default').toString()).toContain('Saved');
         expect(onChange).not.toHaveBeenCalled();
+    });
+});
+
+type Handlers = Map<string, Set<(data: unknown) => void>>;
+
+/** A record's draft as the sync route keeps it, and the document's channel, which relays each update it takes. */
+class DraftServer {
+    draft: Uint8Array | null = null;
+    private readonly browsers: Handlers[] = [];
+
+    readonly request = vi.fn(
+        async ({ method, data, params }: { method: string; data?: string; params?: { state_vector?: string } }) => {
+            if (method === 'get') {
+                const update =
+                    this.draft && params?.state_vector
+                        ? Y.diffUpdate(this.draft, fromBase64(params.state_vector))
+                        : this.draft;
+                return { data: JSON.stringify({ update: update && toBase64(update) }) };
+            }
+            const sent = JSON.parse(data!) as { update: string; initial: boolean };
+            if (sent.initial === (this.draft !== null)) return { data: JSON.stringify({ accepted: false }) };
+            const update = fromBase64(sent.update);
+            this.draft = this.draft ? Y.mergeUpdates([this.draft, update]) : update;
+            this.emit(UPDATED, { update: sent.update });
+            return { data: JSON.stringify({ accepted: true }) };
+        },
+    );
+
+    /** A browser's connection, whose channel hears what the others send. */
+    client() {
+        const handlers: Handlers = new Map();
+        this.browsers.push(handlers);
+        const channel = {
+            subscribed: true,
+            bind: (event: string, callback: (data: unknown) => void) => {
+                if (!handlers.has(event)) handlers.set(event, new Set());
+                handlers.get(event)!.add(callback);
+            },
+            unbind: (event: string, callback: (data: unknown) => void) => handlers.get(event)?.delete(callback),
+            trigger: (event: string, data: unknown) => {
+                this.emit(event, data, handlers);
+                return true;
+            },
+        };
+        return { subscribe: () => channel, unsubscribe: vi.fn(), connection: { bind: vi.fn(), unbind: vi.fn() } };
+    }
+
+    /** The draft's document as XML. */
+    text() {
+        const doc = new Y.Doc();
+        Y.applyUpdate(doc, this.draft!);
+        return doc.getXmlFragment('default').toString();
+    }
+
+    private emit(event: string, data: unknown, except?: Handlers) {
+        for (const handlers of this.browsers) {
+            if (handlers !== except) for (const callback of handlers.get(event) ?? []) callback(data);
+        }
+    }
+}
+
+describe('two editors of one record', () => {
+    it("merge their edits through the draft, and each form takes the other's", async () => {
+        const server = new DraftServer();
+        vi.spyOn(http, 'getClient').mockReturnValue({ request: server.request } as unknown as ReturnType<
+            typeof http.getClient
+        >);
+        vi.mocked(connectRealtime).mockImplementation(async () => server.client() as never);
+        const field = {
+            ...body,
+            toolbarButtons: [['blockquote', 'horizontalRule']] as RichEditor['toolbarButtons'],
+        } satisfies RichEditor;
+        const open = (id: number, name: string) => {
+            vi.mocked(usePage).mockReturnValue({
+                props: {
+                    panel: { locale: 'en', path: 'admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
+                    auth: { user: { id, name, email: `${name.toLowerCase()}@forge.test`, avatarUrl: null } },
+                    translations,
+                },
+            } as unknown as ReturnType<typeof usePage>);
+            const onChange = vi.fn<(value: FormDataConvertible) => void>();
+            const { container } = render(
+                <LiveFieldsContext value={live}>
+                    <RichEditorField
+                        component={field}
+                        value="<p>Saved</p>"
+                        onChange={onChange}
+                        id="body"
+                        disabled={false}
+                    />
+                </LiveFieldsContext>,
+            );
+            const editor = () => within(container).getByRole('textbox', { name: 'Body' });
+            return { container, onChange, editor };
+        };
+
+        const ann = open(1, 'Ann');
+        await waitFor(() => expect(ann.editor().getAttribute('contenteditable')).toBe('true'));
+        const bob = open(2, 'Bob');
+        await waitFor(() => expect(bob.editor().getAttribute('contenteditable')).toBe('true'));
+        await waitFor(() => expect(bob.editor().innerHTML).toContain('Saved'));
+
+        fireEvent.click(within(ann.container).getByRole('button', { name: 'Horizontal rule' }));
+        fireEvent.click(within(bob.container).getByRole('button', { name: 'Quote' }));
+
+        // Which edit comes first in the merged document depends on the two documents' client ids, never on timing.
+        const last = (onChange: typeof ann.onChange) => onChange.mock.lastCall?.[0];
+        await waitFor(() => {
+            expect(server.text()).toContain('<blockquote><paragraph>Saved</paragraph></blockquote>');
+            expect(server.text()).toContain('<horizontalrule></horizontalrule>');
+            expect(last(ann.onChange)).toMatch(/<blockquote><p>Saved<\/p><\/blockquote>/);
+            expect(last(ann.onChange)).toContain('<hr>');
+            expect(last(bob.onChange)).toBe(last(ann.onChange));
+        });
+        const caret = await within(ann.container).findByText('Bob');
+        expect(caret.closest('.collaboration-caret'), "each editor draws the other's caret").toBeTruthy();
     });
 });

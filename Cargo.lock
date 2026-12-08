@@ -1759,6 +1759,7 @@ dependencies = [
 name = "halogen-demo"
 version = "0.0.0"
 dependencies = [
+ "base64 0.23.1",
  "csv",
  "flate2",
  "halogen",
@@ -1771,6 +1772,7 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+ "yrs",
 ]
 
 [[package]]

@@ -14,6 +14,7 @@
 | T61.1 | **The transport, measured first.** See the notes below. | `docs/research/collaborative-text-transport-*.md` (new, the measurement), `examples/demo/benches/**` | todo |
 | T61.2 | **`RichEditor::collaborative()`.** See the notes below. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen/src/collaboration/{mod,drafts,sync}.rs` (new), `crates/halogen-macros/src/collaboration_draft.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/src/{panel,routes}.rs`, `crates/halogen/Cargo.toml` (`yrs`, if T61.1 keeps a server merge), `packages/react/src/components/fields/{rich-editor,editor-toolbar}.tsx`, `packages/react/package.json` (`yjs`, `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret`) | todo |
 | T61.3 | **Test kit, docs and demo (D35).** `halogen::testing` asserts that a draft update reached the draft store and changed no record, over the broadcast fake; Vitest covers two editors merging over an in-memory provider; the guide page section in `fields.md` on `collaborative()`. Demo: see the notes below. | `crates/halogen/src/testing/collaboration.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/fields.md`, `examples/demo/src/admin/resources/posts.rs`, `examples/demo/tests/posts/collaboration.rs` (new), `examples/demo/e2e/collaborative-text.spec.ts` (new), `examples/demo/README.md` | todo |
+| T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | todo |
 
 **T61.1 notes**
 - **The candidates,** read on 2026-12-05: Yjs 13.6.33 with TipTap's `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1 in the browser, on P31's TipTap 3.35.1; on the server, `yrs` 0.28.2, the Rust port of Yjs, if the server merges.
@@ -29,6 +30,10 @@
 
 **T61.3 notes**
 - **Demo.** A post's `content` is collaborative. During review, Bao Le (Contributor) and Minh Nguyen (Editor) edit the draft together, each seeing the other's caret; nothing reaches the website until Minh saves, and Bao, who can't publish, saves his changes as any update.
+
+**T61.4 notes**
+- **Found by T61.3.** Each open form takes an edit of the shared document, its own or another browser's, as a change of its value, so a resource that autosaves saves the record from every open form once the delay passes: The Forge's posts autosave after 5 seconds, so the article that Bao and Minh write together reaches the record unsaved, and their forms' autosaves race the version check. The draft already keeps the shared edits, so an edit of a collaborative field that came from the document alone shouldn't start the autosave, while the user's explicit save still sends the field's value.
+- **Demo.** `e2e/collaborative-text.spec.ts`'s "the post keeps its saved article" scenario, marked `fixme` until this lands.
 
 **Acceptance**
 - Two browsers editing one post's content converge on the same text, and the record keeps its saved value until one of them saves (E2E).
