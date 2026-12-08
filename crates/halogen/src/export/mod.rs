@@ -34,7 +34,7 @@ use serde_json::Value;
 
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
-pub use queued::QueuedExport;
+pub use queued::{Boundary, ExportJobs, QueuedExport, RANGE_ROWS};
 pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
 
 use crate::http::PanelUser;
@@ -50,7 +50,7 @@ pub const MAX_ROWS: u64 = 50_000;
 pub const TIMEOUT: Duration = Duration::from_secs(300);
 
 /// How many records an export reads with each query, which loads the relations that its columns show
-/// with them, and how many each job of a queued export writes.
+/// with them, whether it streams or a job of a queued export reads its range.
 pub const CHUNK_SIZE: u64 = 500;
 
 /// The kind of file that an export writes.
@@ -443,7 +443,7 @@ impl Export {
         files_disk: Option<&str>,
     ) -> QueuedExport {
         let disk = self.file_disk.or_else(|| files_disk.map(str::to_owned));
-        QueuedExport::new(resource, user, self.request, self.columns, self.format, self.rows, disk)
+        QueuedExport::new(resource, user, self.request, self.columns, self.format, disk)
     }
 }
 

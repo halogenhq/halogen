@@ -1,0 +1,357 @@
+//! The panel's global search, which finds records across its resources from any page.
+//!
+//! A resource opts in by listing the columns that the search looks in, typed as its other arguments
+//! are, with a column of the record that a `#[belongs_to]` relation relates written as a pair:
+//!
+//! ```ignore
+//! #[halogen::resource(
+//!     model = Post,
+//!     policy = PostPolicy,
+//!     globally_searchable_attributes = [Post::title, Post::excerpt, (Post::user, User::name)],
+//!     global_search_results_limit = 5,
+//! )]
+//! impl PostResource {
+//!     fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
+//!         vec![("Author", post.user.name.clone())]
+//!     }
+//!
+//!     fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post> {
+//!         query.with(Post::user)
+//!     }
+//! }
+//! ```
+//!
+//! [`Resource::global_search`](crate::Resource::global_search) runs the search as the resource's
+//! list would: only for a user whom the policy lets `view_any`, over the records of the resource's
+//! `query` scope, split into terms and matched in the table's search mode. A column that the table
+//! shows only to some users is searched only for them, so that which records match never tells a
+//! value that the user may not see. Each record found is a result only when the policy lets the user
+//! `view` or `update` it, and it carries its title, the details the resource returns, its URL and its
+//! URL actions, never the record itself.
+//!
+//! The optional hooks of the resource's `impl`:
+//!
+//! | Hook | Default |
+//! |---|---|
+//! | `fn modify_global_search_query(query: Builder<Post>, search: &str) -> Builder<Post>` | The query as it is, after the scope and the terms |
+//! | `fn global_search_result_title(record: &Post) -> String` | The record's title, as its pages show it |
+//! | `fn global_search_result_details(record: &Post) -> Vec<(&'static str, String)>` | None |
+//! | `fn global_search_result_url(record: &Post) -> Option<String>` | The View page when `view = true` and the policy allows it, else the Edit page |
+//! | `fn global_search_result_actions() -> Vec<UrlAction<Post>>` | None |
+//!
+//! A custom URL replaces the page's for a record that the policy already admits, and must be
+//! relative or of a scheme that the panel links to: a `javascript:` URL drops the result, and is
+//! reported through `laravel::report`.
+
+use std::marker::PhantomData;
+
+use crate::action::UrlAction;
+use crate::model_column::{HasRelation, ModelColumn};
+use crate::schema;
+use crate::table::Table;
+use crate::url::is_safe_url;
+
+/// How many records a resource's global search returns, unless `global_search_results_limit` sets
+/// another. A palette is scanned rather than paged, and each record is authorized on its own.
+pub const RESULTS_LIMIT: u64 = 10;
+
+/// A column that a resource's global search looks in: a column of its model, or a column of the
+/// record that one of its `#[belongs_to]` relations relates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GlobalSearchColumn {
+    name: &'static str,
+    relation: Option<&'static str>,
+}
+
+impl GlobalSearchColumn {
+    /// The model's column `column`, as `Post::title`.
+    pub fn new<M, C: ModelColumn<M>>(column: C) -> Self {
+        Self {
+            name: column.name(),
+            relation: None,
+        }
+    }
+
+    /// The column `column` of the record that `relation`, named `name`, relates, as
+    /// `(Post::user, User::name)`. `#[halogen::resource]` checks that the relation is a
+    /// `#[belongs_to]` one, whose record holds one related record.
+    pub fn relationship<M, R, Q, C>(relation: R, name: &'static str, column: C) -> Self
+    where
+        R: Fn(&M) -> Q,
+        M: HasRelation<R>,
+        C: ModelColumn<<M as HasRelation<R>>::Related>,
+    {
+        let _ = relation;
+        Self {
+            name: column.name(),
+            relation: Some(name),
+        }
+    }
+
+    /// The column's name: the model's column, or the related model's.
+    pub fn name(&self) -> &'static str {
+        self.name
+    }
+
+    /// The name of the relation whose record holds the column, if any.
+    pub fn relation(&self) -> Option<&'static str> {
+        self.relation
+    }
+
+    /// The column's name as the table names it: `title`, or a related column's `user__name`.
+    fn table_name(&self) -> String {
+        match self.relation {
+            Some(relation) => format!("{relation}__{}", self.name),
+            None => self.name.to_owned(),
+        }
+    }
+}
+
+/// A resource's global search, which `#[halogen::resource]` builds from its arguments.
+pub struct GlobalSearch<M> {
+    columns: Vec<GlobalSearchColumn>,
+    results_limit: u64,
+    sort: Option<i32>,
+    split_terms: Option<bool>,
+    model: PhantomData<fn() -> M>,
+}
+
+impl<M: Send + Sync + 'static> GlobalSearch<M> {
+    /// A search of `columns`, returning at most [`RESULTS_LIMIT`] records.
+    pub fn new(columns: impl IntoIterator<Item = GlobalSearchColumn>) -> Self {
+        Self {
+            columns: columns.into_iter().collect(),
+            results_limit: RESULTS_LIMIT,
+            sort: None,
+            split_terms: None,
+            model: PhantomData,
+        }
+    }
+
+    /// Returns at most `limit` records.
+    ///
+    /// # Panics
+    ///
+    /// When `limit` is 0.
+    #[track_caller]
+    pub fn results_limit(mut self, limit: u64) -> Self {
+        assert!(limit > 0, "a global search returns at least one record");
+        self.results_limit = limit;
+        self
+    }
+
+    /// Places the resource's results by `sort` among the searched resources', before the panel's
+    /// order.
+    pub fn sort(mut self, sort: i32) -> Self {
+        self.sort = Some(sort);
+        self
+    }
+
+    /// Splits the search into words, each of which a record must match, or searches for it whole,
+    /// rather than as the table splits it.
+    pub fn split_terms(mut self, split: bool) -> Self {
+        self.split_terms = Some(split);
+        self
+    }
+
+    /// How many records the search returns at most.
+    pub fn limit(&self) -> u64 {
+        self.results_limit
+    }
+
+    /// The resource's place among the searched resources, if it sets one.
+    pub fn sort_order(&self) -> Option<i32> {
+        self.sort
+    }
+
+    /// The table that the search matches its terms as, from `table`, the table that the user sees:
+    /// its term splitting, unless the search sets its own, and its search mode.
+    pub fn table(&self, table: Table<M>) -> Table<M> {
+        match self.split_terms {
+            Some(split) => table.split_search_terms(split),
+            None => table,
+        }
+    }
+
+    /// The columns that the search looks in for a user who sees `table`: all of them but a column
+    /// that the table withholds from the user, such as one whose `visible_when` they don't pass, so
+    /// that which records match never tells its value.
+    pub fn columns_for(&self, table: &Table<M>) -> Vec<GlobalSearchColumn> {
+        self.columns
+            .iter()
+            .filter(|column| !table.is_withheld(&column.table_name()))
+            .copied()
+            .collect()
+    }
+
+    /// The result of `record` titled `title`, at `page`, the URL of the page that the policy lets the
+    /// user open, or at `custom`, the resource's own URL for it, with the `details` and the URL
+    /// `actions` the resource gives it. None when the custom URL has a scheme that the panel doesn't
+    /// link to, which is reported, as the resource of `slug` has a bug.
+    pub fn result(
+        &self,
+        slug: &str,
+        record: &M,
+        title: String,
+        (page, custom): (String, Option<String>),
+        details: Vec<(&'static str, String)>,
+        actions: &[UrlAction<M>],
+    ) -> Option<schema::GlobalSearchResult> {
+        let url = match custom {
+            None => page,
+            Some(url) if is_safe_url(&url) => url,
+            Some(_) => {
+                laravel::report(laravel::Error::msg(format!(
+                    "the `global_search_result_url` of the resource `{slug}` returned a URL whose scheme the panel \
+                     doesn't link to, so the record isn't a result"
+                )));
+                return None;
+            }
+        };
+        Some(schema::GlobalSearchResult {
+            title,
+            url,
+            details: details
+                .into_iter()
+                .map(|(label, value)| schema::GlobalSearchResultDetail {
+                    label: label.to_owned(),
+                    value,
+                })
+                .collect(),
+            actions: actions
+                .iter()
+                .filter_map(|action| {
+                    let entry = action.on_record(record)?;
+                    Some(schema::GlobalSearchResultAction {
+                        name: entry.action.name,
+                        label: entry.action.label,
+                        url: entry.state?.url?,
+                        should_open_url_in_new_tab: entry.action.should_open_url_in_new_tab,
+                    })
+                })
+                .collect(),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model_column::fixtures::{Post, User};
+    use crate::table::TextColumn;
+
+    fn search() -> GlobalSearch<Post> {
+        GlobalSearch::new([
+            GlobalSearchColumn::new(Post::TITLE),
+            GlobalSearchColumn::new(Post::BODY),
+            GlobalSearchColumn::relationship(Post::user, "user", User::NAME),
+        ])
+    }
+
+    #[test]
+    fn a_column_names_its_relation() {
+        let author = GlobalSearchColumn::relationship(Post::user, "user", User::NAME);
+        assert_eq!((author.name(), author.relation()), ("name", Some("user")));
+        assert_eq!(author.table_name(), "user__name");
+        assert_eq!(GlobalSearchColumn::new(Post::TITLE).table_name(), "title");
+    }
+
+    struct Viewer {
+        is_editor: bool,
+    }
+
+    fn view_body(viewer: &Viewer) -> bool {
+        viewer.is_editor
+    }
+
+    /// The output of a future that is ready at once, as a sync policy method's check is.
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+        match std::pin::pin!(future).poll(&mut context) {
+            std::task::Poll::Ready(output) => output,
+            std::task::Poll::Pending => panic!("the future isn't ready"),
+        }
+    }
+
+    #[test]
+    fn a_column_that_the_table_withholds_from_the_user_is_not_searched() {
+        let table = Table::<Post>::new().columns((
+            TextColumn::new(Post::TITLE),
+            TextColumn::new(Post::BODY).visible_when(view_body),
+        ));
+        let names = |viewer: Viewer| -> Vec<&str> {
+            let table = ready(table.visible_to(&viewer)).unwrap();
+            search()
+                .columns_for(&table)
+                .iter()
+                .map(GlobalSearchColumn::name)
+                .collect()
+        };
+        assert_eq!(names(Viewer { is_editor: true }), ["title", "body", "name"]);
+        assert_eq!(names(Viewer { is_editor: false }), ["title", "name"]);
+    }
+
+    #[test]
+    fn the_search_splits_its_terms_as_the_table_unless_it_says_otherwise() {
+        let table = || Table::<Post>::new().split_search_terms(false);
+        assert_eq!(search().table(table()).search_terms("rust release"), ["rust release"]);
+        let split = search().split_terms(true).table(table());
+        assert_eq!(split.search_terms("rust \"release notes\""), ["rust", "release notes"]);
+        assert_eq!(search().limit(), RESULTS_LIMIT);
+        assert_eq!(search().results_limit(3).sort(2).sort_order(), Some(2));
+    }
+
+    #[test]
+    fn a_custom_url_with_a_script_scheme_drops_the_result() {
+        let result = |custom: Option<&str>| {
+            search().result(
+                "posts",
+                &Post,
+                "Hello".into(),
+                ("/admin/posts/1/edit".into(), custom.map(str::to_owned)),
+                vec![("Author", "Ann".into())],
+                &[],
+            )
+        };
+        let page = result(None).unwrap();
+        assert_eq!(page.url, "/admin/posts/1/edit");
+        assert_eq!(page.details[0].label, "Author");
+        assert_eq!(
+            result(Some("https://forge.example/hello")).unwrap().url,
+            "https://forge.example/hello"
+        );
+        assert_eq!(result(Some("javascript:alert(1)")), None);
+    }
+
+    #[test]
+    fn an_action_carries_its_label_and_safe_url_alone() {
+        let actions = [
+            UrlAction::<Post>::new("View on blog")
+                .url(|_| "https://forge.example/hello".to_owned())
+                .open_url_in_new_tab(),
+            UrlAction::<Post>::new("Unsafe").url(|_| "javascript:alert(1)".to_owned()),
+            UrlAction::<Post>::new("Hidden")
+                .url(|_| "/hidden".to_owned())
+                .visible(|_| false),
+        ];
+        let result = search()
+            .result(
+                "posts",
+                &Post,
+                "Hello".into(),
+                ("/p".into(), None),
+                Vec::new(),
+                &actions,
+            )
+            .unwrap();
+        assert_eq!(
+            result.actions,
+            [schema::GlobalSearchResultAction {
+                name: "view-on-blog".into(),
+                label: "View on blog".into(),
+                url: "https://forge.example/hello".into(),
+                should_open_url_in_new_tab: true,
+            }]
+        );
+    }
+}

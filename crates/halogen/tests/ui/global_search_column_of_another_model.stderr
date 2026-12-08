@@ -1,0 +1,34 @@
+error[E0277]: `support::Column<User, String>` isn't a column of `Post`
+  --> tests/ui/global_search_column_of_another_model.rs:11:45
+   |
+11 |     let _ = GlobalSearchColumn::new::<Post, _>(User::name);
+   |                                             ^ expected a column of `Post`
+   |
+  ::: tests/ui/support/mod.rs
+   |
+   | macro_rules! model {
+   |
+help: the trait `ModelColumn<Post>` is not implemented for `support::Column<User, String>`
+  --> tests/ui/support/mod.rs
+   |
+   | pub struct Column<M, T>(pub &'static str, PhantomData<fn() -> (M, T)>);
+   | ^^^^^^^^^^^^^^^^^^^^^^^
+   = note: a model's columns reach Halogen's builders through one `halogen::columns!(Post);` line next to the model
+   = note: a relationship's column is a column of its related model, as in `TextColumn::relationship(Post::user, User::name)`
+help: the trait `ModelColumn<Post>` is implemented for `support::Column<Post, T>`
+  --> tests/ui/support/mod.rs
+   |
+   |         impl<T> halogen::ModelColumn<$model> for support::Column<$model, T> {
+   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   |
+  ::: tests/ui/global_search_column_of_another_model.rs:5:1
+   |
+ 5 | support::model!(Post { id: i64, user_id: i64, title: String });
+   | -------------------------------------------------------------- in this macro invocation
+note: required by a bound in `GlobalSearchColumn::new`
+  --> src/global_search.rs
+   |
+   | impl GlobalSearchColumn {
+   |     /// The model's column `column`, as `Post::title`.
+   |     pub fn new<M, C: ModelColumn<M>>(column: C) -> Self {
+   |                      ^^^^^^^^^^^^^^ required by this bound in `GlobalSearchColumn::new`

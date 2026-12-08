@@ -2397,7 +2397,7 @@ With no fake in place, the notification lands in the user's drawer. Each page ca
 - `format(ExportFormat::Xlsx)` picks the kind of file;
 - `keys([ann.id, chi.id])` exports those records alone, as `ExportBulkAction` exports a selection.
 
-A column that the export doesn't offer answers `422`, and a user whom the policy doesn't let export gets `403`. A list within the export's row cap streams a CSV file during the request: the answer redirects to a link that works once, which `follow_redirects()` downloads. An export that writes an XLSX file, one that is always queued, and a list above the row cap run over a queue batch instead, and go back to the list with a toast; once the batch has written the file, a database notification links the user to it. Once the panel's `exports_retention`, a week unless set, has passed, that link answers `410` with a page that says the file expired, which a test reaches with `app.travel(..)` instead of waiting. In a panel without database notifications, a list above the row cap isn't exported, and its toast asks the user to narrow it.
+A column that the export doesn't offer answers `422`, and a user whom the policy doesn't let export gets `403`. A list within the export's row cap streams a CSV file during the request: the answer redirects to a link that works once, which `follow_redirects()` downloads. An export that writes an XLSX file, one that is always queued, and a list above the row cap run over a queue batch instead, and go back to the list with a toast; once the batch has written the file, a database notification links the user to it. The framework's queue fake holds the batch without running it, and `assert_export_queued::<R, _>(jobs)` checks that it was queued with that many jobs, one for each 10,000 records of the list's order. `queued_export::<R, _>()` hands back those jobs and the batch's callback, which `app.job(..)` and `app.callback(..)` run one at a time, so that a test changes the list between them: The Forge drafts posts while the jobs of an export of 50,001 posts run, and checks that the file holds each of the others once. Once the panel's `exports_retention`, a week unless set, has passed, that link answers `410` with a page that says the file expired, which a test reaches with `app.travel(..)` instead of waiting. In a panel without database notifications, a list above the row cap isn't exported, and its toast asks the user to narrow it.
 
 `export_rows::<R>(&user)` reads an export without a request, a file or a queue: the rows as its CSV file holds them, for the records that the panel's search, sort and filters select, under the table's defaults and up to the export's row cap. The header row comes first, then each record's row as a list of its cells. A cell that a spreadsheet would evaluate as a formula keeps the leading `'` that makes it text. `export_rows_with::<R>(&user, choice)` reads the rows of the columns and the records that an `ExportChoice` picks, always as CSV, whatever kind of file the choice names. Both refuse as the export's request does: `404` when the resource has no export, `403` when the user may not export its records or use the panel, and `422` for a column that the export doesn't offer.
 
@@ -2447,14 +2447,15 @@ async fn a_sponsors_report_holds_the_readers_picked_for_it(app: Application) -> 
 
 The file is read and checked during the request, so its refusals come back at once, as `422` on `file`: a file that is neither CSV nor a workbook, one past a cap of the import's bytes or rows or of the panel's columns or cell bytes, a workbook that unpacks past its cap, and a file without rows. A file that lacks a column which the import requires is a `422` too, under `mapping.<column>`. The user needs the policy's [import ability](resources.md#exports-and-imports), or gets `403`.
 
-A queued export or import runs as a queue batch, which the framework's queue fake holds without running. `assert_export_queued::<R, _>(jobs)` and `assert_import_queued::<R, _>(jobs)` check that the batch was queued with that many jobs. Without the queue fake, the tests' `sync` queue runs the batch's jobs and its callback within the request, so the test can assert on the records written and, with the notification fake, on the notification that tells the user who started the batch how it went and links them to its file:
+An import runs on its resource's durable workflow, `<R as DurableImport>::Workflow`, which the framework's workflow fake records without running, so `assert_started` checks that the import started. Without the fake, the tests' `sync` queue runs the workflow, its batches' jobs and its notification within the request, so the test can assert on the records written and, with the notification fake, on the notification that tells the user who started the import how it went and links them to its file of failed rows:
 
 ```rust,no_run,test_harness
 use app::admin::resources::SubscriberResource;
 use app::models::{Subscriber, User};
+use halogen::import::DurableImport;
 use halogen::testing::prelude::*;
-use laravel::queue;
 use laravel::testing::prelude::*;
+use laravel::workflow;
 use rust_xlsxwriter::Workbook;
 
 #[laravel::test]
@@ -2462,13 +2463,13 @@ async fn a_sign_up_sheet_is_imported(app: Application) -> laravel::Result<()> {
     let moderator = User::factory().moderator().create().await?;
     let sheet = "email,Name\nann@example.com,Ann\nbao@example.com,Bao\n";
 
-    let queue = queue::fake();
+    let workflows = workflow::fake();
     app.halogen()
         .import::<SubscriberResource>(sheet, ImportMapping::new().column(Subscriber::first_name, "Name"))
         .acting_as(&moderator)
         .await
         .assert_redirect();
-    queue.assert_import_queued::<SubscriberResource, _>(1);
+    workflows.assert_started::<<SubscriberResource as DurableImport>::Workflow>();
     Ok(())
 }
 
@@ -2615,6 +2616,6 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `AssertsHalogenPages` | `TestResponse` | `response.assert_halogen()` |
 | `SubmitsHalogenForms` | `TestRequest` | `request.submitted_from(page)` |
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
-| `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `assert_import_queued::<R, _>(jobs)` |
+| `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `queued_export::<R, _>()` |
 
 With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `SortDirection` and `Outcome`, and the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.

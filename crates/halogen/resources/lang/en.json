@@ -259,6 +259,7 @@
     "imports.file.too_many_rows": "The file has more than :max rows, the most that an import holds.",
     "imports.file.too_many_columns": "A row of the file has more than :max columns.",
     "imports.file.cell_too_long": "A cell in row :row of the file is too long.",
+    "imports.file.running": "Your last import here is still running. Import this file once it has finished.",
     "imports.mapping.required": "Choose the file's column for :column.",
     "uploads.quota": "Your uploads that no save has taken yet are too large. Save or remove them, then try again.",
     "imports.dialog.heading": "Import :label",

@@ -1631,6 +1631,79 @@ state?: { [key in string]: JsonValue },
 fields?: { [key in string]: FieldPatch }, };
 
 /**
+ * The records of one resource that a global search found, under the resource's plural model label.
+ */
+export type GlobalSearchResultGroup = {
+/**
+ * The resource's slug.
+ */
+resource: string,
+/**
+ * The resource's plural model label, as "blog posts".
+ */
+label: string,
+/**
+ * The records found, in the order the resource's query returned them.
+ */
+results: Array<GlobalSearchResult>, };
+
+/**
+ * A record that a global search found: what the resource chose to show of it, and never the record
+ * itself.
+ */
+export type GlobalSearchResult = {
+/**
+ * The record's title.
+ */
+title: string,
+/**
+ * The page the result opens: the record's View or Edit page, or the resource's own URL for it.
+ */
+url: string,
+/**
+ * The lines under the title, in order, as "Author: Ann".
+ */
+details?: Array<GlobalSearchResultDetail>,
+/**
+ * The links beside the result.
+ */
+actions?: Array<GlobalSearchResultAction>, };
+
+/**
+ * A line under a global search result's title.
+ */
+export type GlobalSearchResultDetail = {
+/**
+ * What the value is, as "Author".
+ */
+label: string,
+/**
+ * The value.
+ */
+value: string, };
+
+/**
+ * A link beside a global search result, from a URL action of the resource.
+ */
+export type GlobalSearchResultAction = {
+/**
+ * The action's name, unique among the result's actions.
+ */
+name: string,
+/**
+ * The link's text.
+ */
+label: string,
+/**
+ * The URL it opens, relative or of a scheme that the panel links to.
+ */
+url: string,
+/**
+ * Whether it opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean, };
+
+/**
  * A model managed by a panel.
  */
 export type Resource = {

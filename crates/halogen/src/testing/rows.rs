@@ -177,7 +177,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             mapping: &mapping,
             cells: &cells,
         };
-        match import::write_row(&panel, resource, importer, &related, user, &row).await {
+        match import::write_row(&panel, resource, importer, &related, user, &row, None).await {
             Ok(()) => Ok(ImportOutcome::Imported),
             Err(error) if error.status().is_server_error() && error.downcast_ref::<InvalidInput>().is_none() => {
                 Err(error)

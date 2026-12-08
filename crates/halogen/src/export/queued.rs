@@ -1,23 +1,41 @@
-//! An export that a queue batch writes: a job for each [`CHUNK_SIZE`] records, then a callback that
-//! puts the file together and notifies the user who asked for it.
+//! An export that a queue batch writes on key ranges: a job for each range of the list's order, then
+//! a callback that puts the file together and notifies the user who asked for it.
+//!
+//! When the export is queued, `#[halogen::resource]` plans it: it walks the list's order and keeps,
+//! every [`RANGE_ROWS`] records, the values of the record there in each column of the order, its
+//! key included. Those boundaries split the order into ranges, and each job reads its range a page
+//! at a time, each page after the last record of the one before. A record that the list held at the
+//! start lands in one range alone, so the file holds it once, wherever it moves in the table, and a
+//! job's query costs the same however deep in the list its range is. An order that has no keyset,
+//! such as one by a `#[sort]` method or a relationship's column, is one range.
+//!
+//! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
+//! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
+//! streams: a CSV file is the header and the parts one after the other, and a workbook takes the
+//! rows one at a time through `rust_xlsxwriter`'s constant memory mode. Neither holds the rows in
+//! memory. Once every job has run, whether the batch finished, failed or timed out, the parts are
+//! deleted.
 //!
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
 //! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
-//! checks the panel's access rule and the policy's `export` ability again before it reads its records, and
-//! keeps its rows on the export's files disk until the callback writes the file there. The file sits in a
-//! directory of its user's own for the resource it came from, which only their download through that
-//! resource reaches: the notification that links to it is theirs alone, and a user who may no longer
-//! list the resource's records can't reach it through another resource's URL.
+//! checks the panel's access rule and the policy's `export` ability again before it reads its
+//! records. The file sits in a directory of its user's own for the resource it came from, which only
+//! their download through that resource reaches: the notification that links to it is theirs alone,
+//! and a user who may no longer list the resource's records can't reach it through another
+//! resource's URL.
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use laravel::auth::Authenticatable;
-use laravel::storage::Disk;
+use laravel::storage::{Bytes, Disk};
+use laravel::stream::{BoxStream, Stream, TryStreamExt, try_stream};
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 
-use super::column::cell_text;
 #[cfg(feature = "xlsx")]
 use super::xlsx;
-use super::{CHUNK_SIZE, ExportFormat, ExportRequest, Sheet, csv};
+use super::{ExportFormat, ExportRequest, Sheet, csv};
 use crate::form::disk;
 use crate::http::PanelUser;
 use crate::schema::Status;
@@ -27,6 +45,20 @@ use crate::{Notification, NotificationAction, Panel};
 /// imports, one directory for each user and resource.
 pub(crate) const DIRECTORY: &str = "halogen-files";
 
+/// How many records each job of a queued export writes, at most, as its plan splits the list.
+pub const RANGE_ROWS: u64 = 10_000;
+
+/// The queue batch of a resource's queued export: a job for each range of its list's order, and the
+/// callback that writes the file, notifies its user and deletes the jobs' parts. `#[halogen::resource]`
+/// implements it for a resource with `export`, and `halogen::testing` runs them one at a time
+/// ([`BatchAssertions::queued_export`](crate::testing::BatchAssertions::queued_export)).
+pub trait ExportJobs {
+    /// A job of the batch.
+    type Chunk: laravel::queue::Job + Clone;
+    /// The batch's callback, for its `then`, `catch` and `finally`.
+    type Finished: laravel::queue::Callback + Clone;
+}
+
 /// A column of a queued export, as its jobs and its callback agree on it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct QueuedColumn {
@@ -34,6 +66,10 @@ pub(crate) struct QueuedColumn {
     pub(crate) label: String,
     pub(crate) is_protected: bool,
 }
+
+/// The values of a record in each column of an export's order, by the column's name, which bound a
+/// range of the order.
+pub type Boundary = Map<String, Value>;
 
 /// An export on its way through a queue batch, which its jobs and its callback carry:
 /// `#[halogen::resource]` dispatches it through [`Resource::queue_export`](crate::Resource::queue_export).
@@ -45,8 +81,9 @@ pub struct QueuedExport {
     request: ExportRequest,
     columns: Vec<QueuedColumn>,
     format: ExportFormat,
-    rows: u64,
-    /// The disk that holds the rows and the file, or the default disk.
+    /// The last record of each range but the last, in the order.
+    boundaries: Vec<Boundary>,
+    /// The disk that holds the parts and the file, or the default disk.
     disk: Option<String>,
 }
 
@@ -57,7 +94,6 @@ impl QueuedExport {
         request: ExportRequest,
         columns: Vec<QueuedColumn>,
         format: ExportFormat,
-        rows: u64,
         disk: Option<String>,
     ) -> Self {
         Self {
@@ -67,7 +103,7 @@ impl QueuedExport {
             request,
             columns,
             format,
-            rows,
+            boundaries: Vec::new(),
             disk,
         }
     }
@@ -85,17 +121,23 @@ impl QueuedExport {
         sheet.select(Some(&names)).map_err(|_| changed_columns())
     }
 
-    /// How many jobs write the rows: one for each [`CHUNK_SIZE`] records, and one for an empty list,
-    /// whose file has its header alone.
-    pub fn chunks(&self) -> u64 {
-        self.rows.div_ceil(CHUNK_SIZE).max(1)
+    /// The export split at `boundaries`, the last record of each range of the list's order but the
+    /// last range, which its plan found every [`RANGE_ROWS`] records.
+    pub fn planned(self, boundaries: Vec<Boundary>) -> Self {
+        Self { boundaries, ..self }
     }
 
-    /// The offset and the number of the records that the job `chunk` writes, of those that the list
-    /// matched when the export was queued.
-    pub fn records_of(&self, chunk: u64) -> (u64, u64) {
-        let offset = chunk * CHUNK_SIZE;
-        (offset, CHUNK_SIZE.min(self.rows.saturating_sub(offset)))
+    /// How many jobs write the rows: one for each range, and one for a list without boundaries.
+    pub fn chunks(&self) -> u64 {
+        self.boundaries.len() as u64 + 1
+    }
+
+    /// The bounds of the job `chunk`'s range: the record after which it starts, and the record with
+    /// which it ends, none for the first range and the last.
+    pub fn range(&self, chunk: u64) -> (Option<&Boundary>, Option<&Boundary>) {
+        let chunk = usize::try_from(chunk).unwrap_or(usize::MAX);
+        let after = chunk.checked_sub(1).and_then(|before| self.boundaries.get(before));
+        (after, self.boundaries.get(chunk))
     }
 
     /// The name of the batch, `halogen.export.{resource}`, which `halogen::testing` asserts on.
@@ -109,51 +151,71 @@ impl QueuedExport {
         panel.access.check(user).await?.authorize()
     }
 
-    /// Keeps the rows of `models`, the records of the job `chunk`, until the callback writes the
-    /// file. `record` gives each record's JSON with the values of its relation columns. Fails when
-    /// `sheet`, the columns that the user sees now, isn't what they saw when they asked for the
-    /// export, as when their role changed since: the file would mix two sets of columns.
-    pub async fn write_chunk<M: 'static>(
+    /// Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `record`
+    /// gives each record's JSON with the values of its relation columns. Fails when `sheet`, the
+    /// columns that the user sees now, isn't what they saw when they asked for the export, as when
+    /// their role changed since: the file would mix two sets of columns.
+    pub async fn write_part<M, F>(
         &self,
         chunk: u64,
-        sheet: &Sheet<M>,
-        models: &[M],
-        record: impl Fn(&M) -> laravel::Result<Value>,
-    ) -> laravel::Result<()> {
+        sheet: Sheet<M>,
+        mut pages: BoxStream<'static, laravel::Result<Vec<M>>>,
+        record: F,
+    ) -> laravel::Result<()>
+    where
+        M: Send + Sync + 'static,
+        F: Fn(&M) -> laravel::Result<Value> + Send + 'static,
+    {
         if sheet.queued_columns() != self.columns {
             return Err(changed_columns());
         }
-        let rows = models
-            .iter()
-            .map(|model| Ok(sheet.cells(model, &record(model)?)))
-            .collect::<laravel::Result<Vec<_>>>()?;
-        self.disk()?
-            .put(&self.chunk_path(chunk), serde_json::to_vec(&rows)?)
+        let written = Arc::new(AtomicU64::new(0));
+        let count = Arc::clone(&written);
+        let format = self.format;
+        let part: BoxStream<'static, laravel::Result<Bytes>> = Box::pin(try_stream! {
+            while let Some(page) = pages.try_next().await? {
+                let mut lines = String::new();
+                for model in &page {
+                    let record = record(model)?;
+                    match format {
+                        ExportFormat::Csv => lines.push_str(&sheet.row(model, &record)),
+                        #[cfg(feature = "xlsx")]
+                        ExportFormat::Xlsx => {
+                            lines.push_str(&serde_json::to_string(&sheet.cells(model, &record))?);
+                            lines.push('\n');
+                        }
+                    }
+                }
+                count.fetch_add(page.len() as u64, Ordering::Relaxed);
+                yield Bytes::from(lines);
+            }
+        });
+        let disk = self.disk()?;
+        disk.write_stream(&self.part_path(chunk), part).await?;
+        disk.put(&self.rows_path(chunk), written.load(Ordering::Relaxed).to_string())
             .await
     }
 
-    /// Writes the file from the jobs' rows, deletes them, and returns the notification that links
-    /// the user who asked for the export to the file.
+    /// Writes the file from the jobs' parts, and returns the notification that links the user who
+    /// asked for the export to the file.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
         let disk = self.disk()?;
-        let mut rows = Vec::new();
+        let mut written = 0;
         for chunk in 0..self.chunks() {
-            let chunk: Vec<Vec<Value>> = disk.json(&self.chunk_path(chunk)).await?;
-            rows.extend(chunk);
+            let rows = disk.get(&self.rows_path(chunk)).await?;
+            written += String::from_utf8_lossy(&rows)
+                .trim()
+                .parse::<usize>()
+                .unwrap_or_default();
         }
-        let written = rows.len();
-        let file = match self.format {
-            ExportFormat::Csv => self.csv(rows).into_bytes(),
-            #[cfg(feature = "xlsx")]
-            ExportFormat::Xlsx => {
-                let headers: Vec<String> = self.columns.iter().map(|column| column.label.clone()).collect();
-                xlsx::workbook(&headers, rows)?
-            }
-        };
         let name = format!("{}.{}", self.id, self.format.extension());
-        disk.put(&file_path(&self.owner, &self.resource, &name), file).await?;
-        self.clean_up(&disk).await?;
+        let path = file_path(&self.owner, &self.resource, &name);
+        match self.format {
+            ExportFormat::Csv => disk.write_stream(&path, self.csv(disk.clone())).await?,
+            #[cfg(feature = "xlsx")]
+            ExportFormat::Xlsx => self.workbook(&disk, &path).await?,
+        }
         let url = panel.url(&format!("/{}/exports/{name}", self.resource));
         // A new tab, since the panel's own links are Inertia visits, which can't save a file.
         Ok(Notification::new(panel.trans("exports.completed.title", &[]))
@@ -165,48 +227,100 @@ impl QueuedExport {
                 .mark_as_read()]))
     }
 
-    /// Deletes the rows that the jobs kept, and returns the notification that tells the user who
-    /// asked for the export that it failed.
+    /// The notification that tells the user who asked for the export that it failed.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        self.clean_up(&self.disk()?).await?;
         Ok(Notification::new(panel.trans("exports.failed.title", &[]))
             .body(panel.trans("exports.failed.body", &[]))
             .status(Status::Danger))
     }
 
-    /// The CSV file of `rows`, with its byte order mark and header, each cell protected unless its
-    /// column opted out.
-    fn csv(&self, rows: Vec<Vec<Value>>) -> String {
+    /// Deletes the jobs' parts, once every job has run, whether the export finished or not.
+    pub async fn clean_up(&self) -> laravel::Result<()> {
+        self.disk()?
+            .delete_directory(&work_directory(&self.owner, &self.resource, &self.id))
+            .await
+    }
+
+    /// The CSV file: its byte order mark and header, each cell protected unless its column opted
+    /// out, then each part as its job wrote it.
+    fn csv(&self, disk: Disk) -> impl Stream<Item = laravel::Result<Bytes>> + Send + 'static {
         let header = self
             .columns
             .iter()
             .map(|column| (column.label.as_str().into(), column.is_protected));
-        let mut file = format!("{}{}", csv::BOM, csv::line(header));
-        for row in rows {
-            let cells = row.iter().zip(&self.columns);
-            file.push_str(&csv::line(
-                cells.map(|(cell, column)| (cell_text(cell).into(), column.is_protected)),
-            ));
+        let header = format!("{}{}", csv::BOM, csv::line(header));
+        let parts: Vec<String> = (0..self.chunks()).map(|chunk| self.part_path(chunk)).collect();
+        try_stream! {
+            yield Bytes::from(header);
+            for path in parts {
+                let mut part = disk.read_stream(&path).await?.stream;
+                while let Some(bytes) = part.try_next().await? {
+                    yield bytes;
+                }
+            }
         }
-        file
+    }
+
+    /// Writes the workbook of the parts' rows to `path`: through a temporary file, as a workbook is
+    /// a zip archive, which is written once its rows are.
+    #[cfg(feature = "xlsx")]
+    async fn workbook(&self, disk: &Disk, path: &str) -> laravel::Result<()> {
+        let headers = self.columns.iter().map(|column| column.label.clone()).collect();
+        let mut writer = xlsx::Writer::new(headers)?;
+        for chunk in 0..self.chunks() {
+            let mut part = disk.read_stream(&self.part_path(chunk)).await?.stream;
+            let mut pending = Vec::new();
+            while let Some(bytes) = part.try_next().await? {
+                pending.extend_from_slice(&bytes);
+                while let Some(end) = pending.iter().position(|byte| *byte == b'\n') {
+                    let line: Vec<u8> = pending.drain(..=end).collect();
+                    writer.push(serde_json::from_slice(&line[..end])?)?;
+                }
+            }
+        }
+        let file = tempfile::NamedTempFile::new()?.into_temp_path();
+        let saved = file.to_path_buf();
+        laravel::task::spawn_blocking(move || writer.save(&saved))
+            .await
+            .map_err(|error| laravel::Error::msg(error.to_string()))??;
+        disk.write_stream(path, read_file(std::fs::File::open(&file)?)).await
     }
 
     fn disk(&self) -> laravel::Result<Disk> {
         disk(self.disk.as_deref())
     }
 
-    fn chunk_path(&self, chunk: u64) -> String {
+    fn part_path(&self, chunk: u64) -> String {
         format!(
-            "{}/{chunk:06}.json",
+            "{}/{chunk:06}.part",
             work_directory(&self.owner, &self.resource, &self.id)
         )
     }
 
-    async fn clean_up(&self, disk: &Disk) -> laravel::Result<()> {
-        disk.delete_directory(&work_directory(&self.owner, &self.resource, &self.id))
-            .await
+    fn rows_path(&self, chunk: u64) -> String {
+        format!(
+            "{}/{chunk:06}.rows",
+            work_directory(&self.owner, &self.resource, &self.id)
+        )
     }
+}
+
+/// The bytes of `file`, 64 KiB at a time.
+#[cfg(feature = "xlsx")]
+fn read_file(mut file: std::fs::File) -> impl Stream<Item = std::io::Result<Bytes>> + Send + 'static {
+    use std::io::Read;
+    laravel::stream::iter(std::iter::from_fn(move || {
+        let mut buffer = vec![0; 1 << 16];
+        match file.read(&mut buffer) {
+            Ok(0) => None,
+            Ok(read) => {
+                buffer.truncate(read);
+                Some(Ok(Bytes::from(buffer)))
+            }
+            Err(error) => Some(Err(error)),
+        }
+    }))
 }
 
 /// The error of a job whose user sees other columns than when they asked for the export.
@@ -228,7 +342,7 @@ pub(crate) fn file_path(owner: &str, resource: &str, name: &str) -> String {
 }
 
 /// The directory of the files disk where the jobs of `owner`'s export or import `id` through the
-/// resource `resource` keep their rows until its callback writes the file.
+/// resource `resource` keep their parts or rows until its callback writes the file.
 pub(crate) fn work_directory(owner: &str, resource: &str, id: &str) -> String {
     file_path(owner, resource, id)
 }
@@ -240,51 +354,40 @@ fn hex(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
-    fn export(rows: u64) -> QueuedExport {
+    fn export() -> QueuedExport {
         QueuedExport {
             id: "01J".into(),
             resource: "posts".into(),
             owner: "3432".into(),
             request: ExportRequest::default(),
-            columns: vec![
-                QueuedColumn {
-                    name: "title".into(),
-                    label: "Title".into(),
-                    is_protected: true,
-                },
-                QueuedColumn {
-                    name: "formula".into(),
-                    label: "Formula".into(),
-                    is_protected: false,
-                },
-            ],
+            columns: Vec::new(),
             format: ExportFormat::Csv,
-            rows,
+            boundaries: Vec::new(),
             disk: None,
         }
     }
 
-    #[test]
-    fn the_jobs_split_the_rows_into_chunks() {
-        assert_eq!(export(0).chunks(), 1);
-        assert_eq!(export(0).records_of(0), (0, 0));
-        assert_eq!(export(CHUNK_SIZE).chunks(), 1);
-        let export = export(CHUNK_SIZE * 2 + 1);
-        assert_eq!(export.chunks(), 3);
-        assert_eq!(export.records_of(1), (CHUNK_SIZE, CHUNK_SIZE));
-        assert_eq!(export.records_of(2), (CHUNK_SIZE * 2, 1));
-        assert_eq!(export.batch_name(), "halogen.export.posts");
+    fn boundary(id: i64) -> Boundary {
+        let Value::Object(boundary) = json!({ "id": id }) else {
+            unreachable!()
+        };
+        boundary
     }
 
     #[test]
-    fn the_csv_file_protects_the_cells_of_every_column_that_did_not_opt_out() {
-        let file = export(1).csv(vec![
-            vec![Value::from("=1+1"), Value::from("=1+1")],
-            vec![Value::from(5), Value::Null],
-        ]);
-        assert_eq!(file, "\u{feff}Title,Formula\r\n'=1+1,=1+1\r\n5,\r\n");
+    fn the_jobs_split_the_order_into_ranges_at_its_boundaries() {
+        assert_eq!(export().chunks(), 1);
+        assert_eq!(export().range(0), (None, None));
+        let export = export().planned(vec![boundary(10), boundary(20)]);
+        assert_eq!(export.chunks(), 3);
+        assert_eq!(export.range(0), (None, Some(&boundary(10))));
+        assert_eq!(export.range(1), (Some(&boundary(10)), Some(&boundary(20))));
+        assert_eq!(export.range(2), (Some(&boundary(20)), None));
+        assert_eq!(export.batch_name(), "halogen.export.posts");
     }
 
     #[test]
