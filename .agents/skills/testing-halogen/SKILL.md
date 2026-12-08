@@ -129,7 +129,17 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo), whose tests and E2
   - a list's saved views read as the schema's types: `saved_views()` gives the menu's `SavedViews` (its `views` and `can_share`), `saved_view(name)` one `SavedView` with its `id`, `state`, `shared`, `is_default` and `is_own`, and `assert_saved_view_missing(name)` checks that the user may not apply it.
 - `equals`, `has_count` and `missing` cover what no helper does, such as a component's own props, `panel.timezone`, a list's `groups`, `query.group`, `query.sort` and `query.searchColumns`, a custom filter's `filterIndicators`, and `resource.table.infiniteScroll` or `resource.table.clientSide`.
 - `assert_schema_snapshot::<PostResource>(&user, role)` pins a resource's form and table as one role sees them.
-- An async feature, such as write events, broadcasts or queued work, is checked through its fake-based helper: `assert_write_event`, `assert_security_event`, `assert_database_notification_sent`, `assert_export_queued`, or the workflow fake's `assert_started::<<R as DurableImport>::Workflow>()` for an import. `queued_export::<R, _>()` hands back a queued export's jobs and callback, which `app.job(..)` and `app.callback(..)` run one at a time when a test changes the list between them.
+- An async feature, such as write events, broadcasts or queued work, is checked through its fake-based helper:
+  - events: `assert_write_event`, `assert_security_event`;
+  - notifications: `assert_database_notification_sent`, and with the broadcast fake `assert_notification_broadcast(&user, title)`;
+  - realtime: `assert_record_broadcast::<R, U>(key)` on the broadcast fake;
+  - queued actions: `assert_action_queued::<A>()` and `assert_bulk_batch(jobs)` on the queue fake;
+  - exports: `assert_export_queued`;
+  - imports: the workflow fake's `assert_started::<<R as DurableImport>::Workflow>()`, or `app.run_import_workflow::<R>(user, import)` to advance the workflow step by step;
+  - the activity log: `assert_activity_logged::<R>(&key, matches)` and `assert_activity_not_logged::<R>(&key)`.
+- `queued_export::<R, _>()` and `queued_run::<R, _>()` hand back a queued export's or a queued action's jobs and callback, which `app.job(..)` and `app.callback(..)` run one at a time when a test changes the records or the user's access between them.
+- `global_search(search)` asks the panel's global search, and its `assert_global_search()` checks the groups and results each role finds.
+- A user with a second factor needs `with_multi_factor_challenge_passed(&user)` after `acting_as`, since the framework's login skips the panel's challenge. A test of the challenge itself answers it with `app_authentication_code(&user)` or the mail fake's `email_authentication_code(&user)`, with the clock frozen.
 - A failed assertion prints the page's status, message, component and URL first; read those lines before the props.
 
 ### Time and data
