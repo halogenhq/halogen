@@ -87,6 +87,8 @@ pub struct LoggedActivity<U> {
     pub actor: Option<U>,
     /// The bulk run that the entry belongs to, which the entries of its other records share.
     pub batch: Option<String>,
+    /// The key of the tenant that the write ran under, as text, in a panel with tenancy.
+    pub tenant: Option<String>,
     /// The fields that the write changed, as its event carried them.
     pub changes: Vec<FieldChange>,
     /// When it happened, in RFC 3339.
@@ -107,8 +109,8 @@ impl<U> LoggedActivity<U> {
     fn summary(&self) -> String {
         let fields: Vec<&str> = self.changes.iter().map(|change| change.field.as_str()).collect();
         format!(
-            "{:?} at {}, batch {:?}, changing {fields:?}",
-            self.event, self.created_at, self.batch
+            "{:?} at {}, batch {:?}, tenant {:?}, changing {fields:?}",
+            self.event, self.created_at, self.batch, self.tenant
         )
     }
 }
@@ -189,6 +191,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(
             event: ActivityEvent::of(&stored),
             actor: stored.actor,
             batch: stored.batch,
+            tenant: stored.tenant,
             changes: stored.changes,
             created_at: stored.created_at,
         }));
