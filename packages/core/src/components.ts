@@ -55,6 +55,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     TreeSelect: true,
     ColorEntry: true,
     CodeEntry: true,
+    OneTimeCodeInput: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {

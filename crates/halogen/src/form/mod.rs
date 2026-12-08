@@ -32,6 +32,7 @@ pub(crate) use fields::file_upload::{
 pub use fields::hidden::Hidden;
 pub use fields::key_value::KeyValue;
 pub use fields::markdown_editor::MarkdownEditor;
+pub use fields::one_time_code_input::OneTimeCodeInput;
 pub use fields::radio::Radio;
 pub use fields::relation::OPTIONS_LIMIT;
 pub(crate) use fields::relation::option_of;

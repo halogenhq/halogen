@@ -180,6 +180,7 @@ fn generate() -> String {
         Autocomplete,
         Autocapitalize,
         Textarea,
+        OneTimeCodeInput,
         Select,
         SelectOption,
         OptionGroup,
