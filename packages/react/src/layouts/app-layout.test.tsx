@@ -39,7 +39,9 @@ function newsroom(): NavigationGroup[] {
     ];
 }
 
-function renderLayout(url: string, panel: Partial<Panel> = {}) {
+const member = { id: 1, name: 'Linh Tran', email: 'linh@example.com' };
+
+function renderLayout(url: string, panel: Partial<Panel> = {}, user: typeof member | null = null) {
     vi.mocked(usePage).mockReturnValue({
         url,
         props: {
@@ -53,7 +55,7 @@ function renderLayout(url: string, panel: Partial<Panel> = {}) {
                 sidebar: {},
                 ...panel,
             },
-            auth: { user: null },
+            auth: { user },
             translations,
         },
     } as unknown as ReturnType<typeof usePage>);
@@ -127,5 +129,47 @@ describe('a panel without navigation or without the topbar', () => {
         const heading = screen.getByRole('heading', { name: 'Categories' });
         expect(crumbs.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: true })).toBeTruthy();
+    });
+});
+
+describe('the topbar (U9)', () => {
+    it("holds the toggle, the breadcrumbs, the search field and the user's avatar last, and the sidebar only the navigation", () => {
+        renderLayout('/admin/categories/1/edit', { userMenu: {} }, member);
+        const banner = screen.getByRole('banner');
+        const order = [
+            within(banner).getByRole('button', { name: 'Toggle Sidebar' }),
+            within(banner).getByRole('navigation', { name: 'Breadcrumb' }),
+            within(banner).getByRole('button', { name: 'Search' }),
+            within(banner).getByRole('button', { name: /Linh Tran/ }),
+        ];
+        for (const [index, element] of order.slice(1).entries())
+            expect(order[index].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(order[3].closest('header > div')?.lastElementChild?.contains(order[3])).toBe(true);
+        expect(order[2].getAttribute('aria-keyshortcuts')).toMatch(/^(Meta|Control)\+K$/);
+        expect(screen.getAllByRole('button', { name: /Linh Tran/ })).toHaveLength(1);
+    });
+
+    it('opens the command palette from its search field', async () => {
+        renderLayout('/admin/posts', { userMenu: {} }, member);
+        fireEvent.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Search' }));
+        expect(await screen.findByRole('dialog')).toBeTruthy();
+    });
+
+    it("puts the user menu at the sidebar's foot when the panel places it there", () => {
+        renderLayout('/admin/posts', { userMenu: { position: 'sidebar' } }, member);
+        const avatar = screen.getByRole('button', { name: /Linh Tran/ });
+        expect(screen.getByRole('banner').contains(avatar)).toBe(false);
+    });
+});
+
+describe("the shell's first paint", () => {
+    it("sets the panel's density, and draws the sidebar collapsed as the user left it", () => {
+        const { container } = renderLayout('/admin/posts', {
+            density: 'compact',
+            sidebar: { isCollapsed: true },
+        } as Partial<Panel>);
+        const layout = container.querySelector('[data-halogen-layout]');
+        expect(layout?.getAttribute('data-halogen-density')).toBe('compact');
+        expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: false })).toBeTruthy();
     });
 });

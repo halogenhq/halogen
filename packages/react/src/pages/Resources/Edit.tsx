@@ -47,7 +47,7 @@ export default function Edit({
     return (
         <SubNavigation items={subNavigation}>
             {/* One column, the form's and its managers', whose edges they share. */}
-            <div className={cn('flex flex-col gap-8', formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-region', formWidth(resource.form))}>
                 <Widgets widgets={headerWidgets} />
                 {!combined && form}
                 {relationManagers.length > 0 && (
@@ -80,7 +80,13 @@ Edit.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.edit.breadcrumb') },
             ],
             actions: (
-                <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />
+                <HeaderActions
+                    resource={resource}
+                    record={record}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="none"
+                />
             ),
         },
         props.heading,

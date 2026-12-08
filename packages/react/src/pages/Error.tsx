@@ -31,7 +31,7 @@ export default function Error({ error, description: own }: Props) {
     const message =
         own ?? ((error.status === 403 || error.status === 410) && error.message ? error.message : description);
     const actions = (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
             {window.history.length > 1 && (
                 <Button variant="outline" onClick={() => window.history.back()}>
                     {t('errors.actions.back')}
@@ -51,19 +51,24 @@ export default function Error({ error, description: own }: Props) {
 
     if (member) {
         return (
-            <div className="flex flex-col items-start gap-4">
-                <p className="text-muted-foreground">{message}</p>
+            <div className="flex flex-col items-start gap-region">
+                <p className="page-description">{message}</p>
                 {actions}
             </div>
         );
     }
 
     return (
-        <main className="flex min-h-svh flex-col items-center justify-center gap-2 p-6 text-center">
+        <main
+            data-halogen-density={props.panel?.density}
+            className="flex min-h-svh flex-col items-center justify-center gap-region bg-background p-page text-center"
+        >
             <Head title={title} />
-            <p className="text-sm font-medium text-muted-foreground">{error.status}</p>
-            <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-            <p className="mb-4 text-muted-foreground">{message}</p>
+            <div className="flex max-w-md flex-col items-center gap-1">
+                <p className="text-label text-muted-foreground">{error.status}</p>
+                <h1 className="page-title">{title}</h1>
+                <p className="page-description">{message}</p>
+            </div>
             {actions}
         </main>
     );

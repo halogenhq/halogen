@@ -1,37 +1,40 @@
 import { cn } from 'cn';
-import type { ReactNode } from 'react';
-import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import type { ComponentProps, ReactNode } from 'react';
 
 /**
- * A page's header: its breadcrumbs, then its title and description beside its actions, which a toolbar holds and moves
- * into its "More" menu as the header narrows, the primary action first.
+ * A page's header: its breadcrumbs, then its title and description beside its actions, which share the row with the
+ * title once the header holds both and sit under it otherwise. The actions are a toolbar of their own, as the panel's
+ * header actions are, which moves what doesn't fit into its "More" menu. It is no landmark: the bar above the page is
+ * the page's banner.
  */
 export function PageHeader({
     breadcrumbs,
     title,
     description,
-    actions = [],
-    actionsLabel,
+    actions,
+    headingProps,
     className,
-}: {
+    ...props
+}: Omit<ComponentProps<'div'>, 'title'> & {
     breadcrumbs?: ReactNode;
     title: ReactNode;
     description?: ReactNode;
-    actions?: ToolbarItem[];
-    /** The accessible name of the actions' toolbar. */
-    actionsLabel?: string;
-    className?: string;
+    actions?: ReactNode;
+    /** The heading's own attributes, such as the id and the ref that the layout focuses after a visit. */
+    headingProps?: ComponentProps<'h1'>;
 }) {
     return (
-        <header className={cn('page-header', className)}>
+        <div className={cn('page-header', className)} {...props}>
             {breadcrumbs}
             <div className="page-header-row">
                 <div className="min-w-0">
-                    <h1 className="page-title">{title}</h1>
+                    <h1 {...headingProps} className={cn('page-title', headingProps?.className)}>
+                        {title}
+                    </h1>
                     {description && <p className="page-description">{description}</p>}
                 </div>
-                {actions.length > 0 && <Toolbar items={actions} label={actionsLabel} className="flex-1 justify-end" />}
+                {actions && <div className="page-header-actions">{actions}</div>}
             </div>
-        </header>
+        </div>
     );
 }

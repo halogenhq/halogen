@@ -23,7 +23,7 @@ import { useTranslator } from '@/lib/i18n';
 export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
     if (data.stats.length === 0 && data.emptyState) return <WidgetEmptyStateView state={data.emptyState} framed />;
     return (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+        <div className="tile-grid">
             {data.stats.map((stat, index) => (
                 <StatCard key={index} stat={stat} />
             ))}
@@ -41,7 +41,7 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.label}
                 </dt>
-                <dd className="text-2xl font-semibold tabular-nums">{value ?? '—'}</dd>
+                <dd className="text-stat tabular-nums">{value ?? '—'}</dd>
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
             </dl>
             {stat.description && (

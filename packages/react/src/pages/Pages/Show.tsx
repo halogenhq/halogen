@@ -93,7 +93,7 @@ export default function Show({
 
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-region">
                 <Widgets widgets={headerWidgets} />
                 {form}
                 {isProfile && <UpdatePasswordForm />}

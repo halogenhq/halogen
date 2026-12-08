@@ -1,0 +1,10 @@
+/*
+ * A grid of like tiles, such as a stats overview's figures or the home page's cards: as many columns as the grid holds
+ * at the column floor (`--column-min`), sharing its width, and one column when it is narrower than the floor.
+ */
+
+@utility tile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(var(--column-min), 100%), 1fr));
+    gap: var(--section-gap);
+}

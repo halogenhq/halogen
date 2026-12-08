@@ -163,8 +163,8 @@ impl SubNavigationPosition {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct UserMenu {
-    /// Where the menu shows, at the sidebar's foot unless set.
-    #[serde(default, skip_serializing_if = "UserMenuPosition::is_sidebar")]
+    /// Where the menu shows, at the end of the bar above the page unless set.
+    #[serde(default, skip_serializing_if = "UserMenuPosition::is_topbar")]
     pub position: UserMenuPosition,
     /// The items that the user may see, in groups that dividers part.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -177,15 +177,15 @@ pub struct UserMenu {
 #[serde(rename_all = "lowercase")]
 pub enum UserMenuPosition {
     /// At the foot of the sidebar.
-    #[default]
     Sidebar,
-    /// At the end of the bar above the page.
+    /// At the end of the bar above the page, as the user's avatar.
+    #[default]
     Topbar,
 }
 
 impl UserMenuPosition {
-    fn is_sidebar(&self) -> bool {
-        *self == Self::Sidebar
+    fn is_topbar(&self) -> bool {
+        *self == Self::Topbar
     }
 }
 

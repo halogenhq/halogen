@@ -815,8 +815,9 @@ impl<U: PanelUser> Panel<U> {
         self
     }
 
-    /// Where the user menu shows: [`UserMenuPosition::Sidebar`], at the sidebar's foot, unless set,
-    /// or [`UserMenuPosition::Topbar`], at the end of the bar above the page.
+    /// Where the user menu shows: [`UserMenuPosition::Topbar`], as the user's avatar at the end of
+    /// the bar above the page, unless set, or [`UserMenuPosition::Sidebar`], at the sidebar's foot.
+    /// A panel [`without_topbar`](Self::without_topbar) shows it at the sidebar's foot.
     pub fn user_menu_position(mut self, position: UserMenuPosition) -> Self {
         self.shell.user_menu_position = position;
         self
@@ -1464,7 +1465,12 @@ mod tests {
     #[test]
     fn the_user_menu_and_the_bell_follow_the_navigation_and_the_topbar() {
         let configured = Shell::default();
-        assert_eq!(configured.user_menu_position(), UserMenuPosition::Sidebar);
+        assert_eq!(configured.user_menu_position(), UserMenuPosition::Topbar);
+        let footed = Shell {
+            user_menu_position: UserMenuPosition::Sidebar,
+            ..Shell::default()
+        };
+        assert_eq!(footed.user_menu_position(), UserMenuPosition::Sidebar);
         assert_eq!(
             configured.bell_position(DatabaseNotificationsPosition::Topbar),
             DatabaseNotificationsPosition::Topbar

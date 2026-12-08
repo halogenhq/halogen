@@ -6,6 +6,8 @@
     "layout.navigation": "Navigation",
     "layout.sub_navigation": "Pages",
     "layout.sidebar.toggle": "Toggle Sidebar",
+    "layout.page_actions": "Page actions",
+    "layout.search": "Search",
     "layout.close": "Close",
     "layout.user_menu.appearance": "Appearance",
     "layout.user_menu.theme.light": "Light",

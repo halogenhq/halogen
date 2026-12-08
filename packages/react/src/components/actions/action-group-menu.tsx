@@ -149,7 +149,7 @@ function Menu({ group, states, running, onRun, bulk, joined }: Props) {
 type ItemsProps = Omit<Props, 'group' | 'onRun'> & { items: ActionItem[]; onRun: (action: Action) => void };
 
 /** A menu's items: each action that the record shows, and each section with one, set apart from what comes before. */
-function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
+export function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
     const shown = items.filter((item) =>
         'group' in item ? actionsOf(item.group).some((action) => states[action.name]) : states[item.name],
     );

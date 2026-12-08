@@ -20,6 +20,7 @@
 @import './patterns/sticky-action-bar.css';
 @import './patterns/status-badge.css';
 @import './patterns/responsive-dialog.css';
+@import './patterns/tile-grid.css';
 
 @custom-variant dark (&:is(.dark *));
 

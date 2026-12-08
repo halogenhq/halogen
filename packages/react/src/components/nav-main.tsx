@@ -319,11 +319,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                         </SidebarMenuButton>
                         {item.badge && (
                             <>
-                                <SidebarMenuBadge
-                                    id={badge}
-                                    // Beside the item's own button, above its children.
-                                    className={item.children.length > 0 ? 'top-[calc(var(--nav-item-h)/2)]' : undefined}
-                                >
+                                <SidebarMenuBadge id={badge}>
                                     <Badge badge={item.badge} />
                                 </SidebarMenuBadge>
                                 <BadgeDot />

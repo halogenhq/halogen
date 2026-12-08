@@ -30,7 +30,14 @@ Create.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.create.breadcrumb') },
             ],
             maxContentWidth: resource.maxContentWidth,
-            actions: <ResourceHeaderActions resource={resource} actions={headerActions} states={actionStates} />,
+            actions: (
+                <ResourceHeaderActions
+                    resource={resource}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="none"
+                />
+            ),
         },
         props.heading,
     );

@@ -23,9 +23,10 @@ import { useInitials } from '@/hooks/use-initials';
 import { useTranslator } from '@/lib/i18n';
 
 /**
- * The user menu, where the panel's `userMenu` places it: at the sidebar's foot or at the end of the bar above the
- * page. Its groups of links and actions come first, then the theme choice, unless the panel leaves it out, then the
- * logout. An action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has one.
+ * The user menu, where the panel's `userMenu` places it: as the user's avatar at the end of the bar above the page, or
+ * at the sidebar's foot. Its groups of links and actions come first, then the theme choice, unless the panel leaves it
+ * out, then the logout. An action runs for the user at `{panel}/user-menu/actions/{name}`, after its modal when it has
+ * one.
  */
 export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
@@ -35,7 +36,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const runner = useActionRunner('user-menu', `${panel.path}/user-menu`);
     const menu = panel.userMenu;
-    if (!auth.user || !menu || (menu.position ?? 'sidebar') !== placement) return null;
+    if (!auth.user || !menu || (menu.position ?? 'topbar') !== placement) return null;
     const groups = menu.groups ?? [];
 
     const item = (item: MenuItem) => {
@@ -106,9 +107,14 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                 ) : (
                     <DropdownMenuTrigger
                         ref={trigger}
-                        render={<Button variant="ghost" size="icon" aria-label={auth.user.name} />}
+                        render={<Button variant="ghost" size="icon" className="rounded-full" />}
                     >
                         <UserAvatar user={auth.user} />
+                        {/* Named as the sidebar's menu is, by the user's name and email address. */}
+                        <span className="sr-only">
+                            {auth.user.name}
+                            {auth.user.email && ` ${auth.user.email}`}
+                        </span>
                     </DropdownMenuTrigger>
                 )}
                 <DropdownMenuContent
@@ -116,6 +122,17 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                     side={placement === 'topbar' || isMobile ? 'bottom' : 'inline-end'}
                     align="end"
                 >
+                    {placement === 'topbar' && (
+                        <>
+                            <DropdownMenuGroup>
+                                <DropdownMenuLabel className="flex flex-col">
+                                    <span className="truncate font-medium text-foreground">{auth.user.name}</span>
+                                    {auth.user.email && <span className="truncate">{auth.user.email}</span>}
+                                </DropdownMenuLabel>
+                            </DropdownMenuGroup>
+                            <DropdownMenuSeparator />
+                        </>
+                    )}
                     {groups.map((group, index) => (
                         <Fragment key={index}>
                             <DropdownMenuGroup>{group.map(item)}</DropdownMenuGroup>

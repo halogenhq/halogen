@@ -225,6 +225,14 @@
     }
 }
 
+/*
+ * What sticks under the top bar reads its height (`top-topbar`, or `--topbar-height` in a script), which is nothing in a
+ * panel without one: the shell marks its root then.
+ */
+[data-halogen-layout][data-without-topbar] {
+    --topbar-height: 0px;
+}
+
 [data-halogen-density='comfortable'] {
     --section-padding: 1.5rem;
     --field-gap-y: 1.5rem;
