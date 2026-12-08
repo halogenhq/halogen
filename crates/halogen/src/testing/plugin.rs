@@ -4,11 +4,11 @@ use serde_json::Value;
 
 use crate::{Panel, Plugin, Renderer, any_user, schema};
 
-/// Asserts that the plugin `P` conforms to the panel's contract: it was built for this Halogen's
-/// [`schema::VERSION`], it boots in a panel of its own with the renderer `R` and its default
-/// config section, with every component that it renders listed by one of its asset modules, and the
-/// schema of each of its resources and render hooks reads back as the schema types that the
-/// renderer is generated from.
+/// Asserts that the plugin `P` conforms to the panel's contract: its bundle was built for this
+/// Halogen's [`schema::VERSION`], as its `SCHEMA` and each of its asset modules say, it boots in a
+/// panel of its own with the renderer `R` and its default config section, with every component that
+/// it renders listed by one of its asset modules, and the schema of each of its resources and render
+/// hooks reads back as the schema types that the renderer is generated from.
 ///
 /// ```ignore
 /// #[test]

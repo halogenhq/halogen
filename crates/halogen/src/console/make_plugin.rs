@@ -105,12 +105,14 @@ pub(crate) fn make(
     if element || as_crate {
         uses.push("use serde::Serialize;".into());
     }
+    // The plugin and its module say the schema version that its bundle is built for, this Halogen's.
+    let schema = crate::schema::VERSION.to_string();
     let (register, components) = match element {
         true => (
             format!(
                 "\n            .render_hook::<{plugin}Notice>(RenderHook::SidebarNavEnd, {plugin}NoticeProps {{}})\n            \
                  .asset_module(\n                AssetModule::embedded::<{target}>(\"{kebab}\", BUNDLE, \"{kebab}.js\")\n                    \
-                 .components([{plugin}Notice::COMPONENT]),\n            )"
+                 .components([{plugin}Notice::COMPONENT])\n                    .schema({schema}),\n            )"
             ),
             format!(
                 "\n/// What `{plugin}Notice` receives as `props`, which `cargo test` exports to\n/// \
@@ -124,7 +126,7 @@ pub(crate) fn make(
         ),
         false => (
             format!(
-                "\n            .asset_module(AssetModule::embedded::<{target}>(\"{kebab}\", BUNDLE, \"{kebab}.js\"))"
+                "\n            .asset_module(AssetModule::embedded::<{target}>(\"{kebab}\", BUNDLE, \"{kebab}.js\").schema({schema}))"
             ),
             String::new(),
         ),
@@ -145,6 +147,7 @@ pub(crate) fn make(
         ("uses", &uses),
         ("dist", &embedded),
         ("register", &register),
+        ("schema", &schema),
         ("components", &components),
     ];
 
@@ -356,8 +359,8 @@ mod tests {
         );
         assert!(
             plugin.contains(
-                "        panel.asset_module(AssetModule::embedded::<support::renderer::Fixture>(\n            \
-                 \"redirects\",\n            BUNDLE,\n            \"redirects.js\",\n        ))\n"
+                "        panel.asset_module(\n            AssetModule::embedded::<support::renderer::Fixture>(\"redirects\", BUNDLE, \
+                 \"redirects.js\").schema(1),\n        )\n"
             ),
             "{plugin}"
         );
