@@ -2513,7 +2513,8 @@ modalDescription?: string | null,
  */
 modalSubmitActionLabel?: string | null,
 /**
- * The icon beside the heading, which a confirmation defaults to a warning sign.
+ * The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+ * none unless set.
  */
 modalIcon?: Icon | null,
 /**
@@ -10705,7 +10706,7 @@ currency?: string | null,
  */
 divideBy?: number | null,
 /**
- * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+ * The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
  */
 locale?: string | null,
 /**
@@ -11598,7 +11599,8 @@ modalDescription?: string | null,
  */
 modalSubmitActionLabel?: string | null,
 /**
- * The icon beside the heading, which a confirmation defaults to a warning sign.
+ * The icon beside the heading. A danger action's defaults to a warning sign, and any other has
+ * none unless set.
  */
 modalIcon?: Icon | null,
 /**

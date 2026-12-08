@@ -66,7 +66,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             onValueChange={(value) => value !== null && setOpen(value)}
             orientation={vertical ? 'vertical' : 'horizontal'}
             data-contained={contained || undefined}
-            className={cn(contained && 'rounded-lg border bg-card p-4')}
+            className={cn(contained && 'section-card gap-4 p-section data-vertical:flex-row')}
         >
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
             <TabsList

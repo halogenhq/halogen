@@ -7,7 +7,7 @@ import {
     type FormStoreValues,
     type ResourceRecord,
 } from '@halogenhq/core';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { useFormStore } from '@/lib/form-store';
@@ -86,6 +86,24 @@ describe('FormRenderer', () => {
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello!' } });
         expect(store.current.isDirty).toBe(true);
         fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Hello' } });
+        expect(store.current.isDirty).toBe(false);
+    });
+
+    it("opens clean over a rich editor whose HTML the editor reads differently from the record's (B3)", async () => {
+        const description = {
+            component: 'RichEditor',
+            name: 'description',
+            label: 'Description',
+            required: false,
+            nullable: true,
+            toolbarButtons: [['bold', 'link'], ['bulletList']],
+            fileAttachmentsAcceptedFileTypes: [],
+        } as AnyComponent;
+        // The editor reads a list item's text as a paragraph, `<li><p>One</p></li>`.
+        const store = renderForm({ description: '<p>Hello</p><ul><li>One</li></ul>' }, [description]);
+        await screen.findByRole('textbox', { name: 'Description' });
+        await act(async () => {});
+        expect(store.current.values.description).toBe('<p>Hello</p><ul><li>One</li></ul>');
         expect(store.current.isDirty).toBe(false);
     });
 
@@ -274,6 +292,34 @@ describe('FormRenderer layout', () => {
         });
     });
 
+    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', async () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
+            {
+                component: 'DateTimePicker',
+                name: 'published_at',
+                label: 'Published at',
+                required: false,
+                withoutTime: true,
+                inputWidth: '10rem',
+            },
+        ] as AnyComponent[];
+        renderForm(undefined, schema);
+        const heading = (label: string) => screen.getByText(label, { selector: 'label' }).closest('div')!;
+        // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
+        for (const label of ['Title', 'Slug', 'Published at']) expect(heading(label).className).toContain('min-h-5');
+        expect(screen.getByText('In the URL').parentElement!.className).toContain('h-5');
+        expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
+        // A date's input is as high as a text input and an affixed one.
+        const date = await screen.findByLabelText('Published at');
+        expect(date.className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
+            /(^|\s)h-8(\s|$)/,
+        );
+    });
+
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },
@@ -290,6 +336,78 @@ describe('FormRenderer layout', () => {
         expect(item('Title').className).not.toContain(inline);
         expect(item('Slug').className).toContain(inline);
         expect(item('Email').className).toContain(inline);
+    });
+});
+
+describe("FormRenderer's page template", () => {
+    const sections = [
+        { component: 'TextInput', name: 'title', label: 'Title', required: false },
+        { component: 'TextInput', name: 'slug', label: 'Slug', required: false },
+        {
+            component: 'Section',
+            heading: 'Publishing',
+            columns: { default: 1, md: 2 },
+            children: [
+                { component: 'TextInput', name: 'kicker', label: 'Kicker', required: false },
+                { component: 'TextInput', name: 'byline', label: 'Byline', required: false },
+            ],
+        },
+        { component: 'TextInput', name: 'note', label: 'Note', required: false },
+    ] as AnyComponent[];
+
+    /** Renders `schema`'s form as a page's, or in a modal's single column. */
+    function renderIn(place: 'page' | 'modal', schema: AnyComponent[] = sections) {
+        function Form() {
+            const store = useFormStore(schema, 'create');
+            return place === 'page' ? (
+                <FormRenderer store={store} resourceUrl="/admin/posts" fillsPage />
+            ) : (
+                <FormRenderer store={store} resourceUrl="/admin/posts" columns={{}} />
+            );
+        }
+        render(<Form />);
+    }
+
+    /** The card that holds the control labelled `label`. */
+    const card = (label: string) => screen.getByLabelText(label).closest('.section-card');
+
+    it('holds the components that no section holds in a card of their own, each run apart, on a page (U7)', () => {
+        renderIn('page');
+        expect(card('Title')).not.toBeNull();
+        expect(card('Slug')).toBe(card('Title'));
+        expect(card('Kicker')?.getAttribute('aria-labelledby')).not.toBeNull();
+        expect(card('Kicker')).not.toBe(card('Title'));
+        expect(card('Note')).not.toBe(card('Title'));
+        expect(card('Note')).not.toBe(card('Kicker'));
+        // The section is a card of the page, never a card in a card.
+        expect(card('Kicker')?.parentElement?.closest('.section-card')).toBeNull();
+    });
+
+    it('adds no card around the components of a form in a modal, which is their frame', () => {
+        renderIn('modal');
+        expect(card('Title')).toBeNull();
+        expect(card('Note')).toBeNull();
+    });
+
+    it("lays a section's columns out by the section's own width: two on a page and one in a 448 px modal", () => {
+        for (const place of ['page', 'modal'] as const) {
+            renderIn(place);
+            const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
+            // The grid reads its own container, inside the section's body, whatever the window's width.
+            expect(grid.parentElement!.className).toBe('@container');
+            expect(grid.closest('.section-body')).not.toBeNull();
+            expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
+            expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
+            expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
+            expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl):/);
+            cleanup();
+        }
+    });
+
+    it("spaces its fields by the density's field gaps", () => {
+        renderIn('page');
+        const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
+        expect(grid.className).toContain('gap-x-field-x gap-y-field');
     });
 });
 

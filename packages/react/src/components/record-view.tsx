@@ -30,13 +30,18 @@ export type RecordViewProps = {
     lazyEntries?: Record<string, EntryStates>;
 };
 
+/** Where a record view shows: on its page, which holds every entry in a card, or in a modal, which holds them itself. */
+type Place = { fillsPage?: boolean };
+
 /**
  * What the View page shows of a record: the resource's infolist, or without one, its form read-only, where each field
  * shows its value as an entry would, and nothing submits.
  */
-export function RecordView({ resource, ...props }: RecordViewProps) {
-    if (resource.infolist) return <RecordInfolist resource={resource} infolist={resource.infolist} {...props} />;
-    return <ReadOnlyForm resource={resource} {...props} />;
+export function RecordView({ resource, fillsPage = true, ...props }: RecordViewProps & Place) {
+    if (resource.infolist) {
+        return <RecordInfolist resource={resource} infolist={resource.infolist} fillsPage={fillsPage} {...props} />;
+    }
+    return <ReadOnlyForm resource={resource} fillsPage={fillsPage} {...props} />;
 }
 
 /**
@@ -49,7 +54,8 @@ function RecordInfolist({
     record,
     entryUrls,
     lazyEntries,
-}: RecordViewProps & { infolist: Infolist }) {
+    fillsPage,
+}: RecordViewProps & Place & { infolist: Infolist }) {
     const { panel } = usePage().props;
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner(resource.slug, base, undefined, 'resource');
@@ -75,13 +81,14 @@ function RecordInfolist({
                 entryUrls={entryUrls}
                 lazyEntries={lazyEntries}
                 renderSuffixAction={renderSuffixAction}
+                fillsPage={fillsPage}
             />
             {runner.modal}
         </>
     );
 }
 
-function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls }: RecordViewProps) {
+function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls, fillsPage }: RecordViewProps & Place) {
     const { panel } = usePage().props;
     const store = useFormStore(resource.form.components, 'view', record);
     return (
@@ -93,7 +100,7 @@ function ReadOnlyForm({ resource, record, optionLabels, fileUrls, entryUrls }: R
             columns={resource.form.columns}
             files={{ target: { resource: resource.slug, record: recordKey(resource, record) }, urls: fileUrls }}
             tableOfContents={resource.form.tableOfContents}
-            fillsPage
+            fillsPage={fillsPage}
         />
     );
 }

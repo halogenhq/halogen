@@ -154,8 +154,8 @@ function useFormats(data: Chart) {
     return {
         label: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone }),
         longLabel: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone, style: 'long' }),
-        value: (value: unknown) => formatNumber(value, { ...data.yAxis, locale }) ?? String(value ?? ''),
-        number: (value: unknown) => formatNumber(value, { locale }) ?? String(value ?? ''),
+        value: (value: unknown) => formatNumber(value, data.yAxis ?? {}, locale) ?? String(value ?? ''),
+        number: (value: unknown) => formatNumber(value, {}, locale) ?? String(value ?? ''),
     };
 }
 
@@ -567,10 +567,10 @@ function PointsTable({ data, caption }: { data: Chart; caption?: string | null }
                             <TableHead scope="row" className="font-normal">
                                 {dataset.label}
                             </TableHead>
-                            <TableCell className="text-end tabular-nums">{formatNumber(point.x, {})}</TableCell>
+                            <TableCell className="text-end tabular-nums">{format.number(point.x)}</TableCell>
                             <TableCell className="text-end tabular-nums">{format.value(point.y)}</TableCell>
                             {bubble && (
-                                <TableCell className="text-end tabular-nums">{formatNumber(point.r, {})}</TableCell>
+                                <TableCell className="text-end tabular-nums">{format.number(point.r)}</TableCell>
                             )}
                         </TableRow>
                     )),

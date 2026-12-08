@@ -13,8 +13,8 @@
  * import's dialog reads a file's header row is `@halogenhq/core/import`, how a list's table writes its sort, runs its
  * rows under their groups and names its search is `@halogenhq/core/table`, how a list field's items are reordered is
  * `@halogenhq/core/sortable`, a table's filters and their form are `@halogenhq/core/filters`, a date filter's presets
- * and range ends are `@halogenhq/core/date-filter`, and the rules of a table's query builder are
- * `@halogenhq/core/query-builder`.
+ * and range ends are `@halogenhq/core/date-filter`, the rules of a table's query builder are
+ * `@halogenhq/core/query-builder`, and the cards of a page's form or infolist are `@halogenhq/core/page-cards`.
  */
 
 export * from './schema.gen';

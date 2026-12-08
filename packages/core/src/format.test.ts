@@ -1,60 +1,66 @@
 import { describe, expect, it } from 'vitest';
 import { formatDate, formatNumber, limitWords, splitList } from './format';
 
-const number = (value: number, options: Intl.NumberFormatOptions) =>
-    new Intl.NumberFormat(undefined, options).format(value);
+const number = (value: number, options: Intl.NumberFormatOptions) => new Intl.NumberFormat('en', options).format(value);
 
 describe('formatNumber', () => {
     it('shows a number with its decimal places', () => {
-        expect(formatNumber(1234.5, { decimalPlaces: 2 })).toBe(
+        expect(formatNumber(1234.5, { decimalPlaces: 2 }, 'en')).toBe(
             number(1234.5, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
         );
-        expect(formatNumber(1234.5, {})).toBe(number(1234.5, {}));
+        expect(formatNumber(1234.5, {}, 'en')).toBe(number(1234.5, {}));
     });
 
     it('shows money in its currency, with the currency’s decimal places unless told otherwise', () => {
-        expect(formatNumber(1234.5, { currency: 'EUR' })).toBe(number(1234.5, { style: 'currency', currency: 'EUR' }));
-        expect(formatNumber('1234.5', { currency: 'JPY' })).toBe(
+        expect(formatNumber(1234.5, { currency: 'EUR' }, 'en')).toBe(
+            number(1234.5, { style: 'currency', currency: 'EUR' }),
+        );
+        expect(formatNumber('1234.5', { currency: 'JPY' }, 'en')).toBe(
             number(1234.5, { style: 'currency', currency: 'JPY' }),
         );
-        expect(formatNumber(3, { currency: 'USD', decimalPlaces: 0 })).toBe(
+        expect(formatNumber(3, { currency: 'USD', decimalPlaces: 0 }, 'en')).toBe(
             number(3, { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }),
         );
     });
 
     it('shows a decimal’s every digit, past what a number keeps', () => {
         const options = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 })).toBe(
-            new Intl.NumberFormat(undefined, options).format('12345678901234567.89'),
+        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 }, 'en')).toBe(
+            new Intl.NumberFormat('en', options).format('12345678901234567.89'),
         );
-        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 })).not.toBe(
+        expect(formatNumber('12345678901234567.89', { decimalPlaces: 2 }, 'en')).not.toBe(
             number(Number('12345678901234567.89'), options),
         );
     });
 
     it('divides an amount, exactly when it is a decimal’s text and the divisor a power of ten', () => {
         const money = { style: 'currency', currency: 'USD' } as const;
-        expect(formatNumber(125050, { currency: 'USD', divideBy: 100 })).toBe(number(1250.5, money));
-        expect(formatNumber('12345678901234567', { currency: 'USD', divideBy: 100 })).toBe(
-            new Intl.NumberFormat(undefined, money).format('123456789012345.67'),
+        expect(formatNumber(125050, { currency: 'USD', divideBy: 100 }, 'en')).toBe(number(1250.5, money));
+        expect(formatNumber('12345678901234567', { currency: 'USD', divideBy: 100 }, 'en')).toBe(
+            new Intl.NumberFormat('en', money).format('123456789012345.67'),
         );
-        expect(formatNumber('-5', { decimalPlaces: 3, divideBy: 1000 })).toBe(
+        expect(formatNumber('-5', { decimalPlaces: 3, divideBy: 1000 }, 'en')).toBe(
             number(-0.005, { minimumFractionDigits: 3, maximumFractionDigits: 3 }),
         );
-        expect(formatNumber(10, { divideBy: 4 })).toBe(number(2.5, {}));
+        expect(formatNumber(10, { divideBy: 4 }, 'en')).toBe(number(2.5, {}));
     });
 
     it('writes a number in its own locale and in its short form', () => {
-        expect(formatNumber(1250000, { currency: 'VND', locale: 'vi-VN' })).toBe(
+        expect(formatNumber(1250000, { currency: 'VND', locale: 'vi-VN' }, 'en')).toBe(
             new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(1250000),
         );
-        expect(formatNumber(1250000, { compact: true })).toBe(number(1250000, { notation: 'compact' }));
-        expect(formatNumber(1250000, { compact: true, locale: 'en-US' })).toBe('1.3M');
+        expect(formatNumber(1250000, { compact: true }, 'en')).toBe(number(1250000, { notation: 'compact' }));
+        expect(formatNumber(1250000, { compact: true, locale: 'en-US' }, 'en')).toBe('1.3M');
+    });
+
+    it("writes a number in the panel's locale, whatever the viewer's, unless the format names its own (U11)", () => {
+        expect(formatNumber(1234.5, { decimalPlaces: 2 }, 'de-DE')).toBe('1.234,50');
+        expect(formatNumber(1234.5, { decimalPlaces: 2, locale: 'en-US' }, 'de-DE')).toBe('1,234.50');
     });
 
     it('formats nothing that isn’t a number', () => {
         for (const value of ['', ' ', 'abc', null, undefined, true, [1], Number.NaN]) {
-            expect(formatNumber(value, {})).toBeNull();
+            expect(formatNumber(value, {}, 'en')).toBeNull();
         }
     });
 });

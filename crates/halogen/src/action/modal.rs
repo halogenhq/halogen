@@ -153,14 +153,15 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
-    /// The icon beside the modal's heading, which a confirmation defaults to a warning sign.
+    /// The icon beside the modal's heading. A danger action's defaults to a warning sign, and any other has none
+    /// unless set.
     pub fn modal_icon(mut self, icon: Icon) -> Self {
         self.modal.icon = Some(icon);
         self
     }
 
     /// The color of the icon beside the modal's heading, such as [`Color::Success`] for an approval,
-    /// which is gray unless set.
+    /// which defaults to the action's own.
     pub fn modal_icon_color(mut self, color: Color) -> Self {
         self.modal.icon_color = Some(color);
         self

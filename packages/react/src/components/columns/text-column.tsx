@@ -23,7 +23,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
-import { useTimeZone } from '@/lib/format';
+import { useLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
@@ -219,11 +219,12 @@ type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
+    const locale = useLocale();
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item, format.timezone ?? timeZone, t)}
+            {formatted(format, item, format.timezone ?? timeZone, locale, t)}
             {format.suffix}
         </>
     );
@@ -236,12 +237,14 @@ export function TextItem({ format, item, last }: ItemProps) {
     );
 }
 
-/** The value as its label, yes or no, number, date in `timeZone` or text, which `words` and `limit` cut. */
-function formatted(options: TextFormat, item: unknown, timeZone: string, t: Translator): ReactNode {
+/**
+ * The value as its label, yes or no, number in `locale`, date in `timeZone` or text, which `words` and `limit` cut.
+ */
+function formatted(options: TextFormat, item: unknown, timeZone: string, locale: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} options={options} />;
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
-    const number = options.numeric && formatNumber(item, options.numeric);
+    const number = options.numeric && formatNumber(item, options.numeric, locale);
     if (number) return number;
     const date =
         options.format && typeof item === 'string'

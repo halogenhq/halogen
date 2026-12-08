@@ -95,7 +95,7 @@ impl Stat {
     }
 
     /// Shows the value as an amount of money in `currency`, an ISO 4217 code such as `"VND"`, in the
-    /// viewer's locale, as in "₫1,250,000".
+    /// panel's locale, as in "₫1,250,000".
     ///
     /// # Panics
     ///

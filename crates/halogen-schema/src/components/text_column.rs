@@ -228,7 +228,7 @@ pub struct NumberFormat {
     /// What the value is divided by before it shows, as `100` for an amount stored in cents.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub divide_by: Option<u32>,
-    /// The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the viewer's.
+    /// The BCP 47 locale that writes the number, as in `"vi-VN"`, rather than the panel's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
     /// Whether the number shows in its short form, as in "1.2K" or "₫12M".

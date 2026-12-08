@@ -11,14 +11,16 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /**
- * A number in the viewer's locale, or in `locale`, with `decimalPlaces` digits after the separator, or an amount of
- * money in `currency`, as in "€1,234.50", after it is divided by `divideBy`, as an amount in cents is by 100. A
- * `compact` number shows in its short form, as in "1.2K". A decimal column's value may arrive as a string. Null when
- * the value isn't a number.
+ * A number in `panelLocale`, the panel's, or in the format's own `locale`, with `decimalPlaces` digits after the
+ * separator, or an amount of money in `currency`, as in "€1,234.50", after it is divided by `divideBy`, as an amount in
+ * cents is by 100. A `compact` number shows in its short form, as in "1.2K". A decimal column's value may arrive as a
+ * string. Null when the value isn't a number. Every number of the panel goes through it, so that a form, a card, a
+ * column and a widget write it alike, whatever the viewer's browser.
  */
 export function formatNumber(
     value: unknown,
     { decimalPlaces, currency, divideBy, locale, compact }: NumberFormat,
+    panelLocale: string,
 ): string | null {
     const text = typeof value === 'string' ? value.trim() : '';
     const number = typeof value === 'number' ? value : text ? Number(text) : NaN;
@@ -28,7 +30,7 @@ export function formatNumber(
     // division by a power of ten, which only moves its decimal point.
     const exact = text ? (divideBy ? shifted(text, divideBy) : text) : null;
     const amount = exact ?? (divideBy ? number / divideBy : number);
-    return new Intl.NumberFormat(locale ?? undefined, {
+    return new Intl.NumberFormat(locale ?? panelLocale, {
         ...(currency ? { style: 'currency', currency } : {}),
         ...(compact ? { notation: 'compact' } : {}),
         minimumFractionDigits: digits,

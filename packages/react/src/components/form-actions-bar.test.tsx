@@ -39,9 +39,11 @@ describe('FormActionsBar', () => {
         expect(bar(true, 'failed').textContent).toBe('Not saved');
     });
 
-    it('stays at the bottom of the window unless the resource opts out', () => {
-        expect(bar(false).parentElement?.className).toContain('sticky');
+    it('is the sticky action bar, under which the toasts rise, unless the resource opts out (B19)', () => {
+        const sticky = bar(false).parentElement!;
+        expect(sticky.hasAttribute('data-sticky-action-bar')).toBe(true);
+        expect(sticky.className).toContain('sticky-action-bar');
         cleanup();
-        expect(bar(false, null, false).parentElement?.className).not.toContain('sticky');
+        expect(bar(false, null, false).closest('[data-sticky-action-bar]')).toBeNull();
     });
 });
