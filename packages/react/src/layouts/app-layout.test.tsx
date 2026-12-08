@@ -181,3 +181,53 @@ describe("the shell's first paint", () => {
         expect(screen.getByRole('button', { name: 'Toggle Sidebar', expanded: false })).toBeTruthy();
     });
 });
+
+/** A window `px` wide, as `matchMedia` answers the theme's `(width < …rem)` queries and the registry reads its width. */
+function windowWidth(px: number) {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(px);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+        const rem = /^\(width < ([\d.]+)rem\)$/.exec(query);
+        const maxPx = /^\(max-width: (\d+)px\)$/.exec(query);
+        return {
+            matches: rem ? px < Number(rem[1]) * 16 : maxPx ? px <= Number(maxPx[1]) : false,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        } as unknown as MediaQueryList;
+    });
+}
+
+describe("the sidebar's breakpoint", () => {
+    it('opens over the page below lg unless the panel sets it, from the toggle that it then names', async () => {
+        windowWidth(900);
+        renderLayout('/admin/posts');
+        expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        expect(toggle.getAttribute('aria-expanded')).toBe('false');
+        expect(toggle.hasAttribute('aria-controls')).toBe(false);
+        fireEvent.click(toggle);
+        const sheet = await screen.findByRole('dialog', { name: 'Sidebar' });
+        expect(within(sheet).getByRole('navigation', { name: 'Navigation' })).toBeTruthy();
+        expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('docks from the breakpoint that the panel sets', () => {
+        windowWidth(900);
+        renderLayout('/admin/posts', { sidebar: { breakpoint: 'md' } });
+        expect(screen.getByRole('complementary', { name: 'Sidebar' })).toBeTruthy();
+        expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('keeps a sidebar that never collapses off the page on a phone, and opens and closes it from its toggle', async () => {
+        windowWidth(390);
+        renderLayout('/admin/posts', { sidebar: { collapsible: 'none' } });
+        expect(screen.queryByRole('complementary', { name: 'Sidebar' })).toBeNull();
+        expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull();
+        const toggle = within(screen.getByRole('banner')).getByRole('button', { name: 'Toggle Sidebar' });
+        fireEvent.click(toggle);
+        const sheet = await screen.findByRole('dialog', { name: 'Sidebar' });
+        expect(within(sheet).getByRole('link', { name: 'Posts' })).toBeTruthy();
+        fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+        await vi.waitFor(() => expect(toggle.getAttribute('aria-expanded')).toBe('false'));
+    });
+});

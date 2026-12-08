@@ -3,15 +3,16 @@ import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { AppSidebar, SIDEBAR_ID } from '@/components/app-sidebar';
+import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
 import { RenderHook } from '@/components/render-hook';
-import { SidebarInset, SidebarProvider, SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
 import { useRouteFocus } from '@/hooks/use-route-focus';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 import type { LayoutProps } from '@/types';
 
@@ -162,8 +163,8 @@ export default function AppLayout({
 
 /** The sidebar of a panel with its navigation in the topbar, which opens over the page below its breakpoint alone. */
 function MobileSidebar() {
-    const { isMobile } = useSidebar();
-    return isMobile ? <AppSidebar /> : null;
+    const { overPage } = useShellSidebar();
+    return overPage ? <AppSidebar /> : null;
 }
 
 /**
@@ -180,19 +181,12 @@ function ContentBreadcrumbs({
     withToggle: boolean;
 }) {
     const { panel } = usePage().props;
-    const t = useTranslator();
-    const { isMobile, open, openMobile } = useSidebar();
-    const toggle = withToggle && (isMobile || panel.sidebar?.collapsible !== 'none');
+    const { overPage } = useShellSidebar();
+    const toggle = withToggle && (overPage || panel.sidebar?.collapsible !== 'none');
 
     return (
         <div className="flex min-h-control min-w-0 items-center gap-2 empty:hidden">
-            {toggle && (
-                <SidebarTrigger
-                    aria-label={t('layout.sidebar.toggle')}
-                    aria-expanded={isMobile ? openMobile : open}
-                    aria-controls={isMobile ? undefined : SIDEBAR_ID}
-                />
-            )}
+            {toggle && <SidebarToggle />}
             <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
         </div>
     );

@@ -17,9 +17,10 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useAppearance, type Appearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -30,7 +31,7 @@ import { useTranslator } from '@/lib/i18n';
  */
 export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
     const { panel, auth } = usePage().props;
-    const { isMobile } = useSidebar();
+    const { overPage } = useShellSidebar();
     const { appearance, updateAppearance } = useAppearance();
     const t = useTranslator();
     const trigger = useRef<HTMLButtonElement>(null);
@@ -119,7 +120,7 @@ export function NavUser({ placement }: { placement: 'sidebar' | 'topbar' }) {
                 )}
                 <DropdownMenuContent
                     className="min-w-56"
-                    side={placement === 'topbar' || isMobile ? 'bottom' : 'inline-end'}
+                    side={placement === 'topbar' || overPage ? 'bottom' : 'inline-end'}
                     align="end"
                 >
                     {placement === 'topbar' && (

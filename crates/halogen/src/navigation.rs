@@ -259,7 +259,10 @@ impl Sidebar {
     /// The breakpoint below which the sidebar opens over the page, from its toggle, rather than beside
     /// it, as in `breakpoint(ScreenSize::Md)` with [`halogen::ScreenSize`](crate::ScreenSize).
     /// It defaults to [`ScreenSize::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
-    /// width for the page.
+    /// width for the page. Below it the sidebar opens over the page even when it never collapses
+    /// ([`without_collapsing`](Self::without_collapsing)). A renderer whose sidebar docks only from a
+    /// wider breakpoint keeps it over the page up to that one: the bundled renderer docks it from
+    /// [`ScreenSize::Md`] at the least.
     pub fn breakpoint(mut self, breakpoint: ScreenSize) -> Self {
         self.breakpoint = Some(breakpoint);
         self

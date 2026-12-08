@@ -4,7 +4,7 @@
 // box but where it ends in an ellipsis or a clamp; gives every control a target of 44 px on touch and 24 px with a
 // mouse; and starts the inputs of one form row level. It walks the dashboard, every list, a record's create, edit and
 // View pages, the schema and custom pages, a cluster's members and the profile, as the admin, who sees them all. Beside
-// the walk: the sidebar opens over the page below 768 px; on a phone, the top bar sticks as the page scrolls, "Back to
+// the walk: the sidebar opens over the page below 1024 px (lg); on a phone, the top bar sticks as the page scrolls, "Back to
 // Posts" stands for the breadcrumbs, and an issue's header tools stay in one row while they fit; the Calendar holds a
 // phone's width with its month, its links and its days (B17); and the comment queue's status and time sit level with
 // each comment (U19). It changes nothing.
@@ -303,16 +303,16 @@ test('every page holds every width', async ({ browser, page }) => {
     }
 });
 
-test('the sidebar opens over the page below 768 px', async ({ page }) => {
+test('the sidebar opens over the page below 1024 px, the default lg breakpoint', async ({ page }) => {
     await logIn(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
     const toggle = page.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' });
 
-    await page.setViewportSize({ width: 768, height: 900 });
-    await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from md up').toBeVisible();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect(sidebar.getByRole('navigation', { name: 'Navigation' }), 'docked from lg up').toBeVisible();
 
-    await page.setViewportSize({ width: 767, height: 900 });
-    await expect(sidebar, 'off-canvas below md').toHaveCount(0);
+    await page.setViewportSize({ width: 1023, height: 900 });
+    await expect(sidebar, 'off-canvas below lg, so a portrait tablet keeps its width for the page').toHaveCount(0);
     await toggle.click();
     await expect(page.getByRole('dialog').getByRole('navigation', { name: 'Navigation' })).toBeVisible();
     await page.keyboard.press('Escape');

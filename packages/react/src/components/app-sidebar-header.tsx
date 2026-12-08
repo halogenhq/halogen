@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy, Suspense } from 'react';
-import { SIDEBAR_ID } from '@/components/app-sidebar';
+import { SidebarToggle } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
@@ -18,7 +18,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -47,21 +47,16 @@ export function AppSidebarHeader({
     onSearch: () => void;
 }) {
     const { panel } = usePage().props;
-    const t = useTranslator();
-    const { isMobile, open, openMobile } = useSidebar();
+    const { overPage } = useShellSidebar();
     // A sidebar that never collapses has its toggle only where it opens over the page.
     const toggle =
-        place === 'sidebar' ? isMobile || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && isMobile;
+        place === 'sidebar' ? overPage || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && overPage;
 
     return (
         <header className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page">
             {toggle && (
                 <>
-                    <SidebarTrigger
-                        aria-label={t('layout.sidebar.toggle')}
-                        aria-expanded={isMobile ? openMobile : open}
-                        aria-controls={isMobile ? undefined : SIDEBAR_ID}
-                    />
+                    <SidebarToggle />
                     <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
                 </>
             )}
@@ -78,7 +73,7 @@ export function AppSidebarHeader({
                 </Link>
             )}
             {place === 'topbar' ? (
-                !isMobile && (
+                !overPage && (
                     <Suspense>
                         <TopNavigation />
                     </Suspense>

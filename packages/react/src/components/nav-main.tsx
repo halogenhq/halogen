@@ -31,9 +31,9 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
-    useSidebar,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -151,10 +151,9 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
  */
 export function NavMain() {
     const { path, link, home, ungrouped, grouped } = useNavLinks();
-    const { state, isMobile } = useSidebar();
+    const { collapsed } = useShellSidebar();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
-    const collapsed = state === 'collapsed' && !isMobile;
 
     return (
         <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
@@ -310,7 +309,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
-                            tooltip={item.label}
+                            tooltip={collapsed ? item.label : undefined}
                             className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
                         >
