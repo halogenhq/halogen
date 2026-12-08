@@ -10,28 +10,40 @@ use crate::tenancy::{self, Tenant};
 
 impl<U: Authenticatable + Serialize, T> TestPanel<'_, U, T> {
     /// Sends the requests under `tenant`, at `{panel}/{tenant}`, where a panel with
-    /// [`tenant`](crate::Panel::tenant)s answers its pages and resources, as in
-    /// `app.halogen().tenant(&forge).index::<PostResource>()`, or after
-    /// [`panel`](Self::panel) for another panel. The tenant's segment is its route key, or the value
-    /// of the panel's [`tenant_slug_attribute`](crate::Panel::tenant_slug_attribute), after its
+    /// [`tenant`](crate::Panel::tenant)s answers its pages and resources, or on the tenant's host with
+    /// a [tenant domain](crate::Panel::tenant_domain), as in
+    /// `app.halogen().tenant(&forge).index::<PostResource>()`, or after [`panel`](Self::panel) for
+    /// another panel. The tenant's segment is its route key, or the value of the panel's
+    /// [`tenant_slug_attribute`](crate::Panel::tenant_slug_attribute), after its
     /// [`tenant_route_prefix`](crate::Panel::tenant_route_prefix).
     ///
     /// # Panics
     ///
-    /// When the panel has no tenants, and when the tenant's slug attribute isn't a string or a number.
+    /// When the panel has no tenants, and when the tenant's slug attribute isn't a string or a number,
+    /// or its route key isn't one label of a host on its tenant domain.
     pub fn tenant<M: Tenant>(self, tenant: &M) -> Self {
-        self.rebase(|app, path| format!("{path}{}", tenant_path(app, path, tenant)))
+        self.rebase(|app, path| tenant_base(app, path, tenant))
     }
 }
 
-/// The path of `tenant` under the panel at `path`, a path that may start with its domain's origin,
-/// as the route of the tenant's home in `app` writes it: `/{tenant}`, `/{tenant:slug}` or
-/// `/{prefix}/{tenant}`.
-fn tenant_path<M: Tenant>(app: &Application, path: &str, tenant: &M) -> String {
+/// Where the requests under `tenant` go in the panel at `path`, a path that may start with its
+/// domain's origin, as the route of the tenant's home in `app` writes it: `{path}/{tenant}`,
+/// `{path}/{tenant:slug}` or `{path}/{prefix}/{tenant}`, or the panel's path on the tenant's host.
+fn tenant_base<M: Tenant>(app: &Application, path: &str, tenant: &M) -> String {
     let panel = match path.split_once("://") {
         Some((_, rest)) => rest.find('/').map_or("", |slash| &rest[slash..]),
         None => path,
     };
+    let domain = app.routes().iter().find_map(|route| {
+        let domain = route.domain.as_deref()?;
+        (domain.contains("{tenant}") && route.uri.trim_end_matches('/') == panel.trim_end_matches('/'))
+            .then(|| domain.to_owned())
+    });
+    if let Some(domain) = domain {
+        let host = tenancy::domain::host(&domain, &tenant.to_route_param())
+            .unwrap_or_else(|| panic!("the tenant's route key isn't one label of a host of `{domain}`"));
+        return format!("http://{host}{panel}");
+    }
     let (prefix, attribute) = app
         .routes()
         .iter()
@@ -48,7 +60,7 @@ fn tenant_path<M: Tenant>(app: &Application, path: &str, tenant: &M) -> String {
             _ => panic!("the tenant's slug attribute `{attribute}` isn't a string or a number"),
         },
     };
-    tenancy::tenant_path(prefix, &segment)
+    format!("{path}{}", tenancy::tenant_path(prefix, &segment))
 }
 
 /// The route prefix and the slug attribute of the route of a tenant's home whose path under the panel's

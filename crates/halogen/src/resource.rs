@@ -620,6 +620,15 @@ pub trait Resource<U>: Send + Sync {
         &[]
     }
 
+    /// Whether the resource's pages and writes need the tenant's subscription, as
+    /// `#[halogen::resource(.., requires_tenant_subscription = true)]` says, or `= false` as an
+    /// exception under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription). None follows the
+    /// panel.
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        None
+    }
+
     /// Whether the panel's activity log records the resource's writes, as it does unless
     /// `#[halogen::resource(.., without_activity_log)]` leaves the resource out.
     fn has_activity_log(&self) -> bool {

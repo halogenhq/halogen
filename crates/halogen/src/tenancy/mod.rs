@@ -1,7 +1,12 @@
 //! Tenancy, as Filament's: a panel whose users each belong to several tenants, such as the
 //! publications that a magazine's staff write for, and switch between them. The panel's pages and
-//! resources answer under `{panel}/{tenant}`, where the panel finds the tenant and checks that the
-//! user belongs to it, and the request's code reads it back with [`key`].
+//! resources answer under `{panel}/{tenant}`, or on the tenant's own host with a
+//! [tenant domain](crate::Panel::tenant_domain), where the panel finds the tenant and checks that
+//! the user belongs to it, and the request's code reads it back with [`key`]. A
+//! [`BillingProvider`] adds the tenants' billing, and the subscription that the panel may require.
+
+mod billing;
+pub(crate) mod domain;
 
 use std::any::{TypeId, type_name};
 use std::borrow::Cow;
@@ -24,6 +29,9 @@ use crate::navigation::MenuItem;
 use crate::page::Page;
 use crate::resource::{BoxFuture, key_segment};
 use crate::schema::Icon;
+
+pub use self::billing::BillingProvider;
+pub(crate) use self::billing::{ROUTE_SLUG as BILLING_ROUTE_SLUG, TenantBilling, show as show_billing};
 
 /// A tenant of a panel, such as a publication, which [`Panel::tenant`](crate::Panel::tenant) names:
 /// a model with a `halogen::columns!` line, found by its route key or the
@@ -133,11 +141,11 @@ pub fn url<T: Tenant>(tenant: &T) -> laravel::Result<String> {
         laravel::Error::msg("`halogen::tenancy::url` builds a URL in a request of a panel with tenants")
     })?;
     let segment = segment(tenant, routing.attribute.as_deref())?;
-    Ok(format!(
-        "{}{}",
-        routing.root.trim_end_matches('/'),
-        routing.path(&segment)
-    ))
+    routing.url(&segment, "").ok_or_else(|| {
+        laravel::Error::msg(format!(
+            "the tenant's segment `{segment}` isn't one label of a host, which its tenant domain needs"
+        ))
+    })
 }
 
 /// Whether `slug` is one of the paths of a panel with tenants, such as `new`, `login` or `logout`,
@@ -190,15 +198,52 @@ pub(crate) struct Current {
 pub(crate) struct Routing {
     /// The panel's own URL, on its domain when it has one.
     root: String,
+    /// The panel's path.
+    path: String,
     prefix: Option<String>,
     attribute: Option<String>,
+    /// The tenant domain, such as `{tenant}.example.com`, when the tenants answer on hosts of their
+    /// own.
+    domain: Option<String>,
 }
 
 impl Routing {
-    /// The path under the panel's of the tenant whose segment is `segment`: `/{segment}`, or
-    /// `/{prefix}/{segment}` with a route prefix.
-    fn path(&self, segment: &str) -> String {
-        tenant_path(self.prefix.as_deref(), segment)
+    /// The absolute URL of `path` under the tenant whose segment is `segment`.
+    fn url(&self, segment: &str, path: &str) -> Option<String> {
+        tenant_url(
+            &self.root,
+            &self.path,
+            self.prefix.as_deref(),
+            self.domain.as_deref(),
+            segment,
+            path,
+        )
+    }
+}
+
+/// The absolute URL of `path` under the tenant whose segment is `segment`, in the panel at
+/// `panel_path` whose own URL is `root`: `{root}/{tenant}{path}` after the route `prefix`, or on the
+/// tenant's host with a tenant `domain`, which has none for a segment that isn't one label of a host.
+pub(crate) fn tenant_url(
+    root: &str,
+    panel_path: &str,
+    prefix: Option<&str>,
+    domain: Option<&str>,
+    segment: &str,
+    path: &str,
+) -> Option<String> {
+    match domain {
+        Some(domain) => Some(self::domain::url(
+            root,
+            &self::domain::host(domain, segment)?,
+            panel_path,
+            path,
+        )),
+        None => Some(format!(
+            "{}{}{path}",
+            root.trim_end_matches('/'),
+            tenant_path(prefix, segment)
+        )),
     }
 }
 
@@ -213,16 +258,16 @@ fn routing() -> Option<Routing> {
     Context::current().and_then(|_| context::get_hidden::<Routing>(ROUTING))
 }
 
-/// The request's tenant's path under its panel's, `/{tenant}` or `/{prefix}/{tenant}`, or of the
-/// request that dispatched the job, when it has one.
-pub(crate) fn current_path() -> Option<String> {
-    Some(routing()?.path(&current()?.segment))
+/// The absolute URL of the request's tenant's home, `{panel}/{tenant}` or on the tenant's host, or of
+/// the tenant of the request that dispatched the job, when it has one.
+pub(crate) fn current_url() -> Option<String> {
+    routing()?.url(&current()?.segment, "")
 }
 
-/// The request's tenant's path under the panel `P`'s, when `P` serves the request and identified a
-/// tenant.
-pub(crate) fn current_path_in<P: crate::PanelId>() -> Option<String> {
-    crate::is_panel::<P>().then(current_path).flatten()
+/// The absolute URL of the request's tenant's home in the panel `P`, when `P` serves the request and
+/// identified a tenant.
+pub(crate) fn current_url_in<P: crate::PanelId>() -> Option<String> {
+    crate::is_panel::<P>().then(current_url).flatten()
 }
 
 /// The path under a panel's of the tenant whose segment is `segment`, after the route `prefix`.
@@ -275,14 +320,20 @@ pub(crate) fn with_tenant(params: impl IntoIterator<Item = (&'static str, String
 /// The path that the tenant menu's other tenants lead to: the page that the request's route, whose
 /// pattern is `uri`, shows at `path`, without the tenant's segment and up to its first parameter that
 /// names a record, as `/posts` for a post's edit page, so that the other tenant shows its counterpart.
-pub(crate) fn switch_path(uri: &str, path: &str) -> String {
+/// With a tenant domain, the tenant is in the host and the page's path follows the panel's own,
+/// `panel_path`.
+pub(crate) fn switch_path(uri: &str, path: &str, panel_path: Option<&str>) -> String {
     let pattern: Vec<&str> = uri.split('/').collect();
     let segments: Vec<&str> = path.split('/').collect();
-    let Some(tenant) = pattern.iter().position(|part| part.starts_with("{tenant")) else {
-        return String::new();
+    let start = match panel_path {
+        Some(panel_path) => panel_path.trim_end_matches('/').split('/').count(),
+        None => match pattern.iter().position(|part| part.starts_with("{tenant")) {
+            Some(tenant) => tenant + 1,
+            None => return String::new(),
+        },
     };
     let mut kept = String::new();
-    for (part, segment) in pattern.iter().zip(&segments).skip(tenant + 1) {
+    for (part, segment) in pattern.iter().zip(&segments).skip(start) {
         if part.is_empty() || (part.starts_with('{') && *part != "{resource}") {
             break;
         }
@@ -374,6 +425,17 @@ pub(crate) struct Tenancy<U> {
     pub(crate) has_menu: bool,
     pub(crate) registration: Option<TenantPage>,
     pub(crate) profile: Option<TenantPage>,
+    /// The host that each tenant answers on, such as `{tenant}.example.com`, which
+    /// [`Panel::tenant_domain`](crate::Panel::tenant_domain) sets.
+    pub(crate) domain: Option<Cow<'static, str>>,
+    /// The tenants' billing, which
+    /// [`Panel::tenant_billing_provider`](crate::Panel::tenant_billing_provider) adds.
+    pub(crate) billing: Option<TenantBilling>,
+    /// The billing route's path segment under a tenant.
+    pub(crate) billing_route_slug: Cow<'static, str>,
+    /// Whether the tenant's pages and writes need a subscription, which
+    /// [`Panel::requires_tenant_subscription`](crate::Panel::requires_tenant_subscription) sets.
+    pub(crate) requires_subscription: bool,
 }
 
 impl<U> Default for Tenancy<U> {
@@ -388,6 +450,10 @@ impl<U> Default for Tenancy<U> {
             has_menu: true,
             registration: None,
             profile: None,
+            domain: None,
+            billing: None,
+            billing_route_slug: Cow::Borrowed(BILLING_ROUTE_SLUG),
+            requires_subscription: false,
         }
     }
 }
@@ -404,6 +470,10 @@ impl<U> Clone for Tenancy<U> {
             has_menu: self.has_menu,
             registration: self.registration,
             profile: self.profile,
+            domain: self.domain.clone(),
+            billing: self.billing.clone(),
+            billing_route_slug: self.billing_route_slug.clone(),
+            requires_subscription: self.requires_subscription,
         }
     }
 }
@@ -451,16 +521,25 @@ impl<U> Tenancy<U> {
             .any(|tenant_page| tenant_page.page == page)
     }
 
-    /// Keeps how the panel at `root`, its own URL, routes its tenants in the request's hidden context.
-    pub(crate) fn share_routing(&self, root: String) {
+    /// Keeps how the panel at `path`, whose own URL is `root`, routes its tenants in the request's
+    /// hidden context.
+    pub(crate) fn share_routing(&self, root: String, path: &str) {
         context::add_hidden(
             ROUTING,
             Routing {
                 root,
+                path: path.to_owned(),
                 prefix: self.route_prefix.as_deref().map(str::to_owned),
                 attribute: self.slug_attribute.map(|attribute| attribute.column.to_owned()),
+                domain: self.domain.as_deref().map(str::to_owned),
             },
         );
+    }
+
+    /// The path of the billing route under a tenant, as `/billing`, when the panel has a billing
+    /// provider.
+    pub(crate) fn billing_path(&self) -> Option<String> {
+        self.billing.as_ref().map(|_| format!("/{}", self.billing_route_slug))
     }
 
     /// The members' side of the tenancy, when the panel has tenants.
@@ -570,7 +649,7 @@ mod tests {
 
     #[test]
     fn the_switcher_keeps_the_page_up_to_its_record() {
-        let path = |uri, path| switch_path(uri, path);
+        let path = |uri, path| switch_path(uri, path, None);
         assert_eq!(path("/admin/{tenant}/{resource}", "/admin/forge/posts"), "/posts");
         assert_eq!(
             path("/admin/{tenant}/{resource}/{key}/edit", "/admin/forge/posts/12/edit"),
@@ -590,6 +669,40 @@ mod tests {
             "",
             "a route without a tenant"
         );
+        assert_eq!(
+            switch_path("/admin/{resource}/{key}/edit", "/admin/posts/12/edit", Some("/admin")),
+            "/posts",
+            "a tenant domain"
+        );
+        assert_eq!(switch_path("/{resource}", "/posts", Some("")), "/posts");
+        assert_eq!(switch_path("/admin", "/admin", Some("/admin")), "");
+    }
+
+    #[test]
+    fn a_tenants_url_follows_its_prefix_or_its_domain() {
+        let url = |prefix, domain, segment| {
+            tenant_url(
+                "http://localhost:8001/admin",
+                "/admin",
+                prefix,
+                domain,
+                segment,
+                "/posts",
+            )
+        };
+        assert_eq!(
+            url(None, None, "forge").unwrap(),
+            "http://localhost:8001/admin/forge/posts"
+        );
+        assert_eq!(
+            url(Some("publication"), None, "forge").unwrap(),
+            "http://localhost:8001/admin/publication/forge/posts"
+        );
+        assert_eq!(
+            url(None, Some("{tenant}.example.com"), "forge").unwrap(),
+            "http://forge.example.com:8001/admin/posts"
+        );
+        assert_eq!(url(None, Some("{tenant}.example.com"), "the anvil"), None);
     }
 
     #[test]

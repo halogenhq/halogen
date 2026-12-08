@@ -57,9 +57,11 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
     ///
     /// Fails when the panel `P` of the users `U` isn't registered.
     pub fn url<U: Authenticatable + Serialize, P: PanelId>(&self, slug: &str) -> laravel::Result<String> {
-        let panel = url::route(dashboard::show::<U, P>, ())?;
-        let tenant = tenancy::current_path_in::<P>().unwrap_or_default();
-        Ok(self.under(&format!("{}{tenant}", panel.trim_end_matches('/')), slug))
+        let panel = match tenancy::current_url_in::<P>() {
+            Some(tenant) => tenant,
+            None => url::route(dashboard::show::<U, P>, ())?,
+        };
+        Ok(self.under(&panel, slug))
     }
 
     /// This page of the resource at `slug` under the panel whose own URL is `panel`.
@@ -104,13 +106,7 @@ impl<K: RouteParam + ?Sized> ResourcePage<'_, K> {
         slug: &str,
         simple: bool,
     ) -> laravel::Result<String> {
-        let Some(panel) = current_panel_url().map(|panel| {
-            format!(
-                "{}{}",
-                panel.trim_end_matches('/'),
-                tenancy::current_path().unwrap_or_default()
-            )
-        }) else {
+        let Some(panel) = tenancy::current_url().or_else(current_panel_url) else {
             return match simple {
                 true => self.simple_url::<U, crate::Admin>(slug),
                 false => self.url::<U, crate::Admin>(slug),

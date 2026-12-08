@@ -96,7 +96,7 @@ pub use resource::{
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
-pub use tenancy::{HasTenants, Tenant};
+pub use tenancy::{BillingProvider, HasTenants, Tenant};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 

@@ -115,6 +115,12 @@ pub trait Page: PanelPage {
     /// `#[halogen::page]`, or the panel's [`max_content_width`](crate::Panel::max_content_width).
     const MAX_CONTENT_WIDTH: Option<Width> = None;
 
+    /// Whether the page needs the tenant's subscription, as `requires_tenant_subscription = true` on
+    /// `#[halogen::page]` says, or `= false` as an exception under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription). None follows the
+    /// panel.
+    const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
+
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open or submit the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -464,6 +470,11 @@ pub(crate) trait AnyPage<U>: Send + Sync + 'static {
         None
     }
 
+    /// Whether the page needs the tenant's subscription, or none to follow the panel.
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        None
+    }
+
     /// Adds the page's routes to the panel's group of logged-in users.
     fn routes(&self, route: &mut Router);
 }
@@ -788,6 +799,10 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
 
     fn has_discussions(&self) -> bool {
         P::HAS_DISCUSSIONS
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        P::REQUIRES_TENANT_SUBSCRIPTION
     }
 
     fn can_moderate_discussion<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {

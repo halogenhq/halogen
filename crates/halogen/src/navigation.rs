@@ -1463,9 +1463,10 @@ fn page_url<U: PanelUser>(panel: &AnyPanel<U>, page: &dyn AnyPage<U>) -> String 
 }
 
 /// The request's tenant as `user` sees it, heading the tenant menu: its name, avatar, label and home,
-/// and unless the panel is `without_tenant_menu`, the menu's items that `user` may see, and the links
-/// to the tenant's profile and to the page that registers a tenant when its policy lets `user` open
-/// it. None outside a tenant.
+/// and unless the panel is `without_tenant_menu`, the menu's items that `user` may see, the link to
+/// the tenant's billing when the panel has a billing provider, and the links to the tenant's profile
+/// and to the page that registers a tenant when its policy lets `user` open it. None outside a
+/// tenant.
 pub(crate) async fn tenant<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -1517,7 +1518,12 @@ async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Re
         without_switcher: !panel.tenancy.has_switcher,
         items,
         profile: link(panel.tenancy.profile, false).await?,
-        billing: None,
+        billing: panel.tenancy.billing_path().map(|path| schema::MenuItem {
+            label: panel.trans("tenancy.menu.billing", &[]),
+            url: Some(panel.url(&path)),
+            icon: Some(Icon::CreditCard),
+            ..schema::MenuItem::default()
+        }),
         registration: link(panel.tenancy.registration, true).await?,
     })
 }
@@ -1533,19 +1539,17 @@ pub(crate) async fn tenants<U: PanelUser>(
         return Ok(Vec::new());
     };
     let current = crate::tenancy::current().map(|current| current.segment);
-    let prefix = panel.tenancy.route_prefix.as_deref();
     Ok(members
         .memberships(user, panel.tenancy.attribute())
         .await?
         .into_iter()
         .filter(|membership| current.as_ref() != Some(&membership.segment))
-        .map(|membership| schema::props::TenantItem {
-            url: panel.root_url(&format!(
-                "{}{switch_path}",
-                crate::tenancy::tenant_path(prefix, &membership.segment)
-            )),
-            name: membership.name,
-            avatar_url: membership.avatar_url,
+        .filter_map(|membership| {
+            Some(schema::props::TenantItem {
+                url: panel.tenant_url(&membership.segment, switch_path)?,
+                name: membership.name,
+                avatar_url: membership.avatar_url,
+            })
         })
         .collect())
 }

@@ -23,7 +23,8 @@ use crate::http::handlers::{
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
     HandleInertiaRequests, IdentifyTenant, PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge,
-    RequirePasswordConfirmation, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH, SetLocale, compression,
+    RequirePasswordConfirmation, RequireTenantSubscription, RequireVerifiedEmail, SCHEME_COOKIE, SET_UP_PATH,
+    SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -115,10 +116,23 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     });
     let tenancy = panel.tenancy.is_enabled().then(|| TenantRoutes {
         path: panel.tenancy.route_path(),
+        domain: panel.tenancy.domain.as_deref().map(str::to_owned),
         middleware: panel.tenancy.middleware.clone(),
         registration: panel.tenancy.registration.map(|page| page.page),
+        billing: panel.tenancy.billing_path(),
     });
     let identify = MiddlewareGroup::new().with(IdentifyTenant(panel.clone()));
+    let subscription = panel.tenancy.billing.is_some().then(|| Subscription {
+        panel: panel.clone(),
+        requires: panel.tenancy.requires_subscription,
+        exempt: [
+            panel.profile.map(|profile| profile.page),
+            panel.tenancy.profile.map(|page| page.page),
+        ]
+        .into_iter()
+        .flatten()
+        .collect(),
+    });
     let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
         app: mfa.app.is_some(),
         email: mfa.email.is_some(),
@@ -223,29 +237,40 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     register(route);
                 }
                 let has_readable_routes = guest_routes.is_none();
-                // What a panel's pages read and write, under its tenant when it has tenants.
+                // What a panel's pages read and write, under its tenant when it has tenants. A tenant whose
+                // subscription the panel or a page or a resource requires gets past the user's account alone.
+                let panel_gate = || subscription.as_ref().and_then(Subscription::panel);
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
                     account_routes::<U, I>(route, has_profile, has_database_notifications);
-                    if has_activity_page {
-                        route.get("/activity", activity::index::<U, I>);
-                    }
-                    if has_global_search {
-                        route
-                            .get("/global-search", global_search::index::<U, I>)
-                            .middleware(global_search::throttle());
-                    }
+                    guarded(route, panel_gate(), |route| {
+                        if has_activity_page {
+                            route.get("/activity", activity::index::<U, I>);
+                        }
+                        if has_global_search {
+                            route
+                                .get("/global-search", global_search::index::<U, I>)
+                                .middleware(global_search::throttle());
+                        }
+                    });
                     // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
                     for page in pages {
-                        page.routes(route);
+                        let gate = subscription
+                            .as_ref()
+                            .and_then(|subscription| subscription.page(&**page));
+                        guarded(route, gate, |route| page.routes(route));
                     }
                     let resources = |route: &mut Router| {
-                        if has_readable_routes {
-                            readable_resource_routes::<U, I>(route);
-                        }
-                        resource_routes::<U, I>(route, has_saved_views, import_uploads);
+                        let gate = subscription.as_ref().map(Subscription::resources);
+                        guarded(route, gate, |route| {
+                            if has_readable_routes {
+                                readable_resource_routes::<U, I>(route);
+                            }
+                            resource_routes::<U, I>(route, has_saved_views, import_uploads);
+                        });
                     };
                     resources(route);
-                    signed_resource_routes::<U, I>(route);
+                    let gate = subscription.as_ref().map(Subscription::resources);
+                    guarded(route, gate, signed_resource_routes::<U, I>);
                     // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
                     for &slug in &clusters {
                         route
@@ -258,7 +283,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                     None => panel_pages(route, &pages),
                     Some(tenancy) => {
                         // The routes of the user's own and the page that registers a tenant, outside any
-                        // tenant, then the tenant's.
+                        // tenant, then the tenant's, under its path or on its host.
                         let (outside, inside): (Vec<_>, Vec<_>) = pages
                             .iter()
                             .cloned()
@@ -269,12 +294,17 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 page.routes(route);
                             }
                         });
-                        route
-                            .prefix(&tenancy.path)
+                        let group = match &tenancy.domain {
+                            Some(domain) => route.domain(domain),
+                            None => route.prefix(&tenancy.path),
+                        };
+                        group
                             .middleware(identify.clone())
                             .middleware(tenancy.middleware.clone())
                             .group(|route| {
-                                route.get("/", dashboard::home::<U, I>);
+                                guarded(route, panel_gate(), |route| {
+                                    route.get("/", dashboard::home::<U, I>);
+                                });
                                 // The renderer posts these under the page's path, which is the tenant's.
                                 route.post("/logout", auth::logout::<U, I>);
                                 if let Some(multi_factor_authentication) = multi_factor_authentication {
@@ -283,6 +313,9 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 route
                                     .post("/tenant-menu/actions/{action}", tenant_menu_actions::store::<U, I>)
                                     .middleware(HandlePrecognitiveRequests);
+                                if let Some(billing) = &tenancy.billing {
+                                    route.get(billing, crate::tenancy::show_billing::<U, I>);
+                                }
                                 panel_pages(route, &inside);
                             });
                     }
@@ -312,12 +345,56 @@ fn account_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_profile: boo
     }
 }
 
-/// How a panel with tenants routes them: the path of their segment under the panel's, their
-/// middleware, and the page that registers a tenant, which answers outside any tenant.
+/// How a panel with tenants routes them: the path of their segment under the panel's, or the host
+/// that each answers on, their middleware, the page that registers a tenant, which answers outside
+/// any tenant, and the billing page's path under a tenant.
 struct TenantRoutes {
     path: String,
+    domain: Option<String>,
     middleware: MiddlewareGroup,
     registration: Option<TypeId>,
+    billing: Option<String>,
+}
+
+/// What needs a tenant's subscription in a panel with a billing provider: the routes of the panel
+/// when it requires one, and the pages and resources that require it or say otherwise, but the
+/// user's and the tenant's profiles.
+struct Subscription<U, I: PanelId> {
+    panel: Panel<U, I>,
+    requires: bool,
+    exempt: Vec<TypeId>,
+}
+
+impl<U: PanelUser, I: PanelId> Subscription<U, I> {
+    /// The gate of the panel's own routes under a tenant, when the panel requires a subscription.
+    fn panel(&self) -> Option<RequireTenantSubscription<U, I>> {
+        self.requires
+            .then(|| RequireTenantSubscription::route(self.panel.clone()))
+    }
+
+    /// The gate of `page`'s routes, by its own requirement or else the panel's.
+    fn page(&self, page: &dyn AnyPage<U>) -> Option<RequireTenantSubscription<U, I>> {
+        let required =
+            !self.exempt.contains(&page.page_type()) && page.requires_tenant_subscription().unwrap_or(self.requires);
+        required.then(|| RequireTenantSubscription::route(self.panel.clone()))
+    }
+
+    /// The gate of the resources' routes, which reads each request's resource.
+    fn resources(&self) -> RequireTenantSubscription<U, I> {
+        RequireTenantSubscription::resources(self.panel.clone())
+    }
+}
+
+/// Registers the routes of `register`, behind `gate` when there is one.
+fn guarded<U: PanelUser, I: PanelId>(
+    route: &mut Router,
+    gate: Option<RequireTenantSubscription<U, I>>,
+    register: impl FnOnce(&mut Router),
+) {
+    match gate {
+        Some(gate) => route.middleware(gate).group(register),
+        None => register(route),
+    }
 }
 
 /// The multi-factor challenge's routes, outside the guest and logged-in groups: the challenge serves

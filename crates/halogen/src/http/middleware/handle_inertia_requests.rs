@@ -170,7 +170,11 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                 let (shell, switch_path) = (
                     self.0.clone(),
                     match route {
-                        Some(route) => crate::tenancy::switch_path(route.uri(), request.uri().path()),
+                        Some(route) => crate::tenancy::switch_path(
+                            route.uri(),
+                            request.uri().path(),
+                            self.0.tenancy.domain.as_ref().map(|_| self.0.path.as_ref()),
+                        ),
                         None => String::new(),
                     },
                 );

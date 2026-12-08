@@ -14,6 +14,7 @@
 //! version, and its bundle must hold every file of the contract and every shared module's entry.
 //! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the same checks in a test.
 
+use std::any::TypeId;
 use std::borrow::Cow;
 use std::fmt;
 
@@ -621,10 +622,11 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
     }
 }
 
-impl<U> crate::panel::AnyPanel<U> {
+impl<U: 'static> crate::panel::AnyPanel<U> {
     /// The problems of the panel's tenancy: a tenant's setting without
-    /// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', and
-    /// guest access, since a guest belongs to no tenant.
+    /// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', guest
+    /// access, since a guest belongs to no tenant, a tenant domain beside what shapes a tenant's path,
+    /// and a subscription that no billing provider can confirm.
     fn tenancy_problems(&self) -> Vec<String> {
         let tenancy = &self.tenancy;
         let Some((model, model_name)) = tenancy.model() else {
@@ -634,6 +636,11 @@ impl<U> crate::panel::AnyPanel<U> {
                 (!tenancy.menu_items.is_empty()).then_some("`tenant_menu_items`"),
                 tenancy.registration.map(|_| "`tenant_registration`"),
                 tenancy.profile.map(|_| "`tenant_profile`"),
+                tenancy.domain.as_ref().map(|_| "`tenant_domain`"),
+                tenancy.billing.as_ref().map(|_| "`tenant_billing_provider`"),
+                tenancy
+                    .requires_subscription
+                    .then_some("`requires_tenant_subscription`"),
             ];
             let settings: Vec<&str> = settings.into_iter().flatten().collect();
             return match settings.is_empty() {
@@ -659,6 +666,80 @@ impl<U> crate::panel::AnyPanel<U> {
                  answer: drop `guest_access()`"
                     .to_owned(),
             );
+        }
+        if let Some(domain) = &tenancy.domain {
+            let path = [
+                tenancy.slug_attribute.map(|_| "`tenant_slug_attribute`"),
+                tenancy.route_prefix.as_ref().map(|_| "`tenant_route_prefix`"),
+            ];
+            let path: Vec<&str> = path.into_iter().flatten().collect();
+            if !path.is_empty() {
+                problems.push(format!(
+                    "its tenants answer on their own hosts, `{domain}`, where {} has no path to shape: drop it, and \
+                     find the tenants by their model's route key, as `#[model(route_key = \"slug\")]` sets it",
+                    and_list(&path)
+                ));
+            }
+        }
+        problems.extend(self.billing_problems(model, model_name));
+        problems
+    }
+
+    /// The problems of the tenants' billing: a provider of another model than the tenants', a slug
+    /// that a page or a resource takes, and a subscription that a panel, a page or a resource requires
+    /// without a provider, which nothing could confirm.
+    fn billing_problems(&self, model: TypeId, model_name: &str) -> Vec<String> {
+        let tenancy = &self.tenancy;
+        let mut problems = Vec::new();
+        let Some(billing) = &tenancy.billing else {
+            let requiring: Vec<String> = tenancy
+                .requires_subscription
+                .then(|| "the panel".to_owned())
+                .into_iter()
+                .chain(
+                    self.resources
+                        .iter()
+                        .filter(|resource| resource.requires_tenant_subscription().is_some())
+                        .map(|resource| format!("the `{}` resource", resource.slug())),
+                )
+                .chain(
+                    self.pages
+                        .iter()
+                        .filter(|page| page.requires_tenant_subscription().is_some())
+                        .map(|page| format!("the `{}` page", page.slug())),
+                )
+                .collect();
+            if !requiring.is_empty() {
+                let verb = match requiring.len() {
+                    1 => "says",
+                    _ => "say",
+                };
+                problems.push(format!(
+                    "{} {verb} whether a tenant's subscription is required, which no billing provider confirms: \
+                     add one with `.tenant_billing_provider(provider)`",
+                    and_list(&requiring.iter().map(String::as_str).collect::<Vec<_>>())
+                ));
+            }
+            return problems;
+        };
+        let (provider_model, provider_model_name) = billing.model();
+        if provider_model != model {
+            problems.push(format!(
+                "its billing provider bills `{provider_model_name}`, not its tenants' `{model_name}`"
+            ));
+        }
+        let slug = tenancy.billing_route_slug.as_ref();
+        let taken = self
+            .resources
+            .iter()
+            .map(|resource| resource.slug())
+            .chain(self.pages.iter().map(|page| page.slug()))
+            .any(|other| other == slug);
+        if taken {
+            problems.push(format!(
+                "its billing page is at `{slug}` under a tenant, which a resource or a page takes too: give the one \
+                 or the other another slug, as with `tenant_billing_route_slug`"
+            ));
         }
         problems
     }

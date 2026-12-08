@@ -11,6 +11,7 @@ mod page_expired;
 mod redirect_if_authenticated;
 mod require_multi_factor_challenge;
 mod require_password_confirmation;
+mod require_tenant_subscription;
 mod require_verified_email;
 mod set_locale;
 
@@ -26,6 +27,7 @@ pub use page_expired::PageExpired;
 pub use redirect_if_authenticated::RedirectIfAuthenticated;
 pub use require_multi_factor_challenge::RequireMultiFactorChallenge;
 pub use require_password_confirmation::RequirePasswordConfirmation;
+pub use require_tenant_subscription::RequireTenantSubscription;
 pub use require_verified_email::RequireVerifiedEmail;
 pub use set_locale::SetLocale;
 

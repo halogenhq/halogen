@@ -1727,11 +1727,7 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// The panel fails to boot when `prefix` isn't one path segment of letters, digits, `-` and `_`.
     pub fn tenant_route_prefix(mut self, prefix: impl Into<Cow<'static, str>>) -> Self {
         let prefix = prefix.into();
-        let is_segment = !prefix.is_empty()
-            && prefix
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !is_segment {
+        if !is_segment(&prefix) {
             self.checks.problem(format!(
                 "the tenants' route prefix `{prefix}` isn't one path segment of letters, digits, `-` and `_`"
             ));
@@ -1816,6 +1812,88 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.tenancy.profile = Some(TenantPage::of::<P>());
         self
     }
+
+    /// Answers each tenant on a host of its own, as Filament's `tenantDomain`: with
+    /// `tenant_domain("{tenant}.example.com")`, The Forge's posts are at
+    /// `forge.example.com{panel}/posts` rather than `{panel}/forge/posts`, through laravel-rust's
+    /// domain routing. The host's `{tenant}` label is the tenant's route key, which
+    /// `#[model(route_key = "slug")]` sets, since a domain parameter names no binding field.
+    ///
+    /// The tenant's pages answer on its host alone, and a host whose tenant doesn't exist or that the
+    /// user doesn't belong to is a `404`, as under `{panel}/{tenant}`. The panel's own pages, the
+    /// login, the registration of a tenant and the user's account, answer on the panel's
+    /// [`domain`](Self::domain), or on `APP_URL`'s host, where the panel's own links lead. The session
+    /// reaches every tenant's host when `SESSION_DOMAIN` is the parent domain, such as `.example.com`,
+    /// and every host is one of the application's trusted hosts.
+    ///
+    /// The panel fails to boot when `domain` isn't a host with one `{tenant}` label, and with
+    /// [`tenant_slug_attribute`](Self::tenant_slug_attribute) or
+    /// [`tenant_route_prefix`](Self::tenant_route_prefix), which shape the tenant's path.
+    pub fn tenant_domain(mut self, domain: impl Into<Cow<'static, str>>) -> Self {
+        let domain = domain.into();
+        if let Some(problem) = tenancy::domain::problem(&domain) {
+            self.checks.problem(problem);
+        }
+        self.tenancy.domain = Some(domain);
+        self
+    }
+
+    /// Gives the tenants billing through the host's `provider`, as Filament's
+    /// `tenantBillingProvider`: the billing page at `{panel}/{tenant}/billing`, which the provider
+    /// answers, as with a redirect to its portal, and a Billing item in the tenant menu. With
+    /// [`requires_tenant_subscription`](Self::requires_tenant_subscription), the provider also says
+    /// whether a tenant is subscribed. Halogen bundles no payment client (see [`BillingProvider`]).
+    ///
+    /// ```ignore
+    /// panel.tenant_billing_provider(Subscriptions).requires_tenant_subscription()
+    /// ```
+    ///
+    /// The panel fails to boot without [`tenant`](Self::tenant), and when the provider bills
+    /// another model than the panel's tenants.
+    ///
+    /// [`BillingProvider`]: crate::tenancy::BillingProvider
+    pub fn tenant_billing_provider<T: Tenant, B: tenancy::BillingProvider<T>>(mut self, provider: B) -> Self {
+        self.tenancy.billing = Some(tenancy::TenantBilling::new::<T, B>(provider));
+        self
+    }
+
+    /// Puts the billing page at `slug` under the tenant, `billing` unless set, as Filament's
+    /// `tenantBillingRouteSlug`. The panel fails to boot when `slug` isn't one path segment of
+    /// letters, digits, `-` and `_`, or is a resource's or a page's.
+    pub fn tenant_billing_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        let slug = slug.into();
+        if !is_segment(&slug) {
+            self.checks.problem(format!(
+                "the tenants' billing route slug `{slug}` isn't one path segment of letters, digits, `-` and `_`"
+            ));
+        }
+        self.tenancy.billing_route_slug = slug;
+        self
+    }
+
+    /// Requires a subscription of the tenant, as the billing provider tells it, before its pages
+    /// and writes, as Filament's `requiresTenantSubscription`. An Inertia visit or a form's write
+    /// under a tenant that isn't subscribed gets a `303` to the billing page with a toast, and a
+    /// request that expects JSON a `402`, and nothing runs. The billing page, the logout, the
+    /// user's and the tenant's profiles and the tenant menu's actions stay open.
+    ///
+    /// A resource with `#[halogen::resource(.., requires_tenant_subscription = false)]`, a schema
+    /// page with `#[halogen::page(.., requires_tenant_subscription = false)]` and a custom page with
+    /// `const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = Some(false)` stay open; with `true`, they
+    /// require a subscription in a panel that doesn't. The panel fails to boot without a
+    /// [`tenant_billing_provider`](Self::tenant_billing_provider).
+    pub fn requires_tenant_subscription(mut self) -> Self {
+        self.tenancy.requires_subscription = true;
+        self
+    }
+}
+
+/// Whether `segment` is one path segment of letters, digits, `-` and `_`.
+fn is_segment(segment: &str) -> bool {
+    !segment.is_empty()
+        && segment
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
@@ -1894,24 +1972,42 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
     }
 
     /// The absolute URL of `path` under the request's tenant in a panel with
-    /// [`tenant`](Panel::tenant)s, `{panel}/{tenant}{path}`, or else under the panel's own path, on
-    /// its [`domain`](Panel::domain) when it has one: the URL of a page, a resource or a write.
+    /// [`tenant`](Panel::tenant)s, `{panel}/{tenant}{path}` or on the tenant's host, or else under
+    /// the panel's own path, on its [`domain`](Panel::domain) when it has one: the URL of a page, a
+    /// resource or a write.
     pub(crate) fn url(&self, path: &str) -> String {
-        match self.tenant_path() {
-            Some(tenant) => self.root_url(&format!("{tenant}{path}")),
-            None => self.root_url(path),
-        }
+        let tenant = self
+            .tenant_path()
+            .and_then(|_| tenancy::current())
+            .and_then(|current| self.tenant_url(&current.segment, path));
+        tenant.unwrap_or_else(|| self.root_url(path))
     }
 
-    /// The absolute URL of `path` under the panel's own path, on its [`domain`](Panel::domain) when it
-    /// has one, whatever the request's tenant: the URL of a login page, or of the user's account.
+    /// The absolute URL of `path` under the tenant whose segment is `segment`, or none for a segment
+    /// that can't be a label of the panel's tenant domain.
+    pub(crate) fn tenant_url(&self, segment: &str, path: &str) -> Option<String> {
+        tenancy::tenant_url(
+            &self.root_url(""),
+            &self.path,
+            self.tenancy.route_prefix.as_deref(),
+            self.tenancy.domain.as_deref(),
+            segment,
+            path,
+        )
+    }
+
+    /// The absolute URL of `path` under the panel's own path, whatever the request's tenant: the URL
+    /// of a login page, or of the user's account. It is on the panel's [`domain`](Panel::domain) when
+    /// it has one, and with a [tenant domain](Panel::tenant_domain) on `APP_URL`'s host, since a
+    /// tenant's host answers the tenant's pages alone.
     pub(crate) fn root_url(&self, path: &str) -> String {
-        match &self.domain {
-            Some(_) => match (self.root)() {
+        match (&self.domain, &self.tenancy.domain) {
+            (Some(_), _) => match (self.root)() {
                 Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
                 Err(_) => laravel::url::to(&format!("{}{path}", self.path)),
             },
-            None => laravel::url::to(&format!("{}{path}", self.path)),
+            (None, Some(_)) => format!("{}{}{path}", laravel::config().app.url.trim_end_matches('/'), self.path),
+            (None, None) => laravel::url::to(&format!("{}{path}", self.path)),
         }
     }
 
@@ -1921,18 +2017,18 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
     }
 
-    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, when the
-    /// request is this panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found
-    /// its tenant.
+    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, or none
+    /// past the panel's with a [tenant domain](Panel::tenant_domain), when the request is this
+    /// panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found its tenant.
     fn tenant_path(&self) -> Option<String> {
         if !self.tenancy.is_enabled() || !self.is_current() {
             return None;
         }
         let current = tenancy::current()?;
-        Some(tenancy::tenant_path(
-            self.tenancy.route_prefix.as_deref(),
-            &current.segment,
-        ))
+        Some(match self.tenancy.domain {
+            Some(_) => String::new(),
+            None => tenancy::tenant_path(self.tenancy.route_prefix.as_deref(), &current.segment),
+        })
     }
 
     /// Whether the panel serves the current request, or served the request that dispatched the job.
