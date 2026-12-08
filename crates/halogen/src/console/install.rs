@@ -1488,6 +1488,7 @@ pub struct User {
         notifications: false,
         saved_views: false,
         activity_log: false,
+        discussions: false,
         collaboration: true,
         agents: false,
     };
