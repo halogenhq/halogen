@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use laravel::session::StartSession;
 
 use crate::cluster::InCluster;
+use crate::collaboration;
 use crate::http::PanelUser;
 use crate::http::handlers::{
     action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
@@ -298,6 +299,14 @@ fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, impo
         .patch("/{resource}/{key}", resources::update::<U>)
         .middleware(HandlePrecognitiveRequests);
     route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
+    route.get(
+        "/{resource}/{key}/fields/{field}/collaboration",
+        collaboration::sync::show::<U>,
+    );
+    route.post(
+        "/{resource}/{key}/fields/{field}/collaboration",
+        collaboration::sync::update::<U>,
+    );
     route
         .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
         .middleware(HandlePrecognitiveRequests);

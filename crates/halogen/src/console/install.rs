@@ -28,6 +28,8 @@ const SAVED_VIEW_MODEL: &str = "src/models/saved_view.rs";
 const SAVED_VIEWS_MIGRATION: &str = "_create_saved_views_table.rs";
 const ACTIVITY_MODEL: &str = "src/models/activity_entry.rs";
 const ACTIVITY_MIGRATION: &str = "_create_activity_log_table.rs";
+const COLLABORATION_MODEL: &str = "src/models/collaboration_draft.rs";
+const COLLABORATION_MIGRATION: &str = "_create_halogen_collaboration_drafts_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -94,6 +96,9 @@ pub async fn install(
     /// Also write the model and the migration of the panel's activity log.
     #[arg(long)]
     activity_log: bool,
+    /// Also write the model and the migration of the collaborative fields' drafts.
+    #[arg(long)]
+    collaboration: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -105,6 +110,7 @@ pub async fn install(
         notifications,
         saved_views,
         activity_log,
+        collaboration,
         agents,
     };
     report(console, scaffold(&base, &renderer, options))
@@ -119,6 +125,8 @@ pub(crate) struct Options {
     pub(crate) saved_views: bool,
     /// The table of the panel's activity log.
     pub(crate) activity_log: bool,
+    /// The table of the collaborative fields' drafts.
+    pub(crate) collaboration: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -148,6 +156,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.activity_log {
         project.activity_log(user.as_deref(), &mut notes)?;
+    }
+    if options.collaboration {
+        project.collaboration(&mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -316,6 +327,35 @@ impl Project<'_> {
             notes.push(Note::Snippet(
                 format!("Give the lists their Views menus, in {PANEL}"),
                 "use crate::models::SavedView;\n\nPanel::new(AdminPolicy::view_panel)\n    .saved_views::<SavedView>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the collaborative fields' drafts and the migration of its table, and
+    /// exports the model from `crate::models`.
+    fn collaboration(&self, notes: &mut Vec<Note>) -> Result<(), String> {
+        if !self.exists(COLLABORATION_MODEL) {
+            self.write(COLLABORATION_MODEL, COLLABORATION_MODEL_STUB)?;
+            notes.push(Note::Done(format!("Created {COLLABORATION_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "collaboration_draft", "CollaborationDraft");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `CollaborationDraft` from {MODELS}.")));
+        }
+        self.migration(COLLABORATION_MIGRATION, COLLABORATION_MIGRATION_STUB, notes)?;
+        if !self
+            .read(PANEL)
+            .unwrap_or_default()
+            .contains(".collaboration_drafts::<")
+        {
+            notes.push(Note::Snippet(
+                format!("Keep the collaborative fields' drafts, in {PANEL}"),
+                "use crate::models::CollaborationDraft;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .collaboration_drafts::<CollaborationDraft>()"
                     .to_owned(),
             ));
         }
@@ -591,6 +631,49 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
         column = key.column,
     )
 }
+
+/// The model of the collaborative fields' drafts.
+const COLLABORATION_MODEL_STUB: &str = "use laravel::model::model;
+use laravel::str::Ulid;
+use laravel::time::Timestamp;
+
+/// The draft of a collaborative field of a record, which its open forms write together until one saves.
+#[model(table = \"halogen_collaboration_drafts\")]
+#[halogen::collaboration_draft]
+pub struct CollaborationDraft {
+    pub id: Ulid,
+    pub panel: String,
+    pub resource: String,
+    pub record_key: String,
+    pub field: String,
+    pub state: Vec<u8>,
+    pub version: i64,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+";
+
+/// The migration of the collaborative fields' drafts, one per field of a record.
+const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create(\"halogen_collaboration_drafts\", |table| {
+            table.ulid(\"id\").primary();
+            table.string(\"panel\");
+            table.string(\"resource\");
+            table.string(\"record_key\");
+            table.string(\"field\");
+            table.binary(\"state\");
+            table.big_integer(\"version\");
+            table.timestamps();
+
+            table.unique([\"panel\", \"resource\", \"record_key\", \"field\"]);
+            table.index([\"panel\", \"updated_at\"]);
+        })
+        .await
+}
+";
 
 /// The model of the users' saved views.
 fn saved_view_model(key: &UserKey) -> String {
@@ -1254,6 +1337,7 @@ pub struct User {
         notifications: true,
         saved_views: false,
         activity_log: false,
+        collaboration: false,
         agents: false,
     };
 
@@ -1261,6 +1345,7 @@ pub struct User {
         notifications: false,
         saved_views: true,
         activity_log: false,
+        collaboration: false,
         agents: false,
     };
 
@@ -1268,6 +1353,7 @@ pub struct User {
         notifications: false,
         saved_views: false,
         activity_log: true,
+        collaboration: false,
         agents: false,
     };
 
@@ -1275,7 +1361,16 @@ pub struct User {
         notifications: false,
         saved_views: false,
         activity_log: false,
+        collaboration: false,
         agents: true,
+    };
+
+    const COLLABORATION: Options = Options {
+        notifications: false,
+        saved_views: false,
+        activity_log: false,
+        collaboration: true,
+        agents: false,
     };
 
     fn migrations(project: &Scratch) -> Vec<String> {
@@ -1361,6 +1456,36 @@ pub struct User {
         scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(SAVED_VIEW_MODEL), model);
+    }
+
+    #[test]
+    fn writes_the_collaborative_drafts_model_and_migration_once() {
+        let project = Scratch::new("collaboration");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), COLLABORATION).unwrap();
+        let model = project.read(COLLABORATION_MODEL);
+        assert!(model.contains("#[halogen::collaboration_draft]\npub struct CollaborationDraft {"));
+        assert!(model.contains("    pub state: Vec<u8>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod collaboration_draft;\nmod user;\n\npub use collaboration_draft::CollaborationDraft;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(migration.ends_with(COLLABORATION_MIGRATION), "{migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.binary(\"state\");"));
+        assert!(migration.contains("table.unique([\"panel\", \"resource\", \"record_key\", \"field\"]);"));
+        assert!(notes.iter().any(
+            |note| matches!(note, Note::Snippet(_, code) if code.contains(".collaboration_drafts::<CollaborationDraft>()"))
+        ));
+
+        let installed = migrations(&project);
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), COLLABORATION).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(COLLABORATION_MODEL), model);
     }
 
     #[test]

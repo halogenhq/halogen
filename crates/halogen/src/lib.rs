@@ -12,6 +12,7 @@ mod boot;
 mod branding;
 pub mod broadcast;
 pub mod cluster;
+pub mod collaboration;
 mod console;
 pub mod csp;
 #[cfg(feature = "custom-components")]
@@ -61,7 +62,7 @@ pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
     Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
-    database_notification, page, relation_manager, resource, saved_view,
+    collaboration_draft, database_notification, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{

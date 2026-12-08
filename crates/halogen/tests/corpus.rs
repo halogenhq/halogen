@@ -1415,6 +1415,22 @@ fn rich_editor_content() -> Vec<Value> {
     )]
 }
 
+fn rich_editor_collaborative() -> Vec<Value> {
+    use RichEditorTool::*;
+    vec![form(
+        "a collaborative editor",
+        Operation::Edit,
+        Form::<Post>::new().components((RichEditor::new(Post::content)
+            .toolbar_buttons(&[&[Bold, Italic], &[Undo, Redo]])
+            .collaborative(),)),
+        json!({ "content": "<p>Begin with the smallest change.</p>" }),
+        vec![
+            role("textbox", "Content"),
+            role_named("button", "forms.fields.editor.bold"),
+        ],
+    )]
+}
+
 fn markdown_editor_attachments() -> Vec<Value> {
     use MarkdownEditorTool::*;
     vec![form(
@@ -4169,6 +4185,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "rich-editor-content",
             "A RichEditor's custom blocks, mentions and merge tags.",
             rich_editor_content(),
+        ),
+        (
+            "rich-editor-collaborative",
+            "A collaborative RichEditor, which a form without a record's presence channel draws as any editor.",
+            rich_editor_collaborative(),
         ),
         ("markdown-editor", "MarkdownEditor.", markdown_editor()),
         (

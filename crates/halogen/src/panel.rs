@@ -25,6 +25,8 @@ use crate::auth::{
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
 use crate::cluster::{ClusterInfo, RegisteredCluster};
+use crate::collaboration::CollaborationDraftStore;
+use crate::collaboration::drafts::Drafts;
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
 use crate::csp::{ContentSecurityPolicy, Directive, SendContentSecurityPolicy};
@@ -162,6 +164,8 @@ pub struct Panel<U> {
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
+    /// The collaborative fields' drafts, which [`collaboration_drafts`](Self::collaboration_drafts) keeps.
+    pub(crate) collaboration_drafts: Option<Drafts>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -293,6 +297,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             global_search: Some(GlobalSearchOptions::default()),
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
+            collaboration_drafts: None,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -1193,6 +1198,42 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps the drafts of the [`collaborative`](crate::form::RichEditor::collaborative) fields in the
+    /// table of the model `S`, which `#[halogen::collaboration_draft]` declares and
+    /// `halogen:install --collaboration` writes. The panel fails to boot with a collaborative field
+    /// and no drafts.
+    pub fn collaboration_drafts<S: CollaborationDraftStore>(mut self) -> Self {
+        let retention = self.collaboration_drafts.take().map(|drafts| drafts.retention);
+        let mut drafts = Drafts::of::<S>();
+        drafts.retention = retention.unwrap_or(drafts.retention);
+        self.collaboration_drafts = Some(drafts);
+        self
+    }
+
+    /// Keeps a [`collaboration_drafts`](Self::collaboration_drafts) draft that no edit changed for
+    /// `retention`, as in `.collaboration_draft_retention(7.days())`, rather than 30 days:
+    /// `halogen:prune`, which the application schedules, deletes the drafts left idle longer, and the
+    /// next user to open the record's form starts from the field's saved value.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, so that the panel fails to build.
+    #[track_caller]
+    pub fn collaboration_draft_retention(mut self, retention: Span) -> Self {
+        assert!(
+            retention.is_positive(),
+            "the collaborative drafts' retention `{retention}` isn't positive"
+        );
+        match &mut self.collaboration_drafts {
+            Some(drafts) => drafts.retention = retention,
+            None => self.checks.problem(
+                "the retention prunes the collaborative fields' drafts: call `collaboration_drafts::<S>()` first"
+                    .to_owned(),
+            ),
+        }
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -1678,6 +1719,7 @@ impl<U> Clone for Panel<U> {
             global_search: self.global_search.clone(),
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
+            collaboration_drafts: self.collaboration_drafts.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),
