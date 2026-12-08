@@ -217,7 +217,6 @@ export function ResourceHeaderActions({
     const { panel } = usePage().props;
     const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`, undefined, 'resource');
     const resourceActions = useResourceActions(resource, runner);
-    const element = useRef<HTMLDivElement>(null);
     const flat = actionsOf(actions);
     const running = flat.find(resourceActions.isRunning)?.name;
     const run = (action: Action, trigger: HTMLElement | null) => {
@@ -225,9 +224,9 @@ export function ResourceHeaderActions({
         if (denial) return void toast({ status: 'danger', title: denial });
         resourceActions.run(action, trigger);
     };
-    useActionKeyBindings(flat, states, run, running, element);
+    useActionKeyBindings(flat, states, run, running);
     return (
-        <div ref={element} className="contents">
+        <>
             <HeaderActionBar
                 items={actions}
                 states={states}
@@ -239,7 +238,7 @@ export function ResourceHeaderActions({
             />
             {runner.modal}
             {resourceActions.dialog}
-        </div>
+        </>
     );
 }
 

@@ -125,13 +125,17 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await page.waitForURL('/admin');
     await expect(to, 'Reset clears the filters and their errors').not.toHaveAttribute('aria-invalid', 'true');
 
-    // The posts' weekly chart counts what the list shows, so the "My posts" toggle reloads it with the records.
+    // The posts' weekly chart counts what the list shows, so the "My posts" toggle, applied from the filters' modal,
+    // reloads it with the records.
     await page.goto('/admin/posts');
     await page.getByRole('region', { name: 'Published per week' }).getByRole('img', { includeHidden: true }).waitFor();
     const reload = page.waitForRequest(
         (request) => request.headers()['x-inertia-partial-data']?.includes('widget:posts-per-week') ?? false,
     );
-    await page.getByRole('switch', { name: 'My posts' }).click();
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const postFilters = page.getByRole('dialog', { name: 'Filters' });
+    await postFilters.getByRole('switch', { name: 'My posts' }).click();
+    await postFilters.getByRole('button', { name: 'Apply' }).click();
     await page.waitForURL(/filter%5Bmine%5D|filter\[mine\]/);
     await reload;
 });

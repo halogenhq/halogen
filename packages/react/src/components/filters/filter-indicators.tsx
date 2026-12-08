@@ -64,7 +64,7 @@ export function FilterIndicators({ filters, values, labels, indicators = {}, onC
                     return [chip(filter.name, indicator, clearing(filter.name, null))];
                 })}
             </ul>
-            <Button variant="link" size="sm" className="h-6 px-1" onClick={onReset}>
+            <Button variant="link" size="sm" className="h-6 px-1 text-primary-text" onClick={onReset}>
                 {t('table.filters.reset')}
             </Button>
         </div>

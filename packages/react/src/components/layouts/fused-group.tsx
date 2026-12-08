@@ -19,8 +19,10 @@ export function FusedGroupLayout({
     children: ReactNode;
 }) {
     return (
+        // A fieldset's legend sits outside its flex gap, so the legend's own margin keeps the box a field's label gap
+        // below it, level with the inputs of the fields beside the group.
         <FieldSet className="min-w-0 gap-2">
-            <FieldLegend variant="label" className="mb-0">
+            <FieldLegend variant="label" className="mb-2">
                 {component.label}
             </FieldLegend>
             <div

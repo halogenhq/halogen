@@ -68,7 +68,10 @@ export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
     );
 }
 
-/** The month before or after the one shown, as a link that reloads only the month, with its query's `month`. */
+/**
+ * The month before or after the one shown, as a link that reloads only the month, with its query's `month`. The link
+ * is named by the month it shows, without its arrow.
+ */
 function MonthLink({ month, rel }: { month: string; rel: 'prev' | 'next' }) {
     const short = monthName(month, 'short');
     return (
@@ -82,11 +85,12 @@ function MonthLink({ month, rel }: { month: string; rel: 'prev' | 'next' }) {
                     only={['props']}
                     preserveScroll
                     rel={rel}
-                    aria-label={monthName(month)}
                 />
             }
         >
-            {rel === 'prev' ? `← ${short}` : `${short} →`}
+            {rel === 'prev' && <span aria-hidden="true">←</span>}
+            {short}
+            {rel === 'next' && <span aria-hidden="true">→</span>}
         </Button>
     );
 }

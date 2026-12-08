@@ -422,11 +422,15 @@ function RepeaterTable({
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
+/**
+ * A column's header, at the column's width. The width is its minimum too, so that a narrow form scrolls the table
+ * sideways rather than squeeze a column's control below what it shows.
+ */
 function ColumnHead({ column }: { column: RepeaterColumn }) {
     return (
         <TableHead
             className={cn(column.alignment && ALIGNMENTS[column.alignment], column.wrapHeader && 'whitespace-normal')}
-            style={column.width ? { width: column.width } : undefined}
+            style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
             <span className={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
             {column.required && <RequiredMark />}

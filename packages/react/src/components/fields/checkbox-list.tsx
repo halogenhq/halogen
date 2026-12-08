@@ -74,7 +74,7 @@ export function CheckboxListField(props: Props) {
                     type="button"
                     variant="link"
                     size="sm"
-                    className="h-auto self-start p-0"
+                    className="h-auto self-start p-0 text-primary-text"
                     disabled={disabled}
                     onClick={checkAll}
                 >

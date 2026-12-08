@@ -78,9 +78,9 @@ export function onRecord(action: Action, state: RecordActionState | undefined): 
 
 /**
  * The props of a trigger's `Button` that show `view` in `style`, through the panel's tokens: a button with a color is
- * filled with it, or outlined in it, and one without is outlined on the card; a link and an icon button take the color
- * as their text's, unless `joined` outlines an icon button in it as a button; a badge is tinted with it, as a status
- * badge is.
+ * filled with it, or outlined in it, and one without is outlined on the card; a link takes the color's text, or the
+ * primary's, and an icon button the color as its text's, unless `joined` outlines it in the color as a button; a badge
+ * is tinted with it, as a status badge is.
  */
 export function triggerButton(
     view: ActionView,
@@ -100,11 +100,13 @@ export function triggerButton(
                 className: cn(color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card', disabled),
                 'aria-label': named,
             };
+        // A link keeps its size's height, so that the tooltip of one whose label hides, sliding in from over its icon,
+        // never takes the press meant for it.
         case 'link':
             return {
                 variant: 'link',
                 size: size.label,
-                className: cn('h-auto px-0', color && colorClass(color, 'text'), disabled),
+                className: cn('px-0', colorClass(color ?? 'primary', 'text'), disabled),
                 'aria-label': named,
             };
         case 'iconButton':
