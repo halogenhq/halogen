@@ -23,8 +23,10 @@
 //!
 //! [`Resource::global_search`](crate::Resource::global_search) runs the search as the resource's
 //! list would: only for a user whom the policy lets `view_any`, over the records of the resource's
-//! `query` scope, split into terms and matched in the table's search mode. A column that the table
-//! shows only to some users is searched only for them, so that which records match never tells a
+//! `query` scope, split into terms and matched in the table's search mode. A full-text table's index
+//! covers the table's searchable text columns, which MySQL and MariaDB read only whole, so the search
+//! reads it when its text columns are those, and otherwise matches each term as
+//! [`SearchMode::Contains`] does. A column that the table shows only to some users is searched only for them, so that which records match never tells a
 //! value that the user may not see. Each record found is a result only when the policy lets the user
 //! `view` or `update` it, and it carries its title, the details the resource returns, its URL and its
 //! URL actions, never the record itself.
@@ -48,7 +50,7 @@ use std::marker::PhantomData;
 use crate::action::UrlAction;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::schema;
-use crate::table::Table;
+use crate::table::{SearchMode, Table};
 use crate::url::is_safe_url;
 
 /// How many records a resource's global search returns, unless `global_search_results_limit` sets
@@ -184,6 +186,37 @@ impl<M: Send + Sync + 'static> GlobalSearch<M> {
             .collect()
     }
 
+    /// The columns of `table`'s full-text index that the search matches its terms in, for a user who
+    /// sees `table`: the table's searchable text columns, in the table's order, when the search's own
+    /// text columns of the model are those same columns. `is_text` tells a text column of the model,
+    /// and a column [`without_search_folding`](crate::table::TextColumn::without_search_folding) is
+    /// no column of the index.
+    ///
+    /// None when the table doesn't search in [`SearchMode::FullText`], or when the search's text
+    /// columns are others, whose terms then match as [`SearchMode::Contains`] does: an index covers
+    /// one list of columns, which MySQL and MariaDB match only whole.
+    pub fn full_text_columns(&self, table: &Table<M>, is_text: impl Fn(&str) -> bool) -> Option<Vec<&'static str>> {
+        if table.searches_with() != SearchMode::FullText {
+            return None;
+        }
+        let is_indexed = |name: &str| is_text(name) && table.is_search_folded(name);
+        let index: Vec<&'static str> = table
+            .searchable_columns()
+            .into_iter()
+            .filter(|name| is_indexed(name))
+            .collect();
+        let texts: Vec<&'static str> = self
+            .columns_for(table)
+            .iter()
+            .filter(|column| column.relation.is_none() && is_indexed(column.name))
+            .map(GlobalSearchColumn::name)
+            .collect();
+        let is_index = !index.is_empty()
+            && texts.iter().all(|name| index.contains(name))
+            && index.iter().all(|name| texts.contains(name));
+        is_index.then_some(index)
+    }
+
     /// The result of `record` titled `title`, at `page`, the URL of the page that the policy lets the
     /// user open, or at `custom`, the resource's own URL for it, with the `details` and the URL
     /// `actions` the resource gives it. None when the custom URL has a scheme that the panel doesn't
@@ -289,6 +322,54 @@ mod tests {
         };
         assert_eq!(names(Viewer { is_editor: true }), ["title", "body", "name"]);
         assert_eq!(names(Viewer { is_editor: false }), ["title", "name"]);
+    }
+
+    #[test]
+    fn a_full_text_index_is_read_only_over_the_columns_it_covers() {
+        let is_text = |name: &str| name != "id";
+        let title = GlobalSearchColumn::new(Post::TITLE);
+        let body = GlobalSearchColumn::new(Post::BODY);
+        let id = GlobalSearchColumn::new(Post::ID);
+        let author = GlobalSearchColumn::relationship(Post::user, "user", User::NAME);
+        let table = |body: TextColumn<Post, Option<String>>, mode| {
+            Table::<Post>::new()
+                .columns((TextColumn::new(Post::TITLE).searchable(), body))
+                .searchable((Post::ID,))
+                .search_mode(mode)
+        };
+        let full_text = || table(TextColumn::new(Post::BODY).searchable(), SearchMode::FullText);
+        let index = |columns: &[GlobalSearchColumn], table: &Table<Post>| {
+            GlobalSearch::new(columns.iter().copied()).full_text_columns(table, is_text)
+        };
+
+        // The index's columns, in the table's order, beside the search's key and relationship.
+        assert_eq!(
+            index(&[body, id, author, title], &full_text()),
+            Some(vec!["title", "body"])
+        );
+        // Fewer text columns than the index holds is a column list that MySQL has no index for.
+        assert_eq!(index(&[title, author], &full_text()), None);
+        assert_eq!(index(&[id, author], &full_text()), None);
+        assert_eq!(
+            index(
+                &[title, body],
+                &table(TextColumn::new(Post::BODY).searchable(), SearchMode::Contains)
+            ),
+            None
+        );
+        // A column that the search doesn't fold matches its exact text, outside the index.
+        let exact = table(
+            TextColumn::new(Post::BODY).searchable().without_search_folding(),
+            SearchMode::FullText,
+        );
+        assert_eq!(index(&[title, body], &exact), Some(vec!["title"]));
+        // A column withheld from the user leaves the index that the list reads for them, and the search.
+        let withheld = table(
+            TextColumn::new(Post::BODY).searchable().visible_when(view_body),
+            SearchMode::FullText,
+        );
+        let guest = ready(withheld.visible_to(Some(&Viewer { is_editor: false }))).unwrap();
+        assert_eq!(index(&[title, body], &guest), Some(vec!["title"]));
     }
 
     #[test]
