@@ -1,32 +1,30 @@
 import { formatDate, type CustomWidgetProps } from '@halogenhq/core';
-import { Badge, useTimeZone } from '@halogenhq/react';
+import { DescriptionList, StatusBadge, useTimeZone } from '@halogenhq/react';
 import { Link } from '@inertiajs/react';
 import type { NextMeetupData } from '../next-meetup.gen';
 import { PlaceLink } from './location';
 
 /**
  * The next meetup on the dashboard: its title, whether it meets at a venue or online, when it starts and where, with
- * its venue's map and a link to its month on the Calendar. The panel's badge marks how it meets, and the demo's theme
- * (`Panel::theme`) compiles the details' two-column grid.
+ * its venue's map and a link to its month on the Calendar. The panel's status badge marks how it meets, and its
+ * description list sets out when and where, as a View page does.
  */
 export default function NextMeetup({ data }: CustomWidgetProps<NextMeetupData>) {
     if (!data.title) {
         return <p className="text-sm text-muted-foreground">No meetup is planned.</p>;
     }
     return (
-        <div className="flex flex-col gap-2 text-sm" data-next-meetup="">
+        <div className="flex flex-col gap-3 text-sm" data-next-meetup="">
             <div className="flex items-start justify-between gap-2">
                 <p className="font-medium">{data.title}</p>
-                <Badge variant="outline">{data.venue ? 'In person' : 'Online'}</Badge>
+                <StatusBadge color={data.venue ? 'info' : 'gray'}>{data.venue ? 'In person' : 'Online'}</StatusBadge>
             </div>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-                <dt className="text-muted-foreground">When</dt>
-                <dd>
-                    <When startsAt={data.startsAt} />
-                </dd>
-                <dt className="text-muted-foreground">Where</dt>
-                <dd>{data.venue ?? 'Online'}</dd>
-            </dl>
+            <DescriptionList
+                items={[
+                    { key: 'when', label: 'When', value: <When startsAt={data.startsAt} /> },
+                    { key: 'where', label: 'Where', value: data.venue ?? 'Online' },
+                ]}
+            />
             {data.location && <PlaceLink value={data.location} zoom={15} />}
             {data.calendarUrl && (
                 <Link href={data.calendarUrl} className="underline underline-offset-4">

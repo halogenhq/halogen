@@ -11,6 +11,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::csp::Directive;
 use halogen::form::FormDefaults;
 use halogen::{
     AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
@@ -45,8 +46,8 @@ pub fn panel() -> Panel<User> {
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         // The blue of the anvil in the magazine's logo, from which the panel derives its accent's shades.
         .colors(Colors::new().primary("#1447e6"))
-        // The anvil leads the sidebar to the dashboard, drawn by the asset module.
-        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
+        // The way home in the sidebar wears the anvil of the magazine's logo, in the line of the panel's other icons.
+        .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         // The login page tells whoever lands on it that the panel is the staff's. Staff reset their
         // password, which is how an invitee sets theirs, and verify their email before they use the
         // panel.
@@ -146,8 +147,12 @@ pub fn panel() -> Panel<User> {
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't
         // fill the newsroom's disk.
         .max_pending_upload_bytes(64 * 1024 * 1024)
-        // The newsroom's log shows what the strict policy refused, as when a plugin's update injects a style.
-        .content_security_policy(|csp| csp.report_to_panel())
+        // The venue's map picker draws OpenStreetMap's tiles, and the newsroom's log shows what the strict policy
+        // refused, as when a plugin's update injects a style.
+        .content_security_policy(|csp| {
+            csp.add(Directive::ImgSrc, ["https://tile.openstreetmap.org"])
+                .report_to_panel()
+        })
         // Licensed covers that wait for a save and the subscribers' workbooks stay on the private disk,
         // which the deploy points at a private bucket.
         .files_disk("local")

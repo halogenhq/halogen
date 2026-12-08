@@ -13,5 +13,8 @@
 
 @import '@halogenhq/react/app.css';
 
+/* Leaflet's own styles for the venue's map picker, under the utilities so that a class of the picker's wins. */
+@import 'leaflet/dist/leaflet.css' layer(components);
+
 /* Your components, whose classes Tailwind compiles beside Halogen's. */
 @source '../../js/halogen';

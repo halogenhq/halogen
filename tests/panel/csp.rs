@@ -37,6 +37,11 @@ async fn style_elements_need_the_nonce_and_reports_go_to_the_panel(app: Applicat
         )),
         "{policy}"
     );
+    // The venue's map picker draws OpenStreetMap's tiles.
+    assert!(
+        policy.contains("; img-src 'self' data: blob: https://tile.openstreetmap.org;"),
+        "{policy}"
+    );
     assert!(
         policy.ends_with("; report-uri http://localhost/admin/csp-reports; report-to halogen-csp"),
         "{policy}"

@@ -1,63 +1,81 @@
 import { formatDate, type CustomPageProps } from '@halogenhq/core';
-import { Badge, Button, Card, CardContent, toast, useIsRequesting, useTimeZone } from '@halogenhq/react';
+import { Button, EmptyState, Section, StatusBadge, toast, useIsRequesting, useTimeZone } from '@halogenhq/react';
 import { HttpResponseError } from '@inertiajs/core';
 import { Link, router, useHttp } from '@inertiajs/react';
 import { useState } from 'react';
 import type { CalendarDay, CalendarEvent, CalendarProps, MovedMeetup, MoveMeetupInput } from '../calendar.gen';
 
 /**
- * The month's published posts and meetups as a month grid, Monday first, on a card inside the panel's layout, which
- * shows the page's title, with links to the months before and after it, which reload only the grid. Each event links
- * to the record's page that the user may open, and its time reads as the panel's columns show times. An organiser
- * drags a meetup onto another day to move it there. The panel's card, badge and button draw it, and the demo's theme
- * (`Panel::theme`) compiles its own utilities, such as the grid's fixed layout and its days' height.
+ * The month's published posts and meetups, in a section of the panel's layout headed by the month, with links to the
+ * months before and after it, which reload only the month. The section lays the month out by its own width: as a grid,
+ * Monday first, once it holds seven readable days, and below that, as on a phone, as the list of the days that have
+ * events. Each event links to the record's page that the user may open, and its time reads as the panel's columns show
+ * times. On the grid, an organiser drags a meetup onto another day to move it there. The panel's section, badge,
+ * button and empty state draw it, and the demo's theme (`Panel::theme`) compiles its own utilities, such as the grid's
+ * fixed layout and its days' height.
  */
 export default function Calendar({ props }: CustomPageProps<CalendarProps>) {
     const move = useMove(props.moveUrl);
+    const name = monthName(props.month);
+    const days = props.weeks.flat().filter((day) => day.inMonth && day.events.length > 0);
     return (
-        <Card>
-            <CardContent className="flex flex-col gap-3 overflow-x-auto">
-                <nav aria-label="Months" className="flex items-center justify-between gap-2">
+        <Section
+            title={name}
+            actions={
+                <nav aria-label="Months" className="flex items-center gap-2">
                     <MonthLink month={props.previousMonth} rel="prev" />
-                    <h2 className="font-medium">{monthName(props.month)}</h2>
                     <MonthLink month={props.nextMonth} rel="next" />
                 </nav>
-                <table className="w-full min-w-2xl table-fixed text-sm" data-calendar={props.month}>
-                    <caption className="sr-only">Posts and meetups in {monthName(props.month)}</caption>
-                    <thead>
-                        <tr>
-                            {props.weeks[0].map((day) => (
-                                <th
-                                    key={day.date}
-                                    scope="col"
-                                    className="px-2 py-1 text-start font-medium text-muted-foreground"
-                                >
-                                    {weekday(day.date)}
-                                </th>
+            }
+        >
+            <table className="hidden w-full table-fixed text-sm @2xl:table" data-calendar={props.month}>
+                <caption className="sr-only">Posts and meetups in {name}</caption>
+                <thead>
+                    <tr>
+                        {props.weeks[0].map((day) => (
+                            <th
+                                key={day.date}
+                                scope="col"
+                                className="px-2 py-1 text-start font-medium text-muted-foreground"
+                            >
+                                {weekday(day.date)}
+                            </th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody>
+                    {props.weeks.map((week) => (
+                        <tr key={week[0].date}>
+                            {week.map((day) => (
+                                <Day key={day.date} day={day} move={move} />
                             ))}
                         </tr>
-                    </thead>
-                    <tbody>
-                        {props.weeks.map((week) => (
-                            <tr key={week[0].date}>
-                                {week.map((day) => (
-                                    <Day key={day.date} day={day} move={move} />
-                                ))}
-                            </tr>
+                    ))}
+                </tbody>
+            </table>
+            <div className="@2xl:hidden">
+                {days.length > 0 ? (
+                    <ol aria-label={`Posts and meetups in ${name}`} className="flex flex-col divide-y">
+                        {days.map((day) => (
+                            <Agenda key={day.date} day={day} />
                         ))}
-                    </tbody>
-                </table>
-            </CardContent>
-        </Card>
+                    </ol>
+                ) : (
+                    <EmptyState title="Nothing this month" description={`No post or meetup falls in ${name}.`} />
+                )}
+            </div>
+        </Section>
     );
 }
 
-/** The month before or after the one shown, as a link that reloads only the grid, with its query's `month`. */
+/** The month before or after the one shown, as a link that reloads only the month, with its query's `month`. */
 function MonthLink({ month, rel }: { month: string; rel: 'prev' | 'next' }) {
+    const short = monthName(month, 'short');
     return (
         <Button
             variant="outline"
             size="sm"
+            className="relative hit-area"
             render={
                 <Link
                     href={`?month=${month}`}
@@ -68,7 +86,7 @@ function MonthLink({ month, rel }: { month: string; rel: 'prev' | 'next' }) {
                 />
             }
         >
-            {rel === 'prev' ? `← ${monthName(month)}` : `${monthName(month)} →`}
+            {rel === 'prev' ? `← ${short}` : `${short} →`}
         </Button>
     );
 }
@@ -78,7 +96,7 @@ type Move = { dragged: number | null; drag: (meetup: number | null) => void; dro
 
 /**
  * The move of a dragged meetup to the day it is dropped on: a request to `url` through Inertia's client, which the
- * panel's other requests wait for, then the server's message in a toast and the grid reloaded. A meetup drags only
+ * panel's other requests wait for, then the server's message in a toast and the month reloaded. A meetup drags only
  * while no request is in flight, so that the move never races a save for the session.
  */
 function useMove(url: string | null): Move {
@@ -119,8 +137,8 @@ function refusal(error: unknown): string {
 }
 
 /**
- * A day's cell: its number, and its events by time, onto which an organiser drops a meetup. Days of the months around
- * it are dimmed.
+ * A day's cell of the grid: its number, and its events by time, onto which an organiser drops a meetup. Days of the
+ * months around it are dimmed.
  */
 function Day({ day, move }: { day: CalendarDay; move: Move }) {
     const date = formatDate('date', day.date);
@@ -166,14 +184,33 @@ function Day({ day, move }: { day: CalendarDay; move: Move }) {
     );
 }
 
+/** A day of the list that stands for the grid where the grid has no room: its date, then its events by time. */
+function Agenda({ day }: { day: CalendarDay }) {
+    const date = formatDate('date', day.date);
+    return (
+        <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
+            <time dateTime={day.date} title={date?.full} className="text-label">
+                {longDay(day.date)}
+            </time>
+            <ul className="flex flex-col gap-2 text-sm">
+                {day.events.map((event, index) => (
+                    <li key={index}>
+                        <Event event={event} />
+                    </li>
+                ))}
+            </ul>
+        </li>
+    );
+}
+
 /** An event: what it is, when, and its title, which links to the record when the user may open it. */
 function Event({ event }: { event: CalendarEvent }) {
     const time = formatDate('time', event.at, { timeZone: useTimeZone() });
     const content = (
         <>
-            <Badge variant="secondary" className="me-1">
+            <StatusBadge color={event.kind === 'meetup' ? 'info' : 'gray'} className="me-1">
                 {event.kind === 'meetup' ? 'Meetup' : 'Post'}
-            </Badge>
+            </StatusBadge>
             {time && (
                 <time dateTime={time.machine} title={time.full} className="tabular-nums">
                     {time.text}{' '}
@@ -196,10 +233,20 @@ function weekday(date: string): string {
     return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', timeZone: 'UTC' });
 }
 
-/** The month, as `2026-12`, by name in the viewer's language. */
-function monthName(month: string): string {
-    return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+/** A day of the list, as its weekday, its day and its month in the viewer's language. */
+function longDay(date: string): string {
+    return new Date(`${date}T00:00:00Z`).toLocaleDateString(undefined, {
+        weekday: 'long',
+        day: 'numeric',
         month: 'long',
+        timeZone: 'UTC',
+    });
+}
+
+/** The month, as `2026-12`, by name in the viewer's language, in full or short. */
+function monthName(month: string, style: 'long' | 'short' = 'long'): string {
+    return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, {
+        month: style,
         year: 'numeric',
         timeZone: 'UTC',
     });
