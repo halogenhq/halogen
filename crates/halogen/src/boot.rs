@@ -36,12 +36,13 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 5] = [
+pub(crate) const RESERVED_SLUGS: [&str; 6] = [
     "logout",
     "uploads",
     "verify-email",
     "password",
     "database-notifications",
+    "multi-factor-authentication",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
@@ -453,6 +454,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
+        problems.extend(self.multi_factor_authentication_problem());
         problems.extend(crate::navigation::problems(self));
         problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;
