@@ -52,8 +52,10 @@
 //! whom it didn't notify. A message notifies those it mentions, and a reply its thread's
 //! participants, under the same check, through the panel's database notifications, on the
 //! [`DiscussionChannel`], which checks again as each queued notification is delivered and drops one
-//! to a user who has lost access since. A notification names the context by its record's title and
-//! links each user to the page they reach it through: the record's View page, or else its edit page.
+//! to a user who has lost access since, and whose [`SendDiscussionEmail`] checks once more as it
+//! sends the email of a notification that the panel mails. A notification names the context by its
+//! record's title and links each user to the page they reach it through: the record's View page, or
+//! else its edit page.
 //!
 //! # Live
 //!
@@ -80,7 +82,9 @@ use laravel::notification::Receives;
 use serde::{Deserialize, Serialize};
 
 pub use self::context::{DiscussionKey, RecordDiscussion};
-pub use self::notifications::{DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason};
+pub use self::notifications::{
+    DiscussionChannel, DiscussionDelivery, DiscussionNotification, DiscussionReason, SendDiscussionEmail,
+};
 use self::store::UserDiscussions;
 pub use self::store::{ContextRef, DiscussionStore, NewMessage, StoredMessage};
 use crate::Panel;
@@ -155,9 +159,10 @@ impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
         self
     }
 
-    /// Mails the users whom a message notifies for one of `reasons` too, as each notification is
-    /// delivered, under the same check that they may still read the discussion, with the same link
-    /// to the page they reach it through:
+    /// Mails the users whom a message notifies for one of `reasons` too, once each notification is
+    /// delivered, with the same link to the page they reach the discussion through. The email goes
+    /// out from its own queued job, [`SendDiscussionEmail`], which checks again, as it sends, that the
+    /// user may still read the discussion:
     ///
     /// ```ignore
     /// Panel::new(AdminPolicy::view_panel)
@@ -166,8 +171,8 @@ impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
     ///     .discussion_mail([DiscussionReason::Mention])
     /// ```
     ///
-    /// The email is a [`DiscussionEmail`](crate::mail::DiscussionEmail), queued to the address that
-    /// the user type gives, through the application's mailer, as `config/mail` configures it.
+    /// The email is a [`DiscussionEmail`](crate::mail::DiscussionEmail), sent to the address that the
+    /// user type gives, through the application's mailer, as `config/mail` configures it.
     pub fn discussion_mail(mut self, reasons: impl IntoIterator<Item = DiscussionReason>) -> Self
     where
         for<'a> &'a U: Into<Address>,

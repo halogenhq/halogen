@@ -17,7 +17,7 @@ A discussion is a thread of messages about one record or one page, held by the p
 
 At The Forge, a post's writer and the editor who reviews it talk the post over in its review thread. Bao Le, a contributor, asks Minh Nguyen whether he may cut the benchmarks; Minh answers and mentions Linh Tran, the editor-in-chief, who gets the bell's notification and an email. The editors plan each newsletter issue in a thread of its own.
 
-The messages live in a table of your application, whose model Halogen implements the queries for, so the `halogen` crate itself needs no database driver. A message notifies through the panel's [database notifications](panel.md#database-notifications), and by email too where the panel asks for it. In a panel that [broadcasts](panel.md#broadcasting), the open sheets of everyone else show a new message as it is posted.
+The messages live in a table of your application, whose model Halogen implements the queries for, so the `halogen` crate itself needs no database driver. A message notifies through the panel's [database notifications](panel.md#database-notifications), and by email too where the panel asks for it. Each notification and each email checks, as it goes out, that its reader may still read the discussion. In a panel that [broadcasts](panel.md#broadcasting), the open sheets of everyone else show a new message as it is posted.
 
 ## Turning discussions on
 
@@ -163,7 +163,9 @@ impl From<&Staff> for Address {
 # fn main() {}
 ```
 
-The email goes out under the same check as the notification it repeats. The `DiscussionChannel` checks the user's access as it delivers, stores the notification in their database notifications, and only then queues the email, so a user who lost access since the message gets neither. The email is a `halogen::mail::DiscussionEmail`, whose subject is the notification's title, whose text quotes the start of the message, and whose button is the notification's Open link, to the page that this user reaches the discussion on. Its view is `halogen::mail.discussion-notification`, on laravel-rust's mail layout, and the application's mailer sends it as `config/mail` configures it, from the mail queue, `MAIL_QUEUE_CONNECTION` and `MAIL_QUEUE`.
+An email waits on the queue like the notification it repeats, and is checked the same way when it goes out. Once the `DiscussionChannel` has stored a notification in the user's database notifications, it queues a `halogen::discussions::SendDiscussionEmail` for it, a job of its own that holds the user's key and the notification, never a rendered email. As a worker runs the job, it loads the user again, checks again that they may open the panel and read the discussion, and only then renders the email and sends it through the application's mailer. A user who loses access while the email waits, such as a reviewer who leaves the desk between the bell and the mail, gets no email, so the title and the start of the message never reach someone who may no longer read them. When the mailer fails, the job tries again, check included, up to three attempts, ten seconds and then a minute apart, as the notification's own delivery does.
+
+The email is a `halogen::mail::DiscussionEmail`, whose subject is the notification's title, whose text quotes the start of the message, and whose button is the notification's Open link, to the page that this user reaches the discussion on when the email goes out. Its view is `halogen::mail.discussion-notification`, on laravel-rust's mail layout, and the application's mailer sends it as `config/mail` configures it. The job runs on the application's default queue connection, as the notification's delivery does.
 
 ## Live discussions
 
@@ -187,7 +189,7 @@ A test runs each request as a user with `acting_as`. Under `laravel::notificatio
 - `assert_not_notified(&user)` passes when none was;
 - `deliver_discussion_notification(&user)` delivers the first one queued to the user through the `DiscussionChannel`, as the queue's worker would. A test can change the user's access first and see the delivery dropped, or read the delivered notification from the user's database notifications, with the Open action that leads to their page.
 
-A delivery queues its email under `laravel::mail::fake()`, where `DiscussionMailAssertions` reads it: `assert_discussion_mailed(&user)` passes when a discussion's email was queued to the user's address, and `assert_discussion_not_mailed(&user)` when none was. The mail fake's own `assert_queued_where::<DiscussionEmail>(..)` reads the email's subject and its link. Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel.
+In a panel that mails the notification, the delivery dispatches its `SendDiscussionEmail`. Tests run dispatched jobs at once on laravel-rust's `sync` connection, so under `laravel::mail::fake()` the email is sent by the time the delivery returns, and `DiscussionMailAssertions` reads it: `assert_discussion_mailed(&user)` passes when a discussion's email was sent to the user's address, and `assert_discussion_not_mailed(&user)` when none was. The mail fake's own `assert_sent_where::<DiscussionEmail>(..)` reads the email's subject and its link. To change the user's access while the email waits, a test holds the job with `laravel::queue::fake().only::<SendDiscussionEmail>()`, delivers the notification, takes the job from the fake's `pushed::<SendDiscussionEmail>()`, drops the fake, changes the access, and runs the job with `dispatch_sync()`. Under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message broadcast its ID on the record's channel.
 
 The Forge tests that a mention of someone who can't read the post notifies nobody and tells the author, and that the editor it does notify is mailed once the queue delivers:
 
@@ -244,5 +246,6 @@ async fn a_mention_notifies_and_mails_only_those_who_may_read_the_post(app: Appl
 | `GET {panel}/{resource}/{key}/discussion/mentions?search=` | The mention picker's candidates |
 | `PATCH`, `DELETE {panel}/{resource}/{key}/discussion/{message}` | Edits or deletes a message |
 | `DiscussionChanged` | Broadcast with the message's ID on the context's private channel |
+| `halogen::discussions::SendDiscussionEmail` | The queued job that checks the user's access again and sends a notification's email |
 | `halogen::mail::DiscussionEmail` | A notification's email, on the view `halogen::mail.discussion-notification` |
 | `halogen:prune` | Deletes the messages of records that no longer exist |

@@ -143,6 +143,9 @@ pub trait DiscussionNotificationAssertions {
     /// Delivers the first discussion notification that was queued to `user`, as the queue's worker
     /// does, which checks again that they may open the panel and read the discussion: it stores the
     /// notification in their database notifications, or drops it when they have lost access since.
+    /// In a panel that mails the notification, it then dispatches its
+    /// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), which a test runs at once
+    /// unless it fakes the queue.
     ///
     /// # Panics
     ///
@@ -251,8 +254,9 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
 }
 
 /// Assertions on the emails of the discussions' notifications that laravel-rust's mail fake
-/// recorded, which a panel with [`discussion_mail`](crate::Panel::discussion_mail) queues as it
-/// delivers each notification:
+/// recorded, which a panel with [`discussion_mail`](crate::Panel::discussion_mail) sends from the
+/// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail) that each delivered notification
+/// dispatches, and which a test runs at once unless it fakes the queue:
 ///
 /// ```ignore
 /// use halogen::testing::prelude::*;
@@ -267,7 +271,7 @@ impl DiscussionBroadcastAssertions for BroadcastFake {
 /// mails.assert_discussion_mailed(&minh);
 /// ```
 pub trait DiscussionMailAssertions {
-    /// Assert that a discussion's notification was queued by email to `user`'s address, as the user
+    /// Assert that a discussion's notification was mailed to `user`'s address, as the user
     /// type gives it.
     ///
     /// # Panics
@@ -277,7 +281,7 @@ pub trait DiscussionMailAssertions {
     where
         for<'a> &'a N: Into<Address>;
 
-    /// Assert that no discussion's notification was queued by email to `user`'s address.
+    /// Assert that no discussion's notification was mailed to `user`'s address.
     ///
     /// # Panics
     ///
@@ -294,13 +298,12 @@ impl DiscussionMailAssertions for MailFake {
         for<'a> &'a N: Into<Address>,
     {
         let address: Address = user.into();
-        let queued = self.queued::<DiscussionEmail>();
+        let sent = self.sent::<DiscussionEmail>();
         assert!(
-            queued.iter().any(|email| email.has_to(address.email())),
+            sent.iter().any(|email| email.has_to(address.email())),
             "expected a discussion's notification mailed to {}; mailed to: {:?}",
             address.email(),
-            queued
-                .iter()
+            sent.iter()
                 .flat_map(|email| email.to())
                 .map(Address::email)
                 .collect::<Vec<_>>(),
@@ -316,7 +319,7 @@ impl DiscussionMailAssertions for MailFake {
         let address: Address = user.into();
         assert!(
             !self
-                .queued::<DiscussionEmail>()
+                .sent::<DiscussionEmail>()
                 .iter()
                 .any(|email| email.has_to(address.email())),
             "expected no discussion's notification mailed to {}",

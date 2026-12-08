@@ -50,9 +50,9 @@ pub struct EmailChangeNotice {
 }
 
 /// A discussion's notification by email, which a panel with
-/// [`discussion_mail`](crate::Panel::discussion_mail) queues to a user as it delivers the
-/// notification, once it has checked that they may still read the discussion. Its view is
-/// `halogen::mail.discussion-notification`.
+/// [`discussion_mail`](crate::Panel::discussion_mail) sends to a user from a
+/// [`SendDiscussionEmail`](crate::discussions::SendDiscussionEmail), once that job has checked that
+/// they may still read the discussion. Its view is `halogen::mail.discussion-notification`.
 #[derive(Mailable, Serialize)]
 #[mail(subject = "{title}", view = "halogen::mail.discussion-notification")]
 pub struct DiscussionEmail {
