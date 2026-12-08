@@ -322,7 +322,11 @@ impl HasTenants<Publication> for User {
     }
 
     async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
-        Ok(self.tenants().await?.iter().any(|tenant| tenant.id == publication.id))
+        Publication::query()
+            .has_where(Publication::users, User::id.eq(self.id))
+            .filter(Publication::id.eq(publication.id))
+            .exists()
+            .await
     }
 }
 
