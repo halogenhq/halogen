@@ -17,7 +17,7 @@ impl Login for StaffLogin {
     fn form(mut form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
         // A public deployment of the demo hands its visitors an account, so they only press "Log in", and tells
         // them what sharing it means, such as when its data resets.
-        if let (Ok(email), Ok(password)) = (std::env::var("DEMO_LOGIN_EMAIL"), std::env::var("DEMO_LOGIN_PASSWORD")) {
+        if let Some((email, password)) = shared_account() {
             fields.login = fields.login.default(email);
             fields.password = fields.password.default(password);
         }
@@ -31,4 +31,13 @@ impl Login for StaffLogin {
             .status(Status::Info),))
             .components(fields)
     }
+}
+
+/// The account that a public deployment of the demo hands every visitor, from `DEMO_LOGIN_EMAIL` and
+/// `DEMO_LOGIN_PASSWORD`, which no one else's deployment sets.
+pub fn shared_account() -> Option<(String, String)> {
+    Some((
+        std::env::var("DEMO_LOGIN_EMAIL").ok()?,
+        std::env::var("DEMO_LOGIN_PASSWORD").ok()?,
+    ))
 }
