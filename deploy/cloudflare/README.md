@@ -8,7 +8,7 @@ A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the reque
 
 - **Fresh data.** The container migrates and seeds a SQLite database each time it starts (`container/start.sh`), so every start serves a fresh demo.
 - **Resets.** The container sleeps after ten minutes without a request. A Durable Object alarm also stops it an hour after it starts, so a demo in steady use resets too.
-- **Notice.** The Worker passes `DEMO_LOGIN_EMAIL`, `DEMO_LOGIN_PASSWORD` and `DEMO_NOTICE`, which fill in the login form and tell visitors that they share the demo and when it resets.
+- **A shared account.** The Worker passes `DEMO_LOGIN_EMAIL`, `DEMO_LOGIN_PASSWORD` and `DEMO_NOTICE`, which fill in the login form and tell visitors that they share the demo and when it resets. With a shared account, the panel leaves multi-factor authentication out, since one visitor's second factor would lock everyone else out of the account until the next reset.
 - **Proxy headers.** The Worker drops any forwarded headers the visitor sent and sets `X-Forwarded-Proto` and `X-Forwarded-For` itself, and the container trusts it as its proxy.
 - **New images.** A deploy doesn't restart a running container. The Durable Object replaces one that runs an older image the next time a request arrives.
 
