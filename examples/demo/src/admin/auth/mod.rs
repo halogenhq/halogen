@@ -14,11 +14,17 @@ impl Login for StaffLogin {
     type User = User;
     type Data = ();
 
-    fn form(form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
-        // A public deployment of the demo hands its visitors an account, so they only press "Log in".
+    fn form(mut form: Form<()>, mut fields: LoginFields<()>) -> Form<()> {
+        // A public deployment of the demo hands its visitors an account, so they only press "Log in", and tells
+        // them what sharing it means, such as when its data resets.
         if let (Ok(email), Ok(password)) = (std::env::var("DEMO_LOGIN_EMAIL"), std::env::var("DEMO_LOGIN_PASSWORD")) {
             fields.login = fields.login.default(email);
             fields.password = fields.password.default(password);
+        }
+        if let Ok(notice) = std::env::var("DEMO_NOTICE") {
+            form = form.components((Callout::new("A public demo")
+                .description(notice)
+                .status(Status::Warning),));
         }
         form.components((Callout::new("For The Forge's staff")
             .description("New colleagues set their password from the link in their invitation.")
