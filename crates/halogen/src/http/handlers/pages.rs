@@ -20,7 +20,9 @@ use crate::schema::{self, PageComponent, Status};
 use crate::widgets::{Location, props};
 use crate::{ActionResult, Notification, Panel};
 
-/// A schema page, `GET {panel}/{slug}`, under the page's policy: its form as the user may see it, the
+/// A schema page, `GET {panel}/{slug}`, or `GET {panel}/{tenant}/{slug}` in a panel with tenants, where
+/// only the page that registers a tenant answers outside one, under the page's policy, which decides
+/// who may register a tenant or edit the current one: its form as the user may see it, the
 /// header actions that the user may run, and the data that `mount` gives it as the record, with only
 /// the form's fields other than passwords and the states of its entries, and without the fields
 /// hidden from the user, with the URLs of the files that its file fields hold.
@@ -132,14 +134,16 @@ pub async fn show<P: Page, I: PanelId>(
     Ok(inertia::render(PageComponent::PagesShow, props).without_ssr())
 }
 
-/// Submits a schema page's form, `PATCH {panel}/{slug}`, under the page's policy and its
+/// Submits a schema page's form, `PATCH {panel}/{slug}` or under the request's tenant, under the page's policy and its
 /// `authorize_submit`, whose denial is a `403` with its message, to its `submit` with the data that
 /// the fields' rules validated, in the panel's database transaction when it has one, then shows its
 /// toast and goes where it leads, or back to the page. A Precognition request validates the input and
 /// submits nothing (D29).
 ///
 /// A save of the user's [`profile`](Panel::profile) may have changed their email address, so with
-/// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next.
+/// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next. The
+/// page that registers a tenant leads where its `submit` goes, as the new tenant's home that
+/// [`tenancy::url`](crate::tenancy::url) gives.
 pub async fn update<P: Page, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,

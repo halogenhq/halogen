@@ -17,6 +17,7 @@ use crate::panel::AnyPanel;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::resource::{RecordPage, key_segment};
 use crate::schema::PageComponent;
+use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
 /// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
@@ -27,7 +28,7 @@ use crate::{Panel, Resource};
 pub async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, page)): Params<(String, String, String)>,
+    Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
@@ -73,7 +74,7 @@ pub async fn show<U: PanelUser, I: PanelId>(
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, page)): Params<(String, String, String)>,
+    Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);

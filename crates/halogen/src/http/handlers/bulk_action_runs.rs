@@ -16,6 +16,7 @@ use crate::i18n::Label;
 use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
+use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
@@ -111,7 +112,7 @@ async fn selected_up_to<U: PanelUser>(
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, action)): Params<(String, String)>,
+    Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;

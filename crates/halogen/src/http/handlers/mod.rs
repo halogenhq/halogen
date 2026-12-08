@@ -37,6 +37,7 @@ pub mod resource_action_runs;
 pub mod resources;
 pub mod saved_views;
 pub mod social_logins;
+pub mod tenant_menu_actions;
 pub mod undo;
 pub mod uploads;
 pub mod user_menu_actions;

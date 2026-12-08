@@ -10,6 +10,7 @@ use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord, Update};
 use crate::schema::{self, Operation, OptionForm, SelectOption};
+use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
 /// The options of a select that loads them: `GET {panel}/{resource}/fields/{field}/options` answers
@@ -35,7 +36,7 @@ use crate::{Panel, Resource};
 pub async fn index<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field)): Params<(String, String)>,
+    Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;
@@ -108,7 +109,7 @@ pub async fn index<U: PanelUser, I: PanelId>(
 pub async fn create<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field)): Params<(String, String)>,
+    Params(Segments((slug, field))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
     let (form, _) = related.create_form_for(&user, Map::new()).await?;
@@ -131,7 +132,7 @@ pub async fn create<U: PanelUser, I: PanelId>(
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field)): Params<(String, String)>,
+    Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.create).await?;
@@ -168,7 +169,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 pub async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field, key)): Params<(String, String, String)>,
+    Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<Json<OptionForm>> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;
     let key = route_key(related, &user, &key).await?;
@@ -210,7 +211,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field, key)): Params<(String, String, String)>,
+    Params(Segments((slug, field, key))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let related = option_form(&panel, &user, &slug, &field, |grant| grant.edit).await?;

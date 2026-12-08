@@ -17,6 +17,7 @@ use laravel::routing::Router;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
+use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
 use crate::auth::confirmation;
@@ -63,6 +64,7 @@ use crate::schema::{
     self, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition,
     SubNavigationPosition, Width,
 };
+use crate::tenancy::{self, HasTenants, SlugAttribute, Tenancy, Tenant, TenantPage};
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
 /// address to five a minute (`Login::authenticate`); a success doesn't count here.
@@ -239,6 +241,8 @@ pub struct AnyPanel<U> {
     pub(crate) allows_public_files_disk: bool,
     /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
+    /// The panel's tenants, which [`tenant`](Panel::tenant) names, and their routes and menu.
+    pub(crate) tenancy: Tenancy<U>,
 }
 
 /// How the command palette searches the panel's records, which the panel's `global_search_*`
@@ -366,6 +370,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
+            tenancy: Tenancy::default(),
         };
         Self {
             any: Arc::new(any),
@@ -1671,6 +1676,145 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self.has_readiness_route = true;
         self
     }
+
+    /// Gives the panel tenants of the type `T`, such as the publications that a magazine's staff write
+    /// for, as Filament's `tenant(Team::class)`: each user belongs to several, through
+    /// [`HasTenants<T>`], and switches between them in the tenant menu at the top of the sidebar.
+    ///
+    /// The panel's pages, resources and dashboards answer under `{panel}/{tenant}`, where the
+    /// tenant's segment is its route key, or the [`tenant_slug_attribute`](Self::tenant_slug_attribute),
+    /// after the [`tenant_route_prefix`](Self::tenant_route_prefix) when it has one. A tenant that
+    /// doesn't exist, or that [`HasTenants::can_access_tenant`] denies the user, is a `404`, as if it
+    /// didn't exist. The request's code reads the tenant with [`tenancy::key`], and its handlers with
+    /// `request.extension::<T>()`. The panel's own path and the login go to the user's
+    /// [`default_tenant`](HasTenants::default_tenant); a user without one goes to the
+    /// [`tenant_registration`](Self::tenant_registration) page, or gets a `403` when the panel has none.
+    /// The login pages, the user's account and the host's routes stay under the panel's own path.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .tenant::<Publication>()
+    ///     .tenant_slug_attribute(Publication::slug)
+    ///     .tenant_registration::<RegisterPublication>()
+    ///     .tenant_profile::<EditPublicationProfile>()
+    /// ```
+    ///
+    /// The panel fails to boot with [`guest_access`](Self::guest_access), since a guest belongs to no
+    /// tenant.
+    pub fn tenant<T: Tenant>(mut self) -> Self
+    where
+        U: HasTenants<T>,
+    {
+        self.tenancy.set::<T>();
+        self
+    }
+
+    /// Finds the panel's tenants by `column`, such as `Publication::slug`, in their URLs, rather than
+    /// by their route key, as Filament's `slugAttribute`: `{panel}/{tenant:slug}`. The panel fails to
+    /// boot when `column` isn't a column of its tenants' model.
+    pub fn tenant_slug_attribute<T: Tenant, C: ModelColumn<T>>(mut self, column: C) -> Self {
+        self.tenancy.slug_attribute = Some(SlugAttribute {
+            model: TypeId::of::<T>(),
+            model_name: short_name::<T>(),
+            column: column.name(),
+        });
+        self
+    }
+
+    /// Puts the tenants' URLs under `prefix`, as `tenant_route_prefix("publication")` does for
+    /// `{panel}/publication/{tenant}`, so that a tenant's slug never meets a path of the panel's own.
+    /// The panel fails to boot when `prefix` isn't one path segment of letters, digits, `-` and `_`.
+    pub fn tenant_route_prefix(mut self, prefix: impl Into<Cow<'static, str>>) -> Self {
+        let prefix = prefix.into();
+        let is_segment = !prefix.is_empty()
+            && prefix
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
+        if !is_segment {
+            self.checks.problem(format!(
+                "the tenants' route prefix `{prefix}` isn't one path segment of letters, digits, `-` and `_`"
+            ));
+        }
+        self.tenancy.route_prefix = Some(prefix);
+        self
+    }
+
+    /// Adds middleware to the routes under a tenant, which runs once the panel found the tenant and
+    /// checked that the user belongs to it, as Filament's `tenantMiddleware`: it may read the tenant
+    /// with [`tenancy::key`].
+    pub fn tenant_middleware(mut self, middleware: impl IntoMiddleware) -> Self {
+        self.tenancy.middleware.append(middleware);
+        self
+    }
+
+    /// Adds items to the tenant menu, below the user's other tenants: links, and typed
+    /// [`UserMenuAction`](crate::action::UserMenuAction)s, which run for the user at
+    /// `{panel}/{tenant}/tenant-menu/actions/{name}`, under the tenant:
+    ///
+    /// ```ignore
+    /// panel.tenant_menu_items([MenuItem::new("Style guide").url("/style-guide").icon(Icon::BookOpen)])
+    /// ```
+    ///
+    /// The panel fails to boot when a link has no [`url`](MenuItem::url), or two actions share a name.
+    pub fn tenant_menu_items(mut self, items: impl IntoIterator<Item = MenuItem<U>>) -> Self {
+        for item in items {
+            if !item.has_target() {
+                self.checks.problem(
+                    "a tenant menu item has no URL: give it one, as in `MenuItem::new(\"Style guide\").url(\"/style-guide\")`"
+                        .to_owned(),
+                );
+            }
+            if let Some(action) = item.menu_action()
+                && self.tenant_menu_action(action.name()).is_some()
+            {
+                self.checks
+                    .problem(format!("the tenant menu has the action `{}` twice", action.name()));
+            }
+            self.tenancy.menu_items.push(item);
+        }
+        self
+    }
+
+    /// Leaves the user's other tenants out of the tenant menu, which keeps its items, as Filament's
+    /// `tenantSwitcher(false)`.
+    pub fn without_tenant_switcher(mut self) -> Self {
+        self.tenancy.has_switcher = false;
+        self
+    }
+
+    /// Leaves out the tenant menu, its switcher and its items with it, as Filament's
+    /// `tenantMenu(false)`.
+    pub fn without_tenant_menu(mut self) -> Self {
+        self.tenancy.has_menu = false;
+        self
+    }
+
+    /// Adds the schema page `P` that registers a new tenant, at its slug under the panel's own path,
+    /// such as `{panel}/new`, outside any tenant, as Filament's `tenantRegistration`: the one that
+    /// `make:halogen-page RegisterPublication --tenant-registration` writes, whose `submit` creates the
+    /// tenant with the user as its first member and leads to [`tenancy::url`]. The tenant menu links
+    /// to it for the users whom its policy allows, and a user who belongs to no tenant lands there.
+    /// The page has no item in the sidebar, which belongs to a tenant.
+    ///
+    /// The panel fails to boot as with [`page`](Self::page), and without [`tenant`](Self::tenant).
+    pub fn tenant_registration<P: Page<User = U>>(mut self) -> Self {
+        self = self.page::<P>();
+        self.tenancy.registration = Some(TenantPage::of::<P>());
+        self
+    }
+
+    /// Adds the schema page `P` that edits the current tenant, at its slug under the tenant, such as
+    /// `{panel}/{tenant}/profile`, as Filament's `tenantProfile`: the one that
+    /// `make:halogen-page EditPublicationProfile --tenant-profile` writes, whose `mount` reads the
+    /// tenant with [`tenancy::key`] and whose `submit` updates it. The tenant menu links to it for the
+    /// users whom its policy allows, in place of an item in the sidebar.
+    ///
+    /// The panel fails to boot as with [`page`](Self::page), and without [`tenant`](Self::tenant).
+    pub fn tenant_profile<P: Page<User = U>>(mut self) -> Self {
+        self = self.page::<P>();
+        self.tenancy.profile = Some(TenantPage::of::<P>());
+        self
+    }
 }
 
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
@@ -1748,8 +1892,19 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         self.brand_name.as_deref().unwrap_or_default()
     }
 
-    /// The absolute URL of `path` under the panel's, on its [`domain`](Panel::domain) when it has one.
+    /// The absolute URL of `path` under the request's tenant in a panel with
+    /// [`tenant`](Panel::tenant)s, `{panel}/{tenant}{path}`, or else under the panel's own path, on
+    /// its [`domain`](Panel::domain) when it has one: the URL of a page, a resource or a write.
     pub(crate) fn url(&self, path: &str) -> String {
+        match self.tenant_path() {
+            Some(tenant) => self.root_url(&format!("{tenant}{path}")),
+            None => self.root_url(path),
+        }
+    }
+
+    /// The absolute URL of `path` under the panel's own path, on its [`domain`](Panel::domain) when it
+    /// has one, whatever the request's tenant: the URL of a login page, or of the user's account.
+    pub(crate) fn root_url(&self, path: &str) -> String {
         match &self.domain {
             Some(_) => match (self.root)() {
                 Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
@@ -1759,10 +1914,43 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
+    /// The path that the request's pages and resources answer under: `{panel}/{tenant}` under a
+    /// tenant, or else the panel's own path.
+    pub(crate) fn base_path(&self) -> String {
+        format!("{}{}", self.path, self.tenant_path().unwrap_or_default())
+    }
+
+    /// The request's tenant's path under the panel's, `/{tenant}` or `/{prefix}/{tenant}`, when the
+    /// request is this panel's and [`IdentifyTenant`](crate::http::middleware::IdentifyTenant) found
+    /// its tenant.
+    fn tenant_path(&self) -> Option<String> {
+        if !self.tenancy.is_enabled() || !self.is_current() {
+            return None;
+        }
+        let current = tenancy::current()?;
+        Some(tenancy::tenant_path(
+            self.tenancy.route_prefix.as_deref(),
+            &current.segment,
+        ))
+    }
+
+    /// Whether the panel serves the current request, or served the request that dispatched the job.
+    fn is_current(&self) -> bool {
+        laravel::context::Context::current()
+            .and_then(|_| laravel::context::get_hidden::<String>(CURRENT))
+            .is_some_and(|current| current == self.id.name)
+    }
+
+    /// Whether the panel has tenants and the request identified none, as on the page that registers a
+    /// tenant: its navigation, which leads into a tenant, is then empty.
+    pub(crate) fn is_outside_tenant(&self) -> bool {
+        self.tenancy.is_enabled() && self.tenant_path().is_none()
+    }
+
     /// The page where users log in: the panel's, or else the application's.
     pub(crate) fn login_url(&self) -> String {
         if self.login.is_some() {
-            self.url(&format!("/{}", self.auth_slugs.login))
+            self.root_url(&format!("/{}", self.auth_slugs.login))
         } else {
             laravel::url::to("/")
         }
@@ -2089,6 +2277,7 @@ impl<U> Clone for AnyPanel<U> {
             exports_retention: self.exports_retention,
             allows_public_files_disk: self.allows_public_files_disk,
             has_readiness_route: self.has_readiness_route,
+            tenancy: self.tenancy.clone(),
         }
     }
 }

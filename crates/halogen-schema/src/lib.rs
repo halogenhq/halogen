@@ -111,7 +111,9 @@ impl<'de> Deserialize<'de> for Version {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
-    /// The URL path the panel serves under, such as `/admin`.
+    /// The URL path that the page's panel routes answer under, which the renderer builds the URLs of
+    /// the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel
+    /// with tenants, the current tenant's, such as `/admin/forge`.
     pub path: String,
     /// The panel's name, which the sidebar and the page titles show.
     pub brand_name: String,

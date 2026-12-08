@@ -1510,7 +1510,9 @@ export type FileUrls = { [key in string]: { [key in string]: string } };
  */
 export type Panel = {
 /**
- * The URL path the panel serves under, such as `/admin`.
+ * The URL path that the page's panel routes answer under, which the renderer builds the URLs of
+ * the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel
+ * with tenants, the current tenant's, such as `/admin/forge`.
  */
 path: string,
 /**

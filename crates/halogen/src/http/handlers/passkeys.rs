@@ -16,6 +16,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
 use crate::panel::AnyPanel;
+use crate::tenancy::Segments;
 use crate::{Notification, Panel, Status};
 
 #[laravel::input]
@@ -79,7 +80,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
 pub async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
     let passkeys = passkeys(&panel)?;
     attempt(&panel, &user).await?;

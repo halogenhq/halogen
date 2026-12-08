@@ -8,6 +8,7 @@ use crate::PanelId;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
+use crate::tenancy::Segments;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -21,7 +22,7 @@ pub struct UpdateNotification {
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateNotification>,
 ) -> laravel::Result<Redirect> {
     let store = store(&panel)?;
@@ -36,7 +37,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
 pub async fn destroy<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
     store(&panel)?.remove(&user, &id).await?;
     Ok(Redirect::back())

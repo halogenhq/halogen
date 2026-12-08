@@ -499,6 +499,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
             );
         }
         problems.extend(self.multi_factor_authentication_problem());
+        problems.extend(self.tenancy_problems());
         problems.extend(crate::navigation::problems(self));
         problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;
@@ -621,6 +622,47 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
 }
 
 impl<U> crate::panel::AnyPanel<U> {
+    /// The problems of the panel's tenancy: a tenant's setting without
+    /// [`tenant`](crate::Panel::tenant), a slug attribute of another model than the tenants', and
+    /// guest access, since a guest belongs to no tenant.
+    fn tenancy_problems(&self) -> Vec<String> {
+        let tenancy = &self.tenancy;
+        let Some((model, model_name)) = tenancy.model() else {
+            let settings = [
+                tenancy.slug_attribute.map(|_| "`tenant_slug_attribute`"),
+                tenancy.route_prefix.as_ref().map(|_| "`tenant_route_prefix`"),
+                (!tenancy.menu_items.is_empty()).then_some("`tenant_menu_items`"),
+                tenancy.registration.map(|_| "`tenant_registration`"),
+                tenancy.profile.map(|_| "`tenant_profile`"),
+            ];
+            let settings: Vec<&str> = settings.into_iter().flatten().collect();
+            return match settings.is_empty() {
+                true => Vec::new(),
+                false => vec![format!(
+                    "it sets {} without tenants: name them with `.tenant::<T>()`",
+                    and_list(&settings)
+                )],
+            };
+        };
+        let mut problems = Vec::new();
+        if let Some(attribute) = tenancy.slug_attribute
+            && attribute.model != model
+        {
+            problems.push(format!(
+                "its tenant slug attribute `{}` is a column of `{}`, not of its tenants' `{model_name}`",
+                attribute.column, attribute.model_name,
+            ));
+        }
+        if self.guest_access {
+            problems.push(
+                "it has tenants and guest access, but a guest belongs to no tenant, under which the panel's pages \
+                 answer: drop `guest_access()`"
+                    .to_owned(),
+            );
+        }
+        problems
+    }
+
     /// The problems of the asset modules' manifests: a host's module that lists another schema
     /// version, and each component that the host renders and that no module that the panel loads
     /// lists. Without a renderer, which is a problem of its own, every module counts.

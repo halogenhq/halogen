@@ -6,6 +6,7 @@ use crate::http::precognition::{self, Precognition};
 use crate::page::PanelPage;
 use crate::panel::AnyPanel;
 use crate::schema::Status;
+use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, Panel};
 
 /// Runs an action in the header of a page, schema or custom, `POST {panel}/{slug}/actions/{action}`,
@@ -15,7 +16,7 @@ use crate::{ActionResult, Notification, Panel};
 pub async fn store<P: PanelPage, I: PanelId>(
     panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
-    Params(action): Params<String>,
+    Params(Segments(action)): Params<Segments<String>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let (page, actions) = panel.find_page_actions::<P>()?;

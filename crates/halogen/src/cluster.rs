@@ -232,7 +232,8 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
     request: Request,
 ) -> laravel::Result<Redirect> {
     let path = request.uri().path();
-    let slug = path.strip_prefix(&*panel.path).unwrap_or(path).trim_matches('/');
+    let base = panel.base_path();
+    let slug = path.strip_prefix(&*base).unwrap_or(path).trim_matches('/');
     let items = sub_navigation(&panel, &user, slug, None).await?;
     let first = items.into_iter().next().ok_or_else(|| laravel::abort(403))?;
     Ok(Redirect::to(first.url))

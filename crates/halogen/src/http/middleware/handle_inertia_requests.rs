@@ -74,9 +74,16 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
         let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
+        // The tenant that the route names, which `IdentifyTenant` identifies after this runs: the lazy
+        // props below read the identified one.
+        let route = request.current_route();
+        let tenant_segment = route
+            .and_then(|route| route.param("tenant"))
+            .filter(|_| self.0.tenancy.is_enabled());
+        let outside_tenant = self.0.tenancy.is_enabled() && tenant_segment.is_none();
         let has_badges = member
             .as_ref()
-            .is_some_and(|user| navigation::has_badges(&self.0, user));
+            .is_some_and(|user| navigation::has_badges(&self.0, user, !outside_tenant));
         let panel = schema::Panel {
             path: self.0.path.to_string(),
             brand_name: self.0.brand().into(),
@@ -123,8 +130,12 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
                     position: self.0.shell.bell_position(self.0.database_notifications_position),
                 }),
-            // The palette searches the records of a user the panel lets in.
-            global_search: member.as_ref().and_then(|_| self.0.global_search_schema()),
+            // The palette searches the records of a user the panel lets in, under a tenant in a panel
+            // with tenants.
+            global_search: member
+                .as_ref()
+                .filter(|_| !outside_tenant)
+                .and_then(|_| self.0.global_search_schema()),
             login_url: user.is_none().then(|| self.0.login_url()),
             home_url: self.0.home_url.as_deref().map(Into::into),
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
@@ -144,10 +155,27 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         };
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
-            panel = self.with_navigation(panel, user, attributes, &locale);
+            panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
         } else if user.is_none() && self.0.guest_access {
             panel = self.with_guest_navigation(panel, &locale);
         }
+        if self.0.tenancy.is_enabled() {
+            panel = self.with_tenant(panel, member.clone());
+        }
+        // The user's other tenants, which the tenant menu asks for as it opens.
+        let tenants = member
+            .clone()
+            .filter(|_| tenant_segment.is_some() && self.0.tenancy.has_menu && self.0.tenancy.has_switcher)
+            .map(|user| {
+                let (shell, switch_path) = (
+                    self.0.clone(),
+                    match route {
+                        Some(route) => crate::tenancy::switch_path(route.uri(), request.uri().path()),
+                        None => String::new(),
+                    },
+                );
+                inertia::optional(async move || navigation::tenants(&shell, &user, &switch_path).await)
+            });
         let panel_user = user
             .as_ref()
             .zip(attributes.as_ref())
@@ -186,7 +214,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             && member.is_some()
             && crate::auth::impersonation::is_impersonating(request.session()?))
         .then(|| schema::props::Impersonation {
-            stop_url: self.0.url("/impersonation"),
+            stop_url: self.0.root_url("/impersonation"),
         });
         let notifications = self.0.database_notifications.clone().zip(member);
         let mut props = props! {
@@ -202,6 +230,9 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         }
         if let Some(queued_runs) = queued_runs {
             props = props.with("queuedRuns", queued_runs);
+        }
+        if let Some(tenants) = tenants {
+            props = props.with("tenants", tenants);
         }
         if let Some((store, user)) = notifications {
             props = database_notifications(props, store, user, live_count);
@@ -251,7 +282,7 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     /// [`guest_access`](Panel::guest_access), as a `once` prop that every guest shares, and no user
     /// menu.
     fn with_guest_navigation(&self, panel: Props, locale: &str) -> Props {
-        let key = navigation::key(&self.0, &Value::Null, locale);
+        let key = navigation::key(&self.0, &Value::Null, None, locale);
         let shell = self.0.clone();
         panel.with(
             "navigation",
@@ -260,11 +291,25 @@ impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
         )
     }
 
-    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see, as
-    /// `once` props under [`navigation::key`]: the browser keeps them from page to page, and a visit
-    /// from a page that has them computes neither.
-    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, locale: &str) -> Props {
-        let key = navigation::key(&self.0, attributes, locale);
+    /// `panel` with the path that the page's routes answer under, the tenant's once `IdentifyTenant`
+    /// found it, and the tenant that heads the tenant menu, as `member`, a user the panel lets in,
+    /// sees it, or none.
+    fn with_tenant(&self, panel: Props, member: Option<U>) -> Props {
+        let (shell, tenant_shell) = (self.0.clone(), self.0.clone());
+        panel.with("path", inertia::lazy(async move || shell.base_path())).with(
+            "tenant",
+            inertia::lazy(async move || match &member {
+                Some(user) => navigation::tenant(&tenant_shell, user).await,
+                None => Ok(None),
+            }),
+        )
+    }
+
+    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see under
+    /// the tenant whose segment the URL names, as `once` props under [`navigation::key`]: the browser
+    /// keeps them from page to page, and a visit from a page that has them computes neither.
+    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, tenant: Option<&str>, locale: &str) -> Props {
+        let key = navigation::key(&self.0, attributes, tenant, locale);
         let (shell, member) = (self.0.clone(), user.clone());
         let panel = panel.with(
             "navigation",

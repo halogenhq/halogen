@@ -13,6 +13,7 @@ use crate::http::PanelUser;
 use crate::relation_manager::Owner;
 use crate::resource::{RecordPage, Resource};
 use crate::schema::{FormActionResult, Operation, RecordActionState};
+use crate::tenancy::Segments;
 
 /// A run of a form action: the save of the page the form is on, the record's route key on the edit
 /// page, and the form's state, by field, as the browser holds it.
@@ -36,7 +37,7 @@ pub struct FormActionRun {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, action)): Params<(String, String)>,
+    Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<FormActionRun>,
 ) -> laravel::Result<Json<FormActionResult>> {
     let resource = panel.find(&slug)?;
@@ -80,6 +81,7 @@ pub(super) async fn states<U: PanelUser>(
 
 pub mod pages {
     use crate::PanelId;
+    use crate::tenancy::Segments;
     use std::collections::BTreeMap;
 
     use laravel::prelude::*;
@@ -109,7 +111,7 @@ pub mod pages {
     pub async fn store<P: Page, I: PanelId>(
         panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
-        Params(action): Params<String>,
+        Params(Segments(action)): Params<Segments<String>>,
         input: ValidRequest<PageFormActionRun>,
     ) -> laravel::Result<Json<FormActionResult>> {
         let page = panel.find_page::<P>()?;

@@ -10,6 +10,7 @@ use crate::form::fields::rich_editor::Content;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::schema::{RichEditorBlockForm, RichEditorBlockPreview, SelectOption};
+use crate::tenancy::Segments;
 
 /// The rich content of the editor `field` of the resource `slug`'s form, which `user` sees and may
 /// use: a `403` when the field is hidden from them or the resource's policy allows them neither to
@@ -38,7 +39,7 @@ async fn editor<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, field: 
 pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field)): Params<(String, String)>,
+    Params(Segments((slug, field))): Params<Segments<(String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let content = editor(&panel, &user, &slug, &field).await?;
@@ -62,7 +63,7 @@ pub(crate) async fn mentions<U: PanelUser, I: PanelId>(
 pub(crate) async fn block_form<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field, block)): Params<(String, String, String)>,
+    Params(Segments((slug, field, block))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<Json<RichEditorBlockForm>> {
     let content = editor(&panel, &user, &slug, &field).await?;
     let block = content.block(&block).ok_or_else(|| laravel::abort(404))?;
@@ -79,7 +80,7 @@ pub(crate) async fn block_form<U: PanelUser, I: PanelId>(
 pub(crate) async fn block_preview<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field, block)): Params<(String, String, String)>,
+    Params(Segments((slug, field, block))): Params<Segments<(String, String, String)>>,
     Json(values): Json<Map<String, Value>>,
 ) -> laravel::Result<Json<RichEditorBlockPreview>> {
     let content = editor(&panel, &user, &slug, &field).await?;
@@ -96,7 +97,7 @@ pub(crate) async fn block_preview<U: PanelUser, I: PanelId>(
 pub(crate) async fn stored_block_preview<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, field, block)): Params<(String, String, String)>,
+    Params(Segments((slug, field, block))): Params<Segments<(String, String, String)>>,
     Json(config): Json<Value>,
 ) -> laravel::Result<Json<RichEditorBlockPreview>> {
     let content = editor(&panel, &user, &slug, &field).await?;

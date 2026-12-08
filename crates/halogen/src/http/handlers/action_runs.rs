@@ -13,6 +13,7 @@ use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::panel::AnyPanel;
 use crate::schema::{BuiltinActionName, Status};
+use crate::tenancy::Segments;
 use crate::{Notification, Panel, Resource};
 
 /// How long the link to a download action's file works, once.
@@ -63,7 +64,7 @@ struct PendingDownload {
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, action)): Params<(String, String, String)>,
+    Params(Segments((slug, key, action))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
@@ -125,7 +126,8 @@ pub(super) async fn run<U: PanelUser, I: PanelId>(
                 };
                 let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
                 cache::put(&download_key(&token), pending, lifetime).await?;
-                let link = url::temporary_signed_route(downloads::show::<U, I>, lifetime, (slug, token))?;
+                let params = crate::tenancy::with_tenant([("resource", slug), ("token", token)]);
+                let link = url::temporary_signed_route(downloads::show::<U, I>, lifetime, params)?;
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
@@ -224,6 +226,7 @@ fn download_key(token: &str) -> String {
 
 pub mod downloads {
     use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -242,7 +245,7 @@ pub mod downloads {
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, token)): Params<(String, String)>,
+        Params(Segments((slug, token))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let key = download_key(&token);
         // Of visits at the same time, only the one whose delete removes the entry goes on.
@@ -276,6 +279,7 @@ pub mod downloads {
 
 /// The user's runs of queued actions (see [`crate::action::QueuedRun`]).
 pub mod queued {
+    use crate::tenancy::Segments;
     use laravel::prelude::*;
 
     use crate::http::PanelUser;
@@ -286,7 +290,7 @@ pub mod queued {
     /// that isn't one of the user's runs that go on, which keeps another user's run out of reach.
     pub async fn destroy<U: PanelUser>(
         Authenticated(user): Authenticated<U>,
-        Params(id): Params<String>,
+        Params(Segments(id)): Params<Segments<String>>,
     ) -> laravel::Result<Redirect> {
         crate::action::queued::cancel(&user, &id).await?;
         Ok(Redirect::back())

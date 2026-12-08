@@ -29,6 +29,7 @@ use crate::resource::{FormRecord, IndexRecords, Narrowing, RecordPage, SavedReco
 use crate::schema::props::RecordGroup;
 use crate::schema::{self, BuiltinActionName, Operation, RecordActionState, Status};
 use crate::table::option_text;
+use crate::tenancy::{FiveSegments, Segments};
 use crate::{Notification, Panel, Resource};
 
 /// The manager of `relation` on the record of `slug` whose route key is `key`, bound to it as its
@@ -339,7 +340,7 @@ pub(super) async fn manager_page<U: PanelUser>(
 pub async fn store<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, relation)): Params<(String, String, String)>,
+    Params(Segments((slug, key, relation))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
@@ -383,7 +384,7 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 pub async fn edit<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
+    Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<Value>> {
     let viewing = query_value(&request, "operation").as_deref() == Some(Operation::View.as_str());
@@ -428,7 +429,7 @@ pub async fn edit<U: PanelUser, I: PanelId>(
 pub async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
+    Params(Segments((slug, key, relation, related_key))): Params<Segments<(String, String, String, String)>>,
     Json(mut input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let manager = bind(&panel, &user, &slug, &key, &relation).await?;
@@ -477,7 +478,7 @@ pub mod actions {
     pub async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, relation, related_key, action)): Params<(String, String, String, String, String)>,
+        Params(Segments((slug, key, relation, related_key, action))): Params<Segments<FiveSegments>>,
         request: Request,
     ) -> laravel::Result<Response> {
         let input: Map<String, Value> = request.json()?;
@@ -546,7 +547,7 @@ pub mod bulk_actions {
     pub async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, relation, action)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
         input: ValidRequest<BulkActionRun>,
     ) -> laravel::Result<Response> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
@@ -616,7 +617,7 @@ pub mod links {
     pub async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, relation, action, field)): Params<(String, String, String, String, String)>,
+        Params(Segments((slug, key, relation, action, field))): Params<Segments<FiveSegments>>,
         request: Request,
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         if field != LINKED {
@@ -633,7 +634,7 @@ pub mod links {
     pub async fn store<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, relation, action)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, relation, action))): Params<Segments<(String, String, String, String)>>,
         Json(input): Json<Map<String, Value>>,
     ) -> laravel::Result<Response> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;
@@ -670,7 +671,7 @@ pub mod field_options {
     pub async fn index<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, key, relation, field)): Params<(String, String, String, String)>,
+        Params(Segments((slug, key, relation, field))): Params<Segments<(String, String, String, String)>>,
         request: Request,
     ) -> laravel::Result<Json<Vec<schema::SelectOption>>> {
         let manager = bind(&panel, &user, &slug, &key, &relation).await?;

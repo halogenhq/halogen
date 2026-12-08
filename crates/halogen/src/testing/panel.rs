@@ -106,6 +106,13 @@ fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> Str
 }
 
 impl<'a, U, T> TestPanel<'a, U, T> {
+    /// Moves the requests to the path that `path` gives for the application and the current path, as
+    /// [`tenant`](Self::tenant) does to a tenant's.
+    pub(super) fn rebase(mut self, path: impl FnOnce(&'a Application, &str) -> String) -> Self {
+        self.path = path(self.app, &self.path);
+        self
+    }
+
     /// Sends the requests of a nested resource to its pages under the record of the resource `P`
     /// whose route key is `key`: `under::<MeetupResource>(meetup.id).index::<AgendaItemResource>()`
     /// lists the meetup's agenda at `/admin/meetups/1/agenda-items`.

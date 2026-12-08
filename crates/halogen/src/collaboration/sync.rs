@@ -31,6 +31,7 @@ use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord};
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
+use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
 /// The message that relays an update on the document's channel.
@@ -57,7 +58,7 @@ const ATTACHED: &str = "halogen.collaboration.attached";
 pub(crate) async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, record, field)): Params<(String, String, String)>,
+    Params(Segments((slug, record, field))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<CollaborationSync>> {
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
@@ -90,7 +91,7 @@ pub(crate) async fn show<U: PanelUser, I: PanelId>(
 pub(crate) async fn update<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, record, field)): Params<(String, String, String)>,
+    Params(Segments((slug, record, field))): Params<Segments<(String, String, String)>>,
     Json(body): Json<Map<String, Value>>,
 ) -> laravel::Result<Json<CollaborationAccepted>> {
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
@@ -167,7 +168,7 @@ pub(crate) fn channel(panel: &str, resource: &str, key: &str, field: &str) -> St
 pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((resource, key, field)): Params<(String, String, String)>,
+    Params(Segments((resource, key, field))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<bool> {
     let Some(found) = panel
         .resources
