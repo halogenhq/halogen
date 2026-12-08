@@ -34,7 +34,31 @@ export class BrowserErrors {
     }
 }
 
-export const test = base.extend<{ errors: BrowserErrors; run: string; renderer: string }>({
+/**
+ * One blank map tile, which answers the venue map picker's requests for OpenStreetMap's tiles in every context, so
+ * that no scenario reaches the network and every screenshot of the map is the same.
+ */
+const BLANK_TILE = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+    'base64',
+);
+
+const blankTiles = (context: BrowserContext) =>
+    context.route('https://tile.openstreetmap.org/**', (route) =>
+        route.fulfill({ contentType: 'image/png', body: BLANK_TILE }),
+    );
+
+export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: string; renderer: string }>({
+    tiles: [
+        async ({ browser, context }, use) => {
+            const route = (context: BrowserContext) => void blankTiles(context);
+            await blankTiles(context);
+            browser.on('context', route);
+            await use();
+            browser.off('context', route);
+        },
+        { auto: true },
+    ],
     errors: [
         async ({ browser, context }, use) => {
             const errors = new BrowserErrors();
