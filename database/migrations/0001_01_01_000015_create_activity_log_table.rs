@@ -10,6 +10,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("record_key").nullable();
             table.string("event");
             table.string("batch").nullable();
+            table.string("tenant").nullable();
             table.json("changes");
             table.timestamp("created_at");
 

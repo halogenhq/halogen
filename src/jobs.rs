@@ -24,6 +24,7 @@ impl ReindexPost {
             record_key: Some(self.post_id.to_string()),
             event: "reindexed".to_owned(),
             batch: None,
+            tenant: None,
             changes: Vec::new(),
         })
         .await
