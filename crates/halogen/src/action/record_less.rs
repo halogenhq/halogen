@@ -115,7 +115,7 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
     /// # Panics
     ///
     /// When the modal can't be submitted (see [`check_modal`]), or the definition requires a record's
-    /// version or is undoable, which an action on no record has no record for.
+    /// version, is undoable or queued, which an action on no record has no record for.
     pub(super) fn defined<I: Input>(name: &str, mut definition: ActionDefinition<(), I>) -> (Self, Option<Form<I>>) {
         check_modal(name, definition.form.as_ref());
         assert!(
@@ -125,6 +125,10 @@ impl<U: Send + Sync + 'static> RecordLessAction<U> {
         assert!(
             !definition.undoable,
             "the action `{name}` runs on no record, so it changes no record's values to undo",
+        );
+        assert!(
+            !definition.queued,
+            "the action `{name}` runs on no record: only a record or bulk action runs on the queue",
         );
         let action = Self {
             schema: definition.to_schema(name),

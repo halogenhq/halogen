@@ -292,6 +292,14 @@ pub trait Resource<U>: Send + Sync {
         false
     }
 
+    /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's
+    /// own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and follows it among `user`'s
+    /// runs. A `404` by default, as for a relation manager, whose actions run during the request.
+    fn queue_run<'a>(&'a self, user: &'a U, run: crate::action::QueuedRun) -> BoxFuture<'a, ()> {
+        let _ = (user, run);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
     /// Whether the panel's global search looks in the resource's records, as
     /// `globally_searchable_attributes` opts it in (see [`global_search`](crate::global_search)).
     fn is_globally_searchable(&self) -> bool {

@@ -1425,35 +1425,125 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     // A notification of a queue batch's callback, sent to a user who receives the panel's database
-    // notifications. The panel's export and import ask for them before they dispatch the batch, so a
-    // user who doesn't receive them never gets here.
+    // notifications. The panel's export and import ask for them before they dispatch the batch, and a
+    // queued action's run checks it, so a user who doesn't receive them never gets here.
     let notify = quote! {
         struct Notifies<'a, T>(&'a T);
 
         trait Sends {
+            fn can_send(&self) -> ::laravel::Result<()>;
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
         }
 
         impl<T: ::laravel::notification::Receives<::halogen::Database> + Sync> Sends for Notifies<'_, T> {
+            fn can_send(&self) -> ::laravel::Result<()> {
+                ::core::result::Result::Ok(())
+            }
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
                 notification.send_to_database(self.0).await
             }
         }
 
         trait CannotSend {
+            fn can_send(&self) -> ::laravel::Result<()>;
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
         }
 
         impl<T> CannotSend for &Notifies<'_, T> {
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
-                let _ = notification;
+            fn can_send(&self) -> ::laravel::Result<()> {
                 ::core::result::Result::Err(::laravel::Error::msg(
                     "the panel's user doesn't receive database notifications: add `#[halogen::database_notification]`",
                 ))
             }
+
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
+                let _ = notification;
+                self.can_send()
+            }
         }
     };
-    let notify = (export.is_some() || import.is_some()).then_some(notify);
+    let notify = manager.is_none().then_some(notify);
+    // The jobs of the resource's queued actions (P39): a job for each chunk of a run's records, and
+    // the batch's callback, which notifies the user who ran the action.
+    let queued_job = format_ident!("{resource}QueuedRun");
+    let queued_finished = format_ident!("{resource}QueuedRunFinished");
+    let queued_items = manager.is_none().then(|| {
+        quote! {
+            impl ::halogen::action::QueuedActions for #resource {
+                type Job = #queued_job;
+                type Finished = #queued_finished;
+            }
+
+            /// A job of a queued action's run, on one chunk of its records.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #queued_job {
+                user: #user,
+                run: ::halogen::action::QueuedRun,
+                chunk: u64,
+            }
+
+            #[::laravel::queue::job]
+            impl #queued_job {
+                async fn handle(self) -> ::laravel::Result<()> {
+                    ::halogen::macro_support::run_chunk(&self.user, &self.run, self.chunk).await
+                }
+            }
+
+            /// The callback of a queued action's batch, which notifies the user who ran the action of
+            /// what it did, once every job has run or the run was cancelled.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #queued_finished {
+                user: #user,
+                run: ::halogen::action::QueuedRun,
+            }
+
+            #[::laravel::queue::callback]
+            impl #queued_finished {
+                async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
+                    let notification = ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await?;
+                    (&Notifies(&self.user)).send(notification).await
+                }
+            }
+        }
+    });
+    let queue_method = manager.is_none().then(|| {
+        quote! {
+            fn queue_run<'a>(
+                &'a self,
+                user: &'a #user,
+                run: ::halogen::action::QueuedRun,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    (&Notifies(user)).can_send()?;
+                    let run = match run.kind() {
+                        ::halogen::action::QueuedKind::Bulk => self.toolbar_actions.find(run.action())?.plan(run),
+                        ::halogen::action::QueuedKind::Record { .. } => run,
+                    };
+                    let jobs: ::std::vec::Vec<#queued_job> = (0..run.chunks())
+                        .map(|chunk| #queued_job {
+                            user: ::core::clone::Clone::clone(user),
+                            run: run.chunk(chunk),
+                            chunk,
+                        })
+                        .collect();
+                    // A job that fails leaves the others to run: the notification counts its records
+                    // as not run.
+                    let batch = ::laravel::queue::batch(jobs)
+                        .name(run.batch_name())
+                        .allow_failures()
+                        .finally(#queued_finished {
+                            user: ::core::clone::Clone::clone(user),
+                            run: ::core::clone::Clone::clone(&run),
+                        })
+                        .await?;
+                    ::halogen::macro_support::follow_run(user, &run, batch).await
+                })
+            }
+        }
+    });
     // The columns that an import looks a record up by: its own form's, to update a record, and a
     // related resource's, for a relationship column.
     let mut lookup_columns = columns.clone();
@@ -2171,6 +2261,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 #ability_method
                 #share_views_method
                 #export_method
+                #queue_method
 
                 #import_methods
                 #global_search_methods
@@ -2795,6 +2886,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #notify
 
             #export_items
+            #queued_items
 
             #import_items
 
@@ -4862,7 +4954,16 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         // in one transaction, once the selection is read.
         let together = run.is_atomic() || run.handles_all();
         let mut allowed = ::std::vec::Vec::new();
-        for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
+        // A run during the request stops between two records once it has spent its time, rather
+        // than meet the request's timeout halfway, and the toast tells what it didn't get to.
+        let budget = ::halogen::macro_support::TimeBudget::start::<#user>().await?;
+        for (index, chunk) in keys.chunks(::halogen::macro_support::BULK_CHUNK).enumerate() {
+            if !together && budget.is_spent() {
+                for key in &keys[index * ::halogen::macro_support::BULK_CHUNK..] {
+                    outcome.set(key, ::core::option::Option::None, budget.not_attempted());
+                }
+                break;
+            }
             let keys: ::std::vec::Vec<RouteKey> =
                 chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
             let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
@@ -4881,6 +4982,10 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                     // Not attempted until the run gets to it.
                     outcome.set(&key, title, ::halogen::action::RecordOutcome::NotAttempted(::core::option::Option::None));
                     allowed.push(key);
+                    continue;
+                }
+                if budget.is_spent() {
+                    outcome.set(&key, title, budget.not_attempted());
                     continue;
                 }
                 // A run that fails, such as a delete that a foreign key restricts, rolls its

@@ -108,6 +108,11 @@ impl<U: PanelUser> MenuAction<U> {
             "the action `{}` runs on no record, so it changes no record's values to undo",
             A::NAME,
         );
+        assert!(
+            !definition.queued,
+            "the action `{}` runs on no record: only a record or bulk action runs on the queue",
+            A::NAME,
+        );
         Self {
             schema: definition.to_schema(A::NAME),
             visible: definition.visible,

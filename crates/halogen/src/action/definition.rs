@@ -101,6 +101,11 @@ impl<M> Default for PerRecord<M> {
 }
 
 impl<M> PerRecord<M> {
+    /// Whether the row shows the run's outcome at once (see [`ActionDefinition::optimistic`]).
+    pub(super) fn is_optimistic(&self) -> bool {
+        self.optimistic.is_some()
+    }
+
     fn is_set(&self) -> bool {
         self.label.is_some()
             || self.icon.is_some()
@@ -211,6 +216,7 @@ pub struct ActionDefinition<M, I = ()> {
     pub(super) replica: Replica<M>,
     pub(super) requires_version: bool,
     pub(super) undoable: bool,
+    pub(super) queued: bool,
 }
 
 impl<M: 'static, I: 'static> ActionDefinition<M, I> {
@@ -241,6 +247,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             replica: Replica::default(),
             requires_version: false,
             undoable: false,
+            queued: false,
         }
     }
 
@@ -552,6 +559,24 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         self
     }
 
+    /// Runs the action on the queue rather than during the request, and shows its progress until it
+    /// finishes. The request validates the input, authorizes the run and counts it against the
+    /// [`rate_limit`](Self::rate_limit), then answers at once. The run's jobs authorize each record
+    /// again, with the input validated again, as the user may have lost access since.
+    ///
+    /// A record action runs as one job. A bulk action freezes the selected keys and runs them in
+    /// chunks of 100 records, one job each, and a bulk collection action
+    /// runs as one job over every selected record that its user may run it on, under the same
+    /// [`max_selectable_records`](crate::table::Table::max_selectable_records). The user can cancel
+    /// the run while it goes, which skips the jobs that haven't started, and once it ends, a database
+    /// notification sums up what it did, so the panel needs
+    /// [`database_notifications`](crate::Panel::database_notifications). A queued action neither
+    /// downloads, nor shows its outcome at once, nor offers an undo.
+    pub fn queued(mut self) -> Self {
+        self.queued = true;
+        self
+    }
+
     /// The title of a bulk action's toast when it ran on every selected record, in place of the
     /// panel's count of them. The toast's body still counts what it skipped.
     pub fn success_notification_title(mut self, title: impl Into<Label>) -> Self {
@@ -622,6 +647,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             in_modal: self.in_modal,
             key_bindings: self.key_bindings.clone(),
             requires_version: self.requires_version,
+            queued: self.queued,
             ..schema::Action::default()
         };
         let label = self
