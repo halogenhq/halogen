@@ -102,7 +102,8 @@ export default function AppLayout({
                 {t('layout.skip_to_content')}
             </a>
             {place === 'sidebar' ? <AppSidebar /> : place === 'topbar' && <MobileSidebar />}
-            <SidebarInset>
+            {/* The page takes the room that the docked sidebar leaves, however wide its content would be. */}
+            <SidebarInset className="min-w-0">
                 {!panel.withoutTopbar && (
                     <AppSidebarHeader
                         title={title}
