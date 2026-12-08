@@ -12,7 +12,7 @@ use crate::{Panel, Resource};
 /// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;
 
-/// Assertions on the panel's [activity log](crate::activity_log), read from its store, as the
+/// Assertions on the panel's [activity log](mod@crate::activity_log), read from its store, as the
 /// record's timeline reads it:
 ///
 /// ```ignore
