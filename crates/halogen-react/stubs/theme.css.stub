@@ -1,9 +1,10 @@
 /*
  * The panel's stylesheet, which `Panel::theme` loads in place of Halogen's own. It imports Halogen's stylesheet, with
- * the Precision tokens and every class of Halogen's components, and Tailwind compiles it with the classes of your
- * components in one pass, so that `bg-primary` or `text-muted-foreground` follow the panel's colors, fonts and light and
- * dark modes, and every utility sits in Tailwind's own order. Override a token under `:root` or `.dark` below it, such
- * as `--radius`.
+ * the design tokens, the patterns' utilities and every class of Halogen's components, and Tailwind compiles it with the
+ * classes of your components in one pass, so that `bg-primary`, `text-muted-foreground` or `p-page` follow the panel's
+ * colors, fonts, density and light and dark modes, and every utility sits in Tailwind's own order. The tokens keep
+ * shadcn/ui's names, so a component written for shadcn/ui draws in the panel's colors. Override a token under `:root`
+ * or `.dark` below the import, such as `--radius` or `--primary`.
  *
  * The import stays the first rule: Halogen's stylesheet declares UI SDK's `ui-sdk` cascade layer before any other, so
  * that the components' own CSS sits under every class of Halogen's and yours.
