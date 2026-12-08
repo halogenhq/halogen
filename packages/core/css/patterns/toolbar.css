@@ -1,8 +1,9 @@
 /*
  * A toolbar: one row of controls that never wraps. A renderer measures the row and its items and marks each item that
  * doesn't fit with `data-overflow`, which takes it out of the row, still measurable, while its entry shows in the
- * toolbar's "More" menu (priority-plus). The items keep their order, the primary ones first, and `data-toolbar-end`
- * pushes an item and those after it to the row's end.
+ * toolbar's "More" menu (priority-plus). The items keep their order, the first ones kept longest, and
+ * `data-toolbar-end` pushes an item and those after it to the row's end. A toolbar's primary control
+ * (`data-toolbar-primary`) ends the row after the "More" button and never leaves it.
  */
 
 @utility overflow-toolbar {
@@ -21,5 +22,10 @@
 
     & > [data-toolbar-end] {
         margin-inline-start: auto;
+    }
+
+    & > [data-toolbar-primary] {
+        display: flex;
+        flex: none;
     }
 }

@@ -79,6 +79,40 @@ describe('Toolbar', () => {
         expect(outOfRow()).toEqual([false, false, false]);
         expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeTruthy();
     });
+
+    it('keeps the room of its primary control and of a menu that has entries of its own first', () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(200);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            if (this.hasAttribute('data-toolbar-more')) return { width: 30 } as DOMRect;
+            return { width: this.hasAttribute('data-toolbar-primary') ? 60 : 40 } as DOMRect;
+        });
+        render(
+            <Toolbar
+                items={items}
+                primary={<button type="button">Edit</button>}
+                menuEnd={<DropdownMenuItem>Delete</DropdownMenuItem>}
+                label="Post actions"
+            />,
+        );
+        // 200 less the primary (60) and the "More" button (30) with their gaps leaves room for two of the three.
+        expect(outOfRow()).toEqual([false, false, true]);
+        const toolbar = screen.getByRole('group', { name: 'Post actions' });
+        expect([...toolbar.children].at(-1)?.textContent).toBe('Edit');
+        expect(screen.getByRole('button', { name: 'More' }).closest('[data-overflow]')).toBeNull();
+    });
+
+    it('ends its "More" menu with its own entries, apart from the controls out of the row', async () => {
+        vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(100);
+        vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+            return { width: this.hasAttribute('data-toolbar-more') ? 30 : 40 } as DOMRect;
+        });
+        render(<Toolbar items={items} menuEnd={<DropdownMenuItem>Delete</DropdownMenuItem>} label="Post actions" />);
+        fireEvent.click(screen.getByRole('button', { name: 'More' }));
+        const menu = await screen.findByRole('menu');
+        expect(
+            [...menu.querySelectorAll('[role="menuitem"], [role="separator"]')].map((item) => item.textContent || '—'),
+        ).toEqual(['Schedule', 'Archive', '—', 'Delete']);
+    });
 });
 
 describe('PageHeader', () => {
@@ -87,13 +121,12 @@ describe('PageHeader', () => {
             <PageHeader
                 title="Posts"
                 description="Every story of the magazine."
-                actions={items}
-                actionsLabel="Actions"
+                actions={<Toolbar items={items} label="Actions" />}
             />,
         );
         expect(screen.getByRole('heading', { level: 1, name: 'Posts' })).toBeTruthy();
         expect(screen.getByText('Every story of the magazine.')).toBeTruthy();
-        expect(screen.getByRole('group', { name: 'Actions' })).toBeTruthy();
+        expect(screen.getByRole('group', { name: 'Actions' }).parentElement?.className).toBe('page-header-actions');
     });
 });
 

@@ -1288,7 +1288,7 @@ export type SubNavigationPosition = "start" | "end" | "top";
  */
 export type UserMenu = {
 /**
- * Where the menu shows, at the sidebar's foot unless set.
+ * Where the menu shows, at the end of the bar above the page unless set.
  */
 position?: UserMenuPosition,
 /**

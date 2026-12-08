@@ -1424,7 +1424,7 @@ mod tests {
     fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
         let panel = round_trip(Panel {
             user_menu: Some(UserMenu {
-                position: UserMenuPosition::Topbar,
+                position: UserMenuPosition::Sidebar,
                 groups: vec![vec![MenuItem {
                     label: "Profile".into(),
                     url: Some("/profile".into()),
@@ -1442,7 +1442,7 @@ mod tests {
         assert_eq!(
             panel["userMenu"],
             json!({
-                "position": "topbar",
+                "position": "sidebar",
                 "groups": [[{ "label": "Profile", "url": "/profile", "icon": "user" }]],
             })
         );
