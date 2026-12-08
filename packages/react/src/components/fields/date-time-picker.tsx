@@ -244,8 +244,8 @@ export function calendarProps(component: DateTimePicker, zone: string) {
 }
 
 /**
- * The box of a typed input, as Precision's `Input` draws it, at the registry's input height, so that it lines up with
- * the text inputs and selects of its row.
+ * The box of a typed input, as the registry's `Input` draws it at its input height, so that it lines up with the text
+ * inputs and selects of its row.
  */
 export const INPUT =
     'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
@@ -265,7 +265,7 @@ export function inputWidth(component: DateTimePicker) {
 
 const AFFIX = 'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
 
-/** The calendar's popup, as Precision's popover draws it, or a sheet on a small touch screen. */
+/** The calendar's popup, as the registry's popover draws it, or a sheet on a small touch screen. */
 export const POPUP =
     'z-50 rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-md outline-hidden data-[presentation=sheet]:rounded-b-none';
 

@@ -37,6 +37,23 @@ All notable changes to this project are documented in this file. The format foll
   - `#[halogen::resource(soft_deletes = Comment::deleted_at)]` puts a deleted record in the trash, which the lists, counts, relationship options and relation managers leave out, and requires the policy's `restore` and `force_delete`.
   - `TrashedFilter` brings the trash back into view, and `RestoreAction`, `ForceDeleteAction` and their bulk forms serve the records in it.
   - The delete of a soft-deleting resource skips its confirmation and offers Restore under its toast, for a record and for a selection.
+- **Layout by container size**
+  - `ContainerSize` (`Xs`, 20 rem, to `Xl7`, 80 rem) and `Responsive<T>`, in `halogen::form`, `halogen::table`, `halogen::widgets` and `halogen::schema`, size a component by the width of its own region: `Responsive::new(1).at(ContainerSize::Md, 2)`.
+  - `Columns` turns a bare count into as many columns as keep 14 rem each, for a form's, a layout's, a repeater's, a builder's block picker's, a list's cards' and a dashboard's columns and the filters form.
+  - `column_order` moves a field, a layout or an entry within its grid, at every size or at the sizes it names.
+  - `halogen::ScreenSize` names the window's breakpoints for what the screen itself decides, the sidebar's `breakpoint`.
+- **Lists**
+  - `card_title()`, `card_description()`, `card_badge()` and `card_meta()` place a column on the record's card below the window's `sm`, and a table that places none gets the record's title, its first badge column and two more as meta.
+  - A list's toolbar is one row: the search, the toolbar's actions with a "More" menu as it narrows, Filters, and a View button that holds "Sort by", "Group by", the column manager and the saved views, and on a narrow list the filters too.
+  - Selected records show a selection bar in the toolbar's row, with the count, "Select all", "Clear" and the bulk actions.
+- **Shell and look**
+  - `Panel::density(Density::Compact)` tightens the controls, rows, navigation items and gaps of the whole panel, which sets `data-halogen-density` on the layout's root.
+  - The bar above the page holds a search field that opens the command palette, then the bell and the user's avatar with the user menu.
+  - The design tokens add type roles (`text-small`, `text-label`, `text-section-title`, `text-page-title`, `text-stat`), layout sizes (`p-page`, `gap-sections`, `w-aside`, `h-topbar`), layers, elevation and the density's sizes beside shadcn/ui's names.
+- **Frontend**
+  - `@halogenhq/react` exports the page patterns, `PageHeader`, `Section`, `Toolbar`, `ActionButton`, `FilterTrigger`, `SelectionBar`, `EmptyState`, `Banner`, `DescriptionList`, `StickyActionBar`, `StatusBadge`, `ResponsiveDialog` and `ResponsiveDialogContent`, with their utilities in `@halogenhq/core/preset.css`, and `useIsBelow(ScreenSize)`.
+  - `@halogenhq/core` exports `COLOR_CLASSES` and `colorClass`, each schema color's classes in each of its roles, and `@halogenhq/core/page-cards` lays a page's form or infolist out in cards.
+  - The renderer's `npm run check` runs `ui:check`, which keeps `components/ui` exactly as the shadcn CLI writes it, and `values:check`, which refuses arbitrary values.
 - **Testing:** `halogen::testing` gains `update_column`, `under::<P>(key)` for a nested resource's pages, `record_page` and `submit_record_page`, and the page's `undo_url`, `toast_action_url` and `assert_no_toast_action`.
 
 ### Changed
@@ -44,6 +61,28 @@ All notable changes to this project are documented in this file. The format foll
 - **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
 - **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.
 - **A relation manager deletes its rows as the related resource does,** into the trash when that resource soft-deletes.
+- **What a page holds lays out by its region's width.** `Flex::from`, `Split::from`, `labeled_from`, a column's and a widget's `visible_from`, `grid`, `columns`, `content_grid`, `block_picker_columns`, `FiltersGrid::new` and `filters_form_columns` take a `ContainerSize` or a `Responsive` count; `Dashboard::columns` returns `Columns`; and `Sidebar::breakpoint` takes a `ScreenSize`. A bare `column_span` and `column_start` hold at every size, a section's `aside()` sits beside its content from its `3xl` container, and `inline_label()` from the field's `sm` container.
+- **A table's filters open from a Filters button** unless `filters_layout` says otherwise, the filters form lays out in four columns under the 14 rem rule, and the layouts beside the list show from its `3xl` container, or `4xl` in an aside.
+- **A page's header fills one primary action** and outlines the others, which move into a "More" menu as they stop fitting, with destructive actions at its end.
+- **An action's modal takes its width from the schema,** medium for a confirmation or a slide-over and twice extra large with fields, content or footer actions, and shows as a bottom sheet below the window's `sm`. `modal_icon` defaults to a warning on a danger action alone, and `modal_icon_color` to the action's color.
+- **A number input over a column that isn't an `Option` is required** wherever its page writes it without a default.
+- **Numbers show in the panel's locale** rather than the browser's.
+- **A page's form and View page draw in cards,** a section on its own and the fields between sections together, the table of contents marks the section in view, and read-only and disabled inputs look apart.
+- **The panel is comfortable by default,** with 36 px controls, and the user menu is the avatar at the end of the bar above the page unless `user_menu_position(UserMenuPosition::Sidebar)`.
+- **The tokens take shadcn/ui's names,** with a control's boundary as `--input`, `text-sm` at 14 px on a 20 px line, and the radius scale from shadcn's `--radius`, 0.375 rem. The UI primitives are the shadcn registry's files for the `ui-sdk-nova` style, unedited.
+
+### Fixed
+
+- **Lists:** pinned columns measure their offsets and scroll shadows on the scroller itself, so a table that mounts late or resizes keeps its pinned title clear of the checkboxes, with no header or cell cut under them; the sort select of the View menu shows its value and reads "Sort by" beside "Group by"; and a client-side table that matches nothing shows no "Showing 1 to 7".
+- **Forms:** a form opens without "Unsaved changes" when a field settles its value as it mounts; a wizard on a locked record moves between its steps and shows a refused validation rather than throwing, and its row of steps keeps its place when a step shows errors; the controls of one row start level whatever their required marks and affixes; and both ends of a date range open the calendar, at the width that the schema gives.
+- **Menus and toasts:** an action menu's group labels align with their items, the command palette's secondary text lines up, a modal's footer wraps its buttons on a phone with no empty icon space, and a toast rises above a form's sticky bar of buttons.
+
+### Removed
+
+- `halogen::schema::Breakpoint` and `Breakpoints<T>`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace.
+- `useIsMobile` from `@halogenhq/react`, which `useIsBelow` replaces.
+- The `--input-border` token and its `border-input-border` utility.
+- The Precision name of the design tokens, and the design directions under `docs/design/`.
 
 ## [0.1.0] - 2026-12-08
 

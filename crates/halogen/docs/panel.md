@@ -82,7 +82,7 @@ pub fn panel() -> Panel<User> {
         .manifest()
         .theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))
         .colors(Colors::new().primary("#1447e6"))
-        .icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])
+        .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
@@ -239,17 +239,26 @@ The panel's name heads the sidebar and ends every browser tab's title, as in "Po
 - `theme_color(ThemeColor::new("#f8f9fb").dark("#0d0e11"))` tints the browser's chrome around the page, such as a phone's status bar, in the color of the mode on screen.
 - `manifest()` serves a web app manifest at `{panel}/manifest.webmanifest`, made from the brand name, the panel's path, the touch icon and the theme color, so that the panel installs as an app of its own.
 
-### Precision
+### Design tokens
 
-Halogen draws the panel in its own design system, Precision. It has graphite surfaces under a single cobalt accent, Inter for text and JetBrains Mono for code, compact controls that grow to 44 px on touch screens, and motion that stops when the system asks for less of it. Every color, surface, line, font, radius, shadow, duration and density is a Precision token: a CSS variable with one value for light mode and another for dark. The tokens live in `@halogenhq/core`, so every renderer's stylesheet reads the same ones. In both modes, text has a contrast of at least 4.5:1 with its background. Every control's boundary and focus ring, like every mark of a chart, has at least 3:1. A [custom theme](#custom-theme) may override any of these variables.
+Halogen draws the panel in its own design system, on shadcn/ui's components and tokens. Its default theme has graphite surfaces under a single cobalt accent, Inter for text and JetBrains Mono for code, and motion that stops when the system asks for less of it. Every color, surface, line, font, radius, shadow, duration, size and layer is a token: a CSS variable with one value for light mode and another for dark, which Tailwind utilities such as `bg-primary`, `text-muted-foreground` and `rounded-lg` read.
+
+- **Colors** keep shadcn's names, such as `--background`, `--foreground`, `--primary`, `--muted-foreground`, `--border`, `--input` for a control's boundary and `--ring` for the focus ring, so shadcn's components draw in the panel's colors as the registry ships them. Halogen adds what shadcn has no name for: `--success`, `--warning`, `--danger`, `--info` and `--gray`, each with its `-foreground`, `-hover`, `-subtle` and `-text` shades, the `--inset` surface, and `--border-strong`.
+- **Type** comes in five roles, as utilities: `text-small`, `text-label`, `text-section-title`, `text-page-title` and `text-stat`. Tailwind's own sizes keep their values, so `text-sm` is 14 px on a 20 px line.
+- **Layout** sizes the shell and the page: `--page-padding`, `--region-gap`, `--section-gap`, `--section-padding`, `--field-gap-y` and `--field-gap-x`, `--topbar-height`, `--sidebar-width-open` and `--sidebar-width-rail`, `--content-width` (80 rem), `--aside-width` (20 rem), and `--column-min` (14 rem), the narrowest that a column of a bare [`columns(n)`](fields.md#layouts) gets.
+- **Layers** stack what doesn't open in the browser's top layer: `--layer-raised`, `--layer-sticky`, `--layer-shell`, `--layer-overlay` and `--layer-toast`.
+- **Shape and depth**: the radius scale, from `rounded-sm` to `rounded-4xl`, derives from shadcn's `--radius`, 0.375 rem, and `--elevation-xs` to `--elevation-lg` give the shadows.
+- **Density** sets `--control-h`, `--control-h-sm`, `--control-h-lg`, `--hit`, `--row-h` and `--nav-item-h` (see [Density](#density)).
+
+The tokens live in `@halogenhq/core`, so every renderer's stylesheet reads the same ones. In both modes and both densities, text has a contrast of at least 4.5:1 with its background, and every control's boundary and focus ring, like every mark of a chart, has at least 3:1. A [custom theme](#custom-theme) may override any of these variables.
 
 ### Brand colors
 
-`colors(Colors::new().primary("#1447e6"))` puts a brand color in place of Precision's accent. Any opaque CSS color works: a hex value such as `#1447e6`, a name such as `royalblue`, or a function such as `rgb(20 71 230)`, `hsl(225 84% 49%)`, `oklch(0.505 0.2 268)` or `color(display-p3 0 1 0)`. A color outside sRGB keeps its lightness and hue, and gives up chroma until it fits.
+`colors(Colors::new().primary("#1447e6"))` puts a brand color in place of the default theme's accent. Any opaque CSS color works: a hex value such as `#1447e6`, a name such as `royalblue`, or a function such as `rgb(20 71 230)`, `hsl(225 84% 49%)`, `oklch(0.505 0.2 268)` or `color(display-p3 0 1 0)`. A color outside sRGB keeps its lightness and hue, and gives up chroma until it fits.
 
-The panel derives every shade it needs from that one color, for light mode and for dark. These are the solid fill of buttons, switches and selections, the white or near-black text on that fill, its hover, the subtle background of badges and callouts, and its text on the page. Each shade keeps the brand's hue and chroma. It starts at the lightness of Precision's matching shade, and grows lighter or darker until its text has 4.5:1 on Precision's surfaces. The primary color also gives the focus ring and the charts' first color, at 3:1. The Forge's accent is the blue of the anvil in its logo.
+The panel derives every shade it needs from that one color, for light mode and for dark. These are the solid fill of buttons, switches and selections, the white or near-black text on that fill, its hover, the subtle background of badges and callouts, and its text on the page. Each shade keeps the brand's hue and chroma. It starts at the lightness of the default theme's matching shade, and grows lighter or darker until its text has 4.5:1 on the theme's surfaces. The primary color also gives the focus ring and the charts' first color, at 3:1. The Forge's accent is the blue of the anvil in its logo.
 
-`success`, `warning`, `info` and `danger` replace the matching colors of `halogen::Color` in the same way, and `gray` replaces the neutral of gray badges, switches and buttons. Surfaces and text keep Precision's graphite. A translucent color, or text that isn't a CSS color, panics as the panel is built, so a typo stops the boot.
+`success`, `warning`, `info` and `danger` replace the matching colors of `halogen::Color` in the same way, and `gray` replaces the neutral of gray badges, switches and buttons. Surfaces and text keep the default theme's graphite. A translucent color, or text that isn't a CSS color, panics as the panel is built, so a typo stops the boot.
 
 ### Fonts
 
@@ -262,6 +271,10 @@ The panel's Content Security Policy loads fonts and stylesheets only from the pa
 The user menu offers three themes: light, dark and system. An `appearance` cookie keeps the choice, and the server renders each page in that theme from its first paint, with no script in `<head>`. The system theme follows the browser's client hint. For a browser that sends none, such as Safari or Firefox, the panel uses the color scheme that the renderer detected on an earlier page, so only a first visit may paint light before it turns dark.
 
 `default_theme_mode(ThemeMode::Dark)` sets the theme of users who haven't chosen one, the system's unless set. `without_theme_switcher()` takes the choice out of the user menu, so every page shows the default theme. `without_dark_mode()` shows every page light and `force_dark_mode()` every page dark, and both take the choice away as well.
+
+### Density
+
+`density(Density::Compact)` tightens the whole panel for a team that works through long lists and forms: shorter controls, rows and navigation items, and narrower gaps, so a screen shows more at once. `Density::Comfortable`, the default, gives every control and row its full size. `halogen::Density` sets one attribute on the layout's root, `data-halogen-density`, under which the density tokens take their values, so the application's own components follow it too. On a touch screen, every control keeps a hit area of at least 44 px whatever the density. A table's rows have a density of their own, which each user picks in its [column manager](columns.md#the-viewers-layout).
 
 ## Custom theme
 
@@ -277,7 +290,7 @@ The renderer's stylesheet holds the Tailwind utilities that the renderer's own c
 @source '../../../public/halogen';
 ```
 
-`@halogenhq/react/app.css` is the React renderer's whole stylesheet: Tailwind, the preset, `@halogenhq/core`'s Precision tokens, which the preset maps to utilities, and the renderer's components as a source, which Tailwind finds wherever npm installed the package. Its first line declares the `ui-sdk` cascade layer. In that layer, UI SDK, the library under the renderer's components, keeps the little CSS those components need, such as the rule that hides a closed popup. The layer declared first ranks below every later one, so each class of Halogen's and of the application's wins over UI SDK's CSS. That holds only while the import is the entry's first rule, so keep it first.
+`@halogenhq/react/app.css` is the React renderer's whole stylesheet: Tailwind, `@halogenhq/core`'s preset, which maps the [design tokens](#design-tokens) to utilities and holds the patterns' CSS, the tokens themselves, and the renderer's components as a source, which Tailwind finds wherever npm installed the package. Its first line declares the `ui-sdk` cascade layer. In that layer, UI SDK, the library under the renderer's components, keeps the little CSS those components need, such as the rule that hides a closed popup. The layer declared first ranks below every later one, so each class of Halogen's and of the application's wins over UI SDK's CSS. That holds only while the import is the entry's first rule, so keep it first.
 
 The renderer's stylesheet turns Tailwind's automatic source detection off. The theme compiles the utilities of exactly the directories that its `@source` lines name. These are the two directories where the generators write the application's components: `resources/js/halogen` for the renderer's components, which a build bundles into an asset module, and `public/halogen` for [custom elements](plugins.md#custom-elements), which the panel loads as they are. Tailwind skips a directory that doesn't exist, so the theme builds before either holds a component. A component kept anywhere else needs an `@source` line of its own.
 
@@ -298,11 +311,30 @@ The Forge's theme compiles the utilities that its Calendar page and its next-mee
 
 ### UI primitives
 
-`@halogenhq/react` exports the components that the React renderer builds the panel from. They are shadcn/ui's components on its UI SDK base (`@ui-sdk/react`), styled with Precision's tokens, under their shadcn names and with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox` (with its chips and `useComboboxAnchor`), `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`.
+`@halogenhq/react` exports the components that the React renderer builds the panel from. They are shadcn/ui's components in its `ui-sdk-nova` style, on UI SDK (`@ui-sdk/react`), exactly as the shadcn registry writes them, under their shadcn names and with their parts: `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox` (with its chips and `useComboboxAnchor`), `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip` and `Icon`. The [design tokens](#design-tokens) give them the panel's look, so a shadcn component that an application adds from the registry matches them unedited.
 
 Their props are UI SDK's, documented in `node_modules/@ui-sdk/react/docs` and at [ui-sdk.dev](https://ui-sdk.dev). Each composes through `render`, as in `<Button render={<a href="/calendar" />}>`, and none needs a provider. Popovers, menus, selects, tooltips and dialogs render where they are declared and open in the browser's top layer, with no portal. No ancestor's `overflow-hidden` clips them, and no `z-index` has to lift them.
 
-The page's import map hands a React asset module the panel's own copy of the package. The application's React components therefore match the panel in both modes and in its accent, without a copy of shadcn/ui of their own. Their classes are the renderer's, so they are styled with or without a custom theme. [React components](plugins.md#react-components) builds a module with these components. The Forge's Calendar sits on a `Card`, with a `Badge` for each kind of event.
+Above the primitives, the package exports the patterns that the panel composes its pages from, so an application's pages read as the panel's own:
+
+| Pattern | Draws |
+|---|---|
+| `PageHeader` | A page's breadcrumbs, then its title and description beside its actions, which sit under the title when the row lacks room. |
+| `Section` | A region under a heading: a card, a tighter card, or its content alone, which lays out by its own width. |
+| `Toolbar` | A row of actions with a primary one at its end, which moves the actions that don't fit, by measured width, into a "More" menu. |
+| `ActionButton` | An action's button in one of the schema's colors: filled, outlined, or its text alone. |
+| `FilterTrigger` | Filters behind one button that counts the active ones, in a popover, or a sheet on a phone, with the active filters as chips that remove them. |
+| `SelectionBar` | The bar that takes a list's toolbar's place while records are selected, with the count, the bulk actions and Clear. |
+| `EmptyState` | An icon, a heading, a description and an action, where a list or a region holds nothing. |
+| `Banner` | A message across a region in a tone, with its icon, title, text and actions. A warning or a danger banner is an alert, which screen readers read as it appears. |
+| `DescriptionList` | Labels and their values, stacked, and side by side once the list has the room. |
+| `StickyActionBar` | A form's buttons, held at the bottom of the window while the form scrolls, with the toasts rising above them. |
+| `StatusBadge` | A record's state in a color's subtle tint, with an icon before it. |
+| `ResponsiveDialog`, `ResponsiveDialogContent` | A dialog centered in the window from its `sm` breakpoint up, and a sheet from the bottom of the screen below it. |
+
+`useIsBelow('sm')` tells a component whether the window is narrower than one of the theme's breakpoints, `sm`, `md`, `lg` or `xl`, from its first render, for the rare choice that the window rather than a container decides, such as a sheet in place of a popover on a phone. Everything else follows its container through Tailwind's container queries.
+
+The page's import map hands a React asset module the panel's own copy of the package. The application's React components therefore match the panel in both modes, in its accent and in its density, without a copy of shadcn/ui of their own. Their classes are the renderer's, so they are styled with or without a custom theme. [React components](plugins.md#react-components) builds a module with these components. The Forge's Calendar draws its month in a `Section`, with a `StatusBadge` for each kind of event and an `EmptyState` for a month without any, and its next-meetup widget lists the meetup's facts in a `DescriptionList`.
 
 ### CSS hooks
 
@@ -327,7 +359,7 @@ The Forge's charts count back from the day its tests run, so its screenshot test
 
 ## Icons
 
-The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper`. They follow the lucide release whose icon list the schema tracks, and the renderer's lucide package draws them. In a few places the panel picks an icon itself, and each of those places has a name. `icons([(IconAlias::DashboardNavigationItem, Icon::custom("forge-anvil"))])` replaces such an icon with another lucide icon, or with one that the application's asset module registers. The Forge gives its home dashboard's item, the first of its sidebar, the anvil from its logo.
+The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper`. They follow the lucide release whose icon list the schema tracks, and the renderer's lucide package draws them. In a few places the panel picks an icon itself, and each of those places has a name. `icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])` replaces such an icon with another lucide icon, or with one that the application's asset module registers. The Forge gives its home dashboard's item, the first of its sidebar, lucide's anvil, which echoes the anvil of its logo in the line of the panel's other icons.
 
 | `IconAlias` | Place |
 |---|---|
@@ -341,14 +373,14 @@ The panel draws lucide's icons, which `halogen::Icon` names, as `Icon::Newspaper
 | `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](resources.md#relation-managers). |
 | `ExportAction`, `ImportAction` | A resource's [export and import](resources.md#exports-and-imports) actions. |
 
-`Icon::custom("forge-anvil")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, a cluster, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
+`Icon::custom("brand-mark")` names an icon that an asset module registers with `registerHalogenIcon` from `@halogenhq/core/registry`. The module gives the icon as an icon node, in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag with its attributes, on lucide's 24 by 24 grid. An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. A custom icon goes wherever a lucide icon does: a place in the table above, a navigation item or group, a cluster, an action, a column, an entry or a stat. Its name is kebab-case, which the compiler checks in a `const` and the panel checks at run time everywhere else. An icon that no module registers leaves an empty space of an icon's size, and registering one name twice throws.
 
-The Forge's anvil is filled, not stroked, in the color of the text around it, like the panel's own icons:
+A mark that lucide lacks, such as a logo's, is registered once and drawn in the color of the text around it, like the panel's own icons. This one is filled rather than stroked:
 
 ```js
 import { registerHalogenIcon } from '@halogenhq/core/registry';
 
-registerHalogenIcon('forge-anvil', [
+registerHalogenIcon('brand-mark', [
     ['path', { d: 'M4.5 7.5h15v3H15V21H9V10.5H4.5z', fill: 'currentColor', stroke: 'none' }],
     ['path', { d: 'M6 3h12l1.5 3h-15z', fill: 'currentColor', stroke: 'none', opacity: 0.55 }],
 ]);
@@ -376,7 +408,7 @@ The sidebar is a navigation landmark, and the link to the current page is marked
 
 - `fully_collapsible()` hides it entirely instead of narrowing it, and `without_collapsing()` keeps it open without a toggle.
 - `width(..)` and `collapsed_width(..)` take CSS lengths.
-- `breakpoint(..)` sets the window width under which the sidebar opens over the page (see [Layout](#layout)).
+- `breakpoint(ScreenSize::Md)` sets the window width under which the sidebar opens over the page, `ScreenSize::Lg` unless set (see [Layout](#layout)).
 
 ### Links and badges
 
@@ -483,6 +515,8 @@ Under the `lg` breakpoint, a sub-navigation is always a row above the content, w
 
 ### The topbar
 
+The bar above the pages, as high as `--topbar-height`, sticks to the top of the window as the page scrolls. It starts with the sidebar's toggle and the page's breadcrumbs, and ends with a search field, the bell of the [database notifications](#database-notifications) and the [user menu](#the-user-menu) as the user's avatar. The search field shows the hint of its shortcut, ⌘K or Ctrl+K, and opens the [command palette](#command-palette); in a window narrower than `md` it keeps its icon alone, named by its label.
+
 `without_topbar()` leaves out the bar above the pages. The breadcrumbs then head the page's content, after the sidebar's toggle, and the user menu and the bell sit at the foot of the sidebar.
 
 ### Without navigation
@@ -533,7 +567,7 @@ The closure decides what a user's navigation offers, never who may open a page. 
 
 ### The user menu
 
-The user menu, at the foot of the sidebar, shows the user's name and avatar, the choice of theme and the logout. `user_name` shows another name than the model's `name`, and `user_avatar` gives the URL of an image to show in place of the user's initials. `user_menu_position(UserMenuPosition::Topbar)` moves the menu into the bar above the page. It is always there when the navigation is in the topbar or left out. `without_user_menu()` removes the menu.
+The user menu opens from the user's avatar at the end of the bar above the page, and shows the user's name, the choice of theme and the logout. `user_name` shows another name than the model's `name`, and `user_avatar` gives the URL of an image to show in place of the user's initials. `user_menu_position(UserMenuPosition::Sidebar)` moves the menu to the foot of the sidebar, with the user's name beside the avatar, and a panel `without_topbar()` keeps it there. It stays in the bar when the navigation is in the topbar or left out. `without_user_menu()` removes the menu.
 
 `user_menu_items([..])` adds a group of items above the choice of theme, one group for each call, with a divider between groups. An item is one of two kinds:
 
@@ -554,24 +588,24 @@ In a wide window, a page's content stays centered under a bar that spans the who
 
 The Forge gives the whole window to its posts and its meetups, the lists with the most columns, and to its month calendar. `simple_page_max_content_width` sets the width of the login, password reset and email verification pages, `Width::Small` unless set.
 
-Every page of the layout has the same header: the page's heading, with its actions beside it. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions). The server authorizes them for the user, and the renderer draws them, whatever renders the rest of the page. A resource's pages take their titles and headings from its labels and the record's title, in the catalog's words (see [Titles and headings](resources.md#titles-and-headings)), and a schema page words its own. A page with a [sub-navigation](#sub-navigation) shows it beside its content, at the panel's `sub_navigation_position`.
+Every page of the layout has the same header: the page's heading, with its actions in one row beside it. One action is primary and filled, at the row's end: the list's New button, the View page's Edit, or a schema or custom page's first action with a color. The others are outlined, and those that don't fit as the window narrows move into a "More" menu, by measured width, with the destructive ones, such as Delete, apart at its end. A create or edit page has no primary header action, since its Save is primary. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions). The server authorizes them for the user, and the renderer draws them, whatever renders the rest of the page. A resource's pages take their titles and headings from its labels and the record's title, in the catalog's words (see [Titles and headings](resources.md#titles-and-headings)), and a schema page words its own. A page with a [sub-navigation](#sub-navigation) shows it beside its content, at the panel's `sub_navigation_position`.
 
-The layout adapts from a desktop to a phone:
+The shell lays out by the window's width, and everything inside a page by the width of its own region, its [container size](fields.md#layouts), so a form, a table or a widget looks the same in a page, a modal, an aside and a dashboard's column. The shell adapts from a desktop to a phone:
 
-- Under the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so a tablet held upright gets the page at its full width. `sidebar(Sidebar::new().breakpoint(Breakpoint::Md))` moves that point, with a `halogen::table::Breakpoint`, whether or not the sidebar collapses. A navigation in the topbar gives way to the same sidebar under that point.
-- The bar above the page sticks to the top as the page scrolls, and a table wider than the window scrolls sideways within its own box.
-- A heading too long for one line wraps, and the header actions move under it when they don't fit beside it. The [breadcrumbs](#breadcrumbs) end in an ellipsis rather than wrap.
-- Under `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". A page header with three or more actions keeps the first as a button and folds the others into a menu. Dialogs rise from the bottom of the screen as sheets, on a phone and in a narrow desktop window alike. Toasts center along their edge, and the [database notifications](#database-notifications) drawer spans the screen's width.
+- Under the `lg` breakpoint (1024 px), the sidebar leaves the page and opens over it from its toggle, with a close button, so a tablet held upright gets the page at its full width. `sidebar(Sidebar::new().breakpoint(ScreenSize::Md))` moves that point, with a `halogen::ScreenSize` of `Sm`, `Md`, `Lg` or `Xl`, whether or not the sidebar collapses. A navigation in the topbar gives way to the same sidebar under that point.
+- The bar above the page sticks to the top as the page scrolls, and a table wider than its region scrolls sideways within its own box.
+- A heading too long for one line wraps, and the header's actions move into its "More" menu as they stop fitting. The [breadcrumbs](#breadcrumbs) end in an ellipsis rather than wrap.
+- Under `sm` (640 px), the breadcrumbs give way to a single link back to the first crumb that leads somewhere, such as "Back to Posts". Dialogs rise from the bottom of the screen as sheets, on a phone and in a narrow desktop window alike. Toasts center along their edge, and the [database notifications](#database-notifications) drawer spans the screen's width.
 
 ### First paint and visits
 
 A page paints before the renderer's script has loaded. The server writes a frame of the layout into the page's HTML from the props it already holds:
 
-- the sidebar, with the brand name and the navigation that the user may see, narrowed if the user left it narrowed, at the sidebar's widths and breakpoint;
+- the sidebar, with the brand name and the navigation that the user may see, narrowed if the user left it narrowed, which the server reads from the sidebar's cookie, at the sidebar's widths and breakpoint;
 - the bar above the page;
 - pulsing placeholders where the content goes.
 
-The login pages get a card of placeholders instead. The frame uses Precision's tokens and nothing else, so it looks the same whichever renderer takes over. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
+The login pages get a card of placeholders instead. The frame uses the [design tokens](#design-tokens) and nothing else, so it looks the same whichever renderer takes over. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
 
 From then on, a visit loads only the next page's props:
 
@@ -621,7 +655,7 @@ A toast reports how a write went. It shows its status's icon, a title, a body, i
 
 A save that fails stays on its form, and shows a toast rather than an error page. So does a request that the server refuses before the panel sees it, which Inertia would otherwise show in a dialog of its own: a method that the route doesn't accept (`405`), a body over the limit (`413`), or a timeout (`503`). Failures of the network itself have the toasts of [Drafts and network failures](#drafts-and-network-failures).
 
-Toasts stack at the bottom of the window, at its end from `sm` up, which is the right edge in a left-to-right language, in a region that screen readers know as Notifications. `notifications_position(NotificationsPosition::TopCenter)` puts them at the top or the bottom edge, at its start, center or end, which follow the writing direction.
+Toasts stack at the bottom of the window, at its end from `sm` up, which is the right edge in a left-to-right language, in a region that screen readers know as Notifications. On a create or edit page, they rise above the form's sticky bar of buttons, so Save stays in reach while a toast shows. `notifications_position(NotificationsPosition::TopCenter)` puts them at the top or the bottom edge, at its start, center or end, which follow the writing direction.
 
 `error_notification(StatusCode::PAYLOAD_TOO_LARGE, "Too large to save", "..")` words a status's toast in the application's own terms, as The Forge does to tell its writers how large a photo may be. An error that carries a message for the user, such as a policy's refusal, keeps its message. A server error's toast says only that the save failed. With `APP_DEBUG` on, it adds the error's message and the file, line and column it came from, so a developer finds it without opening a log. `without_error_notifications()` turns these toasts off, and each failure then renders as it would without them: a failed save as the error page, an expired page as the framework's `419`, and a refused request in Inertia's dialog.
 
@@ -791,7 +825,7 @@ impl Dashboard for AdminDashboard {
 # fn main() {}
 ```
 
-`fn widgets` is the only function that a dashboard must write. It lists the widgets in the order they show. `add` takes a widget as it is, and `add_with` sets its options: here, who may see it, whether it arrives with the page, how long its data stays cached, how often it reloads, and how tall it stands while it loads (see [Placement and loading](#placement-and-loading)). A widget listed twice panics as the panel is built. From the `md` breakpoint up, the widgets lay out in two columns, unless `fn columns()` gives the grid another count. `type Filters` and `fn filters` declare and lay out the [filters](#dashboard-filters). A dashboard without filters declares `type Filters = ()` and leaves `fn filters` out.
+`fn widgets` is the only function that a dashboard must write. It lists the widgets in the order they show. `add` takes a widget as it is, and `add_with` sets its options: here, who may see it, whether it arrives with the page, how long its data stays cached, how often it reloads, and how tall it stands while it loads (see [Placement and loading](#placement-and-loading)). A widget listed twice panics as the panel is built. The widgets lay out in two columns, side by side once each keeps 14 rem in the dashboard's width, unless `fn columns()` returns another `Columns`, a bare count such as `3.into()` or a `Responsive` one such as `Responsive::new(1).at(ContainerSize::Xl3, 3).into()` (see [Layouts](fields.md#layouts)). `type Filters` and `fn filters` declare and lay out the [filters](#dashboard-filters). A dashboard without filters declares `type Filters = ()` and leaves `fn filters` out.
 
 A dashboard shows every widget it lists, so the boot fails when one of them is placed on a resource's page with `on`, which only a resource's own widgets take. The boot also fails in these cases:
 
@@ -821,7 +855,7 @@ The Forge's community team works from a dashboard of its own at `/admin/audience
 use std::time::Duration;
 
 use halogen::form::{DateRangePicker, Form};
-use halogen::widgets::{Breakpoint, Widgets};
+use halogen::widgets::{ContainerSize, Widgets};
 use halogen::{Dashboard, HasLabel, Icon, PanelPage};
 use laravel::auth::Access;
 use laravel::time::ToSpan;
@@ -859,7 +893,7 @@ impl Dashboard for AudienceDashboard {
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
             // A phone leaves the daily chart out, where its thirty days would be too narrow to read.
-            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(Breakpoint::Md))
+            .add_with::<NewSubscribers>(|widget| widget.cache(10.minutes(), 1.hour()).visible_from(ContainerSize::Lg))
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
     }
 }
@@ -943,7 +977,7 @@ The panel authorizes a widget for the user before any of its queries runs. Each 
 | `poll(Duration::from_secs(30))` | Reloads its data at that interval for as long as the page stays open, pausing while a save is in flight. |
 | `cache(10.minutes(), 1.hour())` | Caches its data: fresh for the first span, and after that, until the second, shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
 | `column_span(2)`, `column_span_full()` | How many of the grid's columns it covers. A stats overview and a table cover them all unless set, and a chart or a custom widget one. |
-| `visible_from(Breakpoint::Md)` | Shows the widget from that breakpoint up, so a narrower window, such as a phone's, leaves it out of the grid. `Breakpoint` is in `halogen::widgets`. |
+| `visible_from(ContainerSize::Lg)` | Shows the widget once the dashboard's grid is that wide, 32 rem for `Lg`, so a narrower grid, such as a phone's, leaves it out. `ContainerSize` is in `halogen::widgets`. |
 | `placeholder_height(320)` | Holds its place at that many pixels while its data loads, instead of at its kind's height, so the page doesn't shift when the data arrives. |
 | `on(WidgetPage::Index)` | Shows a resource's widget on that page alone (see below). |
 
@@ -953,7 +987,7 @@ A [schema page](#header-actions-and-widgets) holds widgets above and below its c
 
 ### Stats
 
-A stats overview lines its figures up side by side. Each is a `Stat` with a label and a value: a number, which the renderer writes in the page's locale, or a text.
+A stats overview lines its figures up side by side. Each is a `Stat` with a label and a value: a number, which the renderer writes in the panel's locale, or a text.
 
 - `Stat::new("Uptime", "99.9%")` takes a value that the application worked out.
 - `Stat::count::<Post>()` counts the model's records, under the model's plural name as the resource's navigation item has it, "Subscribers" for `Subscriber`.
@@ -965,7 +999,7 @@ A stats overview lines its figures up side by side. Each is a `Stat` with a labe
 - `url(..)` makes the whole card a link to the records it counts. `ListUrl::<CommentResource>::new().tab("pending").url()?` builds the URL of a resource's list, typed by the resource, opening on a tab, and with `filter(Comment::status, ..)` or `filter_named("mine", true)` set.
 - `description` and `description_icon` put a line under the value, and `chart([..])` draws a sparkline of its trend, such as a `Trend`'s values.
 - `color` colors the description and the sparkline, and `description_color` and `chart_color` color one of them on its own.
-- `money("VND")` writes the value as an amount in that currency, an ISO 4217 code, in the viewer's locale. A code that isn't three letters panics.
+- `money("VND")` writes the value as an amount in that currency, an ISO 4217 code, in the panel's locale. A code that isn't three letters panics.
 - `compare_previous(Subscriber::created_at, 30)` aggregates the records dated by that column within the last 30 days, does the same for the 30 days before them, and shows the change under the value, as "+12% vs the previous 30 days". A rise shows in the success color and a fall in the danger color. With nothing to compare against, such as no records in the earlier days, the stat shows no change.
 
 The Forge's morning figures show an editor how the audience grew, and take a moderator to the moderation queue's Pending tab:
@@ -1473,6 +1507,7 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `login_route_slug`, `request_password_reset_route_slug`, `reset_password_route_slug`, `without_revealable_passwords` | The [paths and passwords](#paths-and-passwords) of the authentication pages. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme): brand colors, fonts, and light and dark mode. |
+| `density` | The [density](#density) of the panel's controls, rows and sections. |
 | `theme` | Loads the application's [custom theme](#custom-theme) in place of the renderer's stylesheet. |
 | `icons` | Replaces the panel's own [icons](#icons). |
 | `navigation_groups`, `navigation_item`, `sidebar` | The [sidebar](#the-sidebar), its [links and badges](#links-and-badges), and [items under items](#items-under-items). |

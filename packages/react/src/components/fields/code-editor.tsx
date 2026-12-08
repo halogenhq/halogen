@@ -99,7 +99,7 @@ function editable(readOnly: boolean): Extension {
     return [EditorView.editable.of(!readOnly), EditorState.readOnly.of(readOnly)];
 }
 
-/** Precision's type and colors for the editor, in light and dark alike. */
+/** The design tokens' type and colors for the editor, in light and dark alike. */
 const theme = EditorView.theme({
     '&': { backgroundColor: 'transparent', color: 'var(--color-foreground)' },
     '&.cm-focused': { outline: 'none' },

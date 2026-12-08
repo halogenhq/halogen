@@ -53,14 +53,14 @@
 
 ## Introduction
 
-A panel's users do more than create, edit and delete records. They publish a post, approve a comment, or pull a partner's feed into the magazine. That work belongs to the application, not to the panel. Halogen calls each such operation an action, and every action is a Rust type. `#[derive(halogen::Action)]` gives the type its name on the wire, in kebab case, so `PublishSelected` travels as `publish-selected`. The trait of the action's kind ties it to the resource or the page that owns it.
+A panel's users do more than create, edit and delete records. They publish a post, approve a comment, or pull a partner's feed into the magazine. That work belongs to the application rather than to the panel, and Halogen calls each such operation an action. Every action is a Rust type. `#[derive(halogen::Action)]` gives the type its name on the wire, in kebab case, so `PublishSelected` travels as `publish-selected`, and the trait of the action's kind ties it to the resource or the page that owns it.
 
 No code names an action by a string. A resource lists one with `actions.add::<Publish>()`, a test runs it with `call_action::<PostResource, Publish>(..)`, and a notification's button runs it with `run::<CommentResource, Approve>(..)`. Naming an action where it doesn't belong, in another resource's list or another page's header, is a compile error.
 
 | Kind | Declared as | Runs on | Shows in |
 |---|---|---|---|
 | [Record action](#record-actions) | `halogen::Action<R>` | One record | The table's rows and cells, the headers of the edit and View pages, beside the View page's entries, a relation manager's rows, a table widget's rows, and under a toast |
-| [Bulk action](#bulk-actions) | `halogen::BulkAction<R>`, `halogen::BulkCollectionAction<R>` | The selected records, each on its own or all in one call | The table's toolbar and its selection bar, and a relation manager's toolbar |
+| [Bulk action](#bulk-actions) | `halogen::BulkAction<R>`, `halogen::BulkCollectionAction<R>` | The selected records, each on its own or all in one call | The list's selection bar, and a relation manager's, while records are selected |
 | [Resource action](#resource-actions) | `halogen::action::ResourceAction<R>` | No record | The header of any of the resource's pages, the table's toolbar, and the empty list |
 | [Page action](#page-actions) | `halogen::action::PageAction<P>` | No record | The header of a schema page, a custom page or a dashboard |
 | [User menu action](#user-menu-actions) | `halogen::action::UserMenuAction<U>` | The user who is logged in | The panel's user menu |
@@ -68,7 +68,7 @@ No code names an action by a string. A resource lists one with `actions.add::<Pu
 | [URL action](#url-actions) | a `halogen::action::UrlAction<M>` value | Nothing: it opens a page | The table's rows, the headers of the edit and View pages, and beside the View page's entries |
 | [Client action](#client-actions) | a `halogen::action::ClientAction<M>` value | The form's state, in the browser | Beside a field, in a form's rows of actions, and on each item of a repeater |
 
-Every kind that runs on the server has two functions that it can't leave out. `authorize` decides who may run it, so no action exists without its authorization. `definition` shapes an `ActionDefinition`: the trigger that the user sees, what the modal collects, and how the run behaves. URL actions and client actions write nothing on the server, so they have neither.
+Every kind that runs on the server has two functions that it can't leave out. `authorize` decides who may run it, so no action exists without its authorization, and `definition` shapes an `ActionDefinition`: the trigger that the user sees, what the modal collects, and how the run behaves. URL actions and client actions write nothing on the server, so they have neither.
 
 `laravel make:halogen-action Publish --resource PostResource` writes a record action and its test. `--bulk` writes a bulk action instead, `--page Settings` in place of `--resource` writes a header action of a schema page or a custom page, and `--input` gives the action an input for its modal to collect (see [Generators](installation.md#actions)).
 
@@ -143,7 +143,7 @@ A run posts to `{panel}/{resource}/{key}/actions/{name}`, where `{resource}` is 
 3. It validates the modal's input, and answers `422` on each field whose value is invalid.
 4. It decodes the input and passes it to `handle`.
 
-On a panel that wraps its writes in transactions (see [Requests and writes](panel.md#requests-and-writes)), the run reads the record again inside its transaction, locks it until the transaction ends, and authorizes it a second time. The action therefore works on the record as every earlier run left it, and only for a user who may still run it there. When `handle` returns an error, the transaction rolls back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A run that succeeds dispatches `halogen::events::ActionRan`, which carries the changes that it made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
+On a panel that wraps its writes in transactions (see [Requests and writes](panel.md#requests-and-writes)), the run reads the record again inside its transaction, locks it until the transaction ends, and authorizes it a second time. The action works on the record as every earlier run left it, and only for a user who may still run it there. When `handle` returns an error, the transaction rolls back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A run that succeeds dispatches `halogen::events::ActionRan`, which carries the changes that it made to the form's columns (see [Transactions and write events](resources.md#transactions-and-write-events)).
 
 ### The record as the user saw it
 
@@ -202,7 +202,7 @@ Each row that offers the action carries the patch in the action's state, compute
 - puts the row back when the server refuses the run, as it refuses a moderator whom an admin moved to the authors' desk while the queue was open. The page stays where it is rather than showing the error page, and a danger toast gives the refusal;
 - lands, once the run goes through, on the page as the server answers it, with the action's toast and, for an [undoable](#undoing-a-run) action such as The Forge's Approve, its Undo.
 
-The patch shows on the rows of the resource's list, of a relation manager's table and of a [table widget](panel.md#table-widgets). The headers of the edit and View pages have no row: there the action's modal closes at once and a refusal shows as a toast, and the page shows the outcome when the server answers.
+The patch shows on the rows and cards of the resource's list, of a relation manager's table and of a [table widget](panel.md#table-widgets). The headers of the edit and View pages have no row: there the action's modal closes at once, a refusal shows as a toast, and the page shows the outcome when the server answers.
 
 Only a record action without input shows its outcome at once. `optimistic` belongs to a definition whose `Input` is `()`, since a modal with fields stays open until its input is valid. A bulk action has no single row to patch, so one that sets `optimistic` panics while it is listed, as it does for the other [per-record options](#on-each-record).
 
@@ -213,7 +213,7 @@ Each place that shows actions has its own function on the resource, and shows th
 | Function | Place | Default |
 |---|---|---|
 | `record_actions(actions: Actions<Self>)` | Each of the list's rows | Edit and Delete, in the row's menu |
-| `toolbar_actions(actions: BulkActions<Self>)` | The table's toolbar and its selection bar | The bulk delete |
+| `toolbar_actions(actions: BulkActions<Self>)` | The list's toolbar: its bulk actions in the selection bar while records are selected, and its resource actions, export and import in the toolbar's row | The bulk delete |
 | `index_header_actions(actions: Actions<Self>)` | The list's header, beside New | The import and the export that the resource configures, unless the toolbar shows them |
 | `create_header_actions(actions: Actions<Self>)` | The create page's header | None |
 | `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View, then Delete |
@@ -232,6 +232,8 @@ Each function receives an empty list and returns it with what it adds:
 | `group(group)` | An `ActionGroup` or a `BulkActionGroup`, which gathers several actions into one menu (see [Groups](#groups)) |
 
 A list that the resource declares replaces the default whole: the edit page keeps Delete only when `edit_header_actions` adds `DeleteAction`. The edit and View pages show each record action as their record's row would show it, with the resource actions beside them.
+
+**A page's header** sets its actions in one row at the end of the page's title, and keeps that row to one line at every width. The page's primary action comes last and is filled: the list's New, the View page's Edit, or on a custom page the first action with a color. The others are outlined, and those that don't fit the header's width move into a "More" menu, measured as the header narrows rather than counted, so a phone shows the primary action and the menu while a wide screen shows every button. A danger action, such as Delete, never stands in the row as a filled button: it ends the "More" menu, set apart from the others by a divider. The create and edit pages have no primary header action, since their form's Save is the page's primary action.
 
 Some resources lack some of these places. A [simple resource](resources.md#simple-resources) has no create or edit page, so `create_header_actions` and `edit_header_actions` show nowhere, and its rows' Edit opens the list's modal. A [nested resource](resources.md#nested-resources) lives under a record of its parent and has no toolbar or list header of its own: its bulk actions and its list's header actions fail to compile, while its rows' actions and the headers of its edit and View pages work as a resource's do.
 
@@ -351,11 +353,11 @@ An `ActionGroup` gathers record actions into one dropdown menu, and a `BulkActio
 |---|---|
 | `group(ActionGroup::new().label("Editorial").add::<Feature>())` | Adds a section to the menu, set apart by a divider and headed by its label when it has one. Sections nest. The built-in Delete is always set apart from the actions above it. |
 | `button_group()` | Shows the actions as a row of joined buttons rather than a menu. An icon button takes a button's outline, and each section becomes a menu at the end of the row. |
-| `dropdown_placement(DropdownPlacement::TopStart)` | Where the menu opens beside its trigger, such as above a trigger at the foot of the page. By default it opens below the trigger, aligned with its end. |
-| `dropdown_width(Width::Small)` | The menu's width, one of the panel's widths. By default the menu fits its longest label. |
-| `max_height(240)` | The height, in pixels, up to which the menu grows before it scrolls. By default it takes the room that the page leaves it. |
+| `dropdown_placement(DropdownPlacement::TopStart)` | Where the menu opens beside its trigger, such as above a trigger at the foot of the page. It opens below the trigger, aligned with its end, unless set. |
+| `dropdown_width(Width::Small)` | The menu's width, one of the panel's widths. The menu fits its longest label unless set. |
+| `max_height(240)` | The height, in pixels, up to which the menu grows before it scrolls. It takes the room that the page leaves it unless set. |
 
-`DropdownPlacement` lives in `halogen::schema`. A group, or a section of one, in which the record offers none of the actions is left out. An `ActionGroup` takes record actions and URL actions, through `add`, `add_with` and `add_url`. Resource actions, the export and the import belong to the list itself, outside any group. A page's header gathers its actions with a [`PageActionGroup`](#menus-in-a-pages-header).
+`DropdownPlacement` lives in `halogen::schema`. A group, or a section of one, in which the record offers none of the actions is left out. A section's label lines up with the items under it. An `ActionGroup` takes record actions and URL actions, through `add`, `add_with` and `add_url`. Resource actions, the export and the import belong to the list itself, outside any group. A page's header gathers its actions with a [`PageActionGroup`](#menus-in-a-pages-header).
 
 On The Forge's posts, each row shows Publish inline. Its menu puts the editorial calls, Feature, Change author and Copy category to selected, in a section of their own, above Open original, Edit and Delete:
 
@@ -392,8 +394,9 @@ Every table lays out its rows' actions by the same rules, so the panel's lists l
 - **One action at most shows inline:** the list's first action that isn't a danger action, such as a delete, or a `button_group()` group, such as the comments queue's Approve and Mark as spam.
 - **Every other action waits in the menu at the end of the row,** behind the "Open actions" icon button. When the list is a single group, the menu keeps that group's label and sections. A delete, like any danger action, never shows as a link on the row, so a stray click can't start one.
 - **The slots line up.** An action that some rows of the page show and others hide leaves its slot empty on the rows that hide it, so the triggers run in a straight line down the table.
+- **Labels give way before the records do.** In a table narrower than 56 rem (the `4xl` container size), as beside a docked sidebar or on a tablet, an inline action shows its icon alone, with its label as its accessible name and its tooltip, so that the actions' column never takes most of the row.
 
-The actions' column comes after every other column unless the table places it elsewhere. `.record_actions_position(RecordActionsPosition::BeforeColumns)` puts it between the checkboxes and the other columns, as the comments queue does so that moderators act without reading across the row. `RecordActionsPosition::BeforeCells` puts it before every column, the checkboxes included. Wherever it stands, it stays in view while the table scrolls sideways (see [Wide tables](columns.md#wide-tables)). On a phone, where each row becomes a card, the row's actions close the card (see [Phones and cards](columns.md#phones-and-cards)).
+The actions' column comes after every other column unless the table places it elsewhere. `.record_actions_position(RecordActionsPosition::BeforeColumns)` puts it between the checkboxes and the other columns, as the comments queue does so that moderators act without reading across the row. `RecordActionsPosition::BeforeCells` puts it before every column, the checkboxes included. Wherever it stands, it stays in view while the table scrolls sideways (see [Wide tables](columns.md#wide-tables)). On a phone, where each record is a card, the row's actions close the card (see [Phones and cards](columns.md#phones-and-cards)).
 
 The keyboard moves the focus from row to row, and an action's [key binding](#key-bindings) runs it on the row that has the focus (see [The keyboard](columns.md#the-keyboard)). A user for whom a table is [read-only](columns.md#read-only-tables) gets none of its actions.
 
@@ -416,7 +419,7 @@ An entry also takes `suffix_url_action(open_original())`, which shows a [URL act
 
 A [relation manager](resources.md#relation-managers) lists its table's actions as a resource lists its list's, in lists typed by the manager. `record_actions` takes an `Actions<Self>` and `toolbar_actions` a `BulkActions<Self>`, and both hold the manager's built-in actions, such as `DetachAction` and `DetachBulkAction`, beside the application's own. `header_actions` takes a `HeaderActions<Self>`, which holds Create, Attach and Associate alone.
 
-An action runs in a manager's rows once it implements `Action` for the manager, and a bulk action in the manager's toolbar once it implements `BulkAction` for it. The Forge's `Publish` implements `Action<PostsRelationManager>` beside `Action<PostResource>`, so an editor publishes a writer's draft from the writer's staff record, and `Approve` and `MarkAsSpam` serve a post's comments as they serve the queue. A run reaches the manager's records alone, which are the owner's related records within the related resource's `query` scope. It needs the related policy's `update` on top of the action's own `authorize`, on its record or on each selected record of a bulk run. It dispatches `ActionRan` as on a resource's list, and refreshes the manager's table. The manager's rows carry the versions of the records whose actions [require them](#the-record-as-the-user-saw-it), and its toolbar sends the selected rows' versions, as a list's does. A manager's runs offer no [Undo](#undoing-a-run).
+An action runs in a manager's rows once it implements `Action` for the manager, and a bulk action in the manager's selection bar once it implements `BulkAction` for it. The Forge's `Publish` implements `Action<PostsRelationManager>` beside `Action<PostResource>`, so an editor publishes a writer's draft from the writer's staff record, and `Approve` and `MarkAsSpam` serve a post's comments as they serve the queue. A run reaches the manager's records alone, which are the owner's related records within the related resource's `query` scope. It needs the related policy's `update` on top of the action's own `authorize`, on its record or on each selected record of a bulk run. It dispatches `ActionRan` as on a resource's list, and refreshes the manager's table. The manager's rows carry the versions of the records whose actions [require them](#the-record-as-the-user-saw-it), and its selection bar sends the selected rows' versions, as a list's does. A manager's runs offer no [Undo](#undoing-a-run).
 
 Where the manager stands decides what the owner needs:
 
@@ -499,9 +502,9 @@ The user reaches an action through its trigger: a link in a table's row, in the 
 | `button()`, `link()`, `icon_button()`, `badge()` | Shows the trigger as a button, as a link, as its icon alone, or as a badge, which reads as a status that the user can act on. An icon button keeps its label as its accessible name and shows it as a tooltip. |
 | `color(Color::Success)` | The trigger's color, from the panel's color tokens in both themes. It fills a button, colors the text of a link or an icon button, and tints a badge. A button without a color is outlined. In a group's menu, `Color::Danger` marks the item as destructive, and any other color tints its text. |
 | `outlined()` | Outlines a button in its color instead of filling it, for an action less pressing than a filled one beside it. |
-| `size(ActionSize::Large)` | The trigger's size: `ExtraSmall`, `Small`, which is the default and the size of a table row's controls, `Medium` or `Large`. |
+| `size(ActionSize::Large)` | The trigger's size: `ExtraSmall`, `Small`, which is the default and the size of a table row's controls, `Medium` or `Large`. On a touch screen, every size keeps a hit area of at least 44 px. |
 | `icon_position(IconPosition::After)` | Puts the icon after the label. |
-| `labeled_from(Breakpoint::Md)` | Shows the label from that breakpoint up, and the icon alone below it, named by the label, which suits a phone's width. |
+| `labeled_from(ContainerSize::Md)` | Shows the label once the trigger's container is that wide, 28 rem for `Md`, and the icon alone, named by the label, in a narrower one, such as a card on a phone or a slide-over. |
 | `count_badge(Badge::new(12))` | A count on the trigger's corner, in the subtle tint of the badge's `color`, with the badge's `tooltip`. It is the [navigation's `Badge`](panel.md#navigation). |
 | `tooltip("..")` | Text that shows while the pointer rests on the trigger or the trigger has the focus. On a disabled trigger, it gives the reason. |
 | `visible(\|record\| ..)` | Hides the action on each record for which the closure returns false. |
@@ -509,7 +512,7 @@ The user reaches an action through its trigger: a link in a table's row, in the 
 | `requires_confirmation()` | Asks the user to confirm before an action without fields runs. |
 | `key_bindings([KeyBinding::new(Key::A)])` | Lets the keyboard run the action (see [Key bindings](#key-bindings)). |
 
-`ActionSize`, `IconPosition` and `Breakpoint` live in `halogen::schema`.
+`ActionSize`, `IconPosition` and `ContainerSize` live in `halogen::schema`. A container size measures the region that holds the trigger rather than the window, so one action reads the same in a page's header, a modal and a card (see [Layouts](fields.md#layouts)).
 
 A disabled trigger that has a `tooltip` stays in the tab order and runs nothing. Its tooltip gives the reason, in a small popover that opens on hover, on a tap, or on Enter or Space, and assistive technology announces it as the trigger's description. A request that runs the action anyway, on a record where it is hidden or disabled, answers `403`.
 
@@ -632,22 +635,22 @@ The browser matches each kind of key in its own way:
 
 - A letter or a digit matches by its physical key, so Publish's `alt+shift+p` works on keyboards for other alphabets, and on a Mac, where ⌥ changes the character that P types.
 - `?` matches whichever keys the keyboard's layout uses to type it.
-- `,`, `.` and `/` match only by the character that they type, which Alt and Shift change: ⌥, types `≤` on a Mac, and Shift with `,` types `<` on a US layout. The boot therefore refuses these keys with Alt, and `,` or `.` with Shift, in a message that links the browser library's issue, [vercel-labs/ui#1974](https://github.com/vercel-labs/ui/issues/1974), and lifts the refusal once a release of the library matches them.
+- `,`, `.` and `/` match only by the character that they type, which Alt and Shift change: ⌥, types `≤` on a Mac, and Shift with `,` types `<` on a US layout. The boot refuses these keys with Alt, and `,` or `.` with Shift, in a message that links the browser library's issue, [vercel-labs/ui#1974](https://github.com/vercel-labs/ui/issues/1974), and lifts the refusal once a release of the library matches them.
 
 A character key without ⌘, Ctrl or Alt, with or without Shift, is a single-key shortcut, which doesn't run while the focus is in a field. Each user can turn single-key shortcuts off in the shortcut sheet, for speech input or against stray presses, and the browser keeps that choice across logins. An action bound both to a single key and to a combination keeps the combination while single keys are off. A binding with ⌘, Ctrl or Alt runs inside a field as well.
 
 The panel keeps two shortcuts for itself:
 
 - `?` opens the keyboard shortcut sheet, which lists the panel's shortcuts, the page's, those of the row that had the focus when the sheet opened, marked as that row's, and the keys that move between a table's rows.
-- ⌘K or Ctrl+K opens the command palette, which lists the records that the user opened most recently, Create on a list where the user may create, those of the page's header actions that have key bindings, and the pages of the sidebar.
+- ⌘K or Ctrl+K opens the command palette, as the search field in the bar above the page does. The palette lists the records that the user opened most recently, Create on a list where the user may create, those of the page's header actions that have key bindings, and the pages of the navigation.
 
 At boot, the panel checks every page's bindings, and refuses to start, with a report that names the actions, when:
 
 - two actions of one page share a binding. A list page holds its rows' actions and its header's, while the create, edit and View pages, and every schema page, custom page and dashboard, hold their header's;
 - an action claims a shortcut that belongs to the panel: `mod+k`, the command palette's, `?`, the shortcut sheet's, or `mod+s`, which saves the form on the create and edit pages;
 - Enter is bound without ⌘, Ctrl or Alt, since Enter alone also presses the focused button;
-- a binding puts Alt on `,`, `.` or `/`, or Shift on `,` or `.`, which the browser can't yet match on every keyboard;
-- a bulk action declares a binding, since it runs on a selection and not on one record. Form actions can't declare one either: their definition refuses bindings while the form is built.
+- a binding puts Alt on `,`, `.` or `/`, or Shift on `,` or `.`, which the browser can't match on every keyboard;
+- a bulk action declares a binding, since it runs on a selection rather than on one record. Form actions can't declare one either: their definition refuses bindings while the form is built.
 
 ## Modals and input
 
@@ -662,7 +665,7 @@ A modal's fields behave as a form's do, conditions included, within a few limits
 - A modal holds neither a [live field](fields.md#live-fields) with `after_state_updated` nor a [form action](#form-actions), since a resource's create and edit forms are the only forms that send their state to the server.
 - Neither a bulk action's modal nor a user menu action's holds a [file field](#file-fields), because those runs take no uploads.
 
-A modal starts its repeaters as a create form does: with `min_items` blank items, or `default_items` when that is more, so the modal of The Forge's "Add speakers" opens on one speaker to fill in (see [Adding and deleting items](fields.md#adding-and-deleting-items)).
+A modal's fields lay out by the modal's own width, as a section's do by its own (see [Layouts](fields.md#layouts)): a form with `columns(2)` sets two fields side by side in a modal of `Width::TwoExtraLarge` and stacks them in a narrower one or on a phone, with no setting of the action's. A modal starts its repeaters as a create form does: with `min_items` blank items, or `default_items` when that is more, so the modal of The Forge's "Add speakers" opens on one speaker to fill in (see [Adding and deleting items](fields.md#adding-and-deleting-items)).
 
 The endpoint of every action answers [Precognition](https://laravel.com/docs/precognition) requests. The server authorizes such a request as it would authorize the run, validates the whole input or only the fields that the request names, and stops before `handle`, answering `204` when the input is valid. The modal sends one before it moves to a wizard's next [step](#steps), and before it opens a [footer action](#footer-actions). A Precognition request runs nothing, so it doesn't count against the action's [rate limit](#rate-limits); Precognition requests have a throttle of their own instead, 60 a minute for each user.
 
@@ -677,16 +680,16 @@ Before the user commits, the modal tells them what the action does and what it r
 | `modal_heading` | The heading | The action's label, followed by the record's title for a record action, as in Publish “Hello”, or by the selection for a bulk action, as in Approve (3 comments) |
 | `modal_description` | The text under the heading, such as what the action changes | "Are you sure you would like to do this?" in a confirmation, which is a modal without fields, content or footer actions, and where this text is the message to which the alert dialog points assistive technology. Any other modal has none, and says nothing beyond its heading and its button. |
 | `modal_submit_action_label` | The label of the button that runs the action | The action's label, so the button says what it does |
-| `modal_icon` | The icon beside the heading | A warning sign, in a confirmation |
-| `modal_icon_color` | That icon's color, such as `Color::Success` for an approval | Gray |
-| `modal_width` | The widest the modal grows, as a `halogen::Width` | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields |
+| `modal_icon` | The icon beside the heading | A warning sign for a danger action, and none for any other, so a warning means what it says |
+| `modal_icon_color` | That icon's color, such as `Color::Success` for an approval | The action's own color |
+| `modal_width` | The widest the modal grows, as a `halogen::Width` | `Width::Medium` for a confirmation or a slide-over, `Width::TwoExtraLarge` for a modal with fields, content or footer actions |
 | `modal_alignment` | How the icon, the heading, the description and the buttons align, as a `halogen::schema::Alignment` | Centered in a modal of `Width::Small`; elsewhere, the header at the start and the buttons at the end |
 | `sticky_modal_header`, `sticky_modal_footer` | Keeps the heading, or the buttons, in view while the body scrolls | The whole dialog scrolls as one |
 | `without_closing_by_clicking_away()` | Keeps the modal open when the user clicks outside it, for a form that would be costly to fill in twice | A click outside closes it. Escape, the close button and Cancel always do. |
 | `slide_over()` | Opens the modal as a panel that slides in from the side of the page, with room for a long form and with its heading and buttons always in view | A dialog |
 | `slide_over_position` | The side from which a slide-over enters, `SlideOverPosition::Start` or `End`, both of which follow the page's writing direction | The end |
 
-`modal_width` takes the sizes of the panel's [content width](panel.md#layout), from `Width::Small` to `Width::SevenExtraLarge`, and `Width::Full`. In a window narrower than the panel's `sm` breakpoint, every modal except a slide-over opens as a drawer from the bottom of the screen, as wide as the window.
+The schema carries every modal's width, the default included, so each renderer sizes it alike. `modal_width` takes the sizes of the panel's [content width](panel.md#layout), from `Width::Small` to `Width::SevenExtraLarge`, and `Width::Full`. From the window's `sm` breakpoint up, 40 rem, a modal is a dialog centered in the window; below it, as on a phone, every modal except a slide-over opens as a sheet from the bottom of the screen, as wide as the window. The modal's buttons sit in one row, and those that don't fit move into a "More" menu, so a long footer never wraps onto a second line.
 
 A meetup's organisers add guest speakers to its lineup in a slide-over, which stays open after a stray click beside it, because a list of speakers is tedious to type a second time:
 
@@ -740,6 +743,8 @@ impl Action<MeetupResource> for AddSpeakers {
 }
 # fn main() {}
 ```
+
+The slide-over is `Width::Medium`, 28 rem, which holds two columns of 14 rem, so each speaker's name and topic sit side by side; on a phone, the same items stack.
 
 The button that runs the action takes the action's color as its fill, so a `Color::Danger` action has a solid red button. Where the focus lands depends on the modal:
 
@@ -889,7 +894,7 @@ impl Action<MeetupResource> for UploadSlides {
 
 ### Steps
 
-`steps([..])` splits a long modal into a wizard of `halogen::form::Step`s, which the user fills in one after another. It takes the place of `schema((..))`: a modal has one or the other, and a definition that sets both panics while it is built. "Next" sends the step's fields to the action's endpoint as a Precognition request, and moves on once they are valid; the last step runs the action. The modal keeps its current step to itself, out of the page's URL, and starts from the first step each time it opens. Every kind of action that has a modal can have steps.
+`steps([..])` splits a long modal into a wizard of `halogen::form::Step`s, which the user fills in one after another. It takes the place of `schema((..))`: a modal has one or the other, and a definition that sets both panics while it is built. "Next" sends the step's fields to the action's endpoint as a Precognition request, and moves on once they are valid; the last step runs the action. The row of steps keeps its place when a step shows errors. The modal keeps its current step to itself, out of the page's URL, and starts from the first step each time it opens. Every kind of action that has a modal can have steps.
 
 From a venue's View page, The Forge's organisers plan a meetup in two steps: what the evening is, then when it runs, with its end after its start. The meetup takes the venue's capacity, and its edit page then opens for the remaining details:
 
@@ -1115,7 +1120,7 @@ fn tell_the_team(subscriber: &Subscriber) -> laravel::Result<()> {
 
 `send` shows a toast only when the request's response leads to a page. Anywhere else, such as in a queued import's job, which runs the resource's hooks one row after another, no page would show it, so `send` does nothing there. A notification whose actions fail the check of their URLs fails to send, and shows nothing.
 
-The toasts stack at the place that the panel's `notifications_position` sets (see [Errors and breadcrumbs](panel.md#errors-and-breadcrumbs)). The application's own React components push to the same stack with `toast` from `@halogenhq/react`, which takes the shape of a notification, as in `toast({ status: 'success', title: 'Rescheduled' })` (see [React components](plugins.md#react-components)).
+The toasts stack at the place that the panel's `notifications_position` sets (see [Errors and breadcrumbs](panel.md#errors-and-breadcrumbs)). On a create or edit page, they rise above the form's sticky bar of buttons rather than over it, so Save stays in reach while a toast shows. The application's own React components push to the same stack with `toast` from `@halogenhq/react`, which takes the shape of a notification, as in `toast({ status: 'success', title: 'Rescheduled' })` (see [React components](plugins.md#react-components)).
 
 ### Notification actions
 
@@ -1299,19 +1304,19 @@ The selection stays after a run, so another bulk action can run on the same reco
 
 ### The selection bar
 
-A table with a toolbar action shows its toolbar above the rows. There, a bulk action stays disabled, with the reason "Select records first.", until the user selects a row. A click on a row's checkbox selects it, and a shift-click selects every row between the row clicked last and this one (see [Selecting records](columns.md#selecting-records)). The selection holds across the list's pages and through its polling, so the user can gather rows from several pages. A change to the list's search, a column search, a filter or the tab clears it, since the rows that it held were picked from a list that has changed.
+A list's toolbar holds, in one row, its search, the toolbar's actions that run on no record, such as the export, its Filters button and its View button (see [Layout](filters.md#layout)). Its bulk actions show nowhere until the user selects a row, so the toolbar never offers a button that can't run yet. A click on a row's checkbox selects it, and a shift-click selects every row between the row clicked last and this one (see [Selecting records](columns.md#selecting-records)). The selection holds across the list's pages and through its polling, so the user can gather rows from several pages. A change to the list's search, a column search, a filter or the tab clears it, since the rows that it held were picked from a list that has changed.
 
-As soon as a row is selected, the bulk actions move from the toolbar to the selection bar:
+As soon as a row is selected, the selection bar takes the toolbar's place:
 
-- The bar floats over the table instead of taking room in the page, so the rows never shift as the user selects one.
-- It stays in view at the table's top as the page scrolls, and on a phone or a touch screen it sits at the foot of the screen, within reach of the thumb.
-- It counts the selection and offers to clear it. Once the whole page is selected, it offers to select every record that the list matches, when the list knows how many records it matches, they are more than the page shows, they fit under the table's [`max_selectable_records`](columns.md#selecting-records), and the table doesn't keep to the page with `select_current_page_only()`. A row unticked after that leaves the match, and the bar counts what remains, as in "498 of 500 comments matching are selected."
-- It shows up to three bulk actions as buttons. With more, it shows the first two and gathers the rest in a "More actions" menu, in the order of `toolbar_actions`, so the actions that a resource lists first stay one click away.
+- The bar takes the toolbar's row and is exactly as tall, so the rows never shift as the user selects one, and it gives the row back once the selection is cleared.
+- It counts the selection, and its Clear button, a cross at its end, deselects every row and returns the focus to the table.
+- Once the whole page is selected, it offers to select every record that the list matches, when the list knows how many records it matches, they are more than the page shows, they fit under the table's [`max_selectable_records`](columns.md#selecting-records), and the table doesn't keep to the page with `select_current_page_only()`. A row unticked after that leaves the match, and the bar counts what remains, as in "498 of 500 comments matching are selected."
+- It holds the bulk actions in a toolbar of their own, in the order of `toolbar_actions`, as buttons while they fit and in a "More" menu once the bar has no room for them, so the actions that a resource lists first stay one click away on any width.
 - An action that [requires versions](#each-records-outcome) runs on the rows as the user saw them, and only the page's rows carry versions, so it stays disabled while every matching record is selected, with the reason "Runs on the selected rows only."
 
 A bulk action's modal says which selection it runs on, as in "Approve (3 comments)", and the bulk delete's button gives the count: "Delete 3 comments".
 
-The Forge's moderators clear the comments queue from a phone this way: they tick the first comment of a spam wave and shift-click its last, while Approve, Mark as spam and Delete wait at the bottom of the screen as they scroll.
+The Forge's moderators clear the comments queue from a phone this way: they tick the first comment of a spam wave and shift-click its last, and Approve, with Mark as spam and Delete in the bar's More menu, waits where the search stood.
 
 ### The selection
 
@@ -1810,7 +1815,7 @@ fn header_actions(actions: PageActions<SettingsPage>) -> PageActions<SettingsPag
 # fn main() {}
 ```
 
-Viewers see neither tool, so the menu leaves their header empty. On a phone, a header with three or more actions keeps its first as a button and folds the others into a menu (see [Layout](panel.md#layout)).
+Viewers see neither tool, so the menu leaves their header empty. A header lays its actions out in one row, however many it holds: its primary action filled at the row's end, the others outlined before it in their order, and those that don't fit in a "More" menu, measured as the header narrows rather than at a fixed width. A destructive action, a danger action or the built-in Delete, stands apart at the end of that menu (see [Layout](panel.md#layout)).
 
 ### On a custom page
 
