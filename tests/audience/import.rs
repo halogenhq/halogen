@@ -318,6 +318,70 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
 }
 
 #[laravel::test]
+async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_once_retried(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut moderator = staff(Role::Moderator).await?;
+    let notifications = notification::fake();
+    let resource = SubscriberResource::default();
+    let importer = halogen::Resource::<User>::importer(&resource).expect("the subscribers import");
+    let rows = (0..150)
+        .map(|index| vec![format!("reader{index}@example.com"), "Reader".to_owned()])
+        .collect();
+    let headers = vec!["Email".to_owned(), "First name".to_owned()];
+    let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
+    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The first chunk's job wrote 40 rows before its worker stopped, and the moderator then moved to
+    // the newsroom, where nobody sees the readers.
+    for line in 0..40_i64 {
+        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" }).await?;
+        db::table(IMPORTED_ROWS_TABLE)
+            .insert(db::values! { import_id: import.id(), line: line })
+            .await?;
+    }
+    moderator.update().role(Role::Author).await?;
+    let token = import.batch_token(0);
+
+    let run = app
+        .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
+        .claim(&token)
+        .with_step("dispatch batch 0", ())
+        .await;
+    run.resume(&token, ()).await.assert_retrying("complete batch 0");
+    app.travel(10.seconds());
+    run.advance().await.assert_retrying("complete batch 0");
+    app.travel(60.seconds());
+    run.advance().await.assert_failed();
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Import stopped"
+    });
+    let recorded = async || {
+        db::table(IMPORTED_ROWS_TABLE)
+            .filter(db::col("import_id").eq(import.id()))
+            .count()
+            .await
+    };
+    assert_eq!(recorded().await?, 40, "the stopped import keeps the record of its rows");
+
+    // Back on the audience team, the moderator's import resumes from the step that failed.
+    moderator.update().role(Role::Moderator).await?;
+    app.command(&format!("workflow:retry {}", run.id()))
+        .await
+        .assert_successful();
+    run.advance()
+        .await
+        .assert_step_ran("complete batch 0")
+        .assert_step_ran("forget")
+        .assert_completed();
+    assert_eq!(Subscriber::query().count().await?, 150, "no reader is added twice");
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.body.as_deref() == Some("150 rows imported.")
+    });
+    assert_eq!(recorded().await?, 0, "the finished import forgets its rows");
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_row_of_a_sheet_adds_a_reader_or_comes_back_with_why(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
