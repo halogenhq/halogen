@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
 
 /**
  * The props that every page of the panel shares.
@@ -311,6 +311,40 @@ multiFactorAuthentication: MultiFactorAuthenticationState,
  * panel's home. None while the user has no provider on.
  */
 continueUrl?: string | null, };
+
+/**
+ * The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
+ * password confirmation leads to: it asks for the user's password, or for their second factor when
+ * they turned one on.
+ */
+export type AuthConfirmPasswordProps = {
+/**
+ * Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+ */
+url: string,
+/**
+ * The second factors that the user turned on, in the panel's order, which the page asks for
+ * instead of the password, and offers a choice between when there are several. None asks for the
+ * password.
+ */
+providers: Array<MultiFactorChallengeProvider>,
+/**
+ * The second factor that the page asks for, by its ID, when the user has one.
+ */
+provider?: string | null,
+/**
+ * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+ */
+resendUrl?: string | null,
+/**
+ * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+ * when the provider is a passkey.
+ */
+passkeyOptions?: unknown,
+/**
+ * The page that the user returns to without confirming: the one the action ran from.
+ */
+cancelUrl: string, };
 
 /**
  * The user's multi-factor authentication, by provider, which the profile's section and the set-up
@@ -3223,6 +3257,11 @@ badge?: NavigationBadge | null,
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
+/**
+ * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+ * timeout: a run without it leads to the confirm page first.
+ */
+requiresPasswordConfirmation?: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */
@@ -12661,6 +12700,11 @@ badge?: NavigationBadge | null,
  * Whether the action asks the user to confirm before it runs.
  */
 requiresConfirmation: boolean,
+/**
+ * Whether a run needs the user's password, or their second factor, confirmed within the panel's
+ * timeout: a run without it leads to the confirm page first.
+ */
+requiresPasswordConfirmation?: boolean,
 /**
  * The components of the modal that collects the action's input before it runs.
  */

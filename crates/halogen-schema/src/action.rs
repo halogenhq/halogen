@@ -51,6 +51,10 @@ pub struct Action {
     pub badge: Option<NavigationBadge>,
     /// Whether the action asks the user to confirm before it runs.
     pub requires_confirmation: bool,
+    /// Whether a run needs the user's password, or their second factor, confirmed within the panel's
+    /// timeout: a run without it leads to the confirm page first.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub requires_password_confirmation: bool,
     /// The components of the modal that collects the action's input before it runs.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<Vec<Component>>,

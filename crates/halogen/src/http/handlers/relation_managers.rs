@@ -525,6 +525,7 @@ fn shows_as_toast(error: &laravel::Error) -> bool {
             StatusCode::NOT_FOUND,
             StatusCode::UNPROCESSABLE_ENTITY,
             StatusCode::TOO_MANY_REQUESTS,
+            StatusCode::LOCKED,
         ]
         .contains(&error.status())
 }

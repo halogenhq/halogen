@@ -194,6 +194,7 @@ pub struct ActionDefinition<M, I = ()> {
     trigger: Trigger,
     pub(super) per_record: PerRecord<M>,
     requires_confirmation: bool,
+    requires_password_confirmation: bool,
     pub(super) modal: Modal,
     pub(super) record_modal: RecordModal<M>,
     pub(super) form: Option<Form<I>>,
@@ -228,6 +229,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             trigger: Trigger::default(),
             per_record: PerRecord::default(),
             requires_confirmation: false,
+            requires_password_confirmation: false,
             modal: Modal::default(),
             record_modal: RecordModal::default(),
             form: None,
@@ -291,6 +293,18 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     /// Asks the user to confirm before the action runs.
     pub fn requires_confirmation(mut self) -> Self {
         self.requires_confirmation = true;
+        self
+    }
+
+    /// Runs the action only for a user who confirmed it's them within the panel's
+    /// [`password_confirmation`](crate::Panel::password_confirmation) timeout, three hours unless set,
+    /// as Laravel's `password.confirm` middleware asks: their password, or their second factor when
+    /// they turned one on. A run without a recent confirmation runs nothing and leads to
+    /// `{panel}/confirm-password`, which returns to the page once the user confirms, with a record
+    /// action's modal open again on its record from the list. A request that expects JSON gets a
+    /// `423` instead.
+    pub fn requires_password_confirmation(mut self) -> Self {
+        self.requires_password_confirmation = true;
         self
     }
 
@@ -645,6 +659,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
         let mut action = schema::Action {
             name: name.to_owned(),
             requires_confirmation: self.requires_confirmation,
+            requires_password_confirmation: self.requires_password_confirmation,
             schema: self.form.as_ref().map(|form| form.to_schema().components),
             deselect_records_after_completion: self.deselect_records_after_completion,
             in_modal: self.in_modal,

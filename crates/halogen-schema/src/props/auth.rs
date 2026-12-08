@@ -1,4 +1,5 @@
-//! The props of the login pages, the multi-factor challenge and the multi-factor set-up.
+//! The props of the login pages, the multi-factor challenge, the multi-factor set-up and the confirm
+//! page.
 
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
@@ -176,6 +177,41 @@ pub struct AuthMultiFactorChallengeProps {
     /// The login page, which a user who isn't logged in yet may go back to.
     #[serde(default)]
     pub login_url: String,
+}
+
+/// The props of the confirm page, `Halogen/Auth/ConfirmPassword`, which an action that requires a
+/// password confirmation leads to: it asks for the user's password, or for their second factor when
+/// they turned one on.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthConfirmPasswordProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// Where the answer posts, as `{ password }`, or `{ provider, code }` for a second factor.
+    #[serde(default)]
+    pub url: String,
+    /// The second factors that the user turned on, in the panel's order, which the page asks for
+    /// instead of the password, and offers a choice between when there are several. None asks for the
+    /// password.
+    #[serde(default)]
+    pub providers: Vec<MultiFactorChallengeProvider>,
+    /// The second factor that the page asks for, by its ID, when the user has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider: Option<String>,
+    /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resend_url: Option<String>,
+    /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+    /// when the provider is a passkey.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "unknown"))]
+    pub passkey_options: Option<serde_json::Value>,
+    /// The page that the user returns to without confirming: the one the action ran from.
+    #[serde(default)]
+    pub cancel_url: String,
 }
 
 /// A provider of a multi-factor challenge, as the page offers it.

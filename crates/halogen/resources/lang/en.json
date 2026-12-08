@@ -295,6 +295,12 @@
     "auth.impersonation.denied": "You can't act as other users.",
     "auth.impersonation.protected": "You can't act as this user.",
     "auth.impersonation.no_access": "This user can't open the panel.",
+    "auth.password_confirmation.title": "Confirm it's you",
+    "auth.password_confirmation.description": "Enter your password to go on.",
+    "auth.password_confirmation.fields.password": "Password",
+    "auth.password_confirmation.action": "Confirm",
+    "auth.password_confirmation.invalid": "This password is incorrect.",
+    "auth.password_confirmation.required": "Confirm your password before you go on.",
 
     "errors.forbidden": "Forbidden",
     "errors.not_found": "Not found",
