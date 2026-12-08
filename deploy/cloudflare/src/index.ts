@@ -75,6 +75,8 @@ export class Forge extends DurableObject<Env> {
 					TRUSTED_PROXIES: "*",
 					DEMO_LOGIN_EMAIL: "test@example.com",
 					DEMO_LOGIN_PASSWORD: "password",
+					DEMO_NOTICE:
+						"Everyone signs in with this account, so others see your changes. The data resets every hour.",
 				},
 			});
 			await this.ctx.storage.setAlarm(Date.now() + RESET_INTERVAL_MS);
