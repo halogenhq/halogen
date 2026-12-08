@@ -34,6 +34,7 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 mod action;
+mod activity;
 mod color;
 mod components;
 #[cfg(test)]
@@ -56,6 +57,7 @@ pub use action::{
     Action, ActionGroup, ActionItem, ActionModal, ActionSize, ActionView, BuiltinActionName, BulkOutcome,
     DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
+pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityPage};
 pub use color::Color;
 pub use components::*;
 pub use expr::{Expr, Operand};

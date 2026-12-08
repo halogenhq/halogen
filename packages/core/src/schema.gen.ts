@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
 
 /**
  * The props that every page of the panel shares.
@@ -762,7 +762,21 @@ heading?: PageHeading,
  * The record's sub-navigation, the pages of the record that the user may open, or else the
  * sub-navigation of the cluster that the resource joins.
  */
-subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * Whether the page shows the record's timeline of the panel's activity log, which the user may
+ * see: the resource's policy's `view_activity`, or else its `view`, allows them.
+ */
+hasActivity?: boolean,
+/**
+ * The record's timeline, newest first, a page at a time, which the page asks for as its
+ * Activity section scrolls into view.
+ */
+activity?: ActivityPage | null,
+/**
+ * The panel's Activity page filtered by the record, when the user may open it.
+ */
+activityUrl?: string | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
@@ -799,6 +813,132 @@ subNavigation?: Array<SubNavigationItem>,
  * when the modal opens.
  */
 actionModal?: ActionModal | null, } & RelationManagerTables & WidgetData;
+
+/**
+ * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
+ * first, which filters them by actor, resource, event and date, searches them by record key, and
+ * expands each to its changes.
+ */
+export type ActivityIndexProps = {
+/**
+ * The log's table, as a resource whose slug is the page's path segment, `activity`.
+ */
+resource: Resource,
+/**
+ * The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the
+ * columns' values.
+ */
+records: Records,
+/**
+ * What the user may do to each entry, which is nothing.
+ */
+can: RecordAbilities,
+/**
+ * Where each entry's row leads: its record's View page, or nowhere.
+ */
+recordUrls: RecordUrls,
+/**
+ * The table's search, sort, filters and page.
+ */
+query: TableQuery, };
+
+/**
+ * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
+ * from it.
+ */
+export type ActivityPage = {
+/**
+ * The page's entries, newest first.
+ */
+data: Array<ActivityEntry>, };
+
+/**
+ * An entry of the activity log, as a viewer sees it.
+ */
+export type ActivityEntry = {
+/**
+ * The entry's ID, a ULID.
+ */
+id: string,
+/**
+ * What the entry records.
+ */
+kind: ActivityKind,
+/**
+ * The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,
+ * such as `logged_in`.
+ */
+event: string,
+/**
+ * What happened, in the panel's words: "Created", or an action's label.
+ */
+label: string,
+/**
+ * The user who wrote, ran or did it, when the account still exists.
+ */
+actor?: PanelUser | null,
+/**
+ * The slug of the record's resource, when the entry has one.
+ */
+resource?: string | null,
+/**
+ * What one record of the resource is called, such as "post".
+ */
+resourceLabel?: string | null,
+/**
+ * The record's key, when the entry has a record.
+ */
+recordKey?: string | null,
+/**
+ * The record's View page, when the record still exists and the viewer may view it.
+ */
+recordUrl?: string | null,
+/**
+ * How many records the bulk run of the entry wrote, which share its batch.
+ */
+batchSize?: number | null,
+/**
+ * The fields that the write changed and the viewer may see now, in the form's order.
+ */
+changes: Array<ActivityChange>,
+/**
+ * When it happened, in RFC 3339.
+ */
+createdAt: string, };
+
+/**
+ * What an entry of the activity log records.
+ */
+export type ActivityKind = "created" | "updated" | "deleted" | "action" | "bulkAction" | "security";
+
+/**
+ * A field that an entry changed, as the viewer may see it now.
+ */
+export type ActivityChange = {
+/**
+ * The field's name.
+ */
+field: string,
+/**
+ * The field's label.
+ */
+label: string,
+/**
+ * The value before the write, `null` for a create.
+ */
+old: unknown,
+/**
+ * The value after the write, `null` for a delete.
+ */
+new: unknown,
+/**
+ * Whether the model keeps the value secret, so that the change shows that it changed alone.
+ */
+masked?: boolean,
+/**
+ * The form's field, which formats both values as the record's View page would.
+ */
+component?: Component | null, };
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.

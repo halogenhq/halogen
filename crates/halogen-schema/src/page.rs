@@ -54,6 +54,9 @@ pub enum PageComponent {
     /// A record's page of its related records, where one of its relation managers shows alone.
     #[serde(rename = "Halogen/Resources/Related")]
     ResourcesRelated,
+    /// The panel's activity log, as a table that filters, searches and expands its entries.
+    #[serde(rename = "Halogen/Activity/Index")]
+    ActivityIndex,
 }
 
 impl PageComponent {
@@ -74,6 +77,7 @@ impl PageComponent {
             Self::ResourcesEdit => "Halogen/Resources/Edit",
             Self::ResourcesView => "Halogen/Resources/View",
             Self::ResourcesRelated => "Halogen/Resources/Related",
+            Self::ActivityIndex => "Halogen/Activity/Index",
         }
     }
 }
@@ -116,6 +120,7 @@ mod tests {
             PageComponent::ResourcesEdit,
             PageComponent::ResourcesView,
             PageComponent::ResourcesRelated,
+            PageComponent::ActivityIndex,
         ] {
             assert_eq!(round_trip(page), json!(page.as_str()));
             assert_eq!(String::from(page), page.to_string());

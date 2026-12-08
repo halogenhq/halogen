@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod action;
+pub mod activity_log;
 pub mod auth;
 mod boot;
 mod branding;
@@ -59,7 +60,7 @@ pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, cluster,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
     database_notification, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;

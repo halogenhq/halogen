@@ -24,6 +24,7 @@ export const pages = {
     'Halogen/Resources/Edit': () => import('@/pages/Resources/Edit'),
     'Halogen/Resources/View': () => import('@/pages/Resources/View'),
     'Halogen/Resources/Related': () => import('@/pages/Resources/Related'),
+    'Halogen/Activity/Index': () => import('@/pages/Activity/Index'),
 } satisfies PageMap;
 
 /** Whether `name` is one of Halogen's own pages. */

@@ -3,6 +3,7 @@
 #![warn(missing_docs)]
 
 mod action;
+mod activity_log;
 mod args;
 mod blocks;
 mod catalog;
@@ -210,6 +211,9 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
 ///   the edit page's record, which misses changes to the columns the form doesn't show.
 /// - `without_version_check`: saves without checking the record's version.
+/// - `without_activity_log`: leaves the resource's writes out of the panel's activity log. With
+///   one, the View page shows a record's timeline to the users whom the policy's optional
+///   `view_activity(user, record)` allows, or else its `view`.
 /// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
 ///   resource's pages, the panel's `Panel::max_content_width` unless given.
 /// - `input = PostInput`, a `#[derive(halogen::Input)]` struct of the form's extra inputs, which no
@@ -530,6 +534,40 @@ fn rejected(error: syn::Error, item: proc_macro2::TokenStream) -> proc_macro2::T
 #[proc_macro_attribute]
 pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStream {
     database_notification::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the panel's activity log, which `halogen:install --activity-log`
+/// writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "activity_log")]
+/// #[halogen::activity_log(user = User)]
+/// pub struct ActivityEntry {
+///     pub id: Ulid,
+///     pub user_id: Option<i64>,
+///     pub panel: String,
+///     pub resource: Option<String>,
+///     pub record_key: Option<String>,
+///     pub event: String,
+///     pub batch: Option<String>,
+///     pub changes: Json<Vec<halogen::events::FieldChange>>,
+///     pub created_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).activity_log::<ActivityEntry>()
+/// ```
+///
+/// The macro implements `halogen::activity_log::ActivityLogStore<User>` for the model, with typed
+/// queries of a panel's entries, newest first, that load each entry's user.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn activity_log(args: TokenStream, item: TokenStream) -> TokenStream {
+    activity_log::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

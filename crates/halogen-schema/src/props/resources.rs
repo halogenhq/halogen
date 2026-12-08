@@ -11,8 +11,8 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, Breadcrumb, EntryStates, Filter, FilterIndicator, Form, Icon, NavigationBadge,
-    PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
+    ActionItem, ActionModal, ActivityPage, Breadcrumb, EntryStates, Filter, FilterIndicator, Form, Icon,
+    NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
 /// The props of a resource's list, `Halogen/Resources/Index`.
@@ -290,9 +290,50 @@ pub struct ResourcesViewProps {
     /// sub-navigation of the cluster that the resource joins.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
+    /// Whether the page shows the record's timeline of the panel's activity log, which the user may
+    /// see: the resource's policy's `view_activity`, or else its `view`, allows them.
+    #[serde(default, skip_serializing_if = "crate::components::is_false")]
+    pub has_activity: bool,
+    /// The record's timeline, newest first, a page at a time, which the page asks for as its
+    /// Activity section scrolls into view.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity: Option<ActivityPage>,
+    /// The panel's Activity page filtered by the record, when the user may open it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub activity_url: Option<String>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
+}
+
+/// The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
+/// first, which filters them by actor, resource, event and date, searches them by record key, and
+/// expands each to its changes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct ActivityIndexProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The log's table, as a resource whose slug is the page's path segment, `activity`.
+    #[serde(default)]
+    pub resource: Resource,
+    /// The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the
+    /// columns' values.
+    #[serde(default)]
+    #[cfg_attr(test, ts(type = "Records"))]
+    pub records: Value,
+    /// What the user may do to each entry, which is nothing.
+    #[serde(default)]
+    pub can: RecordAbilities,
+    /// Where each entry's row leads: its record's View page, or nowhere.
+    #[serde(default)]
+    pub record_urls: RecordUrls,
+    /// The table's search, sort, filters and page.
+    #[serde(default)]
+    pub query: TableQuery,
 }
 
 /// The props of a record's page of its related records, `Halogen/Resources/Related`: one relation

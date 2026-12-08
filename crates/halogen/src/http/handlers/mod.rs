@@ -1,4 +1,5 @@
 pub mod action_runs;
+pub mod activity;
 pub mod app_authentication;
 pub mod assets;
 pub mod auth;

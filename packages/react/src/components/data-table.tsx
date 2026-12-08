@@ -261,6 +261,11 @@ type Props = {
      * record's edit page.
      */
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
+    /**
+     * A row's expansion that the page draws from the row's own data, as the Activity page draws an entry's changes,
+     * rather than the entries of the table's infolist, which load as the row opens.
+     */
+    renderExpansion?: (record: ResourceRecord) => ReactNode;
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
@@ -404,6 +409,7 @@ function ListTable({
     queryProps = NO_QUERY_PROPS,
     embedded,
     editInModal,
+    renderExpansion,
     client,
 }: Props & { client?: ClientTable }) {
     const { panel, auth, savedViews } = usePage<{
@@ -512,6 +518,7 @@ function ListTable({
     const cards = columnsLayout.length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true);
     // The table's expansion, which loads as a prop of the list's page, so that an embedded table has none.
     const expansion = embedded ? undefined : (resource.table.expansion ?? undefined);
+    const expands = !!expansion || !!renderExpansion;
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const toggleExpanded = (rowKey: string) =>
         setExpanded((current) =>
@@ -524,7 +531,7 @@ function ListTable({
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
     const [preview, setPreview] = useState<{ url: string; open: boolean } | null>(null);
     const columnPinning = useMemo(() => {
-        const toggle = expansion ? [EXPAND] : [];
+        const toggle = expands ? [EXPAND] : [];
         const lead = {
             afterColumns: [SELECT, ...toggle],
             beforeColumns: [SELECT, ...toggle, ACTIONS],
@@ -534,7 +541,7 @@ function ListTable({
             start: [...lead[actionsPosition], ...layout.pinned, ...(title ? [title] : [])],
             end: actionsPosition === 'afterColumns' ? [ACTIONS] : [],
         };
-    }, [actionsPosition, layout.pinned, title, !!expansion]);
+    }, [actionsPosition, layout.pinned, title, expands]);
     // The table mounts anew as the list leaves its cards or a lazy part above it loads, and its scroller with it, which
     // these then measure again.
     useStickyHeader(scrollBox, head);
@@ -715,7 +722,7 @@ function ListTable({
                           }),
                       ]
                     : []),
-                ...(expansion
+                ...(expands
                     ? [
                           helper.display({
                               id: EXPAND,
@@ -744,7 +751,7 @@ function ListTable({
                     cell: ({ row }) => <ActionsCell record={row.original} />,
                 }),
             ]),
-        [resource.table.columns, selectable, !!expansion, t],
+        [resource.table.columns, selectable, expands, t],
     );
 
     const sorting: SortingState = query.sort.map((level) => ({
@@ -976,10 +983,27 @@ function ListTable({
     };
 
     const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
+    /** The expansion of the row of `record`: the page's own, or the entries of the table's infolist. */
+    const expansionOf = (record: ResourceRecord, rowKey: string) =>
+        renderExpansion ? (
+            <div id={expansionId(rowKey)}>{renderExpansion(record)}</div>
+        ) : (
+            expansion && (
+                <Suspense>
+                    <RowExpansion
+                        id={expansionId(rowKey)}
+                        infolist={expansion}
+                        url={base}
+                        recordKey={rowKey}
+                        title={recordTitle(resource, record)}
+                    />
+                </Suspense>
+            )
+        );
     /** Whether a click on the row of `record` does something besides following its link: what `clickRow` does. */
     const clicks = (record: ResourceRecord, canSelect: boolean) =>
         (recordClick === 'select' && canSelect) ||
-        (recordClick === 'expand' && !!expansion) ||
+        (recordClick === 'expand' && expands) ||
         (recordClick === 'preview' && !embedded && allows(record, 'view'));
     /**
      * What a press, a release or a click on a row does, as the table's `record_click` says: it follows the row's link
@@ -1300,23 +1324,12 @@ function ListTable({
                                                 }}
                                                 trailing={(record) => (
                                                     <>
-                                                        {expansion && rowsContext.expandToggle(record)}
+                                                        {expands && rowsContext.expandToggle(record)}
                                                         {rowsContext.actions(record)}
                                                     </>
                                                 )}
                                                 below={(record) =>
-                                                    expansion &&
-                                                    expanded[key(record)] && (
-                                                        <Suspense>
-                                                            <RowExpansion
-                                                                id={expansionId(key(record))}
-                                                                infolist={expansion}
-                                                                url={base}
-                                                                recordKey={key(record)}
-                                                                title={recordTitle(resource, record)}
-                                                            />
-                                                        </Suspense>
-                                                    )
+                                                    expanded[key(record)] && expansionOf(record, key(record))
                                                 }
                                                 cardProps={(record) => {
                                                     const row = rowsByKey.get(key(record));
@@ -1490,7 +1503,7 @@ function ListTable({
                                                     run.rows.map((row) => {
                                                         const index = rowIndexes.get(row.id) ?? 0;
                                                         const tint = rowTint(row.original, index);
-                                                        const shown = expansion && expanded[row.id];
+                                                        const shown = expands && expanded[row.id];
                                                         return (
                                                             <Fragment key={row.id}>
                                                                 {/* The row whose link was followed shows as chosen while its page loads.
@@ -1565,18 +1578,7 @@ function ListTable({
                                                                             colSpan={visibleColumns}
                                                                             className="p-0"
                                                                         >
-                                                                            <Suspense>
-                                                                                <RowExpansion
-                                                                                    id={expansionId(row.id)}
-                                                                                    infolist={expansion}
-                                                                                    url={base}
-                                                                                    recordKey={row.id}
-                                                                                    title={recordTitle(
-                                                                                        resource,
-                                                                                        row.original,
-                                                                                    )}
-                                                                                />
-                                                                            </Suspense>
+                                                                            {expansionOf(row.original, row.id)}
                                                                         </TableCell>
                                                                     </TableRow>
                                                                 )}

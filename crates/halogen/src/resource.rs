@@ -16,6 +16,7 @@ use serde_json::{Map, Value};
 
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
+use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
@@ -598,6 +599,27 @@ pub trait Resource<U>: Send + Sync {
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &[]
+    }
+
+    /// Whether the panel's activity log records the resource's writes, as it does unless
+    /// `#[halogen::resource(.., without_activity_log)]` leaves the resource out.
+    fn has_activity_log(&self) -> bool {
+        true
+    }
+
+    /// The primary key, as the activity log keeps it, of the record whose route key is `key`, when
+    /// the policy's `view_activity`, or else its `view`, lets `user` see the record's timeline. None
+    /// when it doesn't, or when no record of the user's scope has the key.
+    fn activity_subject<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        let _ = (user, key);
+        Box::pin(async { Ok(None) })
+    }
+
+    /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
+    /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
+    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![ActivityReach::Hidden; keys.len()]) })
     }
 
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`

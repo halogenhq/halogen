@@ -1115,7 +1115,31 @@ pub(crate) async fn navigation<U: PanelUser>(
     for item in panel.navigation_items.iter().filter(|item| item.registered().is_none()) {
         entries.extend(item_entry(panel, user, item).await?);
     }
+    entries.extend(activity_entry(panel, user).await?);
     Ok(group(&panel.navigation_groups, entries))
+}
+
+/// The item of the panel's Activity page, for the users whom its ability allows.
+async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<Entry>> {
+    let Some(ability) = panel.activity_log.as_ref().and_then(|log| log.page.as_ref()) else {
+        return Ok(None);
+    };
+    if !ability.check(user).await?.allowed() {
+        return Ok(None);
+    }
+    let url = panel.url("/activity");
+    Ok(Some(Entry {
+        group: None,
+        target: None,
+        parent: None,
+        item: schema::NavigationItem {
+            label: panel.trans("activity.title", &[]),
+            active_pattern: url.clone(),
+            url,
+            icon: Some(Icon::Activity),
+            ..schema::NavigationItem::default()
+        },
+    }))
 }
 
 fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::NavigationGroup> {
