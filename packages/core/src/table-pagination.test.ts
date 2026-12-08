@@ -7,6 +7,7 @@ import {
     leavesPagesOut,
     pageTurn,
     recordsTotal,
+    shownRecords,
     typedPage,
     withoutCarriedTotal,
 } from './table-pagination';
@@ -114,5 +115,22 @@ describe('table pagination', () => {
     it('reads a typed page among the pages', () => {
         expect(typedPage(' 7 ', 9)).toBe(7);
         for (const text of ['0', '10', '2.5', 'two', '']) expect(typedPage(text, 9)).toBeNull();
+    });
+
+    // B7: a client-side table's search that kept no row showed the empty state beside "Showing 1 to 7".
+    it('counts the rows that a client-side table shows of its one page', () => {
+        const page = { ...numbered(1, 1), data: [{ id: 1 }, { id: 2 }], total: 2, to: 2 };
+        expect(shownRecords(page, [])).toMatchObject({ data: [], total: 0, from: null, to: null, last_page: 1 });
+        expect(shownRecords(page, [{ id: 2 }])).toMatchObject({ total: 1, from: 1, to: 1 });
+        const simple: SimplePaginator<ResourceRecord> = {
+            data: [{ id: 1 }],
+            current_page: 1,
+            per_page: 10,
+            from: 1,
+            to: 1,
+            next_page_url: null,
+            prev_page_url: null,
+        };
+        expect(shownRecords(simple, [])).toMatchObject({ data: [], from: null, to: null });
     });
 });

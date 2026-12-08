@@ -165,7 +165,7 @@ export function TextColumnCell({
             <span className="inline-flex flex-col items-start">
                 {wrap(content)}
                 {!isBlank(descriptionValue) && (
-                    <span className="text-xs whitespace-normal text-muted-foreground">
+                    <span data-cell-description="" className="text-xs whitespace-normal text-muted-foreground">
                         {valueText(descriptionValue)}
                     </span>
                 )}

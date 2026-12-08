@@ -208,7 +208,9 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
     const action = onRecord(schema, state);
     const label = actionLabel(action, t, bulk);
     const view = action.view ?? fallback;
-    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' ? label : undefined);
+    // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
+    const tooltip =
+        state.tooltip ?? action.tooltip ?? (view === 'iconButton' || action.labeledFrom ? label : undefined);
     const props = triggerButton(view, action, label, joined);
     const content = (
         <TriggerContent

@@ -14,22 +14,27 @@ const tabs = [
     { name: 'scheduled', label: 'Scheduled' },
 ] as TableTab[];
 
-/** The list's tabs over the tab that the list's URL names, which opening another visits. */
+/** The list's tabs over the tab that the list's URL names, which opening another visits, beside the list. */
 function Tabs({ onChange }: { onChange: (name: string) => void }) {
     const [value, setValue] = useState('all');
     return (
-        <DataTableTabs
-            tabs={tabs}
-            value={value}
-            counts={{ drafts: 4 }}
-            label="Posts"
-            onChange={(name) => {
-                onChange(name);
-                setValue(name);
-            }}
-        >
-            <p>The {value} posts</p>
-        </DataTableTabs>
+        <div data-testid="tabs">
+            <DataTableTabs
+                tabs={tabs}
+                value={value}
+                counts={{ drafts: 4 }}
+                label="Posts"
+                tabId={(name) => `tab-${name}`}
+                panelId="panel"
+                onChange={(name) => {
+                    onChange(name);
+                    setValue(name);
+                }}
+            />
+            <div role="tabpanel" id="panel" aria-labelledby={`tab-${value}`}>
+                <p>The {value} posts</p>
+            </div>
+        </div>
     );
 }
 
@@ -45,12 +50,14 @@ describe('DataTableTabs', () => {
         fireEvent.click(drafts);
         expect(onChange).toHaveBeenCalledWith('drafts');
         expect(drafts.getAttribute('aria-selected')).toBe('true');
+        expect(drafts.getAttribute('aria-controls')).toBe('panel');
+        expect(screen.getByRole('tabpanel', { name: /^Drafts/ }).textContent).toBe('The drafts posts');
     });
 
     it("follows WAI-ARIA's tabs pattern, with the list as the panel its tabs control", async () => {
         render(<Tabs onChange={() => {}} />);
         await act(async () => {
-            await checkPattern(screen.getByRole('tablist').parentElement!, 'tabs');
+            await checkPattern(screen.getByTestId('tabs'), 'tabs');
         });
     });
 });

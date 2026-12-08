@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { colorClass, type Action, type Records, type Resource, type TableQuery } from '@halogenhq/core';
 import { router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../../crates/halogen/resources/lang/en.json';
 import { useActionRunner } from '@/components/actions/action-runner';
@@ -230,15 +230,13 @@ describe('DataTableBulkBar', () => {
         );
     }
 
-    it('shows a bulk action disabled until records are selected, and runs its other actions at once', async () => {
+    // B4: no bulk action waits disabled before a selection, nor holds its place hidden.
+    it('shows the bulk actions only once records are selected, and runs its other actions at once', () => {
         const post = vi.spyOn(router, 'post').mockImplementation(() => {});
-        render(<Toolbar selected={[]} />);
-        const bulk = screen.getByRole('button', { name: 'Publish selected' });
-        expect(bulk.getAttribute('aria-disabled')).toBe('true');
-        await act(async () => {
-            fireEvent.focus(bulk);
-        });
-        expect(await screen.findByText('Select records first.')).not.toBeNull();
+        const { container } = render(<Toolbar selected={[]} />);
+        expect(screen.queryByRole('button', { name: 'Publish selected' })).toBeNull();
+        expect(container.querySelector('.invisible')).toBeNull();
+        expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Sync partner feed' }));
         expect(post).toHaveBeenCalledWith('/admin/posts/actions/sync-partner-feed', {}, expect.anything());
     });
@@ -303,7 +301,7 @@ describe('DataTableBulkBar', () => {
         expect(data).toEqual({ all: true, except: [], input: {} });
     });
 
-    it('takes the bulk actions into the selection bar, as two buttons and a menu once there are more than three', () => {
+    it('takes the bulk actions into the selection bar, in a toolbar whose “More” menu takes those that don’t fit', () => {
         const bulk = ['Approve', 'Mark as spam', 'Archive', 'Delete'].map((label): Action => ({
             name: label.toLowerCase(),
             label,
@@ -311,11 +309,13 @@ describe('DataTableBulkBar', () => {
         }));
         render(<Toolbar selected={['1', '2']} table={{ ...resource.table, toolbarActions: bulk }} />);
         const bar = screen.getByRole('region', { name: 'Selected posts' });
-        expect(within(bar).getByRole('status').textContent).toBe('2 selected');
+        expect(within(bar).getByText('2 selected')).not.toBeNull();
+        const actions = within(bar).getByRole('group', { name: 'Bulk actions' });
         expect(
-            within(bar)
+            within(actions)
                 .getAllByRole('button')
                 .map((button) => button.textContent || button.ariaLabel),
-        ).toEqual(['Approve', 'Mark as spam', 'More actions', 'Clear selection']);
+        ).toEqual(['Approve', 'Mark as spam', 'Archive', 'Delete selected', 'More']);
+        expect(within(bar).getByRole('button', { name: 'Clear selection' })).not.toBeNull();
     });
 });

@@ -110,14 +110,30 @@ describe('EntryView', () => {
         expect(screen.getByRole('link', { name: '42' }).contains(button)).toBe(false);
     });
 
-    it('shows a boolean as an icon', () => {
+    // U10: a View page's boolean says yes or no beside its icon, which a reader sees as well as hears.
+    it('shows a boolean as an icon beside its yes or no', () => {
         render(
             <EntryView
                 component={{ component: 'IconEntry', name: 'published', label: 'Published', boolean: true }}
                 value
             />,
         );
-        expect(screen.getByRole('img', { name: 'Yes' })).toBeTruthy();
+        expect(screen.getByText('Yes')).toBeTruthy();
+        expect(screen.queryByRole('img', { name: 'Yes' })).toBeNull();
+        cleanup();
+        render(
+            <EntryView
+                component={{
+                    component: 'IconEntry',
+                    name: 'published',
+                    label: 'Published',
+                    boolean: true,
+                    iconOnly: true,
+                }}
+                value={false}
+            />,
+        );
+        expect(screen.getByRole('img', { name: 'No' })).toBeTruthy();
     });
 
     it('shows a map as a table of keys and values', () => {

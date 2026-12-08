@@ -3,6 +3,7 @@ import { usePoll } from '@inertiajs/react';
 import { PauseIcon, PlayIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -21,8 +22,8 @@ type Props = {
 
 /**
  * The polling of a list, which reloads its records alone, so its query, and with it the selection, stays, and the
- * button that pauses and resumes it for a table with a polling toggle. It pauses while a save is in flight, which would
- * otherwise race it for the save's toast (see `isWriting`).
+ * button that pauses and resumes it for a table with a polling toggle, an icon named and tooltipped by what it does. It
+ * pauses while a save is in flight, which would otherwise race it for the save's toast (see `isWriting`).
  */
 export function DataTablePolling({ interval, only, reset, toggle, storageKey, held }: Props) {
     const t = useTranslator();
@@ -40,15 +41,13 @@ export function DataTablePolling({ interval, only, reset, toggle, storageKey, he
         if (paused) removeStorage(storageKey);
         else writeStorage(storageKey, 'paused');
     };
+    const label = t(paused ? 'table.polling.resume' : 'table.polling.pause');
     return (
-        <Button
-            variant="outline"
-            size="icon"
-            aria-label={t(paused ? 'table.polling.resume' : 'table.polling.pause')}
-            aria-pressed={paused}
-            onClick={flip}
-        >
-            {paused ? <PlayIcon /> : <PauseIcon />}
-        </Button>
+        <Tooltip>
+            <TooltipTrigger render={<Button variant="outline" size="icon" aria-label={label} onClick={flip} />}>
+                {paused ? <PlayIcon aria-hidden="true" /> : <PauseIcon aria-hidden="true" />}
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
     );
 }

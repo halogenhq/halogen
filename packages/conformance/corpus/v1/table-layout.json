@@ -99,6 +99,12 @@
                     "author_id": 4
                 }
             ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.view"
+                }
+            },
             "expect": [
                 {
                     "role": "checkbox",
@@ -222,12 +228,20 @@
                     }
                 }
             ],
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "table.columns"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.view"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.columns"
+                    }
                 }
-            }
+            ]
         },
         {
             "name": "a list without a column to toggle, which shows no column manager",

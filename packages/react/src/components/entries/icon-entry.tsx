@@ -4,12 +4,13 @@ import { IconValue } from '@/components/columns/icon-column';
 
 /**
  * The value as an icon column shows it (see `IconColumnCell`), large by default: with `boolean`, a check or a cross in
- * success or danger, and otherwise the icon that `icons[value]` names, with its value's label from `labels` beside it
- * or, with `iconOnly`, on hover and focus of it. A list shows an icon for each item, on one line or, with `wrap`, on as
- * many as they take. Without a value it shows its `placeholder`.
+ * success or danger beside its label, yes or no unless `labels` names it, and otherwise the icon that `icons[value]`
+ * names, with its value's label from `labels` beside it; with `iconOnly`, the label shows on hover and focus of it. A
+ * list shows an icon for each item, on one line or, with `wrap`, on as many as they take. Without a value it shows its
+ * `placeholder`.
  */
 export function IconEntryContent({ component, value }: { component: IconEntry; value: unknown }) {
-    const format = { ...component, size: component.size ?? 'lg' };
+    const format = { ...component, size: component.size ?? 'lg', labelBooleans: true };
     if (Array.isArray(value) && !component.boolean && value.length) {
         return (
             <div className={cn('flex items-center gap-2 text-sm text-foreground', component.wrap && 'flex-wrap')}>

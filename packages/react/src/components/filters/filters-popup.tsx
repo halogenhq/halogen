@@ -1,4 +1,4 @@
-import { MAX_WIDTHS, type FilterValue } from '@halogenhq/core';
+import type { FilterValue, Width } from '@halogenhq/core';
 import { defersFilters } from '@halogenhq/core/filters';
 import { cn } from 'cn';
 import { useId, useState, type ReactNode } from 'react';
@@ -10,6 +10,21 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { modalWidth } from '@/lib/modal-width';
 import { useTranslator } from '@/lib/i18n';
+
+/** The dropdown's width of each `filtersFormWidth`, from the panel's container widths, within the room beside it. */
+const DROPDOWN_WIDTHS: Record<Width, string> = {
+    sm: 'w-sm',
+    md: 'w-md',
+    lg: 'w-lg',
+    xl: 'w-xl',
+    '2xl': 'w-2xl',
+    '3xl': 'w-3xl',
+    '4xl': 'w-4xl',
+    '5xl': 'w-5xl',
+    '6xl': 'w-6xl',
+    '7xl': 'w-7xl',
+    full: 'w-(--available-width)',
+};
 
 /** The Filters button and what it opens: a modal under `FiltersLayout::Modal` or a sheet on a phone, else a dropdown. */
 export function FiltersPopup({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
@@ -36,8 +51,8 @@ function FiltersDropdown(props: FiltersProps) {
                 align="end"
                 aria-labelledby={heading}
                 className={cn(
-                    '@container gap-3 p-4',
-                    filtersFormWidth && cn('w-[calc(100vw-var(--spacing)*4)]', MAX_WIDTHS[filtersFormWidth]),
+                    '@container max-w-(--available-width) gap-3 p-4',
+                    filtersFormWidth && DROPDOWN_WIDTHS[filtersFormWidth],
                 )}
             >
                 <FiltersHeading

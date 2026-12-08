@@ -58,12 +58,12 @@ export function IconColumnCell({ column, value, record, linked }: ColumnCellProp
 
 /**
  * How an icon column or an icon entry shows its value. An icon entry's `labels` name its values' icons, beside them or,
- * with `iconOnly`, on hover and focus of them.
+ * with `iconOnly`, on hover and focus of them, and `labelBooleans` names a boolean's yes or no as a label would.
  */
 export type IconFormat = Pick<
     IconColumn,
     'boolean' | 'trueIcon' | 'falseIcon' | 'trueColor' | 'falseColor' | 'icons' | 'colors' | 'size'
-> & { labels?: ValueLabel[]; iconOnly?: boolean };
+> & { labels?: ValueLabel[]; iconOnly?: boolean; labelBooleans?: boolean };
 
 /**
  * The value's icon, in the icon and color of `own` when it has them, or `placeholder` (a dash by default). The icon is
@@ -97,7 +97,7 @@ export function IconValue({
             ) : (
                 <Default className={className} {...iconName(label, hidden)} />
             );
-        return labelled(icon, named, format.iconOnly);
+        return labelled(icon, format.labelBooleans ? label : named, format.iconOnly);
     }
 
     const name = own?.icon ?? forValue(format.icons, value)?.icon;

@@ -13,17 +13,20 @@ export const SEARCH_THRESHOLD = 7;
 /** The most options a filter's list renders at once; a longer one renders the rows in view. */
 export const VIRTUALIZE_THRESHOLD = 100;
 
-/** The most filters that show above the table without a layout; more show in a dropdown. */
-export const MAX_INLINE_FILTERS = 3;
-
-/** Where a table's filters show: its `filtersLayout`, or without one, a dropdown past three filters, else above. */
-export function filtersLayoutOf(filters: Filter[], layout: FiltersLayout | null | undefined): FiltersLayout {
-    return layout ?? (filters.length > MAX_INLINE_FILTERS ? 'dropdown' : 'aboveContent');
-}
-
 /** Whether the layout keeps the filters behind a Filters button, in a dropdown or a modal. */
 export function opensFilters(layout: FiltersLayout): boolean {
     return layout === 'dropdown' || layout === 'modal';
+}
+
+/**
+ * The size of the list's container from which a layout puts the filters beside the records, below which they go
+ * behind the Filters trigger, so that the records start above the fold in a narrow region: a sidebar from `4xl`
+ * (56rem), and the filters above or below the records from `3xl` (48rem). A dropdown or a modal is behind the trigger
+ * at every size, and has none.
+ */
+export function besideFrom(layout: FiltersLayout): '3xl' | '4xl' | null {
+    if (opensFilters(layout)) return null;
+    return sidebarSide(layout) ? '4xl' : '3xl';
 }
 
 /** The side of the list where a sidebar layout puts the filters, or `null` for a layout that isn't a sidebar. */
