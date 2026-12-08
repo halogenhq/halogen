@@ -17,6 +17,7 @@
 - [Languages](#languages)
 - [Time zones](#time-zones)
 - [Requests and writes](#requests-and-writes)
+- [Realtime](#realtime)
 - [Dashboards](#dashboards)
 - [Widgets](#widgets)
 - [Schema pages](#schema-pages)
@@ -126,6 +127,7 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        .broadcasting()
         .saved_views::<SavedView>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
@@ -160,7 +162,7 @@ pub fn panel() -> Panel<User> {
 
 A panel is one chain of builder calls. What the panel builds itself, it takes by type: the renderer, the login page, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
-The rest of this page follows the panel in the order a user meets it. It starts with the renderer that draws the panel and the login that opens it. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, and the panel's languages and clock. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, and the views each user keeps of the lists. [The reference](#reference) lists every option.
+The rest of this page follows the panel in the order a user meets it. It starts with the renderer that draws the panel and the login that opens it. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, and the views each user keeps of the lists. [The reference](#reference) lists every option.
 
 ## The renderer
 
@@ -420,7 +422,7 @@ The sidebar is a navigation landmark, and the link to the current page is marked
 
 An item without a URL fails the boot.
 
-Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts.
+Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts. In a panel that [broadcasts](#live-widgets-and-badges), a resource's badge also reloads as its records change.
 
 ### Items under items
 
@@ -682,7 +684,7 @@ The network's own failures are reported as well:
 - Any other write that the network fails, a form's save apart, shows a toast that says nothing was saved, with no retry, since a write can't always be repeated safely.
 - A form's save that the network fails keeps everything the user typed, and says "Not saved, you're offline", with a Retry button. When the browser is back online, the form saves again by itself, once, and the [version check](resources.md#stale-saves) keeps that late save from overwriting one made in between.
 
-A background reload, such as a widget's poll, fails quietly under the banner. `unsaved_changes_alerts()` asks users to confirm before they leave a form with unsaved changes, so that none leaves one by mistake (see [Writes](#writes)).
+A background reload, such as a widget's poll or a [live](#realtime) list's, fails quietly under the banner. `unsaved_changes_alerts()` asks users to confirm before they leave a form with unsaved changes, so that none leaves one by mistake (see [Writes](#writes)).
 
 ## Form defaults
 
@@ -766,6 +768,57 @@ These options shape how the panel handles its requests, its writes and the files
 - `files_disk("local")` names the private disk for the panel's own files, in place of the default disk: the uploads waiting for a save, and the files of exports and imports. `allow_public_files_disk()` accepts a public disk (see [Security](security.md#exports-and-imports)).
 - `exports_retention(2.days())` keeps the files of queued exports and imports for that long rather than a week: the downloads that their notifications link to, and the rows that an import failed on. Once a file is older, its link answers `410` with a page that says the file expired after so many days, and that running the export or the import again makes another. That holds even before the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes it. The span counts days of 24 hours or shorter units. A span that counts months or years, whose length varies, or one that isn't positive, panics as the panel is built. The Forge's mailing service collects a workbook of readers' addresses on the day it is exported, so The Forge keeps the files for two days.
 
+## Realtime
+
+Several people often work on the same records at once: an editor-in-chief and a section editor on one story, a few moderators on one queue. `broadcasting()` keeps their screens in step. Each write that the panel makes reaches the other browsers that show what it changed, and each of them reloads only what it shows, under its own user's query scope and policy.
+
+### Broadcasting
+
+`broadcasting()` broadcasts each write of the panel once it commits: a record created, updated or deleted, and an action run on one record or on a selection. The panel's listeners hear its [write events](resources.md#transactions-and-write-events) and send a `RecordsChanged` through the application's default broadcast connection, which is Reverb's in production (see Laravel for Rust's broadcasting and WebSockets guides). It goes to every browser but the tab that wrote, and carries IDs alone: the panel's path, the resource's slug, the record's key, the key of the user who wrote, and whether the write deleted the record. Each page that shows the record reloads it from the server, so no browser learns a value that its user may not see. Only the panel's own writes broadcast. A record that the application changes elsewhere, such as in a job, shows as each page next loads it.
+
+The channels are private, and the panel authorizes them at `POST {panel}/broadcasting/auth`, behind its own middleware:
+
+| Channel | Carries | Who may subscribe |
+|---|---|---|
+| `halogen.{panel}.{resource}` | The writes of the resource's records, for its lists, widgets and badge | A user whom the resource's policy lets `view_any` |
+| `halogen.{panel}.{resource}.{key}` | The writes of one record, for its open edit forms | A user who may open the record's View or edit page |
+| `presence-halogen.{panel}.{resource}.{key}` | Who has the record's edit form open, and the field each of them is in | The same users as the record's channel |
+| `halogen-user.{key}` | The user's broadcast notifications | The user whose key it is |
+
+`{panel}` is the panel's path without its slashes, as `admin`, and `{resource}` the resource's slug, with a cluster's `/` written `;`. A record whose key holds a character that a channel name can't, such as a space, has no channel of its own, and its edit form isn't live.
+
+When the default connection is Reverb's, each page carries the server's key, host and port, and the panel adds the server's origin to its Content Security Policy's `connect-src`. With any other connection, as with `BROADCAST_CONNECTION=log` in development or in tests, the pages connect to nothing: a list polls its records every 15 seconds, and forms, widgets and badges load with the page.
+
+[`Notification::broadcast(&user)`](actions.md#results-and-notifications) shows a notification as a toast in each page of the panel that the user has open, on the user's channel, and reloads the count of their bell. A page that is closed misses it, so a notification that must wait for the user also goes [to the database](#database-notifications). The Forge tells a writer both ways that an editor published their post.
+
+### Live lists
+
+A resource's list reloads its records, its row actions and its groups on the resource's channel, at most once every two seconds, so a bulk action's burst reloads it once. The rows don't move under the user's pointer: the list counts the changes in a "N updated · Refresh" pill, and Refresh reloads it. A table's `auto_refresh()` reloads it at once instead, for a list whose users work through it together and want each change as it comes. The Forge's moderators see one another's approvals in the comments queue.
+
+### Live record forms
+
+In a panel that broadcasts, a record's edit form shows the others who have it open as avatars at its top, each named by its tooltip, and follows their saves. A save that another user makes reloads the page's record alone, and the form merges it field by field, against the values it held when the reload began:
+
+- A field that the user left alone takes the saved value.
+- A field that the user changed keeps the user's value. When the save changed it too, the field's heading names who saved another value, and a banner reads "Minh Nguyen saved this · Review changes". Review changes opens the choice of the value to keep in each such field, the same choice as after a [stale save](resources.md#stale-saves), and Apply puts the chosen values in the form without saving it.
+- What the user types while the reload runs stays.
+
+The form takes the record's latest version only when no field conflicts, or once the user has chosen. A save before then still meets the [version check](resources.md#stale-saves) and its dialog, so it never overwrites the other user's value unseen. A record that another user deletes shows a banner that says who deleted it.
+
+Each form also tells the others the field its user is in, and shows on each field the avatars of the others in it, until they leave the field or the page, or for 30 seconds without word. The form sends the field's name and never its value, as a client event over Reverb (`client-focus`), which goes from browser to browser without reaching the application. A field that a policy shows to some users alone (`visible_to`), or that a condition shows or hides (`visible_when`, `hidden_when`), tells nothing, so no one learns of a field that they may not see. Reverb accepts client events from a channel's members unless `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none` turns them off, and the forms then show who is there without the fields they are in.
+
+The Forge's newsroom edits its posts this way. When a section editor saves a post's excerpt while the editor-in-chief retitles it, her form takes the excerpt and keeps her title. The writer's fee, which only some of the staff see, tells no one who is in it.
+
+### Live widgets and badges
+
+A [table widget](#table-widgets) reloads on its resource's channel like the resource's list, keeping its search, sort, filters and page. `live::<Comment>()` among a widget's options does the same for a widget whose data comes from a resource's records, such as a stats overview: it reloads on the channel of the resource whose model is `Comment`, for a user whom that resource's `view_any` allows, and keeps the dashboard's filters. A live widget in a panel that Reverb reaches doesn't poll, and its `poll` takes over where Reverb doesn't, so `poll` stays the way to follow data that comes from no resource.
+
+The navigation's badges reload in the same way, on the channels of the resources whose items have a [navigation badge](resources.md#labels-urls-and-navigation), at most once every two seconds. The Forge's Comments badge and the pending comments on its dashboard follow the moderators as they work.
+
+### Testing realtime
+
+`laravel::broadcast::fake()` records what the panel broadcasts during a test, and `halogen::testing::BroadcastAssertions` asserts on it. `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's panels. A test that builds the application with Reverb's settings, as The Forge's realtime tests do, finds each live prop's channel in the page's metadata, and the grant of a presence channel, whose member data is the user's `id`, `name` and `avatarUrl` and nothing else. The focus that the forms send never reaches the server, so browser tests check what goes over the socket.
+
 ## Dashboards
 
 A dashboard is a page of [widgets](#widgets) laid out on a grid, inside the panel's layout like any other page. It has an item in the navigation, a policy that decides who opens it, actions in its header, and, when it wants them, a form of filters that its widgets read. A panel has as many dashboards as it needs. Each is a type of the application that implements two traits: `PanelPage`, which names its user model and its slug, and `Dashboard`, which describes the page. `.dashboard::<AdminDashboard>()` registers it. The dashboard whose slug is empty is the panel's [home page](#the-home-page), at the panel's own path. Every other lives at `{panel}/{slug}`.
@@ -783,7 +836,7 @@ use laravel::time::ToSpan;
 
 use crate::admin::dashboard::DashboardFilters;
 use crate::admin::widgets::{AudienceOverview, NewSubscribers, PendingComments, PostsByCategory, WriterFees};
-use crate::models::{Category, CategoryPolicy, PostPolicy, SubscriberPolicy, User};
+use crate::models::{Category, CategoryPolicy, Comment, PostPolicy, SubscriberPolicy, User};
 
 pub struct AdminDashboard;
 
@@ -810,22 +863,24 @@ impl Dashboard for AdminDashboard {
 
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
-            // The morning's figures show with the page, rather than right after it.
-            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full())
+            // The morning's figures show with the page, rather than right after it, and the pending comments' count
+            // follows the moderators as they work.
+            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full().live::<Comment>())
             .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
             // Counting the subscribers by day is expensive, and changes slowly.
             .add_with::<NewSubscribers>(|widget| {
                 widget.can_view(SubscriberPolicy::view_any).cache(10.minutes(), 1.hour())
             })
             .add::<PostsByCategory>()
-            // Comments arrive while the moderators work through the queue.
+            // The queue follows the comments as they arrive and as they are moderated, and polls where no Reverb
+            // server reaches the panel.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
     }
 }
 # fn main() {}
 ```
 
-`fn widgets` is the only function that a dashboard must write. It lists the widgets in the order they show. `add` takes a widget as it is, and `add_with` sets its options: here, who may see it, whether it arrives with the page, how long its data stays cached, how often it reloads, and how tall it stands while it loads (see [Placement and loading](#placement-and-loading)). A widget listed twice panics as the panel is built. The widgets lay out in two columns, side by side once each keeps 14 rem in the dashboard's width, unless `fn columns()` returns another `Columns`, a bare count such as `3.into()` or a `Responsive` one such as `Responsive::new(1).at(ContainerSize::Xl3, 3).into()` (see [Layouts](fields.md#layouts)). `type Filters` and `fn filters` declare and lay out the [filters](#dashboard-filters). A dashboard without filters declares `type Filters = ()` and leaves `fn filters` out.
+`fn widgets` is the only function that a dashboard must write. It lists the widgets in the order they show. `add` takes a widget as it is, and `add_with` sets its options: here, who may see it, whether it arrives with the page, how long its data stays cached, what it reloads on, and how tall it stands while it loads (see [Placement and loading](#placement-and-loading)). A widget listed twice panics as the panel is built. The widgets lay out in two columns, side by side once each keeps 14 rem in the dashboard's width, unless `fn columns()` returns another `Columns`, a bare count such as `3.into()` or a `Responsive` one such as `Responsive::new(1).at(ContainerSize::Xl3, 3).into()` (see [Layouts](fields.md#layouts)). `type Filters` and `fn filters` declare and lay out the [filters](#dashboard-filters). A dashboard without filters declares `type Filters = ()` and leaves `fn filters` out.
 
 A dashboard shows every widget it lists, so the boot fails when one of them is placed on a resource's page with `on`, which only a resource's own widgets take. The boot also fails in these cases:
 
@@ -923,7 +978,7 @@ pub struct DashboardFilters {
 
 `fn filters` lays their form out over that struct, as a schema page lays out its own, and the form follows the panel's [form defaults](#form-defaults). The values travel in the query string, as `filters[from]`, so a filtered dashboard is a link to share. On each request, before any widget runs, the fields' rules validate the values and fill in the defaults. Invalid filters show their errors on the form, and the widgets read the defaults instead.
 
-A dashboard lists only widgets whose own `type Filters` is its struct, so the compiler makes sure that each of them reads the filters that the dashboard sets. A widget whose filters are `()` belongs on a dashboard without filters, on a schema page, or on a resource's page. Dashboards that share a struct of filters can share their widgets as well, as The Forge's two dashboards share their chart of new subscribers and their queue of pending comments.
+A dashboard lists only widgets whose own `type Filters` is its struct, so the compiler makes sure that each of them reads the filters that the dashboard sets. A widget whose filters are `()` belongs on a dashboard without filters, on a schema page, or on a resource's page. Dashboards that share a struct of filters can share their widgets as well, as The Forge's two dashboards share their chart of subscribers and their queue of pending comments.
 
 A relationship select among the filters offers the records of its related model's resource, under that resource's query scope and policy, as it does in a resource's form. The Forge's Section lists the categories that the user may see, and a user who may not list them doesn't see the filter at all. The options load from the dashboard's own `{dashboard}/fields/{field}/options`, which also serves a select whose options follow another filter, and the form shows the chosen record's label from the first paint.
 
@@ -974,7 +1029,8 @@ The panel authorizes a widget for the user before any of its queries runs. Each 
 |---|---|
 | `can_view(PostPolicy::view_fee)` | Shows the widget only to users whom the policy method allows. Anyone else neither sees it nor receives its data, and its content never runs for them. Each reload of its data checks again. |
 | `eager()` | Sends its data with the page itself instead of right after it. |
-| `poll(Duration::from_secs(30))` | Reloads its data at that interval for as long as the page stays open, pausing while a save is in flight. |
+| `poll(Duration::from_secs(30))` | Reloads its data at that interval for as long as the page stays open, pausing while a save is in flight. A live widget polls only where no Reverb server reaches the panel. |
+| `live::<Comment>()` | Reloads its data as the records of the model's resource change, in a panel that [broadcasts](#live-widgets-and-badges). A table widget is live without it. |
 | `cache(10.minutes(), 1.hour())` | Caches its data: fresh for the first span, and after that, until the second, shown while it is computed again in the background. The cache key holds the widget, the filters, the table query or record, and the user. |
 | `column_span(2)`, `column_span_full()` | How many of the grid's columns it covers. A stats overview and a table cover them all unless set, and a chart or a custom widget one. |
 | `visible_from(ContainerSize::Lg)` | Shows the widget once the dashboard's grid is that wide, 32 rem for `Lg`, so a narrower grid, such as a phone's, leaves it out. `ContainerSize` is in `halogen::widgets`. |
@@ -1235,7 +1291,7 @@ impl Widget for Growth {
 
 `TableWidget::<CommentResource>::new()` shows a resource's table under the resource's `view_any`, so only a user who may list the records sees it, narrowed to the records of the resource's scope for that user. The table is the resource's own, with its columns, search, sort, filters and pagination, under the widget's heading. The list's header and toolbar actions stay on the list, and so does its Views menu of [saved views](#saved-views).
 
-The widget pages as the resource's list does: by numbered pages, or, for a list that [pages by cursor](columns.md#pages-without-a-count) or scrolls infinitely, by cursor with previous and next, since a widget never scrolls on its own. The table keeps its search, sort, filters and page in the query string under the widget's name, as `pending-comments[cursor]=..` or `latest-posts[page]=2`. That keeps them apart from the page's own table and from other widgets' tables, and a change to any of them reloads that widget alone.
+The widget pages as the resource's list does: by numbered pages, or, for a list that [pages by cursor](columns.md#pages-without-a-count) or scrolls infinitely, by cursor with previous and next, since a widget never scrolls on its own. The table keeps its search, sort, filters and page in the query string under the widget's name, as `pending-comments[cursor]=..` or `latest-posts[page]=2`. That keeps them apart from the page's own table and from other widgets' tables, and a change to any of them reloads that widget alone. In a panel that broadcasts, the widget also reloads as the resource's records change, keeping all four (see [Live widgets and badges](#live-widgets-and-badges)).
 
 The widget's content sets what a query string that sets nothing reads, and narrows the table:
 
@@ -1447,7 +1503,7 @@ A notification's actions work in the drawer as they do in a toast. A link opens 
 
 A notification sent inside a write's transaction is stored only when the write commits. Queued exports and imports tell their user that they finished in the same way, with a link to the file, which works for the panel's [exports retention](#uploads-exports-and-imports). [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
 
-The bell refreshes its count every 30 seconds. `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes the count only as pages load. A store that fails to count, as when its table is missing, goes to Laravel for Rust's error reporting, and the pages render without the bell rather than failing. [`halogen:doctor`](deployment.md#checking-a-release) names the missing table.
+The bell refreshes its count every 30 seconds. `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes the count only as pages load. In a panel that [broadcasts](#broadcasting), a notification sent with `broadcast` as well refreshes it at once. A store that fails to count, as when its table is missing, goes to Laravel for Rust's error reporting, and the pages render without the bell rather than failing. [`halogen:doctor`](deployment.md#checking-a-release) names the missing table.
 
 `database_notifications_position(DatabaseNotificationsPosition::Sidebar)` moves the bell from the bar above the page into the sidebar, above the user menu, with the unread count beside it. A narrowed sidebar shows the bell alone, whose label still gives the count. The bell stays in the bar when the navigation is in the bar or left out, and sits in the sidebar of a panel without the bar. The application's own components open the drawer as the bell does, with `openDatabaseNotifications()` from `@halogenhq/core`, such as from a widget that says something waits there.
 
@@ -1522,6 +1578,7 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `database_transactions`, `resource_create_page_redirect`, `resource_edit_page_redirect`, `unsaved_changes_alerts` | [Writes](#writes). |
 | `middleware`, `auth_middleware`, `content_security_policy`, `without_history_encryption` | [Middleware and security](#middleware-and-security). |
 | `max_pending_upload_bytes`, `files_disk`, `allow_public_files_disk`, `exports_retention` | [Uploads, exports and imports](#uploads-exports-and-imports). |
+| `broadcasting` | Broadcasts the panel's writes, for [live](#realtime) lists, record forms with presence, widgets and badges, and broadcast notifications. |
 | `dashboard::<AdminDashboard>()` | Adds a [dashboard](#dashboards) and its [widgets](#widgets), the home page when its slug is empty. |
 | `home_url` | Sends the panel's path and its logo to a URL, for a panel without a home dashboard (see [The home page](#the-home-page)). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order that the navigation lists them, with its [cluster](#clusters) when it joins one. |
