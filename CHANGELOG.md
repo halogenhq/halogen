@@ -71,6 +71,12 @@ All notable changes to this project are documented in this file. The format foll
 - **The panel is comfortable by default,** with 36 px controls, and the user menu is the avatar at the end of the bar above the page unless `user_menu_position(UserMenuPosition::Sidebar)`.
 - **The tokens take shadcn/ui's names,** with a control's boundary as `--input`, `text-sm` at 14 px on a 20 px line, and the radius scale from shadcn's `--radius`, 0.375 rem. The UI primitives are the shadcn registry's files for the `ui-sdk-nova` style, unedited.
 
+### Fixed
+
+- **Lists:** pinned columns measure their offsets and scroll shadows on the scroller itself, so a table that mounts late or resizes keeps its pinned title clear of the checkboxes, with no header or cell cut under them; the sort select of the View menu shows its value and reads "Sort by" beside "Group by"; and a client-side table that matches nothing shows no "Showing 1 to 7".
+- **Forms:** a form opens without "Unsaved changes" when a field settles its value as it mounts; a wizard on a locked record moves between its steps and shows a refused validation rather than throwing, and its row of steps keeps its place when a step shows errors; the controls of one row start level whatever their required marks and affixes; and both ends of a date range open the calendar, at the width that the schema gives.
+- **Menus and toasts:** an action menu's group labels align with their items, the command palette's secondary text lines up, a modal's footer wraps its buttons on a phone with no empty icon space, and a toast rises above a form's sticky bar of buttons.
+
 ### Removed
 
 - `halogen::schema::Breakpoint` and `Breakpoints<T>`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace.
