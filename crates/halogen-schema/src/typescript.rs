@@ -124,6 +124,7 @@ fn generate() -> String {
         RenderHook,
         RenderHookComponent,
         Broadcasting,
+        QueuedRun,
         Icon,
         IconAlias,
         Color,

@@ -114,6 +114,31 @@ pub struct SharedProps {
     /// `propsKey`, once a page that shows one of them asks for them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub render_hook_props: Option<BTreeMap<String, Value>>,
+    /// The user's runs of queued actions that go on, with their progress, and those that finished
+    /// since the last visit, once: only a user who ran one has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_runs: Option<Vec<QueuedRun>>,
+}
+
+/// A run of a queued action that the user started, as the pages show its progress.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QueuedRun {
+    /// The run's batch.
+    pub id: String,
+    /// The action's label, such as "Unsubscribe".
+    pub label: String,
+    /// How many records it runs on.
+    pub records: u64,
+    /// How much of it has run, from 0 to 100.
+    pub progress: u8,
+    /// Whether every job of the run has run.
+    pub is_finished: bool,
+    /// Whether the user cancelled it.
+    pub is_cancelled: bool,
+    /// The URL that cancels it, with a `DELETE`.
+    pub cancel_url: String,
 }
 
 /// How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher

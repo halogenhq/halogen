@@ -6,7 +6,9 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::action::{BulkOutcome, BulkReason, Outcome, RecordOutcome, Selection, undo, version_text};
+use crate::action::{
+    BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
+};
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
@@ -63,12 +65,24 @@ pub(super) async fn selected_keys<U: PanelUser>(
     run: &BulkActionRun,
     query: &str,
 ) -> laravel::Result<Option<Vec<String>>> {
+    let max = resource.schema().table.max_selectable_records;
+    selected_up_to(panel, user, resource, (run, max), query).await
+}
+
+/// The route keys of the records of `resource` that `run` selects, as [`selected_keys`] finds them,
+/// but under `max`: [`MAX_QUEUED_RECORDS`] for a queued action's run.
+async fn selected_up_to<U: PanelUser>(
+    panel: &Panel<U>,
+    user: &U,
+    resource: &dyn Resource<U>,
+    (run, max): (&BulkActionRun, u64),
+    query: &str,
+) -> laravel::Result<Option<Vec<String>>> {
     let keys = run
         .selection()
-        .resolve(resource, user, TableQuery::parse(query))
+        .resolve_up_to(resource, user, TableQuery::parse(query), max)
         .await?;
     if keys.is_none() {
-        let max = resource.schema().table.max_selectable_records;
         Notification::new(panel.trans("bulk_actions.too_many", &[("max", &max)]))
             .status(Status::Danger)
             .send()?;
@@ -85,6 +99,10 @@ pub(super) async fn selected_keys<U: PanelUser>(
 /// none, and goes back with a danger toast (D12), as does `all` for an action that requires the
 /// rows' versions, which only the rows on the page carry. An unknown action is a `404`, and invalid
 /// input a `422` with the fields' errors.
+///
+/// A [queued](crate::ActionDefinition::queued) action validates the input and counts the run here,
+/// then queues its run on the selected keys, frozen as they resolve now, and goes back at once with
+/// a toast that says so (see [`crate::action::QueuedRun`]).
 ///
 /// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
 /// selection, and runs nothing: it answers `204` when the input is valid.
@@ -126,10 +144,32 @@ pub async fn store<U: PanelUser>(
         return Ok(Redirect::back().into_response());
     }
     let query = request.uri().query().unwrap_or_default();
-    let Some(keys) = selected_keys(&panel, &user, &**resource, &run, query).await? else {
+    let max = match definition.queued {
+        true => MAX_QUEUED_RECORDS,
+        false => table.max_selectable_records,
+    };
+    let Some(keys) = selected_up_to(&panel, &user, &**resource, (&run, max), query).await? else {
         return Ok(Redirect::back().into_response());
     };
     let versions = run.versions();
+    if definition.queued {
+        // A run on no record validates the input and counts the run against the rate limit; the
+        // queue's jobs then run it on the selected records, which the selection freezes.
+        resource
+            .run_bulk_action(
+                &user,
+                &action,
+                &[],
+                BTreeMap::new(),
+                run.input.clone(),
+                &related,
+                panel.database_transactions,
+            )
+            .await?;
+        let queued = QueuedRun::bulk(&user, (&slug, &action, &definition.label), keys, versions, run.input);
+        resource.queue_run(&user, queued).await?;
+        return queued_response(&panel, &definition.label, request.header("referer"));
+    }
     let outcome = resource
         .run_bulk_action(
             &user,
@@ -170,6 +210,21 @@ pub async fn store<U: PanelUser>(
         undo,
         request.header("referer"),
     )
+}
+
+/// Goes back from a request that queued the action labelled `label`, with a toast that says it runs
+/// in the background and that a notification follows. The pages show its progress from then on.
+pub(super) fn queued_response<U: PanelUser>(
+    panel: &Panel<U>,
+    label: &str,
+    referer: Option<&str>,
+) -> laravel::Result<Response> {
+    ActionResult::notify(
+        Notification::new(panel.trans("actions.queued.started", &[("label", &label)]))
+            .body(panel.trans("actions.queued.started_body", &[]))
+            .status(Status::Info),
+    )
+    .respond(panel, referer)
 }
 
 /// Refuses a run with `all` of an action that requires the rows' versions, `definition`, with a
@@ -221,7 +276,12 @@ const NAMED_RECORDS: usize = 3;
 /// didn't, or the action's own title for either, with the records that it rejected, failed on or
 /// didn't attempt in its body, grouped by reason and named by their titles. It is a success when it
 /// ran on every record, a warning when it ran on some, and a danger when it ran on none.
-fn summary<U: PanelUser>(panel: &Panel<U>, action: &str, label: &str, outcome: &BulkOutcome) -> Notification {
+pub(crate) fn summary<U: PanelUser>(
+    panel: &Panel<U>,
+    action: &str,
+    label: &str,
+    outcome: &BulkOutcome,
+) -> Notification {
     let (succeeded, unprocessed) = (outcome.succeeded(), outcome.unprocessed());
     let title = match unprocessed {
         0 => outcome.titles.success.as_ref(),

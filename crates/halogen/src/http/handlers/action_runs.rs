@@ -6,7 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::action::undo;
+use crate::action::{QueuedRun, undo};
 use crate::export::owner;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
@@ -49,6 +49,10 @@ struct PendingDownload {
 /// A Precognition request (D29), from a wizard's "Next" or before a footer action opens, is
 /// authorized as the run is, validates the input, and runs nothing: it answers `204` when the input
 /// is valid, and as the run would otherwise.
+///
+/// A [queued](crate::ActionDefinition::queued) action runs nothing here either, once the run is
+/// authorized and its input valid: its job runs it, and the answer goes back at once with a toast
+/// that says so.
 ///
 /// A download action (see [`ActionDefinition::downloads`](crate::ActionDefinition::downloads)) runs
 /// nothing here either, once its input is valid: the answer sends the browser to a signed link,
@@ -96,6 +100,12 @@ pub(super) async fn run<U: PanelUser>(
         return precognition::respond(ran);
     }
     match ran {
+        Ok(mut result) if result.is_pending_queue() => {
+            let (input, label) = result.take_pending_queue().unwrap_or_default();
+            let queued = QueuedRun::record(user, (&slug, &action, &label), key, version, input);
+            resource.queue_run(user, queued).await?;
+            super::bulk_action_runs::queued_response(panel, &label, request.header("referer"))
+        }
         Ok(mut result) => match result.take_pending_download() {
             Some(_) if nested => Err(laravel::Error::msg(
                 "a nested resource's action can't download a file: its link would name the resource without its \
@@ -257,5 +267,24 @@ pub mod downloads {
             laravel::Error::msg("a download action answered without a file: return `ActionResult::download`")
         })?;
         Ok(download.into_response())
+    }
+}
+
+/// The user's runs of queued actions (see [`crate::action::QueuedRun`]).
+pub mod queued {
+    use laravel::prelude::*;
+
+    use crate::http::PanelUser;
+
+    /// Cancels one of the user's queued runs, `DELETE {panel}/queued-runs/{id}`, whose batch is `id`:
+    /// its jobs that haven't started are skipped, and its notification counts their records as not
+    /// attempted. Then goes back, where the run's progress shows it cancelled. A `404` for a batch
+    /// that isn't one of the user's runs that go on, which keeps another user's run out of reach.
+    pub async fn destroy<U: PanelUser>(
+        Authenticated(user): Authenticated<U>,
+        Params(id): Params<String>,
+    ) -> laravel::Result<Redirect> {
+        crate::action::queued::cancel(&user, &id).await?;
+        Ok(Redirect::back())
     }
 }

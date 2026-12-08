@@ -1,0 +1,142 @@
+use laravel::Application;
+use laravel::queue::{PushedBatch, QueueFake};
+use laravel::testing::{RunsWorkflows, TestWorkflow};
+
+use crate::Resource;
+use crate::action::queued::BATCH_PREFIX;
+use crate::action::{ActionName, QueuedActions};
+use crate::import::{DurableImport, QueuedImport};
+
+/// Assertions on the queued actions' runs that laravel-rust's queue fake recorded, which it holds
+/// without running their jobs, and the jobs themselves, for a test to run one at a time (D35):
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+/// use laravel::queue;
+///
+/// let queue = queue::fake();
+/// app.halogen()
+///     .bulk_action::<SubscriberResource, UnsubscribeSelected>(keys, FormData::new())
+///     .acting_as(&editor)
+///     .await
+///     .assert_redirect();
+/// queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(100);
+///
+/// let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+/// for job in jobs {
+///     app.job(job).await.assert_succeeded();
+/// }
+/// app.callback(finished).finally().await?;
+/// ```
+///
+/// Without the fake, the tests' `sync` queue runs a run's jobs and its callback during the request,
+/// so a test asserts on the records and the notification instead.
+pub trait QueueAssertions {
+    /// Assert that a run of the action `A` was queued, from any resource.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was.
+    fn assert_action_queued<A: ActionName>(&self) -> &Self;
+
+    /// Assert that a queued action's run was queued in `jobs` jobs: one for each chunk of at most
+    /// 100 selected records of a bulk action, and one for a
+    /// record action's or a bulk collection action's run.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was.
+    fn assert_bulk_batch(&self, jobs: usize) -> &Self;
+
+    /// The jobs and the callback of the run of one of `R`'s actions that was queued last, which
+    /// laravel-rust's `app.job(..)` and `app.callback(..)` run, as workers would, with the records
+    /// or the user's access changing between them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when no run of `R`'s actions was queued.
+    fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished);
+}
+
+impl QueueAssertions for QueueFake {
+    #[track_caller]
+    fn assert_action_queued<A: ActionName>(&self) -> &Self {
+        let suffix = format!(".{}", A::NAME);
+        let names = action_batches(self);
+        assert!(
+            names.iter().any(|(name, _)| name.ends_with(&suffix)),
+            "expected a queued run of the action `{}`; recorded {names:?}",
+            A::NAME,
+        );
+        self
+    }
+
+    #[track_caller]
+    fn assert_bulk_batch(&self, jobs: usize) -> &Self {
+        let names = action_batches(self);
+        assert!(
+            names.iter().any(|(_, count)| *count == jobs),
+            "expected a queued run of {jobs} job(s); recorded {names:?}",
+        );
+        self
+    }
+
+    #[track_caller]
+    fn queued_run<R: Resource<U> + QueuedActions + Default, U>(&self) -> (Vec<R::Job>, R::Finished) {
+        let prefix = format!("{BATCH_PREFIX}{}.", R::default().slug());
+        let batch = self
+            .batches()
+            .into_iter()
+            .rfind(|batch| batch.name().is_some_and(|name| name.starts_with(&prefix)))
+            .unwrap_or_else(|| panic!("expected a queued run of an action of `{}`", R::default().slug()));
+        let jobs = batch.jobs();
+        let runs = (0..jobs.len())
+            .map(|index| {
+                let job = jobs.get::<R::Job>(index).expect("each job of the batch runs a chunk");
+                R::Job::clone(&job)
+            })
+            .collect();
+        let finished = batch
+            .finally()
+            .get::<R::Finished>(0)
+            .expect("the batch has its callback");
+        (runs, R::Finished::clone(&finished))
+    }
+}
+
+/// The name and the number of jobs of each queued action's batch that `queue` recorded.
+fn action_batches(queue: &QueueFake) -> Vec<(String, usize)> {
+    queue
+        .batches()
+        .iter()
+        .filter_map(|batch: &PushedBatch| {
+            let name = batch.name()?.to_owned();
+            name.starts_with(BATCH_PREFIX).then(|| (name, batch.jobs().len()))
+        })
+        .collect()
+}
+
+/// Runs a resource's durable import in the test's process, over laravel-rust's workflow test
+/// helpers, as a worker would, stopping where the test says:
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+///
+/// let run = app
+///     .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
+///     .claim(&import.batch_token(0))
+///     .with_step("dispatch batch 0", ())
+///     .await;
+/// run.assert_waiting_for(&import.batch_token(0));
+/// ```
+pub trait RunsImportWorkflows {
+    /// The run of `import` as `user` on `R`'s import workflow, about to start: awaiting it advances
+    /// the run until it finishes or waits for a batch.
+    fn run_import_workflow<R: DurableImport>(&self, user: R::User, import: QueuedImport) -> TestWorkflow<R::Workflow>;
+}
+
+impl RunsImportWorkflows for Application {
+    fn run_import_workflow<R: DurableImport>(&self, user: R::User, import: QueuedImport) -> TestWorkflow<R::Workflow> {
+        self.workflow(R::workflow(user, import))
+    }
+}

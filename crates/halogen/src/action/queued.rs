@@ -1,0 +1,592 @@
+//! Queued actions (P39): a record or bulk action whose definition is
+//! [`queued`](super::ActionDefinition::queued) runs on the queue rather than during the request.
+//!
+//! The request validates the input, authorizes the run and counts it against the action's rate
+//! limit, then dispatches a queue batch and answers at once. A record action runs as one job. A bulk
+//! action freezes the selected keys, and each job runs one chunk of them, of
+//! 100 records, through the same path as a run during the request: it
+//! checks the panel's access rule, validates the input again and authorizes each record again, so a
+//! record that the user may no longer run the action on is skipped. A bulk collection action's
+//! `handle` takes every allowed record at once, so its run is one job over the re-authorized set.
+//!
+//! Each job keeps its records' outcomes in the cache, and the batch's `finally` callback sums them up
+//! in a database notification to the user who ran the action, as the toast of a run during the
+//! request would. A `Queueable` can't be generic, so `#[halogen::resource]` generates the job and the
+//! callback for each resource in the host crate, which keeps `halogen` free of a database driver,
+//! and [`QueuedActions`] names them for `halogen::testing`.
+//!
+//! The panel's pages show the user's runs that go on in the shared `queuedRuns` prop, from
+//! `find_batch`, live on the user's channel in a panel that broadcasts, as each job tells it there,
+//! and polled otherwise. `DELETE {panel}/queued-runs/{id}` cancels one with `cancel_batch`: the jobs
+//! that haven't started are skipped, and the notification counts their records as not attempted.
+
+use std::collections::BTreeMap;
+use std::time::{Duration, Instant};
+
+use laravel::auth::Authenticatable;
+use laravel::cache;
+use laravel::inertia::{LiveChannel, LiveListener};
+
+use laravel::queue::{self, Batch, BatchId};
+use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value, json};
+
+use super::{ActionDefinition, BulkOutcome, RecordOutcome};
+use crate::http::PanelUser;
+use crate::i18n::Label;
+use crate::schema::{self, Status};
+use crate::{Notification, Panel};
+
+/// How long an in-request bulk run goes on before it stops between two records, well within the
+/// timeout that a proxy commonly gives a request. The records that it didn't get to are counted as
+/// not attempted, and its toast says so. A queued run has no such budget.
+pub const IN_REQUEST_BUDGET: Duration = Duration::from_secs(20);
+
+/// The most records that a queued bulk action runs on at once, in place of the table's
+/// [`max_selectable_records`](crate::table::Table::max_selectable_records), which caps a run during
+/// the request: each job runs one chunk of them, and the batch's callback keeps their keys.
+pub const MAX_QUEUED_RECORDS: u64 = 100_000;
+
+/// The name that a queued run's progress arrives under, on the user's channel.
+const PROGRESS_EVENT: &str = "halogen.queued-run";
+
+/// The hidden context value that marks a queued run's job, which runs the action rather than queue it.
+const RUNNING: &str = "halogen.queued";
+
+/// How long the cache keeps a run's outcomes and the list of a user's runs.
+const LIFETIME: Duration = Duration::from_secs(24 * 60 * 60);
+
+/// The jobs of a resource's queued actions, which `#[halogen::resource]` generates in the host
+/// crate and `halogen::testing` runs one at a time
+/// ([`QueueAssertions::queued_run`](crate::testing::QueueAssertions::queued_run)).
+pub trait QueuedActions {
+    /// A job of a queued run: one chunk of its records.
+    type Job: laravel::queue::Job + Clone;
+    /// The batch's `finally` callback, which notifies the user who ran the action.
+    type Finished: laravel::queue::Callback + Clone;
+}
+
+/// What a queued run runs on: one record, or the selected records of a bulk action.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum QueuedKind {
+    /// A record action, on the record of the run's one key, with the version that the page showed.
+    Record {
+        /// The record's version as the page showed it, for an action that requires it.
+        version: Option<String>,
+    },
+    /// A bulk action or a bulk collection action, on the run's keys.
+    Bulk,
+}
+
+/// A queued run of an action, which its jobs and its callback carry: the action, the user who ran
+/// it, the records it runs on, frozen when it was queued, and the input that the request validated.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct QueuedRun {
+    id: String,
+    resource: String,
+    action: String,
+    label: String,
+    owner: String,
+    kind: QueuedKind,
+    keys: Vec<String>,
+    versions: BTreeMap<String, String>,
+    input: Map<String, Value>,
+    /// How many keys each job runs on.
+    chunk: usize,
+    success_title: Option<String>,
+    failure_title: Option<String>,
+}
+
+impl QueuedRun {
+    /// A run of the record action `action`, labelled `label`, of the resource `resource`, on the
+    /// record whose route key is `key`.
+    pub(crate) fn record<U: Authenticatable>(
+        user: &U,
+        (resource, action, label): (&str, &str, &str),
+        key: String,
+        version: Option<String>,
+        input: Map<String, Value>,
+    ) -> Self {
+        Self::new(
+            user,
+            (resource, action, label),
+            QueuedKind::Record { version },
+            vec![key],
+            input,
+        )
+    }
+
+    /// A run of the bulk action `action` on the records whose route keys are `keys`, with the
+    /// versions that the list showed of them.
+    pub(crate) fn bulk<U: Authenticatable>(
+        user: &U,
+        (resource, action, label): (&str, &str, &str),
+        keys: Vec<String>,
+        versions: BTreeMap<String, String>,
+        input: Map<String, Value>,
+    ) -> Self {
+        let run = Self::new(user, (resource, action, label), QueuedKind::Bulk, keys, input);
+        Self { versions, ..run }
+    }
+
+    fn new<U: Authenticatable>(
+        user: &U,
+        (resource, action, label): (&str, &str, &str),
+        kind: QueuedKind,
+        keys: Vec<String>,
+        input: Map<String, Value>,
+    ) -> Self {
+        Self {
+            id: laravel::str::ulid().to_string(),
+            resource: resource.to_owned(),
+            action: action.to_owned(),
+            label: label.to_owned(),
+            owner: crate::export::owner(user),
+            kind,
+            keys,
+            versions: BTreeMap::new(),
+            input,
+            chunk: usize::MAX,
+            success_title: None,
+            failure_title: None,
+        }
+    }
+
+    /// The run in chunks of `chunk` keys, with the titles of its notification.
+    pub(crate) fn planned(self, chunk: usize, success: Option<&Label>, failure: Option<&Label>) -> Self {
+        Self {
+            chunk: chunk.max(1),
+            success_title: success.map(Label::text),
+            failure_title: failure.map(Label::text),
+            ..self
+        }
+    }
+
+    /// The action's wire name, such as `unsubscribe-selected`.
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    /// What the run runs on.
+    pub fn kind(&self) -> &QueuedKind {
+        &self.kind
+    }
+
+    /// The route keys of the records that the run runs on, as they were when it was queued.
+    pub fn keys(&self) -> &[String] {
+        &self.keys
+    }
+
+    /// The name of the run's batch, `halogen.action.{resource}.{action}`, which `halogen::testing`
+    /// asserts on.
+    pub fn batch_name(&self) -> String {
+        batch_name(&self.resource, &self.action)
+    }
+
+    /// How many jobs run it: one for each chunk of its keys, and one for a run on none.
+    pub fn chunks(&self) -> u64 {
+        self.keys.len().div_ceil(self.chunk).max(1) as u64
+    }
+
+    /// The part of the run that the job `chunk` runs: its keys alone, with their versions, so that
+    /// each job carries one chunk rather than the whole selection.
+    pub fn chunk(&self, chunk: u64) -> Self {
+        let keys = self.chunk_keys(chunk).to_vec();
+        let versions = keys
+            .iter()
+            .filter_map(|key| self.versions.get(key).map(|version| (key.clone(), version.clone())))
+            .collect();
+        Self {
+            keys,
+            versions,
+            chunk: usize::MAX,
+            ..self.clone()
+        }
+    }
+
+    /// The route keys of the job `chunk`'s records.
+    fn chunk_keys(&self, chunk: u64) -> &[String] {
+        let start = usize::try_from(chunk)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(self.chunk)
+            .min(self.keys.len());
+        let end = start.saturating_add(self.chunk).min(self.keys.len());
+        &self.keys[start..end]
+    }
+
+    fn outcome_key(&self, chunk: u64) -> String {
+        format!("halogen.queued-run.{}.{chunk}", self.id)
+    }
+}
+
+/// The start of the name of a queued run's batch.
+pub(crate) const BATCH_PREFIX: &str = "halogen.action.";
+
+/// The name of the batch of a run of the action `action` of the resource `resource`.
+fn batch_name(resource: &str, action: &str) -> String {
+    format!("{BATCH_PREFIX}{resource}.{action}")
+}
+
+/// Panics when `definition`, of the action `name`, is queued and also downloads, shows its outcome
+/// at once or offers an undo, none of which a run that ends after the request can do.
+pub(super) fn assert_queueable<M, I>(name: &str, definition: &ActionDefinition<M, I>) {
+    if !definition.queued {
+        return;
+    }
+    assert!(
+        !definition.downloads && !definition.undoable && !definition.per_record.is_optimistic(),
+        "the action `{name}` runs on the queue, after the request: it can't download a file, show its \
+         outcome at once or offer an undo",
+    );
+}
+
+/// Whether the current job runs a queued action, which then runs rather than queue it again.
+pub(crate) fn is_running() -> bool {
+    laravel::context::Context::current().is_some() && laravel::context::get_hidden::<bool>(RUNNING) == Some(true)
+}
+
+/// The time an in-request bulk run may still take: none for a queued run's job.
+pub struct TimeBudget(Option<(Instant, String)>);
+
+impl TimeBudget {
+    /// The budget of a run that starts now: [`IN_REQUEST_BUDGET`] during a request, and no limit in
+    /// a queued run's job.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel isn't registered.
+    pub async fn start<U: PanelUser>() -> laravel::Result<Self> {
+        if is_running() {
+            return Ok(Self(None));
+        }
+        let panel = laravel::resolve::<Panel<U>>().await?;
+        let reason = panel.trans("actions.queued.out_of_time", &[]);
+        Ok(Self(Some((Instant::now() + IN_REQUEST_BUDGET, reason))))
+    }
+
+    /// Whether the run has spent its budget, and stops before its next record.
+    pub fn is_spent(&self) -> bool {
+        self.0.as_ref().is_some_and(|(deadline, _)| Instant::now() >= *deadline)
+    }
+
+    /// The outcome of a record that the run didn't get to within its budget.
+    pub fn not_attempted(&self) -> RecordOutcome {
+        RecordOutcome::NotAttempted(self.0.as_ref().map(|(_, reason)| reason.clone()))
+    }
+}
+
+/// What a job of a queued run did, which its callback sums up.
+#[derive(Serialize, Deserialize)]
+struct Outcomes {
+    records: Vec<schema::RecordOutcome>,
+    /// The toast of a record action's or a bulk collection action's own result.
+    toast: Option<schema::Notification>,
+}
+
+/// Runs `run`, the part of a queued run that the job `chunk` runs (see [`QueuedRun::chunk`]), as
+/// `user`, once the panel's access rule still lets them in, through the same path as a run during
+/// the request, and keeps what it did with each record for the run's notification. A record that
+/// fails or is skipped is counted, not an error of the job.
+///
+/// # Errors
+///
+/// Fails when the user lost access to the panel, the resource or the action is gone, or the cache
+/// can't keep the outcomes.
+pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    panel.access.check(user).await?.authorize()?;
+    laravel::context::add_hidden(RUNNING, true);
+    let resource = panel.find(&run.resource)?;
+    let related = panel.related_resources(&**resource);
+    let keys = &run.keys;
+    let outcomes = match &run.kind {
+        QueuedKind::Bulk => {
+            let mut outcome = resource
+                .run_bulk_action(
+                    user,
+                    &run.action,
+                    keys,
+                    run.versions.clone(),
+                    run.input.clone(),
+                    &related,
+                    panel.database_transactions,
+                )
+                .await?;
+            Outcomes {
+                records: outcome.to_schema().records,
+                toast: outcome
+                    .result
+                    .take()
+                    .and_then(|result| result.toast(&*panel))
+                    .map(Into::into),
+            }
+        }
+        QueuedKind::Record { version } => {
+            let key = keys.first().cloned().unwrap_or_default();
+            let ran = resource
+                .run_action(
+                    user,
+                    &key,
+                    &run.action,
+                    run.input.clone(),
+                    version.as_deref(),
+                    &related,
+                    panel.database_transactions,
+                )
+                .await;
+            let (outcome, toast) = match ran {
+                Ok(result) => (RecordOutcome::Succeeded, result.toast(&*panel)),
+                Err(error) if error.status().is_client_error() => (
+                    RecordOutcome::Failed(Some(error.to_string())),
+                    Some(Notification::new(error.to_string()).status(Status::Danger)),
+                ),
+                Err(error) => return Err(error),
+            };
+            Outcomes {
+                records: vec![schema::RecordOutcome {
+                    key,
+                    title: None,
+                    outcome: outcome.outcome(),
+                    reason: outcome.reason().map(str::to_owned),
+                }],
+                toast: toast.map(Into::into),
+            }
+        }
+    };
+    cache::put(&run.outcome_key(chunk), outcomes, LIFETIME).await?;
+    progressed(&panel, user, run).await;
+    Ok(())
+}
+
+/// The notification that sums up `run` once `batch`'s jobs have run, or it was cancelled: a record
+/// action's own toast, and a bulk action's count of what it did with the selected records, grouped
+/// by reason, as the toast of a run during the request words it. The records of a job that didn't
+/// run, because the user cancelled the run or the job failed, weren't attempted.
+///
+/// # Errors
+///
+/// Fails when the panel isn't registered or the cache can't be read.
+pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) -> laravel::Result<Notification> {
+    let panel = laravel::resolve::<Panel<U>>().await?;
+    let mut outcome = BulkOutcome::new(&run.keys);
+    let mut toast = None;
+    let not_run = match batch.is_cancelled() {
+        true => panel.trans("actions.queued.cancelled", &[]),
+        false => panel.trans("actions.queued.not_run", &[]),
+    };
+    for chunk in 0..run.chunks() {
+        let outcomes: Option<Outcomes> = cache::pull(&run.outcome_key(chunk)).await?;
+        let Some(outcomes) = outcomes else {
+            for key in run.chunk_keys(chunk) {
+                outcome.set(key, None, RecordOutcome::NotAttempted(Some(not_run.clone())));
+            }
+            continue;
+        };
+        for record in outcomes.records {
+            outcome.set(&record.key, record.title, record_outcome(record.outcome, record.reason));
+        }
+        toast = toast.or(outcomes.toast);
+    }
+    progressed(&panel, user, run).await;
+    let notification = match (&run.kind, toast) {
+        (_, Some(toast)) if outcome.unprocessed() == 0 => notification_of(toast),
+        (QueuedKind::Record { .. }, Some(toast)) => notification_of(toast),
+        (QueuedKind::Record { .. }, None) => {
+            Notification::new(panel.trans("actions.queued.not_finished", &[("label", &run.label)])).body(not_run)
+        }
+        (QueuedKind::Bulk, _) => {
+            outcome.titles.success = run.success_title.clone().map(Label::from);
+            outcome.titles.failure = run.failure_title.clone().map(Label::from);
+            crate::http::handlers::bulk_action_runs::summary(&panel, &run.action, &run.label, &outcome)
+        }
+    };
+    Ok(notification)
+}
+
+/// A record's outcome, as a job kept it.
+fn record_outcome(outcome: schema::Outcome, reason: Option<String>) -> RecordOutcome {
+    match outcome {
+        schema::Outcome::Succeeded => RecordOutcome::Succeeded,
+        schema::Outcome::Rejected => RecordOutcome::Rejected(reason),
+        schema::Outcome::Failed => RecordOutcome::Failed(reason),
+        schema::Outcome::NotAttempted => RecordOutcome::NotAttempted(reason),
+    }
+}
+
+/// The notification of a job's toast.
+fn notification_of(toast: schema::Notification) -> Notification {
+    let notification = Notification::new(toast.title).status(toast.status);
+    match toast.body {
+        Some(body) => notification.body(body),
+        None => notification,
+    }
+}
+
+/// Tells the browsers of `user` that `run` went on, in a panel that broadcasts, so that their
+/// `queuedRuns` prop reloads. Progress is a hint: the run's notification tells its outcome, so a
+/// broadcast that fails doesn't fail the job.
+async fn progressed<U: PanelUser>(panel: &Panel<U>, user: &U, run: &QueuedRun) {
+    if !crate::broadcast::is_connected(panel) {
+        return;
+    }
+    let Ok(key) = serde_json::to_value(user.auth_id()) else {
+        return;
+    };
+    let sent = laravel::broadcast::private(crate::broadcast::user_channel(&key))
+        .send(PROGRESS_EVENT, json!({ "id": run.id }))
+        .await;
+    if let Err(error) = sent {
+        tracing::warn!(%error, "a queued run's progress wasn't broadcast");
+    }
+}
+
+/// A run of a user's that the `queuedRuns` prop follows.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct Followed {
+    batch: BatchId,
+    label: String,
+    records: u64,
+}
+
+/// The cache key of the runs of the user whose files' directory is `owner`.
+fn runs_key(owner: &str) -> String {
+    format!("halogen.queued-runs.{owner}")
+}
+
+/// Follows the run `run`, whose batch is `batch`, among the runs of `user` that the panel's pages
+/// show.
+///
+/// # Errors
+///
+/// Fails when the cache can't be read or written.
+pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: BatchId) -> laravel::Result<()> {
+    let key = runs_key(&crate::export::owner(user));
+    let mut runs: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
+    runs.push(Followed {
+        batch,
+        label: run.label.clone(),
+        records: run.keys.len() as u64,
+    });
+    cache::put(&key, runs, LIFETIME).await
+}
+
+/// The runs of `user` that go on, with their progress, as the `queuedRuns` prop shows them, and
+/// those that finished since the last time, at 100%, after which they are no longer followed.
+pub(crate) async fn runs<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<schema::props::QueuedRun>> {
+    let key = runs_key(&crate::export::owner(user));
+    let followed: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
+    if followed.is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut shown = Vec::with_capacity(followed.len());
+    let mut going = Vec::with_capacity(followed.len());
+    for run in followed {
+        let Some(batch) = queue::find_batch(run.batch).await? else {
+            continue;
+        };
+        let is_over = batch.is_finished() || batch.is_cancelled();
+        shown.push(schema::props::QueuedRun {
+            id: run.batch.to_string(),
+            label: run.label.clone(),
+            records: run.records,
+            progress: batch.progress(),
+            is_finished: batch.is_finished(),
+            is_cancelled: batch.is_cancelled(),
+            cancel_url: panel.url(&format!("/queued-runs/{}", run.batch)),
+        });
+        if !is_over {
+            going.push(run);
+        }
+    }
+    match going.is_empty() {
+        true => {
+            cache::forget(&key).await?;
+        }
+        false => cache::put(&key, going, LIFETIME).await?,
+    }
+    Ok(shown)
+}
+
+/// The listener of the `queuedRuns` prop of the user whose key is `user`, which each job of their
+/// runs reloads.
+pub(crate) fn runs_listener(user: &Value) -> LiveListener {
+    LiveListener::new(
+        LiveChannel::private(crate::broadcast::user_channel(user)),
+        [PROGRESS_EVENT],
+    )
+}
+
+/// Cancels the run of `user` whose batch is `id`: its jobs that haven't started are skipped. A `404`
+/// for a batch that isn't one of the user's runs that go on.
+pub(crate) async fn cancel<U: Authenticatable>(user: &U, id: &str) -> laravel::Result<()> {
+    let id: BatchId = id.parse().map_err(|_| laravel::abort(404))?;
+    let followed: Vec<Followed> = cache::get(&runs_key(&crate::export::owner(user)))
+        .await?
+        .unwrap_or_default();
+    if !followed.iter().any(|run| run.batch == id) {
+        return Err(laravel::abort(404));
+    }
+    queue::cancel_batch(id).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn run(keys: usize) -> QueuedRun {
+        QueuedRun {
+            id: "01J".into(),
+            resource: "subscribers".into(),
+            action: "unsubscribe-selected".into(),
+            label: "Unsubscribe".into(),
+            owner: "31".into(),
+            kind: QueuedKind::Bulk,
+            keys: (0..keys).map(|key| key.to_string()).collect(),
+            versions: BTreeMap::new(),
+            input: Map::new(),
+            chunk: usize::MAX,
+            success_title: None,
+            failure_title: None,
+        }
+    }
+
+    #[test]
+    fn a_bulk_run_splits_its_frozen_keys_into_chunks_of_one_job_each() {
+        let planned = run(250).planned(100, None, None);
+        assert_eq!(planned.chunks(), 3);
+        assert_eq!(planned.chunk_keys(0).len(), 100);
+        assert_eq!(planned.chunk_keys(2), &planned.keys()[200..]);
+        assert_eq!(planned.chunk_keys(3), &[] as &[String]);
+        assert_eq!(planned.batch_name(), "halogen.action.subscribers.unsubscribe-selected");
+    }
+
+    #[test]
+    fn a_collection_runs_in_one_job_and_a_run_on_nothing_still_has_one() {
+        assert_eq!(run(250).chunks(), 1, "a collection's run takes every record at once");
+        assert_eq!(run(250).chunk_keys(0).len(), 250);
+        assert_eq!(run(0).planned(100, None, None).chunks(), 1);
+    }
+
+    #[test]
+    fn a_record_outcome_comes_back_with_its_reason() {
+        assert_eq!(
+            record_outcome(schema::Outcome::Rejected, Some("not yours".into())),
+            RecordOutcome::Rejected(Some("not yours".into()))
+        );
+        assert_eq!(
+            record_outcome(schema::Outcome::Succeeded, None),
+            RecordOutcome::Succeeded
+        );
+    }
+
+    #[test]
+    fn a_spent_budget_leaves_the_rest_not_attempted() {
+        let spent = TimeBudget(Some((Instant::now(), "out of time".into())));
+        assert!(spent.is_spent());
+        assert_eq!(
+            spent.not_attempted(),
+            RecordOutcome::NotAttempted(Some("out of time".into()))
+        );
+        assert!(!TimeBudget(None).is_spent(), "a queued run's job has no budget");
+    }
+}

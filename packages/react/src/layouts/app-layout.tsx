@@ -3,6 +3,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
@@ -121,6 +122,7 @@ export default function AppLayout({
                     />
                 )}
                 <NetworkStatus />
+                <ActionProgress />
                 <div
                     className={cn(
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',

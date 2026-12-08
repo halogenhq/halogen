@@ -53,6 +53,7 @@ mod form_state;
 mod page;
 mod panel;
 mod plugin;
+mod queue;
 mod renderer;
 mod rows;
 mod saved_views;
@@ -74,6 +75,7 @@ pub use self::form_state::{FormStateResponse, TestFormState};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
+pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
@@ -91,6 +93,7 @@ pub mod prelude {
         TestRelationManager, assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
         assert_security_event, assert_write_event,
     };
+    pub use super::{QueueAssertions, RunsImportWorkflows};
     pub use crate::action::Outcome;
     pub use crate::table::SortDirection;
 }

@@ -162,6 +162,19 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             }
             _ => None,
         };
+        // The user's queued runs, which each of their jobs reloads in a panel that broadcasts.
+        let queued_runs = member.clone().map(|user| {
+            let panel = self.0.clone();
+            let listener = panel_user
+                .as_ref()
+                .filter(|_| crate::broadcast::is_connected(&self.0))
+                .map(|user| crate::action::queued::runs_listener(&user.id));
+            let prop = inertia::lazy(async move || crate::action::queued::runs(&panel, &user).await);
+            match listener {
+                Some(listener) => crate::broadcast::live(prop, &[listener]),
+                None => prop,
+            }
+        });
         let notifications = self.0.database_notifications.clone().zip(member);
         let mut props = props! {
             panel => panel,
@@ -173,6 +186,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         }
         if let Some(hook_props) = hook_props {
             props = props.with("renderHookProps", hook_props);
+        }
+        if let Some(queued_runs) = queued_runs {
+            props = props.with("queuedRuns", queued_runs);
         }
         if let Some((store, user)) = notifications {
             props = database_notifications(props, store, user, live_count);
