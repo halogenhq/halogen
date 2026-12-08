@@ -391,11 +391,12 @@
                   },
                   {
                     "component": "Checkbox",
-                    "default": false,
+                    "visibleTo": true,
                     "name": "featured",
                     "label": "Featured",
                     "required": false,
-                    "helperText": "Pin the post to the top of the home page."
+                    "helperText": "Pin the post to the top of the home page.",
+                    "default": false
                   }
                 ],
                 "heading": "Publishing",
