@@ -1,8 +1,7 @@
-import { toastPlacement, toastTranslator, type Color, type Status } from '@halogenhq/core';
+import { colorClass, toastPlacement, toastTranslator, type Status } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { textColor } from '@/components/columns/color';
 import {
     Toast,
     ToastAction,
@@ -21,23 +20,22 @@ import type { ToastData } from '@/lib/toast';
  */
 export const toaster = createToaster<ReactNode>();
 
-/** Each status's icon in its solid color (`@halogenhq/core/tokens.css`), which stands beside the toast's title. */
-const statuses: Record<Status, { icon: typeof InfoIcon; color: string }> = {
-    success: { icon: CircleCheckIcon, color: 'text-success' },
-    warning: { icon: TriangleAlertIcon, color: 'text-warning' },
-    danger: { icon: OctagonXIcon, color: 'text-danger' },
-    info: { icon: InfoIcon, color: 'text-info' },
+/** Each status's icon, which stands beside the toast's title in the status's solid (core's colour map). */
+const statuses: Record<Status, typeof InfoIcon> = {
+    success: CircleCheckIcon,
+    warning: TriangleAlertIcon,
+    danger: OctagonXIcon,
+    info: InfoIcon,
 };
 
-/** The tint of a toast's background and border in its color, on which its text keeps 4.5:1. */
-const tints: Record<Color, string> = {
-    primary: 'border-primary/30 bg-primary-subtle',
-    gray: 'bg-gray-subtle',
-    success: 'border-success/30 bg-success-subtle',
-    warning: 'border-warning/40 bg-warning-subtle',
-    danger: 'border-danger/30 bg-danger-subtle',
-    info: 'border-info/30 bg-info-subtle',
-};
+/*
+ * The registry's region sits at the bottom end and its toasts rise from there. The region moves to the panel's place,
+ * above a form's sticky actions (`--toast-offset-bottom`), and on the top edge its toasts drop from it instead.
+ */
+const REGION =
+    'group/toast-region bottom-(--toast-offset-bottom) z-(--layer-toast) data-[side=top]:top-4 data-[side=top]:bottom-auto sm:data-[align=end]:end-4 sm:data-[align=end]:start-auto sm:data-[align=start]:start-4 sm:data-[align=start]:end-auto sm:data-[align=center]:inset-x-0 sm:data-[align=center]:mx-auto';
+const TOP =
+    'end-0 group-data-[side=top]/toast-region:top-0 group-data-[side=top]/toast-region:bottom-auto group-data-[side=top]/toast-region:origin-top group-data-[side=top]/toast-region:[--offset-y:calc(var(--toast-offset,0px)+var(--toast-index)*var(--gap)+var(--toast-swipe-y,0px))] group-data-[side=top]/toast-region:[transform:translateX(var(--toast-swipe-x,0px))_translateY(calc(var(--toast-swipe-y,0px)+var(--toast-index)*var(--peek)+var(--shrink)*var(--height)))_scale(var(--scale))] group-data-[side=top]/toast-region:data-expanded:[transform:translateX(var(--toast-swipe-x,0px))_translateY(var(--offset-y))] group-data-[side=top]/toast-region:data-starting-style:[transform:translateY(-150%)] group-data-[side=top]/toast-region:[&[data-ending-style]:not([data-swipe-direction])]:[transform:translateY(-150%)] group-data-[side=top]/toast-region:after:top-auto group-data-[side=top]/toast-region:after:bottom-full';
 
 /**
  * The panel's toasts, where the panel places them (`Panel::notifications_position`), the bottom end unless it says, on a
@@ -54,20 +52,21 @@ export function Toaster() {
             toaster={toaster}
             side={side}
             align={align}
+            className={REGION}
             aria-label={t('notifications.heading')}
             pendingAnnouncement={t('controls.pending')}
         >
             {(item) => {
                 const { status, icon, iconColor, color, actions } = item.data as ToastData;
-                const StatusIcon = statuses[status].icon;
+                const StatusIcon = statuses[status];
                 return (
-                    <Toast className={cn(color && tints[color])}>
+                    <Toast className={cn(TOP, color && colorClass(color, 'surface'))}>
                         <ToastContent className="items-start">
                             <span
                                 data-slot="toast-icon"
                                 className={cn(
                                     'mt-0.5 shrink-0 [&_svg]:size-4',
-                                    iconColor ? textColor(iconColor) : statuses[status].color,
+                                    colorClass(iconColor ?? status, iconColor ? 'text' : 'solidText'),
                                 )}
                             >
                                 {icon ?? <StatusIcon aria-hidden="true" />}

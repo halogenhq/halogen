@@ -1,10 +1,12 @@
 import type { FormStoreValues, RichEditorBlockForm } from '@halogenhq/core';
 import { BlockInvalid, blockForm, previewBlock, rememberBlockPreview } from '@halogenhq/core/rich-content';
+import { cn } from 'cn';
 import { useEffect, useState } from 'react';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFormStore } from '@/lib/form-store';
@@ -44,8 +46,12 @@ export default function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed 
     }, [url, edit.block.id]);
 
     return (
-        <Dialog open={open} onOpenChange={setOpen} onOpenChangeComplete={(next: boolean) => !next && onClosed()}>
-            <DialogContent className={modalWidth(null, 'lg')}>
+        <ResponsiveDialog
+            open={open}
+            onOpenChange={setOpen}
+            onOpenChangeComplete={(next: boolean) => !next && onClosed()}
+        >
+            <ResponsiveDialogContent className={cn('@container', modalWidth(null, 'lg'))}>
                 <DialogHeader className="pe-8">
                     <DialogTitle>{form?.heading ?? edit.block.label}</DialogTitle>
                 </DialogHeader>
@@ -68,8 +74,8 @@ export default function BlockDialog({ url, resourceUrl, edit, onSaved, onClosed 
                 ) : (
                     <Skeleton className="h-24 w-full" />
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

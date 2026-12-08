@@ -5,7 +5,8 @@
             "name": "an image with its text alternative, and stacked decorative images",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

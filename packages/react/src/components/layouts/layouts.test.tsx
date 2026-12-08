@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { useFormStore } from '@/lib/form-store';
+import { toast } from '@/lib/toast';
+
+vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
 
 const text = (name: string, label: string) => ({ component: 'TextInput', name, label, required: false });
 
@@ -200,6 +203,41 @@ describe('WizardLayout', () => {
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 
+    it("shows the server's refusal of a step's validation, such as a locked record's 409, and stays (B2)", async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(JSON.stringify({ message: 'A sent issue is locked.' }), {
+                status: 409,
+                headers: { 'Content-Type': 'application/json', Precognition: 'true' },
+            }),
+        );
+        function Edit() {
+            const store = useFormStore(wizard, 'edit', { post_id: '1', body: 'Hi' }, { method: 'patch', url: '/x' });
+            return (
+                <WizardActions value={{ submit: () => <button type="submit">Save</button>, cancel: null }}>
+                    <form>
+                        <FormRenderer store={store} resourceUrl="/admin/issues" />
+                    </form>
+                </WizardActions>
+            );
+        }
+        render(<Edit />);
+        await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Next' })));
+        await vi.waitFor(() =>
+            expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'A sent issue is locked.' }),
+        );
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
+    });
+
+    it('keeps its row of steps in place when a step shows errors (B10)', async () => {
+        render(<Form schema={wizard} overrides={{ validate: vi.fn(), errors: { body: 'Required.' } }} />);
+        const steps = await screen.findByRole('navigation', { name: 'Steps' });
+        const row = steps.querySelector('ol')!;
+        expect(row.className).toContain('items-start');
+        expect(row.className).not.toContain('items-center');
+        // Each connector stays at the middle of the step marks, whatever a step shows under its label.
+        for (const connector of row.querySelectorAll('li[aria-hidden]')) expect(connector.className).toContain('mt-4');
+    });
+
     it("doesn't open a step that the user hasn't reached", async () => {
         render(<Form schema={wizard} overrides={{ validate: vi.fn() }} />);
         const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
@@ -240,5 +278,50 @@ describe('WizardLayout', () => {
         expect(await screen.findByRole('region', { name: 'Post' })).not.toBeNull();
         expect(await screen.findByRole('textbox', { name: 'Post' })).not.toBeNull();
         expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+});
+
+describe('TableOfContents', () => {
+    const sections = ['Story', 'Publishing'].map((heading) => ({
+        component: 'Section',
+        heading,
+        children: [text(heading.toLowerCase(), `${heading} note`)],
+    })) as AnyComponent[];
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('marks the section in view as the current location as the page scrolls (U6)', async () => {
+        let report: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(callback: typeof report) {
+                    report = callback;
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        function Page() {
+            const store = useFormStore(sections, 'create');
+            return <FormRenderer store={store} resourceUrl="/admin/posts" tableOfContents fillsPage />;
+        }
+        render(<Page />);
+        const contents = within(await screen.findByRole('navigation', { name: 'Contents' }));
+        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBe('location');
+        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBeNull();
+
+        const story = document.getElementById('section-story')!;
+        const publishing = document.getElementById('section-publishing')!;
+        act(() =>
+            report([
+                { target: story, isIntersecting: false },
+                { target: publishing, isIntersecting: true },
+            ]),
+        );
+        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBe('location');
+        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBeNull();
     });
 });

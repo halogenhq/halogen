@@ -6,7 +6,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -54,7 +55,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

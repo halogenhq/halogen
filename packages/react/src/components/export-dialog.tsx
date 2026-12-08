@@ -5,14 +5,8 @@ import { LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useTranslator } from '@/lib/i18n';
@@ -109,8 +103,8 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
     };
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
-            <DialogContent className="sm:max-w-lg!">
+        <ResponsiveDialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
+            <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
                     <DialogTitle>{t('exports.dialog.heading', { label })}</DialogTitle>
                     <DialogDescription>
@@ -176,7 +170,7 @@ export function ExportDialog({ exporter, url, label, keys, except, count, open, 
                         {t('exports.dialog.submit')}
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

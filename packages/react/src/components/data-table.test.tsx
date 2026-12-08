@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { Records, RecordActionsPosition, Resource, ResourceRecord, TableQuery } from '@halogenhq/core';
 import { http, router, usePage } from '@inertiajs/react';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
@@ -33,6 +33,7 @@ function resource(position?: RecordActionsPosition, table: Partial<Resource['tab
         table: {
             columns: [column('title', 'Title'), column('status', 'Status')],
             filters: [],
+            filtersLayout: 'dropdown',
             recordActions: [{ type: 'action', name: 'edit', label: 'Edit', isBuiltin: true }],
             toolbarActions: [{ type: 'action', name: 'delete', label: 'Delete selected', isBuiltin: true }],
             headerActions: [],
@@ -106,7 +107,7 @@ afterEach(() => {
 const t = (key: keyof typeof translations) => translations[key];
 
 describe('the table’s chrome', () => {
-    it('tints a selected row and shows a minus on the header checkbox while some rows are selected', () => {
+    it('tints a selected row and marks the header checkbox mixed while some rows are selected', () => {
         const table = renderTable();
         const [first, second] = within(table).getAllByRole('row').slice(1);
         expect(first.getAttribute('aria-selected')).toBe('false');
@@ -117,7 +118,7 @@ describe('the table’s chrome', () => {
         expect(second.dataset.state).toBeUndefined();
         const page = within(table).getByRole('checkbox', { name: t('table.selection.select_page') });
         expect(page.getAttribute('aria-checked')).toBe('mixed');
-        expect(page.querySelector('.lucide-minus')).not.toBeNull();
+        expect(page.hasAttribute('data-indeterminate')).toBe(true);
     });
 
     it('pins the selection, the title and the actions, which come last by default', () => {
@@ -153,19 +154,54 @@ function onPhone() {
 }
 
 describe('cards', () => {
-    it('lays each record out as a card on a phone, with its labels and values, a sort select and its actions', async () => {
+    // U2: a card holds its record's places alone, compact, with its selection, its link and its actions on one line.
+    it('lays each record out as a compact card on a phone, by the places its columns take', async () => {
         onPhone();
         renderTable(undefined, {
-            columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
-        });
+            columns: [
+                { ...column('title', 'Title'), sortable: true, card: 'title' },
+                { ...column('status', 'Status'), card: 'meta' },
+                column('body', 'Body'),
+            ],
+        } as Partial<Resource['table']>);
         expect(screen.queryByRole('table')).toBeNull();
         const cards = within(await screen.findByRole('list', { name: 'Posts' })).getAllByRole('listitem');
         expect(cards).toHaveLength(2);
-        expect(within(cards[0]).getByText('Rust in production')).not.toBeNull();
+        expect(within(cards[0]).getByRole('link', { name: 'Rust in production' })).not.toBeNull();
         expect(within(cards[0]).getByRole('term').textContent).toBe('Status');
         expect(within(cards[0]).getByRole('definition').textContent).toBe('published');
-        expect(within(cards[0]).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
-        expect(await screen.findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
+        expect(within(cards[0]).queryByText('Body')).toBeNull();
+        const line = cards[0].firstElementChild as HTMLElement;
+        expect(within(line).getByRole('checkbox', { name: t('table.selection.select_row') })).not.toBeNull();
+        expect(within(line).getByRole('button', { name: t('table.actions.open') })).not.toBeNull();
+    });
+
+    // U1: a phone’s toolbar is the search and one button, which opens the rest in a bottom sheet.
+    it('keeps a phone’s toolbar to the search and a View button that opens the sort and the filters', async () => {
+        onPhone();
+        renderTable(undefined, {
+            searchable: true,
+            columns: [{ ...column('title', 'Title'), sortable: true }, column('status', 'Status')],
+            filters: [{ component: 'TernaryFilter', name: 'featured', label: 'Featured' }],
+        } as Partial<Resource['table']>);
+        const search = screen.getByRole('textbox', { name: t('table.search') });
+        const [, narrow] = screen.getAllByRole('button', { name: t('table.view') });
+        expect(narrow.parentElement?.parentElement).toBe(search.parentElement?.parentElement);
+        expect(narrow.className).toContain('@md/list:hidden');
+        // jsdom has no Web Animations, with which the sheet dims the page behind it as it rises.
+        const animation = { finished: Promise.resolve(), currentTime: 0 };
+        for (const method of ['cancel', 'pause', 'play', 'finish', 'addEventListener', 'removeEventListener'])
+            Object.assign(animation, { [method]: () => {} });
+        Element.prototype.animate = () => animation as unknown as Animation;
+        try {
+            fireEvent.click(narrow);
+            const sheet = await screen.findByRole('dialog', { name: t('table.view') });
+            expect(sheet.dataset.presentation).toBe('sheet');
+            expect(await within(sheet).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
+            expect(within(sheet).getByRole('heading', { name: t('table.filters.label') })).not.toBeNull();
+        } finally {
+            delete (Element.prototype as Partial<Element>).animate;
+        }
     });
 
     it('keeps the table on a phone for a table without stacking', () => {
@@ -329,9 +365,11 @@ describe('filters', () => {
     });
 
     it('lays the filters above the table in the columns that the table sets', async () => {
-        renderTable(undefined, { filters: [stage], filtersFormColumns: { sm: 2, lg: 3 } } as Partial<
-            Resource['table']
-        >);
+        renderTable(undefined, {
+            filters: [stage],
+            filtersLayout: 'aboveContent',
+            filtersFormColumns: { sm: 2, lg: 3 },
+        } as Partial<Resource['table']>);
         const group = await screen.findByRole('group', { name: t('table.filters.label') });
         const grid = within(group).getByRole('combobox', { name: 'Stage' }).closest<HTMLElement>('[style]')!;
         expect(grid.style.getPropertyValue('--grid-columns-lg')).toBe('repeat(3, minmax(0, 1fr))');
@@ -393,7 +431,7 @@ describe('filters', () => {
         expect(screen.getByLabelText('Old')).not.toBeNull();
     });
 
-    it('shows a custom filter’s own chips, which clear the field they name', () => {
+    it('shows a custom filter’s own chips, which clear the field they name', async () => {
         renderTable(
             undefined,
             {
@@ -407,7 +445,7 @@ describe('filters', () => {
                 },
             },
         );
-        expect(screen.getByText('Up to 10 min')).not.toBeNull();
+        expect(await screen.findByText('Up to 10 min')).not.toBeNull();
         expect(screen.queryByRole('button', { name: 'Remove Up to 10 min' })).toBeNull();
         fireEvent.click(screen.getByRole('button', { name: 'Remove From 5 min' }));
         expect(vi.mocked(router.get).mock.calls[0][1]).toMatchObject({ 'filter[reading_time]': { max: '10' } });
@@ -498,7 +536,11 @@ describe('the table’s query', () => {
             } as Partial<Resource['table']>,
             { query: { ...query, group: { name: 'status', descending: false } } },
         );
-        fireEvent.click(await screen.findByRole('combobox', { name: t('table.group.label') }));
+        fireEvent.click(screen.getByRole('button', { name: t('table.view') }));
+        // B6: the select is named by its visible label.
+        const select = await screen.findByRole('combobox', { name: t('table.group.label') });
+        expect(screen.getByText(t('table.group.label')).getAttribute('for')).toBe(select.id);
+        fireEvent.click(select);
         fireEvent.click(screen.getByRole('option', { name: t('table.group.none') }));
         expect(visited().group).toBe('');
     });
@@ -623,14 +665,18 @@ describe('pages and selection', () => {
         );
         fireEvent.click(within(table).getAllByRole('checkbox')[0]);
         fireEvent.click(await screen.findByRole('button', { name: 'Select all 40 posts matching' }));
-        expect(screen.getByRole('status').textContent).toBe('All 40 posts matching are selected.');
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        expect(within(bar).getByText('All 40 posts matching are selected.')).not.toBeNull();
         fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
-        expect(screen.getByRole('status').textContent).toBe('39 of 40 posts matching are selected.');
+        expect(within(bar).getByText('39 of 40 posts matching are selected.')).not.toBeNull();
     });
 
     it('lets the viewer pause the polling, which the browser keeps', async () => {
         renderTable(undefined, { pollingInterval: 30_000, pollingToggle: true });
-        fireEvent.click(await screen.findByRole('button', { name: t('table.polling.pause') }));
+        const pause = await screen.findByRole('button', { name: t('table.polling.pause') });
+        // U10: the icon is named, and tooltipped, by what it does.
+        expect(screen.getByRole('tooltip', { hidden: true }).textContent).toBe(t('table.polling.pause'));
+        fireEvent.click(pause);
         expect(localStorage.getItem('halogen:polling:guest:/admin/posts')).toBe('paused');
         cleanup();
 
@@ -660,5 +706,274 @@ describe('pages and selection', () => {
         fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: /^Title/ }));
         expect(router.get).not.toHaveBeenCalled();
         expect(replace.mock.lastCall?.[0].url).toContain('sort=title');
+    });
+});
+
+describe('the toolbar', () => {
+    const visited = () => vi.mocked(router.get).mock.lastCall?.[1] as Record<string, unknown>;
+    const sortable = [
+        { ...column('title', 'Title'), sortable: true, toggleable: true },
+        { ...column('status', 'Status'), sortable: true },
+    ];
+
+    // U1: the search and the toolbar's buttons share one row, and the View button holds the rest.
+    it('keeps the search and a View button on one row, the View holding the sort, the group and the columns', async () => {
+        renderTable(undefined, {
+            searchable: true,
+            columns: sortable,
+            groups: [{ name: 'status', label: 'Status' }],
+        } as Partial<Resource['table']>);
+        const search = screen.getByRole('textbox', { name: t('table.search') });
+        const view = screen.getByRole('button', { name: t('table.view') });
+        const row = search.parentElement?.parentElement;
+        expect(view.parentElement?.parentElement).toBe(row);
+        expect(row?.className).not.toContain('wrap');
+        expect(screen.queryByRole('combobox', { name: t('table.sort.label') })).toBeNull();
+        fireEvent.click(view);
+        const panel = await screen.findByRole('dialog', { name: t('table.view') });
+        expect(await within(panel).findByRole('combobox', { name: t('table.sort.label') })).not.toBeNull();
+        expect(within(panel).getByRole('combobox', { name: t('table.group.label') })).not.toBeNull();
+        expect(within(panel).getByRole('button', { name: t('table.columns') })).not.toBeNull();
+    });
+
+    // B5: the sort select always shows the list's sort, its default included, and the default order sorts by default.
+    it('shows the sort that the list has in the Sort by select, the default order included', async () => {
+        const defaults = {
+            columns: sortable,
+            defaultSort: { column: 'status', descending: false },
+            defaultSortThen: [{ column: 'title', descending: true }],
+        } as Partial<Resource['table']>;
+        const sortBy = async () => {
+            fireEvent.click(screen.getByRole('button', { name: t('table.view') }));
+            return screen.findByRole('combobox', { name: t('table.sort.label') });
+        };
+        const levels = [
+            { name: 'status', descending: false },
+            { name: 'title', descending: true },
+        ];
+        renderTable(undefined, defaults, { query: { ...query, sort: levels } });
+        expect((await sortBy()).textContent).toBe(t('table.sort.default'));
+        cleanup();
+
+        renderTable(undefined, defaults, { query: { ...query, sort: [levels[1]] } });
+        expect((await sortBy()).textContent).toBe('Title, descending');
+        cleanup();
+
+        renderTable(undefined, defaults, {
+            query: { ...query, sort: [levels[1], { name: 'status', descending: true }] },
+        });
+        const select = await sortBy();
+        expect(select.textContent).toBe('Title, descending, then Status, descending');
+        fireEvent.click(select);
+        fireEvent.click(screen.getByRole('option', { name: t('table.sort.default') }));
+        expect(visited().sort).toBeUndefined();
+    });
+
+    // U3: the filters sit behind a trigger by default, and a layout beside the list takes the trigger's place only
+    // where the list's region holds both.
+    it('puts the filters behind a trigger, and beside the list only from the container size that holds both', async () => {
+        const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+        renderTable(undefined, { filters: [featured] } as Partial<Resource['table']>);
+        expect(screen.getByRole('button', { name: /^Filters/ })).not.toBeNull();
+        expect(screen.queryByRole('group', { name: t('table.filters.label') })).toBeNull();
+        cleanup();
+
+        renderTable(undefined, { filters: [featured], filtersLayout: 'aboveContent' } as Partial<Resource['table']>);
+        const panel = await screen.findByRole('group', { name: t('table.filters.label') });
+        expect(panel.parentElement?.className).toBe('hidden @3xl/list:block');
+        const trigger = screen.getByRole('button', { name: /^Filters/ });
+        expect(trigger.parentElement?.className).toContain('@3xl/list:hidden');
+        expect(screen.getByRole('table').closest('[data-halogen-table]')?.className).toContain('@container/list');
+    });
+
+    // U13: the aside becomes the trigger in a region too narrow for both.
+    it('turns the filters’ aside into the trigger in a region too narrow for both', async () => {
+        const featured = { component: 'TernaryFilter', name: 'featured', label: 'Featured' };
+        renderTable(undefined, { filters: [featured], filtersLayout: 'beforeContent' } as Partial<Resource['table']>);
+        const aside = screen.getByRole('complementary', { name: t('table.filters.label') });
+        expect(aside.className).toContain('hidden');
+        expect(aside.className).toContain('@4xl/list:block');
+        expect(aside.className).toContain('w-aside');
+        const trigger = screen.getByRole('button', { name: /^Filters/ });
+        expect(trigger.parentElement?.className).toContain('@4xl/list:hidden');
+    });
+});
+
+describe('saved views', () => {
+    // The browser keeps the layout that the view gave, which no other test's table should read.
+    afterEach(() => localStorage.clear());
+
+    it('lays the columns out as the user’s default view does, which a visit without a query opens', async () => {
+        const layout = {
+            columnVisibility: { status: false },
+            columnOrder: [],
+            pinned: [],
+            columnSizing: {},
+        };
+        const savedViews = {
+            views: [
+                {
+                    id: '1',
+                    name: 'Titles',
+                    state: { query: '', layout },
+                    shared: false,
+                    isDefault: true,
+                    isOwn: true,
+                },
+            ],
+            canShare: false,
+        };
+        vi.mocked(usePage).mockReturnValue({
+            url: '/admin/posts',
+            props: {
+                panel: { path: '/admin', locale: 'en', timezone: 'UTC' },
+                auth: { user: null },
+                translations,
+                savedViews,
+            },
+        } as unknown as ReturnType<typeof usePage>);
+        const table = renderTable(undefined, {
+            columns: [column('title', 'Title'), { ...column('status', 'Status'), toggleable: true }],
+        });
+        await waitFor(() => expect(within(table).queryByRole('columnheader', { name: 'Status' })).toBeNull());
+    });
+});
+
+describe('the selection bar', () => {
+    // B4, U4: the bulk actions show only once records are selected, in the bar that takes the toolbar's row.
+    it('takes the toolbar’s row while records are selected, with the bulk actions, and gives it back as it clears', async () => {
+        const table = renderTable(undefined, { searchable: true });
+        await act(() => vi.dynamicImportSettled());
+        expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
+        expect(document.querySelector('.invisible')).toBeNull();
+        const search = screen.getByRole('textbox', { name: t('table.search') });
+        const row = search.parentElement?.parentElement;
+
+        fireEvent.click(within(within(table).getAllByRole('row')[1]).getByRole('checkbox'));
+        const bar = await screen.findByRole('region', { name: 'Selected posts' });
+        expect(bar.parentElement).toBe(row);
+        expect(within(bar).getByText('1 selected')).not.toBeNull();
+        expect(within(bar).getByRole('button', { name: 'Delete selected' })).not.toBeNull();
+        expect(screen.queryByRole('textbox', { name: t('table.search') })).toBeNull();
+
+        fireEvent.click(within(bar).getByRole('button', { name: t('table.selection.clear') }));
+        expect(screen.queryByRole('region', { name: 'Selected posts' })).toBeNull();
+        expect(screen.getByRole('textbox', { name: t('table.search') })).not.toBeNull();
+        expect(document.activeElement?.tagName).toBe('CAPTION');
+    });
+});
+
+describe('the rows’ actions and measures', () => {
+    // U5: an action with an icon shows the icon alone in a narrow table, named and tooltipped by its label.
+    it('shows a row action’s icon alone below the table’s size for labels, named and tooltipped by its label', () => {
+        const table = renderTable(
+            undefined,
+            {
+                recordActions: [
+                    {
+                        type: 'action',
+                        name: 'feature',
+                        label: 'Feature',
+                        icon: 'pin',
+                        requiresConfirmation: false,
+                    },
+                ],
+            } as unknown as Partial<Resource['table']>,
+            { recordActions: { '1': { feature: {} }, '2': { feature: {} } } },
+        );
+        const [first] = within(table).getAllByRole('row').slice(1);
+        const button = within(first).getByRole('button', { name: 'Feature' });
+        expect(button.getAttribute('aria-label')).toBe('Feature');
+        expect(within(button).getByText('Feature').className).toBe('hidden @4xl:inline');
+        expect(document.getElementById(button.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Feature');
+    });
+
+    // B1: the list's table stays mounted as its tabs' code loads, measured where its pinned columns stick.
+    it('keeps the table of a tabbed list mounted, and measured, as the tabs load', async () => {
+        const table = renderTable(undefined, {
+            tabs: [
+                { name: 'all', label: 'All' },
+                { name: 'drafts', label: 'Drafts' },
+            ],
+        } as Partial<Resource['table']>);
+        await act(() => vi.dynamicImportSettled());
+        expect(table.isConnected).toBe(true);
+        expect(screen.getByRole('tab', { name: 'All' }).getAttribute('aria-selected')).toBe('true');
+        expect(screen.getByRole('tabpanel', { name: 'All' }).contains(table)).toBe(true);
+        expect(table.parentElement?.style.getPropertyValue('--pin-start-1')).toBe('0px');
+    });
+
+    // B15: the scroller's own size measures the pinned columns again, as a table resized after it mounted needs.
+    it('measures the pinned columns again as the scroller resizes', () => {
+        const observers: { callback: ResizeObserverCallback; elements: Element[] }[] = [];
+        vi.stubGlobal(
+            'ResizeObserver',
+            class {
+                elements: Element[] = [];
+                constructor(callback: ResizeObserverCallback) {
+                    observers.push({ callback, elements: this.elements });
+                }
+                observe(element: Element) {
+                    this.elements.push(element);
+                }
+                unobserve() {}
+                disconnect() {}
+            },
+        );
+        try {
+            const scroller = renderTable().parentElement!;
+            expect(scroller.style.getPropertyValue('--pin-start-1')).toBe('0px');
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+                width: 40,
+            } as DOMRect);
+            act(() => {
+                for (const observer of observers.filter(({ elements }) => elements.includes(scroller)))
+                    observer.callback([], observer as unknown as ResizeObserver);
+            });
+            expect(scroller.style.getPropertyValue('--pin-start-1')).toBe('40px');
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
+
+describe('the footer', () => {
+    // U12: the footer lays itself out by its own width, on one row.
+    it('lays the pager out by its own width, the range and the numbered pages showing as it has room', () => {
+        const link = (page: number | null) => ({
+            url: null,
+            label: String(page),
+            page,
+            active: page === 1,
+        });
+        renderTable(undefined, {}, {
+            records: {
+                ...records,
+                total: 30,
+                last_page: 3,
+                links: [link(null), link(1), link(2), link(3), link(null)],
+            },
+        } as unknown as Partial<ComponentProps<typeof DataTable>>);
+        const pager = screen.getByRole('navigation', { name: t('table.pagination.label') });
+        const footer = pager.closest('.\\@container');
+        expect(footer).not.toBeNull();
+        expect(footer?.firstElementChild?.className).toContain('whitespace-nowrap');
+        expect(screen.getByText('Showing 1 to 2 of 30 results').className).toContain('@xl:block');
+        expect(screen.getByText('Page 1 of 3').className).toContain('@5xl:hidden');
+        expect(within(pager).getByRole('button', { name: 'Page 2' }).closest('ul')?.className).toContain('@5xl:flex');
+    });
+
+    // B7: a client-side table's summary counts the rows that its search in the browser leaves.
+    it('counts the rows that a client-side table shows in its summary', async () => {
+        renderTable(
+            undefined,
+            { clientSide: true, columns: [{ ...column('title', 'Title'), searchable: true }] } as Partial<
+                Resource['table']
+            >,
+            { query: { ...query, search: 'Rust' } },
+        );
+        await act(() => vi.dynamicImportSettled());
+        expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(2);
+        expect(screen.getByText('Showing 1 to 1 of 1 result')).not.toBeNull();
     });
 });

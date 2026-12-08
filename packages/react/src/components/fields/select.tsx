@@ -9,11 +9,13 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
+import { ComboboxClear } from '@ui-sdk/react/combobox';
 import { SelectClear, type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
+import { ChipRemove } from '@/components/patterns/chip-remove';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
@@ -27,10 +29,12 @@ import {
     ComboboxItem,
     ComboboxLabel,
     ComboboxList,
+    ComboboxTrigger,
     ComboboxValue,
     useComboboxAnchor,
 } from '@/components/ui/combobox';
 import { Field, FieldDescription, FieldError } from '@/components/ui/field';
+import { InputGroupAddon, InputGroupButton } from '@/components/ui/input-group';
 import {
     Select as SelectRoot,
     SelectContent,
@@ -663,6 +667,7 @@ function SearchInput({
     choice: Choice;
     placeholder?: string;
 }) {
+    const t = useTranslator();
     return (
         <ComboboxInput
             id={choice.id}
@@ -671,9 +676,29 @@ function SearchInput({
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
             placeholder={placeholder}
-            showClear={choice.clearable}
+            showTrigger={false}
             className="w-full"
-        />
+        >
+            {/* The registry's clear and trigger buttons have no names, so the input's own are named in the panel's
+                language. */}
+            <InputGroupAddon align="inline-end">
+                {choice.clearable && (
+                    <ComboboxClear
+                        disabled={choice.disabled}
+                        aria-label={t('actions.clear')}
+                        render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                    >
+                        <XIcon className="pointer-events-none" />
+                    </ComboboxClear>
+                )}
+                <ComboboxTrigger
+                    render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                    disabled={choice.disabled}
+                    aria-label={t('forms.fields.select.show_options')}
+                    className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
+                />
+            </InputGroupAddon>
+        </ComboboxInput>
     );
 }
 
@@ -695,12 +720,9 @@ function Chips({
             <ComboboxValue>
                 {(chosen: string[]) =>
                     chosen.map((key) => (
-                        <ComboboxChip
-                            key={key}
-                            value={key}
-                            removeLabel={t('forms.fields.select.remove', { label: label(key) })}
-                        >
+                        <ComboboxChip key={key} value={key} showRemove={false}>
                             {label(key)}
+                            <ChipRemove label={t('forms.fields.select.remove', { label: label(key) })} />
                         </ComboboxChip>
                     ))
                 }

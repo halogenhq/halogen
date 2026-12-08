@@ -1,5 +1,6 @@
 //! The list page of a resource, built from columns and filters bound to typed model columns.
 
+mod cards;
 mod column;
 pub(crate) mod columns;
 mod count;
@@ -52,14 +53,18 @@ pub use tab::{Is, Tab};
 
 pub use crate::model_column::{RelationKey, RelationValue};
 pub use crate::schema::{
-    Alignment, Breakpoint, Breakpoints, ColumnManagerLayout, DateStyle, FiltersLayout, FontFamily, FontWeight,
-    IconSize, RecordActionsPosition, RecordClick, TableDensity, TextSize, VerticalAlignment, Width,
+    Alignment, CardRole, ColumnManagerLayout, Columns, ContainerSize, DateStyle, FiltersLayout, FontFamily, FontWeight,
+    IconSize, RecordActionsPosition, RecordClick, Responsive, TableDensity, TextSize, VerticalAlignment, Width,
 };
 
 /// The query-string key that names a list's open [`Tab`], as in `?tab=published`. A
 /// [`TableQuery`] holds it among its filters, so that a table's constraints read it as they read
 /// the filters' values.
 pub const TAB: &str = "tab";
+
+/// The columns that a table's filters take unless it sets them: as many of four as keep 14rem each in
+/// the filters' container, so one in a popover, a sheet or an aside, and four above a wide table.
+pub const DEFAULT_FILTERS_COLUMNS: u8 = 4;
 
 /// The longest search a table runs, in characters, as long as the search input takes.
 pub const MAX_SEARCH_LENGTH: usize = 1000;
@@ -262,7 +267,7 @@ pub struct Table<M> {
     search_on_blur: bool,
     filters: Vec<Arc<dyn TableFilter<M>>>,
     filters_layout: Option<FiltersLayout>,
-    filters_form_columns: Option<Breakpoints<u8>>,
+    filters_form_columns: Option<Responsive<u8>>,
     filters_form: FiltersForm,
     tabs: Vec<Tab<M>>,
     default_tab: Option<&'static str>,
@@ -284,7 +289,7 @@ pub struct Table<M> {
     record_actions_position: Option<RecordActionsPosition>,
     /// The columns layout, whose columns are among `columns`.
     layout: Vec<ColumnLayout>,
-    content_grid: Option<Breakpoints<u8>>,
+    content_grid: Option<Responsive<u8>>,
     column_groups: Vec<schema::ColumnGroup>,
     heading: Option<String>,
     description: Option<String>,
@@ -461,7 +466,7 @@ impl<M: 'static> Table<M> {
     ///         ImageColumn::new(Venue::photos).decorative(),
     ///         Stack::new((TextColumn::new(Venue::name).weight(FontWeight::SemiBold), TextColumn::new(Venue::city))),
     ///     ))
-    ///     .from(Breakpoint::Md),
+    ///     .from(ContainerSize::Md),
     ///     Panel::new((TextColumn::new(Venue::capacity).numeric(0),)).collapsible(),
     /// ))
     /// ```
@@ -483,10 +488,10 @@ impl<M: 'static> Table<M> {
     }
 
     /// Sets the cards of the [`columns_layout`](Self::columns_layout) side by side, `columns` of
-    /// them from each breakpoint up, as in `Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() }`.
+    /// them by the list's container size, as in `Responsive::new(1).at(ContainerSize::Md, 2).at(ContainerSize::Xl, 3)`.
     /// One card fills each line without it.
-    pub fn content_grid(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.content_grid = Some(columns.into());
+    pub fn content_grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.content_grid = Some(columns.into().into_responsive());
         self
     }
 
@@ -663,21 +668,21 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Sets where the filters show. Without a layout, up to three show above the table, and more in
-    /// a popover behind a Filters button. Below `md`, every layout is a Filters button, which counts
-    /// the active filters and opens a sheet, while their chips stay above the list.
+    /// Sets where the filters show. Without a layout, they show in a popover behind a Filters button,
+    /// which counts the active filters. Below `md`, every layout is a Filters button, which opens a
+    /// sheet, while their chips stay above the list.
     pub fn filters_layout(mut self, layout: FiltersLayout) -> Self {
         self.filters_layout = Some(layout);
         self
     }
 
-    /// Lays the filters out in `columns` of equal width from each breakpoint up, as in
-    /// `filters_form_columns(Breakpoints { sm: Some(2), lg: Some(4), ..Breakpoints::default() })`,
-    /// each with its label above its control. Without it, filters above or below the table take two
-    /// columns from `sm` up and four from `lg` up, and those of a popover, a modal, a sheet or a
-    /// sidebar take one.
-    pub fn filters_form_columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.filters_form_columns = Some(columns.into());
+    /// Lays the filters out in `columns` of equal width, each with its label above its control: a
+    /// number, of which the container shows as many as keep 14rem each, or [`Responsive`] of them,
+    /// as in `filters_form_columns(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Lg, 4))`.
+    /// Without it, they take as many of four columns as their container holds: four above a wide
+    /// table, and one in a popover, a sheet or a sidebar.
+    pub fn filters_form_columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.filters_form_columns = Some(columns.into().into_responsive());
         self
     }
 
@@ -696,7 +701,9 @@ impl<M: 'static> Table<M> {
         self
     }
 
-    /// Sets how wide the filters' popover or modal is, rather than as wide as its columns.
+    /// Sets how wide the filters' popover or modal is. A popover is `sm` wide unless
+    /// [`filters_form_columns`](Self::filters_form_columns) sets columns, and then as wide as its
+    /// most columns need, and a modal is `lg` wide.
     pub fn filters_form_width(mut self, width: Width) -> Self {
         self.filters_form.width = Some(width);
         self
@@ -1509,97 +1516,115 @@ impl<M: 'static> Table<M> {
         }
     }
 
-    /// The table's schema.
+    /// The table's schema, whose cards take their default places without the record's title: the
+    /// first text column that isn't a badge heads them.
     pub fn to_schema(&self) -> schema::Table {
-        let mut table = schema::Table {
-            columns: self.shown_columns().map(|column| column.to_schema()).collect(),
-            filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
-            default_sort: self.shown_default_sort().next().copied().map(DefaultLevel::to_schema),
-            default_sort_then: self
-                .shown_default_sort()
-                .skip(1)
-                .copied()
-                .map(DefaultLevel::to_schema)
-                .collect(),
-            create_another: self.create_another,
-            searchable: self.search_method.is_some() || !self.searchable_columns().is_empty(),
-            search_labels: self.search_labels(),
-            search_placeholder: self.search_placeholder.as_ref().map(Label::text),
-            search_debounce: self
-                .search_debounce
-                .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
-            search_on_blur: self.search_on_blur,
-            search_mode: self.search_mode,
-            groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
-            default_group: self
-                .default_group
-                .and_then(|name| self.shown_groups().find(|group| group.name() == name))
-                .map(|group| schema::DefaultSort {
-                    column: group.name().into(),
-                    descending: group.to_schema().descending,
+        self.to_titled_schema(None)
+    }
+
+    /// The table's schema, for records whose title is the column `title`, which the record's card
+    /// takes as its heading unless a column of the table takes a place on the card itself.
+    pub(crate) fn to_titled_schema(&self, title: Option<&str>) -> schema::Table {
+        let layout = self.filters_layout.unwrap_or_default();
+        let mut table =
+            schema::Table {
+                columns: self.shown_columns().map(|column| column.to_schema()).collect(),
+                filters: self.shown_filters().map(|filter| filter.to_schema()).collect(),
+                default_sort: self.shown_default_sort().next().copied().map(DefaultLevel::to_schema),
+                default_sort_then: self
+                    .shown_default_sort()
+                    .skip(1)
+                    .copied()
+                    .map(DefaultLevel::to_schema)
+                    .collect(),
+                create_another: self.create_another,
+                searchable: self.search_method.is_some() || !self.searchable_columns().is_empty(),
+                search_labels: self.search_labels(),
+                search_placeholder: self.search_placeholder.as_ref().map(Label::text),
+                search_debounce: self
+                    .search_debounce
+                    .map(|debounce| u64::try_from(debounce.as_millis()).unwrap_or(u64::MAX)),
+                search_on_blur: self.search_on_blur,
+                search_mode: self.search_mode,
+                groups: self.shown_groups().map(GroupSpec::to_schema).collect(),
+                default_group: self
+                    .default_group
+                    .and_then(|name| self.shown_groups().find(|group| group.name() == name))
+                    .map(|group| schema::DefaultSort {
+                        column: group.name().into(),
+                        descending: group.to_schema().descending,
+                    }),
+                default_tab: self.default_tab.map(|name| {
+                    assert!(
+                        self.tabs.iter().any(|tab| tab.name() == name),
+                        "the table's `default_tab` names `{name}`, which isn't one of its tabs"
+                    );
+                    name.to_owned()
                 }),
-            default_tab: self.default_tab.map(|name| {
-                assert!(
-                    self.tabs.iter().any(|tab| tab.name() == name),
-                    "the table's `default_tab` names `{name}`, which isn't one of its tabs"
-                );
-                name.to_owned()
-            }),
-            selectable: self.selectable,
-            without_query_persistence: self.without_query_persistence,
-            without_saved_views: self.without_saved_views,
-            density: self.density,
-            column_manager_layout: self.column_manager_layout,
-            column_manager_columns: self.column_manager_columns,
-            record_actions_position: self.record_actions_position,
-            tabs: self.tabs.iter().map(Tab::to_schema).collect(),
-            filters_layout: self.filters_layout,
-            filters_form_columns: self.filters_form_columns,
-            defer_filters: self.filters_form.defer,
-            filters_form_width: self.filters_form.width,
-            filters_form_max_height: self.filters_form.max_height.clone(),
-            filters_form_schema: self.filters_form.parts.clone(),
-            empty_state_heading: self.empty_state.heading.clone(),
-            empty_state_description: self.empty_state.description.clone(),
-            empty_state_icon: self.empty_state.icon,
-            polling_interval: self
-                .poll
-                .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
-            polling_toggle: self.poll_toggle && self.poll.is_some(),
-            heading: self.heading.clone(),
-            description: self.description.clone(),
-            striped: self.striped,
-            column_borders: self.column_borders,
-            without_stacked_on_mobile: self.without_stacked_on_mobile,
-            columns_layout: layout::shown_layout(&self.layout, &|name| self.is_shown(name)),
-            content_grid: self.content_grid,
-            column_groups: self
-                .column_groups
-                .iter()
-                .map(|group| schema::ColumnGroup {
-                    columns: group
-                        .columns
-                        .iter()
-                        .filter(|name| self.is_shown(name))
-                        .cloned()
-                        .collect(),
-                    ..group.clone()
-                })
-                .filter(|group| !group.columns.is_empty())
-                .collect(),
-            read_only: self.is_read_only(),
-            empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
-            empty_state_component: self.empty_state.component.clone(),
-            record_click: self.record_click,
-            open_record_url_in_new_tab: self.open_record_url_in_new_tab,
-            expansion: self.expansion.as_ref().map(|infolist| match &self.expansion_access {
-                Some(access) => infolist.to_schema_for(access),
-                None => infolist.to_schema(),
-            }),
-            expand_single: self.expand_single,
-            ..schema::Table::default()
-        };
+                selectable: self.selectable,
+                without_query_persistence: self.without_query_persistence,
+                without_saved_views: self.without_saved_views,
+                density: self.density,
+                column_manager_layout: self.column_manager_layout,
+                column_manager_columns: self.column_manager_columns,
+                record_actions_position: self.record_actions_position,
+                tabs: self.tabs.iter().map(Tab::to_schema).collect(),
+                filters_layout: layout,
+                filters_form_columns: self
+                    .filters_form_columns
+                    .unwrap_or_else(|| Columns::from(DEFAULT_FILTERS_COLUMNS).into_responsive()),
+                defer_filters: self.filters_form.defer,
+                filters_form_width: Some(self.filters_form.width.unwrap_or(
+                    match (layout, &self.filters_form_columns) {
+                        (FiltersLayout::Modal, _) => Width::Large,
+                        (FiltersLayout::Dropdown, Some(columns)) => fitting_width(columns),
+                        _ => Width::Small,
+                    },
+                )),
+                filters_form_max_height: self.filters_form.max_height.clone(),
+                filters_form_schema: self.filters_form.parts.clone(),
+                empty_state_heading: self.empty_state.heading.clone(),
+                empty_state_description: self.empty_state.description.clone(),
+                empty_state_icon: self.empty_state.icon,
+                polling_interval: self
+                    .poll
+                    .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
+                polling_toggle: self.poll_toggle && self.poll.is_some(),
+                heading: self.heading.clone(),
+                description: self.description.clone(),
+                striped: self.striped,
+                column_borders: self.column_borders,
+                without_stacked_on_mobile: self.without_stacked_on_mobile,
+                columns_layout: layout::shown_layout(&self.layout, &|name| self.is_shown(name)),
+                content_grid: self.content_grid,
+                column_groups: self
+                    .column_groups
+                    .iter()
+                    .map(|group| schema::ColumnGroup {
+                        columns: group
+                            .columns
+                            .iter()
+                            .filter(|name| self.is_shown(name))
+                            .cloned()
+                            .collect(),
+                        ..group.clone()
+                    })
+                    .filter(|group| !group.columns.is_empty())
+                    .collect(),
+                read_only: self.is_read_only(),
+                empty_state_actions: self.empty_state.actions.iter().map(|&name| name.to_owned()).collect(),
+                empty_state_component: self.empty_state.component.clone(),
+                record_click: self.record_click,
+                open_record_url_in_new_tab: self.open_record_url_in_new_tab,
+                expansion: self.expansion.as_ref().map(|infolist| match &self.expansion_access {
+                    Some(access) => infolist.to_schema_for(access),
+                    None => infolist.to_schema(),
+                }),
+                expand_single: self.expand_single,
+                ..schema::Table::default()
+            };
         self.pagination_schema(&mut table);
+        cards::default_places(&mut table.columns, title);
         table
     }
 
@@ -1869,6 +1894,32 @@ macro_rules! tuple_lists {
 
 tuples!(tuple_lists);
 
+/// The width of a popover whose filters show in `columns`: a size wider than the container size
+/// from which the most of them show, which leaves room for the popover's padding.
+fn fitting_width(columns: &Responsive<u8>) -> Width {
+    let mut widest = (columns.get(None).copied().unwrap_or(1), None);
+    for size in ContainerSize::ALL {
+        if let Some(&count) = columns.get(Some(size))
+            && count > widest.0
+        {
+            widest = (count, Some(size));
+        }
+    }
+    match widest.1 {
+        None => Width::Small,
+        Some(ContainerSize::Xs) => Width::Small,
+        Some(ContainerSize::Sm) => Width::Medium,
+        Some(ContainerSize::Md) => Width::Large,
+        Some(ContainerSize::Lg) => Width::ExtraLarge,
+        Some(ContainerSize::Xl) => Width::TwoExtraLarge,
+        Some(ContainerSize::Xl2) => Width::ThreeExtraLarge,
+        Some(ContainerSize::Xl3) => Width::FourExtraLarge,
+        Some(ContainerSize::Xl4) => Width::FiveExtraLarge,
+        Some(ContainerSize::Xl5) => Width::SixExtraLarge,
+        Some(ContainerSize::Xl6) => Width::SevenExtraLarge,
+        Some(ContainerSize::Xl7) => Width::Full,
+    }
+}
 #[cfg(test)]
 mod tests {
     use std::collections::BTreeMap;
@@ -1920,6 +1971,58 @@ mod tests {
     }
 
     #[test]
+    fn a_filters_popover_is_as_wide_as_the_columns_it_sets_need() {
+        let width = |table: Table<Post>| table.to_schema().filters_form_width;
+        assert_eq!(width(Table::new()), Some(Width::Small));
+        assert_eq!(width(Table::new().filters_form_columns(2)), Some(Width::Large));
+        assert_eq!(width(Table::new().filters_form_columns(4)), Some(Width::FiveExtraLarge));
+        assert_eq!(
+            width(
+                Table::new()
+                    .filters_form_columns(2)
+                    .filters_layout(FiltersLayout::Modal)
+            ),
+            Some(Width::Large)
+        );
+        assert_eq!(
+            width(Table::new().filters_form_columns(4).filters_form_width(Width::Medium)),
+            Some(Width::Medium)
+        );
+    }
+
+    #[test]
+    fn a_card_takes_the_record_title_unless_the_columns_take_their_places() {
+        let cards = |table: schema::Table| -> Vec<_> { table.columns.iter().map(|column| column.card).collect() };
+        assert_eq!(
+            cards(table().to_titled_schema(Some("title"))),
+            [
+                None,
+                Some(CardRole::Title),
+                Some(CardRole::Badge),
+                Some(CardRole::Meta),
+                Some(CardRole::Meta)
+            ]
+        );
+        let placed = Table::<Post>::new().columns((
+            TextColumn::new(Post::TITLE).card_title(),
+            TextColumn::new(Post::BODY).card_description(),
+            TextColumn::new(Post::RATING).badge().card_badge(),
+            TextColumn::new(Post::CREATED_AT).date_time().card_meta(),
+            TextColumn::new(Post::ID),
+        ));
+        assert_eq!(
+            cards(placed.to_titled_schema(Some("title"))),
+            [
+                Some(CardRole::Title),
+                Some(CardRole::Description),
+                Some(CardRole::Badge),
+                Some(CardRole::Meta),
+                None
+            ]
+        );
+    }
+
+    #[test]
     fn columns_and_filters_serialize() {
         let schema = serde_json::to_value(table().to_schema()).unwrap();
         assert_eq!(
@@ -1931,6 +2034,7 @@ mod tests {
                 "sortable": true,
                 "searchable": false,
                 "toggleable": false,
+                "card": "title",
             })
         );
         assert_eq!(schema["columns"][2]["component"], json!("TextColumn"));
@@ -2393,13 +2497,19 @@ mod tests {
             ]
         );
         let plain = serde_json::to_value(table().to_schema()).unwrap();
-        for key in [
-            "tabs",
-            "filtersLayout",
-            "emptyStateHeading",
-            "pollingInterval",
-            "pollingToggle",
-        ] {
+        assert_eq!(
+            [
+                &plain["filtersLayout"],
+                &plain["filtersFormColumns"],
+                &plain["filtersFormWidth"]
+            ],
+            [
+                &json!("dropdown"),
+                &json!({ "default": 1, "md": 2, "2xl": 3, "4xl": 4 }),
+                &json!("sm")
+            ]
+        );
+        for key in ["tabs", "emptyStateHeading", "pollingInterval", "pollingToggle"] {
             assert!(plain.get(key).is_none(), "{key}");
         }
     }
@@ -2471,13 +2581,10 @@ mod tests {
                     Stack::new((TextColumn::new(Post::TITLE), TextColumn::new(Post::BODY))).alignment(Alignment::End),
                     TextColumn::new(Post::VIEWS).grow(),
                 ))
-                .from(Breakpoint::Md),
+                .from(ContainerSize::Md),
                 Panel::new((TextColumn::new(Post::CREATED_AT).date_time(),)).collapsed(),
             ))
-            .content_grid(Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            });
+            .content_grid(Responsive::default().at(ContainerSize::Md, 2));
         let schema = serde_json::to_value(table.to_schema()).unwrap();
         assert_eq!(
             names(&table.to_schema().columns),

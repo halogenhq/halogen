@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -31,7 +32,8 @@
                             "label": "Status",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": true
+                            "toggleable": true,
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -49,7 +51,15 @@
                     "maxSelectableRecords": 1000,
                     "selectable": true,
                     "withoutQueryPersistence": true,
-                    "density": "comfortable"
+                    "density": "comfortable",
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -89,6 +99,12 @@
                     "author_id": 4
                 }
             ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.view"
+                }
+            },
             "expect": [
                 {
                     "role": "checkbox",
@@ -126,7 +142,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -134,7 +151,8 @@
                             "label": "Status",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": true
+                            "toggleable": true,
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -151,7 +169,15 @@
                     "defaultPaginationPageOption": 10,
                     "maxSelectableRecords": 1000,
                     "columnManagerLayout": "modal",
-                    "columnManagerColumns": 2
+                    "columnManagerColumns": 2,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -202,12 +228,20 @@
                     }
                 }
             ],
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "table.columns"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.view"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.columns"
+                    }
                 }
-            }
+            ]
         },
         {
             "name": "a list without a column to toggle, which shows no column manager",
@@ -231,7 +265,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [],
@@ -246,7 +281,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

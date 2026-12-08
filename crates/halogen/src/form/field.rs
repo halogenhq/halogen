@@ -21,7 +21,7 @@ use crate::action::form_action::FormActionEntry;
 use crate::i18n::Label;
 use crate::model_column::{ModelColumn, label_for};
 use crate::resource::{BoxFuture, RecordOptions};
-use crate::schema::{Breakpoints, Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Visibility};
+use crate::schema::{Color, ColumnSpan, Derive, DeriveFrom, Expr, FieldBase, Icon, LiveField, Responsive, Visibility};
 
 /// The pages a field can be on.
 pub(crate) const OPERATIONS: [Operation; 3] = [Operation::Create, Operation::Edit, Operation::View];
@@ -48,9 +48,11 @@ pub struct Field {
     after_label: Vec<Slot>,
     below_content: Vec<Slot>,
     autofocus: bool,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     nullable: bool,
+    needs_value: bool,
     default: Option<Value>,
     default_with: Option<UserDefault>,
     fill_on_create: Option<UserDefault>,
@@ -124,9 +126,11 @@ impl Field {
             after_label: Vec::new(),
             below_content: Vec::new(),
             autofocus: false,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             nullable,
+            needs_value: false,
             default: None,
             default_with: None,
             fill_on_create: None,
@@ -190,9 +194,11 @@ impl Field {
         self.is_required_on(Operation::Create) && self.is_required_on(Operation::Edit)
     }
 
-    /// Whether `operation`'s page requires a value.
+    /// Whether `operation`'s page requires a value: the field says so, or its column takes no empty
+    /// value, as a number that isn't an `Option`, and the page writes it without a `default`.
     pub fn is_required_on(&self, operation: Operation) -> bool {
         self.rules.is_required_on(operation)
+            || (self.needs_value && self.is_writable_on(operation) && !self.has_default())
     }
 
     /// Whether the column takes `null`: it is an `Option`.
@@ -455,7 +461,10 @@ impl Field {
             required_on: if required {
                 Vec::new()
             } else {
-                self.rules.required_on().to_vec()
+                OPERATIONS
+                    .into_iter()
+                    .filter(|operation| self.is_required_on(*operation))
+                    .collect()
             },
             hidden_on: OPERATIONS
                 .into_iter()
@@ -480,6 +489,7 @@ impl Field {
             autofocus: self.autofocus,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             default: self.default.clone(),
             visible_when: self.visible_when.clone(),
             hidden_when: self.hidden_when.clone(),
@@ -628,12 +638,16 @@ impl Field {
         self.autofocus = true;
     }
 
-    pub(crate) fn set_column_span(&mut self, span: Breakpoints<ColumnSpan>) {
+    pub(crate) fn set_column_span(&mut self, span: Responsive<ColumnSpan>) {
         self.column_span = span;
     }
 
-    pub(crate) fn set_column_start(&mut self, start: Breakpoints<u8>) {
+    pub(crate) fn set_column_start(&mut self, start: Responsive<u8>) {
         self.column_start = start;
+    }
+
+    pub(crate) fn set_column_order(&mut self, order: Responsive<i16>) {
+        self.column_order = order;
     }
 
     pub(crate) fn set_default(&mut self, value: Value) {
@@ -652,6 +666,11 @@ impl Field {
 
     pub(crate) fn set_fill_on_create(&mut self, fill: UserDefault) {
         self.fill_on_create = Some(fill);
+    }
+
+    /// Marks the column as one that an empty input can't write, which the field then requires.
+    pub(crate) fn set_needs_value(&mut self) {
+        self.needs_value = true;
     }
 
     pub(crate) fn set_password(&mut self) {
@@ -1535,7 +1554,7 @@ macro_rules! field {
                 self
             }
 
-            /// Puts the label beside the input rather than above it, from the `sm` breakpoint up. A
+            /// Puts the label beside the input rather than above it, from the `sm` container size up. A
             /// layout's `inline_label` does it for every field inside.
             pub fn inline_label(mut self) -> Self {
                 self.field.set_inline_label();
@@ -1591,11 +1610,11 @@ macro_rules! field {
                 self
             }
 
-            /// Sets how many grid columns the field spans: a number from the `sm` breakpoint up, or
-            /// [`Breakpoints`](crate::schema::Breakpoints) of numbers or `ColumnSpan`s.
+            /// Sets how many grid columns the field spans: a number at every container size, or
+            /// [`Responsive`](crate::schema::Responsive) of numbers or `ColumnSpan`s.
             pub fn column_span(
                 mut self,
-                span: impl Into<$crate::schema::Breakpoints<$crate::schema::ColumnSpan>>,
+                span: impl Into<$crate::schema::Responsive<$crate::schema::ColumnSpan>>,
             ) -> Self {
                 self.field.set_column_span(span.into());
                 self
@@ -1604,14 +1623,22 @@ macro_rules! field {
             /// Spans every grid column, on every screen.
             pub fn column_span_full(mut self) -> Self {
                 self.field
-                    .set_column_span($crate::schema::Breakpoints::all($crate::schema::ColumnSpan::Full));
+                    .set_column_span($crate::schema::Responsive::all($crate::schema::ColumnSpan::Full));
                 self
             }
 
-            /// Starts the field at a grid column: a number from the `sm` breakpoint up, or
-            /// [`Breakpoints`](crate::schema::Breakpoints) of them.
-            pub fn column_start(mut self, start: impl Into<$crate::schema::Breakpoints<u8>>) -> Self {
+            /// Starts the field at a grid column: a number at every container size, or
+            /// [`Responsive`](crate::schema::Responsive) of them.
+            pub fn column_start(mut self, start: impl Into<$crate::schema::Responsive<u8>>) -> Self {
                 self.field.set_column_start(start.into());
+                self
+            }
+
+            /// Places it in its grid's order at every size, before the components without one below zero and
+            /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+            /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+            pub fn column_order(mut self, order: impl Into<$crate::schema::Responsive<i16>>) -> Self {
+                self.field.set_column_order(order.into());
                 self
             }
 

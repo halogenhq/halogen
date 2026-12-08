@@ -62,8 +62,8 @@ pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
 pub use icon::{Icon, IconAlias, LUCIDE_VERSION};
 pub use navigation::{
-    Breadcrumb, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, Sidebar, SidebarCollapsible,
-    SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
+    Breadcrumb, Density, MenuItem, NavigationBadge, NavigationGroup, NavigationItem, ScreenSize, Sidebar,
+    SidebarCollapsible, SubNavigationItem, SubNavigationPosition, ThemeMode, UserMenu, UserMenuPosition,
 };
 pub use notification::{
     DatabaseNotification, DatabaseNotificationsPosition, Notification, NotificationDuration, NotificationsPosition,
@@ -153,6 +153,10 @@ pub struct Panel {
     /// The theme of a user who hasn't chosen one, the system's unless set.
     #[serde(default, skip_serializing_if = "ThemeMode::is_system")]
     pub default_theme_mode: ThemeMode,
+    /// How much room the controls, rows and sections take: `comfortable` unless the panel sets
+    /// `compact`.
+    #[serde(default)]
+    pub density: Density,
     /// Whether the user menu leaves out the theme choice, so that every page has the default theme.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_theme_switcher: bool,
@@ -384,7 +388,7 @@ pub struct Page {
 pub struct Form {
     /// The columns that the form lays its components out in. Each spans all of them unless it sets
     /// its `columnSpan`.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// How wide the form is at most. Without it, the form fills the page's content width.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_width: Option<Width>,
@@ -408,7 +412,7 @@ pub struct Form {
 pub struct Infolist {
     /// The columns that the infolist lays its components out in. Each spans all of them unless it
     /// sets its `columnSpan`.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// The infolist's entries and layouts, in order.
     pub components: Vec<Component>,
 }
@@ -604,21 +608,22 @@ pub struct Table {
     /// names the open one, and the first is open without it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tabs: Vec<TableTab>,
-    /// Where the filters show. Without a layout, up to three show above the table, and more in a
-    /// popover. Below `md`, every layout is a Filters button that opens a sheet.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filters_layout: Option<FiltersLayout>,
-    /// How many columns of equal width the filters take at each breakpoint, each with its label
-    /// above its control. Without it, filters above or below the table take two from `sm` up and
-    /// four from `lg` up, and those of a popover, a modal, a sheet or a sidebar take one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filters_form_columns: Option<Breakpoints<u8>>,
+    /// Where the filters show: behind a Filters button that counts the active ones and opens a
+    /// popover, a bottom sheet on a phone, unless the table sets another layout.
+    #[serde(default)]
+    pub filters_layout: FiltersLayout,
+    /// How many columns of equal width the filters take at each size of their container, each with
+    /// its label above its control. Unless the table sets them, as many of four columns as keep 14rem
+    /// each: one in a popover, a sheet or an aside, and up to four above a wide table.
+    pub filters_form_columns: Responsive<u8>,
     /// Whether the filters wait for an Apply button rather than filtering the list as each changes.
     /// Without it, the filters of a popover, a modal and a sheet wait, and those beside the list
     /// don't.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub defer_filters: Option<bool>,
-    /// How wide the filters' popover or modal is, as wide as its columns without it.
+    /// How wide the filters' popover or modal is at most, set on every table: unless the table sets a
+    /// width, `sm` for a popover and `lg` for a modal. The filters' columns follow the width it
+    /// leaves them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub filters_form_width: Option<Width>,
     /// How tall the filters' popover or modal grows before it scrolls, a CSS length such as `32rem`.
@@ -667,9 +672,9 @@ pub struct Table {
     /// screen. The table then has no header, and sorts through a select.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub columns_layout: Vec<ColumnLayout>,
-    /// How many cards of the columns layout show side by side at each breakpoint, one without it.
+    /// How many cards of the columns layout show side by side at each size of their container, one without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub content_grid: Option<Breakpoints<u8>>,
+    pub content_grid: Option<Responsive<u8>>,
     /// The headings over groups of the columns.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub column_groups: Vec<ColumnGroup>,
@@ -814,14 +819,15 @@ pub struct TableGroup {
     pub descending: bool,
 }
 
-/// Where a table shows its filters, under Filament's names. Below `md`, every layout is a Filters
-/// button that counts the active filters and opens a sheet, while the active filters' chips stay
-/// above the list.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+/// Where a table shows its filters, under Filament's names. Where the table's container is too
+/// narrow for a layout beside or above the records, the layout becomes the Filters button, while the
+/// active filters' chips stay above the list.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub enum FiltersLayout {
-    /// In a popover behind a Filters button.
+    /// In a popover behind a Filters button, the default.
+    #[default]
     Dropdown,
     /// In a modal behind a Filters button.
     Modal,
@@ -846,7 +852,7 @@ pub enum FiltersLayout {
 #[cfg_attr(test, derive(TS))]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum FiltersFormComponent {
-    /// The filters in columns of equal width at each breakpoint.
+    /// The filters in columns of equal width at each size of their container.
     Grid(FiltersFormGrid),
     /// The filters under a heading, in columns of their own.
     Section(FiltersFormSection),
@@ -857,8 +863,8 @@ pub enum FiltersFormComponent {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct FiltersFormGrid {
-    /// How many columns the filters take at each breakpoint.
-    pub columns: Breakpoints<u8>,
+    /// How many columns the filters take at each size of their container.
+    pub columns: Responsive<u8>,
     /// The names of the filters, in order.
     pub filters: Vec<String>,
 }
@@ -873,9 +879,9 @@ pub struct FiltersFormSection {
     /// The text under the heading.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    /// How many columns the filters take at each breakpoint, one without it.
+    /// How many columns the filters take at each size of their container, one without it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub columns: Option<Breakpoints<u8>>,
+    pub columns: Option<Responsive<u8>>,
     /// Whether the heading folds the section away.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub collapsible: bool,
@@ -1004,9 +1010,9 @@ pub struct Column {
     /// The column's CSS width, as in `"1%"` or `"12rem"`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub width: Option<String>,
-    /// The breakpoint from which the column shows. Below it, the column is hidden.
+    /// The size of the table's container from which the column shows. Below it, the column is hidden.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub visible_from: Option<Breakpoint>,
+    pub visible_from: Option<ContainerSize>,
     /// Text shown on hover or focus of the header.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub header_tooltip: Option<String>,
@@ -1019,6 +1025,9 @@ pub struct Column {
     /// Whether the column takes the width that the others leave, in the table and in a split.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub grow: bool,
+    /// The place the column takes on a record's card, or none to leave it off the card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub card: Option<CardRole>,
     /// The renderer's own props, by their camelCase names.
     #[serde(flatten)]
     pub props: Map<String, Value>,
@@ -1203,7 +1212,7 @@ mod tests {
             record_route_key_name: "id".into(),
             record_title_attribute: Some("name".into()),
             form: Form {
-                columns: 2.into(),
+                columns: Columns::from(2).into(),
                 max_width: None,
                 table_of_contents: false,
                 locked: false,
@@ -1219,7 +1228,7 @@ mod tests {
                 }],
             },
             infolist: Some(Infolist {
-                columns: 2.into(),
+                columns: Columns::from(2).into(),
                 components: vec![
                     TextEntry {
                         entry: entry("email"),
@@ -1288,11 +1297,8 @@ mod tests {
                     badge_count: true,
                     badge_color: None,
                 }],
-                filters_layout: Some(FiltersLayout::AboveContent),
-                filters_form_columns: Some(Breakpoints {
-                    sm: Some(2),
-                    ..Breakpoints::default()
-                }),
+                filters_layout: FiltersLayout::AboveContent,
+                filters_form_columns: Responsive::default().at(ContainerSize::Sm, 2),
                 empty_state_heading: Some("No users".into()),
                 empty_state_description: None,
                 empty_state_icon: Some(Icon::Users),
@@ -1325,7 +1331,7 @@ mod tests {
             json["breadcrumbs"],
             json!([{ "title": "Teams", "url": "/admin/teams" }])
         );
-        assert_eq!(json["form"]["columns"], json!({ "sm": 2 }));
+        assert_eq!(json["form"]["columns"], json!({ "default": 1, "md": 2 }));
         assert_eq!(json["form"]["components"][0]["component"], json!("TextInput"));
         assert_eq!(json["form"]["components"][0]["hiddenOn"], json!(["edit"]));
         assert_eq!(json["infolist"]["components"][0]["component"], json!("TextEntry"));
@@ -1411,13 +1417,14 @@ mod tests {
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());
         assert!(panel.get("hasNavigationBadges").is_none());
+        assert_eq!(panel["density"], json!("comfortable"));
     }
 
     #[test]
     fn the_panel_shares_its_user_menu_and_its_unsaved_changes_alerts() {
         let panel = round_trip(Panel {
             user_menu: Some(UserMenu {
-                position: UserMenuPosition::Topbar,
+                position: UserMenuPosition::Sidebar,
                 groups: vec![vec![MenuItem {
                     label: "Profile".into(),
                     url: Some("/profile".into()),
@@ -1426,14 +1433,16 @@ mod tests {
                 }]],
             }),
             default_theme_mode: ThemeMode::Dark,
+            density: Density::Compact,
             without_theme_switcher: true,
             unsaved_changes_alerts: true,
             ..Panel::default()
         });
+        assert_eq!(panel["density"], json!("compact"));
         assert_eq!(
             panel["userMenu"],
             json!({
-                "position": "topbar",
+                "position": "sidebar",
                 "groups": [[{ "label": "Profile", "url": "/profile", "icon": "user" }]],
             })
         );

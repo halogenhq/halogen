@@ -8,7 +8,7 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, MarkdownEditor, MarkdownEditorTool, Select, TextInput};
 use halogen::table::{
     DateFilter, Group, RecordActionsPosition, RecordClick, SelectColumn, SelectFilter, SortDirection, Tab, Table,
-    TableDensity, TextColumn, TrashedFilter, VerticalAlignment,
+    TableDensity, TextColumn, TrashedFilter,
 };
 use halogen::{Badge, Color, Icon};
 
@@ -75,29 +75,32 @@ impl CommentResource {
     /// changes right in the row, at once, as the moderator picks another. Spam reads in danger. The
     /// reader's email under their name tells a regular from a spammer who changes names, and the
     /// exact time of a comment shows on hover. The comment takes the room that the other columns
-    /// leave, and its status and time stay level with its first line.
+    /// leave. A phone's card leads with the reader, the comment under them, and the status, which
+    /// the moderator changes there too, beside the time it arrived.
     fn table(table: Table<Comment>) -> Table<Comment> {
         table
             .columns((
                 TextColumn::new(Comment::author_name)
                     .label("Author")
                     .searchable()
-                    .description_using(|comment: &Comment| comment.author_email.clone()),
+                    .description_using(|comment: &Comment| comment.author_email.clone())
+                    .card_title(),
                 TextColumn::new(Comment::body)
                     .searchable()
                     .markdown()
                     .line_clamp(2)
-                    .grow(),
+                    .grow()
+                    .card_description(),
                 SelectColumn::new(Comment::status)
                     .enum_options()
                     .width("8rem")
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .card_meta(),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .date_time_tooltip()
                     .sortable()
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .card_meta(),
             ))
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .filters((

@@ -1,5 +1,4 @@
-import type { Callout, Color, MessageKey, Status } from '@halogenhq/core';
-import { cn } from 'cn';
+import { colorClass, type Callout, type MessageKey, type Status } from '@halogenhq/core';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
@@ -21,19 +20,9 @@ const statusLabels: Record<Status, MessageKey> = {
     info: 'forms.callout.statuses.info',
 };
 
-/** The notice's border, background and heading in its color, which its icon takes too. */
-const colors: Record<Color, string> = {
-    primary: 'border-primary/30 bg-primary-subtle text-primary-text',
-    gray: 'bg-gray-subtle text-gray-text',
-    success: 'border-success/30 bg-success-subtle text-success-text',
-    warning: 'border-warning/40 bg-warning-subtle text-warning-text',
-    danger: 'border-danger/30 bg-danger-subtle text-danger-text',
-    info: 'border-info/30 bg-info-subtle text-info-text',
-};
-
 /**
- * A notice with the callout's icon, heading and description, in its color: the status's unless it sets its own, or
- * else gray. Screen readers hear the status before the heading. It is a note, not an alert, so that showing it as the
+ * A notice with the callout's icon, heading and description on the colour's surface (core's colour map), which its
+ * icon takes too: the status's colour unless it sets its own, or else gray. Screen readers hear the status before the heading. It is a note, not an alert, so that showing it as the
  * user edits the form doesn't interrupt them. Its control actions sit at the end of the heading's row and its footer
  * actions under the description, and both run on the form's state.
  */
@@ -43,7 +32,7 @@ export function CalloutView({ component }: { component: Callout }) {
     const color = component.color ?? status ?? 'gray';
     const StatusIcon = status ? statusIcons[status] : undefined;
     return (
-        <Alert role="note" className={cn(colors[color])}>
+        <Alert role="note" className={colorClass(color, 'surface')}>
             {component.icon ? (
                 <Icon name={component.icon} aria-hidden="true" />
             ) : (

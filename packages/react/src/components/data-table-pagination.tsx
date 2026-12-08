@@ -83,6 +83,9 @@ export function paginationSummary(records: Records, t: Translator, capped: numbe
  * more, with previous and next alone and no last page. A page turned carries the list's total, which the server then
  * doesn't count again.
  *
+ * It lays itself out by its own width, on one row: the pager alone in a narrow one, which says the page it shows out of
+ * how many, then the range, the page sizes, the numbered pages and the field as the row has room for them.
+ *
  * It shows nothing under an empty result, which has no other page. A page turned through it brings the table's top into
  * view and moves the focus to the table's caption once the page's records arrive, so that a long page doesn't open at
  * its bottom.
@@ -135,103 +138,105 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
     const pages = capped === null ? numbered : null;
 
     return (
-        <div ref={root} className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-            <span>{paginationSummary(records, t, capped)}</span>
-            <div className="flex flex-wrap items-center gap-2">
-                {!table.withoutPagination && items.length > 1 && (
-                    <>
-                        <span>{t('table.pagination.per_page')}</span>
-                        <Select
-                            items={items}
-                            value={String(records.per_page)}
-                            onValueChange={(value) =>
-                                value &&
-                                onChange({
-                                    per_page: Number(value),
-                                    page: undefined,
-                                    cursor: undefined,
-                                })
-                            }
-                        >
-                            <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {items.map((item) => (
-                                    <SelectItem key={item.value} value={item.value}>
-                                        {item.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </>
-                )}
-                {pager && (
-                    <nav aria-label={t('table.pagination.label')} className="flex flex-wrap items-center gap-1">
-                        {table.extremePaginationLinks && (
+        <div ref={root} className="@container">
+            <div className="flex min-w-0 items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
+                <span className="hidden min-w-0 truncate @xl:block">{paginationSummary(records, t, capped)}</span>
+                <div className="ms-auto flex items-center gap-2">
+                    {!table.withoutPagination && items.length > 1 && (
+                        <div className="hidden items-center gap-2 @lg:flex">
+                            <span className="hidden @3xl:inline">{t('table.pagination.per_page')}</span>
+                            <Select
+                                items={items}
+                                value={String(records.per_page)}
+                                onValueChange={(value) =>
+                                    value &&
+                                    onChange({
+                                        per_page: Number(value),
+                                        page: undefined,
+                                        cursor: undefined,
+                                    })
+                                }
+                            >
+                                <SelectTrigger aria-label={t('table.pagination.per_page')} size="sm" className="w-18">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {items.map((item) => (
+                                        <SelectItem key={item.value} value={item.value}>
+                                            {item.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
+                    {pager && (
+                        <nav aria-label={t('table.pagination.label')} className="flex items-center gap-1">
+                            {table.extremePaginationLinks && (
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label={t('table.pagination.first')}
+                                    disabled={!extremes.first}
+                                    onClick={() => extremes.first && turn(extremes.first)}
+                                >
+                                    <ChevronsLeftIcon />
+                                </Button>
+                            )}
                             <Button
                                 variant="outline"
-                                size="icon-sm"
-                                aria-label={t('table.pagination.first')}
-                                disabled={!extremes.first}
-                                onClick={() => extremes.first && turn(extremes.first)}
+                                size="sm"
+                                disabled={!previous}
+                                onClick={() => previous && turn(previous)}
                             >
-                                <ChevronsLeftIcon />
+                                <ChevronLeftIcon />
+                                {t('table.pagination.previous')}
                             </Button>
-                        )}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={!previous}
-                            onClick={() => previous && turn(previous)}
-                        >
-                            <ChevronLeftIcon />
-                            {t('table.pagination.previous')}
-                        </Button>
-                        {pages && (
-                            <>
-                                <span className="px-1 sm:hidden">
-                                    {t('table.pagination.page', {
-                                        page: pages.current_page,
-                                        pages: Math.max(pages.last_page, 1),
+                            {pages && (
+                                <>
+                                    <span className="px-1 @5xl:hidden">
+                                        {t('table.pagination.page', {
+                                            page: pages.current_page,
+                                            pages: Math.max(pages.last_page, 1),
+                                        })}
+                                    </span>
+                                    <PageLinks records={pages} onChange={turn} />
+                                </>
+                            )}
+                            {numbered && !pages && (
+                                <span className="px-1">
+                                    {t('table.pagination.current_page', {
+                                        page: numbered.current_page,
                                     })}
                                 </span>
-                                <PageLinks records={pages} onChange={turn} />
-                            </>
-                        )}
-                        {numbered && !pages && (
-                            <span className="px-1">
-                                {t('table.pagination.current_page', {
-                                    page: numbered.current_page,
-                                })}
-                            </span>
-                        )}
-                        <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
-                            {t('table.pagination.next')}
-                            <ChevronRightIcon />
-                        </Button>
-                        {table.extremePaginationLinks && 'last_page' in records && capped === null && (
-                            <Button
-                                variant="outline"
-                                size="icon-sm"
-                                aria-label={t('table.pagination.last')}
-                                disabled={!extremes.last}
-                                onClick={() => extremes.last && turn(extremes.last)}
-                            >
-                                <ChevronsRightIcon />
+                            )}
+                            <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
+                                {t('table.pagination.next')}
+                                <ChevronRightIcon />
                             </Button>
-                        )}
-                        {pages && leavesPagesOut(pages.links) && <PageJump records={pages} onChange={turn} />}
-                    </nav>
-                )}
+                            {table.extremePaginationLinks && 'last_page' in records && capped === null && (
+                                <Button
+                                    variant="outline"
+                                    size="icon-sm"
+                                    aria-label={t('table.pagination.last')}
+                                    disabled={!extremes.last}
+                                    onClick={() => extremes.last && turn(extremes.last)}
+                                >
+                                    <ChevronsRightIcon />
+                                </Button>
+                            )}
+                            {pages && leavesPagesOut(pages.links) && <PageJump records={pages} onChange={turn} />}
+                        </nav>
+                    )}
+                </div>
             </div>
         </div>
     );
 }
 
 /**
- * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, from `sm`
- * up. The first and last links are the previous and next pages, which have their own buttons.
+ * A button for each page that the paginator's `links` list, with an ellipsis for the pages it leaves out, once the
+ * footer is `5xl` wide. The first and last links are the previous and next pages, which have their own buttons.
  */
 function PageLinks({
     records,
@@ -242,7 +247,7 @@ function PageLinks({
 }) {
     const t = useTranslator();
     return (
-        <ul className="hidden items-center gap-1 sm:flex">
+        <ul className="hidden items-center gap-1 @5xl:flex">
             {records.links.slice(1, -1).map((link: PaginatorLink, index) => {
                 const page = link.page;
                 return (
@@ -271,8 +276,8 @@ function PageLinks({
 }
 
 /**
- * A field to type the number of a page in, from `sm` up, which the pager offers when its numbered pages leave some out:
- * Enter goes to that page, when the list has it.
+ * A field to type the number of a page in, once the footer is `6xl` wide, which the pager offers when its numbered
+ * pages leave some out: Enter goes to that page, when the list has it.
  */
 function PageJump({
     records,
@@ -293,7 +298,7 @@ function PageJump({
             value={text}
             placeholder={t('table.pagination.jump')}
             aria-label={t('table.pagination.jump')}
-            className="hidden h-(--control-h-sm) w-28 sm:block"
+            className="hidden h-(--control-h-sm) w-28 @6xl:block"
             onValueChange={setText}
             onKeyDown={(event) => {
                 if (event.key !== 'Enter') return;

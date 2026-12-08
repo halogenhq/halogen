@@ -6,34 +6,38 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
                         "component": "DateTimePicker",
-                        "prefixIcon": "calendar",
+                        "inputWidth": "10rem",
                         "name": "published_at",
                         "label": "Published at",
                         "required": false,
                         "withoutSeconds": true,
-                        "timezone": "Europe/Paris"
+                        "timezone": "Europe/Paris",
+                        "prefixIcon": "calendar"
                     },
                     {
                         "component": "DateTimePicker",
-                        "suffixIcon": "clock",
+                        "inputWidth": "11rem",
                         "name": "embargo_on",
                         "label": "Embargo on",
                         "required": false,
                         "withoutTime": true,
                         "minDate": "2026-01-01",
-                        "maxDate": "2026-12-31"
+                        "maxDate": "2026-12-31",
+                        "suffixIcon": "clock"
                     },
                     {
                         "component": "DateTimePicker",
-                        "disabled": true,
+                        "inputWidth": "10rem",
                         "name": "created_at",
                         "label": "Created at",
-                        "required": false
+                        "required": false,
+                        "disabled": true
                     }
                 ]
             },

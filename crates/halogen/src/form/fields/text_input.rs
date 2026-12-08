@@ -81,6 +81,10 @@ impl<M, V> TextInput<M, V> {
             input.masked = true;
             input.field.set_password();
         }
+        // An empty number input sends `null`, which a column that isn't an `Option` can't take.
+        if (V::NUMBER || V::DECIMAL) && !V::NULLABLE {
+            input.field.set_needs_value();
+        }
         if V::NUMBER {
             input.input_type = Some(TextInputType::Number);
             input = if V::INTEGER { input.integer() } else { input.numeric() };
@@ -630,6 +634,26 @@ mod tests {
     }
 
     #[test]
+    fn a_number_that_isnt_an_option_is_required_unless_the_form_gives_it_a_default() {
+        let views = TextInput::new(Post::VIEWS);
+        assert!(views.field.is_required() && schema(views)["required"] == json!(true));
+        assert!(!TextInput::new(Post::RATING).field.is_required_on(Operation::Create));
+        assert!(
+            !TextInput::new(Post::VIEWS)
+                .default(0)
+                .field
+                .is_required_on(Operation::Create)
+        );
+        let locked = TextInput::new(Post::VIEWS).disabled_on(Operation::Edit);
+        assert!(locked.field.is_required_on(Operation::Create) && !locked.field.is_required_on(Operation::Edit));
+        assert!(!accepts(
+            &Form::new().components((TextInput::new(Post::VIEWS),)),
+            "views",
+            Value::Null
+        ));
+    }
+
+    #[test]
     fn length_limits_are_hinted_to_the_browser() {
         let title = schema(TextInput::new(Post::TITLE).max_length(255).min_length(3));
         assert_eq!((&title["maxLength"], &title["minLength"]), (&json!(255), &json!(3)));
@@ -680,7 +704,7 @@ mod tests {
                 "component": "TextInput",
                 "name": "views",
                 "label": "Views",
-                "required": false,
+                "required": true,
                 "type": "number",
                 "inputMode": "numeric",
             })
@@ -694,7 +718,10 @@ mod tests {
             schema(TextInput::new(Post::RATING).integer())["inputMode"],
             json!("numeric")
         );
-        assert_eq!(rules(TextInput::new(Post::VIEWS).numeric().integer()).len(), 1);
+        assert_eq!(
+            rules(TextInput::new(Post::VIEWS).default(0).numeric().integer()).len(),
+            1
+        );
     }
 
     #[test]
@@ -732,10 +759,7 @@ mod tests {
 
     #[test]
     fn the_server_checks_the_type_and_the_bounds() {
-        let form = Form::<Post>::new().components((
-            TextInput::new(Post::VIEWS).min_value(1).max_value(10),
-            TextInput::new(Post::RATING).max_value(5.0),
-        ));
+        let form = Form::<Post>::new().components((TextInput::new(Post::VIEWS).min_value(1).max_value(10),));
         for (value, valid) in [
             (json!(1), true),
             (json!("10"), true),
@@ -746,6 +770,7 @@ mod tests {
         ] {
             assert_eq!(accepts(&form, "views", value.clone()), valid, "views {value}");
         }
+        let form = Form::<Post>::new().components((TextInput::new(Post::RATING).max_value(5.0),));
         for (value, valid) in [
             (json!(4.5), true),
             (json!(null), true),

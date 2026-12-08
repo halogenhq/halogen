@@ -1,4 +1,6 @@
 import {
+    chartColor,
+    colorClass,
     formatNumber,
     type Stat,
     type StatComparison,
@@ -9,11 +11,10 @@ import { comparisonChange } from '@halogenhq/core/chart';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
-import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { chartColor } from '@/components/widgets/chart-color';
+import { useLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -23,7 +24,7 @@ import { useTranslator } from '@/lib/i18n';
 export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
     if (data.stats.length === 0 && data.emptyState) return <WidgetEmptyStateView state={data.emptyState} framed />;
     return (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+        <div className="tile-grid">
             {data.stats.map((stat, index) => (
                 <StatCard key={index} stat={stat} />
             ))}
@@ -32,7 +33,8 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 }
 
 function StatCard({ stat }: { stat: Stat }) {
-    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}) : stat.value;
+    const locale = useLocale();
+    const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}, locale) : stat.value;
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
         <CardContent className="flex flex-col gap-1">
@@ -41,14 +43,14 @@ function StatCard({ stat }: { stat: Stat }) {
                     {stat.icon && <Icon name={stat.icon} aria-hidden className="size-4" />}
                     {stat.label}
                 </dt>
-                <dd className="text-2xl font-semibold tabular-nums">{value ?? '—'}</dd>
+                <dd className="text-stat tabular-nums">{value ?? '—'}</dd>
                 {stat.comparison && <Comparison comparison={stat.comparison} />}
             </dl>
             {stat.description && (
                 <p
                     className={cn(
                         'flex items-center gap-1 text-sm',
-                        descriptionColor ? textColor(descriptionColor) : 'text-muted-foreground',
+                        descriptionColor ? colorClass(descriptionColor, 'text') : 'text-muted-foreground',
                     )}
                 >
                     {stat.descriptionIcon && <Icon name={stat.descriptionIcon} aria-hidden className="size-4" />}
@@ -84,7 +86,9 @@ function Comparison({ comparison }: { comparison: StatComparison }) {
     const tone = color[change.direction];
     const name = icon[change.direction];
     return (
-        <dd className={cn('flex items-center gap-1 text-sm', tone ? textColor(tone) : 'text-muted-foreground')}>
+        <dd
+            className={cn('flex items-center gap-1 text-sm', tone ? colorClass(tone, 'text') : 'text-muted-foreground')}
+        >
             {name && <Icon name={name} aria-hidden className="size-4" />}
             {t('widgets.stats.compared', { change: change.text, count: comparison.days })}
         </dd>

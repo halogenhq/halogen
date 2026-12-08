@@ -10,7 +10,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `crates/halogen-macros` | `#[halogen::resource]` and other proc macros |
 | `crates/halogen` | Panel provider, resources, form and table builders, HTTP layer, console commands, the `Renderer` trait and the custom-element target. It names no UI framework. |
 | `crates/halogen-react` | The React renderer's crate: `React`, which implements `halogen::Renderer`, its generator stubs (`stubs/`), and `dist/`, the bundle that `packages/react` builds, which is committed |
-| `packages/core` | `@halogenhq/core`, the framework-free half of the frontend: the generated `schema.gen.ts` and the hand-written types, the logic every renderer runs, the registry (`./registry`), the custom elements' contract, and Precision's CSS (`css/`) |
+| `packages/core` | `@halogenhq/core`, the framework-free half of the frontend: the generated `schema.gen.ts` and the hand-written types, the logic every renderer runs, the registry (`./registry`), the custom elements' contract, the colour map, and the design tokens and patterns' CSS (`css/`) |
 | `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |

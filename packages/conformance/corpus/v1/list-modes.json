@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -40,7 +41,7 @@
                         "required": false,
                         "default": [],
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         },
                         "itemLabel": "name",
                         "compact": true,
@@ -90,7 +91,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -114,7 +116,7 @@
                         "required": false,
                         "default": [],
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         },
                         "itemLabel": "name",
                         "itemNumbers": true,
@@ -123,7 +125,8 @@
                         "reorderableWithButtons": true,
                         "requiresDeleteConfirmation": true,
                         "grid": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "extraItemActions": [
                             {
@@ -179,7 +182,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -197,7 +201,7 @@
                         "required": false,
                         "default": [],
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         },
                         "itemLabel": "name",
                         "addBetween": true,
@@ -233,7 +237,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -251,7 +256,7 @@
                         "required": false,
                         "default": [],
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         },
                         "minItems": 1,
                         "defaultItems": 2
@@ -271,7 +276,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -286,7 +292,7 @@
                                 "name": "quote",
                                 "label": "Quote",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -341,7 +347,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

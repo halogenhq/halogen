@@ -10,7 +10,7 @@ use super::select::as_text;
 use crate::form::{Field, FormValue, field};
 use crate::model_column::{Boolean, ModelColumn};
 use crate::options::{EnumColumn, enum_options};
-use crate::schema::{self, Breakpoints, GridDirection, SelectOption};
+use crate::schema::{self, GridDirection, Responsive, SelectOption};
 
 /// A choice of one option among radio buttons, bound to a column of type `V` that a form can write
 /// (see [`FormValue`]) and that serializes. Unlike a [`Select`](super::select::Select), it shows
@@ -30,7 +30,7 @@ pub struct Radio<M, V> {
     descriptions: BTreeMap<String, String>,
     boolean: bool,
     inline: bool,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     grid_direction: Option<GridDirection>,
     disabled: Option<Arc<DisabledFn>>,
     model: PhantomData<fn() -> (M, V)>,
@@ -57,7 +57,7 @@ impl<M, V: FormValue> Radio<M, V> {
             descriptions: BTreeMap::new(),
             boolean: false,
             inline: false,
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             grid_direction: None,
             disabled: None,
             model: PhantomData,
@@ -207,10 +207,10 @@ impl<M, V> Radio<M, V> {
         self
     }
 
-    /// Lays the options out in `columns` columns, as `columns(2)` from the `sm` breakpoint up, or
-    /// `Breakpoints { md: Some(3), .. }` for others. Below the first, the options stack.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = columns.into();
+    /// Lays the options out in `columns` columns, as `columns(2)`, of which the container shows as
+    /// many as keep 14rem each, or `Responsive::new(1).at(ContainerSize::Md, 3)`. Below the first, the options stack.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -542,7 +542,7 @@ mod tests {
         let laid_out = schema(priority().columns(3).grid_direction(GridDirection::Column));
         assert_eq!(
             (&laid_out["columns"], &laid_out["gridDirection"]),
-            (&json!({ "sm": 3 }), &json!("column"))
+            (&json!({ "default": 1, "md": 2, "2xl": 3 }), &json!("column"))
         );
     }
 }

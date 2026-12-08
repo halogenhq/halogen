@@ -1,4 +1,5 @@
 import type { PaginatorLink, Records } from './paginator';
+import type { ResourceRecord } from './schema.gen';
 
 /**
  * The query-string changes of a visit to another page of a list. `undefined` drops a parameter. A visit to another
@@ -64,6 +65,17 @@ export function leavesPagesOut(links: PaginatorLink[]): boolean {
 export function typedPage(text: string, lastPage: number): number | null {
     const page = Number(text.trim());
     return Number.isInteger(page) && page >= 1 && page <= lastPage ? page : null;
+}
+
+/**
+ * The page of a client-side table as it shows `rows`, the records that its search in the browser keeps of the page's,
+ * which holds every record of the list: its range and total count those rows, so that a search that keeps none reads
+ * as no results rather than as the page the server sent.
+ */
+export function shownRecords(records: Records, rows: ResourceRecord[]): Records {
+    if ('next_cursor' in records) return { ...records, data: rows };
+    const range = { data: rows, from: rows.length ? 1 : null, to: rows.length || null };
+    return 'total' in records ? { ...records, ...range, total: rows.length, last_page: 1 } : { ...records, ...range };
 }
 
 /**

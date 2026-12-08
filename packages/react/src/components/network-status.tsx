@@ -85,10 +85,10 @@ export function NetworkStatus() {
     }, []);
 
     return (
-        // Under the sticky top bar, which is 3.5 rem high, so that it stays in view as the page scrolls.
-        <div data-slot="network-status" role="status" className="sticky top-14 z-10">
+        // Under the sticky top bar, by its height's token, so that it stays in view as the page scrolls.
+        <div data-network-status="" role="status" className="sticky top-topbar z-sticky">
             {!online && (
-                <p className="flex items-center gap-2 border-b border-warning/40 bg-warning-subtle px-6 py-2 text-sm text-warning-text">
+                <p className="flex items-center gap-2 border-b border-warning/40 bg-warning-subtle px-page py-2 text-sm text-warning-text">
                     <WifiOffIcon aria-hidden="true" className="size-4 shrink-0" />
                     {t('network.offline')}
                 </p>

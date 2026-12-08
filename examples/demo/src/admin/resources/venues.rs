@@ -7,7 +7,7 @@ use halogen::form::{
 };
 use halogen::relation_manager::{RelationManager, RelationManagers};
 use halogen::schema::Alignment;
-use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
+use halogen::table::{ContainerSize, FontWeight, ImageColumn, Panel, Responsive, Split, Stack, Table, TextColumn};
 use halogen::widgets::{WidgetPage, Widgets};
 use halogen::{HasIcon, HasOptions, Icon};
 
@@ -173,15 +173,11 @@ impl VenueResource {
                     )),
                     TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
                 ))
-                .from(Breakpoint::Sm),
+                .from(ContainerSize::Xs),
                 Panel::new((LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),))
                     .collapsed(),
             ))
-            .content_grid(Breakpoints {
-                md: Some(2),
-                xl: Some(3),
-                ..Breakpoints::default()
-            })
+            .content_grid(Responsive::new(1).at(ContainerSize::Xl3, 2).at(ContainerSize::Xl5, 3))
             // The meetups' venues stay a few dozen, which an organiser sorts and searches in the
             // browser while planning.
             .client_side()

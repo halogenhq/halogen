@@ -12,6 +12,7 @@ import {
     type LayoutComponent,
     type ResourceRecord,
 } from '@halogenhq/core';
+import { pageCards } from '@halogenhq/core/page-cards';
 import { WhenVisible } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
@@ -36,6 +37,11 @@ type Props = {
     lazyEntries?: Record<string, EntryStates>;
     /** Renders an entry's suffix action on the record, which only a record's View page runs. */
     renderSuffixAction?: RenderSuffixAction;
+    /**
+     * Whether the infolist is a page's, which shows its entries in cards: its sections are cards, and the entries
+     * between them sit in a card of their own, so that no entry stands loose on the page.
+     */
+    fillsPage?: boolean;
 };
 
 /** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
@@ -43,8 +49,10 @@ type Context = {
     values: Record<string, unknown>;
     urls: Record<string, string>;
     lazyEntries: Record<string, EntryStates>;
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
+    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    nested?: boolean;
 };
 
 /**
@@ -53,18 +61,58 @@ type Context = {
  * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
  * suffix action follows its value as `renderSuffixAction` draws it.
  */
-export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {}, renderSuffixAction }: Props) {
+export function InfolistRenderer({
+    infolist,
+    record,
+    entryUrls,
+    lazyEntries = {},
+    renderSuffixAction,
+    fillsPage,
+}: Props) {
     const columns = grid.gridColumns(infolist.columns);
     const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction };
+    if (!fillsPage) {
+        return (
+            <grid.GridLayout columns={columns}>
+                <Items components={infolist.components} columns={columns} fallback="full" context={context} />
+            </grid.GridLayout>
+        );
+    }
+    // The page's cards (core's `pageCards`): each run of entries between the sections sits in a card of its own.
     return (
         <grid.GridLayout columns={columns}>
-            <Items components={infolist.components} columns={columns} fallback="full" context={context} />
+            {pageCards(infolist.components, 'view').map((card, index) =>
+                card.framed ? (
+                    <Items
+                        key={index}
+                        components={card.components}
+                        columns={columns}
+                        fallback="full"
+                        context={context}
+                    />
+                ) : (
+                    <div key={index} className="col-span-full min-w-0">
+                        <div className="section-card">
+                            <div className="section-body">
+                                <grid.GridLayout columns={columns}>
+                                    <Items
+                                        components={card.components}
+                                        columns={columns}
+                                        fallback="full"
+                                        context={{ ...context, nested: true }}
+                                    />
+                                </grid.GridLayout>
+                            </div>
+                        </div>
+                    </div>
+                ),
+            )}
         </grid.GridLayout>
     );
 }
 
 /**
- * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
  * from its `columnStart`. An infolist holds no fields, so a field shows nothing.
  */
 function Items({
@@ -74,7 +122,7 @@ function Items({
     context,
 }: {
     components: AnyComponent[];
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
 }) {
@@ -147,7 +195,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             <Items components={children} columns={context.columns} fallback="full" context={context} />
         </grid.GridLayout>
     );
-    const ownColumns = (children: AnyComponent[], columns: grid.Responsive<number>) => (
+    const ownColumns = (children: AnyComponent[], columns: grid.PerSize<number>) => (
         <grid.GridLayout columns={columns}>
             <Items components={children} columns={columns} fallback={1} context={context} />
         </grid.GridLayout>
@@ -155,13 +203,13 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     switch (component.component) {
         case 'Section':
             return (
-                <SectionLayout component={component} invalid={false}>
+                <SectionLayout component={component} invalid={false} nested={context.nested}>
                     {component.lazy ? (
                         <LazySection section={component.lazy} heading={component.heading} context={context}>
-                            {(loaded) => infolistColumns(component.children, loaded)}
+                            {(loaded) => infolistColumns(component.children, { ...loaded, nested: true })}
                         </LazySection>
                     ) : (
-                        infolistColumns(component.children, context)
+                        infolistColumns(component.children, { ...context, nested: true })
                     )}
                 </SectionLayout>
             );
@@ -197,7 +245,12 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                                 child.component === 'Tab',
                         )
                         .map((tab) => ({ tab, errors: 0 }))}
-                    renderTab={(tab) => infolistColumns(tab.children, context)}
+                    renderTab={(tab) =>
+                        infolistColumns(tab.children, {
+                            ...context,
+                            nested: context.nested || (component.contained ?? true),
+                        })
+                    }
                 />
             );
         // An infolist has no wizard and no fields, so one shows its steps' components as they are, and a date range

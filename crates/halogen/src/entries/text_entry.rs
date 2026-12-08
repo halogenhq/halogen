@@ -18,7 +18,7 @@ use crate::table::{Computed, Related, Stored};
 /// Read-only text under a label: the record's value of a column, a state computed from the record,
 /// or a column of a related record. It writes nothing, so it is never validated or dehydrated. It
 /// shows as a [`TextColumn`](crate::table::TextColumn) does: as text or a badge, a number in the
-/// viewer's locale, and a timestamp as a date in the viewer's time zone.
+/// panel's locale, and a timestamp as a date in the viewer's time zone.
 ///
 /// ```ignore
 /// TextEntry::new(Post::created_at).since().hidden_on(Operation::Create)
@@ -225,7 +225,7 @@ impl<M, V, S> TextEntry<M, V, S> {
         self
     }
 
-    /// Shows the number in the viewer's locale with `decimal_places` digits after the decimal
+    /// Shows the number in the panel's locale with `decimal_places` digits after the decimal
     /// separator, as in "1,234.50".
     pub fn numeric(mut self, decimal_places: u8) -> Self
     where
@@ -236,7 +236,7 @@ impl<M, V, S> TextEntry<M, V, S> {
     }
 
     /// Shows the number as an amount of `currency`, an ISO 4217 code such as `"EUR"`, in the
-    /// viewer's locale, as in "€1,234.50". It has the currency's decimal places unless
+    /// panel's locale, as in "€1,234.50". It has the currency's decimal places unless
     /// [`numeric`](Self::numeric) sets others.
     ///
     /// # Panics
@@ -568,7 +568,7 @@ mod tests {
                 "hiddenOn": ["create"],
                 "placeholder": "Not saved yet",
                 "columnSpan": { "default": "full" },
-                "columnStart": { "sm": 2 },
+                "columnStart": { "default": 2 },
             })
         );
         let words = TextEntry::state("word_count", |_: &Post| 3).label("Words");

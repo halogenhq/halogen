@@ -365,6 +365,8 @@ impl<M, V> DateTimePicker<M, V> {
             timezone: self.zone.picker.get().cloned(),
             prefix_icon: self.prefix_icon,
             suffix_icon: self.suffix_icon,
+            // A date fits 10rem with the calendar's trigger, and a suffix icon takes 1rem more.
+            input_width: if self.suffix_icon.is_some() { "11rem" } else { "10rem" }.into(),
             native: self.native,
             first_day_of_week: self.first_day_of_week.map(|day| day.to_sunday_zero_offset() as u8),
             disabled_dates: self.disabled_dates.iter().map(ToString::to_string).collect(),

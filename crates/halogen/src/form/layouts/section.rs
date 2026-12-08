@@ -1,14 +1,14 @@
 use laravel::str::Str;
 
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, bind_children, children_actions, children_entries, children_fields,
+    Layout, LayoutChild, Shown, bind_children, children_actions, children_entries, children_fields,
     children_restrictions, children_schema, hide_children, infolist_entries, infolist_schema, visibility,
 };
 use crate::action::SaveSectionAction;
 use crate::action::form_action::FormActionEntry;
 use crate::entries::{Entry, EntryRelation, InfolistComponent, InfolistEntry};
 use crate::form::{Actions, Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
 /// A titled group of components, laid out in the form's columns unless it sets its own, that the
 /// user can collapse when it is `collapsible`.
@@ -30,15 +30,16 @@ pub struct Section<C: ?Sized> {
     heading: String,
     description: Option<String>,
     icon: Option<Icon>,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     aside: bool,
     compact: bool,
     secondary: bool,
     collapsible: bool,
     collapsed: bool,
     persist_collapsed: bool,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     inline_label: bool,
     grow: Option<bool>,
     /// The key of a lazy section's prop: its heading's slug.
@@ -62,15 +63,16 @@ impl<C: ?Sized> Section<C> {
             heading: heading.into(),
             description: None,
             icon: None,
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             aside: false,
             compact: false,
             secondary: false,
             collapsible: false,
             collapsed: false,
             persist_collapsed: false,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             inline_label: false,
             grow: None,
             lazy: None,
@@ -93,16 +95,16 @@ impl<C: ?Sized> Section<C> {
         self
     }
 
-    /// Lays the section's components out in columns of its own: a number from the `sm` breakpoint
-    /// up, or [`Breakpoints`] of them, each at least one. Each component then spans one column
-    /// unless it sets its `column_span`. Without it, the section lays them out in its form's
+    /// Lays the section's components out in columns of its own: a number, of which the container
+    /// shows as many as keep 14rem each, or [`Responsive`] of them, each at least one. Each
+    /// component then spans one column unless it sets its `column_span`. Without it, the section lays them out in its form's
     /// columns, each spanning all of them.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
-    /// Puts the heading and the description beside the components, from the `md` breakpoint up,
+    /// Puts the heading and the description beside the components once its container is `3xl` wide,
     /// rather than above them, as a settings page does.
     pub fn aside(mut self) -> Self {
         self.aside = true;
@@ -144,30 +146,38 @@ impl<C: ?Sized> Section<C> {
         self
     }
 
-    /// Sets how many of its parent's grid columns the section spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the section spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
     /// Puts the labels of the fields inside beside their inputs rather than above them, from the
-    /// `sm` breakpoint up, as each field's own `inline_label` does.
+    /// `sm` container size up, as each field's own `inline_label` does.
     pub fn inline_label(mut self) -> Self {
         self.inline_label = true;
         self
     }
 
-    /// Starts the section at a column of its parent's grid: a number from the `sm` breakpoint up,
-    /// or [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the section at a column of its parent's grid: a number at every container size,
+    /// or [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -272,6 +282,7 @@ impl<C: ?Sized> Section<C> {
             persist_collapsed: self.persist_collapsed,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             inline_label: self.inline_label,
             lazy,
             header_actions: self.header_actions.iter().map(FormActionEntry::to_schema).collect(),
@@ -382,6 +393,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, Operation, TextInput, Toggle, field};
     use crate::model_column::fixtures::Post;
+    use crate::schema::ContainerSize;
 
     #[test]
     fn a_section_holds_fields_that_the_form_writes() {
@@ -415,16 +427,13 @@ mod tests {
     fn a_plain_section_leaves_its_options_out() {
         let section = Section::<dyn FormComponent<Post>>::new("Details")
             .column_span(1)
-            .column_start(Breakpoints {
-                md: Some(2),
-                ..Breakpoints::default()
-            });
+            .column_start(Responsive::default().at(ContainerSize::Md, 2));
         assert_eq!(
             serde_json::to_value(section.to_schema()).unwrap(),
             json!({
                 "component": "Section",
                 "heading": "Details",
-                "columnSpan": { "sm": 1 },
+                "columnSpan": { "default": 1 },
                 "columnStart": { "md": 2 },
                 "children": [],
             })
@@ -445,7 +454,7 @@ mod tests {
             .footer_actions([SaveSectionAction]);
         let schema = serde_json::to_value(section.to_schema()).unwrap();
         assert_eq!(schema["icon"], json!("eye"));
-        assert_eq!(schema["columns"], json!({ "sm": 1 }));
+        assert_eq!(schema["columns"], json!({ "default": 1 }));
         for flag in ["aside", "compact", "secondary", "collapsible", "persistCollapsed"] {
             assert_eq!(schema[flag], json!(true), "{flag}");
         }

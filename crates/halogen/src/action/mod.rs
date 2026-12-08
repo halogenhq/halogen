@@ -1152,10 +1152,12 @@ impl<R: ModelResource> RecordAction<R> {
                 })
             })
             .collect();
+        let width = definition.modal.width();
         let mut schema = definition.to_schema(A::NAME);
         schema.modal_content = record_modal.content_schema();
         schema.has_record_modal = fill.is_some() || record_modal.is_set();
         schema.extra_footer_actions = footers.iter().map(|footer| footer.action.schema.clone()).collect();
+        schema.modal_width = width.or_else(|| schema.default_modal_width());
         schema.selected_records_field = selected_records.map(str::to_owned);
         let runner = Box::new(Typed::<A, R> {
             form: definition.form,

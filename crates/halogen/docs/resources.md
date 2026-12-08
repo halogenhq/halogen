@@ -210,7 +210,7 @@ Only the functions that may query the database can be `async`: the hooks, the ch
 A page whose actions the resource doesn't list gets the defaults:
 
 - each row's menu holds Edit and Delete;
-- the toolbar holds a bulk delete, which asks the policy's `delete` of every selected record;
+- the selection bar holds a bulk delete, which asks the policy's `delete` of every selected record;
 - the list's header holds the import and the export that the resource configures;
 - the edit page's header holds View and Delete, and the View page's header holds Edit;
 - the create page's header stays empty.
@@ -378,11 +378,24 @@ A [nested resource](#nested-resources) lives under its parent record, so `cluste
 
 ## A resource's pages
 
-A resource's pages share the panel's layout: a header with the page's heading and actions, breadcrumbs, and the content at the resource's `max_content_width`, or else the panel's. The list is the [table](columns.md), with the header's actions above it. The other pages show the record's form or its entries.
+A resource's pages share the panel's layout: a header with the page's heading and actions, breadcrumbs, and the content at the resource's `max_content_width`, or else the panel's. The header's actions sit in one row, with the page's primary action filled at its end, the list's New button or the View page's Edit, the others outlined before it, and those that don't fit in a "More" menu, the destructive ones apart at its end (see [Layout](panel.md#layout)). The list shows the [table](columns.md) under the header, and the other pages show the record's form or its entries, in cards. Everything under the header lays out by the width of its own region rather than the window's, so a page reads the same beside a docked sidebar, on a tablet and on a wide screen.
+
+### The list
+
+The list, at `/admin/posts`, stacks the same regions on every resource, from the top:
+
+- the header, with the New button as its primary action;
+- the [header widgets](#widgets-on-a-resources-pages), such as The Forge's weekly chart of posts;
+- the [tabs](columns.md#tabs), when the table has any;
+- the toolbar, one row at every width: the search, the [toolbar actions](actions.md#listing-a-resources-actions) that run on no record, the Filters button and a View button with the sort, the group, the column manager and the saved views (see [Layout](filters.md#layout));
+- the records, as rows, or as cards on a phone (see [Phones and cards](columns.md#phones-and-cards));
+- the pagination, which shows its previous and next buttons at every width, and its page numbers and summary as the list's width allows (see [Pagination](columns.md#pagination)).
+
+The filters wait behind the Filters button, in a popover, or a sheet on a phone, unless the table sets another [filters layout](filters.md#layout) for a list whose people work through its filters all day: above or below the records, or in an aside beside them. Those layouts show only where the list has room for them, and a narrower list falls back to the Filters button, so its first records stay above the fold. Selecting records puts the [selection bar](actions.md#the-selection-bar) in the toolbar's row, with the count and the bulk actions, and no bulk action shows before a selection.
 
 ### The create and edit pages
 
-The create page, at `/admin/posts/create`, and the edit page, at `/admin/posts/{key}/edit`, both show the resource's form. It spans the page's content width and draws no card around itself, so its sections are the cards. The edit page's [relation managers](#relation-managers) and the [widgets](#widgets-on-a-resources-pages) placed on it share the form's column, with the same left and right edges.
+The create page, at `/admin/posts/create`, and the edit page, at `/admin/posts/{key}/edit`, both show the resource's form. It spans the page's content width and draws no card around itself: each section is a card, and each run of fields between the sections shares a card of its own, so no field stands loose on the page. The edit page's [relation managers](#relation-managers) and the [widgets](#widgets-on-a-resources-pages) placed on it share the form's column, with the same left and right edges.
 
 A short form whose fields would stretch across a wide screen narrows with `form.max_width(Width::FourExtraLarge)`. The edit page's managers narrow with it, so the column keeps one width from the form to the last manager. The width belongs to the form, not to the resource, so a [schema page's](panel.md#schema-pages) form, such as a settings page, takes the same `max_width`, and every renderer reads it from the form's schema. [The form's width and contents](fields.md#the-forms-width-and-contents) covers the form's grid and its table of contents.
 
@@ -394,11 +407,11 @@ How the forms save, and where they go afterwards, is covered from [Rules that ne
 
 The View page, at `/admin/posts/{key}`, shows the record and lets nothing change. A resource without an `infolist` shows its form there, with each field as its value under its label: text as text, a choice as its option's label, a color as its swatch, Markdown and rich content rendered, and a dash for a field without a value. It shows no hint, placeholder or toolbar. Some fields keep their read-only control, because a bare value would lose what they show: an upload, a repeater, a builder, a slider, a rich editor that stores JSON, and a field with prefix or suffix actions ([A View page without an infolist](entries.md#a-view-page-without-an-infolist) lists every field). The page keeps the form's width, so a form with a `max_width` reads at that width on its View page too.
 
-A resource that declares `infolist` lays the page out with its [entries](entries.md) instead, across the page's content width, and the page receives only the values that those entries show. An entry's `visible_to` and `visible` keep the entry and its value off the page for the users or records they exclude, on the View page and in a View action's modal alike.
+A resource that declares `infolist` lays the page out with its [entries](entries.md) instead, across the page's content width, and the page receives only the values that those entries show. Either way, the page holds its entries in cards, as the edit page holds its fields: each section is a card, and the entries between sections share one. An entry's `visible_to` and `visible` keep the entry and its value off the page for the users or records they exclude, on the View page and in a View action's modal alike.
 
 The policy's `update` authorizes the View page unless the resource sets `view = true`, which hands the decision to the policy's `view(user, record)`. A user whom `view` allows and `update` refuses then opens a record's View page from its row, where everyone else opens its edit page.
 
-The View page's header holds Edit alone, unless `view_header_actions` lists [other actions](actions.md#listing-a-resources-actions). The Forge's issues add Send there, since the editor reads an issue through before sending it. A record that holds little can open in a modal over the list instead, as a category does through its `ViewAction` with `in_modal()`.
+The View page's header holds Edit alone, as its primary action, unless `view_header_actions` lists [other actions](actions.md#listing-a-resources-actions). The Forge's issues add Send there, since the editor reads an issue through before sending it. A record that holds little can open in a modal over the list instead, as a category does through its `ViewAction` with `in_modal()`.
 
 ### Titles and headings
 
@@ -1193,7 +1206,7 @@ A value that depends only on who creates the record needs no hook, since [`Hidde
 
 ## Saving the form
 
-While a create or edit form runs past the bottom of the window, its buttons stay in a bar along that edge: Create or Save changes, and Cancel. The user can therefore save a long form from anywhere in it, and as soon as a value changes, the bar says "Unsaved changes". ⌘S, or Ctrl+S, saves from inside any field just as the first button does, and the shortcut sheet that `?` opens lists it. The panel won't boot when a header action of the create or edit page binds the same keys. While a save is on its way, its button shows a spinner and can't send the form twice (see [Validation](fields.md#validation)).
+While a create or edit form runs past the bottom of the window, its buttons stay in a bar along that edge: Create or Save changes, and Cancel. The user can therefore save a long form from anywhere in it, and as soon as a value changes, the bar says "Unsaved changes". Save is the page's primary action, so the page's header fills none of its own, and toasts rise above the bar rather than cover it. ⌘S, or Ctrl+S, saves from inside any field just as the first button does, and the shortcut sheet that `?` opens lists it. The panel won't boot when a header action of the create or edit page binds the same keys. While a save is on its way, its button shows a spinner and can't send the form twice (see [Validation](fields.md#validation)).
 
 `without_sticky_form_actions` puts the buttons under the form. A form with a [wizard](fields.md#wizards) shows its buttons in the wizard's steps, Create or Save on the last step only, and has neither the bar nor the shortcut. A [section that saves alone](fields.md#saving-a-section-alone) adds a Save button of its own under its fields on the edit page. A [locked form](#locking-the-form) offers no way to save at all, and a [simple resource's](#simple-resources) modal keeps its buttons at its foot.
 

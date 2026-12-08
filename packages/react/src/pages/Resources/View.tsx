@@ -47,7 +47,7 @@ export default function View({
         <SubNavigation items={subNavigation}>
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
-            <div className={cn('flex flex-col gap-8', !resource.infolist && formWidth(resource.form))}>
+            <div className={cn('flex flex-col gap-region', !resource.infolist && formWidth(resource.form))}>
                 <Widgets widgets={headerWidgets} />
                 {!combined && view}
                 {relationManagers.length > 0 && (
@@ -80,7 +80,13 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.view.breadcrumb') },
             ],
             actions: (
-                <HeaderActions resource={resource} record={record} actions={headerActions} states={actionStates} />
+                <HeaderActions
+                    resource={resource}
+                    record={record}
+                    actions={headerActions}
+                    states={actionStates}
+                    choice="edit"
+                />
             ),
         },
         props.heading,

@@ -2,21 +2,22 @@ import {
     recordUrl,
     type Action,
     type ActionItem,
-    type ActionView,
+    type BuiltinActionName,
     type RecordActionState,
     type Resource,
     type ResourceRecord,
 } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
-import { cn } from 'cn';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
-import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
+import { ActionGroupMenu, actionsOf, MenuItems } from '@/components/actions/action-group-menu';
 import { useActionRunner, type ActionRunner } from '@/components/actions/action-runner';
-import { ActionTrigger } from '@/components/actions/action-trigger';
+import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { builtinName } from '@/components/actions/builtin-actions';
-import { RecordActions } from '@/components/actions/record-actions';
-import { useIsMobile } from '@/hooks/use-mobile';
+import { recordActionRun } from '@/components/actions/record-actions';
+import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import { useActionKeyBindings } from '@/hooks/use-key-bindings';
+import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
 
 // Loaded when the import first opens, since it brings the CSV reader and the mapping form.
@@ -29,6 +30,120 @@ const ExportDialog = lazy(() =>
     import('@/components/export-dialog').then((module) => ({ default: module.ExportDialog })),
 );
 
+/**
+ * Which of a page's actions is its primary one, filled: none, as on a form's page, whose Save is; the built-in action
+ * of that name when the page shows it, as Edit on a View page; or else, as with `auto`, the first action that the
+ * schema fills with a colour.
+ */
+export type PrimaryChoice = 'none' | 'auto' | BuiltinActionName;
+
+/** A page header's actions by their place: the primary one, the others in order, and the destructive ones. */
+export type HeaderSlots = { primary?: Action; rest: ActionItem[]; destructive: Action[] };
+
+/** Whether `action` destroys what it runs on: a danger action, or the built-in Delete or Force delete. */
+export function isDestructive(action: Action): boolean {
+    const builtin = builtinName(action);
+    return action.color === 'danger' || builtin === 'delete' || builtin === 'force-delete';
+}
+
+/**
+ * How a page's header lays its actions out (U8): at most one is primary and filled (see `PrimaryChoice`), the others
+ * that `isShown` keeps are outlined in their order, and the destructive ones go apart, at the end of the "More" menu,
+ * rather than beside the page's other actions. A group keeps its own menu.
+ */
+export function headerSlots(
+    items: ActionItem[],
+    isShown: (action: Action) => boolean,
+    choice: PrimaryChoice,
+): HeaderSlots {
+    const shown = items.filter((item) => ('group' in item ? actionsOf(item.group).some(isShown) : isShown(item)));
+    const destructive = shown.filter((item): item is Action => !('group' in item) && isDestructive(item));
+    const candidates = shown.filter(
+        (item): item is Action => !('group' in item) && !isDestructive(item) && (item.view ?? 'button') === 'button',
+    );
+    const primary =
+        choice === 'none'
+            ? undefined
+            : (candidates.find((action) => builtinName(action) === choice) ??
+              candidates.find((action) => !!action.color && !action.outlined));
+    const rest = shown.filter((item) => item !== primary && !destructive.includes(item as Action));
+    return { primary, rest, destructive };
+}
+
+type BarProps = {
+    items: ActionItem[];
+    /** What each action is, by name. The bar doesn't show an action without one. */
+    states: Record<string, RecordActionState>;
+    /** The name of the action that is running, if any. */
+    running?: string;
+    /** Runs an action, or opens its modal, which returns the focus to `trigger`. */
+    run: (action: Action, trigger: HTMLElement | null) => void;
+    choice: PrimaryChoice;
+    /** The page's own primary control, such as a list's New button, in place of an action's. */
+    primary?: ReactNode;
+    className?: string;
+};
+
+/**
+ * A page header's actions (U8) in one toolbar: the primary action filled at its end, the others outlined, in the
+ * "More" menu once the header has no room for them (priority-plus), and the destructive ones apart at that menu's end.
+ */
+export function HeaderActionBar({ items, states, running, run, choice, primary, className }: BarProps) {
+    const t = useTranslator();
+    const more = useRef<HTMLButtonElement>(null);
+    const slots = headerSlots(items, (action) => !!states[action.name], choice);
+    const trigger = (action: Action, style: Partial<Action>) => (
+        <ActionTrigger
+            action={{ ...action, ...style }}
+            state={states[action.name]}
+            view="button"
+            running={running === action.name}
+            onRun={(element) => run(action, element)}
+        />
+    );
+    const menuItem = (action: Action) => (
+        <ActionMenuItem
+            key={action.name}
+            action={action}
+            state={states[action.name]}
+            running={running === action.name}
+            onRun={() => run(action, more.current)}
+        />
+    );
+    const toolbar: ToolbarItem[] = slots.rest.map((item, index) =>
+        'group' in item
+            ? {
+                  key: `group:${index}`,
+                  control: <ActionGroupMenu group={item} states={states} running={running} onRun={run} />,
+                  menuItem: (
+                      <DropdownMenuGroup>
+                          {item.label && <DropdownMenuLabel>{item.label}</DropdownMenuLabel>}
+                          <MenuItems
+                              items={item.group}
+                              states={states}
+                              running={running}
+                              onRun={(action) => run(action, more.current)}
+                          />
+                      </DropdownMenuGroup>
+                  ),
+              }
+            : { key: item.name, control: trigger(item, { outlined: true }), menuItem: menuItem(item) },
+    );
+    const filled =
+        slots.primary && trigger(slots.primary, { color: slots.primary.color ?? 'primary', outlined: false });
+    if (toolbar.length === 0 && !primary && !filled && slots.destructive.length === 0) return null;
+    return (
+        <Toolbar
+            items={toolbar}
+            primary={primary ?? filled}
+            menuEnd={slots.destructive.length > 0 ? slots.destructive.map(menuItem) : undefined}
+            label={t('layout.page_actions')}
+            moreRef={more}
+            className={className}
+        />
+    );
+}
+
 type Props = {
     resource: Resource;
     record: ResourceRecord;
@@ -36,30 +151,38 @@ type Props = {
     actions: ActionItem[];
     /** What each is on the record, by name. */
     states: Record<string, RecordActionState>;
+    /** Which action is the page's primary one: Edit on a View page, none on the edit page, whose Save is. */
+    choice: PrimaryChoice;
 };
 
 /**
- * The actions in a record page's header, as buttons that wrap, with the modal they open, which the page's address may
- * name as a deep link.
+ * The actions in a record page's header (see `HeaderActionBar`), with the modal they open, which the page's address may
+ * name as a deep link. An action without a modal runs at once, spinning its trigger; the built-in Edit and View are
+ * links to the record's pages, and the built-in Delete asks to confirm the record's deletion.
  */
-export function HeaderActions({ resource, record, actions, states }: Props) {
+export function HeaderActions({ resource, record, actions, states: given, choice }: Props) {
     const { panel } = usePage().props;
+    const t = useTranslator();
     const base = `${panel.path}/${resource.slug}`;
     const runner = useActionRunner(resource.slug, base, actions, 'resource');
-    const items = useFoldedActions(actions, (action) => !!states[action.name]);
+    const { states, url, run } = recordActionRun(
+        {
+            items: actions,
+            states: given,
+            resource,
+            record,
+            recordUrl: recordUrl(base, resource, record),
+            resourceUrl: base,
+            runner,
+        },
+        t,
+    );
+    const flat = actionsOf(actions);
+    const running = flat.find((action) => runner.running === url(action))?.name;
+    useActionKeyBindings(flat, states, run, running);
     return (
         <>
-            <RecordActions
-                items={items}
-                states={states}
-                resource={resource}
-                record={record}
-                recordUrl={recordUrl(base, resource, record)}
-                resourceUrl={base}
-                runner={runner}
-                view="button"
-                className="flex-wrap"
-            />
+            <HeaderActionBar items={actions} states={states} running={running} run={run} choice={choice} />
             {runner.modal}
         </>
     );
@@ -71,66 +194,51 @@ type ResourceHeaderProps = {
     actions: ActionItem[];
     /** What each is for the user, by name. The page doesn't show an action without one. */
     states: Record<string, RecordActionState>;
-};
-
-/** The actions in the header of a resource's list or create page, as buttons that wrap, with what they open. */
-export function ResourceHeaderActions({ resource, actions, states }: ResourceHeaderProps) {
-    const { panel } = usePage().props;
-    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`, undefined, 'resource');
-    const resourceActions = useResourceActions(resource, runner);
-    const items = useFoldedActions(actions, (action) => !!states[action.name]);
-    return (
-        <>
-            <ResourceActions items={items} states={states} actions={resourceActions} className="flex-wrap" />
-            {runner.modal}
-            {resourceActions.dialog}
-        </>
-    );
-}
-
-type ResourceActionsProps = {
-    items: ActionItem[];
-    states: Record<string, RecordActionState>;
-    actions: ResourceActionRunner;
-    /** How a trigger shows when its action doesn't say. */
-    view?: ActionView;
+    /** The page's own primary control, such as the list's New button. */
+    primary?: ReactNode;
+    /** Which action is the page's primary one without `primary`: none on the create page, whose Save is. */
+    choice?: PrimaryChoice;
     className?: string;
 };
 
 /**
- * Actions that run on no record, as their triggers or in their group's menu, each that `states` shows. An action that
- * the policy denies with `authorizationNotification` shows the denial as a toast, and doesn't run.
+ * The actions in the header of a resource's list or create page (see `HeaderActionBar`), which run on no record, with
+ * what they open. An action that the policy denies with `authorizationNotification` shows the denial as a toast, and
+ * doesn't run.
  */
-export function ResourceActions({ items, states, actions, view = 'button', className }: ResourceActionsProps) {
-    const element = useRef<HTMLDivElement>(null);
-    const flat = actionsOf(items);
-    const running = flat.find(actions.isRunning)?.name;
+export function ResourceHeaderActions({
+    resource,
+    actions,
+    states,
+    primary,
+    choice = 'auto',
+    className,
+}: ResourceHeaderProps) {
+    const { panel } = usePage().props;
+    const runner = useActionRunner(resource.slug, `${panel.path}/${resource.slug}`, undefined, 'resource');
+    const resourceActions = useResourceActions(resource, runner);
+    const flat = actionsOf(actions);
+    const running = flat.find(resourceActions.isRunning)?.name;
     const run = (action: Action, trigger: HTMLElement | null) => {
         const denial = states[action.name]?.authorizationNotification;
         if (denial) return void toast({ status: 'danger', title: denial });
-        actions.run(action, trigger);
+        resourceActions.run(action, trigger);
     };
-    useActionKeyBindings(flat, states, run, running, element);
-    if (items.length === 0) return null;
+    useActionKeyBindings(flat, states, run, running);
     return (
-        <div ref={element} className={cn('flex items-center justify-end gap-3', className)}>
-            {items.map((item, index) =>
-                'group' in item ? (
-                    <ActionGroupMenu key={index} group={item} states={states} running={running} onRun={run} />
-                ) : (
-                    states[item.name] && (
-                        <ActionTrigger
-                            key={item.name}
-                            action={item}
-                            state={states[item.name]}
-                            view={view}
-                            running={running === item.name}
-                            onRun={(trigger) => run(item, trigger)}
-                        />
-                    )
-                ),
-            )}
-        </div>
+        <>
+            <HeaderActionBar
+                items={actions}
+                states={states}
+                running={running}
+                run={run}
+                choice={primary ? 'none' : choice}
+                primary={primary}
+                className={className}
+            />
+            {runner.modal}
+            {resourceActions.dialog}
+        </>
     );
 }
 
@@ -207,15 +315,4 @@ export function useResourceActions(resource: Resource, runner: ActionRunner): Re
         </>
     );
     return { run, isRunning, exportSelection: setExporting, dialog };
-}
-
-/**
- * A page header's `items` as a phone shows them: below `sm`, when three or more show, the first stays a button and the
- * others fold into one "Open actions" menu, rather than each taking a line of its own. From `sm` up, they are as given.
- */
-export function useFoldedActions(items: ActionItem[], isShown: (action: Action) => boolean): ActionItem[] {
-    const isNarrow = useIsMobile('sm');
-    const shown = items.filter((item) => ('group' in item ? actionsOf(item.group).some(isShown) : isShown(item)));
-    if (!isNarrow || shown.length < 3) return items;
-    return [shown[0], { group: actionsOf(shown.slice(1)) }];
 }

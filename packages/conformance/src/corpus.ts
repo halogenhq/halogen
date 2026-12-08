@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { find, stage, type Query, type RoleQuery } from './harness';
+import { layoutProblems } from './layout';
 import type { FormScene, InfolistScene, ListScene, Mount, WidgetsScene } from './scene';
 
 /**
@@ -39,7 +40,9 @@ export type CorpusOptions = {
  * Registers a Vitest test for each case of the schema corpus of every version that the package holds, so that a
  * renderer keeps rendering schema N-1. Each test mounts the case's scene, clicks what the case clicks with Testing
  * Library's `fireEvent`, and fails when the page doesn't show what the case expects, as a renamed key does, when a
- * component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation.
+ * component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation. A case
+ * whose layout steps at anything but a container size, or that leaves a form's columns or a table's filters layout to
+ * the renderer, fails before it renders.
  */
 export function runCorpus({ mount, lucide }: CorpusOptions): void {
     const versions = readdirSync(root, { withFileTypes: true })
@@ -63,6 +66,7 @@ export function runCorpus({ mount, lucide }: CorpusOptions): void {
                 it.each(corpus.cases.map((testCase) => [testCase.name, testCase] as const))(
                     '%s',
                     async (_, testCase) => {
+                        expect(layoutProblems(testCase)).toEqual([]);
                         await page.show(testCase);
                         for (const click of [testCase.click ?? []].flat()) {
                             const [trigger] = await find(click);

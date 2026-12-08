@@ -1,4 +1,5 @@
 import {
+    colorClass,
     describeError,
     failed,
     resourceCacheTag,
@@ -20,11 +21,12 @@ import { LoaderCircleIcon, TriangleExclamationPointIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { body, runOptimistic, runUrl, type RunOptions } from '@/components/actions/action-runner';
 import { ActionIcon, actionLabel } from '@/components/actions/builtin-actions';
-import { badgeColor } from '@/components/columns/color';
 import { FormRenderer } from '@/components/form-renderer';
 import { Icon } from '@/components/icon';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
+import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
 import { hasWizard } from '@/components/resource-form';
 import {
     AlertDialog,
@@ -34,18 +36,13 @@ import {
     AlertDialogDescription,
     AlertDialogFooter,
     AlertDialogHeader,
+    AlertDialogMedia,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { PendingLabel, SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { FieldGroup } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
@@ -55,14 +52,15 @@ import { modalWidth } from '@/lib/modal-width';
 import { toast } from '@/lib/toast';
 
 /**
- * The classes of the modal's `modalAlignment`, for its header and for its buttons from the `sm` breakpoint up. Without
- * one, a small modal is centered, and any other keeps its header at the start and its buttons at the end.
+ * The classes of the modal's `modalAlignment`, for its header and for its buttons. Without one, a small modal is
+ * centered, and any other keeps its header at the start and its buttons at the end.
  */
 const ALIGNMENTS: Record<Alignment, { header: string; footer: string }> = {
-    start: { header: 'items-start text-start', footer: 'sm:justify-start' },
-    center: { header: 'items-center text-center', footer: 'sm:justify-center' },
-    end: { header: 'items-end text-end', footer: 'sm:justify-end' },
+    start: { header: 'items-start text-start', footer: 'justify-start' },
+    center: { header: 'items-center text-center', footer: 'justify-center' },
+    end: { header: 'items-end text-end', footer: 'justify-end' },
 };
+const UNALIGNED = { header: '', footer: 'justify-end' };
 
 export type ActionModalProps = {
     action: Action;
@@ -232,7 +230,7 @@ function ConfirmationModal(props: ModalProps) {
                 finalFocus={finalFocus}
             >
                 <AlertDialogHeader className={alignment.header}>
-                    <ModalIcon action={action} />
+                    <ModalIcon action={action} media />
                     <AlertDialogTitle ref={heading} tabIndex={-1} className="outline-none">
                         {text.heading}
                     </AlertDialogTitle>
@@ -244,8 +242,7 @@ function ConfirmationModal(props: ModalProps) {
                     <AlertDialogCancel disabled={processing}>{t('actions.cancel')}</AlertDialogCancel>
                     <AlertDialogAction
                         ref={submit}
-                        variant={danger ? 'destructive' : 'default'}
-                        color={danger ? undefined : (action.color ?? undefined)}
+                        className={action.color ? colorClass(action.color, 'solid') : undefined}
                         disabled={processing || loaded.loading}
                         aria-busy={processing || loaded.loading || undefined}
                         onClick={run}
@@ -259,9 +256,10 @@ function ConfirmationModal(props: ModalProps) {
 }
 
 /**
- * The modal of an action with content, fields or footer actions. Its header and its buttons stay in view as its body
- * scrolls in a slide-over, and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls
- * as a whole. Closing it once the user has changed a field asks first, when the panel alerts on unsaved changes, and
+ * The modal of an action with content, fields or footer actions: a dialog centred in the window from `sm` up and a
+ * bottom sheet below it, or a slide-over. Its header and its buttons stay in view as its body scrolls in a slide-over,
+ * and in a dialog with `stickyModalHeader` or `stickyModalFooter`; any other dialog scrolls as a whole. Its buttons sit
+ * in one row, the action's own first, and those that the row has no room for move into its "More" menu. Closing it once the user has changed a field asks first, when the panel alerts on unsaved changes, and
  * `withoutClosingByClickingAway` keeps a click outside it from closing it at all.
  *
  * The focus starts on the heading, so that the user reads what the modal is for before its first field, unless a field
@@ -313,7 +311,7 @@ function FormModal(props: ModalProps) {
             }}
         />
     );
-    const content = (className: string, footer: (buttons: ReactNode) => ReactNode) =>
+    const content = (className: string, footer: (toolbar: ReactNode) => ReactNode) =>
         loaded.loading ? (
             <div className="flex justify-center py-6" aria-busy>
                 <LoaderCircleIcon className="animate-spin text-muted-foreground" />
@@ -339,7 +337,7 @@ function FormModal(props: ModalProps) {
             <Sheet {...root}>
                 <SheetContent
                     side={side}
-                    className={modalWidth(action.modalWidth, 'md')}
+                    className={cn('@container', modalWidth(action.modalWidth, 'md'))}
                     initialFocus={initialFocus}
                     finalFocus={finalFocus}
                 >
@@ -350,8 +348,8 @@ function FormModal(props: ModalProps) {
                         </SheetTitle>
                         {text.description && <SheetDescription>{text.description}</SheetDescription>}
                     </SheetHeader>
-                    {content('flex-1 overflow-y-auto px-4', (buttons) => (
-                        <SheetFooter className={cn('flex-row justify-end', alignment.footer)}>{buttons}</SheetFooter>
+                    {content('flex-1 overflow-y-auto px-4', (toolbar) => (
+                        <SheetFooter>{toolbar}</SheetFooter>
                     ))}
                     {discard}
                 </SheetContent>
@@ -360,9 +358,9 @@ function FormModal(props: ModalProps) {
     }
     const sticky = action.stickyModalHeader || action.stickyModalFooter;
     return (
-        <Dialog {...root}>
-            <DialogContent
-                className={modalWidth(action.modalWidth, '2xl')}
+        <ResponsiveDialog {...root}>
+            <ResponsiveDialogContent
+                className={cn('@container', modalWidth(action.modalWidth, '2xl'))}
                 initialFocus={initialFocus}
                 finalFocus={finalFocus}
             >
@@ -373,12 +371,12 @@ function FormModal(props: ModalProps) {
                     </DialogTitle>
                     {text.description && <DialogDescription>{text.description}</DialogDescription>}
                 </DialogHeader>
-                {content(sticky ? 'min-h-0 flex-1 overflow-y-auto' : '', (buttons) => (
-                    <DialogFooter className={alignment.footer}>{buttons}</DialogFooter>
+                {content(sticky ? 'min-h-0 flex-1 overflow-y-auto' : '', (toolbar) => (
+                    <DialogFooter>{toolbar}</DialogFooter>
                 ))}
                 {discard}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 
@@ -410,7 +408,8 @@ type ActionFormProps = ModalProps & {
     onShown: () => void;
     /** The classes of the body's container, which scrolls when the header and the buttons stay in view. */
     className: string;
-    footer: (buttons: ReactNode) => ReactNode;
+    /** Places the row of the modal's buttons in the modal's footer. */
+    footer: (toolbar: ReactNode) => ReactNode;
     /** Closes the modal, asking first when the user changed a field. */
     close: (open: boolean) => void;
     /** Whether the user changed a field, which the modal reads as it closes. */
@@ -487,32 +486,66 @@ function ActionForm(props: ActionFormProps) {
         </Button>
     );
     // A wizard in the modal may name its submit button itself.
+    const submitControl = (label = submit) => (
+        <SubmitButton
+            ref={submitButton}
+            className={action.color ? colorClass(action.color, 'solid') : undefined}
+            pending={store.processing}
+            disabled={busy}
+        >
+            {label}
+        </SubmitButton>
+    );
+    const footerControl = (footerAction: Action) => (
+        <Button
+            key={footerAction.name}
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={(event) => openFooter(footerAction, event.currentTarget)}
+        >
+            <ActionIcon action={footerAction} />
+            {actionLabel(footerAction, t)}
+        </Button>
+    );
     const run = (label?: string) => (
         <>
-            {action.extraFooterActions?.map((footerAction) => (
-                <Button
-                    key={footerAction.name}
-                    type="button"
-                    variant="outline"
-                    disabled={busy}
-                    onClick={(event) => openFooter(footerAction, event.currentTarget)}
-                >
-                    <ActionIcon action={footerAction} />
-                    {actionLabel(footerAction, t)}
-                </Button>
-            ))}
-            <SubmitButton
-                ref={submitButton}
-                variant={action.color === 'danger' ? 'destructive' : 'default'}
-                color={action.color === 'danger' ? undefined : (action.color ?? undefined)}
-                pending={store.processing}
-                disabled={busy}
-            >
-                {label ?? submit}
-            </SubmitButton>
+            {action.extraFooterActions?.map(footerControl)}
+            {submitControl(label)}
         </>
     );
     const wizard = hasWizard(components);
+    // The row of buttons under a modal without a wizard, by priority: the action's own, its footer actions, Cancel.
+    const items: ToolbarItem[] = [
+        {
+            key: 'submit',
+            control: submitControl(),
+            menuItem: (
+                <DropdownMenuItem disabled={busy} onClick={() => submitButton.current?.click()}>
+                    {submit}
+                </DropdownMenuItem>
+            ),
+        },
+        ...(action.extraFooterActions ?? []).map((footerAction) => ({
+            key: footerAction.name,
+            control: footerControl(footerAction),
+            menuItem: (
+                <DropdownMenuItem disabled={busy} onClick={(event) => openFooter(footerAction, event.currentTarget)}>
+                    <ActionIcon action={footerAction} />
+                    {actionLabel(footerAction, t)}
+                </DropdownMenuItem>
+            ),
+        })),
+        {
+            key: 'cancel',
+            control: cancel,
+            menuItem: (
+                <DropdownMenuItem disabled={store.processing} onClick={() => close(false)}>
+                    {t('actions.cancel')}
+                </DropdownMenuItem>
+            ),
+        },
+    ];
 
     return (
         <>
@@ -553,13 +586,7 @@ function ActionForm(props: ActionFormProps) {
                         />
                     </WizardActions>
                 </FieldGroup>
-                {!wizard &&
-                    footer(
-                        <>
-                            {cancel}
-                            {run()}
-                        </>,
-                    )}
+                {!wizard && footer(<Toolbar items={items} className={cn('w-full', alignmentOf(action).footer)} />)}
             </form>
             {stacked && (
                 <ActionModal
@@ -599,25 +626,30 @@ function filled(components: Component[], fill: Record<string, unknown>): Record<
 /** The classes that align the modal's header and buttons (see `ALIGNMENTS`). */
 function alignmentOf(action: Action) {
     if (action.modalAlignment) return ALIGNMENTS[action.modalAlignment];
-    return action.modalWidth === 'sm' ? ALIGNMENTS.center : { header: '', footer: '' };
+    return action.modalWidth === 'sm' ? ALIGNMENTS.center : UNALIGNED;
 }
 
-/** The icon beside the modal's heading, in its `modalIconColor`: the action's, or a warning sign for a confirmation. */
-function ModalIcon({ action }: { action: Action }) {
-    if (!action.modalIcon && !action.requiresConfirmation) return null;
-    return (
-        <span
-            className={cn(
-                'inline-flex size-10 shrink-0 items-center justify-center rounded-full',
-                action.modalIconColor ? badgeColor(action.modalIconColor) : 'bg-muted',
-            )}
-            aria-hidden
-        >
-            {action.modalIcon ? (
-                <Icon name={action.modalIcon} className="size-5" />
-            ) : (
-                <TriangleExclamationPointIcon className="size-5" />
-            )}
+/**
+ * The icon beside the modal's heading: its `modalIcon`, or a danger action's warning sign, in its `modalIconColor` or
+ * the action's colour. Any other action shows none unless it sets one, so that only a destructive step warns. A
+ * confirmation shows it as the alert dialog's media, beside its heading and description.
+ */
+function ModalIcon({ action, media = false }: { action: Action; media?: boolean }) {
+    if (!action.modalIcon && action.color !== 'danger') return null;
+    const color = action.modalIconColor ?? action.color;
+    const className = cn('shrink-0 rounded-full', color ? colorClass(color, 'subtle') : 'bg-muted');
+    const icon = action.modalIcon ? (
+        <Icon name={action.modalIcon} className="size-5" />
+    ) : (
+        <TriangleExclamationPointIcon className="size-5" />
+    );
+    return media ? (
+        <AlertDialogMedia className={className} aria-hidden>
+            {icon}
+        </AlertDialogMedia>
+    ) : (
+        <span className={cn('inline-flex size-10 items-center justify-center', className)} aria-hidden>
+            {icon}
         </span>
     );
 }

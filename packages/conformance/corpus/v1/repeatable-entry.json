@@ -5,7 +5,8 @@
             "name": "a meetup's talks, each in a grid",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -25,10 +26,12 @@
                         "name": "agenda",
                         "label": "Agenda",
                         "columns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "grid": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         }
                     }
                 ]

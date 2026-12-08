@@ -39,7 +39,8 @@ afterEach(cleanup);
 const base: FieldBase = { name: 'title', label: 'Title', required: false };
 
 /** A picker that shows the browser's own input. */
-const native = { ...base, native: true };
+const picker = { ...base, inputWidth: '10rem' };
+const native = { ...picker, native: true };
 
 const options = [
     { value: 'draft', label: 'Draft' },
@@ -73,6 +74,31 @@ function controlled(
 }
 
 describe('TextInputField', () => {
+    it('looks apart when read-only and when disabled, at full opacity on the inset surface (B18, U14)', () => {
+        const look = (component: FieldBase, disabled = false) => {
+            controlled('Hello', (props) => <TextInputField component={component} {...props} />, { disabled });
+            const input = screen.getByLabelText('Title');
+            const box = input.closest<HTMLElement>('[data-slot="input-group"]') ?? input;
+            const classes = { box: box.className, input: input.className };
+            cleanup();
+            return classes;
+        };
+        const editable = look(base);
+        const readOnly = look({ ...base, readOnly: true });
+        const disabled = look(base, true);
+        expect(editable.box).not.toContain('border-dashed');
+        expect(readOnly.box).toContain('border-dashed');
+        expect(readOnly.box).not.toContain('bg-inset');
+        expect(disabled.box).toContain('bg-inset!');
+        expect(disabled.box).toContain('opacity-100!');
+        expect(disabled.box).not.toContain('border-dashed');
+
+        // An affixed input fades once at most, as its group, never twice.
+        const affixed = look({ ...base, prefix: '/' } as FieldBase, true);
+        expect(affixed.box).toContain('opacity-100!');
+        expect(affixed.input).toContain('opacity-100!');
+    });
+
     it('shows the value and writes the text', () => {
         const { onChange, set } = controlled('Hello', (props) => <TextInputField component={base} {...props} />);
         const input = screen.getByLabelText('Title');
@@ -542,7 +568,7 @@ describe('DateTimePickerField, designed', () => {
     }
 
     it("writes a typed date at midnight in the field's zone until a time is picked, beside the zone's offset", () => {
-        const component = { ...base, timezone: 'Asia/Ho_Chi_Minh' };
+        const component = { ...picker, timezone: 'Asia/Ho_Chi_Minh' };
         const { onChange } = controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         typeDate('2026-12-02');
         expect(onChange).toHaveBeenLastCalledWith('2026-12-01T17:00:00.000Z');
@@ -552,7 +578,7 @@ describe('DateTimePickerField, designed', () => {
     });
 
     it('picks a date in the calendar, which opens on the stored month and offers no disabled date', async () => {
-        const component = { ...base, withoutTime: true, disabledDates: ['2026-12-25'], firstDayOfWeek: 1 };
+        const component = { ...picker, withoutTime: true, disabledDates: ['2026-12-25'], firstDayOfWeek: 1 };
         const { onChange } = controlled('2026-12-02', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -567,14 +593,14 @@ describe('DateTimePickerField, designed', () => {
     });
 
     it('opens an empty calendar on its default focused date', async () => {
-        const component = { ...base, withoutTime: true, defaultFocusedDate: '2027-03-15' };
+        const component = { ...picker, withoutTime: true, defaultFocusedDate: '2027-03-15' };
         controlled(null, (props) => <DateTimePickerField component={component} {...props} />);
         fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Title' }));
         expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
     it('lists the times that its minutes step allows and writes the one picked, as a wall time', async () => {
-        const component = { ...base, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
+        const component = { ...picker, withoutTimezone: true, withoutSeconds: true, minutesStep: 15 };
         const { onChange } = controlled('2026-12-02T10:30:00', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -592,7 +618,7 @@ describe('DateTimePickerField, designed', () => {
     });
 
     it('clears to null', () => {
-        const component = { ...base, withoutTime: true };
+        const component = { ...picker, withoutTime: true };
         const { onChange } = controlled('2026-12-02', (props) => (
             <DateTimePickerField component={component} {...props} />
         ));
@@ -603,7 +629,7 @@ describe('DateTimePickerField, designed', () => {
 
 describe('RadioField', () => {
     it('checks the value and writes the chosen option', () => {
-        const component = { ...base, options };
+        const component = { ...picker, options };
         const { onChange } = controlled('draft', (props) => <RadioField component={component} {...props} />);
         expect(screen.getByRole('radio', { name: 'Draft' }).getAttribute('aria-checked')).toBe('true');
         fireEvent.click(screen.getByRole('radio', { name: 'Published' }));
@@ -1181,7 +1207,7 @@ describe('TimePickerField', () => {
 describe('DateRangePickerField', () => {
     const range = { label: 'When', children: [] };
     const starts = {
-        ...base,
+        ...picker,
         name: 'starts_at',
         label: 'Starts at',
         timezone: 'UTC',
@@ -1235,6 +1261,18 @@ describe('DateRangePickerField', () => {
         const [end] = writes.end.mock.lastCall!;
         expect(start).toBe('2027-03-02T00:00:00.000Z');
         expect(end).toBe('2027-03-04T00:00:00.000Z');
+    });
+
+    it("opens the calendar from either end, whose input is the schema's width at most (B14)", async () => {
+        rangeOf(null, null);
+        for (const label of ['Starts at', 'Ends at']) {
+            const box = screen.getByLabelText(label).parentElement!;
+            expect(box.className).toContain('max-w-(--input-width)');
+            expect(box.style.getPropertyValue('--input-width')).toBe('10rem');
+            expect(box.className).not.toMatch(/(^|\s)sm:w-/);
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Choose a date for Ends at' }));
+        expect(await screen.findByRole('grid', { name: 'March 2027' })).toBeTruthy();
     });
 
     it("writes each end's time from its own list of steps", async () => {

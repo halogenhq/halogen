@@ -1,29 +1,75 @@
 /*
- * Halogen's Tailwind theme: the Precision tokens (D45, `tokens.css`) as Tailwind utilities, with the variants and
- * animations that the panel's components use. `bg-primary`, `text-muted-foreground`, `border-border` and `rounded-lg`
- * read the panel's variables, whose values `tokens.css` sets, so they follow its light and dark modes, `Panel::colors`
- * and `Panel::font`, in the renderer's components and in a host's, which its theme (`make:halogen-theme`) compiles with
- * the renderer's stylesheet. A renderer's stylesheet imports this file after Tailwind, then `tokens.css`.
+ * Halogen's Tailwind theme: the tokens (D45, `tokens.css`) as Tailwind utilities, with the variants and animations that
+ * the registry's primitives and the panel's components use, and the patterns' CSS (`patterns/`). `bg-primary`,
+ * `text-muted-foreground`, `p-page`, `text-section-title` and `rounded-lg` read the panel's variables, whose values
+ * `tokens.css` sets, so they follow its light and dark modes, its density, `Panel::colors` and `Panel::font`, in the
+ * renderer's components and in a host's, which its theme (`make:halogen-theme`) compiles with the renderer's
+ * stylesheet. A renderer's stylesheet imports this file after Tailwind, then `tokens.css`.
  */
 
 @import 'tw-animate-css';
 @import 'shadcn/tailwind.css';
+@import './patterns/page-header.css';
+@import './patterns/section.css';
+@import './patterns/toolbar.css';
+@import './patterns/filter-trigger.css';
+@import './patterns/selection-bar.css';
+@import './patterns/empty-state.css';
+@import './patterns/banner.css';
+@import './patterns/description-list.css';
+@import './patterns/sticky-action-bar.css';
+@import './patterns/status-badge.css';
+@import './patterns/responsive-dialog.css';
+@import './patterns/tile-grid.css';
 
 @custom-variant dark (&:is(.dark *));
 
-/* The class names that core's modules give, such as a page's width. */
+/* The class names that core's modules give, such as a page's width and a colour's tokens. */
 @source '../src';
+
+/*
+ * The window's breakpoints, always emitted as variables, so that a component that must switch with the window, such as
+ * a popover that becomes a bottom sheet on a phone, reads the theme's own value through `matchMedia` and no script
+ * holds a copy. Tailwind's `sm:` to `2xl:` variants read the same values.
+ */
+@theme static {
+    --breakpoint-sm: 40rem;
+    --breakpoint-md: 48rem;
+    --breakpoint-lg: 64rem;
+    --breakpoint-xl: 80rem;
+    --breakpoint-2xl: 96rem;
+}
 
 /* Real variables, so that `Panel::font`, `mono_font` and `serif_font` replace them. */
 @theme {
-    /* Precision's base size, 13 / 20, for body text, table cells, labels and buttons. */
-    --text-sm: 0.8125rem;
-    --text-sm--line-height: calc(1.25 / 0.8125);
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
     --font-serif: ui-serif, Georgia, Cambria, 'Times New Roman', Times, serif;
     --ease-out: cubic-bezier(0.2, 0, 0, 1);
     --ease-in: cubic-bezier(0.4, 0, 1, 1);
+
+    /*
+     * Type roles over Tailwind's scale, whose `text-sm` (14 / 20) is the body's, the registry's size: `text-small`
+     * 12 / 16, `text-label` 14 / 20 medium, `text-section-title` 16 / 24 semibold, `text-page-title` 24 / 32 semibold
+     * (20 / 28 on a phone, through the page header's pattern) and `text-stat` 30 / 36 semibold with tabular figures,
+     * which `tabular-nums` adds where a number is drawn.
+     */
+    --text-small: 0.75rem;
+    --text-small--line-height: 1rem;
+    --text-label: 0.875rem;
+    --text-label--line-height: 1.25rem;
+    --text-label--font-weight: 500;
+    --text-section-title: 1rem;
+    --text-section-title--line-height: 1.5rem;
+    --text-section-title--font-weight: 600;
+    --text-page-title: 1.5rem;
+    --text-page-title--line-height: 2rem;
+    --text-page-title--font-weight: 600;
+    --text-page-title--letter-spacing: -0.01em;
+    --text-stat: 1.875rem;
+    --text-stat--line-height: 2.25rem;
+    --text-stat--font-weight: 600;
+    --text-stat--letter-spacing: -0.01em;
 }
 
 @theme inline {
@@ -40,7 +86,6 @@
     --color-inverse-foreground: var(--inverse-foreground);
     --color-border: var(--border);
     --color-border-strong: var(--border-strong);
-    --color-input-border: var(--input-border);
     --color-ring: var(--ring);
     --color-overlay: var(--overlay);
     --color-muted: var(--muted);
@@ -95,15 +140,44 @@
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-ring: var(--sidebar-ring);
     --shadow-xs: var(--elevation-xs);
+    --shadow-sm: var(--elevation-sm);
     --shadow-md: var(--elevation-md);
     --shadow-lg: var(--elevation-lg);
-    /* 4 px for badges and checkboxes, `--radius` (6 px) for buttons and inputs, 8 px for cards, menus and dialogs, and
-       12 px for the bottom drawer, under the class names that shadcn's components use for each. */
-    --radius-sm: calc(var(--radius) - 2px);
-    --radius-md: calc(var(--radius) - 2px);
+
+    /* shadcn's radius scale, derived from `--radius` as the registry's styles expect it. */
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
     --radius-lg: var(--radius);
-    --radius-xl: calc(var(--radius) + 2px);
-    --radius-2xl: calc(var(--radius) + 6px);
-    --radius-3xl: calc(var(--radius) + 6px);
-    --radius-4xl: calc(var(--radius) + 6px);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+
+    /*
+     * Spacing and layout: `p-page`, `gap-region`, `gap-section`, `p-section`, `gap-y-field`, `gap-x-field`, `h-topbar`
+     * and `top-topbar`, `max-w-content`, `w-aside` and `min-w-column`, each reading its token.
+     */
+    --spacing-page: var(--page-padding);
+    --spacing-region: var(--region-gap);
+    --spacing-section: var(--section-padding);
+    --spacing-sections: var(--section-gap);
+    --spacing-field: var(--field-gap-y);
+    --spacing-field-x: var(--field-gap-x);
+    --spacing-topbar: var(--topbar-height);
+    --spacing-control: var(--control-h);
+    --spacing-control-sm: var(--control-h-sm);
+    --spacing-control-lg: var(--control-h-lg);
+    --spacing-hit: var(--hit);
+    --spacing-row: var(--row-h);
+    --spacing-nav-item: var(--nav-item-h);
+    --container-content: var(--content-width);
+    --container-aside: var(--aside-width);
+    --container-column: var(--column-min);
+
+    /* Layers: `z-raised`, `z-sticky`, `z-shell`, `z-overlay` and `z-toast`. */
+    --z-index-raised: var(--layer-raised);
+    --z-index-sticky: var(--layer-sticky);
+    --z-index-shell: var(--layer-shell);
+    --z-index-overlay: var(--layer-overlay);
+    --z-index-toast: var(--layer-toast);
 }

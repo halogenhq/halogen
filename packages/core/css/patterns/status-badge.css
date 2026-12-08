@@ -1,0 +1,15 @@
+/*
+ * A status badge: a short state of a record, in the colour map's subtle tint for its colour, with an optional icon.
+ * It never wraps, and a long state ends in an ellipsis within its cell or card.
+ */
+
+@utility status-badge {
+    max-width: 100%;
+    gap: 0.25rem;
+    font-variant-numeric: tabular-nums;
+
+    & > [data-status-badge-label] {
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}

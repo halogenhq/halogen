@@ -7,7 +7,6 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 
 use super::select::as_text;
-use crate::form::layouts::at_least_one;
 use crate::form::{Field, FormValue, List, MAX_ITEMS_FOR_PROCESSING, field};
 use crate::model_column::ModelColumn;
 use crate::options::{EnumColumn, enum_options};
@@ -15,7 +14,7 @@ use crate::resource::RecordOptions;
 use laravel::validation::Rule;
 
 use crate::form::RuleKind;
-use crate::schema::{self, Breakpoints, GridDirection, Relationship, SelectOption};
+use crate::schema::{self, GridDirection, Relationship, Responsive, SelectOption};
 
 /// A choice of several options shown as checkboxes, bound to a list column of type `V`, such as
 /// `Json<Vec<String>>`, that a form can write (see [`FormValue`]) and that serializes. It writes the
@@ -35,7 +34,7 @@ use crate::schema::{self, Breakpoints, GridDirection, Relationship, SelectOption
 pub struct CheckboxList<M, V> {
     field: Field,
     options: Vec<SelectOption>,
-    columns: Breakpoints<u8>,
+    columns: Responsive<u8>,
     bulk_toggleable: bool,
     grid_direction: Option<GridDirection>,
     searchable: bool,
@@ -70,7 +69,7 @@ impl<M, V: FormValue> CheckboxList<M, V> {
         Self {
             field,
             options: Vec::new(),
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             bulk_toggleable: false,
             grid_direction: None,
             searchable: false,
@@ -168,10 +167,10 @@ impl<M, V: FormValue> CheckboxList<M, V> {
 }
 
 impl<M, V> CheckboxList<M, V> {
-    /// Lays the checkboxes out in columns: a number from the `sm` breakpoint up, or [`Breakpoints`]
-    /// of them. Each is at least one, and the list has one column below its first breakpoint.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    /// Lays the checkboxes out in columns: a number, of which the container shows as many as keep 14rem each, or
+    /// [`Responsive`] of them. Each is at least one, and the list has one column below the first.
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
@@ -340,6 +339,7 @@ mod tests {
     use super::*;
     use crate::form::{Form, FormComponent, Operation};
     use crate::model_column::fixtures::Post;
+    use crate::schema::ContainerSize;
 
     struct Column<T>(&'static str, PhantomData<T>);
 
@@ -363,10 +363,7 @@ mod tests {
 
     #[test]
     fn options_keep_their_order_in_columns() {
-        let schema = schema(tags().columns(Breakpoints {
-            md: Some(3),
-            ..Breakpoints::default()
-        }));
+        let schema = schema(tags().columns(Responsive::default().at(ContainerSize::Md, 3)));
         assert_eq!(schema["component"], "CheckboxList");
         assert_eq!(schema["options"][0], json!({ "value": "rust", "label": "Rust" }));
         assert_eq!(schema["columns"], json!({ "md": 3 }));
@@ -375,7 +372,7 @@ mod tests {
             assert!(schema.get(absent).is_none(), "{absent}");
         }
         let bulk = self::schema(tags().columns(0).bulk_toggleable().default(["go"]));
-        assert_eq!(bulk["columns"], json!({ "sm": 1 }));
+        assert_eq!(bulk["columns"], json!({ "default": 1 }));
         assert_eq!(bulk["bulkToggleable"], true);
         assert_eq!(bulk["default"], json!(["go"]));
     }

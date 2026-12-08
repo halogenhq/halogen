@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility};
+use super::{ColumnSpan, Responsive, Visibility};
 use crate::Component;
 
 /// Fields fused into one control under one label, such as a postal code and a city: they sit side
@@ -15,16 +15,19 @@ use crate::Component;
 pub struct FusedGroup {
     /// The label of the fused fields.
     pub label: String,
-    /// The columns that the fields share, at each breakpoint. Without them, the fields share one
+    /// The columns that the fields share, at each size of their container. Without them, the fields share one
     /// row.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// How many of its parent's grid columns the group spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the group starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the group sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the group is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -62,7 +65,7 @@ mod tests {
             json!({
                 "component": "FusedGroup",
                 "label": "Postal code and city",
-                "columns": { "sm": 3 },
+                "columns": { "default": 3 },
                 "children": [{ "component": "TextInput", "name": "postal_code", "label": "Label", "required": false }],
             })
         );

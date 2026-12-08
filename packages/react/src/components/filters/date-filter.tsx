@@ -22,7 +22,7 @@ import { CalendarIcon } from 'lucide-react';
 import { INPUT, POPUP, TIME_SEGMENTS } from '@/components/fields/date-time-picker';
 import type { FilterProps } from '@/components/filters/filter-select';
 import { Button } from '@/components/ui/button';
-import { CalendarMonths } from '@/components/ui/calendar';
+import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
@@ -155,10 +155,7 @@ export function DateFilter({ filter, value, onChange, labelId }: FilterProps) {
                         </DatePickerPreset>
                     ))}
                 </div>
-                <CalendarMonths
-                    previousLabel={t('forms.fields.date.previous_month')}
-                    nextLabel={t('forms.fields.date.next_month')}
-                />
+                <CalendarMonths />
             </DatePickerContent>
         </DatePicker>
     );

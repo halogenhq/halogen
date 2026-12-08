@@ -1,12 +1,15 @@
 import { recordTitle } from '@halogenhq/core';
 import type { Page } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
+import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { pathOf } from '@/components/actions/action-trigger';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { RecordView, type RecordViewProps } from '@/components/record-view';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useTranslator } from '@/lib/i18n';
+import { modalWidth } from '@/lib/modal-width';
 
 export type ViewModalProps = {
     /** The record's View page. */
@@ -22,7 +25,8 @@ export type ViewModalProps = {
 /**
  * The record's View page in a modal, for a `ViewAction` that opens in one: the page's resource, record, option labels,
  * file URLs and entries come as a partial reload of the page, which the server authorizes as a visit, and show its
- * infolist, or its form read-only. When they don't come, the user goes to the page instead.
+ * infolist, or its form read-only, in a dialog from `sm` up and a bottom sheet below it. When they don't come, the user
+ * goes to the page instead.
  */
 export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: ViewModalProps) {
     const t = useTranslator();
@@ -55,8 +59,8 @@ export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: Vie
     }, [path]);
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(next) => !next && onClosed()}>
-            <DialogContent className="sm:max-w-2xl!" finalFocus={finalFocus}>
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange} onOpenChangeComplete={(next) => !next && onClosed()}>
+            <ResponsiveDialogContent className={cn('@container', modalWidth(null, '2xl'))} finalFocus={finalFocus}>
                 {view ? (
                     <ModalView {...view} />
                 ) : (
@@ -67,8 +71,8 @@ export function ViewModal({ url, open, onOpenChange, finalFocus, onClosed }: Vie
                         </DialogTitle>
                     </DialogHeader>
                 )}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 
@@ -82,7 +86,7 @@ function ModalView(props: RecordViewProps) {
                 </DialogTitle>
             </DialogHeader>
             <div className="min-h-0 flex-1 overflow-y-auto">
-                <RecordView {...props} />
+                <RecordView {...props} fillsPage={false} />
             </div>
         </>
     );

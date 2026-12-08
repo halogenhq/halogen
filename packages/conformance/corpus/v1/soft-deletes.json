@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -52,7 +53,8 @@
                             "label": "Force delete",
                             "icon": "trash",
                             "color": "danger",
-                            "requiresConfirmation": true
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
                         }
                     ],
                     "toolbarActions": [],
@@ -65,7 +67,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "aboveContent",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -142,7 +152,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         }
                     ],
                     "filters": [
@@ -175,6 +186,7 @@
                             "icon": "trash",
                             "color": "danger",
                             "requiresConfirmation": true,
+                            "modalWidth": "md",
                             "deselectRecordsAfterCompletion": true
                         }
                     ],
@@ -187,7 +199,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "aboveContent",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

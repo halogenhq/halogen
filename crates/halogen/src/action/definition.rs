@@ -631,6 +631,7 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
             .map_or_else(|| default_label(name), Label::text);
         self.trigger.apply(&mut action, label);
         self.modal.apply(&mut action);
+        action.modal_width = action.modal_width.or_else(|| action.default_modal_width());
         action
     }
 }
@@ -697,6 +698,7 @@ mod tests {
                 "icon": "send",
                 "color": "success",
                 "requiresConfirmation": true,
+                "modalWidth": "md",
             })
         );
     }
@@ -724,8 +726,8 @@ mod tests {
     }
 
     #[test]
-    fn a_trigger_shows_as_a_badge_outlined_sized_and_labeled_from_a_breakpoint() {
-        use crate::schema::{ActionSize, Breakpoint, IconPosition};
+    fn a_trigger_shows_as_a_badge_outlined_sized_and_labeled_from_a_size() {
+        use crate::schema::{ActionSize, ContainerSize, IconPosition};
 
         let schema = |definition: ActionDefinition<()>| serde_json::to_value(definition.to_schema("pending")).unwrap();
         let badge = schema(
@@ -742,7 +744,7 @@ mod tests {
                 .outlined()
                 .size(ActionSize::Large)
                 .icon_position(IconPosition::After)
-                .labeled_from(Breakpoint::Md),
+                .labeled_from(ContainerSize::Md),
         );
         assert_eq!(button["outlined"], json!(true));
         assert_eq!(button["size"], json!("lg"));

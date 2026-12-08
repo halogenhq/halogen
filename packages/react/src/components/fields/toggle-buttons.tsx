@@ -1,4 +1,4 @@
-import { errorId, type ActionSize, type Color, type FieldProps, type ToggleButtons } from '@halogenhq/core';
+import { colorClass, errorId, type ActionSize, type FieldProps, type ToggleButtons } from '@halogenhq/core';
 import { cn } from 'cn';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { choiceLayout, gridColumns } from '@/components/fields/grid';
@@ -8,16 +8,6 @@ import { FieldError, FieldSet } from '@/components/ui/field';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
-
-/** A chosen button's color: `primary` unless the field sets one for its option. */
-const pressedColors: Record<Color, string> = {
-    primary: 'data-pressed:border-primary data-pressed:bg-primary data-pressed:text-primary-foreground',
-    gray: 'data-pressed:border-gray data-pressed:bg-gray data-pressed:text-gray-foreground',
-    success: 'data-pressed:border-success data-pressed:bg-success data-pressed:text-success-foreground',
-    warning: 'data-pressed:border-warning data-pressed:bg-warning data-pressed:text-warning-foreground',
-    danger: 'data-pressed:border-danger data-pressed:bg-danger data-pressed:text-danger-foreground',
-    info: 'data-pressed:border-info data-pressed:bg-info data-pressed:text-info-foreground',
-};
 
 /** The toggle's size for each of an action's: the form's controls are `md`. */
 const sizes: Record<ActionSize, 'sm' | 'default' | 'lg'> = { xs: 'sm', sm: 'sm', md: 'default', lg: 'lg' };
@@ -86,7 +76,7 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                             disabled={disabledOptions.includes(option.value) || undefined}
                             aria-invalid={!!error}
                             className={cn(
-                                pressedColors[colors[option.value] ?? 'primary'],
+                                colorClass(colors[option.value] ?? 'primary', 'pressed'),
                                 (fullWidth || layout) && 'flex-1',
                             )}
                         >

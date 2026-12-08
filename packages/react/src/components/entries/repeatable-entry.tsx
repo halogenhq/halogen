@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 /** Renders the components of a schema in a grid of `columns` columns, with the values and URLs of `states`. */
 export type RenderSchema = (
     components: AnyComponent[],
-    columns: grid.Responsive<number>,
+    columns: grid.PerSize<number>,
     states: EntryStates,
 ) => ReactNode;
 

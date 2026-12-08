@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, ColumnSpan, Visibility};
+use super::{ColumnSpan, Responsive, Visibility};
 
 /// A bulleted list of lines among a form's components, which writes nothing.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -13,11 +13,14 @@ pub struct UnorderedList {
     /// The lines, in order.
     pub items: Vec<String>,
     /// How many of its parent's grid columns the list spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the list starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the list sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the list is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,

@@ -1,7 +1,9 @@
 import type { BreadcrumbItem as Crumb, NavigationPlace } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
-import { ArrowLeftIcon } from 'lucide-react';
+import { useShortcutHint } from '@ui-sdk/react/shortcuts';
+import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy, Suspense } from 'react';
+import { SidebarToggle } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
@@ -14,8 +16,9 @@ import {
     BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb';
 import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/kbd';
 import { Separator } from '@/components/ui/separator';
-import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 
 // Only a panel with its navigation in the topbar draws it, and only from the sidebar's breakpoint up.
@@ -24,33 +27,36 @@ const TopNavigation = lazy(() =>
 );
 
 /**
- * The bar above a page, which sticks to the top of the window as the page scrolls. With the navigation in the
- * sidebar, it holds the sidebar's toggle, the page's breadcrumbs and the bell. With the navigation in the topbar, it
- * holds the brand and the navigation in their place, and below the sidebar's breakpoint the toggle of the sidebar that
- * opens over the page; without navigation, the brand and the breadcrumbs. The user menu ends it when the panel places
- * it here.
+ * The bar above a page, as high as the `--topbar-height` token, which sticks to the top of the window as the page
+ * scrolls (U9). With the navigation in the sidebar, it holds the sidebar's toggle and the page's breadcrumbs; with the
+ * navigation in the topbar, the brand and the navigation in their place, and below the sidebar's breakpoint the toggle
+ * of the sidebar that opens over the page; without navigation, the brand and the breadcrumbs. Its end holds the search
+ * field, which opens the command palette as ⌘K does, then the bell and the user menu as the user's avatar, unless the
+ * panel places those at the sidebar's foot.
  */
 export function AppSidebarHeader({
     title,
     breadcrumbs,
     place,
+    onSearch,
 }: {
     title: string;
     breadcrumbs: Crumb[];
     place: NavigationPlace;
+    /** Opens the command palette. */
+    onSearch: () => void;
 }) {
     const { panel } = usePage().props;
-    const { isMobile } = useSidebar();
+    const { overPage } = useShellSidebar();
     // A sidebar that never collapses has its toggle only where it opens over the page.
     const toggle =
-        place === 'sidebar' ? isMobile || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && isMobile;
+        place === 'sidebar' ? overPage || panel.sidebar?.collapsible !== 'none' : place === 'topbar' && overPage;
 
     return (
-        // It inherits the inset's rounded corners, which its background would otherwise cover.
-        <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 rounded-t-[inherit] border-b bg-background px-4">
+        <header className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page">
             {toggle && (
                 <>
-                    <SidebarTrigger className="-ms-1" />
+                    <SidebarToggle />
                     <Separator orientation="vertical" className="me-2 data-vertical:h-4 data-vertical:self-center" />
                 </>
             )}
@@ -67,7 +73,7 @@ export function AppSidebarHeader({
                 </Link>
             )}
             {place === 'topbar' ? (
-                !isMobile && (
+                !overPage && (
                     <Suspense>
                         <TopNavigation />
                     </Suspense>
@@ -76,10 +82,35 @@ export function AppSidebarHeader({
                 <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
+                <SearchField onOpen={onSearch} />
                 <DatabaseNotificationsTrigger placement="topbar" />
                 <NavUser placement="topbar" />
             </div>
         </header>
+    );
+}
+
+/**
+ * The top bar's search field, a button that looks like one and opens the command palette, with the hint of its
+ * shortcut, ⌘K on Apple's devices and Ctrl+K elsewhere. Below `md` it keeps its icon alone, named by its label.
+ */
+function SearchField({ onOpen }: { onOpen: () => void }) {
+    const t = useTranslator();
+    const hint = useShortcutHint('mod+k');
+    return (
+        <Button
+            variant="outline"
+            aria-haspopup="dialog"
+            aria-keyshortcuts={hint.ariaKeyshortcuts}
+            onClick={onOpen}
+            className="bg-card text-muted-foreground max-md:size-8 max-md:px-0 md:w-56 md:justify-start"
+        >
+            <SearchIcon aria-hidden="true" />
+            <span className="max-md:sr-only">{t('layout.search')}</span>
+            <Kbd aria-hidden="true" className="ms-auto max-md:hidden">
+                {hint.text}
+            </Kbd>
+        </Button>
     );
 }
 
@@ -99,7 +130,7 @@ export function PageBreadcrumbs({ title, breadcrumbs }: { title: string; breadcr
     return (
         <>
             {crumbs.length > 0 && (
-                <Breadcrumb className="hidden min-w-0 sm:block">
+                <Breadcrumb aria-label={t('layout.breadcrumbs')} className="hidden min-w-0 sm:block">
                     <BreadcrumbList className="flex-nowrap">
                         {crumbs.map((crumb, index) => (
                             <Fragment key={index}>

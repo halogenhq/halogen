@@ -14,6 +14,7 @@ import { CopyIcon, EyeIcon, EyeOffIcon } from 'lucide-react';
 import { useState, type ChangeEvent } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { AffixActions, useHasAffixActions } from '@/components/fields/form-actions';
+import { controlState, groupControlState } from '@/components/fields/control-state';
 import { Icon } from '@/components/icon';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -29,8 +30,8 @@ import { useTranslator } from '@/lib/i18n';
 import { cn } from 'cn';
 
 /** A text prefix or suffix sits on a muted add-on of its own, apart from what the user types. */
-const MUTED_PREFIX = 'self-stretch rounded-s-[inherit] border-e border-input-border bg-inset pe-2.5';
-const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input-border bg-inset ps-2.5';
+const MUTED_PREFIX = 'self-stretch rounded-s-[inherit] border-e border-input bg-inset pe-2.5';
+const MUTED_SUFFIX = 'self-stretch rounded-e-[inherit] border-s border-input bg-inset ps-2.5';
 
 /**
  * A single-line input of text, a number or a password. A number input writes a JSON number, or `null` when it is
@@ -111,8 +112,8 @@ export function TextInputField(props: FieldProps<TextInput>) {
             <FieldHeading component={component} id={id} />
             {prefix || suffix || prefixIcon || suffixIcon || revealable || copy || hasActions ? (
                 // A disabled group is inactive as a whole, its prefix and suffix included.
-                <InputGroup aria-disabled={disabled || undefined}>
-                    <InputGroupInput {...input} />
+                <InputGroup aria-disabled={disabled || undefined} className={controlState({ readOnly, disabled })}>
+                    <InputGroupInput {...input} className={groupControlState({ disabled })} />
                     {(prefix || prefixIcon) && (
                         <InputGroupAddon align="inline-start" className={cn(prefix && MUTED_PREFIX)}>
                             {prefix && <InputGroupText>{prefix}</InputGroupText>}
@@ -144,7 +145,7 @@ export function TextInputField(props: FieldProps<TextInput>) {
                     <AffixActions actions={suffixActions} align="inline-end" />
                 </InputGroup>
             ) : (
-                <Input {...input} />
+                <Input {...input} className={controlState({ readOnly, disabled })} />
             )}
             {listId && (
                 <datalist id={listId}>

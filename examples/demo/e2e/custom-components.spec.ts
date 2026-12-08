@@ -1,12 +1,13 @@
 // What hosts and plugins add to the panel. On every renderer: the Redirects plugin's render hook ends the sidebar's
 // navigation with its notice, a custom element of the plugin's own module, which passes axe; the dashboard's
-// navigation item shows the Forge's anvil, an icon node that the asset module registers; and the layout, navigation,
+// navigation item shows the Forge's anvil, lucide's, that `Panel::icons` gives it; and the layout, navigation,
 // page header, table and form carry their `data-halogen-*` hooks. On React, the demo's asset module registers a page,
 // a field, a column and an entry as React components: the Calendar page renders inside the persistent layout, with no
-// document swap and the sidebar left mounted, drawn by the panel's exported card and badge and styled by utilities
-// that only the demo's theme compiles; the venue form's map picker gets its typed props and round-trips its value
-// through a save, which the location column in the venue's card and the View page's location entry then show. The seed's
-// meetups fall in every month. The React scenario creates a venue named for the run.
+// document swap and the sidebar left mounted, drawn by the panel's exported section and badge and styled by utilities
+// that only the demo's theme compiles; the venue form's map picker draws its map, places the venue where it is
+// clicked, gets its typed props and round-trips its value through a save, which the location column in the venue's
+// card and the View page's location entry then show. The seed's meetups fall in every month. The React scenario
+// creates a venue named for the run.
 import { audit, cards, expect, logIn, test } from './support';
 
 declare global {
@@ -34,8 +35,8 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
             .getByRole('link', { name: 'Dashboard' })
             .getByRole('img', { includeHidden: true })
             .evaluate((icon) => [...icon.children].map((path) => path.getAttribute('d'))),
-        "the dashboard's item draws the icon node that `Panel::icons` gives it, which the asset module registers",
-    ).toContain('M4.5 7.5h15v3H15V21H9V10.5H4.5z');
+        "the dashboard's item draws lucide's anvil, which `Panel::icons` gives it in place of the panel's own",
+    ).toContain('M9 12v5');
     await expect(
         page.locator('[data-halogen-layout]').locator('[data-halogen-navigation]'),
         'the layout and its navigation',
@@ -110,7 +111,12 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await page.getByLabel('Country', { exact: true }).fill('VN');
     const latitude = page.getByRole('spinbutton', { name: 'Latitude' });
     const longitude = page.getByRole('spinbutton', { name: 'Longitude' });
-    await expect(page.getByText('Zoom 12'), 'the map picker shows the zoom of its props').toHaveCount(1);
+    // The map opens at the center of the typed props, so a click on its middle places the venue there (B16).
+    const map = page.getByRole('region', { name: 'Map: click to place the venue' });
+    await expect(map, 'the map picker draws its map').toBeVisible();
+    await map.click();
+    await expect(latitude, 'a click on the map writes its latitude').toHaveValue(/^21\.0[23]/);
+    await expect(longitude, 'and its longitude').toHaveValue(/^105\.8[45]/);
     await page.getByRole('button', { name: 'Use the center' }).click();
     await expect(latitude, 'the center comes from the typed props').toHaveValue('21.0285');
     await expect(longitude, 'the center comes from the typed props').toHaveValue('105.8542');

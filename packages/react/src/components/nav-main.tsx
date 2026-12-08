@@ -1,4 +1,5 @@
 import {
+    colorClass,
     hasActiveChild,
     isWriting,
     linkCacheTags,
@@ -10,7 +11,6 @@ import {
 import { Link, router, usePage } from '@inertiajs/react';
 import { ChevronRightIcon, FileTextIcon, LayoutGridIcon } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { badgeColor } from '@/components/columns/color';
 import { AliasedIcon, Icon } from '@/components/icon';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import {
@@ -31,9 +31,9 @@ import {
     SidebarMenuSub,
     SidebarMenuSubButton,
     SidebarMenuSubItem,
-    useSidebar,
 } from '@/components/ui/sidebar';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { useShellSidebar } from '@/hooks/use-shell-sidebar';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -151,10 +151,9 @@ function useGroupState(path: string): [(group: NavigationGroup) => boolean, (lab
  */
 export function NavMain() {
     const { path, link, home, ungrouped, grouped } = useNavLinks();
-    const { state, isMobile } = useSidebar();
+    const { collapsed } = useShellSidebar();
     const [isOpen, setOpen] = useGroupState(path);
     const t = useTranslator();
-    const collapsed = state === 'collapsed' && !isMobile;
 
     return (
         <nav aria-label={t('layout.navigation')} data-halogen-navigation="">
@@ -310,7 +309,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                     <SidebarMenuItem key={item.url}>
                         <SidebarMenuButton
                             isActive={item.active || (collapsed && item.childActive)}
-                            tooltip={item.label}
+                            tooltip={collapsed ? item.label : undefined}
                             className={badge && 'pe-8'}
                             render={linkElement(path, item, badge)}
                         >
@@ -319,11 +318,7 @@ function NavLinks({ path, collapsed, links }: { path: string; collapsed: boolean
                         </SidebarMenuButton>
                         {item.badge && (
                             <>
-                                <SidebarMenuBadge
-                                    id={badge}
-                                    // Beside the item's own button, above its children.
-                                    className={item.children.length > 0 ? 'top-[calc(var(--nav-item-h)/2)]' : undefined}
-                                >
+                                <SidebarMenuBadge id={badge}>
                                     <Badge badge={item.badge} />
                                 </SidebarMenuBadge>
                                 <BadgeDot />
@@ -367,7 +362,9 @@ function NavChildren({ path, links }: { path: string; links: NavLink[] }) {
 
 /** An item's badge, with what it counts in a tooltip, which assistive technology reads with the item. */
 export function Badge({ badge }: { badge: NavigationBadge }) {
-    const label = <span className={`rounded-md px-1.5 ${badgeColor(badge.color ?? 'primary')}`}>{badge.label}</span>;
+    const label = (
+        <span className={`rounded-md px-1.5 ${colorClass(badge.color ?? 'primary', 'subtle')}`}>{badge.label}</span>
+    );
     if (!badge.tooltip) return label;
     return (
         <Tooltip>

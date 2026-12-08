@@ -1,7 +1,7 @@
 //! The Forge's own look (T44.5): the theme that Tailwind compiles from Halogen's stylesheet and the
 //! asset module's components, which the panel loads in place of its own stylesheet at the theme's
-//! content hash, and the anvil of the logo, which the asset module draws on the dashboard's navigation
-//! item.
+//! content hash, and the anvil of the logo on the dashboard's navigation item, from lucide's set like
+//! the panel's other icons (U15).
 
 use app::models::Role;
 use halogen::testing::prelude::*;
@@ -34,9 +34,10 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
 async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    app.get("/admin").acting_as(&editor).await.assert_halogen().equals(
-        "panel.icons",
-        json!({ "dashboardNavigationItem": "custom:forge-anvil" }),
-    );
+    app.get("/admin")
+        .acting_as(&editor)
+        .await
+        .assert_halogen()
+        .equals("panel.icons", json!({ "dashboardNavigationItem": "anvil" }));
     Ok(())
 }

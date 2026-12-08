@@ -60,7 +60,7 @@ export function SelectColumnCell({ column, value, write }: ColumnCellProps<Selec
                             <Button
                                 variant="outline"
                                 size="sm"
-                                className="w-full justify-between border-input-border bg-input font-normal"
+                                className="w-full justify-between border-input bg-transparent dark:bg-input/30 font-normal"
                             />
                         }
                     >

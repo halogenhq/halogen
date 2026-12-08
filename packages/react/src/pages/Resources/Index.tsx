@@ -57,7 +57,7 @@ export default function Index({
     const saved = [...RECORD_PROPS, 'tabCounts', ...widgetProps];
     return (
         <SubNavigation items={subNavigation}>
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-region">
                 <Widgets widgets={headerWidgets} />
                 <DataTable
                     resource={resource}
@@ -130,9 +130,12 @@ Index.layout = (props: Props & SharedProps): LayoutProps => {
             maxContentWidth: resource.maxContentWidth,
             breadcrumbs: parents.length ? [...parents, { title: resource.navigationLabel }] : undefined,
             actions: (
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                    <ResourceHeaderActions resource={resource} actions={headerActions} states={actionStates} />
-                    {canCreate &&
+                <ResourceHeaderActions
+                    resource={resource}
+                    actions={headerActions}
+                    states={actionStates}
+                    primary={
+                        canCreate &&
                         (simple ? (
                             <CreateInModal label={label} />
                         ) : (
@@ -140,8 +143,9 @@ Index.layout = (props: Props & SharedProps): LayoutProps => {
                                 <PlusIcon />
                                 {label}
                             </Button>
-                        ))}
-                </div>
+                        ))
+                    }
+                />
             ),
         },
         heading,

@@ -1,10 +1,11 @@
-import { errorId, type Color, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
+import { colorClass, errorId, type FieldProps, type SplitKey, type TagsInput } from '@halogenhq/core';
 import type { ComboboxQueryChangeReason } from '@ui-sdk/react/combobox';
 import { cn } from 'cn';
 import { ArrowLeftIcon, ArrowRightIcon } from 'lucide-react';
 import { useId, useState, type KeyboardEvent } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { SortableHandle, SortableInstructions, SortableItem, SortableList } from '@/components/fields/sortable';
+import { ChipRemove } from '@/components/patterns/chip-remove';
 import { Button } from '@/components/ui/button';
 import {
     Combobox,
@@ -24,15 +25,6 @@ import { useTranslator } from '@/lib/i18n';
 const LEAVING = new Set<ComboboxQueryChangeReason>(['focus-out', 'outside-press', 'window-blur']);
 
 /** A chip's color, which the field's `color` sets. */
-const chipColors: Record<Color, string> = {
-    primary: 'bg-primary-subtle text-primary-text',
-    gray: 'bg-gray-subtle text-gray-text',
-    success: 'bg-success-subtle text-success-text',
-    warning: 'bg-warning-subtle text-warning-text',
-    danger: 'bg-danger-subtle text-danger-text',
-    info: 'bg-info-subtle text-info-text',
-};
-
 /**
  * The field's tags, on UI SDK's Combobox with `multiple` and free values: each tag is a chip with a button that removes
  * it, Enter adds the text typed as a tag, Backspace in the empty input removes the last one, and the arrow keys move
@@ -106,9 +98,11 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                                 <ComboboxChip
                                     key={tag}
                                     value={tag}
-                                    showRemove={editable}
-                                    removeLabel={t('forms.fields.tags.remove', { label: tag })}
-                                    className={cn(component.color && chipColors[component.color], sortable && 'ps-0')}
+                                    showRemove={false}
+                                    className={cn(
+                                        component.color && colorClass(component.color, 'subtle'),
+                                        sortable && 'ps-0',
+                                    )}
                                     render={sortable ? <SortableItem value={tag} /> : undefined}
                                 >
                                     {sortable && (
@@ -150,6 +144,7 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                                             </Button>
                                         </>
                                     )}
+                                    {editable && <ChipRemove label={t('forms.fields.tags.remove', { label: tag })} />}
                                 </ComboboxChip>
                             );
                             if (!sortable) return chosen.map(chip);

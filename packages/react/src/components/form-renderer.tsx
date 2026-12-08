@@ -17,7 +17,7 @@ import {
     shownFields,
     siblingChoices,
     type AnyComponent,
-    type Breakpoints,
+    type Responsive,
     type BuiltinComponent,
     type ColumnSpan,
     type ContentComponent,
@@ -36,6 +36,7 @@ import {
     type OptionLabels,
     type Tab,
 } from '@halogenhq/core';
+import { pageCards } from '@halogenhq/core/page-cards';
 import type { UploadTarget } from '@halogenhq/core/upload';
 import { router } from '@inertiajs/react';
 import { cn } from 'cn';
@@ -69,8 +70,8 @@ type Props = {
     optionLabels?: OptionLabels;
     /** The URLs that the record's entries link to, by name. */
     entryUrls?: Record<string, string>;
-    /** The form's `columns`, two from the `sm` breakpoint up unless set. */
-    columns?: Breakpoints<number>;
+    /** The form's `columns`, or for components without a form's schema, as an action's modal, `formColumns`. */
+    columns?: Responsive<number>;
     /** The route key of the record being edited, which a relationship select that ignores it leaves out. */
     recordKey?: string;
     /**
@@ -80,13 +81,16 @@ type Props = {
     files?: { target: UploadTarget; urls?: FileUrls };
     /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
     tableOfContents?: boolean;
-    /** Whether the form is a page's, whose sections then reach the screen's edges below the `sm` breakpoint. */
+    /**
+     * Whether the form is a page's, which shows its components in cards: its sections are cards, and the components
+     * between them sit in a card of their own, so that nothing stands loose on the page.
+     */
     fillsPage?: boolean;
 };
 
-/** What every component of the form renders with, inside layouts or not: its columns at each breakpoint. */
+/** What every component of the form renders with, inside layouts or not: its columns at each container size. */
 type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOfContents' | 'fillsPage'>> & {
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     recordKey?: string;
     files?: Props['files'];
     /** What the ids of the controls start with: a repeater item's path, such as `members.0.`. */
@@ -103,13 +107,15 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOf
     inlineLabel?: boolean;
     /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
     nested?: boolean;
-    /** Whether a section among the components reaches the screen's edges below `sm`. */
-    fillsPage?: boolean;
     /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
     fused?: boolean;
 };
 
-const formColumns: Breakpoints<number> = { sm: 2 };
+/**
+ * The columns of components that come without a form's schema, as an action's modal does: those that a bare
+ * `columns(2)` gives a form, as many of two as keep 14rem each.
+ */
+const formColumns: Responsive<number> = { default: 1, md: 2 };
 
 const settled: FieldState = { hidden: false, required: false, disabled: false };
 
@@ -219,7 +225,6 @@ export function FormRenderer({
         columns: grid.gridColumns(columns),
         recordKey,
         files,
-        fillsPage,
     };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
@@ -227,13 +232,17 @@ export function FormRenderer({
     useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
     const form = (
         <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            {fillsPage ? (
+                <Cards components={store.components} context={context} />
+            ) : (
+                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            )}
         </grid.GridLayout>
     );
     return (
         <FormActionsProvider value={store}>
             {tableOfContents ? (
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-sections">
                     <TableOfContents headings={sectionHeadings(store.components, context)} />
                     {form}
                 </div>
@@ -245,7 +254,7 @@ export function FormRenderer({
 }
 
 /**
- * The components of a grid of `columns` columns at each breakpoint. Each spans its `columnSpan`, or else `fallback`,
+ * The components of a grid of `columns` columns at each container size. Each spans its `columnSpan`, or else `fallback`,
  * from its `columnStart`. In the row of a `flex`, each takes its place in the row instead.
  */
 function Items({
@@ -256,7 +265,7 @@ function Items({
     flex: row,
 }: {
     components: AnyComponent[];
-    columns: grid.Responsive<number>;
+    columns: grid.PerSize<number>;
     fallback: ColumnSpan;
     context: Context;
     flex?: Flex;
@@ -374,6 +383,44 @@ function Items({
 }
 
 /**
+ * The components of a page's form in cards (core's `pageCards`): the components that draw their own card show as they
+ * are, and each run of the components between them sits in a card of its own, in the form's columns, where a section
+ * is drawn flat.
+ */
+function Cards({ components, context }: { components: AnyComponent[]; context: Context }) {
+    return pageCards(components, context.store.operation).map((card, index) =>
+        card.framed ? (
+            <Items
+                key={index}
+                components={card.components}
+                columns={context.columns}
+                fallback="full"
+                context={context}
+            />
+        ) : (
+            <div
+                key={index}
+                hidden={card.components.every((component) => isHidden(component, context))}
+                className="col-span-full min-w-0"
+            >
+                <div className="section-card">
+                    <div className="section-body">
+                        <grid.GridLayout columns={context.columns}>
+                            <Items
+                                components={card.components}
+                                columns={context.columns}
+                                fallback="full"
+                                context={{ ...context, nested: true }}
+                            />
+                        </grid.GridLayout>
+                    </div>
+                </div>
+            </div>
+        ),
+    );
+}
+
+/**
  * A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own,
  * and those of a grid, a group, a fieldset or fused fields in their own, taking one column each by default. A flex
  * puts its components in a row, a group has no chrome, and a section inside a card is drawn flat.
@@ -382,7 +429,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     const { operation, errors } = context.store;
     const laidOut = (
         children: AnyComponent[],
-        own: Breakpoints<number> | undefined,
+        own: Responsive<number> | undefined,
         context: Context,
         className?: string,
     ) => {
@@ -398,7 +445,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
             </grid.GridLayout>
         );
     };
-    const ownColumns = (children: AnyComponent[], columns: Breakpoints<number> | undefined, inner = context) => {
+    const ownColumns = (children: AnyComponent[], columns: Responsive<number> | undefined, inner = context) => {
         const all = grid.gridColumns(columns ?? {});
         return (
             <grid.GridLayout columns={all}>
@@ -419,9 +466,8 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     onSave={saveAlone && (() => saveAlone(fields))}
                     saving={processing || uploading}
                     nested={context.nested}
-                    fillsPage={context.fillsPage}
                 >
-                    {laidOut(component.children, component.columns, { ...context, nested: true, fillsPage: false })}
+                    {laidOut(component.children, component.columns, { ...context, nested: true })}
                 </section.SectionLayout>
             );
         }
@@ -443,11 +489,11 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         case 'Fieldset':
             return (
                 <fieldset.FieldsetLayout component={component}>
-                    {ownColumns(component.children, component.columns, { ...context, fillsPage: false })}
+                    {ownColumns(component.children, component.columns)}
                 </fieldset.FieldsetLayout>
             );
         case 'FusedGroup': {
-            const fused = { ...context, fused: true, fillsPage: false };
+            const fused = { ...context, fused: true };
             return (
                 <fusedGroup.FusedGroupLayout
                     component={component}
@@ -461,7 +507,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         }
         case 'Tabs': {
             const contained = component.contained ?? true;
-            const inner = contained ? { ...context, nested: true, fillsPage: false } : context;
+            const inner = contained ? { ...context, nested: true } : context;
             return (
                 <Suspense fallback={<LayoutPlaceholder />}>
                     <TabsLayout
@@ -793,7 +839,6 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                     fieldPath: `${path}.`,
                                     siblings,
                                     nested: true,
-                                    fillsPage: false,
                                     fused: false,
                                 }}
                             />
@@ -823,7 +868,6 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                         fieldPath: `${path}.${block.name}.`,
                                         siblings,
                                         nested: true,
-                                        fillsPage: false,
                                         fused: false,
                                     }}
                                 />
@@ -896,16 +940,16 @@ function isHiddenByConditions(component: LayoutComponent | ContentComponent, val
 }
 
 /**
- * From the `sm` breakpoint up, the classes that put a field's label beside its control when the field or a layout
+ * Once its grid is `sm` wide, the classes that put a field's label beside its control when the field or a layout
  * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
  * other two, under one another. A popup that renders in place keeps out of the grid.
  */
 function inlineLabel(component: FormField, context: Context) {
     if (!component.inlineLabel && !context.inlineLabel) return undefined;
     return cn(
-        'sm:[&>[role=group]]:grid sm:[&>[role=group]]:grid-cols-3 sm:[&>[role=group]]:items-start sm:[&>[role=group]]:gap-x-4',
-        'sm:[&>[role=group]>:not([popover])]:col-span-2 sm:[&>[role=group]>:not([popover])]:col-start-2',
-        'sm:[&>[role=group]>:first-child]:col-span-1 sm:[&>[role=group]>:first-child]:col-start-1 sm:[&>[role=group]>:first-child]:row-start-1 sm:[&>[role=group]>:first-child]:pt-2',
+        '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3 @sm:[&>[role=group]]:items-start @sm:[&>[role=group]]:gap-x-4',
+        '@sm:[&>[role=group]>:not([popover])]:col-span-2 @sm:[&>[role=group]>:not([popover])]:col-start-2',
+        '@sm:[&>[role=group]>:first-child]:col-span-1 @sm:[&>[role=group]>:first-child]:col-start-1 @sm:[&>[role=group]>:first-child]:row-start-1 @sm:[&>[role=group]>:first-child]:pt-2',
     );
 }
 
@@ -954,7 +998,7 @@ function ControlPlaceholder() {
     return (
         <div
             aria-hidden="true"
-            className="h-(--control-h) animate-pulse rounded-lg border border-input-border bg-muted/40 motion-reduce:animate-none"
+            className="h-(--control-h) animate-pulse rounded-lg border border-input bg-muted/40 motion-reduce:animate-none"
         />
     );
 }
@@ -990,9 +1034,9 @@ function EditorPlaceholder({ component, id }: { component: FieldBase; id: string
             <FieldHeading component={component} id={id} />
             <div
                 role="status"
-                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input-border bg-muted/40"
+                className="flex animate-pulse flex-col overflow-hidden rounded-lg border border-input bg-muted/40"
             >
-                <div className="h-9 border-b border-input-border" />
+                <div className="h-9 border-b border-input" />
                 <div className="min-h-40" />
                 <span className="sr-only">{t('forms.fields.editor.loading', { label: component.label })}</span>
             </div>

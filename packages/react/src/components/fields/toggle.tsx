@@ -1,40 +1,10 @@
-import { errorId, type Color, type FieldProps, type Toggle } from '@halogenhq/core';
+import { colorClass, errorId, type FieldProps, type Toggle } from '@halogenhq/core';
 import { cn } from 'cn';
 import type { ComponentProps } from 'react';
 import { Icon } from '@/components/icon';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldContent, FieldError } from '@/components/ui/field';
 import { Switch } from '@/components/ui/switch';
-
-/** The track's color while the switch is on: `primary` unless the field sets one. */
-const onColors: Record<Color, string> = {
-    primary: 'data-checked:bg-primary',
-    gray: 'data-checked:bg-gray',
-    success: 'data-checked:bg-success',
-    warning: 'data-checked:bg-warning',
-    danger: 'data-checked:bg-danger',
-    info: 'data-checked:bg-info',
-};
-
-/** The track's color while the switch is off: `gray` unless the field sets one. */
-const offColors: Record<Color, string> = {
-    primary: 'data-unchecked:bg-primary',
-    gray: 'data-unchecked:bg-input-border',
-    success: 'data-unchecked:bg-success',
-    warning: 'data-unchecked:bg-warning',
-    danger: 'data-unchecked:bg-danger',
-    info: 'data-unchecked:bg-info',
-};
-
-/** The icon's color in the thumb, which matches the track. */
-const iconColors: Record<Color, string> = {
-    primary: 'text-primary',
-    gray: 'text-gray',
-    success: 'text-success',
-    warning: 'text-warning',
-    danger: 'text-danger',
-    info: 'text-info',
-};
 
 /** The switch's look: the thumb's icons and the track's colors, on and off. */
 type SwitchLook = Pick<Toggle, 'onIcon' | 'offIcon' | 'onColor' | 'offColor'>;
@@ -58,7 +28,11 @@ export function ToggleSwitch({
     const offTrack = offColor ?? 'gray';
     return (
         <span className="relative inline-flex w-fit shrink-0">
-            <Switch checked={on} className={cn(onColors[onTrack], offColors[offTrack], className)} {...props} />
+            <Switch
+                checked={on}
+                className={cn(colorClass(onTrack, 'checked'), colorClass(offTrack, 'unchecked'), className)}
+                {...props}
+            />
             {icon && (
                 <span
                     aria-hidden="true"
@@ -66,7 +40,7 @@ export function ToggleSwitch({
                     className={cn(
                         'pointer-events-none absolute top-1/2 flex size-2.5 -translate-y-1/2 overflow-hidden [&>svg]:size-full',
                         on ? 'end-1' : 'start-1',
-                        iconColors[on ? onTrack : offTrack],
+                        colorClass(on ? onTrack : offTrack, 'solidText'),
                     )}
                 >
                     <Icon name={icon} />

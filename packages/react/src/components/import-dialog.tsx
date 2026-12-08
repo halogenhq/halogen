@@ -4,14 +4,8 @@ import { router } from '@inertiajs/react';
 import { DownloadIcon, LoaderCircleIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import {
     Field,
     FieldDescription,
@@ -95,8 +89,8 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
     ].filter(Boolean);
 
     return (
-        <Dialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
-            <DialogContent className="sm:max-w-lg!">
+        <ResponsiveDialog open={open} onOpenChange={(next) => !processing && onOpenChange(next)}>
+            <ResponsiveDialogContent className="sm:max-w-lg!">
                 <DialogHeader>
                     <DialogTitle>{t('imports.dialog.heading', { label })}</DialogTitle>
                     <DialogDescription>{t('imports.dialog.description', { max: importer.maxRows })}</DialogDescription>
@@ -180,7 +174,7 @@ export function ImportDialog({ importer, url, slug, label, open, onOpenChange }:
                         {t('imports.dialog.submit')}
                     </Button>
                 </DialogFooter>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

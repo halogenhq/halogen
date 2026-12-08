@@ -1,24 +1,16 @@
-import type {
-    Action,
-    ActionItem,
-    RecordActionState,
-    Records,
-    RecordVersions,
-    Resource,
-    TableQuery,
-} from '@halogenhq/core';
+import type { Action, RecordActionState, Records, RecordVersions, Resource, TableQuery } from '@halogenhq/core';
 import { filterParams } from '@halogenhq/core/filters';
 import { recordsTotal, selectionCount } from '@halogenhq/core/table';
 import { usePage } from '@inertiajs/react';
-import { cn } from 'cn';
-import { XIcon } from 'lucide-react';
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { ActionGroupMenu, actionsOf } from '@/components/actions/action-group-menu';
 import type { ActionRunner, RunOptions } from '@/components/actions/action-runner';
-import { ActionTrigger } from '@/components/actions/action-trigger';
+import { ActionMenuItem, ActionTrigger } from '@/components/actions/action-trigger';
 import { actionLabel, builtinName } from '@/components/actions/builtin-actions';
 import { useResourceActions } from '@/components/actions/header-actions';
-import { Button } from '@/components/ui/button';
+import { SelectionBar } from '@/components/patterns/selection-bar';
+import { Toolbar, type ToolbarItem } from '@/components/patterns/toolbar';
+import { DropdownMenuGroup, DropdownMenuLabel } from '@/components/ui/dropdown-menu';
 import type { BulkSelection } from '@/hooks/use-bulk-selection';
 import { useTranslator } from '@/lib/i18n';
 import { toast } from '@/lib/toast';
@@ -41,28 +33,23 @@ type Props = {
     states: Record<string, RecordActionState>;
     /** The version of each record of the page that a bulk action requiring versions may select. */
     versions: RecordVersions;
-    /** Moves the focus once a bulk action clears the selection, since the selection's count and Clear are gone. */
+    /** Moves the focus once the selection is cleared, since the selection bar, with its count and Clear, is gone. */
     onDeselected: () => void;
 };
 
 const NO_STATE: RecordActionState = {};
 
-/** The most bulk actions that the selection bar shows as buttons; with more, the first two and a menu of the rest. */
-const SHOWN_BULK_ACTIONS = 3;
-
 /**
- * The table's toolbar and its selection bar.
+ * The toolbar's actions, in the list's toolbar, or while records are selected, the selection bar in its place.
  *
- * The toolbar, above the table, holds the toolbar's actions: an action that runs on no record, such as the export,
- * runs as it does in a page's header, and a bulk action waits, disabled with a hint, until records are selected.
- *
- * Once records are selected, the selection bar takes the bulk actions over, out of the page's flow, so that selecting
- * a row never moves the rows: it floats over the table's top and stays in view as the page scrolls, and on a touch
- * screen or a phone it sits at the bottom of the screen. It counts the selection, offers to extend a selected page to
- * every matching record, unless the table selects the current page only or more records match than it may select, and
- * shows two or three bulk actions as buttons, with the rest in a menu. A row deselected once every matching record is
- * selected stays out of the run, which sends the deselected rows' keys as `except`. The server runs a bulk action record by record,
- * rejecting those it doesn't allow, and flashes how many it ran on and which it didn't.
+ * The toolbar's actions that run on no record, such as the export, run as they do in a page's header, in a toolbar that
+ * moves those that don't fit into its "More" menu. The bulk actions show only once records are selected, in the
+ * selection bar, which takes the toolbar's row, as tall as it is, so that selecting a row never moves the rows. It
+ * counts the selection, offers to extend a selected page to every matching record, unless the table selects the
+ * current page only or more records match than it may select, and holds the bulk actions in a toolbar of its own. A
+ * row deselected once every matching record is selected stays out of the run, which sends the deselected rows' keys as
+ * `except`. The server runs a bulk action record by record, rejecting those it doesn't allow, and flashes how many it
+ * ran on and which it didn't.
  *
  * A bulk action that requires versions sends each selected row's version as its page showed it, so that the server
  * rejects a record changed since. Every matching record carries none, so such an action stays disabled, with a hint,
@@ -152,27 +139,11 @@ export function DataTableBulkBar({
     };
     const isRunning = (action: Action) =>
         action.isResourceAction ? resourceActions.isRunning(action) : runner.running === url(action);
-    // A bulk action waits for a selection; an action that runs on no record shows when the user may run it.
-    const waiting: RecordActionState = {
-        disabled: true,
-        tooltip: t('table.selection.none'),
-    };
     const rowsOnly: RecordActionState = {
         disabled: true,
         tooltip: t('table.selection.rows_only'),
     };
     const selectedState = (action: Action) => (allMatching && action.requiresVersion ? rowsOnly : NO_STATE);
-    const stateOf = (action: Action) =>
-        action.isResourceAction ? states[action.name] : count === 0 ? waiting : selectedState(action);
-    const shown = (item: ActionItem) => ('group' in item ? actionsOf(item.group).some(stateOf) : !!stateOf(item));
-    const items = resource.table.toolbarActions.filter(shown);
-    const isBulk = (item: ActionItem) =>
-        'group' in item ? actionsOf(item.group).every((action) => !action.isResourceAction) : !item.isResourceAction;
-    const bulkActions = actionsOf(resource.table.toolbarActions).filter((action) => !action.isResourceAction);
-    const [buttons, overflow] =
-        bulkActions.length <= SHOWN_BULK_ACTIONS
-            ? [bulkActions, []]
-            : [bulkActions.slice(0, SHOWN_BULK_ACTIONS - 1), bulkActions.slice(SHOWN_BULK_ACTIONS - 1)];
 
     const pageCount = records.data.length;
     // The bar offers every matching record only when a bulk action may run on that many.
@@ -185,117 +156,102 @@ export function DataTableBulkBar({
         total <= maxSelectableRecords &&
         table.getIsAllPageRowsSelected();
 
-    const trigger = (item: ActionItem, index: number) =>
-        'group' in item ? (
-            <ActionGroupMenu
-                key={index}
-                group={item}
-                states={Object.fromEntries(actionsOf(item.group).map((action) => [action.name, stateOf(action)]))}
-                running={actionsOf(item.group).find(isRunning)?.name}
-                onRun={run}
-                bulk
-            />
-        ) : (
+    /** An action of the toolbar, as a button in its row and an item of its "More" menu. */
+    const actionItem = (action: Action, state: RecordActionState, bulk: boolean): ToolbarItem => ({
+        key: action.name,
+        control: (
             <ActionTrigger
-                key={item.name}
-                action={item}
-                state={stateOf(item) ?? NO_STATE}
+                action={action}
+                state={state}
                 view="button"
-                bulk={!item.isResourceAction}
-                running={isRunning(item)}
-                onRun={(element) => run(item, element)}
+                bulk={bulk}
+                running={isRunning(action)}
+                onRun={(element) => run(action, element)}
             />
-        );
+        ),
+        menuItem: (
+            <ActionMenuItem
+                action={action}
+                state={state}
+                bulk={bulk}
+                running={isRunning(action)}
+                onRun={() => run(action, null)}
+            />
+        ),
+    });
 
+    if (count === 0) {
+        // The actions that run on no record, alone or in groups of their own, show when the user may run them.
+        const own = (action: Action) => (action.isResourceAction && states[action.name] ? [action] : []);
+        const items = resource.table.toolbarActions.flatMap((item, index): ToolbarItem[] => {
+            const actions = 'group' in item ? actionsOf(item.group) : [item];
+            const shown = actions.flatMap(own);
+            // A group of bulk actions too gives its bulk actions to the selection bar, and its others to the toolbar.
+            if (!('group' in item) || !actions.every((action) => action.isResourceAction))
+                return shown.map((action) => actionItem(action, states[action.name], false));
+            if (!shown.length) return [];
+            return [
+                {
+                    key: `group-${index}`,
+                    control: (
+                        <ActionGroupMenu
+                            group={item}
+                            states={states}
+                            running={actions.find(isRunning)?.name}
+                            onRun={run}
+                        />
+                    ),
+                    menuItem: (
+                        <DropdownMenuGroup>
+                            {item.label && <DropdownMenuLabel>{item.label}</DropdownMenuLabel>}
+                            {shown.map((action) => (
+                                <Fragment key={action.name}>
+                                    {actionItem(action, states[action.name], false).menuItem}
+                                </Fragment>
+                            ))}
+                        </DropdownMenuGroup>
+                    ),
+                },
+            ];
+        });
+        return (
+            <>
+                {items.length > 0 && (
+                    <Toolbar items={items} label={t('table.actions.label')} className="flex-1 justify-end" />
+                )}
+                {resourceActions.dialog}
+            </>
+        );
+    }
+
+    const bulkActions = actionsOf(resource.table.toolbarActions).filter((action) => !action.isResourceAction);
     return (
         <>
-            {items.length > 0 && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                    {items.map((item, index) =>
-                        // The selection bar runs the bulk actions while records are selected; their places here stay.
-                        isBulk(item) && count > 0 ? (
-                            <span key={index} className="invisible" aria-hidden>
-                                {trigger(item, index)}
-                            </span>
-                        ) : (
-                            trigger(item, index)
-                        ),
-                    )}
-                </div>
-            )}
+            <SelectionBar
+                className="flex-1"
+                label={t('table.selection.bar', { label: resource.pluralModelLabel })}
+                count={
+                    !allMatching
+                        ? t('table.selection.count', { count })
+                        : except.length && total !== null
+                          ? t('table.selection.all_matching_except', { count, records: label(total) })
+                          : t('table.selection.all_matching', { records: label(count) })
+                }
+                selectAll={
+                    canSelectAll
+                        ? {
+                              label: t('table.selection.select_all', { records: label(total ?? 0) }),
+                              onSelect: selectAll,
+                          }
+                        : undefined
+                }
+                actions={bulkActions.map((action) => actionItem(action, selectedState(action), true))}
+                onClear={() => {
+                    clear();
+                    onDeselected();
+                }}
+            />
             {resourceActions.dialog}
-
-            {/* Out of the page's flow: the gap before it is taken back, so the table starts where it would. */}
-            <div className="sticky top-16 z-20 -mt-4 h-0">
-                {count > 0 && (
-                    <div
-                        role="region"
-                        aria-label={t('table.selection.bar', {
-                            label: resource.pluralModelLabel,
-                        })}
-                        className={cn(
-                            'absolute end-2 top-6 flex max-w-[calc(100%-1rem)] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border-strong bg-popover py-1 ps-3 pe-1 text-sm text-popover-foreground shadow-lg',
-                            'max-sm:fixed max-sm:inset-x-3 max-sm:top-auto max-sm:bottom-[calc(--spacing(3)+env(safe-area-inset-bottom))] max-sm:max-w-none',
-                            'pointer-coarse:fixed pointer-coarse:inset-x-3 pointer-coarse:top-auto pointer-coarse:bottom-[calc(--spacing(3)+env(safe-area-inset-bottom))] pointer-coarse:max-w-none',
-                        )}
-                    >
-                        <span role="status" className="font-medium tabular-nums">
-                            {!allMatching
-                                ? t('table.selection.count', { count })
-                                : except.length && total !== null
-                                  ? t('table.selection.all_matching_except', {
-                                        count,
-                                        records: label(total),
-                                    })
-                                  : t('table.selection.all_matching', {
-                                        records: label(count),
-                                    })}
-                        </span>
-                        {canSelectAll && (
-                            <Button variant="link" size="sm" className="px-0" onClick={selectAll}>
-                                {t('table.selection.select_all', {
-                                    records: label(total ?? 0),
-                                })}
-                            </Button>
-                        )}
-                        <div className="ms-auto flex items-center gap-1">
-                            {buttons.map((action) => (
-                                <ActionTrigger
-                                    key={action.name}
-                                    action={action}
-                                    state={selectedState(action)}
-                                    view="button"
-                                    bulk
-                                    running={isRunning(action)}
-                                    onRun={(element) => run(action, element)}
-                                />
-                            ))}
-                            {overflow.length > 0 && (
-                                <ActionGroupMenu
-                                    group={{ group: overflow, label: t('table.selection.more') }}
-                                    states={Object.fromEntries(
-                                        overflow.map((action) => [action.name, selectedState(action)]),
-                                    )}
-                                    running={overflow.find(isRunning)?.name}
-                                    onRun={run}
-                                    bulk
-                                />
-                            )}
-                            <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={t('table.selection.clear')}
-                                onClick={() => {
-                                    clear();
-                                    onDeselected();
-                                }}
-                            >
-                                <XIcon />
-                            </Button>
-                        </div>
-                    </div>
-                )}
-            </div>
         </>
     );
 }

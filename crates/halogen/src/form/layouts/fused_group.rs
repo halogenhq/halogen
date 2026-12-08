@@ -1,11 +1,11 @@
 use super::{
-    Layout, LayoutChild, Shown, at_least_one, children_actions, children_entries, children_fields,
-    children_restrictions, children_schema, hide_children, visibility,
+    Layout, LayoutChild, Shown, children_actions, children_entries, children_fields, children_restrictions,
+    children_schema, hide_children, visibility,
 };
 use crate::action::form_action::FormActionEntry;
 use crate::entries::Entry;
 use crate::form::{Field, FieldAccess, FormComponent, IntoComponents, Restriction};
-use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
+use crate::schema::{self, ColumnSpan, Responsive, Visibility};
 
 /// Fields fused into one control under one label, such as a postal code and a city: they sit side
 /// by side in one box, each named by its own label for assistive technology alone, and their
@@ -18,9 +18,10 @@ use crate::schema::{self, Breakpoints, ColumnSpan, Visibility};
 /// ```
 pub struct FusedGroup<C: ?Sized> {
     label: String,
-    columns: Breakpoints<u8>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    columns: Responsive<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     shown: Shown,
     components: Vec<Box<C>>,
 }
@@ -31,39 +32,48 @@ impl<C: ?Sized> FusedGroup<C> {
     pub fn new(label: impl Into<String>) -> Self {
         Self {
             label: label.into(),
-            columns: Breakpoints::default(),
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            columns: Responsive::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             shown: Shown::default(),
             components: Vec::new(),
         }
     }
 
-    /// Sets the columns that the fields share: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of them, each at least one. Each field then spans one of them unless it sets
+    /// Sets the columns that the fields share: a number, of which the container shows as many as keep 14rem each, or
+    /// [`Responsive`] of them, each at least one. Each field then spans one of them unless it sets
     /// its `column_span`.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = at_least_one(columns.into());
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
-    /// Sets how many of its parent's grid columns the group spans: a number from the `sm`
-    /// breakpoint up, or [`Breakpoints`] of numbers or `ColumnSpan`s.
-    pub fn column_span(mut self, span: impl Into<Breakpoints<ColumnSpan>>) -> Self {
+    /// Sets how many of its parent's grid columns the group spans: a number at every
+    /// container size, or [`Responsive`] of numbers or `ColumnSpan`s.
+    pub fn column_span(mut self, span: impl Into<Responsive<ColumnSpan>>) -> Self {
         self.column_span = span.into();
         self
     }
 
     /// Spans every column of its parent's grid, on every screen.
     pub fn column_span_full(mut self) -> Self {
-        self.column_span = Breakpoints::all(ColumnSpan::Full);
+        self.column_span = Responsive::all(ColumnSpan::Full);
         self
     }
 
-    /// Starts the group at a column of its parent's grid: a number from the `sm` breakpoint up, or
-    /// [`Breakpoints`] of them.
-    pub fn column_start(mut self, start: impl Into<Breakpoints<u8>>) -> Self {
+    /// Starts the group at a column of its parent's grid: a number at every container size, or
+    /// [`Responsive`] of them.
+    pub fn column_start(mut self, start: impl Into<Responsive<u8>>) -> Self {
         self.column_start = start.into();
+        self
+    }
+
+    /// Places it in its grid's order at every size, before the components without one below zero and
+    /// after them above it, or at each size of a [`Responsive`](crate::schema::Responsive), as in
+    /// `column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))`.
+    pub fn column_order(mut self, order: impl Into<Responsive<i16>>) -> Self {
+        self.column_order = order.into();
         self
     }
 
@@ -73,6 +83,7 @@ impl<C: ?Sized> FusedGroup<C> {
             columns: self.columns,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.shown.visibility.clone(),
             children,
         }
@@ -154,7 +165,7 @@ mod tests {
         let group = &schema["components"][0];
         assert_eq!(group["component"], json!("FusedGroup"));
         assert_eq!(group["label"], json!("Title and slug"));
-        assert_eq!(group["columns"], json!({ "sm": 3 }));
+        assert_eq!(group["columns"], json!({ "default": 1, "md": 2, "2xl": 3 }));
         assert_eq!(group["children"][1]["name"], json!("body"));
     }
 }

@@ -6,7 +6,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -24,7 +25,7 @@
                                 "group": "Text",
                                 "maxItems": 1,
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -41,7 +42,7 @@
                                 "icon": "image",
                                 "group": "Media",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -55,7 +56,8 @@
                         ],
                         "addActionLabel": "Add a block",
                         "blockPickerColumns": {
-                            "sm": 2
+                            "default": 1,
+                            "md": 2
                         },
                         "blockPickerWidth": "lg",
                         "searchable": true,
@@ -89,7 +91,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -104,7 +107,7 @@
                                 "name": "figure",
                                 "label": "Figure caption",
                                 "columns": {
-                                    "sm": 1
+                                    "default": 1
                                 },
                                 "children": [
                                     {
@@ -140,7 +143,8 @@
             "operation": "edit",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -175,7 +179,7 @@
                         "required": false,
                         "default": [],
                         "columns": {
-                            "sm": 1
+                            "default": 1
                         }
                     }
                 ]

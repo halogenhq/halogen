@@ -1,12 +1,13 @@
 import {
     cellState,
+    colorClass,
+    type FontFamily,
+    type FontWeight,
     formatDate,
     formatNumber,
     limitWords,
     proseClass,
     splitList,
-    type FontFamily,
-    type FontWeight,
     type TextColumn,
     type TextSize,
     type Translator,
@@ -15,14 +16,14 @@ import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import type { ColumnCellProps, RowLinkWrapper } from '@/components/columns/column-cell';
-import { badgeColor, forValue, textColor } from '@/components/columns/color';
+import { forValue } from '@/components/columns/color';
 import { isBlank, Placeholder } from '@/components/columns/placeholder';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
-import { useTimeZone } from '@/lib/format';
+import { useLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 export const TEXT_SIZES: Record<TextSize, string> = { xs: 'text-xs', sm: 'text-sm', md: 'text-base', lg: 'text-lg' };
@@ -144,11 +145,11 @@ export function TextColumnCell({
     }
     if (tooltip) {
         // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter
-        // than a target, which the button's hit area makes up.
+        // than a target, which core's hit area makes up: 24 px with a mouse, 44 px on a coarse pointer.
         content = (
             <Tooltip>
                 <TooltipTrigger
-                    className="relative cursor-default text-start after:absolute after:inset-x-0 after:-inset-y-0.5 pointer-coarse:after:-inset-y-3"
+                    className="relative hit-area cursor-default text-start"
                     render={link ? <span /> : undefined}
                 >
                     {content}
@@ -164,7 +165,7 @@ export function TextColumnCell({
             <span className="inline-flex flex-col items-start">
                 {wrap(content)}
                 {!isBlank(descriptionValue) && (
-                    <span className="text-xs whitespace-normal text-muted-foreground">
+                    <span data-cell-description="" className="text-xs whitespace-normal text-muted-foreground">
                         {valueText(descriptionValue)}
                     </span>
                 )}
@@ -172,7 +173,7 @@ export function TextColumnCell({
                     <Button
                         variant="link"
                         size="xs"
-                        className="h-auto px-0"
+                        className="h-auto px-0 text-primary-text"
                         aria-expanded={expanded}
                         onClick={() => setExpanded(!expanded)}
                     >
@@ -218,29 +219,32 @@ type ItemProps = { format: TextFormat; item: unknown; last: boolean };
 export function TextItem({ format, item, last }: ItemProps) {
     const t = useTranslator();
     const timeZone = useTimeZone();
+    const locale = useLocale();
     const tone = forValue(format.colors, item)?.color ?? format.color ?? undefined;
     const content = (
         <>
             {format.prefix}
-            {formatted(format, item, format.timezone ?? timeZone, t)}
+            {formatted(format, item, format.timezone ?? timeZone, locale, t)}
             {format.suffix}
         </>
     );
-    if (format.badge) return <Badge className={badgeColor(tone ?? 'gray')}>{content}</Badge>;
+    if (format.badge) return <Badge className={colorClass(tone ?? 'gray', 'subtle')}>{content}</Badge>;
     return (
-        <span className={tone && textColor(tone)}>
+        <span className={tone && colorClass(tone, 'text')}>
             {content}
             {!last && ', '}
         </span>
     );
 }
 
-/** The value as its label, yes or no, number, date in `timeZone` or text, which `words` and `limit` cut. */
-function formatted(options: TextFormat, item: unknown, timeZone: string, t: Translator): ReactNode {
+/**
+ * The value as its label, yes or no, number in `locale`, date in `timeZone` or text, which `words` and `limit` cut.
+ */
+function formatted(options: TextFormat, item: unknown, timeZone: string, locale: string, t: Translator): ReactNode {
     const label = forValue(options.labels, item)?.label;
     if (label !== undefined) return <Cut text={label} options={options} />;
     if (typeof item === 'boolean') return t(item ? 'values.true' : 'values.false');
-    const number = options.numeric && formatNumber(item, options.numeric);
+    const number = options.numeric && formatNumber(item, options.numeric, locale);
     if (number) return number;
     const date =
         options.format && typeof item === 'string'

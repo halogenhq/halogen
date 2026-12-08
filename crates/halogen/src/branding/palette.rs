@@ -1,6 +1,6 @@
-//! The shades of a color that Precision's tokens need, derived from one brand color (DS-02): each slot keeps the
-//! brand's hue and chroma, starts at the lightness of Precision's own slot and moves away from what it sits on until
-//! it reaches WCAG 2.x contrast against Precision's surfaces. `csscolorparser` reads the brand color and `palette`
+//! The shades of a color that the panel's tokens need, derived from one brand color (DS-02): each slot keeps the
+//! brand's hue and chroma, starts at the lightness of the default theme's own slot and moves away from what it sits on
+//! until it reaches WCAG 2.x contrast against the theme's surfaces. `csscolorparser` reads the brand color and `palette`
 //! does the color science; this module holds only Halogen's policy.
 
 use palette::color_difference::Wcag21RelativeContrast;
@@ -11,6 +11,11 @@ use palette::{Clamp, IsWithinBounds, LinSrgb, Oklch, Srgb};
 pub(super) type Rgb = Srgb<u8>;
 
 const WHITE: Rgb = Rgb::new(255, 255, 255);
+
+/// The opacity at which the registry's controls draw their focus ring (`ring-ring/50`). The ring is what shows the focus
+/// of a control without a border, such as a toggle, or whose border another state colors, such as a pressed toggle or an
+/// outlined button in dark mode, so it holds its contrast at that opacity.
+const RING_OPACITY: f64 = 0.5;
 
 /// The brand color that `color` names in CSS, such as `#1447e6`, `royalblue`, `rgb(20 71 230)` or
 /// `oklch(0.505 0.2 268)`, or `None` when it isn't a CSS color or isn't opaque.
@@ -45,7 +50,7 @@ fn contrast(a: Rgb, b: Rgb) -> f64 {
     a.into_format::<f64>().relative_contrast(b.into_format())
 }
 
-/// Precision's surfaces in one theme, and where its slots start (`docs/design/directions/precision.md`).
+/// The default theme's surfaces in light or dark mode (`@halogenhq/core`'s `css/tokens.css`), and where its slots start.
 struct Theme {
     /// The background, inset, card and popover surfaces.
     surfaces: [Rgb; 4],
@@ -62,7 +67,7 @@ struct Theme {
 
 const LIGHT: Theme = Theme {
     surfaces: [Rgb::new(0xf8, 0xf9, 0xfb), Rgb::new(0xf2, 0xf4, 0xf6), WHITE, WHITE],
-    dark_text: Rgb::new(0x17, 0x19, 0x1f),
+    dark_text: Rgb::new(0x12, 0x14, 0x18),
     is_dark: false,
     solid: |l| l.clamp(0.45, 0.8),
     subtle: (0.96, 0.2, 0.04),
@@ -127,17 +132,17 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     };
     // A solid under white text darkens until the text reads, and one under dark text lightens.
     let away = foreground != WHITE;
-    let (solid_l, solid) = fit(start, away, &[foreground], 4.5);
+    let (solid_l, solid) = fit(start, away, &[foreground], 4.5, 1.0);
     let hover_l = if away { solid_l + 0.05 } else { solid_l - 0.05 };
-    let (_, hover) = fit(at(hover_l, brand.chroma), away, &[foreground], 4.5);
+    let (_, hover) = fit(at(hover_l, brand.chroma), away, &[foreground], 4.5, 1.0);
     let (subtle_l, scale, most) = theme.subtle;
     let subtle = to_rgb(at(subtle_l, (brand.chroma * scale).min(most)));
     let mut behind_text = theme.surfaces.to_vec();
     behind_text.push(subtle);
     let shade = |(l, most): (f64, f64)| at(l, brand.chroma.min(most));
-    let (_, text) = fit(shade(theme.text), theme.is_dark, &behind_text, 4.5);
-    let (_, ring) = fit(shade(theme.ring), theme.is_dark, &behind_text, 3.0);
-    let (_, chart) = fit(shade(theme.chart), theme.is_dark, &theme.surfaces, 3.0);
+    let (_, text) = fit(shade(theme.text), theme.is_dark, &behind_text, 4.5, 1.0);
+    let (_, ring) = fit(shade(theme.ring), theme.is_dark, &behind_text, 3.0, RING_OPACITY);
+    let (_, chart) = fit(shade(theme.chart), theme.is_dark, &theme.surfaces, 3.0, 1.0);
     Shades {
         solid,
         foreground,
@@ -149,14 +154,28 @@ fn shades(brand: Oklch<f64>, theme: &Theme) -> Shades {
     }
 }
 
-/// `color`, moved lighter or darker in steps of 0.005 lightness until it has `ratio` against each of `backgrounds`,
-/// with the lightness it ends at.
-fn fit(mut color: Oklch<f64>, lighter: bool, backgrounds: &[Rgb], ratio: f64) -> (f64, Rgb) {
+/// `color` drawn at `opacity` over `background`, blended in sRGB as the browser composites it.
+fn over(color: Rgb, background: Rgb, opacity: f64) -> Rgb {
+    let mix = |top: u8, below: u8| (f64::from(top) * opacity + f64::from(below) * (1.0 - opacity)).round() as u8;
+    Rgb::new(
+        mix(color.red, background.red),
+        mix(color.green, background.green),
+        mix(color.blue, background.blue),
+    )
+}
+
+/// `color`, moved lighter or darker in steps of 0.005 lightness until, drawn at `opacity`, it has `ratio` against each
+/// of `backgrounds`, with the lightness it ends at.
+fn fit(mut color: Oklch<f64>, lighter: bool, backgrounds: &[Rgb], ratio: f64, opacity: f64) -> (f64, Rgb) {
     color.l = color.l.clamp(0.0, 1.0);
     loop {
         let rgb = to_rgb(color);
         let at_end = if lighter { color.l >= 1.0 } else { color.l <= 0.0 };
-        if at_end || backgrounds.iter().all(|background| contrast(rgb, *background) >= ratio) {
+        if at_end
+            || backgrounds
+                .iter()
+                .all(|background| contrast(over(rgb, *background, opacity), *background) >= ratio)
+        {
             return (color.l, rgb);
         }
         color.l = (color.l + if lighter { 0.005 } else { -0.005 }).clamp(0.0, 1.0);
@@ -268,10 +287,10 @@ mod tests {
                 pass(shades.foreground, shades.solid, 4.5);
                 pass(shades.foreground, shades.hover, 4.5);
                 pass(shades.text, shades.subtle, 4.5);
-                pass(shades.ring, shades.subtle, 3.0);
+                pass(over(shades.ring, shades.subtle, RING_OPACITY), shades.subtle, 3.0);
                 for surface in theme.surfaces {
                     pass(shades.text, surface, 4.5);
-                    pass(shades.ring, surface, 3.0);
+                    pass(over(shades.ring, surface, RING_OPACITY), surface, 3.0);
                     pass(shades.chart, surface, 3.0);
                 }
             }

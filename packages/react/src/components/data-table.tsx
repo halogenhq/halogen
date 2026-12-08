@@ -1,4 +1,6 @@
 import {
+    COLOR_CLASSES,
+    colorClass,
     defaultLayout,
     isSafeUrl,
     linkCacheTags,
@@ -18,7 +20,7 @@ import {
     writeStorage,
     type ActionItem,
     type Alignment,
-    type Breakpoint,
+    type ContainerSize,
     type BulkActionNames,
     type Color,
     type RecordVersions,
@@ -42,6 +44,7 @@ import {
 } from '@halogenhq/core';
 import {
     cappedTotal,
+    defaultLevels,
     groupId,
     groupParam,
     groupRows,
@@ -50,11 +53,12 @@ import {
     MAX_SORT_LEVELS,
     searchDebounce,
     searchPlaceholder,
+    shownRecords,
     sortLevels,
     sortParam,
     withoutCarriedTotal,
 } from '@halogenhq/core/table';
-import { filtersLayoutOf, opensFilters, sidebarSide } from '@halogenhq/core/filters';
+import { besideFrom, sidebarSide } from '@halogenhq/core/filters';
 import { Link, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import {
@@ -64,13 +68,14 @@ import {
     type Column as TanStackColumn,
     type SortingState,
 } from '@tanstack/react-table';
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, Columns3Icon, SearchIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon, SearchIcon, Settings2Icon } from 'lucide-react';
 import {
     createContext,
     Fragment,
     lazy,
     Suspense,
     use,
+    useCallback,
     useDeferredValue,
     useEffect,
     useId,
@@ -93,27 +98,23 @@ import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { DataTablePagination, paginationSummary } from '@/components/data-table-pagination';
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useBulkSelection } from '@/hooks/use-bulk-selection';
 import { useFilterLabels } from '@/hooks/use-filter-labels';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { useRowNavigation } from '@/hooks/use-row-navigation';
 import { useTranslator } from '@/lib/i18n';
 import { listFeatures, type ClientTable, type ListFeatures } from '@/lib/table-features';
 
-// The column manager's controls and the toolbar load apart from the list's own code, as the list shows.
-const ColumnManager = lazy(() =>
-    import('@/components/column-manager').then((module) => ({
-        default: module.ColumnManager,
-    })),
-);
+// The toolbar's actions and the selection bar load apart from the list's own code, as the list shows.
 const DataTableBulkBar = lazy(() =>
     import('@/components/data-table-bulk-bar').then((module) => ({
         default: module.DataTableBulkBar,
@@ -124,11 +125,6 @@ const DataTableBulkBar = lazy(() =>
 const DataTableCards = lazy(() =>
     import('@/components/data-table-cards').then((module) => ({
         default: module.DataTableCards,
-    })),
-);
-const CardsSort = lazy(() =>
-    import('@/components/data-table-cards').then((module) => ({
-        default: module.CardsSort,
     })),
 );
 const RowExpansion = lazy(() =>
@@ -158,7 +154,7 @@ const DataTableTabs = lazy(() =>
         default: module.DataTableTabs,
     })),
 );
-// A grouped list's group rows and the control that groups it load with the first list that has groups.
+// A grouped list's group rows load with the first list that has groups.
 const DataTableGroupRow = lazy(() =>
     import('@/components/data-table-group-row').then((module) => ({
         default: module.DataTableGroupRow,
@@ -169,15 +165,17 @@ const DataTableGroupHeading = lazy(() =>
         default: module.DataTableGroupHeading,
     })),
 );
-const DataTableGroupSelect = lazy(() =>
-    import('@/components/data-table-group-row').then((module) => ({
-        default: module.DataTableGroupSelect,
+// What the toolbar's View button opens, the sort, the group, the column manager and the saved views, with the
+// filters on a narrow list, loads as it first opens.
+const DataTableView = lazy(() =>
+    import('@/components/data-table-view').then((module) => ({
+        default: module.DataTableView,
     })),
 );
-// A list's Views menu, with its dialogs, loads with the first list of a panel that keeps saved views.
-const SavedViewsMenu = lazy(() =>
+// The saved views' code, which lays the columns out as the user's default view does, loads with a list that keeps them.
+const SavedViewLayout = lazy(() =>
     import('@/components/saved-views-menu').then((module) => ({
-        default: module.SavedViewsMenu,
+        default: module.SavedViewLayout,
     })),
 );
 // The modal of a table whose rows preview their record, which loads as a row first opens it.
@@ -299,6 +297,9 @@ const ACTIONS = 'actions';
 /** The selection column's width in pixels, where a pinned column after it starts. */
 const SELECT_WIDTH = 40;
 
+/** The container size of a table from which its rows' actions show their labels beside their icons. */
+const ROW_ACTIONS_LABELED_FROM: ContainerSize = '4xl';
+
 /** The rows that a list's first render shows, which the rest follow in a render of their own (React's deferred value). */
 const EAGER_ROWS = 20;
 /**
@@ -316,10 +317,11 @@ const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
 
 /**
- * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
- * the next cell, where a click follows the row's link.
+ * The selection column's cells, `SELECT_WIDTH` wide at least, which a squeezed table keeps. A checkbox is smaller than
+ * WCAG's 24px target, so the cell keeps that much space clear around it, up to the next cell, whose sort button reaches
+ * into the cell's own padding and where a click on a row follows its link.
  */
-const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
+const SELECT_CELL = 'w-10 min-w-10';
 
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
@@ -336,34 +338,45 @@ const VERTICAL_ALIGNMENTS: Record<VerticalAlignment, string> = {
 /** The cells of a table with borders between its columns. */
 const COLUMN_BORDERS = '[&_td:not(:last-child)]:border-e [&_th:not(:last-child)]:border-e';
 
-/** A column shown from a breakpoint up is hidden below it. */
-const VISIBLE_FROM: Record<Breakpoint, string> = {
-    sm: 'hidden sm:table-cell',
-    md: 'hidden md:table-cell',
-    lg: 'hidden lg:table-cell',
-    xl: 'hidden xl:table-cell',
+/** A column shown from a container size up is hidden in a narrower table. */
+const VISIBLE_FROM: Record<ContainerSize, string> = {
+    xs: 'hidden @xs:table-cell',
+    sm: 'hidden @sm:table-cell',
+    md: 'hidden @md:table-cell',
+    lg: 'hidden @lg:table-cell',
+    xl: 'hidden @xl:table-cell',
+    '2xl': 'hidden @2xl:table-cell',
+    '3xl': 'hidden @3xl:table-cell',
+    '4xl': 'hidden @4xl:table-cell',
+    '5xl': 'hidden @5xl:table-cell',
+    '6xl': 'hidden @6xl:table-cell',
+    '7xl': 'hidden @7xl:table-cell',
 };
 
 /**
  * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser once
- * the features that do it have loaded, and the server does until then.
+ * the features that do it have loaded, in a chunk of their own, and the server does until then. The table is drawn
+ * from the first paint either way, and built again with those features once they arrive, since TanStack takes a
+ * table's features as it creates it.
  */
 export function DataTable(props: Props) {
-    const server = <ListTable {...props} />;
-    if (!props.resource.table.clientSide || props.embedded) return server;
-    return (
-        <Suspense fallback={server}>
-            <ClientDataTable {...props} />
-        </Suspense>
-    );
+    const client = useClientTable(!!props.resource.table.clientSide && !props.embedded);
+    return <ListTable key={client ? 'client' : 'server'} {...props} client={client} />;
 }
 
-/** A client-side table, once what sorts and searches its records in the browser has loaded, in a chunk of its own. */
-const ClientDataTable = lazy(() =>
-    import('@/lib/client-table-features').then((module) => ({
-        default: (props: Props) => <ListTable {...props} client={module.clientTable} />,
-    })),
-);
+/** What sorts and searches a client-side table's records in the browser, once its chunk has loaded. */
+function useClientTable(enabled: boolean): ClientTable | undefined {
+    const [client, setClient] = useState<ClientTable>();
+    useEffect(() => {
+        if (!enabled) return;
+        let live = true;
+        void import('@/lib/client-table-features').then((module) => live && setClient(module.clientTable));
+        return () => {
+            live = false;
+        };
+    }, [enabled]);
+    return enabled ? client : undefined;
+}
 
 function ListTable({
     resource,
@@ -448,7 +461,13 @@ function ListTable({
     const tableId = useId();
     const tableElement = useRef<HTMLTableElement>(null);
     const frame = useRef<HTMLDivElement>(null);
-    const scroller = useRef<HTMLDivElement>(null);
+    // The box that the table scrolls sideways in, in state so that a table mounted anew is measured anew.
+    const [scrollBox, setScrollBox] = useState<HTMLDivElement | null>(null);
+    const tableRef = useCallback((table: HTMLTableElement | null) => {
+        tableElement.current = table;
+        // The registry's table scrolls in the container it wraps itself in.
+        setScrollBox(table?.parentElement instanceof HTMLDivElement ? table.parentElement : null);
+    }, []);
     const head = useRef<HTMLTableSectionElement>(null);
     const listRunner = useActionRunner(
         resource.slug,
@@ -467,8 +486,6 @@ function ListTable({
         [resource.table.columns, density],
     );
     const [layout, setLayout] = useState(() => readLayout(layoutKey, resource.table.columns, density));
-    // A press on the column manager's trigger while its code loads opens it once it has.
-    const [managerPressed, setManagerPressed] = useState(false);
     useEffect(() => writeLayout(layoutKey, layout), [layoutKey, layout]);
     // The columns the viewer shows, in their order, of which the one that names each row holds its link.
     const shownColumns = orderedColumns(
@@ -479,8 +496,7 @@ function ListTable({
     // The selection, the row's title and its actions stay in view as the other columns scroll sideways, as do the
     // columns that the viewer pins, after the selection. On a phone, the title would take the width that the rest
     // scrolls through, so it scrolls with them.
-    const narrow = useIsMobile('sm');
-    const phone = useIsMobile('md');
+    const narrow = useIsBelow('sm');
     const actionsPosition = resource.table.recordActionsPosition ?? 'afterColumns';
     const title = !narrow && linkColumn && !layout.pinned.includes(linkColumn) ? linkColumn : undefined;
     // A row of every column would scroll sideways on a phone, so there each record is a card, unless the table opts
@@ -512,10 +528,11 @@ function ListTable({
             end: actionsPosition === 'afterColumns' ? [ACTIONS] : [],
         };
     }, [actionsPosition, layout.pinned, title, !!expansion]);
-    // The table mounts anew as the list leaves its cards, which these measure again.
-    useStickyHeader(scroller, head, cards);
-    useScrollEdges(frame, scroller, cards);
-    usePinnedOffsets(scroller, JSON.stringify([columnPinning, cards]));
+    // The table mounts anew as the list leaves its cards or a lazy part above it loads, and its scroller with it, which
+    // these then measure again.
+    useStickyHeader(scrollBox, head);
+    useScrollEdges(frame, scrollBox);
+    usePinnedOffsets(scrollBox, JSON.stringify(columnPinning));
 
     /** The width that the column with `id` renders at, which a pinned column keeps. */
     const widthOf = (id: string) =>
@@ -771,6 +788,17 @@ function ListTable({
     // A long page shows its first rows at once, and the rest in a render of their own that doesn't hold the first paint.
     const settled = useDeferredValue(true, false);
     const rows = table.getRowModel().rows;
+    // A client-side table's pages count the records that its search in the browser leaves, which its rows are.
+    const paged = useMemo(
+        () =>
+            clientSide
+                ? shownRecords(
+                      records,
+                      rows.map((row) => row.original),
+                  )
+                : records,
+        [clientSide, records, rows],
+    );
     const eagerRows = settled ? rows : rows.slice(0, EAGER_ROWS);
     // A grouped page's rows run under their groups' rows, and a collapsed group's rows hide.
     const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -844,10 +872,16 @@ function ListTable({
     // The rows' actions take the same slots on every row, which a slot keeps that any row of the page fills. Edit and
     // View only show inline where no row opens its record, as in a table `without_record_url`.
     const rowsOpenRecords = records.data.some((record) => rowTarget(record) !== null);
-    const slots = useMemo(
-        () => rowSlots(resource.table.recordActions, rowsOpenRecords),
-        [resource.table.recordActions, rowsOpenRecords],
+    // A row's actions with an icon show it alone, with their label as its name and tooltip, until the table is as wide
+    // as `ROW_ACTIONS_LABELED_FROM`, unless they set where their labels show themselves.
+    const rowItems = useMemo(
+        () =>
+            resource.table.recordActions.map((item) =>
+                'group' in item ? item : { ...item, labeledFrom: item.labeledFrom ?? ROW_ACTIONS_LABELED_FROM },
+            ),
+        [resource.table.recordActions],
     );
+    const slots = useMemo(() => rowSlots(rowItems, rowsOpenRecords), [rowItems, rowsOpenRecords]);
     const fills = (item: ActionItem | undefined) =>
         !!item && records.data.some((record) => isShown(item, recordActions[key(record)] ?? NO_STATES));
     const reserved = { primary: fills(slots.primary), menu: fills(slots.menu) };
@@ -917,7 +951,7 @@ function ListTable({
         },
         actions: (record) => (
             <RowActions
-                items={resource.table.recordActions}
+                items={rowItems}
                 states={recordActions[key(record)] ?? NO_STATES}
                 resource={resource}
                 record={record}
@@ -952,19 +986,28 @@ function ListTable({
     /** The tint of a row: its record's color, or else every other row's in a striped table. */
     const rowTint = (record: ResourceRecord, index: number) => {
         const color = recordColor(record);
-        if (color) return ROW_TINTS[color];
+        if (color) return colorClass(color, 'tint');
         return resource.table.striped && index % 2 === 1 ? 'bg-inset' : undefined;
     };
 
     const narrowed = !!query.search || Object.keys(query.searchColumns).length > 0 || Object.keys(filters).length > 0;
-    // The columns that the viewer shows and that search on their own, each with its input beside the list's search.
+    // The columns that the viewer shows and that search on their own, each with its input under the list's search.
     const columnSearches = shownColumns.filter((column) => column.searchableIndividually);
-    // Below `md`, every layout's filters open in a sheet behind a "Filters (n)" button, and their chips stay inline.
-    const filtersLayout = filtersLayoutOf(resource.table.filters, resource.table.filtersLayout);
+    // The filters open behind a button, unless the table lays them out beside the list, which they then are once the
+    // list's region is wide enough for both, from `besideFrom`'s container size.
+    const filtersLayout = resource.table.filtersLayout;
     const hasFilters = resource.table.filters.length > 0;
-    const filtersBehindButton = hasFilters && (phone || opensFilters(filtersLayout));
-    const filtersBeside = hasFilters && !filtersBehindButton;
-    const filtersSide = filtersBeside ? sidebarSide(filtersLayout) : null;
+    const beside = hasFilters ? besideFrom(filtersLayout) : null;
+    const filtersSide = beside ? sidebarSide(filtersLayout) : null;
+    const activeFilters = Object.keys(filters).length;
+    // The View button holds the sort, the group, the columns and the saved views, and on a narrow list the filters.
+    const sortable = shownColumns.some((column) => column.sortable);
+    const managesColumns = resource.table.columns.some((column) => column.toggleable);
+    const keepsViews = !!savedViews && !embedded;
+    const hasView = sortable || tableGroups.length > 0 || managesColumns || keepsViews;
+    const [viewOpen, setViewOpen] = useState<'narrow' | 'wide' | null>(null);
+    // While records are selected, the selection bar takes the toolbar's place.
+    const selecting = selection.allMatching || selected.length > 0;
     const filterProps = {
         table: resource.table,
         layout: filtersLayout,
@@ -1032,20 +1075,80 @@ function ListTable({
         infinite ? <DataTableScroll props={RECORD_PROPS}>{content}</DataTableScroll> : content;
 
     const heading = resource.table.heading;
+
+    /** The View button and what it opens, with the filters too on a narrow list, whose button counts those that apply. */
+    const view = (place: 'narrow' | 'wide', className?: string) => (
+        <Popover
+            open={viewOpen === place}
+            onOpenChange={(open) => setViewOpen(open ? place : null)}
+            presentation={narrow ? 'sheet' : 'popover'}
+        >
+            <PopoverTrigger render={<Button variant="outline" className={className} />}>
+                <Settings2Icon aria-hidden="true" />
+                {t('table.view')}
+                {place === 'narrow' && activeFilters > 0 && (
+                    <>
+                        <span className="filter-count" aria-hidden="true">
+                            {activeFilters}
+                        </span>
+                        <span className="sr-only">{t('table.filters.active', { count: activeFilters })}</span>
+                    </>
+                )}
+            </PopoverTrigger>
+            <PopoverContent align="end" className="responsive-dialog w-80 max-w-(--available-width) p-4">
+                <Suspense fallback={<Skeleton aria-hidden="true" className="h-32 w-full" />}>
+                    <DataTableView
+                        columns={shownColumns}
+                        sort={query.sort}
+                        defaultSort={defaultLevels(resource.table)}
+                        onSort={sortBy}
+                        groups={tableGroups}
+                        group={query.group}
+                        onGroup={(group) => visit({ [GROUP]: groupParam(resource.table, group), page: undefined })}
+                        columnManager={
+                            managesColumns
+                                ? {
+                                      columns: resource.table.columns,
+                                      layout,
+                                      defaultLayout: tableLayout,
+                                      managerLayout: resource.table.columnManagerLayout ?? undefined,
+                                      managerColumns: resource.table.columnManagerColumns ?? undefined,
+                                      measure: widthOf,
+                                      onApply: setLayout,
+                                  }
+                                : undefined
+                        }
+                        savedViews={
+                            keepsViews && savedViews
+                                ? {
+                                      views: savedViews,
+                                      base,
+                                      layout,
+                                      onApply: (url) => router.visit(url, visitOptions),
+                                      onLayout: setLayout,
+                                  }
+                                : undefined
+                        }
+                        filters={
+                            place === 'narrow' ? { ...filterProps, onApplied: () => setViewOpen(null) } : undefined
+                        }
+                    />
+                </Suspense>
+            </PopoverContent>
+        </Popover>
+    );
+
     const listBody = (
         <>
-            {(heading || resource.table.description) && (
-                <div className="flex flex-col gap-1">
-                    {heading && <h2 className="font-medium">{heading}</h2>}
-                    {resource.table.description && (
-                        <p className="text-sm text-muted-foreground">{resource.table.description}</p>
-                    )}
-                </div>
-            )}
-            {/* The first row holds the search and the toolbar's controls side by side from `sm` up, whatever the filters. */}
-            <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
-                {resource.table.searchable && (
-                    <div className="relative w-full max-w-sm min-w-0">
+            {/*
+             * The toolbar, on one row at every width: the search, the toolbar's actions, which move into a "More" menu
+             * as the row narrows, then the Filters and View buttons, or on a narrow list a View button that holds the
+             * filters too. While records are selected, the selection bar takes the row's place, at the row's own
+             * height, one control high, so that nothing under it moves.
+             */}
+            <div className="flex min-h-(--control-h) min-w-0 items-center gap-2">
+                {!selecting && resource.table.searchable && (
+                    <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
                         <AliasedIcon
                             alias="tablesSearchField"
                             fallback={SearchIcon}
@@ -1060,17 +1163,25 @@ function ListTable({
                         />
                     </div>
                 )}
-                {columnSearches.map((column) => (
-                    <Input
-                        key={column.name}
-                        {...searchInput(column.name)}
-                        placeholder={t('table.search_column', { label: column.label })}
-                        aria-label={t('table.search_column', { label: column.label })}
-                        maxLength={1000}
-                        className="w-full max-w-48 min-w-0"
-                    />
-                ))}
-                <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+                {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
+                {(resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
+                    <Suspense fallback={selecting && <div aria-hidden="true" className="selection-bar flex-1" />}>
+                        <DataTableBulkBar
+                            table={table}
+                            selection={selection}
+                            resource={resource}
+                            records={records}
+                            query={query}
+                            base={embedded?.url ?? base}
+                            runner={embedded?.runner ?? listRunner}
+                            states={toolbarStates}
+                            versions={recordVersions}
+                            onDeselected={() => tableElement.current?.caption?.focus()}
+                        />
+                    </Suspense>
+                )}
+                {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
+                <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
                     {!!polling && (
                         <Suspense>
                             <DataTablePolling
@@ -1083,72 +1194,44 @@ function ListTable({
                             />
                         </Suspense>
                     )}
-                    {tableGroups.length > 0 && (
-                        <Suspense>
-                            <DataTableGroupSelect
-                                groups={tableGroups}
-                                value={query.group}
-                                onChange={(group) =>
-                                    visit({
-                                        [GROUP]: groupParam(resource.table, group),
-                                        page: undefined,
-                                    })
-                                }
-                            />
-                        </Suspense>
-                    )}
-                    {filtersBehindButton && <FiltersTrigger {...filterProps} sheet={phone} />}
-                    {/* Cards have no headers to sort by. */}
-                    {cards && (
-                        <Suspense>
-                            <CardsSort
-                                columns={shownColumns}
-                                sort={query.sort}
-                                hasDefault={!!resource.table.defaultSort}
-                                onChange={sortBy}
-                            />
-                        </Suspense>
-                    )}
-                    {savedViews && !embedded && (
-                        <Suspense>
-                            <SavedViewsMenu
-                                views={savedViews}
-                                base={base}
-                                layout={layout}
-                                onApply={(url) => router.visit(url, visitOptions)}
-                                onLayout={setLayout}
-                            />
-                        </Suspense>
-                    )}
-                    {/* The column manager shows once there is a column to show or hide. */}
-                    {resource.table.columns.some((column) => column.toggleable) && (
-                        <Suspense
-                            fallback={
-                                <Button variant="outline" onClick={() => setManagerPressed(true)}>
-                                    <Columns3Icon />
-                                    {t('table.columns')}
-                                </Button>
-                            }
+                    {hasFilters && (
+                        <div
+                            className={cn(
+                                'flex',
+                                hasView && 'hidden @md/list:flex',
+                                beside === '3xl' && '@3xl/list:hidden',
+                                beside === '4xl' && '@4xl/list:hidden',
+                            )}
                         >
-                            <ColumnManager
-                                columns={resource.table.columns}
-                                layout={layout}
-                                defaultLayout={tableLayout}
-                                managerLayout={resource.table.columnManagerLayout ?? undefined}
-                                managerColumns={resource.table.columnManagerColumns ?? undefined}
-                                measure={widthOf}
-                                onApply={setLayout}
-                                defaultOpen={managerPressed}
-                            />
-                        </Suspense>
+                            <FiltersTrigger {...filterProps} sheet={narrow} />
+                        </div>
                     )}
+                    {hasView && view('wide', hasFilters ? 'hidden @md/list:flex' : undefined)}
+                    {hasView && hasFilters && view('narrow', '@md/list:hidden')}
                 </div>
             </div>
 
-            {filtersBeside && (filtersLayout === 'aboveContent' || filtersLayout === 'aboveContentCollapsible') && (
-                <Suspense fallback={filtersLoading}>
-                    <FiltersPanel {...filterProps} />
-                </Suspense>
+            {!selecting && columnSearches.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                    {columnSearches.map((column) => (
+                        <Input
+                            key={column.name}
+                            {...searchInput(column.name)}
+                            placeholder={t('table.search_column', { label: column.label })}
+                            aria-label={t('table.search_column', { label: column.label })}
+                            maxLength={1000}
+                            className="max-w-48 min-w-0 flex-1 basis-32"
+                        />
+                    ))}
+                </div>
+            )}
+
+            {beside === '3xl' && filtersLayout !== 'belowContent' && (
+                <div className="hidden @3xl/list:block">
+                    <Suspense fallback={filtersLoading}>
+                        <FiltersPanel {...filterProps} />
+                    </Suspense>
+                </div>
             )}
 
             {resource.table.filters.some((filter) => filters[filter.name] !== undefined) && (
@@ -1160,24 +1243,6 @@ function ListTable({
                         indicators={filterIndicators ?? undefined}
                         onChange={changeFilter}
                         onReset={reset}
-                    />
-                </Suspense>
-            )}
-
-            {/* Rendered on every page, since a selection made on another page outlives this one's rows. */}
-            {(resource.table.toolbarActions.length > 0 || resource.table.selectable) && (
-                <Suspense>
-                    <DataTableBulkBar
-                        table={table}
-                        selection={selection}
-                        resource={resource}
-                        records={records}
-                        query={query}
-                        base={embedded?.url ?? base}
-                        runner={embedded?.runner ?? listRunner}
-                        states={toolbarStates}
-                        versions={recordVersions}
-                        onDeselected={() => tableElement.current?.caption?.focus()}
                     />
                 </Suspense>
             )}
@@ -1262,17 +1327,19 @@ function ListTable({
                         )}
                     </RowsContext>
                 ) : (
-                    /* Its own stacking context, which keeps the pinned cells and the header under the page's top bar. */
+                    /*
+                     * Its own stacking context, which keeps the pinned cells and the header under the page's top bar,
+                     * and the container whose size shows the columns that show from one.
+                     */
                     <div
                         ref={frame}
-                        data-density={layout.density}
-                        className="group/table relative isolate overflow-hidden rounded-lg border"
+                        data-halogen-density={layout.density}
+                        className="group/table @container relative isolate overflow-hidden rounded-lg border"
                     >
                         {!startEdge && <ScrollShadow side="start" />}
                         {!endEdge && <ScrollShadow side="end" />}
                         <Table
-                            ref={tableElement}
-                            containerRef={scroller}
+                            ref={tableRef}
                             aria-busy={loading}
                             className={cn(resource.table.columnBorders && COLUMN_BORDERS)}
                         >
@@ -1529,59 +1596,77 @@ function ListTable({
 
             {!embedded?.withoutPagination && !infinite && (
                 <DataTablePagination
-                    records={records}
+                    records={paged}
                     table={resource.table}
                     searchCapped={searchCapped}
                     onChange={visit}
                 />
             )}
 
-            {filtersBeside && filtersLayout === 'belowContent' && (
-                <Suspense fallback={filtersLoading}>
-                    <FiltersPanel {...filterProps} />
-                </Suspense>
+            {beside && filtersLayout === 'belowContent' && (
+                <div className="hidden @3xl/list:block">
+                    <Suspense fallback={filtersLoading}>
+                        <FiltersPanel {...filterProps} />
+                    </Suspense>
+                </div>
             )}
         </>
     );
-    // A sidebar of filters sits before or after the list from `lg` up, and above it on a narrower screen.
-    const list = filtersSide ? (
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-            <aside
-                aria-label={t('table.filters.label')}
-                className={cn('shrink-0 lg:w-72', filtersSide === 'end' && 'lg:order-last')}
-            >
-                <Suspense fallback={filtersLoading}>
-                    <FiltersPanel {...filterProps} />
-                </Suspense>
-            </aside>
+    // A sidebar of filters sits before or after the list where its region holds both, and behind the Filters button in
+    // a narrower one.
+    const list = (
+        <div className={cn('flex min-w-0 flex-col gap-4', filtersSide && '@4xl/list:flex-row @4xl/list:items-start')}>
+            {filtersSide && (
+                <aside
+                    aria-label={t('table.filters.label')}
+                    className={cn('hidden w-aside shrink-0 @4xl/list:block', filtersSide === 'end' && 'order-last')}
+                >
+                    <Suspense fallback={filtersLoading}>
+                        <FiltersPanel {...filterProps} />
+                    </Suspense>
+                </aside>
+            )}
             <div className="flex min-w-0 flex-1 flex-col gap-4">{listBody}</div>
         </div>
-    ) : (
-        listBody
     );
+    const tabbed = tabs.length > 0 && tab !== undefined;
+    const tabId = (name: string) => `${tableId}-tab-${encodeURIComponent(name)}`;
 
     return (
-        <div data-halogen-table="" className="flex flex-col gap-4">
-            {tabs.length > 0 && tab !== undefined ? (
-                // While the tabs load, the list shows below a row as tall as theirs.
+        <div data-halogen-table="" className="@container/list flex min-w-0 flex-col gap-4">
+            {keepsViews && savedViews && (
+                <Suspense>
+                    <SavedViewLayout views={savedViews} onLayout={setLayout} />
+                </Suspense>
+            )}
+            {(heading || resource.table.description) && (
+                <div className="flex flex-col gap-1">
+                    {heading && <h2 className="font-medium">{heading}</h2>}
+                    {resource.table.description && (
+                        <p className="text-sm text-muted-foreground">{resource.table.description}</p>
+                    )}
+                </div>
+            )}
+            {/* The tabs load beside the list, never around it, so that the list stays mounted as they do. */}
+            {tabbed && (
                 <Suspense
-                    fallback={
-                        <div className="flex flex-col gap-4">
-                            <Skeleton className="h-9 w-64 max-w-full pointer-coarse:h-12" />
-                            {list}
-                        </div>
-                    }
+                    fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
                 >
                     <DataTableTabs
                         tabs={tabs}
                         value={tab}
                         counts={tabCounts ?? undefined}
                         label={resource.navigationLabel}
+                        tabId={tabId}
+                        panelId={`${tableId}-panel`}
                         onChange={(name) => visit({ tab: name, page: undefined })}
-                    >
-                        {list}
-                    </DataTableTabs>
+                    />
                 </Suspense>
+            )}
+            {tabbed ? (
+                <div role="tabpanel" id={`${tableId}-panel`} aria-labelledby={tabId(tab)} className="flex flex-col">
+                    {list}
+                </div>
             ) : (
                 list
             )}
@@ -1651,46 +1736,43 @@ function pinnedInset(column: TableColumn): CSSProperties {
 }
 
 /**
- * Measures where each pinned column of the table in `container` sticks, the widths of the pinned columns before it
- * on its side, into the container's `--pin-start-<index>` and `--pin-end-<index>` properties, again as any pinned
- * column's width changes. The columns size to their content, so their widths are only known once they render. `key`
- * names the pinned columns, whose change measures them anew.
+ * Measures where each pinned column of the table in `box` sticks, the widths of the pinned columns before it on its
+ * side, into the box's `--pin-start-<index>` and `--pin-end-<index>` properties. The columns size to their content, so
+ * their widths are only known once they render: a `ResizeObserver` on the box, its table and the pinned headers
+ * measures them again as any of them changes, and a box mounted anew, as the table is after a lazy part above it
+ * loads, is measured as it mounts. `key` names the pinned columns, whose change measures them anew.
  */
-function usePinnedOffsets(container: RefObject<HTMLDivElement | null>, key: string) {
+function usePinnedOffsets(box: HTMLDivElement | null, key: string) {
     useLayoutEffect(() => {
-        const element = container.current;
-        if (!element) return;
+        if (!box) return;
         const measure = () => {
             for (const side of ['start', 'end'] as const) {
-                const heads = [...element.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)];
+                const heads = [...box.querySelectorAll<HTMLElement>(`thead th[data-pinned="${side}"]`)];
                 if (side === 'end') heads.reverse();
                 let offset = 0;
                 for (const head of heads) {
-                    element.style.setProperty(`--pin-${side}-${head.dataset.pinIndex}`, `${offset}px`);
+                    box.style.setProperty(`--pin-${side}-${head.dataset.pinIndex}`, `${offset}px`);
                     offset += head.getBoundingClientRect().width;
                 }
             }
         };
         const observer = new ResizeObserver(measure);
-        for (const head of element.querySelectorAll('thead th[data-pinned]')) observer.observe(head);
+        observer.observe(box);
+        if (box.firstElementChild) observer.observe(box.firstElementChild);
+        for (const head of box.querySelectorAll('thead th[data-pinned]')) observer.observe(head);
         measure();
         return () => observer.disconnect();
-    }, [key]);
+    }, [box, key]);
 }
 
 /**
- * Keeps the header of the table in `container` in view as the page scrolls past the table, under the page's sticky
- * top bar, while the table scrolls sideways in its container, which a sticky header can't do: a sticky element sticks
- * within its nearest scrolling box, which the container is. The header moves down by as much as the table's top has
- * gone under the bar, and no further than the table's last row.
+ * Keeps the header of the table in `box` in view as the page scrolls past the table, under the page's sticky top bar,
+ * while the table scrolls sideways in the box, which a sticky header can't do: a sticky element sticks within its
+ * nearest scrolling box, which the box is. The header moves down by as much as the table's top has gone under the
+ * bar, and no further than the table's last row.
  */
-function useStickyHeader(
-    container: RefObject<HTMLDivElement | null>,
-    head: RefObject<HTMLTableSectionElement | null>,
-    cards: boolean,
-) {
+function useStickyHeader(box: HTMLDivElement | null, head: RefObject<HTMLTableSectionElement | null>) {
     useEffect(() => {
-        const box = container.current;
         const header = head.current;
         if (!box || !header) return;
         const bar = box.closest('main')?.querySelector<HTMLElement>(':scope > header');
@@ -1717,21 +1799,17 @@ function useStickyHeader(
             window.removeEventListener('scroll', schedule, { capture: true });
             window.removeEventListener('resize', schedule);
         };
-    }, [cards]);
+    }, [box]);
 }
 
 /**
- * Marks `frame` with `data-scrolled-start` while the table in `container` has columns scrolled out of view at its
- * start, and `data-scrolled-end` at its end, which show the shadows over the columns that scroll. The scroll position
+ * Marks `frame` with `data-scrolled-start` while the table in `box` has columns scrolled out of view at its start, and
+ * `data-scrolled-end` at its end, which show the shadows over the columns that scroll. A `ResizeObserver` on the box
+ * and its table updates them as either changes, and a box mounted anew is measured as it mounts. The scroll position
  * is negative from the start in a right-to-left page.
  */
-function useScrollEdges(
-    frame: RefObject<HTMLDivElement | null>,
-    container: RefObject<HTMLDivElement | null>,
-    cards: boolean,
-) {
+function useScrollEdges(frame: RefObject<HTMLDivElement | null>, box: HTMLDivElement | null) {
     useEffect(() => {
-        const box = container.current;
         const edges = frame.current;
         if (!box || !edges) return;
         const update = () => {
@@ -1748,7 +1826,7 @@ function useScrollEdges(
             observer.disconnect();
             box.removeEventListener('scroll', update);
         };
-    }, [cards]);
+    }, [box]);
 }
 
 /** What a row's cells need beyond their column and record, which changes with each visit while the columns don't. */
@@ -1821,7 +1899,7 @@ function DataCell({ column, value, record }: { column: Column; value: unknown; r
     );
     const kept = column.withoutClick === true || editable ? <div data-without-click="">{cell}</div> : cell;
     if (column.name !== rows.title) return kept;
-    return <div className="max-w-[min(20rem,40vw)] truncate">{kept}</div>;
+    return <div className="max-w-48 truncate @3xl:max-w-80">{kept}</div>;
 }
 
 function ActionsCell({ record }: { record: ResourceRecord }) {
@@ -1940,7 +2018,7 @@ function isDocumentLoad() {
 }
 
 /**
- * The classes of a column's header and cells: its alignment, from which breakpoint it shows, and the width that a
+ * The classes of a column's header and cells: its alignment, from which container size it shows, and the width that a
  * column that grows takes from the others.
  */
 function columnClassName(column: Column | undefined) {
@@ -2088,21 +2166,8 @@ function SortIcon({ direction }: { direction: false | 'asc' | 'desc' }) {
 /** The key under which a row carries the color that the table's `record_color` gives its record. */
 const RECORD_COLOR = '$color';
 
-/**
- * The tint of a row, and of its pinned cells, which cover the cells that scroll under them, by its record's color:
- * each color's subtle token, on which its text and badges hold their contrast.
- */
-const ROW_TINTS: Record<Color, string> = {
-    primary: 'bg-primary-subtle',
-    gray: 'bg-gray-subtle',
-    success: 'bg-success-subtle',
-    warning: 'bg-warning-subtle',
-    danger: 'bg-danger-subtle',
-    info: 'bg-info-subtle',
-};
-
 /** The color that the table's `record_color` gives `record`, if any. */
 function recordColor(record: ResourceRecord): Color | undefined {
     const color = record[RECORD_COLOR];
-    return typeof color === 'string' && Object.hasOwn(ROW_TINTS, color) ? (color as Color) : undefined;
+    return typeof color === 'string' && Object.hasOwn(COLOR_CLASSES, color) ? (color as Color) : undefined;
 }

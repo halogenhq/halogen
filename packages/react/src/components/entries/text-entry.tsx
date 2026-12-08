@@ -1,8 +1,7 @@
-import { formatDate, proseClass, splitList, type TextEntry } from '@halogenhq/core';
+import { colorClass, formatDate, proseClass, splitList, type TextEntry } from '@halogenhq/core';
 import { cn } from 'cn';
 import { CopyIcon } from 'lucide-react';
 import { useState, type CSSProperties, type ReactNode } from 'react';
-import { textColor } from '@/components/columns/color';
 import { isBlank } from '@/components/columns/placeholder';
 import {
     FONT_FAMILIES,
@@ -134,7 +133,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
             name={component.icon}
             className={cn(
                 'mt-0.5 size-4 shrink-0',
-                component.iconColor ? textColor(component.iconColor) : 'text-muted-foreground',
+                component.iconColor ? colorClass(component.iconColor, 'text') : 'text-muted-foreground',
             )}
             aria-hidden
         />
@@ -152,7 +151,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
                 <Button
                     variant="link"
                     size="xs"
-                    className="h-auto px-0"
+                    className="h-auto px-0 text-primary-text"
                     aria-expanded={expanded}
                     onClick={() => setExpanded(!expanded)}
                 >

@@ -1,9 +1,8 @@
-import { formatDate, proseClass, type DatabaseNotification, type Notification } from '@halogenhq/core';
+import { colorClass, type DatabaseNotification, formatDate, type Notification, proseClass } from '@halogenhq/core';
 import { InfiniteScroll, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { BellOffIcon, CircleCheckIcon, CircleXIcon, InfoIcon, TriangleAlertIcon } from 'lucide-react';
 import { useId } from 'react';
-import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { NotificationActions } from '@/components/notification-actions';
 import { Button } from '@/components/ui/button';
@@ -63,7 +62,12 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                 {notifications && notifications.length > 0 && (
                     <div className="flex gap-4">
                         {count > 0 && (
-                            <Button variant="link" size="sm" className="h-auto px-0" onClick={markAllAsRead}>
+                            <Button
+                                variant="link"
+                                size="sm"
+                                className="h-auto px-0 text-primary-text"
+                                onClick={markAllAsRead}
+                            >
                                 {t('notifications.mark_all_as_read')}
                             </Button>
                         )}
@@ -156,7 +160,13 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                 )}
                 {/* Each control names its notification, as the list repeats their labels. */}
                 <div className="mt-2 flex gap-4">
-                    <Button variant="link" size="sm" className="h-auto px-0" aria-describedby={title} onClick={onMark}>
+                    <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto px-0 text-primary-text"
+                        aria-describedby={title}
+                        onClick={onMark}
+                    >
                         {readAt ? t('notifications.mark_as_unread') : t('notifications.mark_as_read')}
                     </Button>
                     <Button
@@ -176,7 +186,7 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
 
 /** The notification's icon, or its status's, in its color. */
 function NotificationIcon({ notification: { icon, iconColor, status } }: { notification: Notification }) {
-    const className = cn('mt-0.5 size-5 shrink-0', textColor(iconColor ?? status));
+    const className = cn('mt-0.5 size-5 shrink-0', colorClass(iconColor ?? status, 'text'));
     if (icon) return <Icon name={icon} aria-hidden="true" className={className} />;
     const StatusIcon = statusIcons[status];
     return <StatusIcon aria-hidden="true" className={className} />;

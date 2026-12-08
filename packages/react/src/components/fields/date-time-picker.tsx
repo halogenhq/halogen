@@ -9,11 +9,12 @@ import {
 import { TimeInput } from '@ui-sdk/react/time-input';
 import { cn } from 'cn';
 import { CalendarIcon } from 'lucide-react';
-import { useMemo, useState, type ChangeEvent } from 'react';
+import { useMemo, useState, type ChangeEvent, type CSSProperties } from 'react';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
-import { CalendarMonths } from '@/components/ui/calendar';
+import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
@@ -47,7 +48,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
             {/* The date, the time and the zone sit in a row that wraps in a narrow column, such as an aside's. */}
-            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="flex flex-wrap items-center gap-2">
                 <CalendarPicker
                     component={component}
                     id={id}
@@ -174,7 +175,8 @@ type CalendarPickerProps = {
 /**
  * A date typed in the page's language or picked in the calendar that the button beside it opens. The calendar opens on
  * the field's `defaultFocusedDate` while it is empty, offers no date out of its bounds or among its `disabledDates`,
- * and closes on a pick unless `closeOnDateSelection` is off. Its prefix and suffix icons sit inside the input.
+ * and closes on a pick unless `closeOnDateSelection` is off. Its prefix and suffix icons sit inside the input, which is
+ * the schema's `inputWidth` wide at most.
  */
 function CalendarPicker(props: CalendarPickerProps) {
     const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
@@ -193,7 +195,7 @@ function CalendarPicker(props: CalendarPickerProps) {
             disabled={disabled}
             readOnly={component.readOnly ?? undefined}
         >
-            <div className="relative w-full sm:w-auto">
+            <div className={DATE_BOX} style={inputWidth(component)}>
                 {prefixIcon && <Icon name={prefixIcon} aria-hidden="true" className={cn(AFFIX, 'start-2.5')} />}
                 <DatePickerInput
                     id={id}
@@ -201,7 +203,12 @@ function CalendarPicker(props: CalendarPickerProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className={cn(INPUT, prefixIcon && 'ps-8', suffixIcon ? 'pe-14 sm:w-44' : 'pe-9 sm:w-40')}
+                    className={cn(
+                        INPUT,
+                        prefixIcon && 'ps-8',
+                        suffixIcon ? 'pe-14' : 'pe-9',
+                        controlState({ readOnly: component.readOnly }),
+                    )}
                 />
                 {suffixIcon && <Icon name={suffixIcon} aria-hidden="true" className={cn(AFFIX, 'end-8')} />}
                 <DatePickerTrigger
@@ -218,10 +225,7 @@ function CalendarPicker(props: CalendarPickerProps) {
                 </DatePickerTrigger>
             </div>
             <DatePickerContent className={POPUP}>
-                <CalendarMonths
-                    previousLabel={t('forms.fields.date.previous_month')}
-                    nextLabel={t('forms.fields.date.next_month')}
-                />
+                <CalendarMonths />
             </DatePickerContent>
         </DatePicker>
     );
@@ -239,18 +243,29 @@ export function calendarProps(component: DateTimePicker, zone: string) {
     };
 }
 
-/** The box of a typed input, as Precision's `Input` draws it. */
+/**
+ * The box of a typed input, as the registry's `Input` draws it at its input height, so that it lines up with the text
+ * inputs and selects of its row.
+ */
 export const INPUT =
-    'h-(--control-h) w-full min-w-0 rounded-lg border border-input-border bg-input px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
+    'h-8 w-full min-w-0 rounded-lg border border-input bg-transparent dark:bg-input/30 px-2.5 py-1 text-sm transition-[color,border-color,box-shadow] duration-(--duration-fast) outline-none placeholder:text-muted-foreground pointer-coarse:text-base hover:border-border-strong focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring aria-invalid:border-danger aria-invalid:focus-visible:ring-danger data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:border-border data-disabled:bg-inset data-disabled:text-muted-foreground';
 
 /** A time input's segments, each as wide as two digits, which take the focus one by one. */
 export const TIME_SEGMENTS =
     '[&_[data-slot=time-input-segment]]:min-h-6 [&_[data-slot=time-input-segment]:not([data-type=literal])]:w-[calc(2ch+4px)] [&_[data-slot=time-input-segment]:not([data-type=literal])]:min-w-6 [&_[data-slot=time-input-segment]]:rounded-sm [&_[data-slot=time-input-segment]]:px-0.5 [&_[data-slot=time-input-segment]]:text-center [&_[data-slot=time-input-segment]]:outline-none [&_[data-slot=time-input-segment]:focus]:bg-accent [&_[data-slot=time-input-segment]:focus]:text-accent-foreground [&_[data-slot=time-input-segment][data-empty]]:text-muted-foreground';
 
 /** A prefix or suffix icon inside the date's input, as an input group's add-on draws it. */
+/** The box around a date's input and its trigger: as wide as its container lets it, up to the field's `inputWidth`. */
+export const DATE_BOX = 'relative w-full max-w-(--input-width)';
+
+/** The custom property that `DATE_BOX` reads, from the schema's width of the date's input. */
+export function inputWidth(component: DateTimePicker) {
+    return { '--input-width': component.inputWidth } as CSSProperties;
+}
+
 const AFFIX = 'pointer-events-none absolute top-1/2 size-4 -translate-y-1/2 text-muted-foreground';
 
-/** The calendar's popup, as Precision's popover draws it, or a sheet on a small touch screen. */
+/** The calendar's popup, as the registry's popover draws it, or a sheet on a small touch screen. */
 export const POPUP =
     'z-50 rounded-xl border border-border bg-popover text-sm text-popover-foreground shadow-md outline-hidden data-[presentation=sheet]:rounded-b-none';
 
@@ -302,7 +317,7 @@ export function TimeControl(props: TimeControlProps) {
                     onBlur={onBlur}
                     aria-invalid={invalid}
                     aria-describedby={describedBy}
-                    className="w-full tabular-nums sm:w-28"
+                    className="w-28 tabular-nums"
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -334,7 +349,7 @@ export function TimeControl(props: TimeControlProps) {
             aria-describedby={describedBy}
             className={cn(
                 INPUT,
-                'inline-flex w-full shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring sm:w-fit',
+                'inline-flex w-fit shrink-0 items-center tabular-nums focus-within:border-ring focus-within:ring-1 focus-within:ring-ring',
                 TIME_SEGMENTS,
             )}
         />
@@ -410,7 +425,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     return (
         <Field data-invalid={!!error}>
             <FieldHeading component={component} id={id} />
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="flex flex-wrap items-center gap-2">
                 {prefixIcon || suffixIcon ? (
                     <InputGroup aria-disabled={disabled || undefined}>
                         <InputGroupInput {...control} />

@@ -53,7 +53,7 @@ A list keeps its whole query in its URL, as in `/admin/posts?search=rust&sort=-p
 
 The browser remembers each user's last query of every list. Coming back to a list without a query, from the sidebar or after a save or a delete, brings that query back. A list that loads from its address, through a bookmark or a reload, shows what the address asks for. The browser keeps all of this under the user's ID: the queries of their lists, the [layouts](#the-viewers-layout) of their tables, the lists whose [polling](#empty-states-and-polling) they paused and the records they opened last. Someone else on the same browser sees none of it, and logging out erases it.
 
-A panel with [saved views](panel.md#saved-views) gives every list a Views menu. There, each user keeps the list's query and its [column layout](#the-viewers-layout) under a name, shares a view when the resource's policy allows, and marks one view as the list's default. The default view applies whenever the list opens without a query, ahead of the query that the browser remembers: the list opens on the view's query, and the address shows it. `.without_saved_views()` leaves a list without the menu.
+A panel with [saved views](panel.md#saved-views) puts a Views menu in every list's View menu. There, each user keeps the list's query and its [column layout](#the-viewers-layout) under a name, shares a view when the resource's policy allows, and marks one view as the list's default. The default view applies whenever the list opens without a query, ahead of the query that the browser remembers: the list opens on the view's query, and the address shows it. `.without_saved_views()` leaves a list without the menu.
 
 A list whose searches are private calls `.without_query_persistence()` and remembers no query. The Forge's staff look subscribers up by email address, so the browser forgets those searches as soon as they leave the list, and the list keeps no saved views either.
 
@@ -91,7 +91,7 @@ Every kind of column takes these options:
 - `label` gives the header in plain words, or as a key of the application's [catalog](panel.md#languages), which heads the column in the user's language. A column without a label is headed by its name in sentence case.
 - `header_tooltip` puts a help button beside the header, whose accessible name is the explanation it holds. The explanation shows while the pointer rests on the button or the keyboard focuses it, and a press on the button shows or hides it, so it also works on a touch screen.
 - `toggleable()` lets each user hide the column in the column manager, and `toggleable_hidden_by_default()` keeps it hidden until a user chooses to show it (see [The viewer's layout](#the-viewers-layout)).
-- `alignment(Alignment::Center)` places the content within each cell, `width("8rem")` fixes the column's width, and `visible_from(Breakpoint::Md)` names the smallest screen on which the column shows at all.
+- `alignment(Alignment::Center)` places the content within each cell, and `width("8rem")` fixes the column's width. `visible_from(ContainerSize::Md)` shows the column only once the table is that wide, 28 rem for `Md`, measured on the table's own frame rather than the window, so a column shows alike on a list page, in a [relation manager](resources.md#relation-managers) beside a form and in a [table widget](panel.md#widgets) on half a dashboard. `ContainerSize` runs from `Xs`, 20 rem, to `Xl7`, 80 rem, as [Layouts](fields.md#layouts) lists.
 - `wrap_header()` breaks a long header over several lines instead of widening the column. `vertical_alignment(VerticalAlignment::Start)` keeps the cells' content at the top of a row that a taller cell stretches, or at its bottom with `End`, where it otherwise sits in the middle. `grow()` gives the column the width that the other columns leave over (see [Column groups and headers](#column-groups-and-headers)).
 - `sort_nulls(Nulls::First)` puts the records without a value first when the list sorts by the column (see [Sorting](#sorting)).
 - `visible_when(PostPolicy::view_fee)` shows the column only to the users whom a `#[policy]` method without a record allows, and `hidden()` shows it to nobody.
@@ -125,7 +125,7 @@ The Forge's widest table is the posts list, which uses many of these options. It
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{
-    Alignment, Breakpoint, ColumnGroup, ColumnManagerLayout, FontFamily, FontWeight, IconColumn, ImageColumn, Table,
+    Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FontFamily, FontWeight, IconColumn, ImageColumn, Table,
     TextColumn, TextSize,
 };
 use halogen::{HasColor, HasOptions, Icon};
@@ -176,7 +176,7 @@ impl PostResource {
                     .numeric(0)
                     .suffix(" min")
                     .tooltip("Counted from the content")
-                    .visible_from(Breakpoint::Md)
+                    .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
                 // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
                 // the fee reads as its writers' invoices write it. Only admins see pay.
@@ -211,10 +211,10 @@ A calendar date or a wall time, `civil::Date` or `civil::DateTime`, has no zone 
 
 ### Numbers
 
-`numeric(2)` shows a number with that many decimals in the viewer's locale. `money("VND")` shows it as an amount of that ISO 4217 currency, with as many decimals as the currency uses unless `numeric` sets another number. A currency code that isn't three letters stops the panel's boot. Without one of them, a number shows as it is stored.
+`numeric(2)` shows a number with that many decimals in the panel's locale (see [Languages](panel.md#languages)), so a number reads alike in a form, a column, a card and a widget, whatever the viewer's browser. `money("VND")` shows it as an amount of that ISO 4217 currency, with as many decimals as the currency uses unless `numeric` sets another number. A currency code that isn't three letters stops the panel's boot. Without one of them, a number shows as it is stored.
 
 - `divide_by(100)` divides the number before it shows, for amounts stored in cents. Exports divide it the same way. A division by 0 stops the panel's boot.
-- `locale("vi-VN")` formats the number by that BCP 47 locale rather than the viewer's, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
+- `locale("vi-VN")` formats the number by that BCP 47 locale rather than the panel's, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
 - `compact()` shortens the number, as "1.2K" or "₫12M", for figures that matter for their size rather than their digits.
 
 A formatted number sits at the end of its cell.
@@ -295,7 +295,7 @@ impl StaffResource {
 
 ## Icon and image columns
 
-`IconColumn` draws each value as an icon, picked by `icons` and colored by `colors`. A value without an icon leaves its cell empty. An icon is a lucide icon, as `Icon::MapPin`, or one that the application's asset module registers under a name, which the column gives as `Icon::custom("forge-anvil")` (see [Icons](panel.md#icons)). `size(IconSize::Small)` sizes the icons, from `ExtraSmall`, 12 pixels, to `TwoExtraLarge`, 32. Without it they are `Large`, 20 pixels.
+`IconColumn` draws each value as an icon, picked by `icons` and colored by `colors`. A value without an icon leaves its cell empty. An icon is a lucide icon, as `Icon::MapPin`, or one that the application's asset module registers under a name, which the column gives as `Icon::custom("brand-mark")` (see [Icons](panel.md#icons)). `size(IconSize::Small)` sizes the icons, from `ExtraSmall`, 12 pixels, to `TwoExtraLarge`, 32. Without it they are `Large`, 20 pixels.
 
 On a `bool` column, `boolean()` draws `true` as a check in the success color and `false` as a cross in the danger color, which screen readers read as Yes and No in the viewer's language. `true_icon`, `false_icon`, `true_color` and `false_color` restyle either side, and any one of them makes the column boolean by itself. `IconColumn::exists` draws the same pair to tell whether a record has related records (see [Relationship columns](#relationship-columns)).
 
@@ -497,41 +497,52 @@ A group spans the columns of its own that stand side by side. A column that a us
 
 ## Wide tables
 
-A table too wide for its page scrolls sideways within its own frame, and the page itself never scrolls sideways. When the page scrolls down, the table's header stays in sight under the panel's top bar until the table ends, so a long list such as The Forge's subscribers keeps its column names in view.
+A table too wide for its page scrolls sideways within its own frame, and the page itself never scrolls sideways. When the page scrolls down, the table's header stays in sight under the panel's top bar until the table ends, so a long list such as The Forge's subscribers keeps its column names in view. Columns with [`visible_from`](#options-of-every-column) leave the table as its frame narrows, before it has to scroll.
 
 Three parts of a row hold still while the other columns slide sideways under them, with a shadow on whichever edge hides more of the table:
 
 - first in the row, the selection's checkboxes, with the expand chevrons beside them when the rows [expand](#expanding-a-row);
-- after the checkboxes and any columns that the viewer [pinned](#the-viewers-layout), the column that carries the row's link, usually the record's title (see [Opening a record](#opening-a-record));
+- after the checkboxes and any columns that the viewer [pinned](#the-viewers-layout), the column that carries the row's link, usually the record's title (see [Opening a record](#opening-a-record)), except on a phone, where it would take the width that the others scroll through, so it scrolls with them;
 - last in the row, the row actions, so they never scroll out of reach.
 
 The row actions come after every column, where `RecordActionsPosition::AfterColumns`, the default, puts them. `.record_actions_position(RecordActionsPosition::BeforeColumns)` puts them between the checkboxes and the columns, and `RecordActionsPosition::BeforeCells` before everything, the checkboxes included. They hold still in each of these places. The moderation queue starts every row with its actions, so a moderator approves a comment or marks it as spam without reading across the row.
 
 ## Phones and cards
 
-A row with every column would be several screens wide on a phone. Below the `sm` breakpoint, 640 pixels, every record is therefore a card, as Filament's `stackedOnMobile()` makes it. Halogen makes this the rule for every table, since any list may be the one that someone works through on a phone: The Forge's moderators clear the comment queue from theirs, scrolling on through its [older comments](#infinite-scroll).
+A row with every column would be several screens wide on a phone. Below the window's `sm` breakpoint, 40 rem, every record is therefore a card, as Filament's `stackedOnMobile()` makes it. Halogen makes this the rule for every table, since any list may be the one that someone works through on a phone: The Forge's moderators clear the comment queue from theirs, scrolling on through its [older comments](#infinite-scroll).
 
-A card opens with the record's title, which holds the link to the record (see [Opening a record](#opening-a-record)), and goes on with the user's other visible columns, each label above its value. The checkbox sits at the card's start and the row actions at its end, all within reach without scrolling sideways. A card has no header to click, so a sort select above the cards lists every sortable column in both directions, with the default order when the table has no default sort of its own. The select shows no choice while the list sorts by [several levels](#sorting). In a [grouped](#grouping) list, each group's cards follow the group's title. The search, the filters, the tabs, the grouping, the selection bar and the pagination work above the cards as above the rows.
+A card shows the few values that tell one record from the next, compact enough for a phone to show five to seven records at once. Each column of the table takes one of four places on it, or none:
+
+| Method | Place on the card |
+|---|---|
+| `card_title()` | The heading, which holds the link to the record (see [Opening a record](#opening-a-record)), with the column's own `description` on one line under it |
+| `card_badge()` | A badge at the card's end, beside the title, such as a post's stage |
+| `card_description()` | A line of text under the title, cut to one line |
+| `card_meta()` | A short value among the facts at the card's foot, each a label and its value, on a line that wraps |
+
+Without any of these methods, the table places its columns itself. The column of the resource's `record_title_attribute`, or else the first text column that isn't a badge, titles the card; the first badge column is its badge; and the two columns that the table shows at first after the title, other than images, are its meta. Once any column of the table takes a place, the card shows the placed columns and no others, so the table says everything that its cards show, as in `TextColumn::new(Comment::author_name).card_title()` beside `TextColumn::new(Comment::body).card_description()`. A column without a place stays off the card, and the record's pages show it. The column that holds the record's link always shows: it titles a card that no column titles, and joins the meta otherwise. A column that the user hides in the [column manager](#the-viewers-layout) leaves the card as it leaves the row.
+
+The checkbox leads the card, and the row actions end its first line, after the chevron of an [expanding](#expanding-a-row) row, all within reach without scrolling sideways. A card has no header to click, so the "Sort by" select of the list's View menu sorts the cards, as it sorts the rows, through every sortable column in both directions and the table's default order. In a [grouped](#grouping) list, each group's cards follow the group's title. The search, the filters, the tabs, the grouping, the selection bar and the pagination work above the cards as above the rows.
 
 `.without_stacked_on_mobile()` keeps rows on phones, which then scroll sideways as on any screen (see [Wide tables](#wide-tables)).
 
 ### Layouts of cards
 
-`.columns_layout((..))` adds its columns to the table as `columns` does, and makes every record a card at every width, arranged by these layouts:
+`.columns_layout((..))` adds its columns to the table as `columns` does, and makes every record a card at every width, arranged by these layouts in place of the card's four places:
 
-- `Split::new((..))` sets its parts in a row, such as a venue's photos beside its name, and `from(Breakpoint::Md)` keeps that row from the breakpoint up and stacks the parts below it. Each part is as wide as its content, except the stacks, panels and columns that `grow()`, which share the width left over.
+- `Split::new((..))` sets its parts in a row, such as a venue's name beside its capacity, and `from(ContainerSize::Sm)` keeps that row once the card is that wide, 24 rem for `Sm`, and stacks the parts in a narrower card. Each card measures its own width, so a card in a grid of three splits as one alone on a phone does. Each part is as wide as its content, except the stacks, panels and columns that `grow()`, which share the width left over.
 - `Stack::new((..))` sets its parts one above the other, lined up at the start, or at the edge that `alignment(Alignment::End)` names.
 - `Panel::new((..))` sets its parts on a muted background below the rest of the card, for details that a reader looks up only when needed. `collapsible()` gives it a button that opens and closes it, and `collapsed()` starts it closed.
 
-Layouts nest, each holding a tuple of up to 32 columns and layouts. A column inside a layout shows no label, though screen readers still read the label before the value. `.content_grid(Breakpoints { md: Some(2), xl: Some(3), ..Breakpoints::default() })` sets how many cards share a line from each breakpoint up, and without it each card takes a whole line. The column manager still shows and hides the layout's columns, and the select above the cards still sorts by them.
+Layouts nest, each holding a tuple of up to 32 columns and layouts. A column inside a layout shows no label, though screen readers still read the label before the value. `.content_grid(..)` sets how many cards share a line by the list's width. It takes a `Columns`, as a form's [`columns`](fields.md#layouts) does: a bare `content_grid(3)` gives one card a line on a narrow list, two from the `md` container size and three from `2xl`, so that no card is narrower than 14 rem, while `Responsive::new(1).at(ContainerSize::Xl3, 2).at(ContainerSize::Xl5, 3)` names the steps itself. Without it, each card takes a whole line. The column manager still shows and hides the layout's columns, and the View menu still sorts by them.
 
-Organizers choose venues by their photos, so The Forge lists them as a grid of cards. A card opens on the venue's stacked photos and sets the name and the city beside the capacity, or above it on a phone. It keeps the venue's place on the map in a closed panel, which an organizer opens when planning how to get there. There are a few dozen venues, which an organizer sorts and searches in the browser while planning (see [Client-side tables](#client-side-tables)):
+Organizers choose venues by their photos, so The Forge lists them as a grid of cards. A card opens on the venue's stacked photos and sets the name and the city beside the capacity, or above it in a card narrower than 20 rem. It keeps the venue's place on the map in a closed panel, which an organizer opens when planning how to get there. There are a few dozen venues, which an organizer sorts and searches in the browser while planning (see [Client-side tables](#client-side-tables)):
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::custom::CustomColumn;
 use halogen::form::{FileVisibility, Form, TextInput};
-use halogen::table::{Breakpoint, Breakpoints, FontWeight, ImageColumn, Panel, Split, Stack, Table, TextColumn};
+use halogen::table::{ContainerSize, FontWeight, ImageColumn, Panel, Responsive, Split, Stack, Table, TextColumn};
 
 use crate::admin::components::{LocationColumn, LocationProps};
 use crate::models::{Venue, VenuePolicy};
@@ -561,15 +572,11 @@ impl VenueResource {
                     )),
                     TextColumn::new(Venue::capacity).numeric(0).suffix(" seats").sortable(),
                 ))
-                .from(Breakpoint::Sm),
+                .from(ContainerSize::Xs),
                 Panel::new((LocationColumn::new(Venue::location, LocationProps { zoom: 15 }).label("Location"),))
                     .collapsed(),
             ))
-            .content_grid(Breakpoints {
-                md: Some(2),
-                xl: Some(3),
-                ..Breakpoints::default()
-            })
+            .content_grid(Responsive::new(1).at(ContainerSize::Xl3, 2).at(ContainerSize::Xl5, 3))
             .client_side()
     }
 }
@@ -770,7 +777,7 @@ The searchable columns play no part in it, and the placeholder names no column. 
 
 ## Sorting
 
-A click on a `sortable()` column's header sorts the list by that column, which the URL records as `sort=title`, or `sort=-title` when descending. Another click reverses the order. A shift-click adds the column as the sort's next level instead: `sort=stage,-published_at` sorts by stage, and the posts of each stage by their publication time, latest first. A list sorts by up to five levels, and the server keeps only the levels that the table allows. With several levels, each sorted header shows its level's number, and the first level's header tells screen readers how the list is sorted. On a phone, the select above the [cards](#phones-and-cards) stands in for the headers.
+A click on a `sortable()` column's header sorts the list by that column, which the URL records as `sort=title`, or `sort=-title` when descending. Another click reverses the order. A shift-click adds the column as the sort's next level instead: `sort=stage,-published_at` sorts by stage, and the posts of each stage by their publication time, latest first. A list sorts by up to five levels, and the server keeps only the levels that the table allows. With several levels, each sorted header shows its level's number, and the first level's header tells screen readers how the list is sorted. The list's View button opens a menu whose "Sort by" select sorts by any sortable column in either direction, or by the default order, and stands in for the headers on [cards](#phones-and-cards). A sort of several levels shows there as a choice of its own.
 
 `.default_sort(Comment::created_at, SortDirection::Desc)` sorts the list while the URL asks for no sort, shows the arrow in that column's header, and allows that sort even when the column isn't `sortable()`. `.default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])` sets a default of several levels, as the posts list follows the workflow's stages, the latest published first within each. A computed column has no database column to sort by, so `sortable_by([Subscriber::first_name, Subscriber::email])` names the model columns that sort it, one after another, and another call adds tie-breakers of another type.
 
@@ -820,11 +827,11 @@ Every sort ends with the records' key, in the direction of its last level, so re
 
 ## Grouping
 
-`.groups([..])` lets the user group the list's records from a "Group by" select above the table. A grouped list shows each group's records together under a row that names the group, and the URL records the group as `group=stage`, or `group=-stage` from the highest value down. The server orders the records by the group first and by the sort after it, so the sort orders the records within each group. It takes `group` only when it names one of the table's groups. A page carries where its groups start and end, read together with its records, and a group that goes on past the end of a page goes on under its row again at the top of the next.
+`.groups([..])` lets the user group the list's records from the "Group by" select of the list's View menu. A grouped list shows each group's records together under a row that names the group, and the URL records the group as `group=stage`, or `group=-stage` from the highest value down. The server orders the records by the group first and by the sort after it, so the sort orders the records within each group. It takes `group` only when it names one of the table's groups. A page carries where its groups start and end, read together with its records, and a group that goes on past the end of a page goes on under its row again at the top of the next.
 
 - `Group::new(Post::stage)` groups by a column's value, under the value as each group's title, with the records without a value under "None". `labels(Stage::options())` titles each group by its value's label instead, and orders the groups in the labels' order rather than by value, with any value without a label after them.
 - `Group::date(Comment::created_at)` groups a timestamp, date or date-time column by its day in the [panel's time zone](panel.md#time-zones), and each group's row writes the day out in full in the viewer's locale. The list orders the records by the column itself, so the records of one day follow each other by their time, whatever the user's sort.
-- `label("Received")` names the group in the select, which otherwise names it after its column.
+- `label("Received")` names the group in the "Group by" select, which otherwise names it after its column.
 - `collapsible()` makes each group's row a button that hides the group's records and shows them again.
 - `descending()` orders the groups from the highest value down when the user picks the group, as a queue shows its latest day first. The select offers every group in both orders.
 
@@ -899,7 +906,7 @@ impl PostResource {
 # fn main() {}
 ```
 
-The Forge's moderation queue has a tab for each comment status, the pending comments counted in warning and the spam in danger. It goes through the comments one day at a time, grouped by the day they came in, the latest day and the latest comments first, and scrolls on to the older ones. Each row shows the comment with its reader's formatting, the reader's email under their name to unmask a spammer who posts under several names, and the comment's exact time on hover. The comment takes the width that the other columns leave, and its status and time line up with its first line. A click on a row selects it for the bulk actions, the chevron unfolds the whole comment, the status changes in its row's [select](#editable-columns), and spam is tinted in danger. The same table sets the empty state, the polling and its pause, the selection's limit, the place of the row actions and the density, which other sections of this page describe:
+The Forge's moderation queue has a tab for each comment status, the pending comments counted in warning and the spam in danger. It goes through the comments one day at a time, grouped by the day they came in, the latest day and the latest comments first, and scrolls on to the older ones. Each row shows the comment with its reader's formatting, the reader's email under their name to unmask a spammer who posts under several names, and the comment's exact time on hover. The comment takes the width that the other columns leave. On a phone, each comment's [card](#phones-and-cards) leads with the reader, the comment under them, and the status, which the moderator changes there too, beside the time it arrived. A click on a row selects it for the bulk actions, the chevron unfolds the whole comment, the status changes in its row's [select](#editable-columns), and spam is tinted in danger. The same table sets the empty state, the polling and its pause, the selection's limit, the place of the row actions and the density, which other sections of this page describe:
 
 ```rust,standalone_crate
 # use app::*;
@@ -909,7 +916,6 @@ use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{Form, Select, TextInput};
 use halogen::table::{
     Group, RecordActionsPosition, RecordClick, SelectColumn, SortDirection, Tab, Table, TableDensity, TextColumn,
-    VerticalAlignment,
 };
 use halogen::{Color, Icon};
 
@@ -930,18 +936,21 @@ impl CommentResource {
                 TextColumn::new(Comment::author_name)
                     .label("Author")
                     .searchable()
-                    .description_using(|comment: &Comment| comment.author_email.clone()),
-                TextColumn::new(Comment::body).searchable().markdown().line_clamp(2).grow(),
-                SelectColumn::new(Comment::status)
-                    .enum_options()
-                    .width("8rem")
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .description_using(|comment: &Comment| comment.author_email.clone())
+                    .card_title(),
+                TextColumn::new(Comment::body)
+                    .searchable()
+                    .markdown()
+                    .line_clamp(2)
+                    .grow()
+                    .card_description(),
+                SelectColumn::new(Comment::status).enum_options().width("8rem").card_meta(),
                 TextColumn::new(Comment::created_at)
                     .label("Received")
                     .since()
                     .date_time_tooltip()
                     .sortable()
-                    .vertical_alignment(VerticalAlignment::Start),
+                    .card_meta(),
             ))
             .record_actions_position(RecordActionsPosition::BeforeColumns)
             .tabs([
@@ -981,7 +990,7 @@ impl CommentResource {
 
 A table pages by number unless it says otherwise, and reports how many records it holds. Users pick 10, 25, 50 or 100 rows a page, and `.paginated([25, 50, 100])` offers other sizes. A request for a size that the table doesn't offer gets the default size, which `.default_pagination_page_option(50)` sets, or else the first size offered. No page holds more records than a [selection](#selecting-records) may, 1,000 unless `max_selectable_records` sets fewer, and a larger size stops the panel's boot. `.all_pagination_page_option()` offers "All" after the sizes: a page of as many records as a selection may hold rather than of every record, so the page stays bounded and further pages follow past that many.
 
-The pager offers the previous and the next page, a button for each page near the current one and for the first two and the last two, and an ellipsis for the pages that it leaves out. When it leaves some out, a "Go to page" field beside it goes to the page whose number the user types, on Enter. `.extreme_pagination_links()` adds links to the first and the last page at the pager's two ends, for a list of many pages. On a phone, the pager shows the current page out of the total in place of the buttons and the field.
+The pager offers the previous and the next page, a button for each page near the current one and for the first two and the last two, and an ellipsis for the pages that it leaves out. When it leaves some out, a "Go to page" field beside it goes to the page whose number the user types, on Enter. `.extreme_pagination_links()` adds links to the first and the last page at the pager's two ends, for a list of many pages. The table's footer lays itself out by its own width, on one row: a narrow one, such as a phone's or a relation manager's beside a form, shows the previous and the next page around the current page out of the total, and a wider one adds the range of records, the page sizes, the page buttons from the `5xl` container size and the field from `6xl`, as it has room for them.
 
 `.without_pagination()` puts every record on one page, without page sizes, for a table that only ever holds a few records. That page also holds no more records than a selection may, and when more records match, previous and next page past them. A table on one page pages by no cursor, so `cursor_paginate()` or `infinite_scroll()` after `without_pagination()` stops the panel's boot.
 
@@ -1056,7 +1065,7 @@ A cursor holds the values of the sorted columns, which can't be `NULL`. A table 
 
 ### Infinite scroll
 
-`.infinite_scroll()` shows no pager. When the end of the list's rows, or of its cards on a phone, comes into view, the page after the cursor loads, announced to screen readers as "Loading more", and its records join the ones above. The list's address doesn't change, so a reload or a link opens the first page again. A change of the search, a filter, the sort, the group or the tab starts over from the first page, and a [selection](#selecting-records) holds rows of every page loaded so far. A list that [polls](#empty-states-and-polling) refreshes while it shows its first page alone, and holds still once the user has scrolled further, where a refresh would take away the pages below. A table that another page embeds, such as a [relation manager's](resources.md#relation-managers) or a [table widget's](panel.md#widgets), pages with previous and next instead.
+`.infinite_scroll()` shows no pager. When the end of the list's rows, or of its cards, comes into view, the page after the cursor loads, announced to screen readers as "Loading more", and its records join the ones above. The list's address doesn't change, so a reload or a link opens the first page again. A change of the search, a filter, the sort, the group or the tab starts over from the first page, and a [selection](#selecting-records) holds rows of every page loaded so far. A list that [polls](#empty-states-and-polling) refreshes while it shows its first page alone, and holds still once the user has scrolled further, where a refresh would take away the pages below. A table that another page embeds, such as a [relation manager's](resources.md#relation-managers) or a [table widget's](panel.md#widgets), pages with previous and next instead.
 
 The moderation queue under [Tabs](#tabs) scrolls this way. Moderators read it from the latest comment down, often on a phone, and the older comments come in as they reach the last one.
 
@@ -1084,7 +1093,7 @@ A list without records shows an empty state, headed after the resource's plural 
 
 `.poll(Duration::from_secs(30))` refreshes the list's records at that interval while the page is open, so moderators see the comments come in as they work. A refresh keeps the query and the selection, and waits while a write, such as a save or an action's run, is still under way. A list that [scrolls infinitely](#infinite-scroll) refreshes only while it shows its first page alone.
 
-`.with_polling_toggle()` puts a pause button above the list, "Pause live updates" to screen readers, which stops the refreshes for the user who presses it and turns into "Resume live updates", which starts them again. The browser keeps the pause for each user and list, so a moderator who reads a long thread keeps the queue still on later visits as well, until they resume it. A toggle on a table that doesn't poll stops the panel's boot.
+`.with_polling_toggle()` puts a pause button in the list's toolbar, "Pause live updates" to screen readers and in its tooltip, which stops the refreshes for the user who presses it and turns into "Resume live updates", which starts them again. The browser keeps the pause for each user and list, so a moderator who reads a long thread keeps the queue still on later visits as well, until they resume it. A toggle on a table that doesn't poll stops the panel's boot.
 
 ## Rows and selection
 
@@ -1092,7 +1101,7 @@ A list without records shows an empty state, headed after the resource's plural 
 
 From a record's row, a user who may edit the record reaches its edit page, and a user who may only view it reaches its View page. The row holds one link, around the value of the record's title column, the column of the resource's `record_title_attribute`. A screen reader therefore lists the rows' links by the records' titles alone, as "Release notes for Rust", without the description under them.
 
-The link needs a column that shows on every screen, has no button or control of its own, renders no HTML of its own and takes its row's clicks. A column with `copyable()`, `tooltip`, `action`, `without_click()`, `visible_from`, `markdown()` or `html()`, and an [editable column](#editable-columns), hands it on: to the first text column that can carry it, or else to the first column of any kind that can, or, when some screen hides every such column, to the first column without a button of its own.
+The link needs a column that shows at every width, has no button or control of its own, renders no HTML of its own and takes its row's clicks. A column with `copyable()`, `tooltip`, `action`, `without_click()`, `visible_from`, `markdown()` or `html()`, and an [editable column](#editable-columns), hands it on: to the first text column that can carry it, or else to the first column of any kind that can, or, when some width hides every such column, to the first column without a button of its own.
 
 The rest of the row leads to the same page. A click anywhere in its cells follows the link, and a modifier key opens it in another tab or window as on any link. The cells' own buttons, links and controls keep their own clicks, and a click that ends a selection of the row's text leaves that text selected. The link stays out of the page's tab order, since the row takes the keyboard focus instead (see [The keyboard](#the-keyboard)). A card has no row to focus, so its link stays in the tab order.
 
@@ -1117,7 +1126,7 @@ With `Select`, `Expand` or `Preview`, the rows have no link, so Edit or View can
 
 ### Expanding a row
 
-`.expand(Infolist::new().components((..)))` puts a chevron at the start of each row, or at the end of each card on a phone, which unfolds the record under its row, laid out by that [infolist](entries.md), whose entries show the record's own columns. None of it loads until a row first expands: it comes as an optional prop of the list's page, which the `expand` parameter of the list's URL names, so the list never fetches what nobody opens. The server reads the record within the resource's query scope, for a user whom the resource's policy lets list it, and leaves out every entry that its `visible_to` or `visible` hides from that user. `.expand_single()` folds the expanded row away when another one expands, which is how the moderation queue unfolds one comment at a time. A [table widget](panel.md#widgets) and a [relation manager](resources.md#relation-managers) draw their tables without the expansion.
+`.expand(Infolist::new().components((..)))` puts a chevron at the start of each row, or before the actions on each [card](#phones-and-cards), which unfolds the record under its row, laid out by that [infolist](entries.md), whose entries show the record's own columns. None of it loads until a row first expands: it comes as an optional prop of the list's page, which the `expand` parameter of the list's URL names, so the list never fetches what nobody opens. The server reads the record within the resource's query scope, for a user whom the resource's policy lets list it, and leaves out every entry that its `visible_to` or `visible` hides from that user. `.expand_single()` folds the expanded row away when another one expands, which is how the moderation queue unfolds one comment at a time. A [table widget](panel.md#widgets) and a [relation manager](resources.md#relation-managers) draw their tables without the expansion.
 
 ### The keyboard
 
@@ -1135,15 +1144,15 @@ Home, End, Enter and Space act while the row itself has the focus. In a field, n
 
 ### Row actions
 
-Every table lays out its rows' [actions](actions.md#record-actions) the same way. One action at most shows inline, and the others wait in a menu, in a column that holds still while the table scrolls sideways (see [Wide tables](#wide-tables)), or at the end of each card on a phone. A place that one row leaves empty and another fills keeps its room on every row, so the actions line up down the table. [In a table's rows](actions.md#in-a-tables-rows) tells which action goes where.
+Every table lays out its rows' [actions](actions.md#record-actions) the same way. One action at most shows inline, and the others wait in a menu, in a column that holds still while the table scrolls sideways (see [Wide tables](#wide-tables)), or at the end of each card's first line. A place that one row leaves empty and another fills keeps its room on every row, so the actions line up down the table. The inline action shows its label once the table is `4xl` wide, 56 rem, and its icon alone in a narrower one, named by the label for screen readers and in a tooltip, unless the action's own [`labeled_from`](actions.md#triggers) says otherwise. [In a table's rows](actions.md#in-a-tables-rows) tells which action goes where.
 
 ### Selecting records
 
-The toolbar above the table holds its [toolbar actions](actions.md#listing-a-resources-actions). An action that runs on no record, such as a [resource action](actions.md#resource-actions) or the export, runs from there as from a page's header. A [bulk action](actions.md#bulk-actions) stays disabled there, with "Select records first.", until the user selects rows.
+The list's toolbar holds, in one row, its search, its [toolbar actions](actions.md#listing-a-resources-actions) that run on no record, such as a [resource action](actions.md#resource-actions) or the export, its Filters button and its View button. Those actions run from there as from a page's header. Its [bulk actions](actions.md#bulk-actions) show only once the user selects rows.
 
 The rows' checkboxes select them for the bulk actions, and a record has a checkbox only when at least one bulk action allows it. A selected row takes a tint of the panel's primary color, readable in light and dark mode, and tells assistive technology that it is selected. The header's checkbox selects or clears the whole page, and shows a minus while only part of the page is selected. A shift-click on a row's checkbox selects, or clears, every row between the last row clicked and this one, in the order they show, so a moderator sweeps up a wave of spam by ticking its first comment and shift-clicking its last. Ranges come from the checkboxes: in a table whose click selects a row, a shift-click on the row itself selects that row alone.
 
-A selection is either the rows that the user ticked, on any pages, or every record that the list matches except the rows that the user has unticked since. A change of the search, a column search, a filter or the tab empties it. Once a row is selected, the [selection bar](actions.md#the-selection-bar) floats over the table and leaves the rows where they are. It stays in sight at the table's top while the page scrolls, or at the bottom of the screen on a phone or a touch screen. It counts the selection, as "498 of 500 comments matching are selected." once two rows are unticked from every match, offers to extend the selection to every record that the list matches, and shows two or three bulk actions as buttons and any others in a "More actions" menu.
+A selection is either the rows that the user ticked, on any pages, or every record that the list matches except the rows that the user has unticked since. A change of the search, a column search, a filter or the tab empties it. Once a row is selected, the [selection bar](actions.md#the-selection-bar) takes the toolbar's row, at the toolbar's height, so the rows stay where they are. It counts the selection, as "498 of 500 comments matching are selected." once two rows are unticked from every match, offers to extend the selection to every record that the list matches, holds the bulk actions as buttons while they fit and in a "More" menu beyond, and clears the selection with the cross at its end.
 
 A bulk action runs on at most 1,000 records, or the number that `.max_selectable_records(500)` sets, and refuses a larger selection outright. The bar offers every matching record only when the list knows its exact total and that total fits under the limit. Neither a table that [pages without a count](#pages-without-a-count) nor one past its [count limit](#counting-the-records) knows it. A run sends such a selection as every match except the unticked rows, and the server resolves it against the list's search, column searches, filters and tab, within the resource's scope and under the same limit (see [Bulk actions](actions.md#bulk-actions)). `.select_current_page_only()` takes the offer away, so a selection holds the rows ticked page by page.
 
@@ -1162,7 +1171,7 @@ The server keeps the same rule, so a request made by hand that runs one of the l
 
 ## The viewer's layout
 
-The Columns button above the table opens the column manager, where each user arranges the list for their own work, with no code in the resource. Each column has a line there with:
+The list's View button opens a menu with the list's sort, its group, its [saved views](panel.md#saved-views) and the Columns button, which opens the column manager, where each user arranges the list for their own work, with no code in the resource. On a phone, the menu opens as a sheet from the bottom of the screen. Each column has a line in the manager with:
 
 - a checkbox that shows or hides the column, enabled only for a `toggleable()` column;
 - a number field for its width in pixels, from 48 to 960, which the user empties to let the column fit its content again;
@@ -1173,7 +1182,7 @@ Compact and Comfortable, below the columns, set the rows' density. Each change w
 
 The Columns button shows only when a column is `toggleable()`, so a table whose columns always show, such as The Forge's categories list, has none. The manager drops down from the button, or opens as a modal with `.column_manager_layout(ColumnManagerLayout::Modal)`, which suits a table of many columns. `.column_manager_columns(2)` lists the columns in that many columns, from one to four. The rows are compact until the user picks otherwise, or comfortable with `.density(TableDensity::Comfortable)`, as the moderation queue starts them, for each comment's two lines and for tapping on a phone.
 
-The browser keeps each user's layout per panel and resource, through reloads and later visits until the user logs out. The server sees it only when the user keeps it in a [saved view](panel.md#saved-views), which applies it along with the view's query. A column that a deploy removes or renames drops out of the kept layout, and out of every saved view's, and the rest of the layout stays. A browser that keeps nothing, as some private windows don't, shows the declared layout on every visit. Cards follow the layout as well, showing the columns that their user shows, in the user's order.
+The browser keeps each user's layout per panel and resource, through reloads and later visits until the user logs out. The server sees it only when the user keeps it in a [saved view](panel.md#saved-views), which applies it along with the view's query. A column that a deploy removes or renames drops out of the kept layout, and out of every saved view's, and the rest of the layout stays. A browser that keeps nothing, as some private windows don't, shows the declared layout on every visit. Cards follow the layout as well: a column that the user hides leaves its place on the card.
 
 The Forge's posts list shows what this is for: one editor pins the title to keep it in sight while reading across, hides the slug and widens the stage, and each admin keeps the columns they read most at the start.
 

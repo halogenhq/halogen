@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
 use super::content;
-use crate::schema::{self, Breakpoints, ColumnSpan, Icon, Visibility};
+use crate::schema::{self, ColumnSpan, Icon, Responsive, Visibility};
 
 /// A placeholder among a form's components for something that has nothing to show yet, with an
 /// icon, a heading and a description. It writes nothing.
@@ -16,8 +16,9 @@ pub struct EmptyState<M> {
     heading: String,
     description: Option<String>,
     icon: Option<Icon>,
-    column_span: Breakpoints<ColumnSpan>,
-    column_start: Breakpoints<u8>,
+    column_span: Responsive<ColumnSpan>,
+    column_start: Responsive<u8>,
+    column_order: Responsive<i16>,
     visibility: Visibility,
     model: PhantomData<fn() -> M>,
 }
@@ -29,8 +30,9 @@ impl<M> EmptyState<M> {
             heading: heading.into(),
             description: None,
             icon: None,
-            column_span: Breakpoints::default(),
-            column_start: Breakpoints::default(),
+            column_span: Responsive::default(),
+            column_start: Responsive::default(),
+            column_order: Responsive::default(),
             visibility: Visibility::default(),
             model: PhantomData,
         }
@@ -55,6 +57,7 @@ impl<M> EmptyState<M> {
             icon: self.icon,
             column_span: self.column_span,
             column_start: self.column_start,
+            column_order: self.column_order,
             visibility: self.visibility.clone(),
         }
     }

@@ -5,7 +5,8 @@
             "name": "pairs with their labels",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

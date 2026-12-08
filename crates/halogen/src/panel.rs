@@ -46,7 +46,7 @@ use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{
-    self, DatabaseNotificationsPosition, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+    self, DatabaseNotificationsPosition, Density, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
 };
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -113,6 +113,8 @@ pub struct Panel<U> {
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
+    /// How much room the controls, rows and sections take, which [`density`](Self::density) sets.
+    pub(crate) density: Density,
     /// The defaults of the fields of the panel's forms, which [`form_defaults`](Self::form_defaults) sets.
     pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
@@ -221,6 +223,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             user_name: None,
             user_avatar: None,
             unsaved_changes_alerts: false,
+            density: Density::Comfortable,
             form_defaults: FormDefaults::new(),
             shell: Shell::default(),
             max_content_width: None,
@@ -815,6 +818,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Sets how much room the panel's controls, rows and sections take: [`Density::Comfortable`]
+    /// unless set, or [`Density::Compact`] for a team that works through long lists and forms, which
+    /// then show more at once. On a touch screen every control keeps a hit area of at least 44px
+    /// whatever the density.
+    pub fn density(mut self, density: Density) -> Self {
+        self.density = density;
+        self
+    }
+
     /// Sets the defaults of the fields of the panel's forms, which a field's own modifiers override,
     /// as in `form_defaults(FormDefaults::new().without_seconds())` for pickers without seconds.
     pub fn form_defaults(mut self, defaults: FormDefaults) -> Self {
@@ -1315,6 +1327,7 @@ impl<U> Clone for Panel<U> {
             user_name: self.user_name.clone(),
             user_avatar: self.user_avatar.clone(),
             unsaved_changes_alerts: self.unsaved_changes_alerts,
+            density: self.density,
             form_defaults: self.form_defaults,
             shell: self.shell.clone(),
             max_content_width: self.max_content_width,

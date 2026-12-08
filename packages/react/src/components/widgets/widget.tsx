@@ -1,8 +1,8 @@
 import {
     isWriting,
-    type Breakpoint,
-    type Breakpoints,
     type Chart,
+    type ContainerSize,
+    type Responsive,
     type StatsOverview,
     type TableWidgetData,
     type Widget,
@@ -31,29 +31,39 @@ export function widgetProp(name: string) {
     return `widget:${name}`;
 }
 
-/** The dashboard's grid, two columns from `md` up, unless it sets its own. */
-const defaultColumns: Breakpoints<number> = { md: 2 };
+/**
+ * The grid of a page's header or footer widgets, whose schema carries no columns of its own: as many of two columns as
+ * keep 14rem each, as the dashboard's are unless it sets them.
+ */
+const pageColumns: Responsive<number> = { default: 1, md: 2 };
 
-/** What hides a widget below the breakpoint from which it shows. */
-const HIDDEN_BELOW: Record<Breakpoint, string> = {
-    sm: 'max-sm:hidden',
-    md: 'max-md:hidden',
-    lg: 'max-lg:hidden',
-    xl: 'max-xl:hidden',
+/** What hides a widget in a grid narrower than the container size from which it shows. */
+const HIDDEN_BELOW: Record<ContainerSize, string> = {
+    xs: '@max-xs:hidden',
+    sm: '@max-sm:hidden',
+    md: '@max-md:hidden',
+    lg: '@max-lg:hidden',
+    xl: '@max-xl:hidden',
+    '2xl': '@max-2xl:hidden',
+    '3xl': '@max-3xl:hidden',
+    '4xl': '@max-4xl:hidden',
+    '5xl': '@max-5xl:hidden',
+    '6xl': '@max-6xl:hidden',
+    '7xl': '@max-7xl:hidden',
 };
 
 /**
- * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each from its `visibleFrom`
- * breakpoint up. Each widget's data is a prop of the page that loads right after it, in a group of its own, or once
- * the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until then, and a
- * widget that failed to load says so and offers to load it again, while the others show. A widget that a small screen
- * leaves out never scrolls into view there, so its chart's data doesn't load.
+ * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each once the grid is as wide as its
+ * `visibleFrom` container size. Each widget's data is a prop of the page that loads right after it, in a group of its
+ * own, or once the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until
+ * then, and a widget that failed to load says so and offers to load it again, while the others show. A widget that a
+ * narrow grid leaves out never scrolls into view there, so its chart's data doesn't load.
  */
-export function Widgets({ widgets, columns = defaultColumns }: { widgets: Widget[]; columns?: Breakpoints<number> }) {
+export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: Responsive<number> }) {
     if (widgets.length === 0) return null;
     const tracks = grid.gridColumns(columns);
     return (
-        <grid.GridLayout columns={tracks} className="gap-4">
+        <grid.GridLayout columns={tracks} className="gap-sections">
             {widgets.map((widget) => {
                 const span = grid.gridItem(tracks, widget, 1);
                 return (
@@ -101,8 +111,8 @@ function WidgetCard({ widget }: { widget: Widget }) {
             <section aria-label={widget.heading ?? undefined} className="flex flex-col gap-3">
                 {widget.heading && widget.component !== 'TableWidget' && (
                     <div>
-                        <h2 className="font-medium">{widget.heading}</h2>
-                        {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
+                        <h2 className="section-title">{widget.heading}</h2>
+                        {widget.description && <p className="section-description">{widget.description}</p>}
                     </div>
                 )}
                 {body}

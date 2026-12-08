@@ -11,7 +11,7 @@ use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
 use crate::relation_manager::ModelQuery;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
-use crate::schema::{self, Breakpoints, ColumnSpan};
+use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
 use crate::{ModelResource, Panel};
 
@@ -173,8 +173,8 @@ impl<R: ModelResource> WidgetContent for TableWidget<R> {
     }
 
     /// Every column, as a table needs the width.
-    fn column_span() -> Breakpoints<ColumnSpan> {
-        Breakpoints::all(ColumnSpan::Full)
+    fn column_span() -> Responsive<ColumnSpan> {
+        Responsive::all(ColumnSpan::Full)
     }
 
     fn into_data(self) -> laravel::Result<Data> {

@@ -20,7 +20,7 @@ use crate::http::PanelUser;
 use crate::page::{AnyPage, PanelPage};
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{
-    self, Breakpoint, Color, DatabaseNotificationsPosition, Icon, SidebarCollapsible, SubNavigationPosition,
+    self, Color, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition,
     UserMenuPosition,
 };
 use crate::{HasLabel, Panel, Resource};
@@ -212,7 +212,7 @@ pub struct Sidebar {
     collapsible: SidebarCollapsible,
     width: Option<Cow<'static, str>>,
     collapsed_width: Option<Cow<'static, str>>,
-    breakpoint: Option<Breakpoint>,
+    breakpoint: Option<ScreenSize>,
 }
 
 impl Sidebar {
@@ -257,10 +257,13 @@ impl Sidebar {
     }
 
     /// The breakpoint below which the sidebar opens over the page, from its toggle, rather than beside
-    /// it, as in `breakpoint(Breakpoint::Md)` with [`halogen::table::Breakpoint`](crate::table::Breakpoint).
-    /// It defaults to [`Breakpoint::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
-    /// width for the page.
-    pub fn breakpoint(mut self, breakpoint: Breakpoint) -> Self {
+    /// it, as in `breakpoint(ScreenSize::Md)` with [`halogen::ScreenSize`](crate::ScreenSize).
+    /// It defaults to [`ScreenSize::Lg`], 64rem (1024 px), which leaves a portrait tablet the whole
+    /// width for the page. Below it the sidebar opens over the page even when it never collapses
+    /// ([`without_collapsing`](Self::without_collapsing)). A renderer whose sidebar docks only from a
+    /// wider breakpoint keeps it over the page up to that one: the bundled renderer docks it from
+    /// [`ScreenSize::Md`] at the least.
+    pub fn breakpoint(mut self, breakpoint: ScreenSize) -> Self {
         self.breakpoint = Some(breakpoint);
         self
     }
@@ -815,8 +818,9 @@ impl<U: PanelUser> Panel<U> {
         self
     }
 
-    /// Where the user menu shows: [`UserMenuPosition::Sidebar`], at the sidebar's foot, unless set,
-    /// or [`UserMenuPosition::Topbar`], at the end of the bar above the page.
+    /// Where the user menu shows: [`UserMenuPosition::Topbar`], as the user's avatar at the end of
+    /// the bar above the page, unless set, or [`UserMenuPosition::Sidebar`], at the sidebar's foot.
+    /// A panel [`without_topbar`](Self::without_topbar) shows it at the sidebar's foot.
     pub fn user_menu_position(mut self, position: UserMenuPosition) -> Self {
         self.shell.user_menu_position = position;
         self
@@ -1464,7 +1468,12 @@ mod tests {
     #[test]
     fn the_user_menu_and_the_bell_follow_the_navigation_and_the_topbar() {
         let configured = Shell::default();
-        assert_eq!(configured.user_menu_position(), UserMenuPosition::Sidebar);
+        assert_eq!(configured.user_menu_position(), UserMenuPosition::Topbar);
+        let footed = Shell {
+            user_menu_position: UserMenuPosition::Sidebar,
+            ..Shell::default()
+        };
+        assert_eq!(footed.user_menu_position(), UserMenuPosition::Sidebar);
         assert_eq!(
             configured.bell_position(DatabaseNotificationsPosition::Topbar),
             DatabaseNotificationsPosition::Topbar
@@ -1632,8 +1641,8 @@ mod tests {
     fn the_sidebar_opens_over_the_page_below_the_renderers_breakpoint_unless_set() {
         assert_eq!(Sidebar::new().to_schema(false).breakpoint, None);
         assert_eq!(
-            Sidebar::new().breakpoint(Breakpoint::Md).to_schema(false).breakpoint,
-            Some(Breakpoint::Md)
+            Sidebar::new().breakpoint(ScreenSize::Md).to_schema(false).breakpoint,
+            Some(ScreenSize::Md)
         );
     }
 

@@ -23,7 +23,8 @@
                             "label": "ID",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -31,7 +32,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         },
                         {
                             "component": "TextColumn",
@@ -39,7 +41,8 @@
                             "label": "Featured",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         },
                         {
                             "component": "IconColumn",
@@ -63,7 +66,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -128,7 +139,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -137,7 +149,8 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
-                            "headerTooltip": "Where the post is in its review"
+                            "headerTooltip": "Where the post is in its review",
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -152,7 +165,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [

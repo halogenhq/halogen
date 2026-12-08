@@ -66,7 +66,8 @@ function Bell({ settings, placement }: { settings: Settings; placement: Database
                     )}
                 </SheetTrigger>
             )}
-            <SheetContent className="gap-0">
+            {/* The whole width of a phone, where the drawer is the page, and the registry's small sheet from `sm`. */}
+            <SheetContent className="gap-0 data-[side=right]:w-full">
                 <DatabaseNotifications open={open} onClose={() => setOpen(false)} />
             </SheetContent>
         </Sheet>

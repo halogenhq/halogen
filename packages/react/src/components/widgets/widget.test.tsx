@@ -75,11 +75,12 @@ describe('Widgets', () => {
         vi.unstubAllGlobals();
     });
 
-    it('leaves a widget out below the breakpoint from which it shows', () => {
+    it('leaves a widget out of a grid narrower than the container size from which it shows', () => {
         const { container } = render(
-            <Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', visibleFrom: 'lg' }]} />,
+            <Widgets widgets={[{ name: 'posts', component: 'StatsOverviewWidget', visibleFrom: '3xl' }]} />,
         );
-        expect(container.querySelector('.max-lg\\:hidden')).not.toBeNull();
+        expect(container.querySelector('[data-slot="grid-container"].\\@container')).not.toBeNull();
+        expect(container.querySelector('.\\@max-3xl\\:hidden')).not.toBeNull();
     });
 
     it('holds the height that a widget sets for its placeholder while its data loads', () => {

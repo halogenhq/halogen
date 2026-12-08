@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Alignment, Breakpoints, FieldBase, FormAction, is_false};
+use super::{Alignment, FieldBase, FormAction, Responsive, is_false};
 use crate::Component;
 
 /// A list of items that each fill the form of its `children`, laid out in its `columns`. The value
@@ -18,7 +18,7 @@ pub struct Repeater {
     #[serde(flatten)]
     pub field: FieldBase,
     /// The columns that each item lays its children out in.
-    pub columns: Breakpoints<u8>,
+    pub columns: Responsive<u8>,
     /// The fewest items the list takes, which a form without a value starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min_items: Option<u32>,
@@ -75,7 +75,7 @@ pub struct Repeater {
     pub compact: bool,
     /// The columns that the cards of the items are laid out in, one under another when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub grid: Option<Breakpoints<u8>>,
+    pub grid: Option<Responsive<u8>>,
     /// The columns of the table whose rows are the items, each heading the cell of the component
     /// of `children` in the same place. Empty for cards.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -118,7 +118,7 @@ impl Default for Repeater {
     fn default() -> Self {
         Self {
             field: FieldBase::default(),
-            columns: Breakpoints::default(),
+            columns: Responsive::default(),
             min_items: None,
             default_items: None,
             max_items: None,
@@ -193,7 +193,7 @@ mod tests {
                 "name": "members",
                 "label": "Label",
                 "required": false,
-                "columns": { "sm": 2 },
+                "columns": { "default": 2 },
                 "minItems": 1,
                 "maxItems": 5,
                 "itemLabel": "name",

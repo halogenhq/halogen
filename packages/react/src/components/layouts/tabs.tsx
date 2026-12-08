@@ -1,11 +1,11 @@
-import type { Color, Tab, Tabs as TabsComponent } from '@halogenhq/core';
+import { colorClass, type Tab, type Tabs as TabsComponent } from '@halogenhq/core';
 import { cn } from 'cn';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { Icon } from '@/components/icon';
+import { useIsBelow } from '@/components/patterns/use-breakpoint';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useIsMobile } from '@/hooks/use-mobile';
 import { useQueryKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
 
@@ -18,16 +18,6 @@ type Props = {
     tabs: { tab: Tab; errors: number; count?: number }[];
     /** Renders a tab's components. */
     renderTab: (tab: Tab) => ReactNode;
-};
-
-/** A tab's badge in its color: gray unless the tab sets one. */
-const badgeColors: Record<Color, string> = {
-    primary: 'bg-primary-subtle text-primary-text',
-    gray: 'bg-gray-subtle text-gray-text',
-    success: 'bg-success-subtle text-success-text',
-    warning: 'bg-warning-subtle text-warning-text',
-    danger: 'bg-danger-subtle text-danger-text',
-    info: 'bg-info-subtle text-info-text',
 };
 
 /**
@@ -46,7 +36,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
         fallback: component.activeTab,
         remember: component.persistTab ? `tabs:${keys.join(',')}` : null,
     });
-    const narrow = useIsMobile('md');
+    const narrow = useIsBelow('md');
     const vertical = !!component.vertical && !narrow;
     const contained = component.contained ?? true;
     const root = useRef<HTMLDivElement>(null);
@@ -76,7 +66,7 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
             onValueChange={(value) => value !== null && setOpen(value)}
             orientation={vertical ? 'vertical' : 'horizontal'}
             data-contained={contained || undefined}
-            className={cn(contained && 'rounded-lg border bg-card p-4')}
+            className={cn(contained && 'section-card gap-4 p-section data-vertical:flex-row')}
         >
             {/* The builder takes no label for its tabs, so they are named as Filament names an unlabeled set. */}
             <TabsList
@@ -101,7 +91,10 @@ export function TabsLayout({ component, tabs, renderTab }: Props) {
                             {badge !== undefined && errors === 0 && (
                                 <>
                                     {/* Named "Beats 3", apart from the label; the flex layout drops the space. */}{' '}
-                                    <Badge variant="secondary" className={badgeColors[tab.badgeColor ?? 'gray']}>
+                                    <Badge
+                                        variant="secondary"
+                                        className={colorClass(tab.badgeColor ?? 'gray', 'subtle')}
+                                    >
                                         {badge}
                                     </Badge>
                                 </>

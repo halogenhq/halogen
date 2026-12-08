@@ -11,7 +11,7 @@ use crate::form::IntoComponents;
 use crate::i18n::Label;
 use crate::model_column::{HasRelation, ModelColumn};
 use crate::resource::BoxFuture;
-use crate::schema::{self, Alignment, Breakpoints, Operation};
+use crate::schema::{self, Alignment, Operation, Responsive};
 
 /// How many items a [`RepeatableEntry`] processes by default, as Filament's.
 pub const MAX_ITEMS_FOR_PROCESSING: usize = 1_000;
@@ -45,8 +45,8 @@ pub struct RepeatableEntry<M, N> {
     /// Serializes an item, which its entries read their attributes from.
     serialize: fn(&N) -> serde_json::Result<Value>,
     components: Vec<Box<dyn InfolistComponent<N>>>,
-    columns: Breakpoints<u8>,
-    grid: Breakpoints<u8>,
+    columns: Responsive<u8>,
+    grid: Responsive<u8>,
     table: Vec<TableColumn>,
     contained: bool,
     max_items: Option<usize>,
@@ -137,8 +137,8 @@ impl<M, N: Serialize + 'static> RepeatableEntry<M, N> {
             source,
             serialize: |item| serde_json::to_value(item),
             components: Vec::new(),
-            columns: 1.into(),
-            grid: Breakpoints::default(),
+            columns: schema::Columns::from(1).into_responsive(),
+            grid: Responsive::default(),
             table: Vec::new(),
             contained: true,
             max_items: Some(MAX_ITEMS_FOR_PROCESSING),
@@ -183,15 +183,15 @@ impl<M, N: 'static> RepeatableEntry<M, N> {
 
     /// Sets the columns that each item lays its components out in, as
     /// [`Infolist::columns`](super::Infolist::columns) does. It defaults to one.
-    pub fn columns(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.columns = columns.into().map(|columns| columns.max(1));
+    pub fn columns(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.columns = columns.into().into_responsive();
         self
     }
 
-    /// Lays the items out in columns: a number from the `sm` breakpoint up, or [`Breakpoints`] of
-    /// them. They stack by default.
-    pub fn grid(mut self, columns: impl Into<Breakpoints<u8>>) -> Self {
-        self.grid = columns.into().map(|columns| columns.max(1));
+    /// Lays the items out in columns: a number, of which the container shows as many as keep 14rem each, or
+    /// [`Responsive`] of them. They stack by default.
+    pub fn grid(mut self, columns: impl Into<crate::schema::Columns>) -> Self {
+        self.grid = columns.into().into_responsive();
         self
     }
 
@@ -390,7 +390,10 @@ mod tests {
         );
         assert_eq!(
             (&entry["columns"], &entry["grid"]),
-            (&json!({ "sm": 2 }), &json!({ "sm": 3 }))
+            (
+                &json!({ "default": 1, "md": 2 }),
+                &json!({ "default": 1, "md": 2, "2xl": 3 })
+            )
         );
         assert_eq!(entry["children"][0]["name"], json!("votes"));
         assert_eq!(entry["children"][1]["component"], json!("Section"));

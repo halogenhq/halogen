@@ -452,7 +452,7 @@ impl<M, V, S> TextColumn<M, V, S> {
         self
     }
 
-    /// Shows the number in the viewer's locale with `decimal_places` digits after the decimal
+    /// Shows the number in the panel's locale with `decimal_places` digits after the decimal
     /// separator, as in "1,234.50", aligned at the end.
     pub fn numeric(mut self, decimal_places: u8) -> Self
     where
@@ -463,7 +463,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Shows the number as an amount of `currency`, an ISO 4217 code such as `"EUR"`, in the
-    /// viewer's locale, as in "€1,234.50", aligned at the end. It has the currency's decimal places
+    /// panel's locale, as in "€1,234.50", aligned at the end. It has the currency's decimal places
     /// unless [`numeric`](Self::numeric) sets others.
     ///
     /// # Panics
@@ -795,7 +795,7 @@ impl<M, V, S> TextColumn<M, V, S> {
     }
 
     /// Writes the number in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than in the
-    /// viewer's, as for an amount that its readers know in one country's form.
+    /// panel's, as for an amount that its readers know in one country's form.
     ///
     /// # Panics
     ///
@@ -883,7 +883,7 @@ mod tests {
     use crate::HasOptions;
     use crate::model_column::fixtures::{Comment, Post, User};
     use crate::options::fixtures::Status;
-    use crate::schema::Breakpoint;
+    use crate::schema::ContainerSize;
     use crate::table::{RelationKey, Table};
 
     fn schema<V: 'static, S: 'static>(column: TextColumn<Post, V, S>) -> Value {
@@ -1018,7 +1018,7 @@ mod tests {
                 .tooltip("The post's body")
                 .header_tooltip("Markdown")
                 .width("20rem")
-                .visible_from(Breakpoint::Md)
+                .visible_from(ContainerSize::Md)
                 .toggleable_hidden_by_default(),
         );
         assert_eq!((&body["prefix"], &body["suffix"]), (&json!("~"), &json!("words")));

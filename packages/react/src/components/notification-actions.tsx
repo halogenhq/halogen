@@ -1,10 +1,9 @@
-import { isSafeUrl, type Action } from '@halogenhq/core';
+import { type Action, colorClass, isSafeUrl } from '@halogenhq/core';
 import { Link, router } from '@inertiajs/react';
 import { Button } from '@ui-sdk/react/button';
 import { cn } from 'cn';
 import type { MouseEvent } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
-import { textColor } from '@/components/columns/color';
 import { Icon } from '@/components/icon';
 import { buttonVariants } from '@/components/ui/button';
 
@@ -61,7 +60,7 @@ function NotificationAction({
                 size: view === 'iconButton' ? 'icon-sm' : 'sm',
             }),
             view === 'link' && 'h-auto px-0',
-            view !== 'button' && action.color && textColor(action.color),
+            view !== 'button' && action.color && colorClass(action.color, 'text'),
         ),
         'aria-label': view === 'iconButton' ? action.label : undefined,
         title: action.tooltip ?? (view === 'iconButton' ? action.label : undefined),

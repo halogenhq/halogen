@@ -156,8 +156,8 @@ export function RichEditorToolbar({
             ref={toolbar}
             aria-label={label}
             className={cn(
-                'flex min-w-0 flex-nowrap items-center border-b border-input-border bg-background p-1',
-                sticky && 'sticky top-14 z-10',
+                'flex min-w-0 flex-nowrap items-center border-b border-input bg-background p-1',
+                sticky && 'sticky top-topbar z-sticky',
             )}
         >
             {groups.map((group, index) => (

@@ -384,47 +384,53 @@ function RepeaterTable({
 }) {
     const t = useTranslator();
     return (
-        <Table className={cn(component.compact && 'text-sm')} containerClassName="rounded-lg border">
-            <TableHeader>
-                <TableRow>
-                    {can.reorder && (
-                        <TableHead className="w-0 pe-0">
-                            <span className="sr-only">{t('forms.fields.sortable.column')}</span>
+        <div className="overflow-hidden rounded-lg border">
+            <Table className={cn(component.compact && 'text-sm')}>
+                <TableHeader>
+                    <TableRow>
+                        {can.reorder && (
+                            <TableHead className="w-0 pe-0">
+                                <span className="sr-only">{t('forms.fields.sortable.column')}</span>
+                            </TableHead>
+                        )}
+                        {component.table?.map((column, index) => (
+                            <ColumnHead key={index} column={column} />
+                        ))}
+                        <TableHead className="w-0">
+                            <span className="sr-only">{t('table.actions.label')}</span>
                         </TableHead>
+                    </TableRow>
+                </TableHeader>
+                <ItemList
+                    keys={keys}
+                    instructions={instructions}
+                    reorderable={can.reorder}
+                    onReorder={onReorder}
+                    labelOf={labelOf}
+                    render={<TableBody />}
+                >
+                    {(index, key, handle, sortable) => (
+                        <ListItem key={key} value={key} sortable={sortable} render={<TableRow />}>
+                            {row(index, handle)}
+                        </ListItem>
                     )}
-                    {component.table?.map((column, index) => (
-                        <ColumnHead key={index} column={column} />
-                    ))}
-                    <TableHead className="w-0">
-                        <span className="sr-only">{t('table.actions.label')}</span>
-                    </TableHead>
-                </TableRow>
-            </TableHeader>
-            <ItemList
-                keys={keys}
-                instructions={instructions}
-                reorderable={can.reorder}
-                onReorder={onReorder}
-                labelOf={labelOf}
-                render={<TableBody />}
-            >
-                {(index, key, handle, sortable) => (
-                    <ListItem key={key} value={key} sortable={sortable} render={<TableRow />}>
-                        {row(index, handle)}
-                    </ListItem>
-                )}
-            </ItemList>
-        </Table>
+                </ItemList>
+            </Table>
+        </div>
     );
 }
 
 const ALIGNMENTS: Record<Alignment, string> = { start: 'text-start', center: 'text-center', end: 'text-end' };
 
+/**
+ * A column's header, at the column's width. The width is its minimum too, so that a narrow form scrolls the table
+ * sideways rather than squeeze a column's control below what it shows.
+ */
 function ColumnHead({ column }: { column: RepeaterColumn }) {
     return (
         <TableHead
             className={cn(column.alignment && ALIGNMENTS[column.alignment], column.wrapHeader && 'whitespace-normal')}
-            style={column.width ? { width: column.width } : undefined}
+            style={column.width ? { width: column.width, minWidth: column.width } : undefined}
         >
             <span className={cn(column.hiddenHeaderLabel && 'sr-only')}>{column.label}</span>
             {column.required && <RequiredMark />}

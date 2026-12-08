@@ -18,7 +18,8 @@ import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormRenderer } from '@/components/form-renderer';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { FieldGroup } from '@/components/ui/field';
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { useFormStore } from '@/lib/form-store';
@@ -111,16 +112,16 @@ export function RelationManagerForm({ action, readOnly = false, onClosed, ...pro
         );
     }
     return (
-        <Dialog {...root}>
-            <DialogContent className={modalWidth(action?.modalWidth, '2xl')}>
+        <ResponsiveDialog {...root}>
+            <ResponsiveDialogContent className={modalWidth(action?.modalWidth, '2xl')}>
                 <DialogHeader className="pe-8">
                     <DialogTitle>{title}</DialogTitle>
                 </DialogHeader>
                 {form((buttons) => (
                     <DialogFooter>{buttons}</DialogFooter>
                 ))}
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

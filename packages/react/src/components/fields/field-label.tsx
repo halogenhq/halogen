@@ -1,14 +1,14 @@
 import {
     characterCount,
+    colorClass,
     descriptionId,
-    hintId,
-    showsRequiredMark,
     type FieldBase,
     type FieldSlot,
+    hintId,
+    showsRequiredMark,
 } from '@halogenhq/core';
 import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
-import { textColor } from '@/components/columns/color';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
@@ -33,6 +33,10 @@ type Props = {
  * icon's tooltip, and its hint actions. The hint has the id that `hintId` gives, so that the control can be described
  * by it. The mark sits outside the label, so the control's name stays the label's words: the asterisk is hidden from
  * assistive technology, which hears "required" from the visually hidden text and the control's own `required`.
+ *
+ * The heading's row is one label line high whatever it holds: the mark adds no height, and the slots and the hint,
+ * whose icons and action buttons may be taller, center on the line rather than grow it, so that the controls of a row
+ * of fields start at one height.
  */
 export function FieldHeading({ component, id, legendId, className }: Props) {
     const { label, hint, hintHtml, hintIcon, hintIconTooltip, hintColor, hiddenLabel, hintActions, afterLabel } =
@@ -40,19 +44,19 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
     const labelClass = cn(hiddenLabel && 'sr-only', className);
     const mark = showsRequiredMark(component) && <RequiredMark />;
     const slots = !!afterLabel?.length && (
-        <span className="flex items-center gap-1.5">
+        <span className="flex h-5 items-center gap-1.5">
             {afterLabel.map((slot, index) => slot.type === 'text' && <Slot key={index} slot={slot} />)}
         </span>
     );
     const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
     const note = (hint || hintHtml || hintIcon || !!hintActions?.length) && (
-        <span className="ms-auto flex items-center gap-2">
+        <span className="ms-auto flex h-5 items-center gap-2">
             {(hint || hintHtml || hintIcon) && (
                 <span
                     id={hintId(id)}
                     className={cn(
                         'flex items-center gap-1 text-sm',
-                        hintColor ? textColor(hintColor) : 'text-muted-foreground',
+                        hintColor ? colorClass(hintColor, 'text') : 'text-muted-foreground',
                     )}
                 >
                     {icon && hintIconTooltip ? (
@@ -80,7 +84,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
                 </FieldLegend>
                 {mark && <span className="sr-only">{mark}</span>}
                 {(slots || note) && (
-                    <div className="flex items-center gap-2">
+                    <div className={ROW}>
                         {slots}
                         {note}
                     </div>
@@ -93,8 +97,9 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             {label}
         </FieldLabel>
     );
-    return mark || slots || note ? (
-        <div className="flex items-center gap-2">
+    if (!mark && !slots && !note) return hiddenLabel ? text : <div className={ROW}>{text}</div>;
+    return (
+        <div className={ROW}>
             <span className="flex items-baseline">
                 {text}
                 {mark}
@@ -102,10 +107,11 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             {slots}
             {note}
         </div>
-    ) : (
-        text
     );
 }
+
+/** A heading's row, one label line high at least. */
+const ROW = 'flex min-h-5 items-center gap-2';
 
 const ASTERISK = '*';
 
@@ -114,7 +120,7 @@ export function RequiredMark() {
     const t = useTranslator();
     return (
         <>
-            <span aria-hidden="true" className="text-sm font-medium text-danger-text">
+            <span aria-hidden="true" className="text-sm leading-none font-medium text-danger-text">
                 {ASTERISK}
             </span>
             <span className="sr-only">{t('forms.fields.required')}</span>
@@ -175,7 +181,7 @@ function Slot({ slot }: { slot: Exclude<FieldSlot, { type: 'characterCount' }> }
         <span
             className={cn(
                 'inline-flex items-center gap-1 text-sm',
-                slot.color ? textColor(slot.color) : 'text-muted-foreground',
+                slot.color ? colorClass(slot.color, 'text') : 'text-muted-foreground',
             )}
         >
             {slot.icon && <Icon name={slot.icon} aria-hidden="true" className="size-3.5" />}

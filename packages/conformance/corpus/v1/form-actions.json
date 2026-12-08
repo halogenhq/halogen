@@ -6,7 +6,8 @@
             "operation": "create",
             "form": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -77,7 +78,8 @@
                             {
                                 "name": "check-links",
                                 "label": "Check links",
-                                "requiresConfirmation": true
+                                "requiresConfirmation": true,
+                                "modalWidth": "md"
                             }
                         ]
                     }

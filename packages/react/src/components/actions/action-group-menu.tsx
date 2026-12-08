@@ -1,4 +1,5 @@
 import type { Action, ActionGroup, ActionItem, DropdownPlacement, RecordActionState, Width } from '@halogenhq/core';
+import { cn } from 'cn';
 import { MoreHorizontalIcon } from 'lucide-react';
 import { Fragment, useRef } from 'react';
 import { ActionMenuItem, ActionTrigger, TriggerContent, triggerButton } from '@/components/actions/action-trigger';
@@ -134,8 +135,10 @@ function Menu({ group, states, running, onRun, bulk, joined }: Props) {
             )}
             <DropdownMenuContent
                 {...position(group.dropdownPlacement)}
-                // As wide as its longest label, rather than as its trigger, unless the group sets its width.
-                className={group.dropdownWidth ? WIDTHS[group.dropdownWidth] : 'w-max!'}
+                // As wide as its longest label, rather than as its trigger, unless the group sets its width, and
+                // aligned at the start, whatever the cell it opens from aligns, so its sections' labels line up with
+                // their items.
+                className={cn('text-start', group.dropdownWidth ? WIDTHS[group.dropdownWidth] : 'w-max!')}
                 style={
                     group.maxHeight ? { maxHeight: `min(${group.maxHeight}px, var(--available-height))` } : undefined
                 }
@@ -149,7 +152,7 @@ function Menu({ group, states, running, onRun, bulk, joined }: Props) {
 type ItemsProps = Omit<Props, 'group' | 'onRun'> & { items: ActionItem[]; onRun: (action: Action) => void };
 
 /** A menu's items: each action that the record shows, and each section with one, set apart from what comes before. */
-function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
+export function MenuItems({ items, states, running, onRun, bulk }: ItemsProps) {
     const shown = items.filter((item) =>
         'group' in item ? actionsOf(item.group).some((action) => states[action.name]) : states[item.name],
     );

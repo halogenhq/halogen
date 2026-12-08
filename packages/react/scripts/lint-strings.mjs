@@ -124,9 +124,11 @@ function lintRust(file, checkProse = true) {
     });
 }
 
+// The registry's primitives (`components/ui`) are shadcn's files as its CLI writes them, with the registry's English
+// defaults, which Halogen's components replace through the primitives' props.
 sources.typescript
     .flatMap((dir) => files(dir, ['.ts', '.tsx']))
-    .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$/.test(file))
+    .filter((file) => !/\.test\.tsx?$|schema\.gen\.ts$|\/components\/ui\/|\/hooks\/use-mobile\.ts$/.test(file))
     .forEach(lintReact);
 panelModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file)));
 lookupModules.forEach((module) => files(join(sources.rust, module), ['.rs']).forEach((file) => lintRust(file, false)));

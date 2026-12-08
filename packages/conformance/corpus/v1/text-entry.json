@@ -5,7 +5,8 @@
             "name": "text, a badge with colors and labels, a link and a copy button",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -107,7 +108,8 @@
             "name": "dates, numbers and money, with a prefix, a suffix and an alignment",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -188,7 +190,8 @@
             "name": "a list, a bulleted list and a list cut short",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {
@@ -245,7 +248,8 @@
             "name": "a related record's attribute and a computed state",
             "infolist": {
                 "columns": {
-                    "sm": 2
+                    "default": 1,
+                    "md": 2
                 },
                 "components": [
                     {

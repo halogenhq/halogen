@@ -7,15 +7,6 @@ import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
 import { sectionId } from '@/components/layouts/table-of-contents';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardAction,
-    CardContent,
-    CardDescription,
-    CardFooter,
-    CardHeader,
-    CardTitle,
-} from '@/components/ui/card';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { useRememberedKey } from '@/hooks/use-query-key';
 import { useTranslator } from '@/lib/i18n';
@@ -28,22 +19,20 @@ type Props = {
     onSave?: () => void;
     /** Whether a save runs, which disables the section's own. */
     saving?: boolean;
-    /** Whether the section is inside another card, which then draws it flat, under a rule, rather than as a card. */
+    /** Whether the section is inside another card, which then draws it flat, its title one level down. */
     nested?: boolean;
-    /** Whether the section reaches the screen's edges below the `sm` breakpoint, as a page's form does. */
-    fillsPage?: boolean;
     children: ReactNode;
 };
 
 /**
- * A card with the section's icon, heading, description and header actions above its components, and its footer
- * actions below them: tighter when `compact`, and on the inset surface when `secondary`. An `aside` section puts its
- * heading, description and header actions beside the card from the `md` breakpoint up, and above it below. Inside
- * another card a section is drawn flat, and on a page it reaches the screen's edges below `sm`. A collapsed section
- * keeps its components mounted, so that they still submit, and expands when one of them has an error or fails the
- * browser's validation. One that `persistCollapsed` opens as the user last left it.
+ * A section as the section pattern draws it: a card with the section's icon, heading, description and header actions
+ * above its components, which lay out by the card's own width, and its footer actions below them. It is tighter when
+ * `compact`, on the inset surface when `secondary`, and an `aside` section sets its heading beside its components once
+ * the card is wide enough for both. Inside another card a section is drawn flat. A collapsed section keeps its
+ * components mounted, so that they still submit, and expands when one of them has an error or fails the browser's
+ * validation. One that `persistCollapsed` opens as the user last left it.
  */
-export function SectionLayout({ component, invalid, onSave, saving = false, nested, fillsPage, children }: Props) {
+export function SectionLayout({ component, invalid, onSave, saving = false, nested, children }: Props) {
     const t = useTranslator();
     const { heading, description, collapsible, collapsed, aside } = component;
     const remembered = useRememberedKey(component.persistCollapsed ? `section:${sectionId(heading)}` : null);
@@ -79,83 +68,81 @@ export function SectionLayout({ component, invalid, onSave, saving = false, nest
         (action): action is FormAction => action !== 'saveSection',
     );
     const saves = !!onSave && !!component.footerActions?.includes('saveSection');
-    const headerActions = !!component.headerActions?.length && <ActionsRow actions={component.headerActions} />;
+    const Heading = nested ? 'h3' : 'h2';
     const header = (
-        <CardHeader className={cn((nested || aside) && 'px-0')}>
-            <CardTitle id={headingId} role="heading" aria-level={nested ? 3 : 2} className="flex items-center gap-2">
-                {component.icon && <Icon name={component.icon} aria-hidden="true" className="size-4 shrink-0" />}
-                {heading}
-            </CardTitle>
-            {description && <CardDescription>{description}</CardDescription>}
-            {(headerActions || collapsible) && (
-                <CardAction className="flex items-center gap-2">
-                    {headerActions}
+        <div className="section-header">
+            <div className="min-w-0">
+                <Heading id={headingId} className="section-title flex items-center gap-2">
+                    {component.icon && <Icon name={component.icon} aria-hidden="true" className="size-4 shrink-0" />}
+                    {heading}
+                </Heading>
+                {description && <p className="section-description">{description}</p>}
+            </div>
+            {(!!component.headerActions?.length || collapsible) && (
+                <div className="flex shrink-0 items-center gap-2">
+                    {!!component.headerActions?.length && <ActionsRow actions={component.headerActions} />}
                     {collapsible && (
                         <CollapsibleTrigger
-                            render={<Button type="button" variant="ghost" size="icon-sm" aria-label={heading} />}
+                            render={
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    className="relative hit-area"
+                                    aria-label={heading}
+                                />
+                            }
                         >
                             <ChevronDownIcon className={cn('transition-transform', open && 'rotate-180')} />
                         </CollapsibleTrigger>
                     )}
-                </CardAction>
+                </div>
             )}
-        </CardHeader>
+        </div>
     );
-    const card = cn(
-        'min-w-0',
-        component.secondary && 'bg-inset',
-        nested && 'rounded-none border-0 border-t bg-transparent pb-0 shadow-none',
-        fillsPage && !nested && 'max-sm:-mx-6 max-sm:rounded-none max-sm:border-x-0',
-    );
-    const size = component.compact ? 'sm' : 'default';
     const content = (
-        <CollapsibleContent keepMounted>
-            <CardContent className={cn(nested && 'px-0')}>{children}</CardContent>
+        <CollapsibleContent keepMounted className="min-w-0">
+            <div className="section-body">{children}</div>
             {(saves || formActions.length > 0) && (
-                <CardFooter className="mt-(--card-spacing) gap-2">
+                <div className="flex flex-wrap items-center gap-2 px-(--section-inset) pb-(--section-inset)">
                     {saves && (
                         <Button type="button" variant="outline" disabled={saving} onClick={onSave}>
                             {t('forms.layouts.section.save')}
                         </Button>
                     )}
                     <ActionsRow actions={formActions} />
-                </CardFooter>
+                </div>
             )}
         </CollapsibleContent>
     );
 
-    if (aside) {
-        return (
-            <Collapsible
-                ref={root}
-                id={sectionId(heading)}
-                open={open || !collapsible}
-                onOpenChange={toggle}
-                render={
-                    <div
-                        role="group"
-                        aria-labelledby={headingId}
-                        className="grid min-w-0 gap-4 md:grid-cols-3 md:items-start md:gap-6"
-                    />
-                }
-            >
-                {header}
-                <Card size={size} className={cn(card, 'md:col-span-2')}>
-                    {content}
-                </Card>
-            </Collapsible>
-        );
-    }
     return (
         <Collapsible
             ref={root}
             id={sectionId(heading)}
             open={open || !collapsible}
             onOpenChange={toggle}
-            render={<Card role="group" aria-labelledby={headingId} size={size} className={card} />}
+            render={
+                <div
+                    role="group"
+                    aria-labelledby={headingId}
+                    data-variant={nested ? 'flat' : component.compact ? 'compact' : undefined}
+                    // The inset surface over the card's own, which the pattern sets.
+                    className={cn('section-card', component.secondary && !nested && 'bg-inset!')}
+                />
+            }
         >
-            {header}
-            {content}
+            {aside ? (
+                <div className="section-aside">
+                    {header}
+                    {content}
+                </div>
+            ) : (
+                <>
+                    {header}
+                    {content}
+                </>
+            )}
         </Collapsible>
     );
 }

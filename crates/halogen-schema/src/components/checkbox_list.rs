@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoints, FieldBase, Relationship, SelectOption, is_false};
+use super::{FieldBase, Relationship, Responsive, SelectOption, is_false};
 
 /// A choice of several options shown as checkboxes, or of several records of a related model. The
 /// wire carries the chosen options' values as a list.
@@ -20,9 +20,9 @@ pub struct CheckboxList {
     /// endpoint instead.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub options: Vec<SelectOption>,
-    /// How many columns the checkboxes are laid out in at each breakpoint. One below the first.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub columns: Breakpoints<u8>,
+    /// How many columns the checkboxes are laid out in at each size of their container. One below the first.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub columns: Responsive<u8>,
     /// The order the options fill the columns in. It defaults to across, row by row.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grid_direction: Option<GridDirection>,
@@ -87,7 +87,7 @@ mod tests {
             audiences["options"][1],
             json!({ "value": "experts", "label": "Experts" })
         );
-        assert_eq!(audiences["columns"], json!({ "sm": 2 }));
+        assert_eq!(audiences["columns"], json!({ "default": 2 }));
         assert_eq!(audiences["bulkToggleable"], json!(true));
         assert!(audiences.get("relationship").is_none());
 

@@ -14,7 +14,8 @@
                     "[data-halogen-navigation]",
                     "[data-halogen-page-header]",
                     "[data-halogen-table]",
-                    "[data-halogen-form]"
+                    "[data-halogen-form]",
+                    "[data-sticky-action-bar]"
                 ]
             }
         ]

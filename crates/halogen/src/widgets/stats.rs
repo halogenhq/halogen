@@ -6,7 +6,7 @@ use serde_json::Value;
 use super::widget::{Data, WidgetContent, sealed};
 use crate::ModelResource;
 use crate::model_column::ModelColumn;
-use crate::schema::{self, Breakpoints, Color, ColumnSpan, Icon, StatComparison};
+use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
 use crate::table::{FilterValue, TAB};
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
@@ -43,8 +43,8 @@ impl WidgetContent for StatsOverviewWidget {
     const COMPONENT: &'static str = "StatsOverviewWidget";
 
     /// Every column, as the stats lay out side by side.
-    fn column_span() -> Breakpoints<ColumnSpan> {
-        Breakpoints::all(ColumnSpan::Full)
+    fn column_span() -> Responsive<ColumnSpan> {
+        Responsive::all(ColumnSpan::Full)
     }
 
     fn into_data(self) -> laravel::Result<Data> {
@@ -95,7 +95,7 @@ impl Stat {
     }
 
     /// Shows the value as an amount of money in `currency`, an ISO 4217 code such as `"VND"`, in the
-    /// viewer's locale, as in "₫1,250,000".
+    /// panel's locale, as in "₫1,250,000".
     ///
     /// # Panics
     ///

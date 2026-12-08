@@ -97,6 +97,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_topbar: self.0.shell.without_topbar,
             sub_navigation_position: self.0.shell.sub_navigation_position,
             default_theme_mode: self.0.branding.theme.default_mode,
+            density: self.0.density,
             without_theme_switcher: !self.0.branding.theme.has_switcher,
             unsaved_changes_alerts: self.0.unsaved_changes_alerts,
             has_navigation_badges: has_badges,

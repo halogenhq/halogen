@@ -24,6 +24,7 @@
                             "sortable": true,
                             "searchable": true,
                             "toggleable": false,
+                            "card": "title",
                             "description": "excerpt",
                             "wrap": true,
                             "lineClamp": 2
@@ -35,6 +36,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "badge",
                             "badge": true,
                             "colors": [
                                 {
@@ -60,6 +62,7 @@
                             "sortable": true,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "format": "dateTime",
                             "placeholder": "Not yet"
                         },
@@ -70,6 +73,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "format": "since"
                         },
                         {
@@ -120,7 +124,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -205,6 +217,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "title",
                             "list": true,
                             "limitList": 1
                         },
@@ -215,6 +228,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "limit": 20,
                             "copyable": true,
                             "color": "primary",
@@ -228,6 +242,7 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
+                            "card": "meta",
                             "prefix": "Status: ",
                             "default": "draft"
                         },
@@ -256,7 +271,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -332,7 +355,8 @@
                             "label": "Author",
                             "sortable": true,
                             "searchable": true,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -340,7 +364,8 @@
                             "label": "Authors",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         },
                         {
                             "component": "TextColumn",
@@ -348,7 +373,8 @@
                             "label": "Author ids",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -364,7 +390,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -409,7 +443,8 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": true,
-                            "width": "40%"
+                            "width": "40%",
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -427,8 +462,9 @@
                             "sortable": false,
                             "searchable": false,
                             "toggleable": false,
-                            "visibleFrom": "md",
-                            "headerTooltip": "Where the post is in its review"
+                            "visibleFrom": "3xl",
+                            "headerTooltip": "Where the post is in its review",
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -443,7 +479,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -483,6 +527,12 @@
                     "author_id": 4
                 }
             ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.view"
+                }
+            },
             "expect": [
                 {
                     "role": "columnheader",

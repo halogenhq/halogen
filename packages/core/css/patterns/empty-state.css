@@ -1,0 +1,43 @@
+/*
+ * An empty state: an icon in a soft disc, a title, a description and the actions that fill the place, centred in the
+ * region that would have held the content.
+ */
+
+@utility empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 2.5rem 1rem;
+    text-align: center;
+
+    & > [data-empty-state-icon] {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 9999px;
+        background-color: var(--inset);
+        color: var(--muted-foreground);
+    }
+
+    & > [data-empty-state-icon] > svg {
+        width: 1.25rem;
+        height: 1.25rem;
+    }
+}
+
+@utility empty-state-title {
+    font-size: var(--text-section-title);
+    line-height: var(--text-section-title--line-height);
+    font-weight: var(--text-section-title--font-weight);
+}
+
+@utility empty-state-description {
+    max-width: 28rem;
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+    color: var(--muted-foreground);
+    text-wrap: pretty;
+}

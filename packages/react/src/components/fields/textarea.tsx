@@ -1,5 +1,6 @@
 import { errorId, textValue, type FieldProps, type Textarea } from '@halogenhq/core';
 import { cn } from 'cn';
+import { controlState } from '@/components/fields/control-state';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
 import { Field, FieldError } from '@/components/ui/field';
 import { Textarea as TextareaControl } from '@/components/ui/textarea';
@@ -42,6 +43,7 @@ export function TextareaField(props: FieldProps<Textarea>) {
                 className={cn(
                     autosize ? 'field-sizing-content' : 'min-h-0 field-sizing-fixed',
                     cols && 'w-auto max-w-full',
+                    controlState({ readOnly, disabled }),
                 )}
             />
             <FieldHelperText component={component} id={id} value={value} />

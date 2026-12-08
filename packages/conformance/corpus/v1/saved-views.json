@@ -23,7 +23,8 @@
                             "label": "Title",
                             "sortable": false,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "title"
                         },
                         {
                             "component": "TextColumn",
@@ -31,7 +32,8 @@
                             "label": "Status",
                             "sortable": true,
                             "searchable": false,
-                            "toggleable": false
+                            "toggleable": false,
+                            "card": "meta"
                         }
                     ],
                     "filters": [],
@@ -46,7 +48,15 @@
                         100
                     ],
                     "defaultPaginationPageOption": 10,
-                    "maxSelectableRecords": 1000
+                    "maxSelectableRecords": 1000,
+                    "filtersLayout": "dropdown",
+                    "filtersFormColumns": {
+                        "default": 1,
+                        "md": 2,
+                        "2xl": 3,
+                        "4xl": 4
+                    },
+                    "filtersFormWidth": "sm"
                 }
             },
             "records": [
@@ -131,12 +141,20 @@
                     "canShare": false
                 }
             },
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "table.views.label"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.view"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.views.label"
+                    }
                 }
-            }
+            ]
         }
     ]
 }

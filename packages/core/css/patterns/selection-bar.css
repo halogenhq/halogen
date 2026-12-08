@@ -1,0 +1,26 @@
+/*
+ * The selection bar, which takes the toolbar's place while records are selected, never over the table's header: the
+ * count, then "Select all" and "Clear", then the bulk actions in a toolbar of their own.
+ */
+
+@utility selection-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: var(--control-h);
+    padding-inline: 0.75rem 0.25rem;
+    border: 1px solid color-mix(in oklch, var(--primary) 30%, transparent);
+    border-radius: var(--radius-lg);
+    background-color: var(--primary-subtle);
+    color: var(--foreground);
+    font-size: var(--text-sm);
+    line-height: var(--text-sm--line-height);
+
+    & > [data-selection-count] {
+        flex: none;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+}

@@ -1,10 +1,11 @@
 import {
+    colorClass,
     isSafeUrl,
     type Action,
     type ActionGroup,
     type ActionSize,
     type ActionView,
-    type Breakpoint,
+    type ContainerSize,
     type NavigationBadge,
     type RecordActionState,
 } from '@halogenhq/core';
@@ -13,7 +14,6 @@ import { cn } from 'cn';
 import { LoaderCircleIcon } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { ActionIcon, actionLabel, builtinName } from '@/components/actions/builtin-actions';
-import { badgeColor, textColor } from '@/components/columns/color';
 import { Button } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -49,12 +49,19 @@ const SIZES: Record<
     lg: { label: 'lg', icon: 'icon-lg' },
 };
 
-/** The classes that show a label from a breakpoint up, and hide it below. */
-const LABELED_FROM: Record<Breakpoint, string> = {
-    sm: 'hidden sm:inline',
-    md: 'hidden md:inline',
-    lg: 'hidden lg:inline',
-    xl: 'hidden xl:inline',
+/** The classes that show a label from a size of the trigger's container up, and hide it in a narrower one. */
+const LABELED_FROM: Record<ContainerSize, string> = {
+    xs: 'hidden @xs:inline',
+    sm: 'hidden @sm:inline',
+    md: 'hidden @md:inline',
+    lg: 'hidden @lg:inline',
+    xl: 'hidden @xl:inline',
+    '2xl': 'hidden @2xl:inline',
+    '3xl': 'hidden @3xl:inline',
+    '4xl': 'hidden @4xl:inline',
+    '5xl': 'hidden @5xl:inline',
+    '6xl': 'hidden @6xl:inline',
+    '7xl': 'hidden @7xl:inline',
 };
 
 /** `action` as `state` shows it on its record: with the record's own label, icon, color and badge. */
@@ -71,9 +78,9 @@ export function onRecord(action: Action, state: RecordActionState | undefined): 
 
 /**
  * The props of a trigger's `Button` that show `view` in `style`, through the panel's tokens: a button with a color is
- * filled with it, or outlined in it, and one without is outlined on the card; a link and an icon button take the color
- * as their text's, unless `joined` outlines an icon button in it as a button; a badge is tinted with it, as a status
- * badge is.
+ * filled with it, or outlined in it, and one without is outlined on the card; a link takes the color's text, or the
+ * primary's, and an icon button the color as its text's, unless `joined` outlines it in the color as a button; a badge
+ * is tinted with it, as a status badge is.
  */
 export function triggerButton(
     view: ActionView,
@@ -90,24 +97,30 @@ export function triggerButton(
             return {
                 variant: color && !style.outlined ? 'default' : 'outline',
                 size: size.label,
-                color,
-                className: disabled,
+                className: cn(color ? colorClass(color, style.outlined ? 'outline' : 'solid') : 'bg-card', disabled),
                 'aria-label': named,
             };
+        // A link keeps its size's height, so that the tooltip of one whose label hides, sliding in from over its icon,
+        // never takes the press meant for it.
         case 'link':
             return {
                 variant: 'link',
                 size: size.label,
-                className: cn('h-auto px-0', color && textColor(color), disabled),
+                className: cn('px-0', colorClass(color ?? 'primary', 'text'), disabled),
                 'aria-label': named,
             };
         case 'iconButton':
             return joined
-                ? { variant: 'outline', size: size.icon, color, className: disabled, 'aria-label': named }
+                ? {
+                      variant: 'outline',
+                      size: size.icon,
+                      className: cn(color ? colorClass(color, 'outline') : 'bg-card', disabled),
+                      'aria-label': named,
+                  }
                 : {
                       variant: 'ghost',
                       size: size.icon,
-                      className: cn(color && textColor(color), disabled),
+                      className: cn(color && colorClass(color, 'text'), disabled),
                       'aria-label': named,
                   };
         case 'badge':
@@ -116,7 +129,7 @@ export function triggerButton(
                 size: 'xs',
                 className: cn(
                     'h-5 rounded-sm px-1.5 hover:ring-1 hover:ring-current/30 aria-expanded:ring-1',
-                    badgeColor(color ?? 'gray'),
+                    colorClass(color ?? 'gray', 'subtle'),
                     style.outlined && 'border-current bg-card',
                     disabled,
                 ),
@@ -127,7 +140,7 @@ export function triggerButton(
 
 /**
  * What a trigger shows: its icon, before or after its label, the label unless the trigger is an icon button, or only
- * from `labeledFrom` up, and its count badge on the corner.
+ * once its container is as wide as `labeledFrom`, and its count badge on the corner.
  */
 export function TriggerContent({
     view,
@@ -173,7 +186,7 @@ function CountBadge({ badge }: { badge: NavigationBadge }) {
         <span
             className={cn(
                 'pointer-events-none absolute -end-1.5 -top-1.5 inline-flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[11px] leading-none font-medium tabular-nums ring-2 ring-card',
-                badgeColor(badge.color ?? 'primary'),
+                colorClass(badge.color ?? 'primary', 'subtle'),
             )}
             title={badge.tooltip ?? undefined}
         >
@@ -197,7 +210,9 @@ export function ActionTrigger({ action: schema, state, view: fallback, running, 
     const action = onRecord(schema, state);
     const label = actionLabel(action, t, bulk);
     const view = action.view ?? fallback;
-    const tooltip = state.tooltip ?? action.tooltip ?? (view === 'iconButton' ? label : undefined);
+    // An icon whose label hides, as an icon button's or a narrow container's, shows the label as its tooltip.
+    const tooltip =
+        state.tooltip ?? action.tooltip ?? (view === 'iconButton' || action.labeledFrom ? label : undefined);
     const props = triggerButton(view, action, label, joined);
     const content = (
         <TriggerContent
@@ -302,7 +317,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
                 <span
                     className={cn(
                         'ms-auto inline-flex h-5 items-center rounded-sm px-1.5 text-xs font-medium tabular-nums',
-                        badgeColor(action.badge.color ?? 'primary'),
+                        colorClass(action.badge.color ?? 'primary', 'subtle'),
                     )}
                 >
                     {action.badge.label}
@@ -311,7 +326,7 @@ export function ActionMenuItem({ action: schema, state, running, onRun, bulk }: 
         </>
     );
     const variant = action.color === 'danger' ? 'destructive' : 'default';
-    const className = action.color && action.color !== 'danger' ? textColor(action.color) : undefined;
+    const className = action.color && action.color !== 'danger' ? colorClass(action.color, 'text') : undefined;
     if (state.url && !state.disabled && !action.inModal)
         return (
             <DropdownMenuItem variant={variant} className={className} render={link(state.url, action, panel.path)}>

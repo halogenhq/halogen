@@ -3,25 +3,28 @@ use serde::{Deserialize, Serialize};
 #[cfg(test)]
 use ts_rs::TS;
 
-use super::{Breakpoint, Breakpoints, ColumnSpan, Visibility};
+use super::{ColumnSpan, ContainerSize, Responsive, Visibility};
 use crate::Component;
 
-/// Lays out its components in a row from the breakpoint `from` up, and under one another below it.
+/// Lays out its components in a row once its container is `from` wide, and under one another below it.
 /// In the row, a component whose `grow` is `false` keeps the fixed width of an aside, and the others
 /// share the room that is left, as a main column and a sidebar do.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Flex {
-    /// The breakpoint from which the components sit in a row. Without it, they always do.
+    /// The size of its container from which the components sit in a row. Without it, they always do.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<Breakpoint>,
+    pub from: Option<ContainerSize>,
     /// How many of its parent's grid columns the row spans. It defaults to all of them.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_span: Breakpoints<ColumnSpan>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_span: Responsive<ColumnSpan>,
     /// The column of its parent's grid that the row starts at.
-    #[serde(default, skip_serializing_if = "Breakpoints::is_empty")]
-    pub column_start: Breakpoints<u8>,
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_start: Responsive<u8>,
+    /// Where the row sits in its parent's grid's order: before the others below zero, after them above it.
+    #[serde(default, skip_serializing_if = "Responsive::is_empty")]
+    pub column_order: Responsive<i16>,
     /// When the row is hidden.
     #[serde(flatten)]
     pub visibility: Visibility,
@@ -42,7 +45,7 @@ mod tests {
     #[test]
     fn round_trips_with_a_main_column_and_an_aside() {
         let flex = round_trip(BuiltinComponent::Flex(Flex {
-            from: Some(Breakpoint::Lg),
+            from: Some(ContainerSize::Lg),
             children: vec![
                 Group::default().into(),
                 Section {

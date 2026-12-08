@@ -69,7 +69,7 @@ export function ImageEditor({ file, component, onDone }: Props) {
 
     return (
         <Dialog open onOpenChange={(open) => !open && onDone(null)}>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="responsive-dialog sm:max-w-2xl">
                 <DialogHeader className="pe-8">
                     <DialogTitle>{t('forms.fields.file_upload.editor.title', { label: file.name })}</DialogTitle>
                     <DialogDescription>
