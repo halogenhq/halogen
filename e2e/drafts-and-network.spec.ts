@@ -69,9 +69,6 @@ test("the Staff form's draft never keeps the password", async ({ page, run }) =>
     await page.goto('/admin/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Draft Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`draft-${run}@example.com`);
-    await page.getByRole('tab', { name: 'Security' }).click();
-    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('first-password');
-    await page.getByLabel('Confirm password', { exact: true }).fill('first-password');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
     const edit = new URL(page.url()).pathname;

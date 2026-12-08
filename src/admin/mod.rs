@@ -11,6 +11,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
 use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
@@ -32,7 +33,9 @@ use self::navigation::Desk;
 use self::pages::CalendarPage;
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
-use crate::models::{ActivityEntry, DatabaseNotification, PostPolicy, SavedView, User};
+use crate::models::{
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
+};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -56,10 +59,16 @@ pub fn panel() -> Panel<User> {
         .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         // The login page tells whoever lands on it that the panel is the staff's. Staff reset their
         // password, which is how an invitee sets theirs, and verify their email before they use the
-        // panel.
+        // panel, and a new address on their profile only once its link is opened.
         .login::<StaffLogin>()
         .password_reset()
-        .email_verification();
+        .email_verification()
+        .email_change_verification()
+        // Staff sign in with their GitHub account, whose button shows once `GITHUB_CLIENT_ID` and
+        // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
+        .social_login([Provider::github()])
+        // Admins act as a writer from the Staff list to see what they see.
+        .impersonation();
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
     // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
     // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.
@@ -125,12 +134,18 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        // A post's writer and editors talk it over in its review thread, and the editors plan each newsletter issue in
+        // its own; a mention notifies only those who may read the post or the issue, and says whom it didn't.
+        .discussions::<DiscussionMessage>()
         // Editors and moderators work the same lists and posts: a post or a comment that one of them changes shows in
         // the others' lists, badges and dashboards, two editors on one post see each other and each other's saves, and
         // a writer whose post an editor publishes sees it as a toast.
         .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
+        // The writer and the editor of a post in review write its article together, in a draft that reaches the post only
+        // when one of them saves; a draft that nobody touched for a month goes with the schedule's `halogen:prune`.
+        .collaboration_drafts::<CollaborationDraft>()
         // Every write, action and login lands in the newsroom's activity log, with the fields it changed: a post's
         // View page shows its own history, and admins and the board review the day's changes on the Activity page.
         // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.

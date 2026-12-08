@@ -4,7 +4,7 @@ use halogen::action::{
 };
 use halogen::entries::TextEntry;
 use halogen::form::{
-    CheckboxList, FileUpload, FileVisibility, Form, Operation, Rule, Rules, Section, Select, Tab, Tabs, TextInput,
+    CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
     Textarea,
 };
 use halogen::relation_manager::RelationManagers;
@@ -13,10 +13,11 @@ use halogen::{Color, HasOptions, Icon, SubNavigation};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
+use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
 use crate::admin::pages::ContactDetailsPage;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
+use crate::invitations;
 use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
 
 /// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
@@ -59,6 +60,16 @@ impl StaffResource {
         query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
     }
 
+    /// A colleague added here is invited, as from the Settings page: the same account, with no
+    /// password that someone else typed, and the same mail to set their own. Their beats follow, and
+    /// they fill the rest of their profile in once they log in.
+    async fn create_using(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+        let name = data.get(User::name).unwrap_or_default();
+        let email = data.get(User::email).unwrap_or_default();
+        let role = data.get(User::role).unwrap_or(Role::Author);
+        invitations::invite(&name, &email, role).await
+    }
+
     /// A staff member's posts go with them, so their posts are handed over first. A bulk delete skips
     /// whoever still has some.
     async fn before_delete(member: &User, _user: &User) -> laravel::Result<()> {
@@ -75,16 +86,9 @@ impl StaffResource {
         Ok(())
     }
 
-    /// Nobody changes their own role, so the magazine always keeps an admin.
-    fn rules(user: &User, member: Option<&User>) -> Rules<User> {
-        match member {
-            Some(member) if member.id == user.id => Rules::new().field(User::role, [Rule::one_of([member.role])]),
-            _ => Rules::new(),
-        }
-    }
-
     /// A person's settings read down a list of tabs: who they are, how they log in, and the
-    /// sections they cover.
+    /// sections they cover. A new colleague is invited with their name, email, role and beats, and
+    /// sets the rest themselves.
     fn form(form: Form<User>) -> Form<User> {
         form.components((Tabs::new()
             .vertical()
@@ -96,19 +100,25 @@ impl StaffResource {
                         .required()
                         .unique()
                         .live_validation(),
-                    // Most new staff write; only admins decide otherwise.
+                    // Most new staff write; only admins decide otherwise. A role changes later through the
+                    // record's own action, which asks the admin to confirm it's them.
                     Select::new(User::role)
                         .enum_options()
                         .required()
                         .default(Role::Author)
-                        .editable_by(UserPolicy::assign_role),
-                    Textarea::new(User::bio).rows(3).max_length(500),
+                        .editable_by(UserPolicy::assign_role)
+                        .disabled_on(Operation::Edit),
+                    Textarea::new(User::bio)
+                        .rows(3)
+                        .max_length(500)
+                        .hidden_on(Operation::Create),
                     // Staff away from the newsroom read every time in their own zone.
                     Select::new(User::timezone)
                         .label("Time zone")
                         .options(TIMEZONES)
                         .placeholder("Hanoi, the newsroom's")
-                        .helper_text("The panel shows them times in this zone."),
+                        .helper_text("The panel shows them times in this zone.")
+                        .hidden_on(Operation::Create),
                     // The website shows the portrait too, so it has a public URL.
                     // A round portrait, which the staff page and the website crop alike.
                     FileUpload::new(User::avatar)
@@ -117,7 +127,8 @@ impl StaffResource {
                         .disk("public")
                         .directory("avatars")
                         .visibility(FileVisibility::Public)
-                        .max_size_kb(1024),
+                        .max_size_kb(1024)
+                        .hidden_on(Operation::Create),
                     // Only the profile tells when the email was verified.
                     TextEntry::new(User::email_verified_at)
                         .label("Email verified")
@@ -127,52 +138,55 @@ impl StaffResource {
                 )),
             )
             .tab(
-                Tab::new("Security").icon(Icon::KeyRound).schema((
-                    // A new password is saved on its own, without the profile changes still being made.
-                    Section::new("Password")
-                        .description("Leave it blank to keep the current one.")
-                        .footer_actions([SaveSectionAction])
-                        .schema((
-                            TextInput::new(User::password)
-                                .password()
-                                .revealable()
-                                .required_on(Operation::Create)
-                                .min_length(8)
-                                .confirmed(),
-                            TextInput::new(StaffInput::password_confirmation)
-                                .label("Confirm password")
-                                .password(),
-                        )),
-                    // Admins rotate a departing writer's token and hand a new colleague theirs. Anyone
-                    // else gets neither the section nor its field, and the server ignores a token they
-                    // send.
-                    Section::new("API access")
-                        .description("The magazine's API reads the token.")
-                        .icon(Icon::Lock)
-                        .visible_to(UserPolicy::manage_api_tokens)
-                        .schema((TextInput::new(User::api_token)
-                            .label("API token")
-                            .min_length(32)
-                            .max_length(255)
-                            .helper_text("A regenerated token takes effect once saved.")
-                            .suffix_action::<RegenerateApiToken>()
-                            .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
-                    // Each staff member sets their second factors up on their profile, and a colleague reads
-                    // here whether they have. An admin resets them for someone who lost their phone, from the
-                    // record's actions.
-                    Section::new("Multi-factor authentication")
-                        .description("Set up on their own profile.")
-                        .icon(Icon::ShieldCheck)
-                        .hidden_on(Operation::Create)
-                        .schema((TextEntry::state(
-                            "multi_factor_authentication",
-                            User::has_multi_factor_authentication,
-                        )
-                        .label("Second factor")
-                        .badge()
-                        .labels([(true, "Set up"), (false, "Not set up")])
-                        .colors([(true, Color::Success), (false, Color::Warning)]),)),
-                )),
+                // An invitee sets their own password, so a new colleague has nothing here yet.
+                Tab::new("Security")
+                    .icon(Icon::KeyRound)
+                    .hidden_on(Operation::Create)
+                    .schema((
+                        // A new password is saved on its own, without the profile changes still being made.
+                        Section::new("Password")
+                            .description("Leave it blank to keep the current one.")
+                            .footer_actions([SaveSectionAction])
+                            .schema((
+                                TextInput::new(User::password)
+                                    .password()
+                                    .revealable()
+                                    .min_length(8)
+                                    .confirmed(),
+                                TextInput::new(StaffInput::password_confirmation)
+                                    .label("Confirm password")
+                                    .password(),
+                            )),
+                        // Admins rotate a departing writer's token and hand a new colleague theirs. Anyone
+                        // else gets neither the section nor its field, and the server ignores a token they
+                        // send.
+                        Section::new("API access")
+                            .description("The magazine's API reads the token.")
+                            .icon(Icon::Lock)
+                            .visible_to(UserPolicy::manage_api_tokens)
+                            .schema((TextInput::new(User::api_token)
+                                .label("API token")
+                                .min_length(32)
+                                .max_length(255)
+                                .helper_text("A regenerated token takes effect once saved.")
+                                .suffix_action::<RegenerateApiToken>()
+                                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
+                        // Each staff member sets their second factors up on their profile, and a colleague reads
+                        // here whether they have. An admin resets them for someone who lost their phone, from the
+                        // record's actions.
+                        Section::new("Multi-factor authentication")
+                            .description("Set up on their own profile.")
+                            .icon(Icon::ShieldCheck)
+                            .hidden_on(Operation::Create)
+                            .schema((TextEntry::state(
+                                "multi_factor_authentication",
+                                User::has_multi_factor_authentication,
+                            )
+                            .label("Second factor")
+                            .badge()
+                            .labels([(true, "Set up"), (false, "Not set up")])
+                            .colors([(true, Color::Success), (false, Color::Warning)]),)),
+                    )),
             )
             .tab(
                 // The count follows the boxes as they are ticked.
@@ -227,8 +241,10 @@ impl StaffResource {
             ActionGroup::new()
                 .add::<ViewAction>()
                 .add::<EditAction>()
+                .add::<ChangeRole>()
                 .add::<DownloadFeeStatement>()
                 .add::<ResetMultiFactorAuthentication>()
+                .add::<halogen::action::ImpersonateAction>()
                 .add::<DeleteAction>(),
         )
     }

@@ -2,11 +2,11 @@
 //! once, and the tags outlive it, while a writer or a viewer reads them and changes none.
 
 use app::admin::relation_managers::TagsRelationManager;
-use app::admin::resources::PostResource;
+use app::admin::resources::{PostResource, TagResource};
 use app::models::{Post, Tag, User};
 use halogen::Status;
 use halogen::action::{AttachAction, DetachAction, DetachBulkAction};
-use halogen::events::{ActionRan, BulkActionRan};
+use halogen::events::{ActionRan, BulkActionRan, RecordCreated};
 use halogen::testing::prelude::*;
 use laravel::event;
 use laravel::model::create;
@@ -322,5 +322,56 @@ async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Applicatio
         .await
         .assert_redirect();
     assert_eq!(linked(&post).await?, ["WebAssembly"]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_tag_typed_on_a_post_that_the_magazine_has_is_the_one_it_takes(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    let post = draft(&editor, "Retagged").await?;
+    let rust = create!(Tag {
+        name: "Rust",
+        handle: "rust"
+    })
+    .await?;
+    let tags = app
+        .halogen()
+        .relation_manager::<PostResource, TagsRelationManager>(post.id);
+    let from = tags.page_url();
+    let events = event::fake();
+
+    // The manager's `CreateAction::using` finds the tag by its handle, and the post takes it.
+    tags.store(FormData::new().set(Tag::name, "Rust lang").set(Tag::handle, "Rust"))
+        .acting_as_staff(&editor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["Rust"]);
+    assert_eq!(Tag::query().count().await?, 1, "no second tag");
+    assert_write_event::<RecordCreated>(&events, |event| event.resource == "tags" && event.key == json!(rust.id));
+    // Typed again, the tag the post has stays one link.
+    tags.store(FormData::new().set(Tag::name, "Rust").set(Tag::handle, "rustlang"))
+        .acting_as_staff(&editor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["Rust"]);
+    // A tag the magazine hasn't is created and attached.
+    tags.store(FormData::new().set(Tag::name, "Zig").set(Tag::handle, "zig"))
+        .acting_as_staff(&editor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect();
+    assert_eq!(linked(&post).await?, ["Rust", "Zig"]);
+
+    // The Tags list's own create keeps the model's insert, which refuses a taken handle.
+    app.halogen()
+        .store::<TagResource>(FormData::new().set(Tag::name, "Rust again").set(Tag::handle, "rust"))
+        .acting_as_staff(&editor)
+        .header("accept", "application/json")
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["handle"]);
+    assert_eq!(Tag::query().count().await?, 2);
     Ok(())
 }

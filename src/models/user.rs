@@ -1,6 +1,8 @@
 use halogen::auth::{
-    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys, Passkey,
+    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
+    HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
 };
+use laravel::auth::social;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
 use laravel::db::Json;
@@ -122,6 +124,41 @@ impl From<&User> for Address {
     }
 }
 
+/// A staff member's new address replaces the old one only once they open the link that the panel
+/// mails to it, and the old address can take the change back for a day.
+impl HasEmailChangeVerification for User {
+    async fn change_email(&mut self, email: &str) -> laravel::Result<()> {
+        self.update().email(email).email_verified_at(laravel::now()).await
+    }
+
+    async fn find_for_email_change(id: i64) -> laravel::Result<Option<Self>> {
+        User::find(id).await
+    }
+}
+
+/// Staff sign in with GitHub when their GitHub account's verified address is their staff address:
+/// the panel never creates an account, which only admins do by inviting staff.
+impl HasSocialLogin for User {
+    async fn find_for_social_login(profile: &social::User) -> laravel::Result<Option<Self>> {
+        match profile.verified_email() {
+            Some(email) => User::query().filter(User::email.eq(email)).first().await,
+            None => Ok(None),
+        }
+    }
+}
+
+/// Admins see the panel as a writer sees it, to answer "I can't find my draft", and nobody acts as an
+/// admin.
+impl HasImpersonation for User {
+    fn can_impersonate(&self) -> bool {
+        self.is_admin()
+    }
+
+    async fn find_for_impersonation(id: i64) -> laravel::Result<Option<Self>> {
+        User::find(id).await
+    }
+}
+
 impl User {
     /// The staff member that the panel request in progress acts for, whom the panel's `Authenticate`
     /// names in the request's context: none outside the panel, such as in the seeder or a console
@@ -195,9 +232,21 @@ impl UserPolicy {
         }
     }
 
-    /// Decides what a staff member does at the magazine, which only admins do.
+    /// Decides what a new staff member does at the magazine, which only admins do.
     pub fn assign_role(user: &User) -> bool {
         user.is_admin()
+    }
+
+    /// Changes a colleague's role, which only admins do, and never their own, so that the magazine
+    /// always keeps an admin.
+    pub fn change_role(user: &User, member: &User) -> Access {
+        if user.id == member.id {
+            Access::deny("You can't change your own role.")
+        } else if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins change roles.")
+        }
     }
 
     /// Turns a colleague's second factors off, for someone who lost their phone and their recovery

@@ -51,9 +51,6 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     await mine.goto('/admin/staff/create');
     await name(mine).fill(`Conflict Tester ${run}`);
     await email(mine).fill(`conflict-${run}@example.com`);
-    await mine.getByRole('tab', { name: 'Security' }).click();
-    await mine.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
-    await mine.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await mine.getByRole('button', { name: 'Create', exact: true }).click();
     await mine.waitForURL(/\/admin\/staff\/\d+\/edit/);
     const edit = mine.url().split('?')[0];

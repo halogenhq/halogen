@@ -52,13 +52,15 @@ pub struct ReadingTime {
 }
 
 /// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
-/// writer co-edit a post, so each save counts in `lock_version`. Its list is the widest, so its pages
+/// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
+/// where a mention notifies only those who may read the post. Its list is the widest, so its pages
 /// take the window's whole width. A post's edit page saves on its own five seconds after the writer
 /// stops typing, so that a long piece is never lost to a closed tab.
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
     view = true,
+    discussions,
     version = Post::lock_version,
     navigation_icon = Icon::Newspaper,
     navigation_group = Desk::Newsroom,
@@ -262,8 +264,11 @@ impl PostResource {
                     // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
                     // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
                     // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
-                    // colleague to check a passage with an @-mention. Images stay on the private disk.
+                    // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
+                    // the writer and the editor write the article together, each seeing the other's caret, in a draft
+                    // that reaches the post only when one of them saves.
                     RichEditor::new(Post::content)
+                        .collaborative()
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),
