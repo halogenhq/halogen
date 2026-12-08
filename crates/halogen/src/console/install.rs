@@ -708,15 +708,18 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create(\"halogen_collaboration_drafts\", |table| {
             table.ulid(\"id\").primary();
-            table.string(\"panel\");
-            table.string(\"resource\");
+            // MySQL and MariaDB index a key of 3072 bytes and name an index in 64 characters at most.
+            table.string(\"panel\").length(64);
+            table.string(\"resource\").length(128);
             table.string(\"record_key\");
             table.string(\"field\");
             table.binary(\"state\");
             table.big_integer(\"version\");
             table.timestamps();
 
-            table.unique([\"panel\", \"resource\", \"record_key\", \"field\"]);
+            table
+                .unique([\"panel\", \"resource\", \"record_key\", \"field\"])
+                .name(\"halogen_collaboration_drafts_record_field_unique\");
             table.index([\"panel\", \"updated_at\"]);
         })
         .await
@@ -895,8 +898,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
     tx.schema()
         .create(\"halogen_discussion_messages\", |table| {{
             table.ulid(\"id\").primary();
-            table.string(\"panel\");
-            table.string(\"context_type\");
+            // MySQL and MariaDB index a key of 3072 bytes and name an index in 64 characters at most.
+            table.string(\"panel\").length(64);
+            table.string(\"context_type\").length(128);
             table.string(\"context_key\");
             table.ulid(\"parent_id\").nullable();
             table.{column}(\"user_id\").nullable().constrained().null_on_delete();
@@ -906,7 +910,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
             table.timestamp(\"deleted_at\").nullable();
             table.timestamp(\"created_at\");
 
-            table.index([\"panel\", \"context_type\", \"context_key\", \"id\"]);
+            table
+                .index([\"panel\", \"context_type\", \"context_key\", \"id\"])
+                .name(\"halogen_discussion_messages_context_index\");
             table.index([\"parent_id\"]);
         }})
         .await
@@ -1597,7 +1603,7 @@ pub struct User {
         assert!(migration.ends_with(COLLABORATION_MIGRATION), "{migration}");
         let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
         assert!(migration.contains("table.binary(\"state\");"));
-        assert!(migration.contains("table.unique([\"panel\", \"resource\", \"record_key\", \"field\"]);"));
+        assert!(migration.contains(".name(\"halogen_collaboration_drafts_record_field_unique\");"));
         assert!(notes.iter().any(
             |note| matches!(note, Note::Snippet(_, code) if code.contains(".collaboration_drafts::<CollaborationDraft>()"))
         ));
@@ -1666,7 +1672,7 @@ pub struct User {
         assert!(migration.ends_with(DISCUSSION_MIGRATION), "{migration}");
         let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
         assert!(migration.contains("table.foreign_id(\"user_id\").nullable().constrained().null_on_delete();"));
-        assert!(migration.contains("table.index([\"panel\", \"context_type\", \"context_key\", \"id\"]);"));
+        assert!(migration.contains(".name(\"halogen_discussion_messages_context_index\");"));
         assert!(notes.iter().any(
             |note| matches!(note, Note::Snippet(_, code) if code.contains(".discussions::<DiscussionMessage>()"))
         ));
