@@ -22,15 +22,14 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { HistoryIcon, WifiOffIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 import { FormRenderer } from '@/components/form-renderer';
+import { Banner } from '@/components/patterns/banner';
 import { WizardActions } from '@/components/layouts/wizard';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
-import { FieldGroup } from '@/components/ui/field';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
@@ -54,10 +53,10 @@ const ANOTHER = 'another';
  * The create form, or with a `record`, the edit form, which submits the form store's values as JSON, once its file
  * fields have uploaded their files. An edit that another save overtook asks which values to keep where both changed a
  * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
- * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
- * unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose record the server refuses to save,
- * shows no save button, binds no shortcut, never autosaves and validates nothing, so that its wizard moves between
- * steps freely.
+ * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in the sticky
+ * action bar at the bottom of the window, unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose
+ * record the server refuses to save, shows no save button, binds no shortcut, never autosaves and validates nothing, so
+ * that its wizard moves between steps freely.
  *
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
  * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
@@ -226,38 +225,37 @@ function DraftedForm({
             }}
             className={formWidth(resource.form)}
         >
-            <FieldGroup>
+            <div className="flex flex-col gap-sections">
                 {offline && (
-                    <div
-                        role="alert"
-                        className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-subtle px-3 py-2 text-sm text-danger-text"
+                    <Banner
+                        tone="danger"
+                        actions={
+                            <Button type="button" variant="outline" size="sm" onClick={retry}>
+                                {t('network.retry')}
+                            </Button>
+                        }
                     >
-                        <WifiOffIcon aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="flex-1">{t('resources.form.offline')}</span>
-                        <Button type="button" variant="outline" size="sm" onClick={retry}>
-                            {t('network.retry')}
-                        </Button>
-                    </div>
+                        {t('resources.form.offline')}
+                    </Banner>
                 )}
                 {draft && store.isDirty && (
-                    <div
-                        role="status"
-                        className="flex items-center gap-2 rounded-lg border border-info/30 bg-info-subtle px-3 py-2 text-sm text-info-text"
+                    <Banner
+                        actions={
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    rememberDraft(key, store.fields, null, record?.version);
+                                    onDiscard();
+                                }}
+                            >
+                                {t('resources.form.discard_draft')}
+                            </Button>
+                        }
                     >
-                        <HistoryIcon aria-hidden="true" className="size-4 shrink-0" />
-                        <span className="flex-1">{t('resources.form.draft_restored')}</span>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                                rememberDraft(key, store.fields, null, record?.version);
-                                onDiscard();
-                            }}
-                        >
-                            {t('resources.form.discard_draft')}
-                        </Button>
-                    </div>
+                        {t('resources.form.draft_restored')}
+                    </Banner>
                 )}
                 <WizardActions value={{ submit, cancel }}>
                     <FormRenderer
@@ -285,7 +283,7 @@ function DraftedForm({
                         {cancel}
                     </FormActionsBar>
                 )}
-            </FieldGroup>
+            </div>
             {store.conflicts.length > 0 && (
                 <ConflictDialog
                     conflicts={store.conflicts}
@@ -299,8 +297,8 @@ function DraftedForm({
 
 /**
  * The width of a page's form: the page's content width, which it shares with the relation managers under it, or the
- * narrower `maxWidth` that the form sets. The form draws no card around its components, so that its sections are the
- * cards.
+ * narrower `maxWidth` that the form sets. The form draws no card around its components: its sections are the cards,
+ * and the components that no section holds share one.
  */
 export function formWidth(form: Form) {
     return cn('w-full min-w-0', form.maxWidth && MAX_WIDTHS[form.maxWidth]);

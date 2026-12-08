@@ -36,20 +36,20 @@ const growers: Record<From, string> = {
     '7xl': 'min-w-0 @7xl:flex-1',
 };
 
-/** The aside's width in the row: D45's 320 px. */
+/** The aside's width in the row: the theme's `--aside-width`. */
 const asides: Record<From, string> = {
-    default: 'w-80 shrink-0',
-    xs: '@xs:w-80 @xs:shrink-0',
-    sm: '@sm:w-80 @sm:shrink-0',
-    md: '@md:w-80 @md:shrink-0',
-    lg: '@lg:w-80 @lg:shrink-0',
-    xl: '@xl:w-80 @xl:shrink-0',
-    '2xl': '@2xl:w-80 @2xl:shrink-0',
-    '3xl': '@3xl:w-80 @3xl:shrink-0',
-    '4xl': '@4xl:w-80 @4xl:shrink-0',
-    '5xl': '@5xl:w-80 @5xl:shrink-0',
-    '6xl': '@6xl:w-80 @6xl:shrink-0',
-    '7xl': '@7xl:w-80 @7xl:shrink-0',
+    default: 'w-aside shrink-0',
+    xs: '@xs:w-aside @xs:shrink-0',
+    sm: '@sm:w-aside @sm:shrink-0',
+    md: '@md:w-aside @md:shrink-0',
+    lg: '@lg:w-aside @lg:shrink-0',
+    xl: '@xl:w-aside @xl:shrink-0',
+    '2xl': '@2xl:w-aside @2xl:shrink-0',
+    '3xl': '@3xl:w-aside @3xl:shrink-0',
+    '4xl': '@4xl:w-aside @4xl:shrink-0',
+    '5xl': '@5xl:w-aside @5xl:shrink-0',
+    '6xl': '@6xl:w-aside @6xl:shrink-0',
+    '7xl': '@7xl:w-aside @7xl:shrink-0',
 };
 
 /**
@@ -61,7 +61,7 @@ export function FlexLayout({ component, className, ...props }: ComponentProps<'d
         <div data-slot="flex-container" className="@container">
             <div
                 data-slot="flex"
-                className={cn('flex flex-col gap-6', rows[component.from ?? 'default'], className)}
+                className={cn('flex flex-col gap-sections', rows[component.from ?? 'default'], className)}
                 {...props}
             />
         </div>

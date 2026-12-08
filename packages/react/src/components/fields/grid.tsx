@@ -126,7 +126,7 @@ export function GridLayout({
         <div data-slot="grid-container" className="@container">
             <div
                 data-slot="grid"
-                className={cn('grid gap-5', layout.className, className)}
+                className={cn('grid gap-x-field-x gap-y-field', layout.className, className)}
                 style={{ ...layout.style, ...style }}
                 {...props}
             />

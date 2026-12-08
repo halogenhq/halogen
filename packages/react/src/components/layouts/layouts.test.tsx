@@ -280,3 +280,48 @@ describe('WizardLayout', () => {
         expect(screen.getByLabelText('Body')).not.toBeNull();
     });
 });
+
+describe('TableOfContents', () => {
+    const sections = ['Story', 'Publishing'].map((heading) => ({
+        component: 'Section',
+        heading,
+        children: [text(heading.toLowerCase(), `${heading} note`)],
+    })) as AnyComponent[];
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('marks the section in view as the current location as the page scrolls (U6)', async () => {
+        let report: (entries: Partial<IntersectionObserverEntry>[]) => void = () => {};
+        vi.stubGlobal(
+            'IntersectionObserver',
+            class {
+                constructor(callback: typeof report) {
+                    report = callback;
+                }
+                observe() {}
+                disconnect() {}
+            },
+        );
+        function Page() {
+            const store = useFormStore(sections, 'create');
+            return <FormRenderer store={store} resourceUrl="/admin/posts" tableOfContents fillsPage />;
+        }
+        render(<Page />);
+        const contents = within(await screen.findByRole('navigation', { name: 'Contents' }));
+        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBe('location');
+        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBeNull();
+
+        const story = document.getElementById('section-story')!;
+        const publishing = document.getElementById('section-publishing')!;
+        act(() =>
+            report([
+                { target: story, isIntersecting: false },
+                { target: publishing, isIntersecting: true },
+            ]),
+        );
+        expect(contents.getByRole('link', { name: 'Publishing' }).getAttribute('aria-current')).toBe('location');
+        expect(contents.getByRole('link', { name: 'Story' }).getAttribute('aria-current')).toBeNull();
+    });
+});

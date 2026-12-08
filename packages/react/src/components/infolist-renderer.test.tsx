@@ -109,4 +109,19 @@ describe('InfolistRenderer', () => {
         render(<InfolistRenderer infolist={comments} record={{ comments: [] }} entryUrls={{}} />);
         expect(screen.getByText('No comments yet')).toBeTruthy();
     });
+
+    it('leaves no entry loose on a page: the entries that no section holds share a card (U7)', () => {
+        const record = { title: 'Hello', slug: 'hello' };
+        render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} fillsPage />);
+        const card = (name: string) => screen.getByRole('group', { name }).closest('.section-card');
+        expect(card('Title')).not.toBeNull();
+        expect(card('Slug')).not.toBeNull();
+        expect(card('Slug')).not.toBe(card('Title'));
+        expect(screen.getByRole('group', { name: 'Activity' }).closest('.section-card')).not.toBeNull();
+        cleanup();
+
+        // In a modal, the modal is the entries' frame.
+        render(<InfolistRenderer infolist={infolist} record={record} entryUrls={{}} />);
+        expect(card('Title')).toBeNull();
+    });
 });

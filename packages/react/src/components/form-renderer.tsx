@@ -13,6 +13,7 @@ import {
     isEntry,
     isLayout,
     isPresented,
+    pageCards,
     shownComponents,
     shownFields,
     siblingChoices,
@@ -80,7 +81,10 @@ type Props = {
     files?: { target: UploadTarget; urls?: FileUrls };
     /** Whether the form lists its sections above its components, with a link to each (`Form::table_of_contents`). */
     tableOfContents?: boolean;
-    /** Whether the form is a page's, whose sections then reach the screen's edges below the `sm` breakpoint. */
+    /**
+     * Whether the form is a page's, which shows its components in cards: its sections are cards, and the components
+     * between them sit in a card of their own, so that nothing stands loose on the page.
+     */
     fillsPage?: boolean;
 };
 
@@ -103,8 +107,6 @@ type Context = Required<Omit<Props, 'columns' | 'recordKey' | 'files' | 'tableOf
     inlineLabel?: boolean;
     /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
     nested?: boolean;
-    /** Whether a section among the components reaches the screen's edges below `sm`. */
-    fillsPage?: boolean;
     /** Whether the fields are fused into one control, where each one's label is for screen readers alone. */
     fused?: boolean;
 };
@@ -223,7 +225,6 @@ export function FormRenderer({
         columns: grid.gridColumns(columns),
         recordKey,
         files,
-        fillsPage,
     };
     const root = useRef<HTMLDivElement>(null);
     useFocusFirstError(root, store.processing, store.errors);
@@ -231,13 +232,17 @@ export function FormRenderer({
     useEffect(() => preload(store.components, store.operation), [store.components, store.operation]);
     const form = (
         <grid.GridLayout ref={root} columns={context.columns} data-halogen-form="">
-            <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            {fillsPage ? (
+                <Cards components={store.components} context={context} />
+            ) : (
+                <Items components={store.components} columns={context.columns} fallback="full" context={context} />
+            )}
         </grid.GridLayout>
     );
     return (
         <FormActionsProvider value={store}>
             {tableOfContents ? (
-                <div className="flex flex-col gap-6">
+                <div className="flex flex-col gap-sections">
                     <TableOfContents headings={sectionHeadings(store.components, context)} />
                     {form}
                 </div>
@@ -378,6 +383,44 @@ function Items({
 }
 
 /**
+ * The components of a page's form in cards (core's `pageCards`): the components that draw their own card show as they
+ * are, and each run of the components between them sits in a card of its own, in the form's columns, where a section
+ * is drawn flat.
+ */
+function Cards({ components, context }: { components: AnyComponent[]; context: Context }) {
+    return pageCards(components, context.store.operation).map((card, index) =>
+        card.framed ? (
+            <Items
+                key={index}
+                components={card.components}
+                columns={context.columns}
+                fallback="full"
+                context={context}
+            />
+        ) : (
+            <div
+                key={index}
+                hidden={card.components.every((component) => isHidden(component, context))}
+                className="col-span-full min-w-0"
+            >
+                <div className="section-card">
+                    <div className="section-body">
+                        <grid.GridLayout columns={context.columns}>
+                            <Items
+                                components={card.components}
+                                columns={context.columns}
+                                fallback="full"
+                                context={{ ...context, nested: true }}
+                            />
+                        </grid.GridLayout>
+                    </div>
+                </div>
+            </div>
+        ),
+    );
+}
+
+/**
  * A section's, a tab's and a wizard step's components are laid out in the form's columns unless they set their own,
  * and those of a grid, a group, a fieldset or fused fields in their own, taking one column each by default. A flex
  * puts its components in a row, a group has no chrome, and a section inside a card is drawn flat.
@@ -423,9 +466,8 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                     onSave={saveAlone && (() => saveAlone(fields))}
                     saving={processing || uploading}
                     nested={context.nested}
-                    fillsPage={context.fillsPage}
                 >
-                    {laidOut(component.children, component.columns, { ...context, nested: true, fillsPage: false })}
+                    {laidOut(component.children, component.columns, { ...context, nested: true })}
                 </section.SectionLayout>
             );
         }
@@ -447,11 +489,11 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         case 'Fieldset':
             return (
                 <fieldset.FieldsetLayout component={component}>
-                    {ownColumns(component.children, component.columns, { ...context, fillsPage: false })}
+                    {ownColumns(component.children, component.columns)}
                 </fieldset.FieldsetLayout>
             );
         case 'FusedGroup': {
-            const fused = { ...context, fused: true, fillsPage: false };
+            const fused = { ...context, fused: true };
             return (
                 <fusedGroup.FusedGroupLayout
                     component={component}
@@ -465,7 +507,7 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
         }
         case 'Tabs': {
             const contained = component.contained ?? true;
-            const inner = contained ? { ...context, nested: true, fillsPage: false } : context;
+            const inner = contained ? { ...context, nested: true } : context;
             return (
                 <Suspense fallback={<LayoutPlaceholder />}>
                     <TabsLayout
@@ -797,7 +839,6 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                     fieldPath: `${path}.`,
                                     siblings,
                                     nested: true,
-                                    fillsPage: false,
                                     fused: false,
                                 }}
                             />
@@ -827,7 +868,6 @@ function Control({ component, state, context }: BuiltinFieldProps) {
                                         fieldPath: `${path}.${block.name}.`,
                                         siblings,
                                         nested: true,
-                                        fillsPage: false,
                                         fused: false,
                                     }}
                                 />

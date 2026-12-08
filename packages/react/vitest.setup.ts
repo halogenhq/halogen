@@ -31,6 +31,15 @@ if (typeof window !== 'undefined') {
         unobserve() {}
         disconnect() {}
     };
+    // Nothing scrolls into view, so an observer reports nothing; a test that scrolls stubs its own.
+    globalThis.IntersectionObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+        takeRecords() {
+            return [];
+        }
+    } as unknown as typeof IntersectionObserver;
     window.matchMedia ??= (query: string) =>
         ({
             matches: false,

@@ -53,9 +53,11 @@ describe('ResourceForm', () => {
     });
 
     it("validates an unlocked record's step on the server before it moves on", async () => {
-        const fetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
-            new Response(null, { status: 204, headers: { Precognition: 'true', 'Precognition-Success': 'true' } }),
-        );
+        const fetch = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValue(
+                new Response(null, { status: 204, headers: { Precognition: 'true', 'Precognition-Success': 'true' } }),
+            );
         render(<ResourceForm resource={issues(false)} record={{ id: 1, title: 'Spring' }} />);
         const button = await next();
         await act(async () => fireEvent.click(button));

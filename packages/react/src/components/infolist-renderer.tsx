@@ -3,6 +3,7 @@ import {
     isCustomEntry,
     isEntry,
     isLayout,
+    pageCards,
     shownComponents,
     type AnyComponent,
     type BuiltinComponent,
@@ -36,6 +37,11 @@ type Props = {
     lazyEntries?: Record<string, EntryStates>;
     /** Renders an entry's suffix action on the record, which only a record's View page runs. */
     renderSuffixAction?: RenderSuffixAction;
+    /**
+     * Whether the infolist is a page's, which shows its entries in cards: its sections are cards, and the entries
+     * between them sit in a card of their own, so that no entry stands loose on the page.
+     */
+    fillsPage?: boolean;
 };
 
 /** What every component of the infolist renders with: the entries' values and URLs, and the infolist's columns. */
@@ -45,6 +51,8 @@ type Context = {
     lazyEntries: Record<string, EntryStates>;
     columns: grid.PerSize<number>;
     renderSuffixAction?: RenderSuffixAction;
+    /** Whether the components are inside a card, where a section is drawn flat rather than as a card of its own. */
+    nested?: boolean;
 };
 
 /**
@@ -53,12 +61,52 @@ type Context = {
  * load, which it asks for as the prop `lazyEntries.<key>` once it scrolls into view (`<WhenVisible>`, D33). An entry's
  * suffix action follows its value as `renderSuffixAction` draws it.
  */
-export function InfolistRenderer({ infolist, record, entryUrls, lazyEntries = {}, renderSuffixAction }: Props) {
+export function InfolistRenderer({
+    infolist,
+    record,
+    entryUrls,
+    lazyEntries = {},
+    renderSuffixAction,
+    fillsPage,
+}: Props) {
     const columns = grid.gridColumns(infolist.columns);
     const context = { values: record, urls: entryUrls, lazyEntries, columns, renderSuffixAction };
+    if (!fillsPage) {
+        return (
+            <grid.GridLayout columns={columns}>
+                <Items components={infolist.components} columns={columns} fallback="full" context={context} />
+            </grid.GridLayout>
+        );
+    }
+    // The page's cards (core's `pageCards`): each run of entries between the sections sits in a card of its own.
     return (
         <grid.GridLayout columns={columns}>
-            <Items components={infolist.components} columns={columns} fallback="full" context={context} />
+            {pageCards(infolist.components, 'view').map((card, index) =>
+                card.framed ? (
+                    <Items
+                        key={index}
+                        components={card.components}
+                        columns={columns}
+                        fallback="full"
+                        context={context}
+                    />
+                ) : (
+                    <div key={index} className="col-span-full min-w-0">
+                        <div className="section-card">
+                            <div className="section-body">
+                                <grid.GridLayout columns={columns}>
+                                    <Items
+                                        components={card.components}
+                                        columns={columns}
+                                        fallback="full"
+                                        context={{ ...context, nested: true }}
+                                    />
+                                </grid.GridLayout>
+                            </div>
+                        </div>
+                    </div>
+                ),
+            )}
         </grid.GridLayout>
     );
 }
@@ -155,13 +203,13 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
     switch (component.component) {
         case 'Section':
             return (
-                <SectionLayout component={component} invalid={false}>
+                <SectionLayout component={component} invalid={false} nested={context.nested}>
                     {component.lazy ? (
                         <LazySection section={component.lazy} heading={component.heading} context={context}>
-                            {(loaded) => infolistColumns(component.children, loaded)}
+                            {(loaded) => infolistColumns(component.children, { ...loaded, nested: true })}
                         </LazySection>
                     ) : (
-                        infolistColumns(component.children, context)
+                        infolistColumns(component.children, { ...context, nested: true })
                     )}
                 </SectionLayout>
             );
@@ -197,7 +245,12 @@ function Layout({ component, context }: { component: LayoutComponent; context: C
                                 child.component === 'Tab',
                         )
                         .map((tab) => ({ tab, errors: 0 }))}
-                    renderTab={(tab) => infolistColumns(tab.children, context)}
+                    renderTab={(tab) =>
+                        infolistColumns(tab.children, {
+                            ...context,
+                            nested: context.nested || (component.contained ?? true),
+                        })
+                    }
                 />
             );
         // An infolist has no wizard and no fields, so one shows its steps' components as they are, and a date range

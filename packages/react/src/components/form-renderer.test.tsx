@@ -311,6 +311,78 @@ describe('FormRenderer layout', () => {
     });
 });
 
+describe("FormRenderer's page template", () => {
+    const sections = [
+        { component: 'TextInput', name: 'title', label: 'Title', required: false },
+        { component: 'TextInput', name: 'slug', label: 'Slug', required: false },
+        {
+            component: 'Section',
+            heading: 'Publishing',
+            columns: { default: 1, md: 2 },
+            children: [
+                { component: 'TextInput', name: 'kicker', label: 'Kicker', required: false },
+                { component: 'TextInput', name: 'byline', label: 'Byline', required: false },
+            ],
+        },
+        { component: 'TextInput', name: 'note', label: 'Note', required: false },
+    ] as AnyComponent[];
+
+    /** Renders `schema`'s form as a page's, or in a modal's single column. */
+    function renderIn(place: 'page' | 'modal', schema: AnyComponent[] = sections) {
+        function Form() {
+            const store = useFormStore(schema, 'create');
+            return place === 'page' ? (
+                <FormRenderer store={store} resourceUrl="/admin/posts" fillsPage />
+            ) : (
+                <FormRenderer store={store} resourceUrl="/admin/posts" columns={{}} />
+            );
+        }
+        render(<Form />);
+    }
+
+    /** The card that holds the control labelled `label`. */
+    const card = (label: string) => screen.getByLabelText(label).closest('.section-card');
+
+    it('holds the components that no section holds in a card of their own, each run apart, on a page (U7)', () => {
+        renderIn('page');
+        expect(card('Title')).not.toBeNull();
+        expect(card('Slug')).toBe(card('Title'));
+        expect(card('Kicker')?.getAttribute('aria-labelledby')).not.toBeNull();
+        expect(card('Kicker')).not.toBe(card('Title'));
+        expect(card('Note')).not.toBe(card('Title'));
+        expect(card('Note')).not.toBe(card('Kicker'));
+        // The section is a card of the page, never a card in a card.
+        expect(card('Kicker')?.parentElement?.closest('.section-card')).toBeNull();
+    });
+
+    it('adds no card around the components of a form in a modal, which is their frame', () => {
+        renderIn('modal');
+        expect(card('Title')).toBeNull();
+        expect(card('Note')).toBeNull();
+    });
+
+    it("lays a section's columns out by the section's own width: two on a page and one in a 448 px modal", () => {
+        for (const place of ['page', 'modal'] as const) {
+            renderIn(place);
+            const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
+            // The grid reads its own container, inside the section's body, whatever the window's width.
+            expect(grid.parentElement!.className).toBe('@container');
+            expect(grid.closest('.section-body')).not.toBeNull();
+            expect(grid.className).toContain('grid-cols-(--grid-columns) @md:grid-cols-(--grid-columns-md)');
+            expect(grid.style.getPropertyValue('--grid-columns')).toBe('repeat(1, minmax(0, 1fr))');
+            expect(grid.style.getPropertyValue('--grid-columns-md')).toBe('repeat(2, minmax(0, 1fr))');
+            expect(grid.className).not.toMatch(/(^|\s)(sm|md|lg|xl):/);
+            cleanup();
+        }
+    });
+
+    it("spaces its fields by the density's field gaps", () => {
+        renderIn('page');
+        const grid = screen.getByLabelText('Kicker').closest<HTMLElement>('[data-slot="grid"]')!;
+        expect(grid.className).toContain('gap-x-field-x gap-y-field');
+    });
+});
+
 describe('FormRenderer groups, fieldsets and callouts', () => {
     const schema = [
         { component: 'Toggle', name: 'published', label: 'Published', required: false },
