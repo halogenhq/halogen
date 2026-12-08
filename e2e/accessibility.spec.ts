@@ -9,7 +9,7 @@
 // slide nor zoom and nothing moves on the dashboard. It creates three categories named for the run, and deletes them.
 import type { Locator, Page } from '@playwright/test';
 
-import { audit, cards, expect, logIn, navigation, records, test } from './support';
+import { audit, cards, expect, logIn, navigation, records, smallTargets, test } from './support';
 
 /** The href of the first record's first link in `resource`'s table or cards, which leads to the record's edit page. */
 const editLink = async (page: Page, resource: string) =>
@@ -187,88 +187,6 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     await page.getByText('No categories match').waitFor();
     await expect(categories.getByRole('caption'), 'a delete that leaves no row focuses the caption').toBeFocused();
 });
-
-/**
- * The controls that a pointer aims at, the navigation's links among them. A link in running text is exempt from WCAG
- * 2.5.8, and so is the sidebar's rail, which the top bar's toggle duplicates and Tab skips.
- */
-const CONTROLS = [
-    'button:not([tabindex="-1"][aria-label="Toggle Sidebar"])',
-    'input:not([type="hidden"])',
-    'select',
-    'textarea',
-    '[role="checkbox"]',
-    '[role="radio"]',
-    '[role="switch"]',
-    '[role="tab"]',
-    '[role="combobox"]',
-    '[role="menuitem"]',
-    '[role="menuitemcheckbox"]',
-    '[role="menuitemradio"]',
-    '[role="option"]',
-    'nav[aria-label="Navigation"] a[href]',
-].join(', ');
-
-/**
- * The visible controls whose target is under `min` px either way, each named with its size, once the popups have
- * settled. A control's target is its box together with its `hit-area`, an absolutely positioned `::after` around it.
- * A control in an input group, among a combobox's chips or among a date's or a time's segments takes the whole frame,
- * which hands it a press anywhere in it.
- */
-function smallTargets(page: Page, min: number) {
-    return page.evaluate(
-        async ([selector, min]) => {
-            /**
-             * The frame around `element` that takes its presses: an input group, which frames the input and the
-             * buttons inside it, a combobox's chips, which frame its input, or a date's or a time's segments, whose
-             * named group picks the nearest segment on a click. It is the closest group or toolbar with a border and
-             * no name of its own, or a group of segments, around the control or around the addon that holds it.
-             */
-            const inputGroup = (element: Element) => {
-                for (
-                    let node = element.parentElement, depth = 0;
-                    node && depth < 2;
-                    node = node.parentElement, depth++
-                ) {
-                    const frame =
-                        node.matches(':is([role="group"], [role="toolbar"]):not([aria-label], [aria-labelledby])') ||
-                        node.matches('[role="group"]:has(> [role="spinbutton"])');
-                    if (frame && Number.parseFloat(getComputedStyle(node).borderTopWidth) > 0) return node;
-                }
-                return null;
-            };
-            await Promise.all(
-                document
-                    .getAnimations()
-                    // A UI SDK sheet's scroll-driven animations follow its scroll and never finish.
-                    .filter(
-                        (animation) =>
-                            animation.timeline === document.timeline &&
-                            animation.effect?.getComputedTiming().endTime !== Infinity,
-                    )
-                    .map((animation) => animation.finished.catch(() => {})),
-            );
-            return [...document.querySelectorAll<HTMLElement>(selector)]
-                .filter((element) => !element.closest('[aria-hidden="true"], [inert]') && element.checkVisibility())
-                .flatMap((element) => {
-                    // The 1 px input that UI SDK renders beside a checkbox, switch or radio for the form is no control.
-                    const own = element.getBoundingClientRect();
-                    if (own.width <= 1 || own.height <= 1) return [];
-                    const box = inputGroup(element)?.getBoundingClientRect() ?? own;
-                    const after = getComputedStyle(element, '::after');
-                    const px = (value: string) => Number.parseFloat(value) || 0;
-                    const hit = after.content !== 'none' && after.position === 'absolute';
-                    const width = Math.max(box.width, hit ? own.width - px(after.left) - px(after.right) : 0);
-                    const height = Math.max(box.height, hit ? own.height - px(after.top) - px(after.bottom) : 0);
-                    if (width >= min - 0.5 && height >= min - 0.5) return [];
-                    const name = element.getAttribute('aria-label') || element.textContent?.trim() || element.id;
-                    const role = element.getAttribute('role') ?? element.tagName.toLowerCase();
-                    return [`${role} "${name}" ${Math.round(width)}x${Math.round(height)}`];
-                });
-        },
-        [CONTROLS, min] as const,
-    );
-}
 
 /**
  * The controls whose look identifies them, apart from a text label: fields, selects, checkboxes, radios and switches.
