@@ -1,6 +1,6 @@
 //! The Forge's panel itself: its routes, login and assets, the shell, the sidebar and its clusters,
-//! the languages, the history, the auth pages and the second factor, the bell, the plugins, the
-//! Content Security Policy, the theme and icons, and the misuse that fails at boot.
+//! the languages, the history, the auth pages, the second factor and the GitHub sign-in, the bell,
+//! the plugins, the Content Security Policy, the theme and icons, and the misuse that fails at boot.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -25,5 +25,6 @@ mod realtime;
 mod routes;
 mod security_events;
 mod shell;
+mod social_login;
 mod theme;
 mod timezone;

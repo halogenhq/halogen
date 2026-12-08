@@ -1,7 +1,6 @@
 use halogen::form::{FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
-use laravel::time::Timestamp;
 use laravel::validation::{DatabaseRules, Rule, Rules};
 use serde::{Deserialize, Serialize};
 
@@ -79,11 +78,11 @@ impl ProfilePage {
     }
 
     /// Saves the profile. A new email needs the current password, which the field has already
-    /// checked, mustn't be another user's, and is unverified until the user opens the link that the
-    /// panel sends it.
+    /// checked, and mustn't be another user's. It waits aside: the panel mails it a link, and the old
+    /// address a notice that can take the change back, and the address changes once the link is
+    /// opened.
     async fn submit(user: &User, profile: Profile) -> laravel::Result<ActionResult> {
-        let is_new_email = profile.email != user.email;
-        if is_new_email {
+        if profile.email != user.email {
             let input = Map::from_iter([
                 ("current_password".to_owned(), Value::from(profile.current_password)),
                 ("email".to_owned(), Value::from(profile.email.as_str())),
@@ -93,20 +92,16 @@ impl ProfilePage {
                 .field("email", [Rule::unique(User::email).ignore(user.id)])
                 .validate(&input)
                 .await?;
+            halogen::auth::request_email_change(user, &profile.email).await?;
         }
 
-        let mut user = user.clone();
-        let mut update = user
+        user.clone()
             .update()
             .name(profile.name)
-            .email(profile.email)
             .avatar(profile.avatar)
             .bio(profile.bio)
-            .locale(profile.locale);
-        if is_new_email {
-            update = update.email_verified_at(None::<Timestamp>);
-        }
-        update.await?;
+            .locale(profile.locale)
+            .await?;
         Ok(ActionResult::success("Profile saved."))
     }
 }

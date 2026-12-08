@@ -11,6 +11,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
 use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
@@ -56,10 +57,16 @@ pub fn panel() -> Panel<User> {
         .icons([(IconAlias::DashboardNavigationItem, Icon::Anvil)])
         // The login page tells whoever lands on it that the panel is the staff's. Staff reset their
         // password, which is how an invitee sets theirs, and verify their email before they use the
-        // panel.
+        // panel, and a new address on their profile only once its link is opened.
         .login::<StaffLogin>()
         .password_reset()
-        .email_verification();
+        .email_verification()
+        .email_change_verification()
+        // Staff sign in with their GitHub account, whose button shows once `GITHUB_CLIENT_ID` and
+        // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
+        .social_login([Provider::github()])
+        // Admins act as a writer from the Staff list to see what they see.
+        .impersonation();
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
     // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
     // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.

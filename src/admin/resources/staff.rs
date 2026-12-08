@@ -229,6 +229,7 @@ impl StaffResource {
                 .add::<EditAction>()
                 .add::<DownloadFeeStatement>()
                 .add::<ResetMultiFactorAuthentication>()
+                .add::<halogen::action::ImpersonateAction>()
                 .add::<DeleteAction>(),
         )
     }

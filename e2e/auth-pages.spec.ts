@@ -1,6 +1,6 @@
 // The panel's auth pages: the "Forgot password?" link, the reset link that the email carries, which works once, the
 // prompt that keeps an unverified user out until their link verifies them, the password form below the profile, and
-// a new email that sends a link at once. axe finds no serious or critical violation on the reset and verification
+// a new email that waits aside until the link sent to it is opened. axe finds no serious or critical violation on the reset and verification
 // pages. The links come from the emails that the `log` mailer writes to the server's stderr, in SERVER_LOG; the server
 // runs with `QUEUE_CONNECTION=sync` and `APP_URL` set to its own URL, for which the verification link is signed. It
 // adds a staff member whose email is unique to the run.
@@ -125,15 +125,17 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await toast(page, 'Password updated.').waitFor();
     await expect(page, 'an update stays on the profile').toHaveURL('/admin/profile');
 
-    // A new email needs the current password, and sends a link to the new address at once.
+    // A new email needs the current password, and waits aside for the link that it sends to the new address, whose
+    // opening makes the address the user's.
     const account = page.getByRole('group', { name: 'Account' });
     const newEmail = `moved-${email}`;
+    const changeLinks = /https?:\/\/[^\s"'\\]+\/admin\/email-change\/verify\?[^\s"'\\]+/g;
     await account.getByLabel('Email', { exact: true }).fill(newEmail);
     await account.getByLabel('Current password').fill('third-password');
-    const sentToNew = links(verifyLinks).length;
+    const sentToNew = links(changeLinks).length;
     await page.getByRole('button', { name: 'Save changes' }).click();
-    // A new email waits on the prompt for the link it was sent.
-    await page.waitForURL('/admin/verify-email');
-    await page.getByText(newEmail).waitFor();
-    await nextLink(verifyLinks, sentToNew);
+    await toast(page, `We've emailed a link to ${newEmail}. Your address changes once you open it.`).waitFor();
+    await expect(account.getByLabel('Email', { exact: true }), 'the old address stays').toHaveValue(email);
+    await page.goto(await nextLink(changeLinks, sentToNew));
+    await toast(page, `Your email address is now ${newEmail}.`).waitFor();
 });
