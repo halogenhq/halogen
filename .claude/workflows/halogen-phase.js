@@ -1,7 +1,7 @@
 export const meta = {
   name: 'halogen-phase',
   description: 'Run Halogen roadmap phases: plan lanes, implement them in parallel worktrees, integrate, Codex review, fix and record',
-  whenToUse: 'When asked to run roadmap phases, e.g. args { "phase": "P8" } or { "phase": ["P6", "P7"] }, optionally { "tasks": ["T8.1"], "base": "main", "notes": "extra rules for every agent" }',
+  whenToUse: 'When asked to run roadmap phases, e.g. args { "phase": "P8" } or { "phase": ["P6", "P7"] }, optionally { "tasks": ["T8.1"], "base": "main", "notes": "extra rules for every agent", "fast": true }',
   phases: [
     { title: 'Plan', detail: 'read the specs, pack open tasks into balanced lanes, warm the build seed' },
     { title: 'Implement', detail: 'one agent per lane in its own worktree, targeted checks' },
@@ -18,6 +18,13 @@ const p = ids.map((id) => id.toLowerCase()).join('-')
 const branch = `phase/${p}`
 const only = (args && args.tasks) || null
 const base = (args && args.base) || 'main'
+// Fast mode leaves the E2E and the demo's suites on MySQL, MariaDB and SQLite to one batched run after several
+// phases. fastFromWave (0-based) applies it from a wave on, so a resumed run keeps its finished waves' cached calls.
+const fast = Boolean(args && args.fast)
+const fastFromWave = (args && args.fastFromWave) || 0
+const isFast = (w) => fast && w >= fastFromWave
+const FAST = `
+- Fast mode: never run Playwright (no scenario, no visual project) and never regenerate screenshot baselines, and never run the demo's tests on MySQL, MariaDB or SQLite; this overrides any note that asks for them. They run later in one batched verify across several phases. Still write the E2E specs and tests a task asks for, so the batched run has them, and list in notes every one you wrote but did not run. Finish the code of every task first: completeness and speed come before polishing tests.`
 
 const REPO = '/Users/ngoquocdat/Workspaces/halogen'
 // Worktrees keep private target dirs (trybuild deadlocks on a shared one) but start from an APFS
@@ -170,7 +177,7 @@ for (let w = 0; w < plan.waves.length; w++) {
     const laneBranch = `${branch}-${w ? `w${w + 1}-` : ''}${lane.id.toLowerCase()}`
     return agent(
       `Implement lane ${lane.id} (${lane.title}) of Halogen phase(s) ${P}: tasks ${lane.tasks.join(', ')}, in order.
-${RULES}
+${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch -c ${laneBranch} ${branch} (or git switch ${laneBranch} if it exists, and continue its work).
 Read AGENTS.md, the relevant skills in .agents/skills and ${lane.specs.join(', ')} before coding.
 You own: ${lane.owns.join(', ')}. When you strictly need a small change elsewhere (a module or route line, one field on a shared schema struct, an append-only test or demo line), make it minimally and list it in outsideOwned.
@@ -197,12 +204,12 @@ Commit on ${laneBranch}. List each finished task in tasksDone.`,
   phase('Integrate')
   const integration = await agent(
     `Integrate wave ${w + 1} of Halogen phase(s) ${P} into ${branch}.
-${RULES}
+${RULES}${isFast(w) ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 First merge the same lane branches in the demo (examples/demo, on its branch ${branch}) with --no-ff, for each lane that has demo commits; then merge them in Halogen. A conflict on the examples/demo pointer resolves to the demo's merged commit (\`git add examples/demo\`). Merge a lane with commits even if done=false; skip only lanes without commits. Resolve conflicts keeping every lane's intent:
 ${finished.map((r) => `- ${r.branch} (done=${r.done}; outside owned: ${r.outsideOwned.join('; ') || 'none'}): ${r.notes}`).join('\n')}
 Rebuild crates/halogen-react/dist and the demo's theme if packages/core or packages/react changed, then run the full checks once: ${FULL_CHECKS}
-${lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
+${isFast(w) ? 'Report e2e as skipped (fast mode): the E2E runs in the batched verify.' : lastWave ? 'If the phase changed packages/core, packages/react or crates/halogen/src/http, run the full E2E (the scenario and visual projects of every renderer) from the testing-halogen skill on a free port >= 8001 once, regenerate the screenshot baselines only for intended visual changes after viewing each changed image, and stop your server; otherwise report e2e as skipped.' : 'Report e2e as skipped (not the last wave): the E2E runs only at the last integration.'}
 Fix integration breakage only. Commit on ${branch}.`,
     { label: `integrate:${P}:w${w + 1}`, phase: 'Integrate', schema: INTEGRATION, isolation: 'worktree' },
   )
@@ -286,7 +293,7 @@ const gaps = lanes.filter((r) => !r.done).map((r) => `- ${r.lane}: ${r.notes}`).
 const demoGaps = lanes.flatMap((r) => (r.gaps || []).map((g) => `- ${r.lane}: ${g}`)).join('\n') || 'none'
 const finish = await agent(
   `Finish Halogen phase(s) ${P} on ${branch}: fix the review findings, run the full checks once, and record the status.
-${RULES}
+${RULES}${fast ? FAST : ''}
 You are in a fresh git worktree. Run: git switch ${branch}
 1. Findings. Verify each against the code; fix the real ones and reject the others with a one-line reason:
 ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
@@ -294,7 +301,7 @@ ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 ${gaps}
 3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in docs/roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
-4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files). If your fixes touched packages/core, packages/react or crates/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.
+4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or crates/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
    - set each phase's status, in its spec header and in docs/roadmap/README.md, to review when all its tasks are done, otherwise in progress.
