@@ -6,9 +6,11 @@
 - [Authorization](#authorization)
 - [Scoping the records](#scoping-the-records)
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
+  - [The panel's own paths](#the-panels-own-paths)
   - [A resource in a cluster](#a-resource-in-a-cluster)
 - [Global search](#global-search)
 - [A resource's pages](#a-resources-pages)
+  - [The list](#the-list)
   - [The create and edit pages](#the-create-and-edit-pages)
   - [The View page](#the-view-page)
   - [Titles and headings](#titles-and-headings)
@@ -42,6 +44,7 @@
   - [The files](#the-files)
 - [Records from a store](#records-from-a-store)
   - [What a store can do](#what-a-store-can-do)
+  - [A resource over a store](#a-resource-over-a-store)
   - [Testing a store](#testing-a-store)
 - [Linking to a resource's pages](#linking-to-a-resources-pages)
 - [How a request goes through Halogen](#how-a-request-goes-through-halogen)
@@ -50,11 +53,11 @@
 
 A resource puts a model in the panel. You write it as an `impl` block under `#[halogen::resource]`. The block's functions return typed builders: the [form](fields.md), the [table](columns.md), the [infolist](entries.md) and the [actions](actions.md). The macro writes the rest from them: the handlers behind the resource's routes, a policy check before every read and write, a typed write through the model's setters, and a struct for each page's props. The builders together make a schema, which the panel's [renderer](renderers.md) draws in the browser, so a resource needs no frontend code of yours.
 
-A resource gives its model a list, a create page, an edit page and a View page. A [simple resource](#simple-resources) creates and edits in a modal over its list instead of on pages of its own. A record that holds a lot can spread over [several pages](#a-records-pages), and records that belong to another record can [nest](#nested-resources) under it, with their own pages below the parent's URL.
+A resource gives its model a list, a create page, an edit page and a View page. A [simple resource](#simple-resources) creates and edits in a modal over its list instead of on pages of its own. A record that holds a lot can spread over [several pages](#a-records-pages), and records that belong to another record can [nest](#nested-resources) under it, with their own pages below the parent's URL. Records that no model reads, such as the files of a folder, stand on a [record store](#records-from-a-store) instead, with the same pages, policy and write events.
 
 `laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step. `--simple` writes a simple resource.
 
-This page follows a resource from its declaration outwards: who may reach which records, where its pages live and what they show, what happens around each write and how a resource performs the write itself, and what its list exports and imports. It ends with the [record stores](#records-from-a-store) that hold records no model reads, such as the files of a folder. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
+This page follows a resource from its declaration outwards: who may reach which records, where its pages live and what they show, what happens around each write and how a resource or one of its actions performs the write itself, and what its list exports and imports. It ends with the [record stores](#records-from-a-store) that hold records no model reads, the resources over them and the test that holds a store to its contract. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
 
 ## The model
 
@@ -165,10 +168,10 @@ The macro takes these arguments. Each row says what holds when the argument is l
 
 | Argument | When omitted |
 |---|---|
-| `model`, `policy` | Never: both are required. |
+| `model`, `policy` | Never: both are required, unless `store` takes the place of `model` (see [A resource over a store](#a-resource-over-a-store)). |
 | `user` | `crate::models::User`, the panel's user model. |
 | `input` | None. A struct that derives `halogen::Input`, as `input = SubscriberInput`, whose fields are the form's [extra inputs](#extra-inputs): values that no column holds. |
-| `slug` | The model's name, plural and in kebab case, as `categories` or `agenda-items`. It is the resource's segment of the URL. |
+| `slug` | The model's name, plural and in kebab case, as `categories` or `agenda-items`. It is the resource's segment of the URL, and can't be one of [the panel's own paths](#the-panels-own-paths). |
 | `model_label`, `plural_model_label`, `navigation_label` | Derived from the model's name: "category", "categories" and "Categories". |
 | `navigation_icon` | None. One of the [Lucide icons](https://lucide.dev/icons), as `Icon::Folder`. |
 | `navigation_group` | None. The sidebar group of the resource's item, as `Desk::Newsroom`: a value of the panel's own type of groups, which `halogen::HasLabel` names (see [Navigation](panel.md#navigation)). |
@@ -185,6 +188,9 @@ The macro takes these arguments. Each row says what holds when the argument is l
 | `autosave` | None. A `std::time::Duration`, as `autosave = Duration::from_secs(5)`: the edit page saves once the user has stopped changing the form for that long (see [Saving the form](#saving-the-form)). |
 | `without_sticky_form_actions` | Off. Puts the create and edit forms' buttons under the form instead of in a bar along the bottom of the window. |
 | `without_projection`, `without_version_check` | Off. Each opts out of a protection that [Security](security.md) describes. `version` and `without_version_check` together fail to compile. |
+| `without_activity_log` | Off. Leaves the resource's writes, exports and imports out of the panel's [activity log](activity-log.md#what-the-log-records), with no timeline on its records. |
+| `discussions` | Off. Gives each record a discussion on its View and edit pages, under the record's own `discussion` route (see [Discussions](discussions.md#turning-discussions-on)). |
+| `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | None. The resource's records in the panel's [global search](#global-search). |
 | `parent`, `parent_relationship` | None. Both together nest the resource under another resource's records, as `parent = MeetupResource, parent_relationship = AgendaItem::meetup` (see [Nested resources](#nested-resources)). |
 
 The block must declare `form` and `table`. It may declare any of these functions besides:
@@ -239,11 +245,11 @@ A resource asks its policy before every read and every write. It calls the polic
 
 A policy without `export` or `import` still builds: the resource falls back on `view_any` and `create`, as [Who may export and import](#who-may-export-and-import) details.
 
-Each method returns a `bool` or a `laravel::auth::Access`, and the pages follow the answer. A user whom `create` refuses sees no "New category" button. A row offers no Edit or Delete to a user whom `update` or `delete` refuses for its record. A refused write returns to the form with the `Access::deny` message in a toast. The list carries the abilities that the policy grants on each row, so the browser never guesses them.
+Each method returns a `bool`, a `laravel::auth::Access` or a `laravel::Result` of either, and may be `async`, as a check that reads the database is; the pages follow the answer. A user whom `create` refuses sees no "New category" button. A row offers no Edit or Delete to a user whom `update` or `delete` refuses for its record. A refused write returns to the form with the `Access::deny` message in a toast. The list carries the abilities that the policy grants on each row, so the browser never guesses them.
 
 Other checks stand beside the policy:
 
-- every [action](actions.md) authorizes itself in its required `authorize` method;
+- every [action](actions.md) authorizes itself in its required `authorize` method, and the actions that change who may do what can ask the user to [confirm it's them](actions.md#requiring-a-password-confirmation) as well;
 - `visible_to` and `editable_by` tie a [field](fields.md#who-sees-and-changes-a-field) to policy methods, and `visible_to` does the same for an [entry](entries.md#who-sees-an-entry);
 - `Table::read_only_when(PostPolicy::read_only)` gives the users whom that method allows a list with no actions and no selection, and the server refuses their runs of the list's actions (see [Read-only tables](columns.md#read-only-tables));
 - a resource can lock a record's form while the record is in a state that mustn't change (see [Locking the form](#locking-the-form)).
@@ -372,6 +378,18 @@ impl CommentResource {
 ```
 
 The order of the sidebar's groups, and the links that the panel adds to them, are the panel's to decide (see [Navigation](panel.md#navigation)).
+
+### The panel's own paths
+
+A resource's slug is a segment of the panel's URLs, beside the paths that the panel itself serves. The panel won't boot when a resource, a page or a cluster takes one of them, since the panel's own routes would shadow it, and it names the slug and whoever took it:
+
+- `logout`, `auth`, `email-change`, `impersonation`, `uploads`, `verify-email`, `password`, `database-notifications`, `multi-factor-authentication`, `queued-runs` and `global-search`;
+- the slugs of the panel's login, password reset and registration pages: `login`, `forgot-password`, `reset-password` and `register` unless the panel names them otherwise (see [Authentication pages](panel.md#authentication-pages));
+- `activity`, once the panel has its [Activity page](activity-log.md#the-activity-page).
+
+It won't boot either when two resources, pages or clusters share a slug, since only the first would be reachable. `make:halogen-resource` writes no resource for a model whose slug would be one of the panel's own paths, and warns instead.
+
+Under a record, the record's own routes take further segments: `edit`, `actions`, `columns`, `relations` and `discussion`, where its [discussion](discussions.md) lives. No [record page](#record-pages) of the record, and no [nested resource](#nested-resources) under it, may take one of them, nor `create` for a nested resource.
 
 ### A resource in a cluster
 
@@ -793,7 +811,7 @@ The list shows each user the pages that they may open and leaves out the rest, s
 
 A user who types the URL of a page left out of their list gets a `403`, since the page itself checks the same rules. The Forge's contributors open no View page of a post, so they see the edit page of their own drafts alone, while the comments, the tags and the SEO preview stay the editors', the moderators' and the readers'.
 
-The panel won't boot when the list names a page twice, when a record page's slug is one of the record's own routes (`edit`, `actions`, `columns` or `relations`), or when a relation page's manager decides with `is_visible` which owners have it, which only a tab can follow. A [cluster's](panel.md#clusters) sub-navigation is drawn in the same way, under the same name, and lists the cluster's members.
+The panel won't boot when the list names a page twice, when a record page's slug is one of the record's own routes (`edit`, `actions`, `columns`, `relations` or `discussion`), or when a relation page's manager decides with `is_visible` which owners have it, which only a tab can follow. A [cluster's](panel.md#clusters) sub-navigation is drawn in the same way, under the same name, and lists the cluster's members.
 
 ### Record pages
 
@@ -892,7 +910,7 @@ Some parts of a resource call the panel back by the resource's slug alone, which
 
 - an export or an import, bulk actions and the list's header actions, relation managers and a sub-navigation of its own, widgets and a navigation badge each fail to compile;
 - the panel won't boot for a live field that runs `after_state_updated`, a form action that runs on the server, a file field, a relationship select, a select whose options follow another field, or an editable column;
-- the panel won't boot either when the nested resource's slug is `create` or one of the record's own routes, `edit`, `actions`, `columns` or `relations`, which its parent record's URLs already take.
+- the panel won't boot either when the nested resource's slug is `create` or one of the record's own routes, `edit`, `actions`, `columns`, `relations` or `discussion`, which its parent record's URLs already take.
 
 The `halogen:doctor` command expects a nested list's sort to find an index that leads with the parent's key, such as `agenda_items(meetup_id, position)`, since each of its queries filters by the parent record.
 
@@ -1322,6 +1340,8 @@ The replacement takes the place of the model's write and of nothing else, so no 
 
 A create that a resource replaces writes its required columns itself, so the boot doesn't ask its form to write each of them (see [The model](#the-model)). A [nested resource](#nested-resources) creates its records under the parent record that binds them, and fails to compile with a `create_using`. An [import](#the-import) writes its rows through the resource's replacements as the pages do.
 
+A resource whose records no model holds at all goes one step further: its [record store](#a-resource-over-a-store) performs every write, under the same policy, validation, version check and write events, with no model write to replace.
+
 ### One action's write
 
 `CreateAction::using(..)`, `EditAction::using(..)` and `DeleteAction::using(..)` replace the write for one action alone, and leave the resource's own pages and its imports on theirs. Each takes an `async fn` or an async closure of the same shape as the resource's replacement, typed by the action's model and the panel's user, through `add_with`, and runs inside the same path:
@@ -1330,7 +1350,7 @@ A create that a resource replaces writes its required columns itself, so the boo
 - `EditAction::using(..)` saves where the action edits in a modal, in a relation manager's rows or a simple resource's list. A resource whose `EditAction` opens its edit page fails to boot with one, since that page saves through the resource's `save_using`.
 - `DeleteAction::using(..)` deletes the record of its row, between `before_delete` and `after_delete`.
 
-The Forge's editors type a post's tag as they think of it. The post's Tags manager gives them the magazine's tag of that handle, or else that name, when there is one, and creates the tag otherwise, while the Tags list's own Create keeps the insert that refuses a taken handle:
+[Replacing a built-in action's write](actions.md#replacing-a-built-in-actions-write) lists them among the built-in actions. The Forge's editors type a post's tag as they think of it. The post's Tags manager gives them the magazine's tag of that handle, or else that name, when there is one, and creates the tag otherwise, while the Tags list's own Create keeps the insert that refuses a taken handle:
 
 ```rust,standalone_crate
 # use app::*;
@@ -1519,7 +1539,7 @@ The version is, in order of preference:
 2. the model's `updated_at`;
 3. a hash of the edit page's record, which misses changes to the columns that the form doesn't show.
 
-`updated_at` can miss two saves within one second, which a counter catches, so The Forge's posts, on which a writer and an editor work together, count their saves. `without_version_check` turns the check off for a resource, and with it its actions' version.
+`updated_at` can miss two saves within one second, which a counter catches, so The Forge's posts, on which a writer and an editor work together, count their saves. `without_version_check` turns the check off for a resource, and with it its actions' version. A [record store](#a-resource-over-a-store) gives its records' versions itself, and compares them in its own `update`.
 
 An update that carries a version always runs in a transaction, which keeps the row locked until the write ends, so the check holds on every database. SQLite has no row locks, so each of the panel's write transactions takes the database's write lock before it reads. Of two saves at the same moment, one waits for the other, and the second finds the record changed rather than failing as busy.
 
@@ -1531,11 +1551,11 @@ An update that carries a version always runs in a transaction, which keeps the r
 - an update with a [version](#stale-saves) to check;
 - every update of a resource that declares [`form_locked`](#locking-the-form), or whose form holds a [tree](#records-in-a-tree).
 
-A [resource action](actions.md#resource-actions) runs on no record, so it opens a transaction of its own when its writes need one. The Forge's subscribers opt out with `database_transactions = false`, since their `after_create` mails the double opt-in link, which mustn't wait on a transaction; their resource is the sample in [Extra inputs](#extra-inputs).
+A [resource action](actions.md#resource-actions) runs on no record, so it opens a transaction of its own when its writes need one. The Forge's subscribers opt out with `database_transactions = false`, since their `after_create` mails the double opt-in link, which mustn't wait on a transaction; their resource is the sample in [Extra inputs](#extra-inputs). A [record store](#a-resource-over-a-store) holds no database transaction, so each of its calls is a write of its own.
 
 Every write dispatches one of the events in `halogen::events`:
 
-- `RecordCreated`, `RecordUpdated` or `RecordDeleted` for a create, an update or a delete, the replaced ones included;
+- `RecordCreated`, `RecordUpdated` or `RecordDeleted` for a create, an update or a delete, the replaced ones and a store's included;
 - `ActionRan` for an action's run on a record;
 - `BulkActionRan` for each record that a bulk action ran on.
 
@@ -1823,7 +1843,7 @@ A queued export's file, and an import's rows and the file of its failures, live 
 
 ## Records from a store
 
-Some records live where no model reads them: the files of a disk's folder, or the entries that another service keeps. A `halogen::store::RecordStore<U>` holds such records for a user of type `U`. It is a [`TableSource`](columns.md#tables-from-other-sources) whose rows are the records, a struct that derives `halogen::Row`, so it lists them page by page as a source fills a table, with the same `SORTABLE`, `SEARCHABLE` and `FILTERABLE`, and it finds, creates, updates and deletes them as far as it says it can. A store fills a [schema page's table](panel.md#a-table-under-the-form) through `PageTable::source` as any source does.
+Some records live where no model reads them: the files of a disk's folder, or the entries that another service keeps. A `halogen::store::RecordStore<U>` holds such records for a user of type `U`. It is a [`TableSource`](columns.md#tables-from-other-sources) whose rows are the records, a struct that derives `halogen::Row`, so it lists them page by page as a source fills a table, with the same `SORTABLE`, `SEARCHABLE` and `FILTERABLE`, and it finds, creates, updates and deletes them as far as it says it can. A store fills a [schema page's table](panel.md#a-table-under-the-form) through `PageTable::source` as any source does, and a [resource over it](#a-resource-over-a-store) gives its records a list and pages of their own.
 
 The record's field marked `#[row(key)]` names it, as `halogen::store::record_key(&record)` gives it: a string as it is, and a number as its text. Every sort of the list ends with the key, so a record never shows on two pages or on none, which is why a store must sort by its key. Every method receives the user, so a store reaches only the records that the user may see, and a key outside them is a record that it doesn't find.
 
@@ -1838,11 +1858,11 @@ Besides `records`, a store implements the methods that its `CAPABILITIES` name, 
 | `update(key, version, data, user)` | `Capability::Update` | Writes the form's valid values over the record, and returns `Stored::Saved` with the record it holds then, or `Stored::Stale` with the record as it is when its version is no longer `version`, writing nothing. |
 | `delete(key, user)` | `Capability::Delete` | Deletes the record. |
 
-`version(record)` gives a record's version, such as its modification time or a hash of its contents, which an edit page holds and an update receives back, so that a save that another save overtook writes nothing, as a model's [stale save](#stale-saves) does. A store whose records have no version returns `None` and takes every save.
+`version(record)` gives a record's version, such as its modification time or a hash of its contents, which an edit page holds and an update receives back, so that a save that another save overtook writes nothing, as a model's [stale save](#stale-saves) does. A store whose records have no version returns `None`, and a resource over it then compares a hash of the edit page's record.
 
-`store_problems::<User, S>(owner, uses, &table)` lists what a resource that holds its records in the store `S` and does what `uses` says with them would need that `S` can't do, each as a sentence that names both: a View page over a store that doesn't find, a Create page over one that doesn't create, an Edit page over one that doesn't update, a delete action over one that doesn't delete, and a store that doesn't sort by its record's key, beside what the table claims that the source can't do, as `source_problems` lists it.
+`store_problems::<User, S>(owner, uses, &table)` lists what a resource that holds its records in the store `S` and does what `uses` says with them would need that `S` can't do, each as a sentence that names both: a View page over a store that doesn't find, a Create page over one that doesn't create, an Edit page over one that doesn't update, a delete action over one that doesn't delete, another record action over one that doesn't find, and a store that doesn't sort by its record's key, beside what the table claims that the source can't do, as `source_problems` lists it. A resource over a store runs the same check as it boots.
 
-The Forge keeps the pictures that its writers attach to their posts in the public disk's `media/` folder, where the website serves them, and no table lists them. A store over the folder lists them by name and size through laravel-rust's [storage](https://laravel.com/rust/docs/filesystem), finds one by its file name and deletes it:
+The Forge's writers attach pictures to their articles in the post's rich editor, which keeps them on the private `local` disk, in its `posts/` folder, beside the licensed covers, and no table lists them. A store over the folder lists them by name and size through laravel-rust's [storage](https://laravel.com/rust/docs/filesystem), finds one by its file name and deletes it:
 
 ```rust,standalone_crate
 # use app::*;
@@ -1854,7 +1874,7 @@ use serde::Serialize;
 
 use crate::models::User;
 
-/// A picture that a writer attached to a post, named by its file name in the folder.
+/// A picture that a writer attached to an article, named by its file name in the folder.
 #[derive(halogen::Row, Serialize, Clone)]
 pub struct Picture {
     #[row(key)]
@@ -1862,14 +1882,14 @@ pub struct Picture {
     pub size: i64,
 }
 
-/// The pictures of the public disk's `media/` folder, which every editor sees alike.
+/// The pictures of the `local` disk's `posts/` folder, which every editor sees alike.
 pub struct Pictures;
 
 impl Pictures {
     /// The picture named `name`, which leaves the folder through no `/`.
     async fn picture(&self, name: &str) -> laravel::Result<Option<Picture>> {
-        let disk = storage::disk("public")?;
-        let path = format!("media/{name}");
+        let disk = storage::disk("local")?;
+        let path = format!("posts/{name}");
         if name.contains('/') || name.starts_with('.') || disk.missing(&path).await? {
             return Ok(None);
         }
@@ -1884,10 +1904,10 @@ impl TableSource<User> for Pictures {
     const SORTABLE: &'static [&'static str] = &["name", "size"];
 
     async fn records(&self, query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Picture>> {
-        let paths: Vec<String> = storage::disk("public")?.files("media").try_collect().await?;
+        let paths: Vec<String> = storage::disk("local")?.files("posts").try_collect().await?;
         let mut pictures = Vec::new();
         for path in paths {
-            if let Some(picture) = self.picture(path.trim_start_matches("media/")).await? {
+            if let Some(picture) = self.picture(path.trim_start_matches("posts/")).await? {
                 pictures.push(picture);
             }
         }
@@ -1914,7 +1934,7 @@ impl RecordStore<User> for Pictures {
     }
 
     async fn delete(&self, key: &str, _user: &User) -> laravel::Result<()> {
-        storage::disk("public")?.delete(&format!("media/{key}")).await
+        storage::disk("local")?.delete(&format!("posts/{key}")).await
     }
 }
 
@@ -1932,11 +1952,92 @@ assert!(store_problems::<User, Pictures>("The media library", uses, &pictures())
 # }
 ```
 
-The Forge's own `MediaStore`, in `app::stores`, keeps each picture's modification time as well, gives that time with the size as its version, and renames a picture as its update. A rename keeps the picture's extension and refuses a name that another picture of the folder holds, so no picture is overwritten.
+The Forge's own `MediaStore`, in `app::stores`, keeps each picture's modification time as well, gives that time with the size as its version, searches the names, and renames a picture as its update. A rename keeps the picture's extension, refuses a name that another picture of the folder holds, so no picture is overwritten, and follows the picture into the articles that show it, whose content holds its path.
+
+### A resource over a store
+
+`#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` puts a store's records in the panel as `model = ..` puts a model's. The store's record type is the resource's model: the form's fields, the table's columns and the infolist's entries bind its fields through `#[derive(halogen::Row)]`, so a misspelt field still fails `cargo check`. The macro implements `halogen::store::StoreResource` for the resource, beside `ModelResource`, and Halogen implements `Resource` for every such resource, so `.resource::<MediaResource>()` registers it as any other. Each call takes the store from the application's container, as a handler's `Inject<S>` would, so a store that holds a client or a disk registers once, as a laravel-rust `#[singleton]`.
+
+The resource keeps what a model's resource guarantees around each write:
+
+- the policy authorizes every read and write, with the methods of [Authorization](#authorization): `view_any`, `create`, `update`, `delete`, and `view` with `view = true`. A store deletes for good, so there is no restore or force delete;
+- the form's fields and its `rules(user, record)` validate the input before the store's `create` or `update` receives it, and an error that the store returns, such as an `InvalidInput`, shows under its fields;
+- a save sends the record's version, the store's own or else a hash of the edit page's record, and a stale one opens the conflict dialog as a model's [stale save](#stale-saves) does;
+- every write dispatches its [write event](#transactions-and-write-events) with the changes to the form's fields, and the [activity log](activity-log.md) records it, unless the resource sets `without_activity_log`;
+- record actions, bulk actions and the edit and View pages' header actions run under the policy and their own `authorize`, on the record that the store finds.
+
+A store holds no database transaction, so each of its calls is a write of its own: a bulk action runs on the records one at a time, and an [atomic](actions.md#all-or-nothing) one fails its run.
+
+The resource has a list, and a Create, an edit and a View page unless `without_create_page`, `without_edit_page` or `without_view_page` leaves one out; a page left out answers `404`, and nothing links to it. Its default actions follow its pages and its store: each row holds Edit when it has an edit page and Delete when its store deletes, the selection bar holds the bulk delete when its store deletes, the edit page's header holds View and Delete as far as those exist, and the View page's header holds Edit. `MediaResource::url(ResourcePage::Edit("hanoi-meetup-room.jpg"))` builds a page's URL from the record's key as text.
+
+The macro takes `store`, `policy` and, as a model's resource does, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, `max_content_width`, `without_sticky_form_actions`, `autosave` and `cluster`, besides the three opt-outs of its pages. Its labels derive from the record's type, so `MediaFile`'s records are "media files" at `media-files` until `slug` and the labels say otherwise. Its block declares `form` and `table`, and may declare `infolist`, `rules`, `record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`.
+
+What stands on a model fails to compile, with an error that says the store lists, finds and writes the records itself: `model` beside `store`, the arguments `version`, `input`, `parent`, `soft_deletes`, `simple`, `database_transactions`, `without_projection`, `discussions` and the global search's, a `query`, the hooks, the replaced writes, an export or an import, relation managers, a sub-navigation, widgets, a navigation badge, the list's and the create page's header actions, the redirects and toasts of a save, and a `#[filter]`, `#[search]` or `#[sort]` method. The panel won't boot, and names the resource and the store, when:
+
+- a page or an action needs what the store's capabilities don't name, such as an edit page over a store that doesn't update, with the opt-out that leaves the page out;
+- `EditAction` or `ViewAction` opens a page that the resource leaves out;
+- the store doesn't sort by its key, or the table sorts, searches or filters in a way that the store doesn't;
+- a field is `unique`, which only a model's table can check, or is named `version` while the version check holds;
+- the table has tabs, groups or cursor pagination, which narrow, order and page a model's query.
+
+A store's records aren't yet another resource's relationship options, and a resource over a store has no relation managers, global search or navigation badge; each waits on its own work.
+
+The Forge's Media library lists the pictures of the rich editor's folder, the newest first. An editor renames one for what it shows, and the articles that show it follow, deletes the ones that no article shows, such as the photos of a write-up that never ran, and the board browses them, while writers and moderators get a `403`:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::Icon;
+use halogen::form::{Form, TextInput};
+use halogen::table::{SortDirection, Table, TextColumn};
+
+use crate::admin::navigation::Desk;
+use crate::policies::MediaPolicy;
+use crate::stores::{MediaFile, MediaStore};
+
+/// The images that writers attach to their articles, which the store reads from the editor's folder.
+/// Images arrive through the editor, and one has nothing to show beyond its row.
+#[halogen::resource(
+    store = MediaStore,
+    policy = MediaPolicy,
+    slug = "media",
+    model_label = "image",
+    plural_model_label = "images",
+    navigation_label = "Media",
+    navigation_icon = Icon::Images,
+    navigation_group = Desk::Newsroom,
+    navigation_sort = 3,
+    record_title_attribute = MediaFile::name,
+    without_create_page,
+    without_view_page
+)]
+impl MediaResource {
+    fn form(form: Form<MediaFile>) -> Form<MediaFile> {
+        form.components((TextInput::new(MediaFile::name)
+            .label("File name")
+            .helper_text("Name the image for what it shows, keeping its extension, as hanoi-meetup-stage.jpg.")
+            .required()
+            .max_length(255),))
+    }
+
+    fn table(table: Table<MediaFile>) -> Table<MediaFile> {
+        table
+            .columns((
+                TextColumn::new(MediaFile::name).label("File name").sortable().searchable(),
+                TextColumn::new(MediaFile::size).numeric(0).suffix(" bytes").sortable(),
+                TextColumn::new(MediaFile::modified_at).label("Uploaded").since().sortable(),
+            ))
+            .default_sort(MediaFile::modified_at, SortDirection::Desc)
+            .paginated([25, 50])
+    }
+}
+# fn main() {}
+```
+
+`MediaPolicy` lets the editors and admins rename and delete, the viewers browse, and nobody create, since images come from the editor. Its `delete` is `async`: it asks whether an article's content holds the picture's path, and denies an editor the delete of one that it does, with "An article shows this image: take it out of the article first.", so the row offers no Delete there.
 
 ### Testing a store
 
-`halogen::testing::assert_store_conforms::<S, _>(&app, fixtures)` holds a store to the contract above, as a page over it relies on it. It takes the store from the application's container, as a handler's `Inject<S>` would, so the store is registered as a service: `MediaStore` registers itself with laravel-rust's `#[singleton]`. A `StoreFixtures` names, as a user sees the store, the keys of every record that it holds for them, and what the test tries:
+`halogen::testing::assert_store_conforms::<S, _>(&app, fixtures)` holds a store to the contract above, as a page over it relies on it. It takes the store from the application's container, as the resource does, so the store is registered as a service: `MediaStore` registers itself with laravel-rust's `#[singleton]`. A `StoreFixtures` names, as a user sees the store, the keys of every record that it holds for them, and what the test tries:
 
 | `StoreFixtures` | What the store must do |
 |---|---|
@@ -1947,7 +2048,7 @@ The Forge's own `MediaStore`, in `app::stores`, keeps each picture's modificatio
 | `.create(data)` | Create a record from the data, which it then finds and lists. A store that creates needs it. |
 | `.update(key, data)` | Refuse an update of the record with a version that isn't its own as `Stored::Stale`, with the record as it is and nothing written, then save one with its own version. A store that updates needs it. |
 
-A store that deletes then deletes the record that it created or updated, and neither finds nor lists it afterwards. The kit panics with the first step that the store fails, naming the store and the step. The Forge holds its `MediaStore` to it over a fake public disk, on a photo that a writer attached twice under two names, which tie on their size:
+A store that deletes then deletes the record that it created or updated, and neither finds nor lists it afterwards. The kit panics with the first step that the store fails, naming the store and the step. The Forge holds its `MediaStore` to it over a fake `local` disk, on a photo that a writer attached twice under two names, which tie on their size, and a licensed cover outside the folder that the library must never reach:
 
 ```rust,no_run,test_harness
 use app::models::{Role, User};
@@ -1959,11 +2060,11 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn the_media_store_conforms(app: Application) -> laravel::Result<()> {
-    let public = storage::fake("public")?;
-    public.put("media/hanoi-room.jpg", "the room from the back").await?;
-    public.put("media/hanoi-room-copy.jpg", "the room from the back").await?;
-    public.put("media/saigon-stage.jpg", "the stage").await?;
-    public.put("avatars/linh-tran.jpg", "a portrait").await?;
+    let local = storage::fake("local")?;
+    local.put("posts/hanoi-room.jpg", "the room from the back").await?;
+    local.put("posts/hanoi-room-copy.jpg", "the room from the back").await?;
+    local.put("posts/saigon-stage.jpg", "the stage").await?;
+    local.put("covers/rust-release.jpg", "a licensed cover").await?;
     let editor = User::factory().role(Role::Editor).create().await?;
 
     let mut renamed = FormData::new();
@@ -1971,15 +2072,17 @@ async fn the_media_store_conforms(app: Application) -> laravel::Result<()> {
     let fixtures = StoreFixtures::new(&editor, ["hanoi-room.jpg", "hanoi-room-copy.jpg", "saigon-stage.jpg"])
         .search("hanoi", ["hanoi-room.jpg", "hanoi-room-copy.jpg"])
         .sort(MediaFile::size)
-        .outside("../avatars/linh-tran.jpg")
+        .outside("../covers/rust-release.jpg")
         .update("hanoi-room-copy.jpg", renamed);
     assert_store_conforms::<MediaStore, _>(&app, fixtures).await
 }
 ```
 
+The resource over a store is tested as any resource is, by its record's key as text: `app.halogen().index::<MediaResource>()`, `edit::<MediaResource>("hanoi-room.jpg")`, `update::<MediaResource>(key, data)` with the version that the edit page held, and `call_action::<MediaResource, DeleteAction>(key, ())`, with `assert_write_event` for the events (see [Testing](testing.md#writing-records)). The Forge's tests rename a picture from its edit page and refuse a rename from a page opened before a writer replaced the picture, keep a picture that an article shows, let the board browse without changing anything, and give writers and moderators a `403`.
+
 ## Linking to a resource's pages
 
-A resource builds the absolute URLs of its own pages, under the panel's path, from a `ResourcePage`: `Index`, `Create`, `Edit(&key)` or `View(&key)`, as in `PostResource::url(ResourcePage::Edit(&post.id))`. The key is typed as the model's route key, so a key of any other type fails to compile. The Forge's notifications about a post link to its edit page, where the post's writer and reviewer work on it:
+A resource builds the absolute URLs of its own pages, under the panel's path, from a `ResourcePage`: `Index`, `Create`, `Edit(&key)` or `View(&key)`, as in `PostResource::url(ResourcePage::Edit(&post.id))`. The key is typed as the model's route key, so a key of any other type fails to compile; a resource over a store takes its record's key as text. The Forge's notifications about a post link to its edit page, where the post's writer and reviewer work on it:
 
 ```rust,standalone_crate
 # use app::*;
@@ -2031,6 +2134,6 @@ Most surprises make sense once you follow a request along its path:
 
 1. The panel's own middleware stack receives the request, with its cookies, session, CSRF protection and Inertia, and your `web` middleware never sees it.
 2. `Authenticate` sends a guest to the panel's login page, and answers `403` to a logged-in user whom the panel's access rule refuses. For a user it lets in, it hands the panel's [form defaults](panel.md#form-defaults) to the forms that the request builds.
-3. The resource's handler asks the policy, and finds the record within the resource's `query` scope. A nested resource's handler finds its parent record first, and then the record among the parent's.
-4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, and checks its relationship choices. It applies the changes to the form's data and runs the `before_*` hook. It then calls the model's setter for each field that the page shows and the user may change, or the resource's or the action's [replaced write](#replacing-the-write), dispatches its write event and runs the `after_*` hook. It redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
+3. The resource's handler asks the policy, and finds the record within the resource's `query` scope, or through its store's `find`. A nested resource's handler finds its parent record first, and then the record among the parent's.
+4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, and checks its relationship choices. It applies the changes to the form's data and runs the `before_*` hook. It then calls the model's setter for each field that the page shows and the user may change, or the resource's or the action's [replaced write](#replacing-the-write), or its store's write, dispatches its write event and runs the `after_*` hook. It redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
 5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, the page's [heading](#titles-and-headings), and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).
