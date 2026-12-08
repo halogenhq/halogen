@@ -37,9 +37,11 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
     let dashboard = app.get("/admin").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
+    // The Activity page's item takes no desk, so it leads the sidebar on its own.
     assert_eq!(
         sidebar(&page),
         json!([
+            [null, ["Activity"]],
             [
                 "Newsroom",
                 [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
@@ -49,23 +51,25 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             ["Administration", ["Staff", "Website", "Analytics", "Search Console"]],
         ])
     );
-    page.equals("panel.navigation.0.icon", "newspaper")
-        .equals("panel.navigation.0.collapsible", true)
+    page.equals("panel.navigation.0.items.0.url", "http://localhost/admin/activity")
+        .equals("panel.navigation.0.items.0.icon", "activity")
+        .equals("panel.navigation.1.icon", "newspaper")
         .equals("panel.navigation.1.collapsible", true)
         .equals("panel.navigation.2.collapsible", true)
-        .missing("panel.navigation.2.collapsed")
         .equals("panel.navigation.3.collapsible", true)
-        .equals("panel.navigation.3.collapsed", true)
-        .equals("panel.navigation.0.items.0.sort", 1)
-        .equals("panel.navigation.0.items.0.children.0.url", "/admin/categories")
-        .equals("panel.navigation.0.items.0.children.0.icon", "folder")
-        .equals("panel.navigation.0.items.1.url", "http://localhost/admin/posts/create")
-        .missing("panel.navigation.0.items.1.shouldOpenUrlInNewTab")
-        .equals("panel.navigation.3.items.1.url", "/admin/website")
-        .equals("panel.navigation.3.items.1.icon", "globe")
-        .equals("panel.navigation.3.items.2.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.3.items.2.icon", "chart-line")
-        .equals("panel.navigation.3.items.2.shouldOpenUrlInNewTab", true);
+        .missing("panel.navigation.3.collapsed")
+        .equals("panel.navigation.4.collapsible", true)
+        .equals("panel.navigation.4.collapsed", true)
+        .equals("panel.navigation.1.items.0.sort", 1)
+        .equals("panel.navigation.1.items.0.children.0.url", "/admin/categories")
+        .equals("panel.navigation.1.items.0.children.0.icon", "folder")
+        .equals("panel.navigation.1.items.1.url", "http://localhost/admin/posts/create")
+        .missing("panel.navigation.1.items.1.shouldOpenUrlInNewTab")
+        .equals("panel.navigation.4.items.1.url", "/admin/website")
+        .equals("panel.navigation.4.items.1.icon", "globe")
+        .equals("panel.navigation.4.items.2.url", "https://analytics.theforge.example")
+        .equals("panel.navigation.4.items.2.icon", "chart-line")
+        .equals("panel.navigation.4.items.2.shouldOpenUrlInNewTab", true);
     Ok(())
 }
 

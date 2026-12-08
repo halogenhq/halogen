@@ -32,7 +32,7 @@ use self::navigation::Desk;
 use self::pages::CalendarPage;
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
-use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
+use crate::models::{ActivityEntry, DatabaseNotification, PostPolicy, SavedView, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -126,6 +126,12 @@ pub fn panel() -> Panel<User> {
         .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
+        // Every write, action and login lands in the newsroom's activity log, with the fields it changed: a post's
+        // View page shows its own history, and admins and the board review the day's changes on the Activity page.
+        // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
+        .activity_log::<ActivityEntry>()
+        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_retention(1.year())
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

@@ -142,7 +142,7 @@ impl PostResource {
 
     /// The model's hooks derive the slug from the title as they write, so only the saved post tells
     /// whether it's taken. The panel's transaction rolls the write back when it is, and with it the
-    /// audit log's entry and the reindex that a save starts.
+    /// activity log's entry and the reindex that a save starts.
     async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
         unique_slug(post).await?;
         ReindexPost { post_id: post.id }.dispatch().await?;
