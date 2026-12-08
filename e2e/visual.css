@@ -18,3 +18,19 @@ time {
 [data-halogen-chart-labels] {
     visibility: hidden;
 }
+
+/*
+ * A date field's text, which follows the day of the run, as the seed's dates do. Its box stays, and so does the
+ * layout around it; the field's button that opens its calendar is named "Choose a date for …".
+ */
+input:has(~ [aria-label^='Choose a date for ']) {
+    color: transparent;
+}
+
+/*
+ * A list's group titles, which for a list grouped by a date are that date, and so follow the day of the run. The row
+ * or heading over each group stays, with its toggle; only the title's text is hidden.
+ */
+[data-group-row] span {
+    visibility: hidden;
+}
