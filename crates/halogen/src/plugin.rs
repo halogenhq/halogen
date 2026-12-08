@@ -13,7 +13,7 @@
 //!
 //! impl Plugin<User> for Redirects {
 //!     const ID: &'static str = "redirects";
-//!     const SCHEMA: u32 = halogen::schema::VERSION;
+//!     const SCHEMA: u32 = 1;
 //!     type Config = RedirectsConfig;
 //!
 //!     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
@@ -22,7 +22,8 @@
 //!             .render_hook::<RedirectsNotice>(RenderHook::SidebarNavEnd, RedirectsNoticeProps { status: config.status })
 //!             .asset_module(
 //!                 AssetModule::embedded::<CustomElements>("redirects", laravel::embed!("dist"), "redirects.js")
-//!                     .components(["RedirectsNotice"]),
+//!                     .components(["RedirectsNotice"])
+//!                     .schema(1),
 //!             )
 //!     }
 //! }
@@ -32,10 +33,11 @@
 //!
 //! The panel registers its plugins as it registers itself, once the application's configuration is
 //! final, so that each one receives its section. Its boot then fails, naming the plugin, when the
-//! plugin was built for another schema version, when two plugins share an ID, when one of its slugs
-//! is another resource's or page's, and when it renders a component that none of its asset modules
-//! lists. [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in
-//! a test.
+//! plugin was built for another schema version, or one of its asset modules for another version
+//! than the plugin says, when two plugins share an ID, when one of its slugs is another resource's
+//! or page's, and when it renders a component that none of its asset modules lists.
+//! [`assert_plugin_conforms`](crate::testing::assert_plugin_conforms) runs the same checks in a
+//! test.
 
 use std::borrow::Cow;
 use std::collections::VecDeque;
@@ -51,7 +53,9 @@ use serde_json::{Value, json};
 use crate::Panel;
 use crate::boot::short_name;
 use crate::branding::attribute;
+use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::renderer::PanelRenderer;
+use crate::resource::BoxFuture;
 
 /// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
 /// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
@@ -61,7 +65,7 @@ use crate::renderer::PanelRenderer;
 /// plugin in the application's crate has its section discovered with the application's; a plugin
 /// crate discovers its own from its service provider's `config`, which the host adds, with
 /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. A panel whose plugin's section isn't set fails
-/// to boot.
+/// to boot, unless the plugin has no settings: `type Config = ()` needs no section.
 #[diagnostic::on_unimplemented(
     message = "`{Self}` isn't a plugin of panels whose users are `{U}`",
     label = "no `impl halogen::Plugin<{U}>` for this type"
@@ -73,24 +77,37 @@ pub trait Plugin<U>: Send + Sync + 'static {
     /// The plugin's config section, which [`register`](Self::register) receives.
     type Config: Default + Send + Sync + 'static;
 
-    /// The version of the schema that the plugin was built for: [`schema::VERSION`](crate::schema::VERSION)
-    /// as the plugin's crate compiled it.
+    /// The version of the schema that the plugin's prebuilt bundle was built for, as a literal, such
+    /// as `1`: the version of the `@halogenhq/core` that built it. Each of the plugin's asset modules
+    /// lists the same version with [`AssetModule::schema`], and the boot fails when one differs, or
+    /// when this Halogen's [`schema::VERSION`](crate::schema::VERSION) does, so that a plugin whose
+    /// bundle predates a schema change never draws a page.
     const SCHEMA: u32;
 
     /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
     /// `panel`, with the panel's own builder methods.
     fn register(&self, panel: Panel<U>, config: &Self::Config) -> Panel<U>;
+
+    /// Runs once the application boots, after the panel's boot check passed, with the panel as its
+    /// plugins made it, as Filament's `Plugin::boot`: such as warming a cache that the plugin's
+    /// pages read. An error stops the application's startup. Nothing by default.
+    fn boot(&self, panel: &Panel<U>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
+        let _ = (panel, config);
+        async { Ok(()) }
+    }
 }
 
 /// The host's ES module that registers components and pages with the panel (see
 /// [`Panel::asset_module`]), with its target and the manifest of what it registers: the names that
-/// it passes `registerHalogenComponent`, `registerHalogenElement` and `registerHalogenPage`.
+/// it passes `registerHalogenComponent`, `registerHalogenElement` and `registerHalogenPage`, and, for
+/// a plugin's prebuilt bundle, the schema version that it was built for.
 ///
 /// Its target, a [`Renderer`](crate::Renderer) or [`CustomElements`](crate::CustomElements), is what
 /// its components are written for: the panel loads the modules of its own renderer and every
 /// custom-element module. A host's module of another renderer fails the boot, while a plugin's is
-/// left out, since a plugin may ship one module per renderer it supports. A plugin's boot checks
-/// that one of its modules that the panel loads lists each component and page that it renders.
+/// left out, since a plugin may ship one module per renderer it supports. The manifest is checked at
+/// boot: each component and page that the panel renders must be listed by a module that it loads,
+/// the host's by any of them and a plugin's by one of the plugin's own.
 ///
 /// The page loads the module at a URL that carries its version as `?id=`: a hash of its contents and
 /// of every file that it imports by a relative path, such as `./chunk.js`, and that those import in
@@ -106,6 +123,10 @@ pub struct AssetModule {
     pub(crate) plugin: Option<&'static str>,
     pub(crate) components: Vec<&'static str>,
     pub(crate) pages: Vec<&'static str>,
+    /// The schema version that the module's bundle was built for, if it says.
+    pub(crate) schema: Option<u32>,
+    /// The stylesheets that the page links with the module, by their paths beside it.
+    pub(crate) stylesheets: Vec<&'static str>,
     /// The files of the module and of what it imports, once read.
     graph: Arc<OnceLock<Vec<ModuleFile>>>,
 }
@@ -238,6 +259,8 @@ impl AssetModule {
             plugin: None,
             components: Vec::new(),
             pages: Vec::new(),
+            schema: None,
+            stylesheets: Vec::new(),
             graph: Arc::default(),
         }
     }
@@ -256,6 +279,37 @@ impl AssetModule {
     pub fn pages(mut self, names: impl IntoIterator<Item = &'static str>) -> Self {
         self.pages.extend(names);
         self
+    }
+
+    /// Lists the schema version that the module's bundle was built for: the version of the
+    /// `@halogenhq/core` that built it. A plugin's module must list it, the same as the plugin's
+    /// [`SCHEMA`](Plugin::SCHEMA); a host's module, which builds with the application, may, and then
+    /// must list this Halogen's [`schema::VERSION`](crate::schema::VERSION).
+    pub fn schema(mut self, version: u32) -> Self {
+        self.schema = Some(version);
+        self
+    }
+
+    /// Lists the stylesheets that the page links with the module, after Halogen's own stylesheet,
+    /// so that their rules win over the panel's at equal specificity: paths of the public directory
+    /// for a module of the public directory, such as `/build/extensions.css`, and paths of the
+    /// bundle for an embedded module, such as `redirects.css`. Each loads at its content hash, which
+    /// joins the panel's Inertia version, as the module's does. The panel fails to boot when one of
+    /// them isn't there.
+    pub fn stylesheets(mut self, paths: impl IntoIterator<Item = &'static str>) -> Self {
+        self.stylesheets.extend(paths);
+        self
+    }
+
+    /// The module's stylesheets, as the page links them.
+    pub(crate) fn stylesheet_files(&self) -> Vec<Stylesheet> {
+        self.stylesheets
+            .iter()
+            .map(|path| match &self.source {
+                Source::Public { .. } => Stylesheet::new(Cow::Borrowed(*path)),
+                Source::Embedded { namespace, files, .. } => Stylesheet::embedded(namespace, *files, path),
+            })
+            .collect()
     }
 
     /// The module's name in the boot's problems: its URL, or its namespace and path.
@@ -468,11 +522,132 @@ pub(crate) fn content_hash(contents: &[u8]) -> String {
     format!("{:016x}", hasher.finish())
 }
 
+/// A stylesheet that the page links after Halogen's own ([`Panel::stylesheet`] and
+/// [`AssetModule::stylesheets`]).
+#[derive(Debug, Clone)]
+pub(crate) enum Stylesheet {
+    /// A file of the application's `public` directory, at its URL path, which the page loads at its
+    /// content hash.
+    Public {
+        url: Cow<'static, str>,
+        hash: Arc<OnceLock<Option<String>>>,
+    },
+    /// A stylesheet on another origin, at its URL, which the panel's Content Security Policy must
+    /// allow.
+    External(Cow<'static, str>),
+    /// A file of a plugin's bundle, which the panel serves at `/vendor/{namespace}/{path}`.
+    Embedded {
+        namespace: &'static str,
+        files: Embedded,
+        path: &'static str,
+    },
+}
+
+impl Stylesheet {
+    /// The stylesheet at `url`: a path of the public directory, or a URL on another origin.
+    pub(crate) fn new(url: Cow<'static, str>) -> Self {
+        match url.starts_with("https://") || url.starts_with("http://") {
+            true => Self::External(url),
+            false => Self::Public {
+                url,
+                hash: Arc::default(),
+            },
+        }
+    }
+
+    /// The stylesheet at `path` of a plugin's bundle.
+    pub(crate) fn embedded(namespace: &'static str, files: Embedded, path: &'static str) -> Self {
+        Self::Embedded { namespace, files, path }
+    }
+
+    /// What keeps the stylesheet from loading under the panel's `csp`: a URL that is neither a path
+    /// of the public directory nor one of an origin that the policy's `style-src` allows, or a
+    /// bundle that lacks the file.
+    pub(crate) fn problem(&self, csp: &ContentSecurityPolicy) -> Option<String> {
+        match self {
+            Self::Public { url, .. } if !url.starts_with('/') || url.starts_with("//") || url.contains(['?', '#']) => {
+                Some(format!(
+                    "the stylesheet `{url}` isn't a path of the public directory, such as `/build/extensions.css`, \
+                     nor a URL on another origin"
+                ))
+            }
+            Self::External(url) if !csp.allows(Directive::StyleSrc, url) => Some(format!(
+                "the stylesheet `{url}` is on an origin that the panel's Content Security Policy doesn't allow: add \
+                 it with `content_security_policy(|csp| csp.add(Directive::StyleSrc, [..]))`"
+            )),
+            Self::Embedded { namespace, files, path } if files.get(path).is_none() => Some(format!(
+                "the stylesheet `{namespace}/{path}` isn't in its bundle: embed the directory that holds it"
+            )),
+            _ => None,
+        }
+    }
+
+    /// The problem of a stylesheet of the public directory whose file `app`'s public directory
+    /// doesn't have, which the boot reports.
+    pub(crate) fn file_problem(&self, app: &App) -> Option<String> {
+        let Self::Public { url, .. } = self else {
+            return None;
+        };
+        let path = app.public_path(url.trim_start_matches('/'));
+        (!path.is_file()).then(|| {
+            format!(
+                "the stylesheet `{url}` isn't in the public directory, at `{}`: build it before the server starts",
+                path.display(),
+            )
+        })
+    }
+
+    /// The hash of the stylesheet's file, which joins the Inertia version: a public file's is read
+    /// once, or on each request in debug mode, and none for a stylesheet on another origin.
+    pub(crate) fn version(&self) -> Option<String> {
+        match self {
+            Self::Public { url, hash } => {
+                let read = || {
+                    let config = laravel::config();
+                    std::fs::read(config.app.public_path(url.trim_start_matches('/')))
+                        .ok()
+                        .map(|contents| content_hash(&contents))
+                };
+                match laravel::config().app.debug {
+                    true => read(),
+                    false => hash.get_or_init(read).clone(),
+                }
+            }
+            Self::External(_) => None,
+            Self::Embedded { files, path, .. } => files.get(path).map(content_hash),
+        }
+    }
+
+    /// The URL that the page links, with the file's hash as `?id=`.
+    pub(crate) fn href(&self) -> String {
+        match self {
+            Self::Public { url, .. } => match self.version() {
+                Some(version) => format!("{url}?id={version}"),
+                None => url.to_string(),
+            },
+            Self::External(url) => url.to_string(),
+            Self::Embedded { namespace, path, .. } => laravel::url::vendor_asset(namespace, path),
+        }
+    }
+}
+
+/// The `<link>`s of `stylesheets`, in order.
+pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
+    stylesheets
+        .iter()
+        .map(|stylesheet| format!(r#"<link rel="stylesheet" href="{}">"#, attribute(&stylesheet.href())))
+        .collect()
+}
+
 /// A plugin that [`Panel::plugin`] added, erased of its type.
 pub(crate) trait AnyPlugin<U>: Send + Sync {
     /// Registers the plugin with `panel`, with its section of `config`, or its default section
     /// without one, as in a test.
     fn register(&self, panel: Panel<U>, config: Option<&Config>) -> Panel<U>;
+
+    /// Boots the plugin with `panel`, with its section of `config`, or its default section without
+    /// one.
+    fn boot<'a>(&'a self, panel: &'a Panel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
 }
 
 pub(crate) struct Registered<P>(pub(crate) P);
@@ -484,27 +659,39 @@ impl<U, P: Plugin<U>> AnyPlugin<U> for Registered<P> {
             return panel;
         }
         let default;
-        let section = match config {
+        // A plugin without settings, whose section is `()` or another empty struct, needs none set.
+        let section = match config.map(Config::get::<P::Config>) {
             None => {
                 default = P::Config::default();
                 &default
             }
-            Some(config) => match config.get::<P::Config>() {
-                Some(section) => section,
-                None => {
-                    panel.checks.problem(format!(
-                        "its config section `{}` isn't set: derive `laravel::config::Section` for it, and discover \
+            Some(Some(section)) => section,
+            Some(None) if size_of::<P::Config>() == 0 => {
+                default = P::Config::default();
+                &default
+            }
+            Some(None) => {
+                panel.checks.problem(format!(
+                    "its config section `{}` isn't set: derive `laravel::config::Section` for it, and discover \
                          it from the plugin crate's service provider",
-                        short_name::<P::Config>(),
-                    ));
-                    panel.checks.end_plugin(panel.renderer.as_ref());
-                    return panel;
-                }
-            },
+                    short_name::<P::Config>(),
+                ));
+                panel.checks.end_plugin(panel.renderer.as_ref());
+                return panel;
+            }
         };
         panel = self.0.register(panel, section);
         panel.checks.end_plugin(panel.renderer.as_ref());
         panel
+    }
+
+    fn boot<'a>(&'a self, panel: &'a Panel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            match config.and_then(Config::get::<P::Config>) {
+                Some(section) => self.0.boot(panel, section).await,
+                None => self.0.boot(panel, &P::Config::default()).await,
+            }
+        })
     }
 }
 
@@ -521,6 +708,7 @@ impl<U> Panel<U> {
             }
             for plugin in plugins {
                 panel = plugin.register(panel, config);
+                panel.registered_plugins.push(plugin);
             }
         }
     }
@@ -722,7 +910,8 @@ mod tests {
                 .asset_module(
                     AssetModule::new::<M::Target>("/build/reports.js")
                         .components(M::COMPONENTS.iter().copied())
-                        .pages(M::PAGES.iter().copied()),
+                        .pages(M::PAGES.iter().copied())
+                        .schema(schema::VERSION),
                 )
         }
     }
@@ -740,8 +929,16 @@ mod tests {
         fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
             panel
                 .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
-                .asset_module(AssetModule::new::<Other>("/build/other.js").components(["Notice"]))
-                .asset_module(AssetModule::new::<Fixture>("/build/fixture.js").components(["Notice"]))
+                .asset_module(
+                    AssetModule::new::<Other>("/build/other.js")
+                        .components(["Notice"])
+                        .schema(schema::VERSION),
+                )
+                .asset_module(
+                    AssetModule::new::<Fixture>("/build/fixture.js")
+                        .components(["Notice"])
+                        .schema(schema::VERSION),
+                )
         }
     }
 
@@ -808,7 +1005,7 @@ mod tests {
                 ..
             }] if url == "/build/reports.js"
         ));
-        assert_eq!(panel.render_hooks[0].component, "Notice");
+        assert_eq!(panel.render_hooks[0].item.component, "Notice");
         assert!(panel.check().is_ok());
     }
 
@@ -818,6 +1015,99 @@ mod tests {
         assert!(
             report.contains(&format!(
                 "the `stale` plugin (Stale) was built for schema version {}, but this Halogen's is version {}",
+                schema::VERSION + 1,
+                schema::VERSION,
+            )),
+            "{report}"
+        );
+    }
+
+    #[test]
+    fn a_plugin_whose_bundle_was_built_for_another_version_than_it_says_fails_the_boot() {
+        /// A plugin whose crate moved to this Halogen, with a bundle built for `BUILT`, or that
+        /// doesn't say, as 0.
+        #[derive(Default)]
+        struct Rebuilt<const BUILT: u32>;
+        impl<const BUILT: u32> Plugin<User> for Rebuilt<BUILT> {
+            const ID: &'static str = "rebuilt";
+            const SCHEMA: u32 = schema::VERSION;
+            type Config = ();
+
+            fn register(&self, panel: Panel<User>, _config: &()) -> Panel<User> {
+                let module = AssetModule::new::<Fixture>("/build/rebuilt.js").components(["Notice"]);
+                let module = match BUILT {
+                    0 => module,
+                    built => module.schema(built),
+                };
+                panel
+                    .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
+                    .asset_module(module)
+            }
+        }
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Rebuilt<{ schema::VERSION + 1 }>>());
+        assert!(
+            report.contains(&format!(
+                "- the `rebuilt` plugin says its bundle was built for schema version {}, but its asset module \
+                 `/build/rebuilt.js` lists version {}",
+                schema::VERSION,
+                schema::VERSION + 1,
+            )),
+            "{report}"
+        );
+        let report = boot_report(Panel::new(any_user::<User>).plugin::<Rebuilt<0>>());
+        assert!(
+            report.contains(&format!(
+                "- the `rebuilt` plugin's asset module `/build/rebuilt.js` doesn't say which schema version its \
+                 bundle was built for: list it, as in `.schema({})`",
+                schema::VERSION,
+            )),
+            "{report}"
+        );
+        assert_eq!(
+            boot_report(Panel::new(any_user::<User>).plugin::<Rebuilt<{ schema::VERSION }>>()),
+            ""
+        );
+    }
+
+    #[test]
+    fn a_component_of_the_host_that_none_of_its_modules_lists_fails_the_boot() {
+        let host = || {
+            Panel::new(any_user::<User>)
+                .custom_page::<ReportsPage>()
+                .render_hook::<Notice>(RenderHook::SidebarNavEnd, ())
+        };
+        let report = boot_report(host().asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"])));
+        assert!(
+            report.contains(
+                "renders the component `Notice`, which none of the panel's asset modules lists: register it in one, \
+                 and list it, as in `AssetModule::new::<R>(url).components([\"Notice\"])`"
+            ),
+            "{report}"
+        );
+        assert!(!report.contains("`Reports`"), "{report}");
+        // A module of another renderer doesn't count, and one of custom elements does.
+        let report = boot_report(
+            host()
+                .asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"]))
+                .asset_module(AssetModule::new::<Other>("/build/other.js").components(["Notice"])),
+        );
+        assert!(report.contains("renders the component `Notice`"), "{report}");
+        let panel = host()
+            .asset_module(AssetModule::new::<Fixture>("/build/app.js").pages(["Reports"]))
+            .asset_module(AssetModule::new::<CustomElements>("/build/elements.js").components(["Notice"]));
+        assert_eq!(boot_report(panel), "");
+        // A host's module that says its schema version must say this Halogen's.
+        let report = boot_report(
+            host().asset_module(
+                AssetModule::new::<Fixture>("/build/app.js")
+                    .components(["Notice"])
+                    .pages(["Reports"])
+                    .schema(schema::VERSION + 1),
+            ),
+        );
+        assert!(
+            report.contains(&format!(
+                "- the asset module `/build/app.js` lists schema version {}, but this Halogen's is version {}",
                 schema::VERSION + 1,
                 schema::VERSION,
             )),
@@ -924,6 +1214,51 @@ mod tests {
     }
 
     #[test]
+    fn a_stylesheet_outside_the_content_security_policy_fails_the_boot() {
+        let report = boot_report(
+            Panel::new(any_user::<User>)
+                .stylesheet("/build/print.css")
+                .stylesheet("https://fonts.example.com/map.css")
+                .stylesheet("build/relative.css"),
+        );
+        assert!(
+            report.contains(
+                "- the stylesheet `https://fonts.example.com/map.css` is on an origin that the panel's Content \
+                 Security Policy doesn't allow"
+            ),
+            "{report}"
+        );
+        assert!(
+            report.contains("- the stylesheet `build/relative.css` isn't a path"),
+            "{report}"
+        );
+        assert!(!report.contains("/build/print.css"), "{report}");
+        let allowed = Panel::new(any_user::<User>)
+            .content_security_policy(|csp| csp.add(crate::csp::Directive::StyleSrc, ["https://fonts.example.com"]))
+            .stylesheet("https://fonts.example.com/map.css");
+        assert_eq!(boot_report(allowed), "");
+    }
+
+    #[test]
+    fn a_modules_stylesheets_follow_halogens_and_the_panels_come_last() {
+        let panel = Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .stylesheet("https://fonts.example.com/map.css")
+            .asset_module(
+                AssetModule::new::<CustomElements>("/build/elements.js").stylesheets(["/build/elements.css"]),
+            );
+        let urls: Vec<String> = panel
+            .stylesheets()
+            .into_iter()
+            .map(|stylesheet| match stylesheet {
+                Stylesheet::Public { url, .. } | Stylesheet::External(url) => url.into_owned(),
+                Stylesheet::Embedded { path, .. } => path.to_owned(),
+            })
+            .collect();
+        assert_eq!(urls, ["/build/elements.css", "https://fonts.example.com/map.css"]);
+    }
+
+    #[test]
     fn a_plugin_of_custom_elements_or_of_no_component_conforms_on_any_renderer() {
         assert_plugin_conforms::<User, Reports<Elements>, Fixture>();
         assert_plugin_conforms::<User, Reports<Elements>, Other>();
@@ -950,21 +1285,29 @@ mod tests {
         );
     }
 
+    /// A plugin's settings.
+    #[derive(Default)]
+    struct ReportsConfig {
+        #[expect(dead_code, reason = "a setting that the plugin reads")]
+        status: u16,
+    }
+
+    /// A plugin with settings, whose section the application must set.
+    #[derive(Default)]
+    struct Configured;
+
+    impl Plugin<User> for Configured {
+        const ID: &'static str = "configured";
+        const SCHEMA: u32 = schema::VERSION;
+        type Config = ReportsConfig;
+
+        fn register(&self, panel: Panel<User>, _config: &ReportsConfig) -> Panel<User> {
+            panel
+        }
+    }
+
     #[test]
     fn a_plugin_whose_section_the_application_has_not_set_fails_the_boot() {
-        #[derive(Default)]
-        struct ReportsConfig;
-        #[derive(Default)]
-        struct Configured;
-        impl Plugin<User> for Configured {
-            const ID: &'static str = "configured";
-            const SCHEMA: u32 = schema::VERSION;
-            type Config = ReportsConfig;
-
-            fn register(&self, panel: Panel<User>, _config: &ReportsConfig) -> Panel<User> {
-                panel
-            }
-        }
         let panel = Panel::new(any_user::<User>)
             .renderer::<Fixture>()
             .plugin::<Configured>();
@@ -976,6 +1319,38 @@ mod tests {
             "{error}"
         );
         assert!(panel.with_plugins(None).check().is_ok());
+
+        // A plugin without settings needs no section.
+        let panel = Panel::new(any_user::<User>).renderer::<Fixture>().plugin::<Reports>();
+        assert!(panel.with_plugins(Some(&Config::default())).check().is_ok());
+    }
+
+    fn application() -> laravel::Application {
+        laravel::Application::configure()
+            .for_testing(env!("CARGO_MANIFEST_DIR"))
+            .create()
+    }
+
+    #[laravel::test(app = application)]
+    fn assert_panel_boots_reads_the_applications_sections_as_the_boot_does(_app: laravel::Application) {
+        let configured = Panel::new(any_user::<User>)
+            .renderer::<Fixture>()
+            .plugin::<Configured>();
+        let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            crate::testing::assert_panel_boots(&configured);
+        }))
+        .expect_err("the panel boots");
+        let report = panic.downcast::<String>().expect("the report");
+        assert!(
+            report.contains("the `configured` plugin: its config section `ReportsConfig` isn't set"),
+            "{report}"
+        );
+        // A plugin without settings needs no section.
+        crate::testing::assert_panel_boots(
+            &Panel::new(any_user::<User>)
+                .renderer::<Fixture>()
+                .plugin::<SchemaOnly>(),
+        );
     }
 
     #[test]

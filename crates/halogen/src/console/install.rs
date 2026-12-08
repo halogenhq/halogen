@@ -26,6 +26,8 @@ const MIGRATIONS: &str = "database/migrations";
 const NOTIFICATIONS_MIGRATION: &str = "_create_notifications_table.rs";
 const SAVED_VIEW_MODEL: &str = "src/models/saved_view.rs";
 const SAVED_VIEWS_MIGRATION: &str = "_create_saved_views_table.rs";
+const ACTIVITY_MODEL: &str = "src/models/activity_entry.rs";
+const ACTIVITY_MIGRATION: &str = "_create_activity_log_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -60,14 +62,19 @@ pub fn panel() -> Panel<User> {{
 
 const PROVIDER: &str = "providers.add(admin::panel());";
 
-/// The test that the panel boots, which a resource added later must keep passing. The laravel-rust
-/// skeleton names the application's library `app`.
+/// The test that the panel boots, which a resource added later must keep passing, with the
+/// application's configuration, as the boot reads it. The laravel-rust skeleton names the
+/// application's library `app`.
 const PANEL_TEST_STUB: &str =
-    "//! The panel's resources and pages fit together, as its boot checks: their slugs, their labels,
-//! the resources of their relationships' models, and what each resource's builders found wrong.
+    "//! The panel's resources and pages fit together, as its boot checks with the application's
+//! configuration: their slugs, their labels, the resources of their relationships' models, what each
+//! resource's builders found wrong, the components that the asset modules list, and the plugins'
+//! config sections.
 
-#[test]
-fn panel_boots() {
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+fn panel_boots(_app: Application) {
     halogen::testing::assert_panel_boots(&app::admin::panel());
 }
 ";
@@ -84,6 +91,9 @@ pub async fn install(
     /// Also write the model and the migration of the users' saved views of the lists.
     #[arg(long)]
     saved_views: bool,
+    /// Also write the model and the migration of the panel's activity log.
+    #[arg(long)]
+    activity_log: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -94,6 +104,7 @@ pub async fn install(
     let options = Options {
         notifications,
         saved_views,
+        activity_log,
         agents,
     };
     report(console, scaffold(&base, &renderer, options))
@@ -106,6 +117,8 @@ pub(crate) struct Options {
     pub(crate) notifications: bool,
     /// The table of the users' saved views.
     pub(crate) saved_views: bool,
+    /// The table of the panel's activity log.
+    pub(crate) activity_log: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -132,6 +145,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.saved_views {
         project.saved_views(user.as_deref(), &mut notes)?;
+    }
+    if options.activity_log {
+        project.activity_log(user.as_deref(), &mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -300,6 +316,40 @@ impl Project<'_> {
             notes.push(Note::Snippet(
                 format!("Give the lists their Views menus, in {PANEL}"),
                 "use crate::models::SavedView;\n\nPanel::new(AdminPolicy::view_panel)\n    .saved_views::<SavedView>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the panel's activity log and the migration of its table, and exports the
+    /// model from `crate::models`.
+    fn activity_log(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the activity log's `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(ACTIVITY_MODEL) {
+            self.write(ACTIVITY_MODEL, &activity_model(&key))?;
+            notes.push(Note::Done(format!("Created {ACTIVITY_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "activity_entry", "ActivityEntry");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `ActivityEntry` from {MODELS}.")));
+        }
+        self.migration(ACTIVITY_MIGRATION, &activity_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".activity_log::<") {
+            notes.push(Note::Snippet(
+                format!("Keep the panel's activity log, with its Activity page, in {PANEL}"),
+                "use crate::models::ActivityEntry;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .activity_log::<ActivityEntry>()\n    .activity_log_page(AdminPolicy::view_activity)"
                     .to_owned(),
             ));
         }
@@ -597,6 +647,69 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
 
             table.index([\"user_id\"]);
             table.index([\"panel\", \"resource\", \"user_id\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
+
+/// The model of the panel's activity log.
+fn activity_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use halogen::events::FieldChange;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// An entry of the panel's activity log: who did what to which record, and which fields changed.
+#[model(table = \"activity_log\")]
+#[halogen::activity_log(user = User)]
+pub struct ActivityEntry {{
+    pub id: Ulid,
+    pub user_id: Option<{ty}>,
+    pub panel: String,
+    pub resource: Option<String>,
+    pub record_key: Option<String>,
+    pub event: String,
+    pub batch: Option<String>,
+    pub changes: Json<Vec<FieldChange>>,
+    pub created_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the panel's activity log, whose entries outlive their user and their record.
+fn activity_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::AnyTransaction;
+
+pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"activity_log\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").nullable().constrained().null_on_delete();
+            table.string(\"panel\");
+            table.string(\"resource\").nullable();
+            table.string(\"record_key\").nullable();
+            table.string(\"event\");
+            table.string(\"batch\").nullable();
+            table.json(\"changes\");
+            table.timestamp(\"created_at\");
+
+            table.index([\"panel\", \"resource\", \"record_key\", \"created_at\"]);
+            table.index([\"user_id\", \"created_at\"]);
+            table.index([\"batch\"]);
         }})
         .await
 }}
@@ -1140,18 +1253,28 @@ pub struct User {
     const NOTIFICATIONS: Options = Options {
         notifications: true,
         saved_views: false,
+        activity_log: false,
         agents: false,
     };
 
     const SAVED_VIEWS: Options = Options {
         notifications: false,
         saved_views: true,
+        activity_log: false,
+        agents: false,
+    };
+
+    const ACTIVITY_LOG: Options = Options {
+        notifications: false,
+        saved_views: false,
+        activity_log: true,
         agents: false,
     };
 
     const AGENTS: Options = Options {
         notifications: false,
         saved_views: false,
+        activity_log: false,
         agents: true,
     };
 
@@ -1241,6 +1364,40 @@ pub struct User {
     }
 
     #[test]
+    fn writes_the_activity_log_model_and_migration_once() {
+        let project = Scratch::new("activity-log");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), ACTIVITY_LOG).unwrap();
+        let model = project.read(ACTIVITY_MODEL);
+        assert!(model.contains("#[halogen::activity_log(user = User)]\npub struct ActivityEntry {"));
+        assert!(model.contains("    pub user_id: Option<i64>,\n"));
+        assert!(model.contains("    pub changes: Json<Vec<FieldChange>>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod activity_entry;\nmod user;\n\npub use activity_entry::ActivityEntry;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(migration.ends_with(ACTIVITY_MIGRATION), "{migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.foreign_id(\"user_id\").nullable().constrained().null_on_delete();"));
+        assert!(migration.contains("table.index([\"panel\", \"resource\", \"record_key\", \"created_at\"]);"));
+        assert!(migration.contains("table.index([\"user_id\", \"created_at\"]);"));
+        assert!(
+            notes.iter().any(
+                |note| matches!(note, Note::Snippet(_, code) if code.contains(".activity_log::<ActivityEntry>()"))
+            )
+        );
+
+        let installed = migrations(&project);
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), ACTIVITY_LOG).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(ACTIVITY_MODEL), model);
+    }
+
+    #[test]
     fn the_user_id_takes_the_users_key_type() {
         let user = |id: &str| format!("#[model]\npub struct User {{\n    pub id: {id},\n}}\n");
         for (id, ty, column) in [
@@ -1258,6 +1415,8 @@ pub struct User {
         assert!(notifications_migration(&uuid).contains("table.foreign_uuid(\"user_id\").constrained()"));
         assert!(saved_view_model(&uuid).contains("    pub user_id: Uuid,\n"));
         assert!(saved_views_migration(&uuid).contains("table.foreign_uuid(\"user_id\").constrained()"));
+        assert!(activity_model(&uuid).contains("    pub user_id: Option<Uuid>,\n"));
+        assert!(activity_migration(&uuid).contains("table.foreign_uuid(\"user_id\").nullable().constrained()"));
 
         let error = UserKey::of(&user("UserId")).unwrap_err();
         assert!(error.contains("Can't tell the column of `User::id`"), "{error}");

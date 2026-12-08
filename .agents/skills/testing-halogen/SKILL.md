@@ -129,7 +129,7 @@ The demo is The Forge, the reference app (`AGENTS.md`, Demo), whose tests and E2
   - a list's saved views read as the schema's types: `saved_views()` gives the menu's `SavedViews` (its `views` and `can_share`), `saved_view(name)` one `SavedView` with its `id`, `state`, `shared`, `is_default` and `is_own`, and `assert_saved_view_missing(name)` checks that the user may not apply it.
 - `equals`, `has_count` and `missing` cover what no helper does, such as a component's own props, `panel.timezone`, a list's `groups`, `query.group`, `query.sort` and `query.searchColumns`, a custom filter's `filterIndicators`, and `resource.table.infiniteScroll` or `resource.table.clientSide`.
 - `assert_schema_snapshot::<PostResource>(&user, role)` pins a resource's form and table as one role sees them.
-- An async feature, such as write events, broadcasts or queued work, is checked through its fake-based helper: `assert_write_event`, `assert_security_event`, `assert_database_notification_sent`, `assert_export_queued` or `assert_import_queued`.
+- An async feature, such as write events, broadcasts or queued work, is checked through its fake-based helper: `assert_write_event`, `assert_security_event`, `assert_database_notification_sent`, `assert_export_queued`, or the workflow fake's `assert_started::<<R as DurableImport>::Workflow>()` for an import. `queued_export::<R, _>()` hands back a queued export's jobs and callback, which `app.job(..)` and `app.callback(..)` run one at a time when a test changes the list between them.
 - A failed assertion prints the page's status, message, component and URL first; read those lines before the props.
 
 ### Time and data

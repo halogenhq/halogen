@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { forgetUserStorage } from '@halogenhq/core';
+import { http, HttpResponseError } from '@inertiajs/core';
 import { usePage } from '@inertiajs/react';
 import { checkPattern, setPlatform, settle } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
@@ -118,6 +119,141 @@ describe('CommandPalette', () => {
 
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'P', code: 'KeyP', ctrlKey: true, shiftKey: true });
         expect(onOpenChange).toHaveBeenCalledWith(false);
+    });
+
+    describe('global search', () => {
+        const groups = [
+            {
+                resource: 'posts',
+                label: 'posts',
+                results: [
+                    {
+                        title: 'Zig release notes',
+                        url: '/admin/posts/7',
+                        details: [
+                            { label: 'Author', value: 'Ann' },
+                            { label: 'Category', value: 'News' },
+                        ],
+                        actions: [
+                            {
+                                name: 'view-on-blog',
+                                label: 'View on blog',
+                                url: 'https://theforge.example/zig',
+                                shouldOpenUrlInNewTab: true,
+                            },
+                        ],
+                    },
+                ],
+            },
+            {
+                resource: 'meetups',
+                label: 'meetups',
+                results: [{ title: 'Release party', url: '/admin/meetups/3/edit', details: [], actions: [] }],
+            },
+        ];
+        const searchable = { globalSearch: { debounce: 300, keyBindings: 'mod+k' } };
+
+        /** The page of a panel with a global search, whose endpoint answers each search with `answer`. */
+        function searching(answer: () => Promise<unknown>) {
+            vi.mocked(usePage).mockReturnValue({
+                props: {
+                    panel: {
+                        locale: 'en',
+                        path: '/admin',
+                        navigation: [{ items: [{ label: 'Releases', url: '/admin/releases', activePattern: '' }] }],
+                        ...searchable,
+                    },
+                    translations,
+                    auth: { user: { id: 1, name: 'Ada', email: null, avatarUrl: null } },
+                },
+            } as unknown as ReturnType<typeof usePage>);
+            const request = vi.fn(answer);
+            vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+            return request;
+        }
+
+        async function type(text: string) {
+            fireEvent.input(screen.getByRole('combobox'), { target: { value: text } });
+            await vi.advanceTimersByTimeAsync(300);
+        }
+
+        // The debounce's timeouts alone: UI SDK schedules its own work on the frames that the other fakes would hold.
+        beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+
+        afterEach(() => {
+            cleanup();
+            vi.restoreAllMocks();
+            vi.useRealTimers();
+        });
+
+        it("shows each resource's records in the server's order after the pages, with details and actions", async () => {
+            const request = searching(async () => ({ data: JSON.stringify(groups) }));
+            palette();
+            await type('release');
+            expect(request).toHaveBeenCalledWith(
+                expect.objectContaining({ url: '/admin/global-search', params: { search: 'release' } }),
+            );
+            const options = screen.getAllByRole('option').map((option) => option.textContent);
+            const page = options.findIndex((text) => text?.startsWith('Releases'));
+            const post = options.findIndex((text) => text?.startsWith('Zig release notes'));
+            const meetup = options.findIndex((text) => text?.startsWith('Release party'));
+            expect(page).toBeLessThan(post);
+            expect(post).toBeLessThan(meetup);
+            // The server matched the post by its excerpt: the palette keeps it whatever its title.
+            expect(screen.getByRole('option', { name: /^Zig release notes/ }).textContent).toContain(
+                'Author: Ann · Category: News',
+            );
+            expect(screen.getByRole('option', { name: 'View on blog: Zig release notes' })).toBeTruthy();
+            expect(screen.getByRole('group', { name: 'meetups' })).toBeTruthy();
+            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('2 results');
+        });
+
+        it('opens a record on Enter, once the palette has closed', async () => {
+            searching(async () => ({ data: JSON.stringify(groups) }));
+            const onOpenChange = vi.fn();
+            render(<CommandPalette open onOpenChange={onOpenChange} onShowShortcuts={() => {}} />);
+            await type('zig');
+            const input = screen.getByRole('combobox');
+            const post = screen.getByRole('option', { name: /^Zig release notes/ });
+            while (input.getAttribute('aria-activedescendant') !== post.id) {
+                fireEvent.keyDown(input, { key: 'ArrowDown' });
+            }
+            fireEvent.keyDown(input, { key: 'Enter' });
+            expect(onOpenChange).toHaveBeenCalledWith(false);
+        });
+
+        it('says that no record matches, that it was throttled, or that it failed', async () => {
+            searching(async () => ({ data: '[]' }));
+            palette();
+            await type('releases');
+            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe('No records match');
+            cleanup();
+
+            const response = { status: 429, data: '', headers: {} };
+            searching(async () => Promise.reject(new HttpResponseError('Too Many Requests', response as never)));
+            palette();
+            await type('release');
+            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe(
+                translations['global_search.throttled'],
+            );
+            cleanup();
+
+            searching(async () => Promise.reject(new Error('offline')));
+            palette();
+            await type('release');
+            expect(document.querySelector('[data-slot="command-status"]')?.textContent).toBe(
+                translations['global_search.failed'],
+            );
+        });
+
+        it('searches nothing in a panel without a global search', async () => {
+            const request = searching(async () => ({ data: JSON.stringify(groups) }));
+            page();
+            palette();
+            await type('release');
+            expect(request).not.toHaveBeenCalled();
+            expect(screen.queryByRole('option', { name: /Zig/ })).toBeNull();
+        });
     });
 
     // UI SDK's Command is a combobox whose listbox is always shown, and Escape closes the palette rather than the list,

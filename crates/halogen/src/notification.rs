@@ -2,6 +2,8 @@ mod action;
 
 use std::time::Duration;
 
+use laravel::auth::Authenticatable;
+use laravel::broadcast;
 use laravel::notification::{self, Receives};
 use laravel::{context, inertia};
 use pulldown_cmark::{Options, Parser};
@@ -152,6 +154,31 @@ impl Notification {
     /// `mailto` or `tel`, or when the store fails.
     pub async fn send_to_database<N: Receives<Database> + Sync>(self, user: &N) -> laravel::Result<()> {
         notification::to::<N>(user).send(self).await
+    }
+
+    /// Shows the notification as a toast in each page of a panel that `user` has open, in every
+    /// panel that [broadcasts](crate::Panel::broadcasting), and refreshes the count of their unread
+    /// notifications, as Filament's `broadcast`. It goes on the user's private channel,
+    /// `halogen-user.{key}`, through the application's default broadcast connection and its queue,
+    /// so a page that is closed misses it: [`send_to_database`](Self::send_to_database) keeps it for
+    /// them too.
+    ///
+    /// ```ignore
+    /// let published = Notification::new("Published").status(Status::Success);
+    /// published.clone().send_to_database(&author).await?;
+    /// published.broadcast(&author).await?;
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Fails, and broadcasts nothing, when an action's URL has a scheme other than `http`, `https`,
+    /// `mailto` or `tel`, or when the broadcast connection isn't configured or the queue fails.
+    pub async fn broadcast<N: Authenticatable>(self, user: &N) -> laravel::Result<()> {
+        check(&self.0)?;
+        let channel = crate::broadcast::user_channel(&serde_json::to_value(user.auth_id())?);
+        broadcast::private(channel)
+            .send(crate::broadcast::NOTIFICATION_EVENT, self.0)
+            .await
     }
 }
 

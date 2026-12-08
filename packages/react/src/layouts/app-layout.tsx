@@ -3,11 +3,12 @@ import { Head, usePage } from '@inertiajs/react';
 import { prepareAnnouncements } from '@ui-sdk/core';
 import { cn } from 'cn';
 import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { ActionProgress } from '@/components/action-progress';
 import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
-import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
+import { AppSidebarHeader, PageBreadcrumbs, paletteKeys } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
-import { RenderHook } from '@/components/render-hook';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
@@ -70,8 +71,15 @@ export default function AppLayout({
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
+    const actionsBefore = useRenderHook('pageHeaderActionsBefore');
+    const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     useRouteFocus(heading, pageTitle);
     useRecentRecordTracking();
+    // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
+    useEffect(() => {
+        const { broadcasting } = panel;
+        if (broadcasting) void import('@/lib/realtime').then(({ connectRealtime }) => connectRealtime(broadcasting));
+    }, [panel.broadcasting]);
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);
@@ -114,6 +122,7 @@ export default function AppLayout({
                     />
                 )}
                 <NetworkStatus />
+                <ActionProgress />
                 <div
                     className={cn(
                         '@container mx-auto flex w-full min-w-0 flex-1 flex-col gap-region p-page',
@@ -134,7 +143,19 @@ export default function AppLayout({
                         }
                         title={headingText ?? title}
                         description={description}
-                        actions={actions}
+                        actions={
+                            actionsBefore.length || actionsAfter.length ? (
+                                <>
+                                    <RenderHook hook="pageHeaderActionsBefore" />
+                                    {actions}
+                                    <RenderHook hook="pageHeaderActionsAfter" />
+                                </>
+                            ) : (
+                                actions
+                            )
+                        }
+                        beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
+                        afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
                         headingProps={{ id: CONTENT_ID, ref: heading, tabIndex: -1 }}
                     />
                     {children}
@@ -193,9 +214,9 @@ function ContentBreadcrumbs({
 }
 
 /**
- * The panel's own shortcuts: ⌘K or Ctrl+K, which opens the command palette, and `?`, which opens the sheet of the
- * shortcuts. A component of its own, so that the shortcuts that the page's rows declare as they mount don't render the
- * layout again.
+ * The panel's own shortcuts: the global search's key bindings, ⌘K or Ctrl+K unless set, which open the command
+ * palette, and `?`, which opens the sheet of the shortcuts. A component of its own, so that the shortcuts that the
+ * page's rows declare as they mount don't render the layout again.
  */
 function KeyboardShortcuts({
     openPalette,
@@ -205,11 +226,12 @@ function KeyboardShortcuts({
     openSheet: (open: boolean) => void;
 }) {
     const t = useTranslator();
+    const { panel } = usePage().props;
     useKeyBindings([
         {
             id: 'halogen:command-palette',
             label: t('shortcuts.open_palette'),
-            keys: 'mod+k',
+            keys: paletteKeys(panel),
             isPanel: true,
             run: () => openPalette(true),
         },

@@ -13,7 +13,8 @@ use serde_json::{Map, Value};
 use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
-    AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    ActivityIndexProps, AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps,
+    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps,
     DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
     ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
@@ -1128,6 +1129,10 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::AuthRequestPasswordReset => read_props::<AuthRequestPasswordResetProps>(props),
             PageComponent::AuthResetPassword => read_props::<AuthResetPasswordProps>(props),
             PageComponent::AuthEmailVerificationPrompt => read_props::<AuthEmailVerificationPromptProps>(props),
+            PageComponent::AuthMultiFactorChallenge => read_props::<AuthMultiFactorChallengeProps>(props),
+            PageComponent::AuthSetUpRequiredMultiFactorAuthentication => {
+                read_props::<AuthSetUpRequiredMultiFactorAuthenticationProps>(props)
+            }
             PageComponent::Dashboard => read_props::<DashboardProps>(props),
             PageComponent::Error => read_props::<ErrorProps>(props),
             PageComponent::PagesShow => read_props::<PagesShowProps>(props),
@@ -1136,6 +1141,7 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesEdit => read_props::<ResourcesEditProps>(props),
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
             PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
+            PageComponent::ActivityIndex => read_props::<ActivityIndexProps>(props),
         };
         if let Err(message) = read {
             self.fail(message);

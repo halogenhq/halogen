@@ -1,9 +1,13 @@
-import type { Resource } from '@halogenhq/core';
+import type { Resource, Translator } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
+import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
+import { fuzzyScore } from '@ui-sdk/react/text-match';
+import { cn } from 'cn';
 import { FileTextIcon, HistoryIcon, KeyboardIcon, LayoutGridIcon, PlusIcon, ZapIcon } from 'lucide-react';
 import { useMemo, useRef } from 'react';
 import { isPanelUrl } from '@/components/actions/action-trigger';
+import { GlobalSearchResults, RECORD_VALUE } from '@/components/global-search-results';
 import { AliasedIcon, Icon } from '@/components/icon';
 import {
     Command,
@@ -15,6 +19,7 @@ import {
     CommandList,
     CommandShortcut,
 } from '@/components/ui/command';
+import { useGlobalSearch, type GlobalSearchState } from '@/hooks/use-global-search';
 import { availableKeys, pageKeyBindings, useRegisteredKeyBindings } from '@/hooks/use-key-bindings';
 import { recentRecords, recentRecordUrl } from '@/hooks/use-recent-records';
 import { useTranslator } from '@/lib/i18n';
@@ -40,16 +45,46 @@ function Detail({ children }: { children: string }) {
 }
 
 /**
- * The command palette that ⌘K or Ctrl+K opens, on UI SDK's Command: the records that the user opened last, Create on a
- * list whose policy lets the user create, the page's actions that declare key bindings, and the sidebar's pages, which
- * the server has already left the user's forbidden resources out of. Typing filters them all by their labels and
- * keywords with UI SDK's fuzzy filter; searching the records themselves is the global search's. An action's keys run it
- * from the palette too, and its item names them for screen readers through `aria-keyshortcuts`.
+ * Keeps the global search's records, which the server already matched and ordered, and filters the other commands by
+ * their labels and keywords with UI SDK's fuzzy score, a keyword counting a little less than the label.
+ */
+const filter: ListFilter<string> = (item, query) =>
+    item.value.startsWith(RECORD_VALUE) ||
+    Math.max(fuzzyScore(item.label, query), ...(item.keywords ?? []).map((word) => fuzzyScore(word, query) * 0.9));
+
+/** What the records' status says: their count, or why there are none to show. */
+function searchStatus(t: Translator, state: GlobalSearchState, count: number, others: number): string {
+    switch (state) {
+        case 'loading':
+            return t('global_search.searching');
+        case 'throttled':
+            return t('global_search.throttled');
+        case 'failed':
+            return t('global_search.failed');
+        case 'found':
+            // With no command at all, the list's empty state speaks instead.
+            if (count > 0) return t('controls.results', { count });
+            return others > 0 ? t('global_search.empty') : '';
+        case 'idle':
+            return '';
+    }
+}
+
+/**
+ * The command palette that the panel's key bindings, ⌘K or Ctrl+K unless set, and the top bar's search field open, on
+ * UI SDK's Command: the records that the user opened last, Create on a list whose policy lets the user create, the
+ * page's actions that declare key bindings, and the sidebar's pages, which the server has already left the user's
+ * forbidden resources out of. Typing filters them by their labels and keywords with UI SDK's fuzzy score, and, in a
+ * panel with a global search, searches the records too, whose groups follow the pages in the server's order (see
+ * `useGlobalSearch`). The search's status line says that it's searching, that it was throttled or failed, that no
+ * record matches, or how many did, which screen readers hear. An action's keys run it from the palette too, and its
+ * item names them for screen readers through `aria-keyshortcuts`.
  */
 export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const { props, url } = usePage<{ canCreate?: boolean; resource?: Resource; simple?: boolean }>();
     const { panel, auth } = props;
     const t = useTranslator();
+    const search = useGlobalSearch();
     const bindings = useRegisteredKeyBindings();
     const actions = pageKeyBindings(bindings).filter((binding) => !binding.row);
     // The records as they were when the palette opened.
@@ -71,6 +106,12 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
         });
     const create =
         props.canCreate && props.resource && t('command_palette.create', { label: props.resource.modelLabel });
+    // The records' commands, each result's and its actions', which the status leaves out of the other commands' count.
+    const recordCommands = search.groups.reduce(
+        (count, group) =>
+            count + group.results.reduce((commands, result) => commands + 1 + (result.actions?.length ?? 0), 0),
+        0,
+    );
 
     return (
         <CommandDialog
@@ -78,6 +119,8 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             onOpenChange={onOpenChange}
             onOpenChangeComplete={(isOpen) => {
                 if (isOpen) return;
+                // The palette opens again on an empty field, so it forgets the last search's records.
+                search.setQuery('');
                 const run = pending.current;
                 pending.current = null;
                 run?.();
@@ -86,9 +129,21 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
             description={t('command_palette.description')}
             className="sm:max-w-lg"
         >
-            <Command>
+            <Command filter={filter} status={search.status} onQueryChange={search.setQuery}>
                 <CommandInput placeholder={t('command_palette.placeholder')} />
-                <CommandEmpty>{t('command_palette.empty')}</CommandEmpty>
+                {search.isEnabled && (
+                    <CommandStatus
+                        className={cn(
+                            'px-3 pt-2 text-xs text-muted-foreground empty:hidden',
+                            search.state === 'found' && search.count > 0 && 'sr-only',
+                        )}
+                    >
+                        {(state) => searchStatus(t, search.state, search.count, state.count - recordCommands)}
+                    </CommandStatus>
+                )}
+                <CommandEmpty>
+                    {(state) => (state.empty && !state.loading ? t('command_palette.empty') : null)}
+                </CommandEmpty>
                 <CommandList>
                     {recent.length > 0 && (
                         <CommandGroup heading={t('command_palette.recent')}>
@@ -169,6 +224,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             )),
                         )}
                     </CommandGroup>
+                    <GlobalSearchResults groups={search.groups} visit={visit} />
                     <CommandGroup heading={t('command_palette.help')}>
                         <CommandItem
                             value="shortcuts"

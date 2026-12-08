@@ -2,9 +2,11 @@ import { breadcrumbItems, recordTitle, translator, type SharedProps, type Resour
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
+import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
 import { formWidth } from '@/components/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
+import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
@@ -15,7 +17,8 @@ type Props = ResourcesViewProps;
 /**
  * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
  * resource combines them, beside the record's sub-navigation when it has one. A lazy section of the infolist loads
- * its entries into `lazyEntries` once it shows.
+ * its entries into `lazyEntries` once it shows. Below them, the record's timeline of the panel's activity log loads
+ * into `activity` as its section scrolls into view, for a user who may see it.
  */
 export default function View({
     resource,
@@ -29,6 +32,8 @@ export default function View({
     headerWidgets,
     footerWidgets,
     subNavigation,
+    hasActivity,
+    activityUrl,
 }: Props) {
     const t = useTranslator();
     const view = (
@@ -48,18 +53,27 @@ export default function View({
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
             <div className={cn('flex flex-col gap-region', !resource.infolist && formWidth(resource.form))}>
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
                 {!combined && view}
                 {relationManagers.length > 0 && (
-                    <RelationManagers
-                        tabs={relationManagers}
-                        resource={resource}
-                        record={record}
-                        readOnly
-                        content={combined ? { label: t('actions.view'), children: view } : undefined}
-                    />
+                    <>
+                        <RenderHook hook="relationManagerBefore" />
+                        <RelationManagers
+                            tabs={relationManagers}
+                            resource={resource}
+                            record={record}
+                            readOnly
+                            content={combined ? { label: t('actions.view'), children: view } : undefined}
+                        />
+                        <RenderHook hook="relationManagerAfter" />
+                    </>
                 )}
+                {hasActivity && <ActivitySection url={activityUrl} />}
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );

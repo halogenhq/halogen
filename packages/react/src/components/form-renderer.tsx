@@ -136,6 +136,7 @@ const chunks = {
     TagsInput: () => import('@/components/fields/tags-input'),
     KeyValue: () => import('@/components/fields/key-value'),
     ColorPicker: () => import('@/components/fields/color-picker'),
+    OneTimeCodeInput: () => import('@/components/fields/one-time-code-input'),
     Slider: () => import('@/components/fields/slider'),
     FileUpload: () => import('@/components/fields/file-upload'),
     Repeater: () => import('@/components/fields/repeater'),
@@ -166,6 +167,7 @@ const ToggleButtonsField = lazyExport(chunks.ToggleButtons, 'ToggleButtonsField'
 const TagsInputField = lazyExport(chunks.TagsInput, 'TagsInputField');
 const KeyValueField = lazyExport(chunks.KeyValue, 'KeyValueField');
 const ColorPickerField = lazyExport(chunks.ColorPicker, 'ColorPickerField');
+const OneTimeCodeInputField = lazyExport(chunks.OneTimeCodeInput, 'OneTimeCodeInputField');
 const SliderField = lazyExport(chunks.Slider, 'SliderField');
 const FileUploadField = lazyExport(chunks.FileUpload, 'FileUploadField');
 const RepeaterField = lazyExport(chunks.Repeater, 'RepeaterField');
@@ -778,6 +780,8 @@ function Control({ component, state, context }: BuiltinFieldProps) {
             return <KeyValueField component={component} {...props} />;
         case 'ColorPicker':
             return <ColorPickerField component={component} {...props} />;
+        case 'OneTimeCodeInput':
+            return <OneTimeCodeInputField component={component} {...props} />;
         case 'TimePicker':
             return <TimePickerField component={component} {...props} />;
         case 'Slider':
@@ -961,6 +965,7 @@ function showsReadOnly(component: FieldComponent) {
         case 'DateTimePicker':
         case 'TimePicker':
         case 'ColorPicker':
+        case 'OneTimeCodeInput':
         case 'TagsInput':
         case 'KeyValue':
         case 'FileUpload':

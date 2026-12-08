@@ -3,6 +3,8 @@ use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
 use syn::{Expr, ExprLit, Ident, Lit, LitBool, LitInt, LitStr, Path};
 
+use crate::columns::RelatedColumn;
+
 /// The arguments of `#[halogen::resource(..)]`.
 pub struct Args {
     pub model: Path,
@@ -35,6 +37,8 @@ pub struct Args {
     pub version: Option<Path>,
     /// Saves without checking that the record is still at the version the edit page showed.
     pub without_version_check: bool,
+    /// Leaves the resource's writes out of the panel's activity log.
+    pub without_activity_log: bool,
     /// A `Width`, such as `Width::Full`, that bounds the content of the resource's pages.
     pub max_content_width: Option<Expr>,
     /// Keeps the create and edit forms' buttons below the forms rather than in a bar at the bottom
@@ -59,6 +63,30 @@ pub struct Args {
     pub simple: bool,
     /// The `#[halogen::cluster]` that the resource joins, `WebsiteCluster` in `cluster = WebsiteCluster`.
     pub cluster: Option<Path>,
+    /// The panel's global search of the resource's records, which `globally_searchable_attributes`
+    /// opts into.
+    pub global_search: Option<GlobalSearchArgs>,
+}
+
+/// The global search arguments: `globally_searchable_attributes`, `global_search_results_limit`,
+/// `global_search_sort` and `split_global_search_terms`.
+pub struct GlobalSearchArgs {
+    /// The columns a global search looks in, in order.
+    pub columns: Vec<GlobalColumn>,
+    /// How many records a search returns at most, a `u64`.
+    pub results_limit: Option<LitInt>,
+    /// The resource's place among the searched resources, an `i32`.
+    pub sort: Option<LitInt>,
+    /// Whether the search is split into words, rather than as the table splits it.
+    pub split_terms: Option<bool>,
+}
+
+/// A column that a global search looks in.
+pub enum GlobalColumn {
+    /// `Post::title`: a column of the model.
+    Model(Ident),
+    /// `(Post::user, User::name)`: a column of the record that a `#[belongs_to]` relation relates.
+    Relation { relation: Ident, related: RelatedColumn },
 }
 
 const USAGE: &str = "expected `#[halogen::resource(model = Post, policy = PostPolicy)]`";
@@ -71,16 +99,22 @@ impl Args {
         let (mut record_title_attribute, mut max_content_width): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
-        let mut without_sticky_form_actions = false;
+        let (mut without_sticky_form_actions, mut without_activity_log) = (false, false);
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
+        let mut global_columns: Option<Expr> = None;
+        let (mut global_results_limit, mut global_sort): (Option<LitInt>, Option<LitInt>) = (None, None);
         let mut strings: [(&str, Option<LitStr>); 4] = [
             ("slug", None),
             ("model_label", None),
             ("plural_model_label", None),
             ("navigation_label", None),
         ];
-        let mut bools: [(&str, Option<LitBool>); 3] =
-            [("view", None), ("database_transactions", None), ("navigation", None)];
+        let mut bools: [(&str, Option<LitBool>); 4] = [
+            ("view", None),
+            ("database_transactions", None),
+            ("navigation", None),
+            ("split_global_search_terms", None),
+        ];
 
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             let set = |slot: &mut Option<Path>, meta: &ParseNestedMeta| -> syn::Result<()> {
@@ -172,6 +206,33 @@ impl Args {
                 soft_deletes = Some(meta.value()?.parse()?);
                 return Ok(());
             }
+            if meta.path.is_ident("globally_searchable_attributes") {
+                if global_columns.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                global_columns = Some(meta.value()?.parse()?);
+                return Ok(());
+            }
+            for (name, slot, kind) in [
+                (
+                    "global_search_results_limit",
+                    &mut global_results_limit,
+                    "a `u64`, such as `20`",
+                ),
+                ("global_search_sort", &mut global_sort, "an `i32`, such as `1`"),
+            ] {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    let value: LitInt = meta
+                        .value()?
+                        .parse()
+                        .map_err(|_| meta.error(format!("`{name}` takes {kind}")))?;
+                    *slot = Some(value);
+                    return Ok(());
+                }
+            }
             if meta.path.is_ident("record_title_attribute") {
                 if record_title_attribute.is_some() {
                     return Err(meta.error("duplicate argument"));
@@ -183,6 +244,7 @@ impl Args {
                 ("without_projection", &mut without_projection),
                 ("without_version_check", &mut without_version_check),
                 ("without_sticky_form_actions", &mut without_sticky_form_actions),
+                ("without_activity_log", &mut without_activity_log),
                 ("simple", &mut simple),
             ] {
                 if meta.path.is_ident(name) {
@@ -222,8 +284,10 @@ impl Args {
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
-                 `without_version_check`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `input`, \
-                 `parent`, `parent_relationship`, `soft_deletes`, `simple` or `cluster`",
+                 `without_version_check`, `without_activity_log`, `max_content_width`, `without_sticky_form_actions`, \
+                 `autosave`, `input`, \
+                 `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `globally_searchable_attributes`, \
+                 `global_search_results_limit`, `global_search_sort` or `split_global_search_terms`",
             ))
         });
         parser.parse2(tokens)?;
@@ -237,7 +301,8 @@ impl Args {
 
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {USAGE}"));
         let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
-        let [view, database_transactions, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
+        let [view, database_transactions, navigation, split_global_search_terms] =
+            bools.map(|(_, value)| value.map(|value| value.value));
         let model: Path = model.ok_or_else(|| missing("model"))?;
         let record_title_attribute = record_title_attribute
             .map(|column| title_column(column, &model))
@@ -282,6 +347,19 @@ impl Args {
                 "a nested resource lives under its parent record and joins no cluster: remove `cluster`",
             ));
         }
+        let global_search = global_search(
+            &model,
+            global_columns,
+            (global_results_limit, global_sort),
+            split_global_search_terms,
+        )?;
+        if let (Some(parent), Some(_)) = (&parent, &global_search) {
+            return Err(syn::Error::new_spanned(
+                parent,
+                "a nested resource's records are found under their parent record, which the global search \
+                 doesn't search through yet: remove `globally_searchable_attributes`",
+            ));
+        }
         if let (Some(parent), true) = (&parent, simple) {
             return Err(syn::Error::new_spanned(
                 parent,
@@ -306,6 +384,7 @@ impl Args {
             database_transactions,
             version,
             without_version_check,
+            without_activity_log,
             max_content_width,
             without_sticky_form_actions,
             autosave,
@@ -315,8 +394,144 @@ impl Args {
             soft_deletes,
             simple,
             cluster,
+            global_search,
         })
     }
+}
+
+/// The global search arguments, which `globally_searchable_attributes` opts into and the others
+/// tune: `[Post::title, (Post::user, User::name)]`, each a column of `model` or a column of the
+/// record that one of its relations relates. The expansion reads them as `ResourceModel::title` and
+/// `ResourceModel::user`, so that a misspelt column or relation doesn't compile.
+fn global_search(
+    model: &Path,
+    columns: Option<Expr>,
+    (results_limit, sort): (Option<LitInt>, Option<LitInt>),
+    split_terms: Option<bool>,
+) -> syn::Result<Option<GlobalSearchArgs>> {
+    let model_name = &model.segments.last().expect("a path has a segment").ident;
+    let example = format!("`globally_searchable_attributes = [{model_name}::title, ({model_name}::user, User::name)]`");
+    let Some(columns) = columns else {
+        let tuning = [
+            results_limit
+                .as_ref()
+                .map(|limit| (limit.span(), "global_search_results_limit")),
+            sort.as_ref().map(|sort| (sort.span(), "global_search_sort")),
+            split_terms.map(|_| (Span::call_site(), "split_global_search_terms")),
+        ];
+        return match tuning.into_iter().flatten().next() {
+            Some((span, name)) => Err(syn::Error::new(
+                span,
+                format!("`{name}` tunes the global search, which needs the columns it looks in: {example}"),
+            )),
+            None => Ok(None),
+        };
+    };
+    let Expr::Array(array) = &columns else {
+        return Err(syn::Error::new_spanned(
+            &columns,
+            format!("`globally_searchable_attributes` takes a list of columns: {example}"),
+        ));
+    };
+    if array.elems.is_empty() {
+        return Err(syn::Error::new_spanned(
+            array,
+            format!("`globally_searchable_attributes` lists at least one column: {example}"),
+        ));
+    }
+    let mut parsed: Vec<GlobalColumn> = Vec::new();
+    for element in &array.elems {
+        let column = match element {
+            Expr::Tuple(tuple) if tuple.elems.len() == 2 => {
+                let relation = owned_segment(&tuple.elems[0], model).ok_or_else(|| {
+                    syn::Error::new_spanned(
+                        &tuple.elems[0],
+                        format!(
+                            "a related column is `({model_name}::relation, Related::column)`, through a \
+                             `#[belongs_to]` relation of `{model_name}`"
+                        ),
+                    )
+                })?;
+                let related = related_column(&tuple.elems[1]).ok_or_else(|| {
+                    syn::Error::new_spanned(
+                        &tuple.elems[1],
+                        "expected a column of the related model, such as `User::name`",
+                    )
+                })?;
+                GlobalColumn::Relation { relation, related }
+            }
+            element => GlobalColumn::Model(owned_segment(element, model).ok_or_else(|| {
+                syn::Error::new_spanned(
+                    element,
+                    format!("expected a column of `{model_name}`, such as `{model_name}::title`: {example}"),
+                )
+            })?),
+        };
+        if parsed.iter().any(|known| known.key() == column.key()) {
+            return Err(syn::Error::new_spanned(
+                element,
+                "the global search lists this column twice",
+            ));
+        }
+        parsed.push(column);
+    }
+    if let Some(limit) = &results_limit
+        && limit.base10_parse::<u64>()? == 0
+    {
+        return Err(syn::Error::new_spanned(
+            limit,
+            "`global_search_results_limit` is at least 1",
+        ));
+    }
+    if let Some(sort) = &sort {
+        sort.base10_parse::<i32>()?;
+    }
+    Ok(Some(GlobalSearchArgs {
+        columns: parsed,
+        results_limit,
+        sort,
+        split_terms,
+    }))
+}
+
+impl GlobalColumn {
+    /// The column's name as the table names it: `title`, or a related column's `user__name`.
+    pub fn key(&self) -> String {
+        match self {
+            Self::Model(column) => column.to_string(),
+            Self::Relation { relation, related } => format!("{relation}__{}", related.column),
+        }
+    }
+}
+
+/// The last segment of `expr`, a path whose segment before it is `model`'s name: `title` in
+/// `Post::title`.
+fn owned_segment(expr: &Expr, model: &Path) -> Option<Ident> {
+    let model = &model.segments.last().expect("a path has a segment").ident;
+    let Expr::Path(path) = expr else {
+        return None;
+    };
+    match &path.path.segments.iter().collect::<Vec<_>>()[..] {
+        [.., owner, column] if owner.ident == *model => Some(column.ident.clone()),
+        _ => None,
+    }
+}
+
+/// The related model and its column of `expr`, `User` and `name` in `User::name`.
+fn related_column(expr: &Expr) -> Option<RelatedColumn> {
+    let Expr::Path(path) = expr else {
+        return None;
+    };
+    let segments: Vec<_> = path.path.segments.iter().collect();
+    let [.., _, column] = &segments[..] else {
+        return None;
+    };
+    let mut model = path.path.clone();
+    model.segments = path.path.segments.iter().take(segments.len() - 1).cloned().collect();
+    Some(RelatedColumn {
+        model,
+        column: column.ident.clone(),
+    })
 }
 
 /// The relation of `model` that `parent_relationship` names, `meetup` in `AgendaItem::meetup`, which

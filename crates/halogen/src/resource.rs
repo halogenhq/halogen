@@ -3,6 +3,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::ops::Range;
 use std::pin::Pin;
 use std::sync::Arc;
 
@@ -15,11 +16,12 @@ use serde_json::{Map, Value};
 
 use crate::Notification;
 use crate::action::{ActionResult, BulkOutcome};
+use crate::activity_log::ActivityReach;
 use crate::cluster::ClusterInfo;
 use crate::console::doctor::Inspection;
 use crate::export::{Export, ExportRequest, QueuedExport};
 use crate::form::{Field, FieldAccess, FileRules};
-use crate::import::{Importer, QueuedImport};
+use crate::import::{ImportedRow, Importer, QueuedImport};
 use crate::navigation::Badge;
 use crate::page::SubNavigationPage;
 use crate::relation_manager::{ModelQuery, Owner, RelationManager, scoped_query};
@@ -271,9 +273,10 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Ok(None) })
     }
 
-    /// Dispatches `export` as a queue batch: one job for each [`CHUNK_SIZE`](crate::export::CHUNK_SIZE)
-    /// records, which checks the panel's access rule and the export's ability again, then a callback
-    /// that writes the file and notifies `user`. A `404` for a resource without `export`.
+    /// Plans `export` on ranges of the list's order and dispatches it as a queue batch: one job for
+    /// each range of at most [`RANGE_ROWS`](crate::export::RANGE_ROWS) records, which checks the
+    /// panel's access rule and the export's ability again, then a callback that writes the file and
+    /// notifies `user`, and deletes the jobs' parts. A `404` for a resource without `export`.
     fn queue_export<'a>(&'a self, user: &'a U, export: QueuedExport) -> BoxFuture<'a, ()> {
         let _ = (user, export);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -288,6 +291,43 @@ pub trait Resource<U>: Send + Sync {
     /// and one that offers an XLSX file do, so that the panel needs database notifications to boot.
     fn has_queued_export(&self) -> bool {
         false
+    }
+
+    /// Queues `run`, a queued action's run that the request checked, as a batch of the resource's
+    /// own jobs (see [`QueuedActions`](crate::action::QueuedActions)), and follows it among `user`'s
+    /// runs. A `404` by default, as for a relation manager, whose actions run during the request.
+    fn queue_run<'a>(&'a self, user: &'a U, run: crate::action::QueuedRun) -> BoxFuture<'a, ()> {
+        let _ = (user, run);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Whether the panel's global search looks in the resource's records, as
+    /// `globally_searchable_attributes` opts it in (see [`global_search`](crate::global_search)).
+    fn is_globally_searchable(&self) -> bool {
+        false
+    }
+
+    /// The resource's place among the globally searched resources, as `global_search_sort` sets it,
+    /// before the panel's order.
+    fn global_search_sort(&self) -> Option<i32> {
+        None
+    }
+
+    /// The records that `search` finds for `user` in the resource's global search, under its plural
+    /// model label: none when the resource isn't searchable, the policy doesn't let `user`
+    /// `view_any` its records, in which case no query runs, or the search holds no term. The query
+    /// reads the records of the resource's `query` scope that match each term in one of the
+    /// searchable columns that `user` may see, then the resource's `modify_global_search_query`,
+    /// up to its results limit, and keeps each record that the policy lets `user` `view` or
+    /// `update`, linked to its View page, or else its Edit page, unless the resource's
+    /// `global_search_result_url` gives another.
+    fn global_search<'a>(
+        &'a self,
+        user: &'a U,
+        search: &'a str,
+    ) -> BoxFuture<'a, Option<schema::GlobalSearchResultGroup>> {
+        let _ = (user, search);
+        Box::pin(async { Ok(None) })
     }
 
     /// The CSV import that the resource's `fn import` configures. None without one, as a relation
@@ -311,21 +351,48 @@ pub trait Resource<U>: Send + Sync {
     /// checks, validation, hooks and write events. The import's columns are written even when the form
     /// shows their fields disabled or read-only, as a URL "set on import"; a field that the user may
     /// not see or change, or that a condition hides, still writes nothing. Answers whether it wrote a
-    /// record: an `update_only` import writes nothing when no record matches. A `404` for a resource
-    /// without `import`.
+    /// record: an `update_only` import writes nothing when no record matches. A row of a queued
+    /// import, `imported`, is recorded in [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE)
+    /// in the transaction of its write. A `404` for a resource without `import`.
     fn import_row<'a>(
         &'a self,
         user: &'a U,
         input: Map<String, Value>,
         related: &'a [(&'a str, &'a dyn Resource<U>)],
         database_transactions: bool,
+        imported: Option<ImportedRow<'a>>,
     ) -> BoxFuture<'a, bool> {
-        let _ = (user, input, related, database_transactions);
+        let _ = (user, input, related, database_transactions, imported);
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
-    /// Dispatches `import` as a queue batch: one job for each chunk of its rows, then a callback that
-    /// writes the failed rows and notifies `user`. A `404` for a resource without `import`.
+    /// Which of the rows `lines` of the import `import` were written, as
+    /// [`IMPORTED_ROWS_TABLE`](crate::import::IMPORTED_ROWS_TABLE) records them. A `404` for a
+    /// resource without `import`.
+    fn imported_lines<'a>(&'a self, import: &'a str, lines: Range<u64>) -> BoxFuture<'a, Vec<u64>> {
+        let _ = (import, lines);
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Deletes the record of the rows that the import `import` wrote, once it has finished. A `404`
+    /// for a resource without `import`.
+    fn forget_imported_rows<'a>(&'a self, import: &'a str) -> BoxFuture<'a, ()> {
+        let _ = import;
+        Box::pin(async { Err(laravel::abort(404)) })
+    }
+
+    /// Deletes the record of the rows of every import whose id, which grows with time, is below
+    /// `before`: those of the runs that failed and were never retried, once their files are past the
+    /// panel's retention. Nothing for a resource without `import`.
+    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
+        let _ = before;
+        Box::pin(async { Ok(()) })
+    }
+
+    /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
+    /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
+    /// another import of `user`'s into the resource is running. A `404` for a resource without
+    /// `import`.
     fn queue_import<'a>(&'a self, user: &'a U, import: QueuedImport) -> BoxFuture<'a, ()> {
         let _ = (user, import);
         Box::pin(async { Err(laravel::abort(404)) })
@@ -540,6 +607,27 @@ pub trait Resource<U>: Send + Sync {
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &[]
+    }
+
+    /// Whether the panel's activity log records the resource's writes, as it does unless
+    /// `#[halogen::resource(.., without_activity_log)]` leaves the resource out.
+    fn has_activity_log(&self) -> bool {
+        true
+    }
+
+    /// The primary key, as the activity log keeps it, of the record whose route key is `key`, when
+    /// the policy's `view_activity`, or else its `view`, lets `user` see the record's timeline. None
+    /// when it doesn't, or when no record of the user's scope has the key.
+    fn activity_subject<'a>(&'a self, user: &'a U, key: &'a str) -> BoxFuture<'a, Option<String>> {
+        let _ = (user, key);
+        Box::pin(async { Ok(None) })
+    }
+
+    /// What `user` may reach of the records whose primary keys, as the activity log keeps them, are
+    /// `keys`, in their order: the View page of each that the policy's `view` lets them see.
+    fn activity_reach<'a>(&'a self, user: &'a U, keys: &'a [String]) -> BoxFuture<'a, Vec<ActivityReach>> {
+        let _ = user;
+        Box::pin(async move { Ok(vec![ActivityReach::Hidden; keys.len()]) })
     }
 
     /// The title of `record`, a record of the resource's model: what the resource's `record_title`
@@ -1210,6 +1298,9 @@ pub struct IndexRecords {
 /// return.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormRecord {
+    /// The record's primary key, as the write events carry it, which names its broadcast channel
+    /// whatever its route key.
+    pub key: Value,
     /// The record, projected, with the values of the entries that the page shows, by name.
     pub record: Value,
     /// The URLs of the entries that link, by name.

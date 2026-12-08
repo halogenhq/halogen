@@ -1,0 +1,12 @@
+{#- The email that a panel's email authentication queues, with its code in `code`. -#}
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>Your sign-in code</h1>
+    <p>Enter this code to finish signing in to your {{ app_name }} account.</p>
+
+    {% call mail.panel() %}<strong style="font-size: 24px; letter-spacing: 4px;">{{ code }}</strong>{% endcall %}
+
+    <p>The code expires in {{ expires_in_minutes }} minutes. If you didn't try to sign in, someone may know your password, so change it.</p>
+{% endblock %}

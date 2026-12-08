@@ -1364,27 +1364,31 @@ Every write dispatches one of the events in `halogen::events`:
 
 An event holds the panel's path, the resource's slug, the record's key, the acting user's key, and the changes to the form's columns, each with its value before and after; `event.change("title")` picks out one field's change. An update that changes nothing dispatches nothing. A secret reads `[redacted]`: the value of a `PasswordHash` or `Encrypted` column, or of one that the model doesn't serialize. An extra input is no column, so the changes never list one.
 
-A listener marked `at_dispatch` runs inside the write's transaction, and what it stores commits or rolls back along with the write. The Forge keeps its audit log that way:
+A listener marked `at_dispatch` runs inside the write's transaction, and what it stores commits or rolls back along with the write. The panel's [activity log](activity-log.md) records each write that way. The Forge's headlines make its posts' links, so a retitled post keeps its old link as a redirect, which commits with the new title:
 
 ```rust,standalone_crate
 # use app::*;
 use halogen::events::RecordUpdated;
-use laravel::db::Json;
 use laravel::event::{Event, listener};
 use laravel::model::create;
+use laravel::str::Str;
 
-use crate::models::AuditEntry;
+use crate::models::{Redirect, RedirectStatus};
 
-/// Logs an update with the write that made it.
+/// Keeps the old link of a post whose headline a save of the panel changed.
 #[listener(at_dispatch)]
-pub async fn audit_updated(event: Event<RecordUpdated>) -> laravel::Result<()> {
-    create!(AuditEntry {
-        event: "updated",
-        panel: event.panel.as_str(),
-        resource: event.resource.as_str(),
-        record_key: event.key.to_string(),
-        actor: Some(event.actor.to_string()),
-        changes: Json(event.changes.clone()),
+pub async fn keep_old_post_link(event: Event<RecordUpdated>) -> laravel::Result<()> {
+    let Some(title) = event.change("title").filter(|_| event.resource == "posts") else {
+        return Ok(());
+    };
+    let (Some(old), Some(new)) = (title.old.as_str(), title.new.as_str()) else {
+        return Ok(());
+    };
+    create!(Redirect {
+        post_id: event.key.as_i64(),
+        from_path: format!("/posts/{}", old.slug()),
+        to_path: format!("/posts/{}", new.slug()),
+        status: RedirectStatus::MovedPermanently,
     })
     .await?;
     Ok(())
@@ -1504,7 +1508,9 @@ Some exports run over a queue batch instead, and a [database notification](panel
 - an export marked `queued()`;
 - an XLSX workbook, which can't be sent while it is written, so it always queues.
 
-The `xlsx` feature writes workbooks and is on by default. A workbook's cells hold text and numbers, never formulas, and its rows go on over further sheets beyond what one sheet holds. An export that may queue needs the panel's database notifications, or the panel fails to boot. Without them, a streamed export refuses a list above its cap, which the user narrows first.
+A queued export has no row cap. When it starts, it walks the list's order once and notes the record at every 10,000th place, so the batch has a job for each range of 10,000 records between two of them. Each job reads its range in the same pages of 500 records, and appends its rows to a part of the file on the files disk. Once every job has run, the batch's callback writes the file from the parts as streams and sends the notification, and the parts are deleted whether the batch finished, failed or timed out. Neither a job nor the callback holds more than a page of rows in memory, so a list of a million records takes the memory of a short one. A range is bounded by its records' values in the sorted columns, not by places in the list, so a record that the list held at the start is written once even when others are added or deleted while the jobs run. A record added within a range that a job has already written waits for the next export. An order that a `#[sort]` method or a relationship's column decides has no such bounds, and its export is one job.
+
+The `xlsx` feature writes workbooks and is on by default. A workbook's cells hold text and numbers, never formulas, and its rows go on over further sheets beyond what one sheet holds. It is written a row at a time through temporary files, so a workbook of a million rows takes the memory of one. An export that may queue needs the panel's database notifications, or the panel fails to boot. Without them, a streamed export refuses a list above its cap, which the user narrows first.
 
 `ExportBulkAction`, among the toolbar's bulk actions, opens the same dialog for the selected records, with the export's columns, formats, row cap and queue. Its file holds the selected records alone, among those that the list's search, filters and tab select. The panel won't boot when the resource has no `fn export`. The Forge's community team sends a sponsor the readers who opted into the sponsor's edition:
 
@@ -1594,7 +1600,9 @@ A cell becomes the value that its field sends, the way a query string's text doe
 
 `resolve_record(Post::canonical_url)` makes the import an upsert. A row updates the record whose column holds the value that the row's field writes, after its `cast`, and creates one when no record does. `update_only()` updates the records it finds and creates none, so a row that finds no record fails. `fill_on_create(Subscriber::source, "import")` sets a column on the records that the import creates, and on no others.
 
-The import runs over a queue batch, in chunks of `chunk_size` rows (100 by default). Each job checks the panel's access rule again before it writes. A row that fails lands in a file of failures with its reason, while the other rows are written. Once the batch ends, a notification tells the user how it went, with a link to a CSV of the rows that failed and why.
+The import runs on a durable [workflow](https://laravel.com/rust/docs/workflows), `{Resource}Import`, which the resource generates beside itself. It writes the rows in chunks of `chunk_size` rows (100 by default), a job for each chunk, in queue batches of ten chunks, and waits for each batch once. Each job checks the panel's access rule and the policy again before it writes. A row that fails lands in a file of failures with its reason, while the other rows are written. Once the last batch ends, a notification tells the user how it went, with a link to a CSV of the rows that failed and why.
+
+The run survives a worker that stops halfway: its next advance goes on from the pending batch, and a chunk whose job stopped runs again in the run, skipping the rows that it wrote. Each row is recorded with its write, in the same transaction, in the `imported_rows` table, so a row is written once however often its chunk runs. A user runs one import into a resource at a time, and a second file is refused until the first has finished. `laravel workflow:cancel {id}` stops an import, whose rows written so far stay written, and `laravel workflow:retry {id}` resumes a failed one from the step that failed. The import needs the workflow tables and the `imported_rows` table, whose migrations are in [Deployment](deployment.md#queue-workers).
 
 The panel won't boot with an import and without database notifications. It won't boot either when the import has no columns, imports a column twice, writes a column or a `fill_on_create` value that no field of the form writes, gives a `fallback` to a column that isn't a relationship, resolves records by a column it doesn't import, or is `update_only()` without `resolve_record`.
 

@@ -1,0 +1,347 @@
+//! The panel's Activity page: the log's entries in a table, filled by a [`TableSource`] over the
+//! store, newest first, filtered by actor, resource, event and date, searched by record key.
+//!
+//! An entry of a record that the viewer may not `view` is left out of the page, and so is every
+//! entry of a resource whose records they may not list. The store can't ask the policies, so the
+//! source reads the entries in chunks and keeps those that the viewer may see until it fills the
+//! page; it counts none, and the pagination offers the next page while this one is full.
+
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+use serde::Serialize;
+use serde_json::Value;
+
+use super::ActivityReach;
+use super::store::{ActivityQuery, StoredActivity, UserActivity};
+use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use crate::http::PanelUser;
+use crate::resource::key_segment;
+use crate::schema;
+use crate::table::{
+    Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
+};
+use crate::{Panel, Resource};
+
+/// How many entries the source reads at a time while it fills a page.
+const CHUNK: u64 = 100;
+
+/// A row of the Activity page: an entry, with its columns' values beside it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub(crate) struct ActivityRow {
+    id: String,
+    created_at: String,
+    actor: Option<String>,
+    user_id: Option<String>,
+    resource: Option<String>,
+    resource_label: Option<String>,
+    record_key: Option<String>,
+    event: String,
+    label: String,
+    entry: schema::ActivityEntry,
+}
+
+#[allow(non_upper_case_globals)]
+impl ActivityRow {
+    const created_at: RowField<Self, laravel::time::Timestamp> = RowField::new("created_at");
+    const actor: RowField<Self, Option<String>> = RowField::new("actor");
+    const user_id: RowField<Self, Option<String>> = RowField::new("user_id");
+    const resource: RowField<Self, Option<String>> = RowField::new("resource");
+    const resource_label: RowField<Self, Option<String>> = RowField::new("resource_label");
+    const record_key: RowField<Self, Option<String>> = RowField::new("record_key");
+    const event: RowField<Self, String> = RowField::new("event");
+    const label: RowField<Self, String> = RowField::new("label");
+}
+
+impl Row for ActivityRow {
+    const KEY: &'static str = "id";
+}
+
+/// The log's table as `user` sees it: the actors, resources and events that its filters offer are
+/// theirs to see.
+pub(crate) async fn table<U: PanelUser>(
+    panel: &Panel<U>,
+    store: &dyn UserActivity<U>,
+    user: &U,
+) -> laravel::Result<Table<ActivityRow>> {
+    let resources = listed(panel, user).await?;
+    let mut actors = Vec::new();
+    for actor in store.actors(&panel.path).await? {
+        let attributes = serde_json::to_value(&actor)?;
+        let shown = crate::http::middleware::panel_user(panel, &actor, &attributes)?;
+        actors.push((super::key_text(&shown.id), shown.name));
+    }
+    let mut events: Vec<(String, String)> = WRITES
+        .iter()
+        .map(|(event, _, key)| (*event, *key))
+        .chain(SECURITY)
+        .map(|(event, key)| (event.to_owned(), panel.trans(key, &[])))
+        .collect();
+    for resource in &resources {
+        let schema = resource.schema();
+        let actions = [
+            &schema.table.record_actions,
+            &schema.table.toolbar_actions,
+            &schema.table.header_actions,
+        ];
+        for action in actions.into_iter().flatten().flat_map(schema::ActionItem::actions) {
+            if !events.iter().any(|(name, _)| *name == action.name) {
+                events.push((action.name.clone(), action.label.clone()));
+            }
+        }
+    }
+    let trans = |key: &str| panel.trans(key, &[]);
+    Ok(Table::new()
+        .columns((
+            TextColumn::new(ActivityRow::created_at)
+                .label(trans("activity.column.time"))
+                .since(),
+            TextColumn::new(ActivityRow::actor).label(trans("activity.column.actor")),
+            TextColumn::new(ActivityRow::label).label(trans("activity.column.event")),
+            TextColumn::new(ActivityRow::resource_label).label(trans("activity.column.resource")),
+            TextColumn::new(ActivityRow::record_key)
+                .label(trans("activity.column.record"))
+                .searchable(),
+        ))
+        .filters((
+            SelectFilter::new(ActivityRow::user_id)
+                .label(trans("activity.column.actor"))
+                .options(actors)
+                .multiple()
+                .searchable(),
+            SelectFilter::new(ActivityRow::resource)
+                .label(trans("activity.column.resource"))
+                .options(resources.iter().map(|resource| {
+                    let schema = resource.schema();
+                    (resource.slug().to_owned(), schema.navigation_label)
+                }))
+                .multiple(),
+            SelectFilter::new(ActivityRow::event)
+                .label(trans("activity.column.event"))
+                .options(events)
+                .multiple(),
+            DateFilter::new(ActivityRow::created_at).label(trans("activity.column.time")),
+        ))
+        .search_placeholder(panel.trans("activity.search", &[]))
+        .empty_state_heading(panel.trans("activity.empty", &[]))
+        .paginated([25, 50, 100]))
+}
+
+/// The resources of the panel whose entries `user` may see: those that the log records and whose
+/// records the policy's `view_any` lets them list.
+async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
+    let mut listed = Vec::new();
+    for resource in &panel.resources {
+        if resource.has_activity_log() && resource.can_view_any(user).await? {
+            listed.push(resource);
+        }
+    }
+    Ok(listed)
+}
+
+/// The log's entries for the Activity page, as one viewer may see them.
+pub(crate) struct ActivitySource<U> {
+    pub(crate) panel: Panel<U>,
+    pub(crate) store: Arc<dyn UserActivity<U>>,
+}
+
+impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
+    type Row = ActivityRow;
+
+    const SORTABLE: &'static [&'static str] = &["id"];
+    const SEARCHABLE: bool = true;
+    const FILTERABLE: &'static [&'static str] = &["user_id", "resource", "event", "created_at"];
+
+    async fn records(&self, asked: &SourceQuery, user: &U) -> laravel::Result<SourcePage<ActivityRow>> {
+        let resources = listed(&self.panel, user).await?;
+        let mut query = ActivityQuery {
+            panel: self.panel.path.to_string(),
+            resources: resources.iter().map(|resource| resource.slug().to_owned()).collect(),
+            without_record: true,
+            record_key: asked.search.clone(),
+            limit: CHUNK,
+            ..ActivityQuery::default()
+        };
+        let table = table(&self.panel, &*self.store, user).await?;
+        for constraint in table.constraints(&asked.filters) {
+            narrow(&mut query, constraint);
+        }
+        if query.record_key.is_some() {
+            query.without_record = false;
+        }
+
+        let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
+        let (mut skipped, mut rows) = (0, Vec::new());
+        loop {
+            let chunk = self.store.list(&query).await?;
+            let is_last = (chunk.len() as u64) < CHUNK;
+            query.before = chunk.last().map(|entry| entry.id.clone());
+            let reach = reach(&resources, user, &chunk).await?;
+            for (entry, reach) in chunk.into_iter().zip(reach) {
+                let url = match (&entry.resource, reach) {
+                    (_, Some(ActivityReach::Hidden)) => continue,
+                    (Some(slug), Some(ActivityReach::Viewable { route_key })) => resources
+                        .iter()
+                        .find(|resource| resource.slug() == slug && resource.parent_model().is_none())
+                        .map(|_| self.panel.url(&format!("/{slug}/{}", key_segment(&route_key)))),
+                    _ => None,
+                };
+                if skipped < asked.offset() {
+                    skipped += 1;
+                    continue;
+                }
+                let narrowing = match entry.resource.as_deref().filter(|_| entry.record_key.is_some()) {
+                    Some(slug) => match resources.iter().find(|resource| resource.slug() == slug) {
+                        Some(resource) => {
+                            if !narrowings.contains_key(slug) {
+                                narrowings.insert(slug.to_owned(), Narrowing::of(&***resource, user).await?);
+                            }
+                            narrowings.get(slug)
+                        }
+                        None => None,
+                    },
+                    None => None,
+                };
+                rows.push(row(&self.panel, entry, narrowing, url)?);
+                if rows.len() as u64 >= asked.per_page {
+                    return Ok(SourcePage { rows, total: None });
+                }
+            }
+            if is_last {
+                return Ok(SourcePage { rows, total: None });
+            }
+        }
+    }
+}
+
+/// Narrows `query` by one of the table's filters.
+fn narrow(query: &mut ActivityQuery, constraint: Constraint) {
+    let texts = |values: Vec<Value>| values.iter().map(super::key_text).collect::<Vec<_>>();
+    let (column, values) = match constraint {
+        Constraint::Equals(column, value) => (column, vec![value]),
+        Constraint::In(column, values) => (column, values),
+        Constraint::Gte(_, from) => {
+            query.from = Some(super::key_text(&from));
+            return;
+        }
+        Constraint::Lte(_, until) => {
+            query.until = Some(super::key_text(&until));
+            return;
+        }
+        Constraint::Between(_, from, until) => {
+            query.from = Some(super::key_text(&from));
+            query.until = Some(super::key_text(&until));
+            return;
+        }
+        _ => return,
+    };
+    match column {
+        "user_id" => query.actors = texts(values),
+        "event" => query.events = texts(values),
+        "resource" => {
+            let chosen = texts(values);
+            query.resources.retain(|slug| chosen.contains(slug));
+            query.without_record = false;
+        }
+        _ => {}
+    }
+}
+
+/// What `user` may reach of the records of the entries of `chunk`, in order: `None` for an entry
+/// without a record.
+async fn reach<U: PanelUser>(
+    resources: &[&Arc<dyn Resource<U>>],
+    user: &U,
+    chunk: &[StoredActivity<U>],
+) -> laravel::Result<Vec<Option<ActivityReach>>> {
+    let mut keys: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for entry in chunk {
+        if let (Some(resource), Some(key)) = (&entry.resource, &entry.record_key) {
+            let keys = keys.entry(resource).or_default();
+            if !keys.contains(key) {
+                keys.push(key.clone());
+            }
+        }
+    }
+    let mut reached: BTreeMap<(&str, String), ActivityReach> = BTreeMap::new();
+    for (slug, keys) in keys {
+        let Some(resource) = resources.iter().find(|resource| resource.slug() == slug) else {
+            continue;
+        };
+        for (key, reach) in keys.iter().zip(resource.activity_reach(user, &keys).await?) {
+            reached.insert((slug, key.clone()), reach);
+        }
+    }
+    Ok(chunk
+        .iter()
+        .map(|entry| match (&entry.resource, &entry.record_key) {
+            (Some(resource), Some(key)) => Some(
+                reached
+                    .get(&(resource.as_str(), key.clone()))
+                    .cloned()
+                    .unwrap_or(ActivityReach::Hidden),
+            ),
+            _ => None,
+        })
+        .collect())
+}
+
+/// `entry` as a row of the page.
+fn row<U: PanelUser>(
+    panel: &Panel<U>,
+    entry: StoredActivity<U>,
+    narrowing: Option<&Narrowing>,
+    url: Option<String>,
+) -> laravel::Result<ActivityRow> {
+    let entry = timeline::entry(panel, entry, narrowing, url)?;
+    Ok(ActivityRow {
+        id: entry.id.clone(),
+        created_at: entry.created_at.clone(),
+        actor: entry.actor.as_ref().map(|actor| actor.name.clone()),
+        user_id: entry.actor.as_ref().map(|actor| super::key_text(&actor.id)),
+        resource: entry.resource.clone(),
+        resource_label: entry.resource_label.clone(),
+        record_key: entry.record_key.clone(),
+        event: entry.event.clone(),
+        label: match entry.batch_size {
+            Some(count) => panel
+                .trans_choice("activity.batch", count as usize)
+                .replace(":label", &entry.label),
+            None => entry.label.clone(),
+        },
+        entry,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn the_filters_narrow_the_query() {
+        let mut query = ActivityQuery {
+            resources: vec!["posts".into(), "users".into()],
+            without_record: true,
+            ..ActivityQuery::default()
+        };
+        narrow(&mut query, Constraint::In("resource", vec![json!("posts")]));
+        narrow(&mut query, Constraint::In("user_id", vec![json!("7")]));
+        narrow(&mut query, Constraint::Equals("event", json!("publish")));
+        narrow(
+            &mut query,
+            Constraint::Between(
+                "created_at",
+                json!("2026-12-01T00:00:00Z"),
+                json!("2026-12-08T00:00:00Z"),
+            ),
+        );
+        assert_eq!(query.resources, ["posts"]);
+        assert!(!query.without_record);
+        assert_eq!(query.actors, ["7"]);
+        assert_eq!(query.events, ["publish"]);
+        assert_eq!(query.from.as_deref(), Some("2026-12-01T00:00:00Z"));
+        assert_eq!(query.until.as_deref(), Some("2026-12-08T00:00:00Z"));
+    }
+}

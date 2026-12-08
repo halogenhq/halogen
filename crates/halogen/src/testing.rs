@@ -42,16 +42,21 @@
 //! }
 //! ```
 
+mod activity_log;
 mod batches;
 mod boot;
+mod broadcast;
 mod database_notifications;
 mod events;
 mod form_action;
 mod form_data;
 mod form_state;
+mod global_search;
+mod multi_factor_authentication;
 mod page;
 mod panel;
 mod plugin;
+mod queue;
 mod renderer;
 mod rows;
 mod saved_views;
@@ -62,16 +67,23 @@ mod widgets;
 use laravel::Application;
 use laravel::testing::{TestRequest, TestResponse};
 
+pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
 pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
+pub use self::broadcast::BroadcastAssertions;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
 pub use self::form_data::{FormData, IntoInput};
 pub use self::form_state::{FormStateResponse, TestFormState};
+pub use self::global_search::{AssertableGlobalSearch, AssertsGlobalSearch, SearchedResource};
+pub use self::multi_factor_authentication::{
+    EmailAuthenticationCodes, PassesMultiFactorChallenges, app_authentication_code,
+};
 pub use self::page::AssertableHalogenPage;
 pub use self::panel::{Of, TableOf, TestPanel, TestRelationManager};
 pub use self::plugin::assert_plugin_conforms;
+pub use self::queue::{QueueAssertions, RunsImportWorkflows};
 pub use self::renderer::assert_renderer_conforms;
 pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
@@ -79,16 +91,21 @@ pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::widgets::WidgetData;
 
-/// The traits that give an `Application`, a `TestRequest`, a `TestResponse` and the notification fake
-/// their Halogen methods, the forms' typed input and the assertions of write and security events.
+/// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification fake and
+/// the mail fake their Halogen methods, the forms' typed input, the codes of multi-factor
+/// authentication and the assertions of write and security events.
 pub mod prelude {
+    pub use super::{ActivityEvent, ActivityLogAssertions};
+    pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, ExportChoice,
-        FormData, FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SavedViewChoice,
-        SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
-        assert_write_event,
+        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions,
+        DatabaseNotificationAssertions, EmailAuthenticationCodes, ExportChoice, FormData, FormStateResponse,
+        ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
+        SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
+        assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
+        assert_security_event, assert_write_event,
     };
+    pub use super::{QueueAssertions, RunsImportWorkflows};
     pub use crate::action::Outcome;
     pub use crate::table::SortDirection;
 }

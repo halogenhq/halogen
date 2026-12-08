@@ -1,0 +1,167 @@
+//! An import's durable workflow, which `#[halogen::resource]` generates for each resource with an
+//! import, as the `{Resource}Import` workflow beside it:
+//!
+//! 1. `plan`: the import's chunks, in batches of at most [`BATCH_CHUNKS`];
+//! 2. for each batch, `dispatch batch {n}` queues a job for each of its chunks, whose batch's
+//!    `finally` callback resumes the run's token for the batch, which the run waits for once, and
+//!    `complete batch {n}` then writes, in the run, any chunk whose job stopped before it finished;
+//! 3. `finish` writes the file of the failed rows and notifies the user who asked for the import;
+//! 4. `forget` deletes the import's work files and the record of its rows.
+//!
+//! The run starts unique to its user and resource, and claims each batch's token at its start so
+//! that a batch that finishes before the run waits isn't lost. A run that fails notifies the user
+//! and keeps its input, its files and the record of its rows, which `halogen:prune` deletes past
+//! the panel's `exports_retention`.
+//! A worker that stops mid-run leaves the run where it was: the next advance replays the recorded
+//! steps and goes on from the pending batch, and a chunk that runs again skips the rows that it
+//! wrote, which [`IMPORTED_ROWS_TABLE`] records with each write. `laravel workflow:cancel {id}`
+//! stops the run and its jobs, and `laravel workflow:retry {id}` resumes a failed run from the step
+//! that failed.
+
+use std::ops::Range;
+
+use laravel::validation::InvalidInput;
+use laravel::workflow::{self, RunId, Status, Workflow};
+
+use super::QueuedImport;
+use crate::http::PanelUser;
+use crate::{ModelResource, Panel};
+
+/// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
+/// import of many chunks waits a few times rather than reading an inbox once for each chunk.
+pub const BATCH_CHUNKS: u64 = 10;
+
+/// The table where each row of a queued import is recorded, by the import's `import_id` and the
+/// row's `line` below the header from 0, in the transaction that writes the row. The host's
+/// migration creates it:
+///
+/// ```ignore
+/// tx.schema()
+///     .create("imported_rows", |table| {
+///         table.string("import_id").length(26);
+///         table.big_integer("line");
+///         table.primary(["import_id", "line"]);
+///     })
+///     .await
+/// ```
+pub const IMPORTED_ROWS_TABLE: &str = "imported_rows";
+
+/// A row of a queued import, which its write records in [`IMPORTED_ROWS_TABLE`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ImportedRow<'a> {
+    /// The import's id.
+    pub import: &'a str,
+    /// The row's position below the file's header, from 0.
+    pub line: u64,
+}
+
+/// A resource whose imports run on a durable workflow, which `#[halogen::resource]` implements for
+/// a resource with an import: its `{Resource}Import` workflow, which `halogen::testing` runs.
+pub trait DurableImport: ModelResource {
+    /// The workflow that runs the resource's imports.
+    type Workflow: Workflow<Output = ()>;
+
+    /// The run of `import` as `user`.
+    fn workflow(user: Self::User, import: QueuedImport) -> Self::Workflow;
+}
+
+impl QueuedImport {
+    /// The import's id, which names its files and its rows in [`IMPORTED_ROWS_TABLE`].
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// The chunks of each batch, in order, at most [`BATCH_CHUNKS`] each.
+    pub fn batches(&self) -> Vec<Range<u64>> {
+        (0..self.chunks())
+            .step_by(BATCH_CHUNKS as usize)
+            .map(|start| start..(start + BATCH_CHUNKS).min(self.chunks()))
+            .collect()
+    }
+
+    /// The token that the batch `batch` resumes once each of its jobs has run.
+    pub fn batch_token(&self, batch: usize) -> String {
+        format!("halogen.import.{}.batch.{batch}", self.id)
+    }
+
+    /// The tokens of the batches, which the run claims at its start.
+    pub fn tokens(&self) -> Vec<String> {
+        (0..self.batches().len()).map(|batch| self.batch_token(batch)).collect()
+    }
+
+    /// The key that keeps one import of a user's into a resource running at a time,
+    /// `halogen.import.{user}.{resource}`.
+    pub fn unique_key(&self) -> String {
+        format!("halogen.import.{}.{}", self.owner, self.resource)
+    }
+
+    /// Writes, as `user` in the run `run`, the chunks of `batch` whose jobs stopped before they
+    /// finished, such as on a worker that stopped: each skips the rows that it wrote before.
+    pub async fn complete<U: PanelUser>(&self, run: RunId, user: &U, batch: Range<u64>) -> laravel::Result<()> {
+        let disk = self.disk()?;
+        for chunk in batch {
+            if disk.missing(&self.failures_path(chunk)).await? {
+                self.run_chunk(run, user, chunk).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Deletes the import's work files and the record of its rows, as a run that finished, that was
+    /// cancelled or that another import of the user's stopped from starting leaves them.
+    pub async fn discard<U: PanelUser>(&self) -> laravel::Result<()> {
+        let panel = laravel::resolve::<Panel<U>>().await?;
+        self.forget(&panel).await
+    }
+
+    /// The error of an import that another import of the user's into the same resource, still
+    /// running, kept from starting, on the import's file.
+    pub async fn already_running<U: PanelUser>() -> laravel::Result<laravel::Error> {
+        let panel = laravel::resolve::<Panel<U>>().await?;
+        Ok(InvalidInput::new()
+            .with("file", panel.trans("imports.file.running", &[]))
+            .into())
+    }
+
+    /// Deletes the import's files and the record of its rows.
+    pub(super) async fn forget<U: PanelUser>(&self, panel: &Panel<U>) -> laravel::Result<()> {
+        self.disk()?.delete_directory(&self.work_directory()).await?;
+        panel.find(&self.resource)?.forget_imported_rows(&self.id).await
+    }
+}
+
+/// Whether the run `run` was cancelled, so that its jobs write no more rows.
+pub(super) async fn is_cancelled(run: RunId) -> laravel::Result<bool> {
+    let run = workflow::find(run).await?;
+    Ok(run.is_some_and(|run| run.status() == Status::Cancelled))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn import(rows: u64) -> QueuedImport {
+        QueuedImport {
+            id: "01JQ".into(),
+            resource: "subscribers".into(),
+            owner: "31".into(),
+            headers: Vec::new(),
+            mapping: Vec::new(),
+            rows,
+            chunk_size: 100,
+            disk: None,
+        }
+    }
+
+    #[test]
+    fn the_chunks_run_in_batches_whose_tokens_the_run_waits_for() {
+        assert_eq!(import(2_050).batches(), [0..10, 10..20, 20..21]);
+        assert_eq!(import(250).batches().len(), 1);
+        assert_eq!(
+            import(1_000).tokens(),
+            ["halogen.import.01JQ.batch.0"],
+            "ten chunks are one batch"
+        );
+        assert_eq!(import(250).unique_key(), "halogen.import.31.subscribers");
+    }
+}

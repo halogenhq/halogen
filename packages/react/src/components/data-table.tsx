@@ -99,6 +99,7 @@ import { DataTablePagination, paginationSummary } from '@/components/data-table-
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
 import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { RenderHook } from '@/components/render-hook';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
@@ -196,6 +197,9 @@ const FilterIndicators = lazy(() =>
         default: module.FilterIndicators,
     })),
 );
+const DataTableLive = lazy(() =>
+    import('@/components/data-table-live').then((module) => ({ default: module.DataTableLive })),
+);
 const DataTablePolling = lazy(() =>
     import('@/components/data-table-polling').then((module) => ({
         default: module.DataTablePolling,
@@ -257,6 +261,11 @@ type Props = {
      * record's edit page.
      */
     editInModal?: { url: (record: ResourceRecord) => string; only: string[] };
+    /**
+     * A row's expansion that the page draws from the row's own data, as the Activity page draws an entry's changes,
+     * rather than the entries of the table's infolist, which load as the row opens.
+     */
+    renderExpansion?: (record: ResourceRecord) => ReactNode;
 };
 type Params = Record<string, FilterValue | number | undefined>;
 
@@ -272,6 +281,9 @@ export const RECORD_PROPS = [
     'filterIndicators',
     'searchCapped',
 ];
+
+/** How often a live list polls in a panel that no Reverb server reaches, in milliseconds. */
+const LIVE_POLLING = 15_000;
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 const TAB = 'tab';
@@ -397,6 +409,7 @@ function ListTable({
     queryProps = NO_QUERY_PROPS,
     embedded,
     editInModal,
+    renderExpansion,
     client,
 }: Props & { client?: ClientTable }) {
     const { panel, auth, savedViews } = usePage<{
@@ -505,6 +518,7 @@ function ListTable({
     const cards = columnsLayout.length > 0 || (narrow && resource.table.withoutStackedOnMobile !== true);
     // The table's expansion, which loads as a prop of the list's page, so that an embedded table has none.
     const expansion = embedded ? undefined : (resource.table.expansion ?? undefined);
+    const expands = !!expansion || !!renderExpansion;
     const [expanded, setExpanded] = useState<Record<string, boolean>>({});
     const toggleExpanded = (rowKey: string) =>
         setExpanded((current) =>
@@ -517,7 +531,7 @@ function ListTable({
     // The View page of the record that a row previews, in a modal, which stays mounted as it closes.
     const [preview, setPreview] = useState<{ url: string; open: boolean } | null>(null);
     const columnPinning = useMemo(() => {
-        const toggle = expansion ? [EXPAND] : [];
+        const toggle = expands ? [EXPAND] : [];
         const lead = {
             afterColumns: [SELECT, ...toggle],
             beforeColumns: [SELECT, ...toggle, ACTIONS],
@@ -527,7 +541,7 @@ function ListTable({
             start: [...lead[actionsPosition], ...layout.pinned, ...(title ? [title] : [])],
             end: actionsPosition === 'afterColumns' ? [ACTIONS] : [],
         };
-    }, [actionsPosition, layout.pinned, title, !!expansion]);
+    }, [actionsPosition, layout.pinned, title, expands]);
     // The table mounts anew as the list leaves its cards or a lazy part above it loads, and its scroller with it, which
     // these then measure again.
     useStickyHeader(scrollBox, head);
@@ -665,7 +679,9 @@ function ListTable({
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
     // save is in flight, which would otherwise race it for the save's toast (see `isWriting`).
     // A list that scrolls infinitely polls while it shows its first page alone, which a reload replaces.
-    const polling = resource.table.pollingInterval;
+    // A list of a panel that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
+    const live = !embedded ? resource.table.live : undefined;
+    const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const scrolledOn = infinite && records.data.length > records.per_page;
 
     // The browser remembers the user's last query of the list, which a visit from another page to the list without
@@ -706,7 +722,7 @@ function ListTable({
                           }),
                       ]
                     : []),
-                ...(expansion
+                ...(expands
                     ? [
                           helper.display({
                               id: EXPAND,
@@ -735,7 +751,7 @@ function ListTable({
                     cell: ({ row }) => <ActionsCell record={row.original} />,
                 }),
             ]),
-        [resource.table.columns, selectable, !!expansion, t],
+        [resource.table.columns, selectable, expands, t],
     );
 
     const sorting: SortingState = query.sort.map((level) => ({
@@ -967,10 +983,27 @@ function ListTable({
     };
 
     const expansionId = (rowKey: string) => `${tableId}-expansion-${encodeURIComponent(rowKey)}`;
+    /** The expansion of the row of `record`: the page's own, or the entries of the table's infolist. */
+    const expansionOf = (record: ResourceRecord, rowKey: string) =>
+        renderExpansion ? (
+            <div id={expansionId(rowKey)}>{renderExpansion(record)}</div>
+        ) : (
+            expansion && (
+                <Suspense>
+                    <RowExpansion
+                        id={expansionId(rowKey)}
+                        infolist={expansion}
+                        url={base}
+                        recordKey={rowKey}
+                        title={recordTitle(resource, record)}
+                    />
+                </Suspense>
+            )
+        );
     /** Whether a click on the row of `record` does something besides following its link: what `clickRow` does. */
     const clicks = (record: ResourceRecord, canSelect: boolean) =>
         (recordClick === 'select' && canSelect) ||
-        (recordClick === 'expand' && !!expansion) ||
+        (recordClick === 'expand' && expands) ||
         (recordClick === 'preview' && !embedded && allows(record, 'view'));
     /**
      * What a press, a release or a click on a row does, as the table's `record_click` says: it follows the row's link
@@ -1182,6 +1215,16 @@ function ListTable({
                 )}
                 {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
                 <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
+                    {live && panel.broadcasting && (
+                        <Suspense>
+                            <DataTableLive
+                                resource={resource.slug}
+                                auto={!!live.auto}
+                                only={[...RECORD_PROPS, 'tabCounts']}
+                                reset={infinite ? RECORD_PROPS : undefined}
+                            />
+                        </Suspense>
+                    )}
                     {!!polling && (
                         <Suspense>
                             <DataTablePolling
@@ -1281,23 +1324,12 @@ function ListTable({
                                                 }}
                                                 trailing={(record) => (
                                                     <>
-                                                        {expansion && rowsContext.expandToggle(record)}
+                                                        {expands && rowsContext.expandToggle(record)}
                                                         {rowsContext.actions(record)}
                                                     </>
                                                 )}
                                                 below={(record) =>
-                                                    expansion &&
-                                                    expanded[key(record)] && (
-                                                        <Suspense>
-                                                            <RowExpansion
-                                                                id={expansionId(key(record))}
-                                                                infolist={expansion}
-                                                                url={base}
-                                                                recordKey={key(record)}
-                                                                title={recordTitle(resource, record)}
-                                                            />
-                                                        </Suspense>
-                                                    )
+                                                    expanded[key(record)] && expansionOf(record, key(record))
                                                 }
                                                 cardProps={(record) => {
                                                     const row = rowsByKey.get(key(record));
@@ -1471,7 +1503,7 @@ function ListTable({
                                                     run.rows.map((row) => {
                                                         const index = rowIndexes.get(row.id) ?? 0;
                                                         const tint = rowTint(row.original, index);
-                                                        const shown = expansion && expanded[row.id];
+                                                        const shown = expands && expanded[row.id];
                                                         return (
                                                             <Fragment key={row.id}>
                                                                 {/* The row whose link was followed shows as chosen while its page loads.
@@ -1546,18 +1578,7 @@ function ListTable({
                                                                             colSpan={visibleColumns}
                                                                             className="p-0"
                                                                         >
-                                                                            <Suspense>
-                                                                                <RowExpansion
-                                                                                    id={expansionId(row.id)}
-                                                                                    infolist={expansion}
-                                                                                    url={base}
-                                                                                    recordKey={row.id}
-                                                                                    title={recordTitle(
-                                                                                        resource,
-                                                                                        row.original,
-                                                                                    )}
-                                                                                />
-                                                                            </Suspense>
+                                                                            {expansionOf(row.original, row.id)}
                                                                         </TableCell>
                                                                     </TableRow>
                                                                 )}
@@ -1648,6 +1669,7 @@ function ListTable({
                 </div>
             )}
             {/* The tabs load beside the list, never around it, so that the list stays mounted as they do. */}
+            {!embedded && <RenderHook hook="listRecordsTabsStart" />}
             {tabbed && (
                 <Suspense
                     fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
@@ -1663,6 +1685,7 @@ function ListTable({
                     />
                 </Suspense>
             )}
+            {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
             {tabbed ? (
                 <div role="tabpanel" id={`${tableId}-panel`} aria-labelledby={tabId(tab)} className="flex flex-col">
                     {list}

@@ -3,14 +3,16 @@
 //! boot then fails once, with a report of every problem: slugs that two resources or pages share or
 //! that the panel's own routes take, empty labels, relationships whose related model has no
 //! resource, actions of one page that share a key binding, and what each resource's `new` found,
-//! such as a field it can't save or a cursor sort by a nullable column. A [`Plugin`](crate::Plugin)'s problems name the plugin, and so do those of its
-//! ID, its schema version and the components it renders, in its custom fields, columns, entries,
-//! widgets, pages and render hooks, that its asset modules don't list. With the application's final
-//! configuration, the boot also checks the disks of the panel's files, which must be configured and
-//! private, and the files of its asset modules, which must be in the public directory.
-//! The panel's [`Renderer`](crate::Renderer) must be chosen, built for this schema version, and
-//! its bundle must hold every file of the contract and every shared module's entry.
-//! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the other checks in a test.
+//! such as a field it can't save or a cursor sort by a nullable column. Each component that the
+//! panel renders, in its custom fields, columns, entries, widgets, pages and render hooks, must be
+//! listed by an asset module that the panel loads. A [`Plugin`](crate::Plugin)'s problems name the
+//! plugin, and so do those of its ID, of its schema version, which its asset modules' bundles must
+//! have been built for, and of the components it renders that its own modules don't list. With the
+//! application's final configuration, the boot also checks the disks of the panel's files, which
+//! must be configured and private, and the files of its asset modules, which must be in the public
+//! directory. The panel's [`Renderer`](crate::Renderer) must be chosen, built for this schema
+//! version, and its bundle must hold every file of the contract and every shared module's entry.
+//! [`assert_panel_boots`](crate::testing::assert_panel_boots) runs the same checks in a test.
 
 use std::borrow::Cow;
 use std::fmt;
@@ -36,12 +38,15 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 5] = [
+pub(crate) const RESERVED_SLUGS: [&str; 8] = [
     "logout",
     "uploads",
     "verify-email",
     "password",
     "database-notifications",
+    "multi-factor-authentication",
+    "queued-runs",
+    "global-search",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
@@ -55,18 +60,33 @@ pub(crate) struct BootChecks {
     plugins: Vec<(&'static str, &'static str)>,
     /// The plugin whose `register` is adding to the panel, if any.
     plugin: Option<PluginScope>,
+    /// The components and page components that the host renders, as `(owner, name, is_page)`.
+    renders: Vec<(String, String, bool)>,
 }
 
 /// What the plugin that is registering has added so far.
 #[derive(Debug, Clone)]
 struct PluginScope {
     id: &'static str,
+    /// The schema version that the plugin says its bundles were built for.
+    schema: u32,
     /// The number of problems before the plugin registered, from which on they are the plugin's.
     problems: usize,
     /// The components and page components that it renders, as `(owner, name, is_page)`.
     renders: Vec<(String, String, bool)>,
-    /// Its asset modules: their targets, and what they list.
-    modules: Vec<(Target, Vec<&'static str>, Vec<&'static str>)>,
+    /// Its asset modules.
+    modules: Vec<PluginModule>,
+}
+
+/// An asset module of a plugin, as its boot checks it: its name, its target, what it lists, and the
+/// schema version that its bundle was built for.
+#[derive(Debug, Clone)]
+struct PluginModule {
+    name: String,
+    target: Target,
+    components: Vec<&'static str>,
+    pages: Vec<&'static str>,
+    schema: Option<u32>,
 }
 
 impl BootChecks {
@@ -149,9 +169,7 @@ impl BootChecks {
     pub(crate) fn custom_page<P: CustomPage>(&mut self, page: &RegisteredPage<P>) {
         let name = short_name::<P>();
         self.slugs.push((self.owner(name), P::SLUG.to_owned()));
-        if let Some(plugin) = &mut self.plugin {
-            plugin.renders.push((name.to_owned(), P::COMPONENT.to_owned(), true));
-        }
+        self.renders(name.to_owned(), P::COMPONENT.to_owned(), true);
         if is_blank(P::TITLE) {
             self.problems
                 .push(format!("{name} has an empty title: give it a `TITLE`"));
@@ -209,8 +227,15 @@ impl BootChecks {
     /// Notes that `owner`, such as a render hook, renders the asset module's component `component`.
     #[cfg(feature = "custom-components")]
     pub(crate) fn component(&mut self, owner: String, component: &str) {
-        if let Some(plugin) = &mut self.plugin {
-            plugin.renders.push((owner, component.to_owned(), false));
+        self.renders(owner, component.to_owned(), false);
+    }
+
+    /// Notes that `owner` renders the asset module's component, or page component, `component`: the
+    /// plugin's, when a plugin adds it, or else the host's.
+    fn renders(&mut self, owner: String, component: String, is_page: bool) {
+        match &mut self.plugin {
+            Some(plugin) => plugin.renders.push((owner, component, is_page)),
+            None => self.renders.push((owner, component, is_page)),
         }
     }
 
@@ -219,9 +244,13 @@ impl BootChecks {
     pub(crate) fn asset_module(&mut self, module: &mut AssetModule) {
         if let Some(plugin) = &mut self.plugin {
             module.plugin = Some(plugin.id);
-            plugin
-                .modules
-                .push((module.target, module.components.clone(), module.pages.clone()));
+            plugin.modules.push(PluginModule {
+                name: module.name(),
+                target: module.target,
+                components: module.components.clone(),
+                pages: module.pages.clone(),
+                schema: module.schema,
+            });
         }
     }
 
@@ -249,6 +278,7 @@ impl BootChecks {
         }
         self.plugin = Some(PluginScope {
             id,
+            schema,
             problems: self.problems.len(),
             renders: Vec::new(),
             modules: Vec::new(),
@@ -257,9 +287,10 @@ impl BootChecks {
     }
 
     /// Ends the registration of the plugin that [`start_plugin`](Self::start_plugin) started, in a
-    /// panel that `renderer` draws: its problems name it, with those of the components it renders
-    /// that none of its asset modules lists for that renderer or as custom elements. Without a
-    /// renderer, which is a problem of its own, every module counts.
+    /// panel that `renderer` draws: its problems name it, with those of its asset modules whose
+    /// bundles weren't built for the schema version that the plugin says, and of the components it
+    /// renders that none of its asset modules lists for that renderer or as custom elements. Without
+    /// a renderer, which is a problem of its own, every module counts.
     pub(crate) fn end_plugin(&mut self, renderer: Option<&PanelRenderer>) {
         let Some(plugin) = self.plugin.take() else {
             return;
@@ -268,15 +299,31 @@ impl BootChecks {
         for problem in &mut self.problems[plugin.problems..] {
             *problem = format!("the `{id}` plugin: {problem}");
         }
+        let schema = plugin.schema;
+        for module in &plugin.modules {
+            let name = &module.name;
+            match module.schema {
+                Some(built) if built == schema => {}
+                Some(built) => self.problems.push(format!(
+                    "the `{id}` plugin says its bundle was built for schema version {schema}, but its asset module \
+                     `{name}` lists version {built}: rebuild the bundle with the `@halogenhq/core` of this Halogen, \
+                     and set the plugin's `SCHEMA` and the module's `schema` to its version"
+                )),
+                None => self.problems.push(format!(
+                    "the `{id}` plugin's asset module `{name}` doesn't say which schema version its bundle was built \
+                     for: list it, as in `.schema({schema})`"
+                )),
+            }
+        }
         let loaded: Vec<_> = plugin
             .modules
             .iter()
-            .filter(|(target, ..)| renderer.is_none_or(|renderer| target.is_loaded_by(renderer.id())))
+            .filter(|module| renderer.is_none_or(|renderer| module.target.is_loaded_by(renderer.id())))
             .collect();
         for (owner, component, is_page) in plugin.renders {
-            let listed = loaded.iter().any(|(_, components, pages)| match is_page {
-                true => pages.contains(&component.as_str()),
-                false => components.contains(&component.as_str()),
+            let listed = loaded.iter().any(|module| match is_page {
+                true => module.pages.contains(&component.as_str()),
+                false => module.components.contains(&component.as_str()),
             });
             if listed {
                 continue;
@@ -308,30 +355,25 @@ impl BootChecks {
         }
     }
 
-    /// Notes the custom fields, columns and entries of `schema`, which `name` adds, when a plugin
-    /// adds it.
+    /// Notes the custom fields, columns and entries of `schema`, which `name` adds.
     fn custom_components(&mut self, name: &str, schema: &impl Serialize) {
-        if let Some(plugin) = &mut self.plugin {
-            let mut found = Vec::new();
-            host_components(&serde_json::to_value(schema).unwrap_or_default(), &mut found);
-            plugin
-                .renders
-                .extend(found.into_iter().map(|component| (name.to_owned(), component, false)));
+        let mut found = Vec::new();
+        host_components(&serde_json::to_value(schema).unwrap_or_default(), &mut found);
+        for component in found {
+            self.renders(name.to_owned(), component, false);
         }
     }
 
-    /// Notes the components of the custom widgets of `widgets`, which `name` shows, when a plugin adds
-    /// it.
+    /// Notes the components of the custom widgets of `widgets`, which `name` shows.
     fn custom_widgets<U, F>(&mut self, name: &str, widgets: &[WidgetConfiguration<U, F>]) {
-        if let Some(plugin) = &mut self.plugin {
-            plugin.renders.extend(widgets.iter().filter_map(|widget| {
-                let component = widget.custom_component()?;
-                Some((
+        for widget in widgets {
+            if let Some(component) = widget.custom_component() {
+                self.renders(
                     format!("{name}'s widget `{}`", widget.name()),
                     component.to_owned(),
                     false,
-                ))
-            }));
+                );
+            }
         }
     }
 
@@ -344,9 +386,9 @@ impl BootChecks {
         }
     }
 
-    /// The slugs that the panel's own paths take, with its login pages' `auth`, and those that two
-    /// resources or pages share.
-    fn slug_problems(&self, auth: &[&str]) -> Vec<String> {
+    /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
+    /// page's, and those that two resources or pages share.
+    fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, (_, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
@@ -358,7 +400,7 @@ impl BootChecks {
                 .filter(|(_, other)| other == slug)
                 .map(|(owner, _)| owner.as_str())
                 .collect();
-            if RESERVED_SLUGS.contains(&slug.as_str()) || auth.contains(&slug.as_str()) {
+            if RESERVED_SLUGS.contains(&slug.as_str()) || own.contains(&slug.as_str()) {
                 problems.push(format!(
                     "{}'s slug `{slug}` is one of the panel's own paths, whose routes would shadow it: give it another",
                     and_list(&owners),
@@ -429,7 +471,19 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .to_owned(),
             ),
         }
+        problems.extend(self.manifest_problems());
+        let stylesheets = self.stylesheets();
+        problems.extend(
+            stylesheets
+                .iter()
+                .filter_map(|stylesheet| stylesheet.problem(&self.content_security_policy)),
+        );
         if let Some(config) = config {
+            problems.extend(
+                stylesheets
+                    .iter()
+                    .filter_map(|stylesheet| stylesheet.file_problem(&config.app)),
+            );
             problems.extend(self.files_disk_problems(&config.filesystems));
             problems.extend(
                 self.loaded_modules()
@@ -442,13 +496,22 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .and_then(|theme| theme.file_problem(&config.app)),
             );
         }
+        problems.extend(self.multi_factor_authentication_problem());
         problems.extend(crate::navigation::problems(self));
         problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;
-        problems.extend(
-            self.checks
-                .slug_problems(&[&auth.login, &auth.request_password_reset, &auth.reset_password]),
-        );
+        // The Activity page's route, which the panel registers before its resources'.
+        let activity = self
+            .activity_log
+            .as_ref()
+            .and_then(|log| log.page.as_ref())
+            .map(|_| "activity");
+        let own: Vec<&str> = [&auth.login, &auth.request_password_reset, &auth.reset_password]
+            .into_iter()
+            .map(|slug| slug.as_ref())
+            .chain(activity)
+            .collect();
+        problems.extend(self.checks.slug_problems(&own));
         if self.dashboard.is_some() && self.home_url.is_some() {
             problems.push(
                 "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \
@@ -523,6 +586,47 @@ impl<U: Authenticatable + Serialize> Panel<U> {
 }
 
 impl<U> Panel<U> {
+    /// The problems of the asset modules' manifests: a host's module that lists another schema
+    /// version, and each component that the host renders and that no module that the panel loads
+    /// lists. Without a renderer, which is a problem of its own, every module counts.
+    fn manifest_problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        for module in self.asset_modules.iter().filter(|module| module.plugin.is_none()) {
+            if let Some(built) = module.schema.filter(|built| *built != schema::VERSION) {
+                problems.push(format!(
+                    "the asset module `{}` lists schema version {built}, but this Halogen's is version {}: rebuild \
+                     it with the `@halogenhq/core` of this Halogen",
+                    module.name(),
+                    schema::VERSION,
+                ));
+            }
+        }
+        let loaded: Vec<&AssetModule> = self
+            .asset_modules
+            .iter()
+            .filter(|module| {
+                self.renderer
+                    .as_ref()
+                    .is_none_or(|renderer| module.target.is_loaded_by(renderer.id()))
+            })
+            .collect();
+        for (owner, component, is_page) in &self.checks.renders {
+            let listed = loaded.iter().any(|module| match is_page {
+                true => module.pages.contains(&component.as_str()),
+                false => module.components.contains(&component.as_str()),
+            });
+            if listed {
+                continue;
+            }
+            let method = if *is_page { "pages" } else { "components" };
+            problems.push(format!(
+                "{owner} renders the component `{component}`, which none of the panel's asset modules lists: \
+                 register it in one, and list it, as in `AssetModule::new::<R>(url).{method}([\"{component}\"])`"
+            ));
+        }
+        problems
+    }
+
     /// The disks of the panel's files that `filesystems` doesn't configure, and those that are public
     /// while the panel doesn't [allow it](Panel::allow_public_files_disk): its own, which defaults to
     /// the default disk, and those that its resources' exports and imports name.
@@ -785,6 +889,19 @@ mod tests {
     }
 
     #[test]
+    fn the_activity_page_takes_its_slug_when_the_panel_lists_the_activity_log() {
+        let checks = slugs(&[("ActivityResource", "activity")]);
+        assert_eq!(
+            checks.slug_problems(&["login", "activity"]),
+            [
+                "ActivityResource's slug `activity` is one of the panel's own paths, whose routes would shadow it: \
+                 give it another"
+            ]
+        );
+        assert!(checks.slug_problems(&["login"]).is_empty());
+    }
+
+    #[test]
     fn a_slug_of_the_panels_own_paths_or_its_login_pages_is_a_problem() {
         let checks = slugs(&[
             ("LoginResource", "login"),
@@ -916,6 +1033,30 @@ mod tests {
 
         filesystems.add_disk("loop", ReadThroughDisk::new("loop", "loop"));
         assert!(panel().files_disk("loop").files_disk_problems(&filesystems).is_empty());
+    }
+
+    #[test]
+    fn the_global_search_waits_at_most_five_seconds_and_keeps_a_key_binding() {
+        use std::time::Duration;
+
+        let panel = || Panel::new(crate::any_user::<User>);
+        assert!(
+            panel()
+                .global_search_debounce(Duration::from_secs(5))
+                .checks
+                .problems
+                .is_empty()
+        );
+        assert_eq!(
+            panel().global_search_debounce(Duration::from_secs(6)).checks.problems,
+            ["the global search can't wait more than 5 seconds for the typing to stop"]
+        );
+        assert_eq!(
+            panel().global_search_key_bindings([]).checks.problems,
+            ["the global search needs a key binding that opens the palette"]
+        );
+        // A panel without a searchable resource shares no search, so that the palette searches nothing.
+        assert!(panel().global_search_schema().is_none());
     }
 
     #[test]

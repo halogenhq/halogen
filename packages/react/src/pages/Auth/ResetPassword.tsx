@@ -1,6 +1,7 @@
 import { translator, type AuthResetPasswordProps, type SharedProps } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { FormRenderer } from '@/components/form-renderer';
+import { RenderHook } from '@/components/render-hook';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
 import { FieldGroup } from '@/components/ui/field';
@@ -34,20 +35,24 @@ function NewPassword({ form, url, token, login }: Props) {
     const store = useFormStore(form.components, 'create', { [panel.loginField]: login });
 
     return (
-        <form
-            noValidate
-            onSubmit={(event) => {
-                event.preventDefault();
-                store.submit('post', url, undefined, (values) => ({ ...values, token, [panel.loginField]: login }));
-            }}
-        >
-            <FieldGroup>
-                <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
-                <SubmitButton pending={store.processing} className="w-full">
-                    {t('auth.password_reset.reset.action')}
-                </SubmitButton>
-            </FieldGroup>
-        </form>
+        <>
+            <RenderHook hook="resetPasswordFormBefore" />
+            <form
+                noValidate
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    store.submit('post', url, undefined, (values) => ({ ...values, token, [panel.loginField]: login }));
+                }}
+            >
+                <FieldGroup>
+                    <FormRenderer store={store} resourceUrl={url} columns={form.columns} />
+                    <SubmitButton pending={store.processing} className="w-full">
+                        {t('auth.password_reset.reset.action')}
+                    </SubmitButton>
+                </FieldGroup>
+            </form>
+            <RenderHook hook="resetPasswordFormAfter" />
+        </>
     );
 }
 

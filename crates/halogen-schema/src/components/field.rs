@@ -97,6 +97,10 @@ pub struct FieldBase {
     /// The value the create page starts with.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default: Option<Value>,
+    /// Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+    /// about it, such as by the focus that a user shows on it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub visible_to: bool,
     /// Shows the field only while the condition holds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub visible_when: Option<Expr>,

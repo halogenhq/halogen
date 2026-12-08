@@ -13,6 +13,9 @@ export const pages = {
     'Halogen/Auth/RequestPasswordReset': () => import('@/pages/Auth/RequestPasswordReset'),
     'Halogen/Auth/ResetPassword': () => import('@/pages/Auth/ResetPassword'),
     'Halogen/Auth/EmailVerificationPrompt': () => import('@/pages/Auth/EmailVerificationPrompt'),
+    'Halogen/Auth/MultiFactorChallenge': () => import('@/pages/Auth/MultiFactorChallenge'),
+    'Halogen/Auth/SetUpRequiredMultiFactorAuthentication': () =>
+        import('@/pages/Auth/SetUpRequiredMultiFactorAuthentication'),
     'Halogen/Dashboard': () => import('@/pages/Dashboard'),
     'Halogen/Error': () => import('@/pages/Error'),
     'Halogen/Pages/Show': () => import('@/pages/Pages/Show'),
@@ -21,6 +24,7 @@ export const pages = {
     'Halogen/Resources/Edit': () => import('@/pages/Resources/Edit'),
     'Halogen/Resources/View': () => import('@/pages/Resources/View'),
     'Halogen/Resources/Related': () => import('@/pages/Resources/Related'),
+    'Halogen/Activity/Index': () => import('@/pages/Activity/Index'),
 } satisfies PageMap;
 
 /** Whether `name` is one of Halogen's own pages. */

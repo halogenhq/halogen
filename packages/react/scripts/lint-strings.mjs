@@ -21,7 +21,7 @@ const sources = {
 // builders' defaults.
 const panelModules = ['auth', 'http', 'i18n', 'form', 'table', 'entries', 'export', 'import'];
 // Modules whose messages are the host's, such as an action's label, but which look up the panel's too.
-const lookupModules = ['action'];
+const lookupModules = ['action', 'activity_log'];
 
 const namingAttributes = new Set([
     'aria-label',

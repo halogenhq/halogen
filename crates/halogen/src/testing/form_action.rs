@@ -26,7 +26,7 @@ use super::{FormData, FormStateResponse};
 /// framework's `TestResponse` assertions read its toast, as
 /// `assert_json_path("notification.status", "warning")`.
 pub struct TestFormAction<M> {
-    request: TestRequest,
+    pub(super) request: TestRequest,
     key: Option<String>,
     state: Map<String, Value>,
     model: PhantomData<fn() -> M>,

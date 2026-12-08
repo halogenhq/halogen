@@ -3,13 +3,16 @@
 #![warn(missing_docs)]
 
 mod action;
+mod activity_log;
 mod args;
 mod blocks;
 mod catalog;
 mod cluster;
 mod columns;
 mod database_notification;
+mod import;
 mod input;
+mod multi_factor_authentication;
 mod options;
 mod page;
 mod relation_manager;
@@ -208,6 +211,9 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 ///   save increments. Without it, `updated_at` versions them, or for a model without one, a hash of
 ///   the edit page's record, which misses changes to the columns the form doesn't show.
 /// - `without_version_check`: saves without checking the record's version.
+/// - `without_activity_log`: leaves the resource's writes out of the panel's activity log. With
+///   one, the View page shows a record's timeline to the users whom the policy's optional
+///   `view_activity(user, record)` allows, or else its `view`.
 /// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
 ///   resource's pages, the panel's `Panel::max_content_width` unless given.
 /// - `input = PostInput`, a `#[derive(halogen::Input)]` struct of the form's extra inputs, which no
@@ -532,6 +538,40 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
         .into()
 }
 
+/// Makes a `#[model]` the table of the panel's activity log, which `halogen:install --activity-log`
+/// writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "activity_log")]
+/// #[halogen::activity_log(user = User)]
+/// pub struct ActivityEntry {
+///     pub id: Ulid,
+///     pub user_id: Option<i64>,
+///     pub panel: String,
+///     pub resource: Option<String>,
+///     pub record_key: Option<String>,
+///     pub event: String,
+///     pub batch: Option<String>,
+///     pub changes: Json<Vec<halogen::events::FieldChange>>,
+///     pub created_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).activity_log::<ActivityEntry>()
+/// ```
+///
+/// The macro implements `halogen::activity_log::ActivityLogStore<User>` for the model, with typed
+/// queries of a panel's entries, newest first, that load each entry's user.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn activity_log(args: TokenStream, item: TokenStream) -> TokenStream {
+    activity_log::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
 /// Makes a `#[model]` the table of the users' saved views of the lists, which `halogen:install
 /// --saved-views` writes with its migration:
 ///
@@ -564,6 +604,49 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
 #[proc_macro_attribute]
 pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
     saved_view::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasAppAuthentication` on a `#[model]` user, whose authenticator app
+/// a panel's app authentication checks codes against. The model needs
+/// `app_authentication_secret: Option<Encrypted<String>>` and `app_authentication_last_step:
+/// Option<i64>`, both `#[serde(skip)]`, and an `email`, which names the account in the app.
+#[proc_macro_derive(HasAppAuthentication)]
+pub fn has_app_authentication(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_app)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
+/// codes stand in for the authenticator app once each. The model needs
+/// `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>`, `#[serde(skip)]`.
+#[proc_macro_derive(HasAppAuthenticationRecovery)]
+pub fn has_app_authentication_recovery(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_recovery)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasEmailAuthentication` on a `#[model]` user, who receives codes by
+/// email. The model needs `has_email_authentication: bool`.
+#[proc_macro_derive(HasEmailAuthentication)]
+pub fn has_email_authentication(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_email)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasPasskeys` on a `#[model]` user, who passes the second factor with
+/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`.
+#[proc_macro_derive(HasPasskeys)]
+pub fn has_passkeys(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_passkeys)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

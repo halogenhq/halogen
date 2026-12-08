@@ -8,11 +8,12 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::auth::multi_factor_authentication;
 use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
 use crate::http::PanelUser;
-use crate::http::handlers::dashboard;
+use crate::http::handlers::{dashboard, multi_factor_challenge};
 use crate::schema::PageComponent;
 
 /// Failed attempts at one login from one IP address.
@@ -55,8 +56,10 @@ pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
 
 /// Logs the user in, `POST {panel}/login`: the form's fields are validated, the page's
 /// [`authenticate`](Login::authenticate) checks the request, then the password and the panel's access
-/// rule, for the login as its field writes it, such as trimmed. Each failure counts against the login's and the address's limits, and a throttled attempt is
-/// invalid input on the login field that names the seconds to wait, so the form stays.
+/// rule, for the login as its field writes it, such as trimmed. Each failure counts against the
+/// login's and the address's limits, and a throttled attempt is invalid input on the login field that
+/// names the seconds to wait, so the form stays. A user who turned a second factor on isn't logged in
+/// yet: the session keeps their challenge, which the login leads to.
 pub async fn login<P: Login>(
     panel: Inject<Panel<P::User>>,
     auth: Auth<P::User>,
@@ -117,6 +120,14 @@ pub async fn login<P: Login>(
         })
         .await?;
     rate_limit::clear(&buckets[0].0).await?;
+
+    // A user with a second factor on logs in once the challenge passes.
+    if let Some(mfa) = &panel.multi_factor_authentication
+        && mfa.is_enabled(&user)
+    {
+        multi_factor_authentication::begin(request.session()?, &panel.path, &user, credentials.remember)?;
+        return Ok(Redirect::to(panel.url(multi_factor_challenge::PATH)));
+    }
 
     auth.login(&user).remember(credentials.remember).await?;
     let actor = serde_json::to_value(user.auth_id())?;

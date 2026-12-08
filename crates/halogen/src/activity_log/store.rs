@@ -1,0 +1,212 @@
+use std::future::Future;
+use std::marker::PhantomData;
+use std::sync::Arc;
+
+use laravel::inertia::ScrollMetadata;
+use serde_json::Value;
+
+use crate::events::FieldChange;
+use crate::resource::BoxFuture;
+
+/// The activity log's table, which the host's model implements with
+/// `#[halogen::activity_log(user = User)]`: typed queries of the panel's entries, newest first.
+pub trait ActivityLogStore<U>: Send + Sync + 'static {
+    /// Writes `activity`, in the transaction of the write that it records, if any.
+    fn record(activity: NewActivity) -> impl Future<Output = laravel::Result<()>> + Send;
+
+    /// A page of `per_page` of the entries of one record of `resource`, newest first, after the
+    /// cursor that the request's `cursor_name` query parameter holds.
+    fn timeline(
+        record: ActivityRecord<'_>,
+        per_page: u64,
+        cursor_name: &str,
+    ) -> impl Future<Output = laravel::Result<ActivityTimelinePage<U>>> + Send;
+
+    /// Up to `query.limit` of the entries that `query` keeps, newest first.
+    fn list(query: &ActivityQuery) -> impl Future<Output = laravel::Result<Vec<StoredActivity<U>>>> + Send;
+
+    /// The users who have an entry in `panel`'s log, whom the Activity page filters by.
+    fn actors(panel: &str) -> impl Future<Output = laravel::Result<Vec<U>>> + Send;
+
+    /// Whether the database has the table, which `halogen:doctor` checks.
+    fn has_table() -> impl Future<Output = laravel::Result<bool>> + Send;
+
+    /// Deletes `panel`'s entries written before `before`, in RFC 3339, which `halogen:prune` asks
+    /// for past the panel's retention, and returns how many it deleted.
+    fn prune(panel: &str, before: &str) -> impl Future<Output = laravel::Result<u64>> + Send;
+}
+
+/// An entry to write: who did what to which record of which panel.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NewActivity {
+    /// The actor's key, as JSON: `null` without one.
+    pub user: Value,
+    /// The panel's path, such as `/admin`.
+    pub panel: String,
+    /// The record's resource, by slug.
+    pub resource: Option<String>,
+    /// The record's primary key, as text.
+    pub record_key: Option<String>,
+    /// `created`, `updated` or `deleted`, an action's wire name, or a security event's name.
+    pub event: String,
+    /// The bulk run that the entry belongs to, which its other records' entries share.
+    pub batch: Option<String>,
+    /// The fields that the write changed, projected and masked.
+    pub changes: Vec<FieldChange>,
+}
+
+/// The record whose timeline a View page shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActivityRecord<'a> {
+    /// The panel's path.
+    pub panel: &'a str,
+    /// The record's resource, by slug.
+    pub resource: &'a str,
+    /// The record's primary key, as text.
+    pub key: &'a str,
+}
+
+/// What the Activity page reads: the entries of a panel, filtered, newest first, before an entry.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ActivityQuery {
+    /// The panel's path.
+    pub panel: String,
+    /// The resources whose entries the query keeps, by slug.
+    pub resources: Vec<String>,
+    /// Whether the query keeps the entries without a record, such as a login's.
+    pub without_record: bool,
+    /// The keys of the actors whose entries the query keeps, as the query string has them: any actor's
+    /// when empty.
+    pub actors: Vec<String>,
+    /// The events that the query keeps: any when empty.
+    pub events: Vec<String>,
+    /// The record key that the entries must have.
+    pub record_key: Option<String>,
+    /// The first moment that the query keeps, in RFC 3339.
+    pub from: Option<String>,
+    /// The last moment that the query keeps, in RFC 3339.
+    pub until: Option<String>,
+    /// The entry before which the query starts, by ID: the newest when `None`.
+    pub before: Option<String>,
+    /// How many entries the query returns at most.
+    pub limit: u64,
+}
+
+/// An entry as the store reads it, with its actor's user when the account still exists.
+#[derive(Debug, Clone, PartialEq)]
+pub struct StoredActivity<U> {
+    /// The entry's ID, a ULID.
+    pub id: String,
+    /// The user who did it, when they still exist.
+    pub actor: Option<U>,
+    /// The record's resource, by slug.
+    pub resource: Option<String>,
+    /// The record's primary key, as text.
+    pub record_key: Option<String>,
+    /// What happened.
+    pub event: String,
+    /// The bulk run of the entry.
+    pub batch: Option<String>,
+    /// How many entries the bulk run of the entry wrote.
+    pub batch_size: Option<u64>,
+    /// The fields that the write changed, as the event carried them.
+    pub changes: Vec<FieldChange>,
+    /// When it happened, in RFC 3339.
+    pub created_at: String,
+}
+
+/// A page of a record's timeline, with the cursors of an infinite scroll prop.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivityTimelinePage<U> {
+    /// The page's entries, newest first.
+    pub entries: Vec<StoredActivity<U>>,
+    /// The page's cursors, as a cursor paginator's `scroll_metadata` gives them.
+    pub scroll: ScrollMetadata,
+}
+
+/// What `halogen:prune` asks of the store, which names no user type.
+pub(crate) trait PruneActivity: Send + Sync {
+    fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64>;
+}
+
+/// The store that `Panel::activity_log` chose, typed by the panel's user but not by its model.
+pub(crate) trait UserActivity<U>: PruneActivity {
+    fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()>;
+
+    fn timeline<'a>(
+        &self,
+        record: ActivityRecord<'a>,
+        per_page: u64,
+        cursor_name: &'a str,
+    ) -> BoxFuture<'a, ActivityTimelinePage<U>>;
+
+    fn list<'a>(&self, query: &'a ActivityQuery) -> BoxFuture<'a, Vec<StoredActivity<U>>>;
+
+    fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>>;
+
+    fn has_table(&self) -> BoxFuture<'static, bool>;
+}
+
+struct Store<S, U>(PhantomData<fn() -> (S, U)>);
+
+impl<S: ActivityLogStore<U>, U: Send + 'static> PruneActivity for Store<S, U> {
+    fn prune<'a>(&self, panel: &'a str, before: &'a str) -> BoxFuture<'a, u64> {
+        Box::pin(S::prune(panel, before))
+    }
+}
+
+impl<S: ActivityLogStore<U>, U: Send + 'static> UserActivity<U> for Store<S, U> {
+    fn record(&self, activity: NewActivity) -> BoxFuture<'static, ()> {
+        Box::pin(S::record(activity))
+    }
+
+    fn timeline<'a>(
+        &self,
+        record: ActivityRecord<'a>,
+        per_page: u64,
+        cursor_name: &'a str,
+    ) -> BoxFuture<'a, ActivityTimelinePage<U>> {
+        Box::pin(S::timeline(record, per_page, cursor_name))
+    }
+
+    fn list<'a>(&self, query: &'a ActivityQuery) -> BoxFuture<'a, Vec<StoredActivity<U>>> {
+        Box::pin(S::list(query))
+    }
+
+    fn actors<'a>(&self, panel: &'a str) -> BoxFuture<'a, Vec<U>> {
+        Box::pin(S::actors(panel))
+    }
+
+    fn has_table(&self) -> BoxFuture<'static, bool> {
+        Box::pin(S::has_table())
+    }
+}
+
+/// The store of the model `S`, for a panel of the users `U`.
+pub(crate) fn of<S: ActivityLogStore<U>, U: Send + 'static>() -> Arc<dyn UserActivity<U>> {
+    Arc::new(Store::<S, U>(PhantomData))
+}
+
+/// A record's primary key as the log keeps it: text as it is, and any other value as its JSON.
+pub fn key_text(key: &Value) -> String {
+    match key {
+        Value::String(text) => text.clone(),
+        key => key.to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_key_is_kept_as_text() {
+        assert_eq!(key_text(&json!(42)), "42");
+        assert_eq!(
+            key_text(&json!("01K7XRWX0E4CMFRGZ8F5T0XFJN")),
+            "01K7XRWX0E4CMFRGZ8F5T0XFJN"
+        );
+    }
+}

@@ -264,6 +264,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         database_transactions,
         version,
         without_version_check,
+        without_activity_log: false,
         max_content_width: None,
         without_sticky_form_actions: false,
         autosave: None,
@@ -273,6 +274,7 @@ fn parse(tokens: TokenStream, model: Path, block: &ItemImpl) -> syn::Result<(Arg
         soft_deletes: None,
         simple: false,
         cluster: None,
+        global_search: None,
     };
     Ok((
         args,
@@ -962,6 +964,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         form_record_actions: quote! {
             let _ = user;
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                key,
                 record,
                 entry_urls,
                 header_actions: ::std::vec::Vec::new(),

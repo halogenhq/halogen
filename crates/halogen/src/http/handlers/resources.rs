@@ -72,6 +72,7 @@ async fn list<U: PanelUser>(
         .filter(|tab| tab.badge_count)
         .map(|tab| tab.name.clone())
         .collect();
+    let has_tab_counts = !counted.is_empty();
     let tab_counts = match counted.is_empty() {
         true => inertia::null(),
         false => {
@@ -95,11 +96,18 @@ async fn list<U: PanelUser>(
     let read_only = schema.table.read_only;
     let infinite = schema.table.infinite_scroll;
     let page = (&resource, &user, &query);
+    // In a panel that broadcasts, each write of a record reloads the rows of a list that pages. A list that
+    // scrolls infinitely merges its rows, which a live prop can't, so its counts alone are live, and the page
+    // reloads its rows from the first page on the event they bring.
+    let listeners = match crate::broadcast::is_connected(panel) {
+        true => crate::broadcast::records_listeners(&panel.path, resource.slug())?,
+        false => Vec::new(),
+    };
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the
     // pages it shows.
     let row_prop = |pick| match infinite {
         true => records_prop(page, pick).merge(),
-        false => records_prop(page, pick),
+        false => live(records_prop(page, pick), &listeners),
     };
     let props = props! {
             resource => schema_prop,
@@ -109,7 +117,7 @@ async fn list<U: PanelUser>(
                     let page = records(&resource, &user, &query);
                     inertia::scroll_with(async move || page.await.map(ScrollPage))
                 }
-                false => records_prop(page, |page| page.records.clone()),
+                false => live(records_prop(page, |page| page.records.clone()), &listeners),
             },
             can => row_prop(|page| json(&page.can)),
             recordUrls => row_prop(|page| json(&page.record_urls)),
@@ -131,8 +139,11 @@ async fn list<U: PanelUser>(
                 async move || page.await.map(|page| with_current_page(query, &page))
             }),
             filterIndicators => records_prop(page, |page| page.filter_indicators.clone()),
-            searchCapped => records_prop(page, |page| page.search_capped),
-            tabCounts => tab_counts,
+            searchCapped => live(records_prop(page, |page| page.search_capped), &listeners),
+            tabCounts => match has_tab_counts {
+                true => live(tab_counts, &listeners),
+                false => tab_counts,
+            },
             canCreate => inertia::lazy(async move || resource.can_create(&user).await),
             headerActions => header_actions,
             actionStates => action_states,
@@ -268,6 +279,14 @@ impl inertia::ProvidesScrollMetadata for ScrollPage {
 /// A value of the page of the list's records as JSON, which the props that a list merges share.
 fn json(value: &impl Serialize) -> Value {
     serde_json::to_value(value).unwrap_or_default()
+}
+
+/// `prop` made live on `listeners`, or as it is without any.
+fn live(prop: Prop, listeners: &[inertia::LiveListener]) -> Prop {
+    match listeners.is_empty() {
+        true => prop,
+        false => crate::broadcast::live(prop, listeners),
+    }
 }
 
 /// A prop of the list that `pick` reads from the page of its records (see [`records`]).
@@ -558,6 +577,7 @@ async fn record_page<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let FormRecord {
+        key: record_key,
         mut record,
         entry_urls,
         header_actions,
@@ -646,6 +666,21 @@ async fn record_page<U: PanelUser>(
             resource.page_heading(&user, page).await
         });
         props = props.with("heading", heading);
+    }
+    // In a panel that broadcasts, the edit form follows the saves that other browsers make, and shows
+    // who else has the record open.
+    let record = match operation {
+        Operation::Edit => {
+            let (record, presence) = crate::broadcast::edit_record(panel, resource.slug(), &record_key, record);
+            if let Some(presence) = presence {
+                props = props.with("presence", presence);
+            }
+            record
+        }
+        _ => inertia::Prop::value(record),
+    };
+    if operation == Operation::View {
+        props = crate::activity_log::timeline::record_props(panel, user, resource, key, props).await?;
     }
     let props = props
         .with("resource", schema_prop)
@@ -787,7 +822,7 @@ pub(super) async fn page_schema<U: PanelUser>(
 /// browser keeps from page to page, under a key that tells apart what each user may see in each
 /// locale with no query: a hash of the visible schema. The list, the create and the record pages
 /// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
-/// of a cluster start with the cluster's.
+/// of a cluster start with the cluster's, and the table of a panel that broadcasts is live.
 fn once_schema<U: PanelUser>(
     panel: &Panel<U>,
     resource: &dyn Resource<U>,
@@ -796,6 +831,10 @@ fn once_schema<U: PanelUser>(
     if let Some(cluster) = resource.cluster() {
         schema.breadcrumbs.insert(0, cluster.breadcrumb(panel));
     }
+    schema.table.live = match panel.broadcasting {
+        true => Some(schema.table.live.unwrap_or_default()),
+        false => None,
+    };
     let mut hasher = DefaultHasher::new();
     serde_json::to_string(&schema)?.hash(&mut hasher);
     let key = format!("halogen.schema.{}.{:016x}", schema.slug, hasher.finish());

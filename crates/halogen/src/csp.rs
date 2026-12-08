@@ -163,6 +163,24 @@ impl ContentSecurityPolicy {
         self
     }
 
+    /// Whether `directive` lets the page load `url`: a path of the panel's own origin, or a URL
+    /// whose origin, scheme or the whole of it a source that the host added names.
+    pub(crate) fn allows(&self, directive: Directive, url: &str) -> bool {
+        if url.starts_with('/') && !url.starts_with("//") {
+            return true;
+        }
+        let scheme = url.split_once(':').map(|(scheme, _)| scheme).unwrap_or_default();
+        self.sources.get(&directive).into_iter().flatten().any(|source| {
+            let source = source.trim_end_matches('/');
+            source == "*"
+                || source.eq_ignore_ascii_case(&format!("{scheme}:"))
+                || url == source
+                || url
+                    .strip_prefix(source)
+                    .is_some_and(|rest| rest.starts_with(['/', '?', '#']))
+        })
+    }
+
     /// Whether the policy reports to the panel's own route, which the panel then registers.
     pub(crate) fn reports_to_panel(&self) -> bool {
         self.reports == Some(Reports::Panel)
@@ -359,6 +377,19 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_source_allows_the_urls_of_its_origin_or_its_scheme() {
+        let csp = ContentSecurityPolicy::default().add(Directive::StyleSrc, ["https://fonts.example.com"]);
+        assert!(csp.allows(Directive::StyleSrc, "/build/extensions.css"));
+        assert!(csp.allows(Directive::StyleSrc, "https://fonts.example.com/css/map.css"));
+        assert!(!csp.allows(Directive::StyleSrc, "https://fonts.example.com.evil.test/map.css"));
+        assert!(!csp.allows(Directive::StyleSrc, "https://cdn.example.com/map.css"));
+        assert!(!csp.allows(Directive::StyleSrc, "//cdn.example.com/map.css"));
+        let https = ContentSecurityPolicy::default().add(Directive::StyleSrc, ["https:"]);
+        assert!(https.allows(Directive::StyleSrc, "https://cdn.example.com/map.css"));
+        assert!(!https.allows(Directive::ImgSrc, "https://cdn.example.com/a.png"));
+    }
 
     #[test]
     fn the_default_policy_runs_only_the_nonced_scripts_and_style_elements() {

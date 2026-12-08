@@ -1,13 +1,14 @@
-//! A resource's records written from a CSV file or an Excel workbook, over a queue batch.
+//! A resource's records written from a CSV file or an Excel workbook, over a durable workflow.
 //!
 //! A resource that has `fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber>`
 //! offers an Import button above its list. Its dialog maps the file's columns to the import's. The
 //! panel reads the file during the request, and refuses it at the first of its caps that it reaches,
 //! of bytes, rows, columns and a cell's bytes, before it reads the rest. It keeps the rows on its files
-//! disk, or the import's [`file_disk`](ImportAction::file_disk), and
-//! dispatches a batch: a job for each
-//! [`chunk_size`](ImportAction::chunk_size) rows, then a callback that notifies the user who asked
-//! for the import with how many rows it wrote, and links them to a CSV file of the rows that failed.
+//! disk, or the import's [`file_disk`](ImportAction::file_disk), in a file for each
+//! [`chunk_size`](ImportAction::chunk_size) rows, and starts the import's workflow (see
+//! [`DurableImport`]): queue batches of a job for each chunk, then a notification that tells the user
+//! who asked for the import how many rows it wrote, and links them to a CSV file of the rows that
+//! failed.
 //!
 //! Each row is written through the resource's form, as the create and edit pages write it: the form's
 //! typed rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds
@@ -16,11 +17,16 @@
 //! access rule again before it writes, and a file of more than [`max_rows`](ImportAction::max_rows)
 //! rows is refused before any is written.
 //!
-//! `#[halogen::resource]` generates the batch's job and callback for each resource in the host crate,
-//! as it does a queued export's (see [`QueuedExport`](crate::export::QueuedExport)).
+//! The workflow survives a worker that stops: a chunk records each row that it wrote in the
+//! [`IMPORTED_ROWS_TABLE`] table, in the transaction of the row's write, so a chunk that runs again
+//! skips the rows already written rather than writing them twice.
+//!
+//! `#[halogen::resource]` generates the workflow, its jobs and its callback for each resource in the
+//! host crate, as it does a queued export's (see [`QueuedExport`](crate::export::QueuedExport)).
 
 mod column;
 pub(crate) mod csv;
+mod workflow;
 #[cfg(feature = "xlsx")]
 mod xlsx;
 
@@ -35,6 +41,8 @@ use serde_json::{Map, Value};
 
 use column::Column;
 pub use column::ImportColumn;
+use laravel::workflow::RunId;
+pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow};
 
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
@@ -493,8 +501,8 @@ impl Importer {
     }
 }
 
-/// An import on its way through a queue batch, which its jobs and its callback carry:
-/// `#[halogen::resource]` dispatches it through [`Resource::queue_import`].
+/// An import on its way through its workflow, which the workflow, its jobs and its callback carry:
+/// `#[halogen::resource]` starts it through [`Resource::queue_import`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QueuedImport {
     id: String,
@@ -517,8 +525,10 @@ struct Failure {
 
 impl QueuedImport {
     /// Keeps `rows`, the file's rows after its header, for the jobs of `user`'s import into the
-    /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's.
-    pub(crate) async fn store<U: Authenticatable>(
+    /// resource `resource`, on the import's file disk, or else on `files_disk`, the panel's, in a
+    /// file for each chunk of them. `mapping` names the cell of a row that each of the import's
+    /// columns reads.
+    pub async fn store<U: Authenticatable>(
         resource: &str,
         user: &U,
         importer: &Importer,
@@ -550,14 +560,20 @@ impl QueuedImport {
         self.rows.div_ceil(self.chunk_size)
     }
 
-    /// The name of the batch, `halogen.import.{resource}`, which `halogen::testing` asserts on.
+    /// The name of each of the import's batches, `halogen.import.{resource}`, which
+    /// `halogen::testing` asserts on.
     pub fn batch_name(&self) -> String {
         format!("halogen.import.{}", self.resource)
     }
 
-    /// Writes the rows of the job `chunk` as `user`, once the panel's access rule and the policy's
-    /// import ability let them in, and keeps those that fail for the callback.
-    pub async fn run_chunk<U: PanelUser>(&self, user: &U, chunk: u64) -> laravel::Result<()> {
+    /// Writes the rows of the job `chunk` as `user` for the workflow's run `run`, once the panel's
+    /// access rule and the policy's import ability let them in, and keeps those that fail for the
+    /// finish. A row that an earlier try of the chunk wrote is skipped, and a cancelled run writes
+    /// nothing more.
+    pub async fn run_chunk<U: PanelUser>(&self, run: RunId, user: &U, chunk: u64) -> laravel::Result<()> {
+        if workflow::is_cancelled(run).await? {
+            return Ok(());
+        }
         let panel = laravel::resolve::<Panel<U>>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(&self.resource)?;
@@ -568,14 +584,21 @@ impl QueuedImport {
         let related = panel.related_resources(resource);
         let disk = self.disk()?;
         let rows: Vec<Vec<String>> = disk.json(&self.input_path(chunk)).await?;
+        let first = chunk * self.chunk_size;
+        let lines = first..first + rows.len() as u64;
+        let written = resource.imported_lines(&self.id, lines.clone()).await?;
         let mut failures = Vec::new();
-        for row in rows {
+        for (line, row) in lines.zip(rows) {
+            if written.contains(&line) {
+                continue;
+            }
             let row = Row {
                 headers: &self.headers,
                 mapping: &self.mapping,
                 cells: &row,
             };
-            let written = write_row(&panel, resource, importer, &related, user, &row).await;
+            let imported = ImportedRow { import: &self.id, line };
+            let written = write_row(&panel, resource, importer, &related, user, &row, Some(imported)).await;
             if let Err(error) = written {
                 failures.push(Failure {
                     error: reason(&panel, &error),
@@ -587,8 +610,9 @@ impl QueuedImport {
             .await
     }
 
-    /// Writes the file of the rows that failed, deletes the jobs' rows, and returns the notification
-    /// that tells the user who asked for the import how it went.
+    /// Writes the file of the rows that failed, and returns the notification that tells the user who
+    /// asked for the import how it went. The jobs' rows stay until the run, once it has sent the
+    /// notification, [discards](Self::discard) them.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
         let disk = self.disk()?;
@@ -617,15 +641,14 @@ impl QueuedImport {
         } else {
             notification = notification.status(Status::Success);
         }
-        disk.delete_directory(&self.work_directory()).await?;
         Ok(notification.body(body))
     }
 
-    /// Deletes the jobs' rows, and returns the notification that tells the user who asked for the
-    /// import that it stopped. The rows written before it stopped stay written.
+    /// The notification that tells the user who asked for the import that it stopped. The rows
+    /// written before it stopped stay written, and the import's files and the record of its rows
+    /// stay, so that `workflow:retry` resumes it, until `halogen:prune` deletes them.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        self.disk()?.delete_directory(&self.work_directory()).await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
             .status(Status::Danger))
@@ -686,7 +709,7 @@ pub(crate) struct Row<'a> {
 
 /// Writes `row` as `user` through `resource`'s form, as a job of the import does: each column's
 /// cell decoded as its field writes it, and a relationship column's looked up among `user`'s
-/// records of the related resource.
+/// records of the related resource. A row of a queued import is `imported`, which the write records.
 pub(crate) async fn write_row<U: PanelUser>(
     panel: &Panel<U>,
     resource: &dyn Resource<U>,
@@ -694,6 +717,7 @@ pub(crate) async fn write_row<U: PanelUser>(
     related: &[(&str, &dyn Resource<U>)],
     user: &U,
     row: &Row<'_>,
+    imported: Option<ImportedRow<'_>>,
 ) -> laravel::Result<()> {
     let mut input = Map::new();
     for (name, index) in row.mapping {
@@ -727,7 +751,7 @@ pub(crate) async fn write_row<U: PanelUser>(
         input.insert(name.clone(), value);
     }
     let written = resource
-        .import_row(user, input, related, panel.database_transactions)
+        .import_row(user, input, related, panel.database_transactions, imported)
         .await?;
     if !written {
         let message = panel.trans("imports.row.no_record", &[]);

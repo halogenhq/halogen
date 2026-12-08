@@ -144,6 +144,8 @@ pub enum RuleKind {
     MaxTime,
     /// A slider's bounds.
     SliderBounds,
+    /// A one-time code input's `length` in digits.
+    Digits,
 }
 
 /// What validates one field: whether it is required and unique, its rules in the order they were
@@ -342,6 +344,12 @@ impl FieldRules {
             Some(rule) => self.add(RuleKind::Color, rule),
             None => self.hex_color(),
         }
+    }
+
+    /// Replaces the rule of the kind `kind`, if the field has one, with `rule`.
+    pub(crate) fn replace(&mut self, kind: RuleKind, rule: Rule) {
+        self.rules.retain(|(known, _)| *known != Some(kind));
+        self.add(kind, rule);
     }
 
     pub(crate) fn input_mode(&mut self, mode: InputMode) {

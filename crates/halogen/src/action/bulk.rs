@@ -8,6 +8,7 @@ use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
 use super::definition::RecordFn;
+use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
@@ -54,6 +55,19 @@ impl Selection {
         query: TableQuery,
     ) -> laravel::Result<Option<Vec<String>>> {
         let max = resource.schema().table.max_selectable_records;
+        self.resolve_up_to(resource, user, query, max).await
+    }
+
+    /// The route keys of the records that the selection holds, as [`resolve`](Self::resolve) finds
+    /// them, but under `max` rather than the table's `max_selectable_records`, as a queued run's
+    /// selection is, under [`MAX_QUEUED_RECORDS`](super::queued::MAX_QUEUED_RECORDS).
+    pub async fn resolve_up_to<U: Send + Sync + 'static>(
+        &self,
+        resource: &dyn Resource<U>,
+        user: &U,
+        query: TableQuery,
+        max: u64,
+    ) -> laravel::Result<Option<Vec<String>>> {
         let keys = match self {
             Self::Keys(keys) => distinct(keys),
             Self::All { except } => {
@@ -772,6 +786,7 @@ pub struct BulkRecordAction<R: ModelResource> {
     titles: Titles,
     requires_version: bool,
     undoable: bool,
+    queued: bool,
     runner: Box<dyn BulkRunner<R>>,
 }
 
@@ -816,6 +831,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             "the bulk action `{}` runs on the selected records: only a record action downloads or makes a copy",
             schema.name,
         );
+        assert_queueable(&schema.name, &definition);
         Self {
             schema,
             visible: definition.visible,
@@ -825,6 +841,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
             titles: definition.titles,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
+            queued: definition.queued,
             runner,
         }
     }
@@ -845,6 +862,22 @@ impl<R: ModelResource> BulkRecordAction<R> {
     /// [`ActionDefinition::requires_version`]).
     pub fn requires_version(&self) -> bool {
         self.requires_version
+    }
+
+    /// Whether the action is a [`BulkCollectionAction`], whose `handle` takes every allowed record at
+    /// once.
+    pub fn handles_all(&self) -> bool {
+        self.runner.handles_all()
+    }
+
+    /// `run`, a queued run of the action, planned for it: in chunks of [`BULK_CHUNK`] keys, one job
+    /// each, or for a [`BulkCollectionAction`], in one job, with the titles of its notification.
+    pub fn plan(&self, run: QueuedRun) -> QueuedRun {
+        let chunk = match self.handles_all() {
+            true => usize::MAX,
+            false => BULK_CHUNK,
+        };
+        run.planned(chunk, self.titles.success.as_ref(), self.titles.failure.as_ref())
     }
 
     /// Whether `user` may run the action on `record`: its `visible` closure shows it, its
@@ -897,7 +930,11 @@ impl<R: ModelResource> BulkRecordAction<R> {
 impl<R: ModelResource<User: PanelUser>> BulkRecordAction<R> {
     /// Counts a run by `user` on the selected records of the resource `slug`, whichever they are,
     /// against the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
+    /// A queued action counts the request that queues it, rather than its jobs.
     pub async fn throttle(&self, user: &R::User, slug: &str) -> laravel::Result<()> {
+        if self.queued && super::queued::is_running() {
+            return Ok(());
+        }
         throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}", self.name())).await
     }
 }

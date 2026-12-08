@@ -11,6 +11,7 @@ use std::hash::{BuildHasher, DefaultHasher, Hash, Hasher, RandomState};
 use std::sync::{Arc, LazyLock};
 
 use laravel::auth::Ability;
+use laravel::inertia;
 use serde_json::Value;
 
 use crate::action::{MenuAction, UserMenuAction};
@@ -1114,7 +1115,31 @@ pub(crate) async fn navigation<U: PanelUser>(
     for item in panel.navigation_items.iter().filter(|item| item.registered().is_none()) {
         entries.extend(item_entry(panel, user, item).await?);
     }
+    entries.extend(activity_entry(panel, user).await?);
     Ok(group(&panel.navigation_groups, entries))
+}
+
+/// The item of the panel's Activity page, for the users whom its ability allows.
+async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<Entry>> {
+    let Some(ability) = panel.activity_log.as_ref().and_then(|log| log.page.as_ref()) else {
+        return Ok(None);
+    };
+    if !ability.check(user).await?.allowed() {
+        return Ok(None);
+    }
+    let url = panel.url("/activity");
+    Ok(Some(Entry {
+        group: None,
+        target: None,
+        parent: None,
+        item: schema::NavigationItem {
+            label: panel.trans("activity.title", &[]),
+            active_pattern: url.clone(),
+            url,
+            icon: Some(Icon::Activity),
+            ..schema::NavigationItem::default()
+        },
+    }))
 }
 
 fn group(declared: &[NavigationGroup], mut entries: Vec<Entry>) -> Vec<schema::NavigationGroup> {
@@ -1264,6 +1289,28 @@ pub(crate) async fn badges<U: PanelUser>(
         badges.extend(item_badge(panel, user, item).await?);
     }
     Ok(badges)
+}
+
+/// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
+/// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
+/// whose badge the user may see reloads them, throttled, in place of the next page's reload.
+pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> laravel::Result<inertia::Prop> {
+    let mut listeners = Vec::new();
+    if crate::broadcast::is_connected(&panel) {
+        for resource in &panel.resources {
+            if resource.should_register_navigation()
+                && resource.navigation_badge(&user).is_some()
+                && resource.can_view_any(&user).await?
+            {
+                listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
+            }
+        }
+    }
+    let prop = inertia::optional(async move || badges(&panel, &user).await);
+    Ok(match listeners.is_empty() {
+        true => prop,
+        false => crate::broadcast::live(prop, &listeners),
+    })
 }
 
 /// Whether an item that `user` may be shown has a badge, which the pages then load.

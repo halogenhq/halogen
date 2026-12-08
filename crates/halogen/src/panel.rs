@@ -12,20 +12,22 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
+use laravel::routing::Router;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
 use crate::action::PageActions;
+use crate::activity_log::{ActivityLog, ActivityLogStore};
 use crate::auth::{
-    AuthRoutes, AuthSlugs, Login, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
-    ResetPassword,
+    AuthRoutes, AuthSlugs, Login, MultiFactorAuthentication, PanelLogin, PanelRequestPasswordReset, PanelResetPassword,
+    RequestPasswordReset, ResetPassword,
 };
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
-use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
+use crate::csp::{ContentSecurityPolicy, Directive, SendContentSecurityPolicy};
 #[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
@@ -39,14 +41,16 @@ use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
-use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source, Stylesheet};
+use crate::render_hook::RegisteredHook;
 use crate::renderer::{PanelRenderer, Renderer};
-use crate::resource::{BoxAbility, Resource};
+use crate::resource::{BoxAbility, BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{
-    self, DatabaseNotificationsPosition, Density, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+    self, DatabaseNotificationsPosition, Density, Icon, IconAlias, Key, KeyBinding, NotificationsPosition,
+    SubNavigationPosition, Width,
 };
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -55,6 +59,10 @@ const LOGIN_RATE_LIMIT: Limit = Limit::per_minute(5);
 
 /// How often the bell reloads the unread count, as Filament's `DatabaseNotifications::$pollingInterval`.
 const DATABASE_NOTIFICATIONS_POLLING_INTERVAL: Duration = Duration::from_secs(30);
+
+/// How long the palette waits for the user to stop typing before it searches the records, as
+/// Filament's `globalSearchDebounce` default.
+const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 
 /// How long the files of queued exports and imports stay unless the panel sets it: a week.
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
@@ -78,6 +86,9 @@ pub struct Panel<U> {
     pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
+    /// The second factors that the login asks for, which
+    /// [`multi_factor_authentication`](Self::multi_factor_authentication) adds.
+    pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     /// Where the create and edit pages go once they save, which
@@ -98,7 +109,20 @@ pub struct Panel<U> {
     /// [`home_url`](Self::home_url) sets.
     pub(crate) home_url: Option<Cow<'static, str>>,
     pub(crate) asset_modules: Vec<AssetModule>,
-    pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
+    pub(crate) render_hooks: Vec<RegisteredHook<U>>,
+    /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Self::stylesheet)
+    /// adds.
+    pub(crate) stylesheets: Vec<Stylesheet>,
+    /// Whether the panel broadcasts its writes, which [`broadcasting`](Self::broadcasting) turns on.
+    pub(crate) broadcasting: bool,
+    /// The host's routes under the panel's middleware, which [`routes`](Self::routes) adds, and those
+    /// of its logged-in users, which [`authenticated_routes`](Self::authenticated_routes) adds.
+    pub(crate) routes: Vec<BoxRoutes>,
+    pub(crate) authenticated_routes: Vec<BoxRoutes>,
+    /// What runs once the application boots, which [`boot_using`](Self::boot_using) adds.
+    pub(crate) boot_using: Vec<BoxBoot<U>>,
+    /// The plugins that the panel registered, which boot with it.
+    pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
     /// The plugins that the panel registers as it registers itself.
@@ -129,6 +153,11 @@ pub struct Panel<U> {
     pub(crate) database_notifications_polling_interval: Option<Duration>,
     /// Where the bell sits, which [`database_notifications_position`](Self::database_notifications_position) sets.
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
+    /// The panel's activity log, which [`activity_log`](Self::activity_log) turns on.
+    pub(crate) activity_log: Option<ActivityLog<U>>,
+    /// The palette's search of the resources' records, unless
+    /// [`without_global_search`](Self::without_global_search) turned it off.
+    pub(crate) global_search: Option<GlobalSearchOptions>,
     /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
@@ -165,6 +194,23 @@ pub struct Panel<U> {
     pub(crate) has_readiness_route: bool,
 }
 
+/// How the command palette searches the panel's records, which the panel's `global_search_*`
+/// methods set.
+#[derive(Debug, Clone)]
+pub(crate) struct GlobalSearchOptions {
+    pub(crate) debounce: Duration,
+    pub(crate) key_bindings: Vec<KeyBinding>,
+}
+
+impl Default for GlobalSearchOptions {
+    fn default() -> Self {
+        Self {
+            debounce: GLOBAL_SEARCH_DEBOUNCE,
+            key_bindings: vec![KeyBinding::primary(Key::K)],
+        }
+    }
+}
+
 /// The page that [`Panel::profile`] made the user's profile, with its item in the user menu.
 #[derive(Clone, Copy)]
 pub(crate) struct Profile {
@@ -181,6 +227,10 @@ pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send
 pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
 /// The URL of a user's avatar, if they have one.
 pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
+/// Registers the host's routes inside the panel's route group.
+pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
+/// Runs once the application boots, with the panel.
+pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -201,6 +251,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             revealable_passwords: true,
             verification: None,
             profile: None,
+            multi_factor_authentication: None,
             encrypt_history: true,
             database_transactions: false,
             create_page_redirect: RedirectPage::Edit,
@@ -214,6 +265,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
+            stylesheets: Vec::new(),
+            broadcasting: false,
+            routes: Vec::new(),
+            authenticated_routes: Vec::new(),
+            boot_using: Vec::new(),
+            registered_plugins: Vec::new(),
             icons: BTreeMap::new(),
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
@@ -232,6 +289,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             database_notifications_position: DatabaseNotificationsPosition::Topbar,
+            activity_log: None,
+            global_search: Some(GlobalSearchOptions::default()),
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
             middleware: MiddlewareGroup::new(),
@@ -265,7 +324,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// bundle's entries.
     ///
     /// The panel fails to boot without a renderer, when `R` was built for another
-    /// [`schema::VERSION`], and when its bundle lacks a file of the contract (`app.js`, `app.css`,
+    /// [`schema::VERSION`](crate::schema::VERSION), and when its bundle lacks a file of the contract (`app.js`, `app.css`,
     /// `fonts.css` and Vite's `manifest.json`) or the entry of a shared module.
     pub fn renderer<R: Renderer>(mut self) -> Self {
         self.renderer = Some(PanelRenderer::of::<R>());
@@ -443,6 +502,38 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         for<'a> &'a U: Into<Address>,
     {
         self.verification = Some(Verification::new());
+        self
+    }
+
+    /// Asks for a second factor after the password, from the providers that the user turned on, such as
+    /// codes from an authenticator app, codes by email or a passkey:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .profile::<EditProfile>()
+    ///     .multi_factor_authentication(
+    ///         MultiFactorAuthentication::new()
+    ///             .app(AppAuthentication::new().recoverable())
+    ///             .email(EmailAuthentication::new())
+    ///             .required_for(AdminPolicy::requires_multi_factor_authentication),
+    ///     )
+    /// ```
+    ///
+    /// The password step then logs nobody in who has a provider on: it leads to
+    /// `{panel}/multi-factor-authentication/challenge`, which logs the user in once a provider accepts
+    /// its answer, at most 5 attempts a minute per user. Every logged-in route asks for the challenge
+    /// too, of a session that logged in anywhere else in the application, and a user whom
+    /// [`required_for`](MultiFactorAuthentication::required_for) covers and who has no provider on
+    /// sees `{panel}/multi-factor-authentication/set-up` until they turn one on. Users turn providers
+    /// on and off on their [`profile`](Self::profile), which the panel fails to boot without.
+    pub fn multi_factor_authentication(mut self, multi_factor_authentication: MultiFactorAuthentication<U>) -> Self {
+        for id in multi_factor_authentication.duplicate_ids() {
+            self.checks.problem(format!(
+                "its multi-factor authentication has two providers with the ID `{id}`, which the challenge can't \
+                 tell apart: give each its own"
+            ));
+        }
+        self.multi_factor_authentication = Some(Arc::new(multi_factor_authentication));
         self
     }
 
@@ -744,12 +835,87 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Links the stylesheet at `url` from every page, after Halogen's own stylesheet, so that its
+    /// rules win over the panel's at equal specificity, as Filament's `Panel::assets` does with a
+    /// `Css` asset: a path of the public directory, such as `/build/print.css`, which the page loads
+    /// at its content hash, or a URL on another origin, such as a web font's, which the panel's
+    /// [`content_security_policy`](Self::content_security_policy) must allow in `style-src`. A
+    /// plugin's stylesheets come with its asset module ([`AssetModule::stylesheets`]).
+    ///
+    /// The panel fails to boot when the URL is neither, when the policy doesn't allow its origin,
+    /// and when the public directory doesn't have the file.
+    pub fn stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.stylesheets.push(Stylesheet::new(url.into()));
+        self
+    }
+
+    /// Mounts the routes that `register` adds under the panel's path and its middleware, the
+    /// session, the locale, Inertia, the CSRF check and the Content Security Policy, for guests and
+    /// users alike, as Filament's `Panel::routes`:
+    ///
+    /// ```ignore
+    /// panel.routes(|route| {
+    ///     route.get("/status", status);
+    /// })
+    /// ```
+    ///
+    /// A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug.
+    pub fn routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.routes.push(Arc::new(register));
+        self
+    }
+
+    /// Mounts the routes that `register` adds under the panel's path for its logged-in users alone:
+    /// behind its middleware and its access rule, as its own pages are, with the host's
+    /// [`auth_middleware`](Self::auth_middleware), as Filament's `Panel::authenticatedRoutes`. A
+    /// guest is sent to the login page, and a user whom the panel denies gets a `403`.
+    pub fn authenticated_routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.authenticated_routes.push(Arc::new(register));
+        self
+    }
+
+    /// Runs `boot` once the application boots, after the panel's boot check passed and its plugins
+    /// booted, with the panel as its plugins made it, as Filament's `Panel::bootUsing`. An error stops
+    /// the application's startup:
+    ///
+    /// ```ignore
+    /// panel.boot_using(|panel| Box::pin(async move {
+    ///     tracing::info!(path = %panel.path(), "The panel is up");
+    ///     Ok(())
+    /// }))
+    /// ```
+    pub fn boot_using<F>(mut self, boot: F) -> Self
+    where
+        F: for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+    {
+        self.boot_using.push(Arc::new(boot));
+        self
+    }
+
+    /// Broadcasts the panel's writes to the other browsers that show what they changed (D28): each
+    /// of a resource's lists refreshes as its records change, behind a "N updated · Refresh" pill
+    /// unless its table refreshes at once ([`Table::auto_refresh`](crate::table::Table::auto_refresh)),
+    /// and the user's notifications sent with
+    /// [`Notification::broadcast`](crate::Notification::broadcast) reach each panel they have open.
+    ///
+    /// The panel's listeners broadcast a [`RecordsChanged`](crate::broadcast::RecordsChanged) after
+    /// each write commits, to everyone but the tab that wrote it, through the application's default
+    /// broadcast connection, which is Reverb's in production. Each list reloads its records under
+    /// its user's own query scope and policy, so the broadcast carries IDs alone. The panel authorizes
+    /// its private channels at `POST {path}/broadcasting/auth`, behind its own middleware, and adds the
+    /// Reverb server's origin to its Content Security Policy's `connect-src`. Without a Reverb
+    /// connection, as with `BROADCAST_CONNECTION=log`, a list polls its records instead.
+    pub fn broadcasting(mut self) -> Self {
+        self.broadcasting = true;
+        self
+    }
+
     /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
     /// navigation items, render hooks and asset modules as the panel registers itself, with its
     /// section of the application's configuration.
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
-    /// for another [`schema::VERSION`], when its section isn't set, when a slug of its resources or
+    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a slug of its resources or
     /// pages is another's, when one of its asset modules doesn't list a component that it renders,
     /// and with any problem of what it adds.
     pub fn plugin<P: Plugin<U> + Default>(mut self) -> Self {
@@ -893,6 +1059,110 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// in the header above the page, its place unless set, or in the sidebar, above the user menu.
     pub fn database_notifications_position(mut self, position: DatabaseNotificationsPosition) -> Self {
         self.database_notifications_position = position;
+        self
+    }
+
+    /// Keeps the panel's activity log in the table of the model `S`, which
+    /// `#[halogen::activity_log]` declares and `halogen:install --activity-log` writes: who created,
+    /// updated or deleted which record, or ran which action on it, with the fields that changed, and
+    /// who logged in or out, reset their password, was denied a page, or exported or imported records.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .activity_log::<ActivityEntry>()
+    ///     .activity_log_page(AdminPolicy::view_activity)
+    /// ```
+    ///
+    /// Each entry of a write is written in the write's transaction, and commits or rolls back with
+    /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
+    /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
+    pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
+        let (page, retention) = self.activity_log.map_or((None, None), |log| (log.page, log.retention));
+        self.activity_log = Some(ActivityLog {
+            store: crate::activity_log::store::of::<S, U>(),
+            page,
+            retention,
+        });
+        self
+    }
+
+    /// Lists the [`activity_log`](Self::activity_log)'s entries on the panel's Activity page, at
+    /// `{panel}/activity`, with an item in the navigation, for the users whom `ability`, a policy
+    /// method without a record such as `AdminPolicy::view_activity`, allows. The page leaves out the
+    /// entries of the records that the user may not `view`. The panel fails to boot when it keeps no
+    /// activity log.
+    pub fn activity_log_page<F, M>(mut self, ability: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        match &mut self.activity_log {
+            Some(log) => log.page = Some(BoxAbility::new(ability)),
+            None => self.checks.problem(
+                "the Activity page lists the panel's activity log: call `activity_log::<S>()` first".to_owned(),
+            ),
+        }
+        self
+    }
+
+    /// Keeps the [`activity_log`](Self::activity_log)'s entries for `retention`, as in
+    /// `.activity_log_retention(1.year())`, rather than forever: `halogen:prune`, which the
+    /// application schedules, deletes the panel's older entries. A span of months or years counts
+    /// back from the moment of the prune on the calendar.
+    ///
+    /// # Panics
+    ///
+    /// When `retention` isn't positive, so that the panel fails to build.
+    #[track_caller]
+    pub fn activity_log_retention(mut self, retention: Span) -> Self {
+        assert!(
+            retention.is_positive(),
+            "the activity log's retention `{retention}` isn't positive"
+        );
+        match &mut self.activity_log {
+            Some(log) => log.retention = Some(retention),
+            None => self
+                .checks
+                .problem("the retention prunes the panel's activity log: call `activity_log::<S>()` first".to_owned()),
+        }
+        self
+    }
+
+    /// Leaves the records out of the command palette, which keeps its pages and actions: the panel
+    /// has no global search, whichever resources list `globally_searchable_attributes`, as Filament's
+    /// `globalSearch(false)`.
+    pub fn without_global_search(mut self) -> Self {
+        self.global_search = None;
+        self
+    }
+
+    /// How long the palette waits for the user to stop typing before it searches the records: 500 ms
+    /// unless set, as Filament's. The panel fails to boot when `debounce` is over 5 seconds, which
+    /// no typing waits for.
+    pub fn global_search_debounce(mut self, debounce: Duration) -> Self {
+        if debounce > Duration::from_secs(5) {
+            self.checks
+                .problem("the global search can't wait more than 5 seconds for the typing to stop".to_owned());
+        }
+        if let Some(search) = &mut self.global_search {
+            search.debounce = debounce;
+        }
+        self
+    }
+
+    /// The keyboard shortcuts that open the command palette and its search, which the top bar's
+    /// search field shows the first of: `[KeyBinding::primary(Key::K)]`, ⌘K or Ctrl+K, unless set.
+    /// The panel fails to boot without one, since the palette is how the keyboard reaches the panel's
+    /// pages.
+    pub fn global_search_key_bindings(mut self, bindings: impl IntoIterator<Item = KeyBinding>) -> Self {
+        let bindings: Vec<KeyBinding> = bindings.into_iter().collect();
+        if bindings.is_empty() {
+            self.checks
+                .problem("the global search needs a key binding that opens the palette".to_owned());
+        }
+        if let Some(search) = &mut self.global_search {
+            search.key_bindings = bindings;
+        }
         self
     }
 
@@ -1079,6 +1349,28 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         })
     }
 
+    /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
+    /// the panel's, so that the host's rules win over its plugins'.
+    pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
+        self.loaded_modules()
+            .flat_map(AssetModule::stylesheet_files)
+            .chain(self.stylesheets.iter().cloned())
+            .collect()
+    }
+
+    /// The palette's search as the pages share it: none when the panel turned it off or none of its
+    /// resources is searchable, so that the endpoint has no route and the palette searches no records.
+    pub(crate) fn global_search_schema(&self) -> Option<schema::GlobalSearch> {
+        let search = self.global_search.as_ref()?;
+        self.resources
+            .iter()
+            .any(|resource| resource.is_globally_searchable())
+            .then(|| schema::GlobalSearch {
+                debounce: u64::try_from(search.debounce.as_millis()).unwrap_or(u64::MAX),
+                key_bindings: search.key_bindings.clone(),
+            })
+    }
+
     pub(crate) fn brand(&self) -> &str {
         self.brand_name.as_deref().unwrap_or_default()
     }
@@ -1094,6 +1386,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         } else {
             laravel::url::to("/")
         }
+    }
+
+    /// What keeps the panel's multi-factor authentication from working: a panel without a
+    /// [`profile`](Self::profile) has nowhere to turn a provider on.
+    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
+        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
+            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+             `.profile::<EditProfile>()`"
+                .to_owned()
+        })
     }
 
     /// Whether `page` is the user's [`profile`](Self::profile).
@@ -1226,6 +1528,18 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
+        if panel.broadcasting {
+            crate::broadcast::listen(app, &panel.path);
+        }
+        if let Some(log) = &panel.activity_log {
+            let without = panel
+                .resources
+                .iter()
+                .filter(|resource| !resource.has_activity_log())
+                .map(|resource| resource.slug().to_owned())
+                .collect();
+            crate::activity_log::listeners::listen(app, &panel.path, Arc::clone(&log.store), without);
+        }
 
         // A panel that can't boot registers no routes, which could collide, so that its boot reports
         // every problem at once.
@@ -1245,9 +1559,19 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
+        if let Some(connection) = panel
+            .broadcasting
+            .then(|| crate::broadcast::connection(app.config(), &panel.path))
+            .flatten()
+        {
+            let origin = crate::broadcast::websocket_origin(&connection);
+            routed.content_security_policy = Arc::new(
+                ContentSecurityPolicy::clone(&panel.content_security_policy).add(Directive::ConnectSrc, [origin]),
+            );
+        }
         routed.middleware = MiddlewareGroup::new()
             .with(SendContentSecurityPolicy(
-                Arc::clone(&panel.content_security_policy),
+                Arc::clone(&routed.content_security_policy),
                 panel.path.clone(),
             ))
             .with(panel.middleware.clone());
@@ -1261,7 +1585,14 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         let panel = app.resolve::<Self>().await?;
         panel
             .check_with(Some(app.config()))
-            .map_err(|error| laravel::Error::msg(error.to_string()))
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        for plugin in &panel.registered_plugins {
+            plugin.boot(&panel, Some(app.config())).await?;
+        }
+        for boot in &panel.boot_using {
+            boot(&panel).await?;
+        }
+        Ok(())
     }
 }
 
@@ -1305,6 +1636,7 @@ impl<U> Clone for Panel<U> {
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,
             profile: self.profile,
+            multi_factor_authentication: self.multi_factor_authentication.clone(),
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             create_page_redirect: self.create_page_redirect,
@@ -1318,6 +1650,12 @@ impl<U> Clone for Panel<U> {
             home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
+            stylesheets: self.stylesheets.clone(),
+            broadcasting: self.broadcasting,
+            routes: self.routes.clone(),
+            authenticated_routes: self.authenticated_routes.clone(),
+            boot_using: self.boot_using.clone(),
+            registered_plugins: self.registered_plugins.clone(),
             icons: self.icons.clone(),
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
@@ -1336,6 +1674,8 @@ impl<U> Clone for Panel<U> {
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             database_notifications_position: self.database_notifications_position,
+            activity_log: self.activity_log.clone(),
+            global_search: self.global_search.clone(),
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
             middleware: self.middleware.clone(),

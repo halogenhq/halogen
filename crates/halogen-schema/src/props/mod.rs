@@ -70,14 +70,18 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 pub use auth::{
-    AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    AppAuthenticationSecret, AppAuthenticationState, AuthEmailVerificationPromptProps, AuthLoginProps,
+    AuthMultiFactorChallengeProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState, MultiFactorAuthenticationState,
+    MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey,
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{
-    BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities, RecordAbility,
-    RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal, RecordUrls, RecordVersions, RelationManagerTab,
-    RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
-    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews, SortLevel, TableLayout, TableQuery, TableState,
+    ActivityIndexProps, BulkActionNames, FileUrls, FilterValue, OptionLabel, OptionLabels, RecordAbilities,
+    RecordAbility, RecordActionStates, RecordGroup, RecordKeyedProps, RecordModal, RecordUrls, RecordVersions,
+    RelationManagerTab, RelationManagerTable, RelationManagerTables, ResourcesCreateProps, ResourcesEditProps,
+    ResourcesIndexProps, ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews, SortLevel, TableLayout,
+    TableQuery, TableState,
 };
 
 use crate::{DatabaseNotification, NavigationBadge, Panel, PanelUser};
@@ -110,6 +114,80 @@ pub struct SharedProps {
     /// scrolled through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotificationPage>,
+    /// The props of the render hooks' components that each visit computes for the user, by their
+    /// `propsKey`, once a page that shows one of them asks for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_hook_props: Option<BTreeMap<String, Value>>,
+    /// The user's runs of queued actions that go on, with their progress, and those that finished
+    /// since the last visit, once: only a user who ran one has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub queued_runs: Option<Vec<QueuedRun>>,
+}
+
+/// A run of a queued action that the user started, as the pages show its progress.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct QueuedRun {
+    /// The run's batch.
+    pub id: String,
+    /// The action's label, such as "Unsubscribe".
+    pub label: String,
+    /// How many records it runs on.
+    pub records: u64,
+    /// How much of it has run, from 0 to 100.
+    pub progress: u8,
+    /// Whether every job of the run has run.
+    pub is_finished: bool,
+    /// Whether the user cancelled it.
+    pub is_cancelled: bool,
+    /// The URL that cancels it, with a `DELETE`.
+    pub cancel_url: String,
+}
+
+/// How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher
+/// protocol: the application's key, never its secret, the server's host and port, and the panel's
+/// route that authorizes the private channels.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Broadcasting {
+    /// The application's key, `REVERB_APP_KEY`.
+    pub key: String,
+    /// The server's host, such as `localhost`.
+    pub ws_host: String,
+    /// The server's port, such as `8080`.
+    pub ws_port: u16,
+    /// Whether the connection is encrypted, `wss`.
+    pub force_tls: bool,
+    /// The URL that authorizes a subscription to a private channel, the panel's
+    /// `{panel}/broadcasting/auth`.
+    pub auth_endpoint: String,
+}
+
+/// A user on a record's presence channel, as the others who have the record open see them: what the
+/// panel shows of them, never their email address.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PresenceMember {
+    /// The ID that the session stores.
+    #[cfg_attr(test, ts(type = "number | string"))]
+    pub id: Value,
+    /// The user's name.
+    pub name: String,
+    /// The URL of the user's avatar, when they have one.
+    pub avatar_url: Option<String>,
+}
+
+/// What a form tells the others on its record's presence channel as the user moves between its
+/// fields: the path of the field they are in, or none once they leave it, and never its value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct FieldFocus {
+    /// The field's path, such as `title`.
+    pub path: Option<String>,
 }
 
 /// The logged-in user, as every page shares them.
@@ -210,6 +288,17 @@ mod tests {
 
     use super::*;
     use crate::tests::round_trip;
+
+    #[test]
+    fn a_focus_carries_the_fields_path_and_never_its_value() {
+        let focus = FieldFocus {
+            path: Some("title".into()),
+        };
+        assert_eq!(round_trip(focus), json!({ "path": "title" }));
+        assert_eq!(round_trip(FieldFocus::default()), json!({ "path": null }));
+        let error = serde_json::from_value::<FieldFocus>(json!({ "path": "title", "value": "Hello" })).unwrap_err();
+        assert!(error.to_string().starts_with("unknown field `value`"), "{error}");
+    }
 
     #[test]
     fn a_keyed_prop_is_named_by_its_prefix() {

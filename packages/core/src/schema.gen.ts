@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
 
 /**
  * The props that every page of the panel shares.
@@ -45,7 +45,17 @@ unreadDatabaseNotificationsCount?: number | null,
  * The user's notifications, newest first, once the drawer asks for them: the pages it has
  * scrolled through.
  */
-databaseNotifications?: DatabaseNotificationPage | null, };
+databaseNotifications?: DatabaseNotificationPage | null,
+/**
+ * The props of the render hooks' components that each visit computes for the user, by their
+ * `propsKey`, once a page that shows one of them asks for them.
+ */
+renderHookProps?: { [key in string]: JsonValue } | null,
+/**
+ * The user's runs of queued actions that go on, with their progress, and those that finished
+ * since the last visit, once: only a user who ran one has them.
+ */
+queuedRuns?: Array<QueuedRun> | null, };
 
 /**
  * The logged-in user, as every page shares them.
@@ -159,6 +169,184 @@ export type AuthEmailVerificationPromptProps = {
 email: string, };
 
 /**
+ * The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
+ * code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
+ * the challenge yet.
+ */
+export type AuthMultiFactorChallengeProps = {
+/**
+ * The providers that the user turned on, in the panel's order, which the page offers a choice
+ * between when there are several.
+ */
+providers: Array<MultiFactorChallengeProvider>,
+/**
+ * The provider that the challenge asks for, by its ID.
+ */
+provider: string,
+/**
+ * Where the answer posts, as `{ provider, code }` or `{ recovery_code }`.
+ */
+url: string,
+/**
+ * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+ */
+resendUrl?: string | null,
+/**
+ * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+ * when the provider is a passkey.
+ */
+passkeyOptions?: unknown,
+/**
+ * Whether the user may answer with one of their recovery codes instead.
+ */
+hasRecovery: boolean,
+/**
+ * Whether the user is logged in already, as after a login elsewhere in the application, so that
+ * the page offers to log out rather than to go back to the login page.
+ */
+isLoggedIn: boolean,
+/**
+ * The login page, which a user who isn't logged in yet may go back to.
+ */
+loginUrl: string, };
+
+/**
+ * A provider of a multi-factor challenge, as the page offers it.
+ */
+export type MultiFactorChallengeProvider = {
+/**
+ * The provider's ID, which the answer names.
+ */
+id: string,
+/**
+ * What the choice between providers calls it, such as "Authenticator app".
+ */
+label: string,
+/**
+ * What the user answers it with.
+ */
+input: MultiFactorChallengeInput, };
+
+/**
+ * What the user answers a provider's challenge with.
+ */
+export type MultiFactorChallengeInput = { "type": "code",
+/**
+ * How many digits the code has.
+ */
+length: number, } | { "type": "passkey" };
+
+/**
+ * The props of the page that a user whom the panel requires multi-factor authentication of sees
+ * until they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
+ */
+export type AuthSetUpRequiredMultiFactorAuthenticationProps = {
+/**
+ * Each provider's state for the user, with its buttons, as the profile shows them.
+ */
+multiFactorAuthentication: MultiFactorAuthenticationState,
+/**
+ * Where "Continue" leads once a provider is on: the page that the user asked for, or else the
+ * panel's home. None while the user has no provider on.
+ */
+continueUrl?: string | null, };
+
+/**
+ * The user's multi-factor authentication, by provider, which the profile's section and the set-up
+ * page show and change. A provider that the panel doesn't offer is left out.
+ */
+export type MultiFactorAuthenticationState = {
+/**
+ * Codes from an authenticator app.
+ */
+app?: AppAuthenticationState | null,
+/**
+ * Codes by email.
+ */
+email?: EmailAuthenticationState | null,
+/**
+ * The user's passkeys.
+ */
+passkeys?: Array<RegisteredPasskey> | null,
+/**
+ * Whether the panel requires the user to keep a provider on.
+ */
+isRequired: boolean, };
+
+/**
+ * The user's app authentication.
+ */
+export type AppAuthenticationState = {
+/**
+ * Whether the user set an authenticator app up.
+ */
+isEnabled: boolean,
+/**
+ * Whether the set-up gives recovery codes.
+ */
+isRecoverable: boolean,
+/**
+ * Whether the user may replace their recovery codes with new ones.
+ */
+canRegenerateRecoveryCodes: boolean,
+/**
+ * How many unused recovery codes the user has.
+ */
+recoveryCodesRemaining: number,
+/**
+ * How many digits the app's codes have.
+ */
+codeLength: number, };
+
+/**
+ * A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`
+ * answers, and which the set-up shows as a QR code of its URL until a code confirms it.
+ */
+export type AppAuthenticationSecret = {
+/**
+ * The secret, in base32, which the user may type into the app.
+ */
+secret: string,
+/**
+ * Its `otpauth://` URL, which the QR code holds.
+ */
+url: string, };
+
+/**
+ * The user's email authentication.
+ */
+export type EmailAuthenticationState = {
+/**
+ * Whether the user turned codes by email on.
+ */
+isEnabled: boolean,
+/**
+ * How many digits the mailed codes have.
+ */
+codeLength: number, };
+
+/**
+ * A passkey that the user registered.
+ */
+export type RegisteredPasskey = {
+/**
+ * The credential's ID, which removing it names.
+ */
+id: string,
+/**
+ * What the user called it.
+ */
+name: string,
+/**
+ * When the user registered it, as an RFC 3339 instant.
+ */
+createdAt: string,
+/**
+ * When it last passed a challenge.
+ */
+lastUsedAt?: string | null, };
+
+/**
  * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
  * sends the shared ones alone.
  */
@@ -233,6 +421,10 @@ formActions: { [key in string]: RecordActionState },
  * follows.
  */
 isProfile: boolean,
+/**
+ * The profile's section of the user's multi-factor authentication, when the panel has it.
+ */
+multiFactorAuthentication?: MultiFactorAuthenticationState | null,
 /**
  * The labels of the records that the form's relationship selects hold, by field.
  */
@@ -486,7 +678,12 @@ heading?: PageHeading,
  * The record's sub-navigation, the pages of the record that the user may open, or else the
  * sub-navigation of the cluster that the resource joins.
  */
-subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * The name of the record's presence channel without its `presence-` prefix, in a panel that
+ * broadcasts: the form shows who else has the record open, and the field each of them is in.
+ */
+presence?: string | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -565,7 +762,21 @@ heading?: PageHeading,
  * The record's sub-navigation, the pages of the record that the user may open, or else the
  * sub-navigation of the cluster that the resource joins.
  */
-subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * Whether the page shows the record's timeline of the panel's activity log, which the user may
+ * see: the resource's policy's `view_activity`, or else its `view`, allows them.
+ */
+hasActivity?: boolean,
+/**
+ * The record's timeline, newest first, a page at a time, which the page asks for as its
+ * Activity section scrolls into view.
+ */
+activity?: ActivityPage | null,
+/**
+ * The panel's Activity page filtered by the record, when the user may open it.
+ */
+activityUrl?: string | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
@@ -602,6 +813,132 @@ subNavigation?: Array<SubNavigationItem>,
  * when the modal opens.
  */
 actionModal?: ActionModal | null, } & RelationManagerTables & WidgetData;
+
+/**
+ * The props of the panel's activity log, `Halogen/Activity/Index`: its entries in a table, newest
+ * first, which filters them by actor, resource, event and date, searches them by record key, and
+ * expands each to its changes.
+ */
+export type ActivityIndexProps = {
+/**
+ * The log's table, as a resource whose slug is the page's path segment, `activity`.
+ */
+resource: Resource,
+/**
+ * The page of entries that the query asks for, each an `ActivityEntry` under `entry` beside the
+ * columns' values.
+ */
+records: Records,
+/**
+ * What the user may do to each entry, which is nothing.
+ */
+can: RecordAbilities,
+/**
+ * Where each entry's row leads: its record's View page, or nowhere.
+ */
+recordUrls: RecordUrls,
+/**
+ * The table's search, sort, filters and page.
+ */
+query: TableQuery, };
+
+/**
+ * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
+ * from it.
+ */
+export type ActivityPage = {
+/**
+ * The page's entries, newest first.
+ */
+data: Array<ActivityEntry>, };
+
+/**
+ * An entry of the activity log, as a viewer sees it.
+ */
+export type ActivityEntry = {
+/**
+ * The entry's ID, a ULID.
+ */
+id: string,
+/**
+ * What the entry records.
+ */
+kind: ActivityKind,
+/**
+ * The event: `created`, `updated` or `deleted`, an action's wire name, or a security event's,
+ * such as `logged_in`.
+ */
+event: string,
+/**
+ * What happened, in the panel's words: "Created", or an action's label.
+ */
+label: string,
+/**
+ * The user who wrote, ran or did it, when the account still exists.
+ */
+actor?: PanelUser | null,
+/**
+ * The slug of the record's resource, when the entry has one.
+ */
+resource?: string | null,
+/**
+ * What one record of the resource is called, such as "post".
+ */
+resourceLabel?: string | null,
+/**
+ * The record's key, when the entry has a record.
+ */
+recordKey?: string | null,
+/**
+ * The record's View page, when the record still exists and the viewer may view it.
+ */
+recordUrl?: string | null,
+/**
+ * How many records the bulk run of the entry wrote, which share its batch.
+ */
+batchSize?: number | null,
+/**
+ * The fields that the write changed and the viewer may see now, in the form's order.
+ */
+changes: Array<ActivityChange>,
+/**
+ * When it happened, in RFC 3339.
+ */
+createdAt: string, };
+
+/**
+ * What an entry of the activity log records.
+ */
+export type ActivityKind = "created" | "updated" | "deleted" | "action" | "bulkAction" | "security";
+
+/**
+ * A field that an entry changed, as the viewer may see it now.
+ */
+export type ActivityChange = {
+/**
+ * The field's name.
+ */
+field: string,
+/**
+ * The field's label.
+ */
+label: string,
+/**
+ * The value before the write, `null` for a create.
+ */
+old: unknown,
+/**
+ * The value after the write, `null` for a delete.
+ */
+new: unknown,
+/**
+ * Whether the model keeps the value secret, so that the change shows that it changed alone.
+ */
+masked?: boolean,
+/**
+ * The form's field, which formats both values as the record's View page would.
+ */
+component?: Component | null, };
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.
@@ -1033,11 +1370,22 @@ icons?: { [key in IconAlias]?: Icon },
  */
 renderHooks?: Array<RenderHookComponent>,
 /**
+ * How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over
+ * Reverb: the lists then refresh as their records change, and the user's notifications reach
+ * each panel they have open.
+ */
+broadcasting?: Broadcasting | null,
+/**
  * The users' notifications, when the panel keeps them: the bell in the header shows the prop
  * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
  * scroll prop `databaseNotifications`.
  */
 databaseNotifications?: DatabaseNotifications | null,
+/**
+ * The global search, when the panel searches its resources' records: the command palette then
+ * searches them as the user types, from the top bar's search field or a key binding.
+ */
+globalSearch?: GlobalSearch | null,
 /**
  * Where a guest logs in, which the error page links to. Only a guest receives it.
  */
@@ -1092,6 +1440,20 @@ pollingInterval?: number | null,
  * Where the bell sits, in the header unless set.
  */
 position?: DatabaseNotificationsPosition, };
+
+/**
+ * How the command palette searches the panel's records.
+ */
+export type GlobalSearch = {
+/**
+ * How long the palette waits for the user to stop typing before it searches, in milliseconds.
+ */
+debounce: number,
+/**
+ * The keyboard shortcuts that open the palette, in one string, each apart by a space, as UI SDK
+ * takes them: `mod+k`. The top bar's search field shows the first.
+ */
+keyBindings: string, };
 
 /**
  * Where the bell that opens the users' notifications sits: in the header, or in the sidebar.
@@ -1346,10 +1708,11 @@ export type Density = "comfortable" | "compact";
  * A place in the panel's layout where a component of an asset module renders, as Filament's
  * `PanelsRenderHook` names them.
  */
-export type RenderHook = "headEnd" | "bodyEnd" | "loginFormBefore" | "loginFormAfter" | "sidebarNavStart" | "sidebarNavEnd" | "contentBefore" | "contentAfter" | "userMenuBefore" | "userMenuAfter";
+export type RenderHook = "headEnd" | "bodyEnd" | "loginFormBefore" | "loginFormAfter" | "requestPasswordResetFormBefore" | "requestPasswordResetFormAfter" | "resetPasswordFormBefore" | "resetPasswordFormAfter" | "sidebarNavStart" | "sidebarNavEnd" | "userMenuBefore" | "userMenuAfter" | "topbarStart" | "topbarEnd" | "tenantMenuBefore" | "tenantMenuAfter" | "globalSearchBefore" | "globalSearchAfter" | "contentBefore" | "contentAfter" | "pageHeaderHeadingBefore" | "pageHeaderHeadingAfter" | "pageHeaderActionsBefore" | "pageHeaderActionsAfter" | "pageHeaderWidgetsBefore" | "pageHeaderWidgetsAfter" | "pageFooterWidgetsBefore" | "pageFooterWidgetsAfter" | "subNavigationBefore" | "subNavigationAfter" | "listRecordsTabsStart" | "listRecordsTabsEnd" | "listRecordsTableBefore" | "listRecordsTableAfter" | "relationManagerBefore" | "relationManagerAfter";
 
 /**
- * A component that a [`RenderHook`] renders, by the name its asset module registers it under.
+ * A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
+ * the pages it renders on.
  */
 export type RenderHookComponent = {
 /**
@@ -1361,9 +1724,112 @@ hook: RenderHook,
  */
 component: string,
 /**
- * What the component receives as `props`.
+ * What the component receives as `props`: `null` for a component whose props each visit
+ * computes, which `propsKey` names.
  */
-props: JsonValue, };
+props: JsonValue,
+/**
+ * The key of the component's props in the optional shared prop `renderHookProps`, which the
+ * page asks for once the component shows, when each visit computes them for the user.
+ */
+propsKey?: string | null,
+/**
+ * The slugs of the resources on whose pages it renders, or every page's when empty.
+ */
+resources?: Array<string>,
+/**
+ * The pages it renders on, or every page when empty.
+ */
+pages?: Array<PageComponent>, };
+
+/**
+ * How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher
+ * protocol: the application's key, never its secret, the server's host and port, and the panel's
+ * route that authorizes the private channels.
+ */
+export type Broadcasting = {
+/**
+ * The application's key, `REVERB_APP_KEY`.
+ */
+key: string,
+/**
+ * The server's host, such as `localhost`.
+ */
+wsHost: string,
+/**
+ * The server's port, such as `8080`.
+ */
+wsPort: number,
+/**
+ * Whether the connection is encrypted, `wss`.
+ */
+forceTls: boolean,
+/**
+ * The URL that authorizes a subscription to a private channel, the panel's
+ * `{panel}/broadcasting/auth`.
+ */
+authEndpoint: string, };
+
+/**
+ * A run of a queued action that the user started, as the pages show its progress.
+ */
+export type QueuedRun = {
+/**
+ * The run's batch.
+ */
+id: string,
+/**
+ * The action's label, such as "Unsubscribe".
+ */
+label: string,
+/**
+ * How many records it runs on.
+ */
+records: number,
+/**
+ * How much of it has run, from 0 to 100.
+ */
+progress: number,
+/**
+ * Whether every job of the run has run.
+ */
+isFinished: boolean,
+/**
+ * Whether the user cancelled it.
+ */
+isCancelled: boolean,
+/**
+ * The URL that cancels it, with a `DELETE`.
+ */
+cancelUrl: string, };
+
+/**
+ * A user on a record's presence channel, as the others who have the record open see them: what the
+ * panel shows of them, never their email address.
+ */
+export type PresenceMember = {
+/**
+ * The ID that the session stores.
+ */
+id: number | string,
+/**
+ * The user's name.
+ */
+name: string,
+/**
+ * The URL of the user's avatar, when they have one.
+ */
+avatarUrl: string | null, };
+
+/**
+ * What a form tells the others on its record's presence channel as the user moves between its
+ * fields: the path of the field they are in, or none once they leave it, and never its value.
+ */
+export type FieldFocus = {
+/**
+ * The field's path, such as `title`.
+ */
+path: string | null, };
 
 /**
  * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>`.
@@ -1502,7 +1968,12 @@ bulkOutcome?: BulkOutcome | null,
  * The option of the related record that a select's option form created or edited, which the
  * select chooses or relabels.
  */
-option?: SelectOption | null, };
+option?: SelectOption | null,
+/**
+ * The recovery codes that setting app authentication up, or replacing the codes, just made,
+ * which the page shows this once.
+ */
+recoveryCodes?: Array<string> | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's
@@ -1575,6 +2046,79 @@ state?: { [key in string]: JsonValue },
  * What changed in how the page shows each field, by field.
  */
 fields?: { [key in string]: FieldPatch }, };
+
+/**
+ * The records of one resource that a global search found, under the resource's plural model label.
+ */
+export type GlobalSearchResultGroup = {
+/**
+ * The resource's slug.
+ */
+resource: string,
+/**
+ * The resource's plural model label, as "blog posts".
+ */
+label: string,
+/**
+ * The records found, in the order the resource's query returned them.
+ */
+results: Array<GlobalSearchResult>, };
+
+/**
+ * A record that a global search found: what the resource chose to show of it, and never the record
+ * itself.
+ */
+export type GlobalSearchResult = {
+/**
+ * The record's title.
+ */
+title: string,
+/**
+ * The page the result opens: the record's View or Edit page, or the resource's own URL for it.
+ */
+url: string,
+/**
+ * The lines under the title, in order, as "Author: Ann".
+ */
+details?: Array<GlobalSearchResultDetail>,
+/**
+ * The links beside the result.
+ */
+actions?: Array<GlobalSearchResultAction>, };
+
+/**
+ * A line under a global search result's title.
+ */
+export type GlobalSearchResultDetail = {
+/**
+ * What the value is, as "Author".
+ */
+label: string,
+/**
+ * The value.
+ */
+value: string, };
+
+/**
+ * A link beside a global search result, from a URL action of the resource.
+ */
+export type GlobalSearchResultAction = {
+/**
+ * The action's name, unique among the result's actions.
+ */
+name: string,
+/**
+ * The link's text.
+ */
+label: string,
+/**
+ * The URL it opens, relative or of a scheme that the panel links to.
+ */
+url: string,
+/**
+ * Whether it opens in a new tab.
+ */
+shouldOpenUrlInNewTab?: boolean, };
 
 /**
  * A model managed by a panel.
@@ -2194,7 +2738,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
 
 /**
  * The props every built-in field has.
@@ -2313,6 +2857,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -2587,8 +3136,8 @@ deselectRecordsAfterCompletion?: boolean,
  */
 selectedRecordsField?: string | null,
 /**
- * Whether the action runs on the queue, reporting its progress, rather than during the request.
- * Always false in v1, which runs every action during the request.
+ * Whether the action runs on the queue rather than during the request: its run answers at once,
+ * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
  */
 queued?: boolean,
 /**
@@ -2894,6 +3443,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -3120,6 +3674,189 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * A one-time code of digits, one box per digit, which takes a pasted or autofilled code whole: a
+ * sign-in code from an authenticator app or an email.
+ */
+export type OneTimeCodeInput = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * How many digits the code has, one box each.
+ */
+length: number,
+/**
+ * Whether the form submits once every digit is in, as a sign-in challenge does.
+ */
+submitOnCompletion?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Responsive<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -3405,6 +4142,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -3692,6 +4434,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -3876,6 +4623,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -4111,6 +4863,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -4274,6 +5031,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -4469,6 +5231,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -4630,6 +5397,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -5804,6 +6576,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6006,6 +6783,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6203,6 +6985,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6380,6 +7167,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -6568,6 +7360,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -6770,6 +7567,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -7431,6 +8233,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -7705,6 +8512,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -8016,6 +8828,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -8280,6 +9097,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -8556,6 +9378,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -8853,6 +9680,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -9021,6 +9853,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -9482,6 +10319,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -11673,8 +12515,8 @@ deselectRecordsAfterCompletion?: boolean,
  */
 selectedRecordsField?: string | null,
 /**
- * Whether the action runs on the queue, reporting its progress, rather than during the request.
- * Always false in v1, which runs every action during the request.
+ * Whether the action runs on the queue rather than during the request: its run answers at once,
+ * and the shared `queuedRuns` prop reports its progress until a notification sums it up.
  */
 queued?: boolean,
 /**

@@ -19,7 +19,8 @@ pub struct {{ plugin }};
 
 impl Plugin<{{ user }}> for {{ plugin }} {
     const ID: &'static str = "{{ id }}";
-    const SCHEMA: u32 = halogen::schema::VERSION;
+    // The schema version that the bundle in `dist` was built for, which its asset module lists too.
+    const SCHEMA: u32 = {{ schema }};
     type Config = {{ plugin }}Config;
 
     fn register(&self, panel: Panel<{{ user }}>, _config: &{{ plugin }}Config) -> Panel<{{ user }}> {

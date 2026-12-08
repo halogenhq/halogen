@@ -5,11 +5,12 @@ use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 use syn::{Expr, ExprCall, ExprMethodCall, Ident, ImplItem, ItemFn, ItemImpl, LitStr, Type};
 
-use crate::args::Args;
+use crate::args::{Args, GlobalColumn};
 use crate::columns::{
     BoundColumns, EntryRelation, ManyRelationship, RelatedColumn, RelationColumn, RelationValue, Relationship,
     ShownColumns, bound_columns, chain_root, entry_relations, is_has_many, is_relationship_constraint, shown_columns,
 };
+use crate::import::ImportCode;
 use crate::relation_manager::Manager;
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -762,9 +763,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         search_keys: relation_search_keys,
     } = relations(resource, &relation_columns, &export_relations);
     let mut search_columns = table_columns.clone();
+    // The global search looks in its model columns through `search_condition` too.
+    let global_columns = args.global_search.iter().flat_map(|global| &global.columns);
+    let global_model_columns = global_columns.filter_map(|column| match column {
+        GlobalColumn::Model(column) => Some(column.clone()),
+        GlobalColumn::Relation { .. } => None,
+    });
     for column in ["searchable", "searchable_by"]
         .into_iter()
         .flat_map(|method| named_columns(model, table, method))
+        .chain(global_model_columns)
     {
         if !search_columns.contains(&column) {
             search_columns.push(column);
@@ -1417,35 +1425,125 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => quote!(::core::option::Option::None),
     };
     // A notification of a queue batch's callback, sent to a user who receives the panel's database
-    // notifications. The panel's export and import ask for them before they dispatch the batch, so a
-    // user who doesn't receive them never gets here.
+    // notifications. The panel's export and import ask for them before they dispatch the batch, and a
+    // queued action's run checks it, so a user who doesn't receive them never gets here.
     let notify = quote! {
         struct Notifies<'a, T>(&'a T);
 
         trait Sends {
+            fn can_send(&self) -> ::laravel::Result<()>;
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
         }
 
         impl<T: ::laravel::notification::Receives<::halogen::Database> + Sync> Sends for Notifies<'_, T> {
+            fn can_send(&self) -> ::laravel::Result<()> {
+                ::core::result::Result::Ok(())
+            }
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
                 notification.send_to_database(self.0).await
             }
         }
 
         trait CannotSend {
+            fn can_send(&self) -> ::laravel::Result<()>;
+
             async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()>;
         }
 
         impl<T> CannotSend for &Notifies<'_, T> {
-            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
-                let _ = notification;
+            fn can_send(&self) -> ::laravel::Result<()> {
                 ::core::result::Result::Err(::laravel::Error::msg(
                     "the panel's user doesn't receive database notifications: add `#[halogen::database_notification]`",
                 ))
             }
+
+            async fn send(&self, notification: ::halogen::Notification) -> ::laravel::Result<()> {
+                let _ = notification;
+                self.can_send()
+            }
         }
     };
-    let notify = (export.is_some() || import.is_some()).then_some(notify);
+    let notify = manager.is_none().then_some(notify);
+    // The jobs of the resource's queued actions (P39): a job for each chunk of a run's records, and
+    // the batch's callback, which notifies the user who ran the action.
+    let queued_job = format_ident!("{resource}QueuedRun");
+    let queued_finished = format_ident!("{resource}QueuedRunFinished");
+    let queued_items = manager.is_none().then(|| {
+        quote! {
+            impl ::halogen::action::QueuedActions for #resource {
+                type Job = #queued_job;
+                type Finished = #queued_finished;
+            }
+
+            /// A job of a queued action's run, on one chunk of its records.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #queued_job {
+                user: #user,
+                run: ::halogen::action::QueuedRun,
+                chunk: u64,
+            }
+
+            #[::laravel::queue::job]
+            impl #queued_job {
+                async fn handle(self) -> ::laravel::Result<()> {
+                    ::halogen::macro_support::run_chunk(&self.user, &self.run, self.chunk).await
+                }
+            }
+
+            /// The callback of a queued action's batch, which notifies the user who ran the action of
+            /// what it did, once every job has run or the run was cancelled.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #queued_finished {
+                user: #user,
+                run: ::halogen::action::QueuedRun,
+            }
+
+            #[::laravel::queue::callback]
+            impl #queued_finished {
+                async fn finally(self, batch: &::laravel::queue::Batch) -> ::laravel::Result<()> {
+                    let notification = ::halogen::macro_support::finish_run(&self.user, &self.run, batch).await?;
+                    (&Notifies(&self.user)).send(notification).await
+                }
+            }
+        }
+    });
+    let queue_method = manager.is_none().then(|| {
+        quote! {
+            fn queue_run<'a>(
+                &'a self,
+                user: &'a #user,
+                run: ::halogen::action::QueuedRun,
+            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move {
+                    (&Notifies(user)).can_send()?;
+                    let run = match run.kind() {
+                        ::halogen::action::QueuedKind::Bulk => self.toolbar_actions.find(run.action())?.plan(run),
+                        ::halogen::action::QueuedKind::Record { .. } => run,
+                    };
+                    let jobs: ::std::vec::Vec<#queued_job> = (0..run.chunks())
+                        .map(|chunk| #queued_job {
+                            user: ::core::clone::Clone::clone(user),
+                            run: run.chunk(chunk),
+                            chunk,
+                        })
+                        .collect();
+                    // A job that fails leaves the others to run: the notification counts its records
+                    // as not run.
+                    let batch = ::laravel::queue::batch(jobs)
+                        .name(run.batch_name())
+                        .allow_failures()
+                        .finally(#queued_finished {
+                            user: ::core::clone::Clone::clone(user),
+                            run: ::core::clone::Clone::clone(&run),
+                        })
+                        .await?;
+                    ::halogen::macro_support::follow_run(user, &run, batch).await
+                })
+            }
+        }
+    });
     // The columns that an import looks a record up by: its own form's, to update a record, and a
     // related resource's, for a relationship column.
     let mut lookup_columns = columns.clone();
@@ -1458,9 +1556,46 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let export_finished = format_ident!("{resource}ExportFinished");
     let export_items = export.as_ref().map(|_| {
         quote! {
-            /// A job of a queued export, which writes the rows of one chunk of the records.
-            #[derive(::laravel::queue::Queueable)]
-            struct #export_chunk {
+            /// The pages of the records whose keys are `keys`, in that order, among `matching`'s:
+            /// those of a queued export's job, which its plan froze. A record that left `matching`
+            /// since, as one deleted, out of the user's scope or of the export's filters now, is left
+            /// out.
+            fn frozen_pages(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key>,
+                shown: ::std::vec::Vec<::std::string::String>,
+                slug: ::std::string::String,
+            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
+                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
+                    let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                    let key = <ResourceModel as ::laravel::model::Model>::META.key;
+                    for wanted in keys.chunks(::halogen::export::CHUNK_SIZE as usize) {
+                        let builder = eager(::core::clone::Clone::clone(&matching), &shown).filter(key.is_in(wanted.to_vec()));
+                        let found: ::std::vec::Vec<ResourceModel> =
+                            ::halogen::macro_support::Trace::new(&slug, "export").query(builder.get()).await?;
+                        let mut by_key = ::std::collections::HashMap::with_capacity(found.len());
+                        for model in found {
+                            by_key.insert(key_value(&model)?.to_string(), model);
+                        }
+                        let mut page = ::std::vec::Vec::with_capacity(by_key.len());
+                        for wanted in wanted {
+                            if let ::core::option::Option::Some(model) = by_key.remove(&::halogen::json::to_value(wanted)?.to_string()) {
+                                page.push(model);
+                            }
+                        }
+                        yield page;
+                    }
+                })
+            }
+
+            impl ::halogen::export::ExportJobs for #resource {
+                type Chunk = #export_chunk;
+                type Finished = #export_finished;
+            }
+
+            /// A job of a queued export, which writes the rows of one range of the records.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #export_chunk {
                 user: #user,
                 export: ::halogen::export::QueuedExport,
                 chunk: u64,
@@ -1474,9 +1609,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The callback of a queued export's batch, which writes the file and notifies the user who
-            /// asked for it.
-            #[derive(::laravel::queue::Queueable)]
-            struct #export_finished {
+            /// asked for it, and once every job has run, deletes the jobs' parts.
+            #[derive(::core::clone::Clone, ::laravel::queue::Queueable)]
+            pub struct #export_finished {
                 user: #user,
                 export: ::halogen::export::QueuedExport,
             }
@@ -1493,11 +1628,36 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let notification = self.export.fail::<#user>().await?;
                     (&Notifies(&self.user)).send(notification).await
                 }
+
+                async fn finally(self) -> ::laravel::Result<()> {
+                    self.export.clean_up().await
+                }
             }
 
             impl #resource {
-                /// Writes the rows of the queued export's job `chunk`, once the panel's access rule
-                /// and the policy's export ability still let `user` in, with the columns they see.
+                /// `export` with its records frozen: their keys, in the list's order, which one query
+                /// reads, split into ranges of `RANGE_ROWS`, one for each job.
+                async fn plan_export(
+                    &self,
+                    user: &#user,
+                    export: ::halogen::export::QueuedExport,
+                ) -> ::laravel::Result<::halogen::export::QueuedExport> {
+                    let scope = self.current_scope();
+                    let table = self.table.visible_to(user).await?;
+                    let mut request = ::core::clone::Clone::clone(export.request());
+                    request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
+                    let sort = Sort::of(&table, &request.query)?;
+                    let matching = self.exported(&table, &request, user, scope).await?;
+                    let key = qualified(<ResourceModel as ::laravel::model::Model>::META.key.name());
+                    let keys = in_order(matching, &sort)
+                        .select_column(key)
+                        .cursor::<<ResourceModel as ::laravel::model::Model>::Key>();
+                    export.freeze(keys).await
+                }
+
+                /// Writes the rows of the queued export's job `chunk`, the records of its range, once
+                /// the panel's access rule and the policy's export ability still let `user` in, with
+                /// the columns they see.
                 async fn export_chunk(
                     &self,
                     user: &#user,
@@ -1509,28 +1669,28 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         return ::core::result::Result::Err(::laravel::abort(404));
                     };
                     let scope = self.current_scope();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
+                    let slug = ::halogen::Resource::<#user>::slug(self);
+                    let trace = ::halogen::macro_support::Trace::new(slug, "export");
                     trace
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
                     let table = self.table.visible_to(user).await?;
                     let sheet = export.sheet(action.sheet(&table))?;
-                    let shown = sheet.names();
-                    let (offset, limit) = export.records_of(chunk);
+                    let shown: ::std::vec::Vec<::std::string::String> =
+                        sheet.names().into_iter().map(::std::string::String::from).collect();
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
-                    let request = &request;
-                    let models = match limit {
-                        0 => ::std::vec::Vec::new(),
-                        limit => {
-                            let matching = self.exported(&table, request, user, scope).await?;
-                            let page = eager(sorted(matching, &table, &request.query)?, &shown).offset(offset).limit(limit);
-                            trace.query(page.get()).await?
-                        }
-                    };
+                    let matching = self.exported(&table, &request, user, scope).await?;
+                    let pages = frozen_pages(
+                        matching,
+                        export.keys(chunk).await?,
+                        ::core::clone::Clone::clone(&shown),
+                        ::std::string::String::from(slug),
+                    );
                     export
-                        .write_chunk(chunk, &sheet, &models, |model: &ResourceModel| {
+                        .write_part(chunk, sheet, pages, move |model: &ResourceModel| {
+                            let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
                             let mut record = to_json(model)?;
                             if let Value::Object(attributes) = &mut record {
                                 attributes.extend(relation_values(model, &shown)?);
@@ -1619,6 +1779,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 export: ::halogen::export::QueuedExport,
             ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
                 ::std::boxed::Box::pin(async move {
+                    let export = self.plan_export(user, export).await?;
                     let jobs: ::std::vec::Vec<#export_chunk> = (0..export.chunks())
                         .map(|chunk| #export_chunk {
                             user: ::core::clone::Clone::clone(user),
@@ -1634,6 +1795,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .name(export.batch_name())
                         .then(finished())
                         .catch(finished())
+                        .finally(finished())
                         .await?;
                     ::core::result::Result::Ok(())
                 })
@@ -1641,6 +1803,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
     });
     let share_views_method = manager.is_none().then(|| crate::saved_view::share_views_method(user));
+    let activity_methods = manager
+        .is_none()
+        .then(|| crate::activity_log::resource_methods(user, args.without_activity_log));
     let ability_method = (export.is_some() || import.is_some()).then(|| {
         quote! {
             fn can<'a>(
@@ -1659,137 +1824,20 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
         }
     });
-    let import_chunk = format_ident!("{resource}ImportChunk");
-    let import_finished = format_ident!("{resource}ImportFinished");
-    let import_items = import.as_ref().map(|_| {
-        quote! {
-            /// A job of an import, which writes the rows of one chunk of the file.
-            #[derive(::laravel::queue::Queueable)]
-            struct #import_chunk {
-                user: #user,
-                import: ::halogen::import::QueuedImport,
-                chunk: u64,
-            }
-
-            // Once at most: a row's write isn't idempotent, so a retry would write the rows that the
-            // attempt before it had written again, and a job reclaimed from a stopped worker fails
-            // rather than running twice. The batch's `catch` then says that the written rows stay.
-            #[::laravel::queue::job(tries = 1)]
-            impl #import_chunk {
-                async fn handle(self) -> ::laravel::Result<()> {
-                    self.import.run_chunk(&self.user, self.chunk).await
-                }
-            }
-
-            /// The callback of an import's batch, which writes the failed rows and notifies the user
-            /// who asked for the import.
-            #[derive(::laravel::queue::Queueable)]
-            struct #import_finished {
-                user: #user,
-                import: ::halogen::import::QueuedImport,
-            }
-
-            #[::laravel::queue::callback]
-            impl #import_finished {
-                async fn then(self) -> ::laravel::Result<()> {
-                    let notification = self.import.finish::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await
-                }
-
-                async fn catch(self, error: &::laravel::Error) -> ::laravel::Result<()> {
-                    let _ = error;
-                    let notification = self.import.fail::<#user>().await?;
-                    (&Notifies(&self.user)).send(notification).await
-                }
-            }
-        }
-    });
-    let import_methods = import.as_ref().map(|_| {
-        quote! {
-            fn importer(&self) -> ::core::option::Option<&::halogen::import::Importer> {
-                self.import.as_ref().map(::halogen::import::ImportAction::importer)
-            }
-
-            fn import_row<'a>(
-                &'a self,
-                user: &'a #user,
-                mut input: Map<String, Value>,
-                related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
-                database_transactions: bool,
-            ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
-                ::std::boxed::Box::pin(async move {
-                    let ::core::option::Option::Some(import) = &self.import else {
-                        return ::core::result::Result::Err(::laravel::abort(404));
-                    };
-                    let importer = import.importer();
-                    let scope = self.current_scope();
-                    let resolved = match importer.resolve_column() {
-                        ::core::option::Option::Some(name) => {
-                            // The value that the form's field writes, such as an address lowercased.
-                            let value = input.get(name).cloned().unwrap_or(Value::Null);
-                            let value = match self.form.fields().find(|field| field.name() == name) {
-                                ::core::option::Option::Some(field) => field.dehydrate_state(value),
-                                ::core::option::Option::None => value,
-                            };
-                            match lookup_literal(name, value) {
-                                ::core::option::Option::Some(value) => {
-                                    first(scoped(user, scope).filter(column(name).eq(value))).await?
-                                }
-                                ::core::option::Option::None => ::core::option::Option::None,
-                            }
-                        }
-                        ::core::option::Option::None => ::core::option::Option::None,
-                    };
-                    match resolved {
-                        ::core::option::Option::Some(record) => {
-                            // The update writes the file's columns alone, and the record keeps the rest.
-                            let key = route_key(&to_json(&record)?)?;
-                            let names: ::std::vec::Vec<::std::string::String> = input.keys().cloned().collect();
-                            let imported: ::std::vec::Vec<&str> =
-                                names.iter().map(::std::string::String::as_str).collect();
-                            self.update_input(user, &key, input, related, database_transactions, ::core::option::Option::Some(&imported))
-                                .await?;
-                        }
-                        ::core::option::Option::None if import.is_update_only() => {
-                            return ::core::result::Result::Ok(false);
-                        }
-                        ::core::option::Option::None => {
-                            importer.fill(&mut input);
-                            self.store_input(user, input, related, database_transactions, ::core::option::Option::Some(&importer.names()))
-                                .await?;
-                        }
-                    }
-                    ::core::result::Result::Ok(true)
-                })
-            }
-
-            fn queue_import<'a>(
-                &'a self,
-                user: &'a #user,
-                import: ::halogen::import::QueuedImport,
-            ) -> ::halogen::macro_support::BoxFuture<'a, ()> {
-                ::std::boxed::Box::pin(async move {
-                    let jobs: ::std::vec::Vec<#import_chunk> = (0..import.chunks())
-                        .map(|chunk| #import_chunk {
-                            user: ::core::clone::Clone::clone(user),
-                            import: ::core::clone::Clone::clone(&import),
-                            chunk,
-                        })
-                        .collect();
-                    let finished = || #import_finished {
-                        user: ::core::clone::Clone::clone(user),
-                        import: ::core::clone::Clone::clone(&import),
-                    };
-                    ::laravel::queue::batch(jobs)
-                        .name(import.batch_name())
-                        .then(finished())
-                        .catch(finished())
-                        .await?;
-                    ::core::result::Result::Ok(())
-                })
-            }
-        }
-    });
+    let ImportCode {
+        items: import_items,
+        methods: import_methods,
+    } = match &import {
+        Some(_) => crate::import::import_code(resource, user),
+        None => ImportCode {
+            items: TokenStream::new(),
+            methods: TokenStream::new(),
+        },
+    };
+    let GlobalSearchCode {
+        items: global_search_items,
+        methods: global_search_methods,
+    } = global_search(&args, resource, &block.items, manager.is_some())?;
 
     // A nested resource is neither simple nor in a cluster, which `Args::parse` refuses.
     let is_simple = args.simple.then(|| {
@@ -2134,9 +2182,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 #ability_method
                 #share_views_method
+                #activity_methods
                 #export_method
+                #queue_method
 
                 #import_methods
+                #global_search_methods
 
                 fn find_key<'a>(
                     &'a self,
@@ -2255,7 +2306,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, ::core::option::Option::None))
+                    self.store_input(user, input, related, database_transactions, ::core::option::Option::None)
                 }
 
                 fn update<'a>(
@@ -2266,7 +2317,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
-                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
+                    self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None)
                 }
 
                 fn transaction<'a>(
@@ -2355,121 +2406,53 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 /// Creates a record from `input`, as the create page writes it, or an import's row with
                 /// its columns, `imported`. The form writes an import's columns even when it shows them
                 /// disabled or read-only.
-                async fn store_input(
-                    &self,
-                    user: &#user,
+                ///
+                /// Boxed, as is `update_input`: on the `sync` queue an import's whole run nests inside the
+                /// request that starts it, and each caller's stack would otherwise hold the write's future.
+                fn store_input<'a>(
+                    &'a self,
+                    user: &'a #user,
                     input: Map<String, Value>,
-                    related: &[(&str, &dyn ::halogen::Resource<#user>)],
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: ::core::option::Option<&[&str]>,
-                ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "store" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    #authorize_create
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let saved = transaction(#store_transactions, async || {
-                        let mut form = trace
-                            .validate(validate(
-                                &self.form,
-                                ::halogen::form::Operation::Create,
-                                user,
-                                ::core::option::Option::None,
-                                input,
-                                related,
-                                imported,
-                            ))
-                            .await?;
-                        #take_extra_input
-                        files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
-                            .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_create
-                        #before_create
-                        let record = trace.write(create_record(form, scope)).await?;
-                        #sync_create
-                        #write_create_children
-                        let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        let (panel, actor) = ::halogen::macro_support::origin(user)?;
-                        ::laravel::event::dispatch(::halogen::events::RecordCreated {
-                            panel,
-                            resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
-                            key: key_value(&record)?,
-                            actor,
-                            changes,
-                        })
-                        .await?;
-                        #after_create
-                        saved(user, &record, scope, true).await
-                    })
-                    .await;
-                    settle(files, saved.is_ok()).await?;
-                    saved
-                }
-
-                /// Updates the record whose route key is `key` from `input`, as `store_input` creates one.
-                async fn update_input(
-                    &self,
-                    user: &#user,
-                    key: &str,
-                    input: Map<String, Value>,
-                    related: &[(&str, &dyn ::halogen::Resource<#user>)],
-                    database_transactions: bool,
-                    imported: ::core::option::Option<&[&str]>,
-                ) -> ::laravel::Result<::halogen::macro_support::Update> {
-                    #take_version
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "update" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    let mut record = trace.query(find(user, key, scope)).await?;
-                    trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                    if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
-                        return ::core::result::Result::Err(::laravel::abort_with(409, reason));
-                    }
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let updated = transaction(#update_transactions, async || {
-                        #check_form_locked
-                        #declare_checked
-                        #check_version
-                        let mut form = trace
-                            .validate(validate(
-                                &self.form,
-                                ::halogen::form::Operation::Edit,
-                                user,
-                                ::core::option::Option::Some(&record),
-                                input,
-                                related,
-                                imported,
-                            ))
-                            .await?;
-                        #take_extra_input
-                        let stored = to_json(&record)?;
-                        files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
-                            .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_save
-                        #before_save
-                        // Called as a function, so that a struct that isn't a model stays one error.
-                        let before = ::core::clone::Clone::clone(&record);
-                        trace.write(update_record(&mut record, form)).await?;
-                        #sync_update
-                        #write_update_children
-                        let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        if !changes.is_empty() {
+                    imported: ::core::option::Option<&'a [&'a str]>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let action = if imported.is_some() { "import" } else { "store" };
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                        let imported = imported.unwrap_or_default();
+                        #authorize_create
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
+                        let saved = transaction(#store_transactions, async || {
+                            let mut form = trace
+                                .validate(validate(
+                                    &self.form,
+                                    ::halogen::form::Operation::Create,
+                                    user,
+                                    ::core::option::Option::None,
+                                    input,
+                                    related,
+                                    imported,
+                                ))
+                                .await?;
+                            #take_extra_input
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
+                                .await?;
+                            #take_links
+                            #take_children
+                            #mutate_before_create
+                            #before_create
+                            let record = trace.write(create_record(form, scope)).await?;
+                            #sync_create
+                            #write_create_children
+                            let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
+                            #add_changes
+                            #add_child_changes
                             let (panel, actor) = ::halogen::macro_support::origin(user)?;
-                            ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                            ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
                                 key: key_value(&record)?,
@@ -2477,13 +2460,88 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 changes,
                             })
                             .await?;
-                        }
-                        #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
+                            #after_create
+                            saved(user, &record, scope, true).await
+                        })
+                        .await;
+                        settle(files, saved.is_ok()).await?;
+                        saved
                     })
-                    .await;
-                    settle(files, updated.is_ok()).await?;
-                    updated
+                }
+
+                /// Updates the record whose route key is `key` from `input`, as `store_input` creates one.
+                fn update_input<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                    input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+                    database_transactions: bool,
+                    imported: ::core::option::Option<&'a [&'a str]>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
+                    ::std::boxed::Box::pin(async move {
+                        #take_version
+                        let scope = self.current_scope();
+                        let action = if imported.is_some() { "import" } else { "update" };
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                        let imported = imported.unwrap_or_default();
+                        let mut record = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                        if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
+                            return ::core::result::Result::Err(::laravel::abort_with(409, reason));
+                        }
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
+                        let updated = transaction(#update_transactions, async || {
+                            #check_form_locked
+                            #declare_checked
+                            #check_version
+                            let mut form = trace
+                                .validate(validate(
+                                    &self.form,
+                                    ::halogen::form::Operation::Edit,
+                                    user,
+                                    ::core::option::Option::Some(&record),
+                                    input,
+                                    related,
+                                    imported,
+                                ))
+                                .await?;
+                            #take_extra_input
+                            let stored = to_json(&record)?;
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
+                                .await?;
+                            #take_links
+                            #take_children
+                            #mutate_before_save
+                            #before_save
+                            // Called as a function, so that a struct that isn't a model stays one error.
+                            let before = ::core::clone::Clone::clone(&record);
+                            trace.write(update_record(&mut record, form)).await?;
+                            #sync_update
+                            #write_update_children
+                            let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #add_changes
+                            #add_child_changes
+                            if !changes.is_empty() {
+                                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                                    panel,
+                                    resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
+                                    key: key_value(&record)?,
+                                    actor,
+                                    changes,
+                                })
+                                .await?;
+                            }
+                            #after_save
+                            ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
+                        })
+                        .await;
+                        settle(files, updated.is_ok()).await?;
+                        updated
+                    })
                 }
             }
         }
@@ -2758,8 +2816,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             #notify
 
             #export_items
+            #queued_items
 
             #import_items
+
+            #global_search_items
 
             /// The schema of the resource's pages, with every field, column and action.
             fn resource_schema(resource: &#resource) -> ::halogen::schema::Resource {
@@ -3010,12 +3071,22 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 table: &::halogen::table::Table<ResourceModel>,
                 search: &str,
             ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
-                use ::laravel::db::{Direction, Driver, raw, sqlx::AssertSqlSafe};
                 let texts: ::std::vec::Vec<&str> = table
                     .searchable_columns()
                     .into_iter()
                     .filter(|name| is_text_column(name) && table.is_search_folded(name))
                     .collect();
+                relevance_in(table, &texts, search)
+            }
+
+            /// How relevant each record is to a full-text search of `search` in the text columns
+            /// `texts`, as `relevance` tells it.
+            fn relevance_in(
+                table: &::halogen::table::Table<ResourceModel>,
+                texts: &[&str],
+                search: &str,
+            ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
+                use ::laravel::db::{Direction, Driver, raw, sqlx::AssertSqlSafe};
                 let terms = table.search_terms(search);
                 if texts.is_empty() || terms.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -3023,10 +3094,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let connection = connection()?;
                 let driver = connection.driver();
                 if driver != Driver::Sqlite {
-                    let search = full_text_search(table, &texts, &terms, driver);
+                    let search = full_text_search(table, texts, &terms, driver);
                     return ::core::result::Result::Ok(search.map(|search| (search.relevance(), Direction::Desc)));
                 }
-                let words = ::halogen::macro_support::fts5_query(&texts, &terms);
+                let words = ::halogen::macro_support::fts5_query(texts, &terms);
                 if words.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
@@ -3445,13 +3516,22 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 /// `model`'s, by the column's direction and its NULL order. An error when `model` didn't
                 /// load the value of a column, such as a relationship's that the query didn't join.
                 fn after(&self, model: &ResourceModel) -> ::laravel::Result<::laravel::db::Condition> {
+                    self.after_values(|name| sort_value(model, name))
+                }
+
+                /// The condition that a record comes after the one whose value in each level's
+                /// column `value` gives, as `after` tells it.
+                fn after_values(
+                    &self,
+                    value: impl Fn(&str) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>>,
+                ) -> ::laravel::Result<::laravel::db::Condition> {
                     use ::halogen::table::Nulls;
                     let mut ties: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
                     let mut after: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
                     for level in &self.levels {
                         let (name, ordering) = (level.name.as_str(), level.ordering);
                         let target = sort_target(name, ordering);
-                        let value = sort_value(model, name)?;
+                        let value = value(name)?;
                         let later = |value: ::laravel::db::Expr| match level.direction {
                             ::laravel::db::Direction::Asc => target.clone().gt(value),
                             ::laravel::db::Direction::Desc => target.clone().lt(value),
@@ -4026,17 +4106,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// since: SQLite refuses it as busy. On SQLite, the transaction first takes the write
             /// lock with a write that changes no row, waiting for the other writers, as
             /// `BEGIN IMMEDIATE` would (U24), so that a check and its write see the same row.
+            ///
+            /// The write is boxed, so that the transaction's own futures hold it by pointer: on the
+            /// `sync` queue an import's whole run nests inside the request that starts it.
             async fn transaction<T>(
                 enabled: bool,
                 write: impl AsyncFnOnce() -> ::laravel::Result<T>,
             ) -> ::laravel::Result<T> {
+                let write = ::std::boxed::Box::pin(write());
                 if !enabled {
-                    return write().await;
+                    return write.await;
                 }
                 let connection = connection()?;
                 let sqlite = connection.driver() == ::laravel::db::Driver::Sqlite;
                 connection
-                    .transaction(async |_| {
+                    .transaction(async move |_| {
                         if sqlite {
                             let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                             ResourceModel::query()
@@ -4044,7 +4128,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 .update_values(::laravel::db::Values::new().set(key, ::laravel::db::col(key)))
                                 .await?;
                         }
-                        write().await
+                        write.await
                     })
                     .await
             }
@@ -4111,6 +4195,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     _ => ::core::option::Option::None,
                 };
+                let key = attributes
+                    .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
+                    .cloned()
+                    .unwrap_or_default();
                 #form_record_actions
             }
 
@@ -4804,7 +4892,16 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
         // in one transaction, once the selection is read.
         let together = run.is_atomic() || run.handles_all();
         let mut allowed = ::std::vec::Vec::new();
-        for chunk in keys.chunks(::halogen::macro_support::BULK_CHUNK) {
+        // A run during the request stops between two records once it has spent its time, rather
+        // than meet the request's timeout halfway, and the toast tells what it didn't get to.
+        let budget = ::halogen::macro_support::TimeBudget::start::<#user>().await?;
+        for (index, chunk) in keys.chunks(::halogen::macro_support::BULK_CHUNK).enumerate() {
+            if !together && budget.is_spent() {
+                for key in &keys[index * ::halogen::macro_support::BULK_CHUNK..] {
+                    outcome.set(key, ::core::option::Option::None, budget.not_attempted());
+                }
+                break;
+            }
             let keys: ::std::vec::Vec<RouteKey> =
                 chunk.iter().filter_map(|key| ::halogen::macro_support::parse_key(key).ok()).collect();
             let records = trace.query(scoped(user, scope).filter(column(route_key_name).is_in(keys)).get()).await?;
@@ -4823,6 +4920,10 @@ pub(crate) fn bulk_run(database_transactions: &TokenStream, user: &syn::Path, al
                     // Not attempted until the run gets to it.
                     outcome.set(&key, title, ::halogen::action::RecordOutcome::NotAttempted(::core::option::Option::None));
                     allowed.push(key);
+                    continue;
+                }
+                if budget.is_spent() {
+                    outcome.set(&key, title, budget.not_attempted());
                     continue;
                 }
                 // A run that fails, such as a delete that a foreign key restricts, rolls its
@@ -4959,6 +5060,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         (update_ability.clone(), quote!(update))
     };
     let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
+    let activity_items = crate::activity_log::resource_items(policy, user);
     let title_name = title_name(args.record_title_attribute.as_ref());
     let bulk_items = bulk_items(
         context,
@@ -5081,6 +5183,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         impl policy_defaults::PolicyDefaults for #policy {}
 
         #share_views_items
+        #activity_items
 
         /// A policy method that takes no record, or the default that stands for a missing one.
         trait PickAbility<M> {
@@ -5305,6 +5408,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                key,
                 record,
                 entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
@@ -6869,24 +6973,7 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
 /// `#[model(searchable)]` generates, so that a model that isn't searchable fails to compile there.
 /// The search runs behind Halogen's `search` feature.
 fn engine_search(table: &syn::ImplItemFn) -> syn::Result<TokenStream> {
-    struct Engine(Option<syn::ExprPath>);
-
-    impl<'ast> Visit<'ast> for Engine {
-        fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
-            if let [.., mode, variant] = &path.path.segments.iter().collect::<Vec<_>>()[..]
-                && mode.ident == "SearchMode"
-                && variant.ident == "Engine"
-            {
-                self.0.get_or_insert_with(|| path.clone());
-            }
-        }
-
-        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
-    }
-
-    let mut engine = Engine(None);
-    engine.visit_impl_item_fn(table);
-    let Some(path) = engine.0 else {
+    let Some(path) = engine_mode(table) else {
         return Ok(quote! {
             /// Whether the table searches the model's search engine.
             const SEARCHES_ENGINE: bool = false;
@@ -6926,6 +7013,382 @@ fn engine_search(table: &syn::ImplItemFn) -> syn::Result<TokenStream> {
             ::core::result::Result::Ok((builder.filter(key.is_in(keys)), capped))
         }
     })
+}
+
+/// The path of `SearchMode::Engine` in `table()`, when the table names it.
+fn engine_mode(table: &syn::ImplItemFn) -> Option<syn::ExprPath> {
+    struct Engine(Option<syn::ExprPath>);
+
+    impl<'ast> Visit<'ast> for Engine {
+        fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+            if let [.., mode, variant] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && mode.ident == "SearchMode"
+                && variant.ident == "Engine"
+            {
+                self.0.get_or_insert_with(|| path.clone());
+            }
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut engine = Engine(None);
+    engine.visit_impl_item_fn(table);
+    engine.0
+}
+
+/// The global search's code: the items beside the resource, and its methods of `Resource`.
+struct GlobalSearchCode {
+    items: TokenStream,
+    methods: TokenStream,
+}
+
+/// The hooks that tune a resource's global search, each an optional function of its `impl`.
+const GLOBAL_SEARCH_HOOKS: [&str; 5] = [
+    "modify_global_search_query",
+    "global_search_result_title",
+    "global_search_result_details",
+    "global_search_result_url",
+    "global_search_result_actions",
+];
+
+/// The resource's global search (P12), which `globally_searchable_attributes` opts into: its
+/// columns, typed against the model and its `#[belongs_to]` relations, and `global_search`, which
+/// searches as the list does and keeps the records the policy lets the user `view` or `update`.
+fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: bool) -> syn::Result<GlobalSearchCode> {
+    let user = &args.user;
+    let hook = |name: &str| {
+        items.iter().find_map(|item| match item {
+            ImplItem::Fn(function) if function.sig.ident == name => Some(function),
+            _ => None,
+        })
+    };
+    let Some(global) = &args.global_search else {
+        if let Some(function) = GLOBAL_SEARCH_HOOKS.iter().find_map(|name| hook(name)) {
+            return Err(syn::Error::new_spanned(
+                &function.sig.ident,
+                "this hook tunes the global search, which the resource opts into with \
+                 `globally_searchable_attributes = [..]`",
+            ));
+        }
+        return Ok(GlobalSearchCode {
+            items: TokenStream::new(),
+            methods: TokenStream::new(),
+        });
+    };
+    // The engine matches a term in every text field of the model's index, so the search asks it only
+    // when each of those is a column that the user may search, and otherwise searches the columns.
+    let engine_covers = match hook("table").and_then(engine_mode) {
+        Some(_) => quote! {
+            ::laravel::search::Index::of::<ResourceModel>()
+                .fields
+                .iter()
+                .filter(|field| field.text.is_some())
+                .all(|field| {
+                    columns
+                        .iter()
+                        .any(|column| column.relation().is_none() && column.name() == field.name)
+                })
+        },
+        None => quote!(false),
+    };
+    if is_manager {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "a relation manager's records are searched through their own resource",
+        ));
+    }
+    if let Some(parent) = &args.parent {
+        return Err(syn::Error::new_spanned(
+            parent,
+            "a nested resource's records live under their parent record, whose own resource is the one \
+             the global search finds",
+        ));
+    }
+    for name in GLOBAL_SEARCH_HOOKS {
+        if let Some(function) = hook(name)
+            && function.sig.asyncness.is_some()
+        {
+            return Err(syn::Error::new_spanned(
+                function.sig.asyncness,
+                format!("`{name}` reads the record or builds the query rather than running it, so it isn't `async`"),
+            ));
+        }
+    }
+    let call = |name: &str, arguments: TokenStream, default: TokenStream| match hook(name) {
+        Some(function) => {
+            let name = &function.sig.ident;
+            quote_spanned!(name.span()=> #resource::#name(#arguments))
+        }
+        None => default,
+    };
+    let mut columns = Vec::new();
+    let mut belongs_to = Vec::new();
+    let mut relation_conditions = Vec::new();
+    for column in &global.columns {
+        match column {
+            GlobalColumn::Model(column) => columns.push(quote_spanned!(column.span()=>
+                ::halogen::global_search::GlobalSearchColumn::new::<ResourceModel, _>(ResourceModel::#column)
+            )),
+            GlobalColumn::Relation { relation, related } => {
+                let crate::columns::RelatedColumn { model, column } = related;
+                let name = LitStr::new(&relation.unraw().to_string(), relation.span());
+                columns.push(quote_spanned!(relation.span()=>
+                    ::halogen::global_search::GlobalSearchColumn::relationship::<ResourceModel, _, _, _>(
+                        ResourceModel::#relation,
+                        #name,
+                        #model::#column,
+                    )
+                ));
+                // A `#[belongs_to]` relation holds one related record, whose column a record
+                // matches; any other kind of relation fails to compile here.
+                belongs_to.push(quote_spanned!(relation.span()=>
+                    let _: &::laravel::model::BelongsTo<_> = &model.#relation;
+                ));
+                relation_conditions.push(quote_spanned!(relation.span()=>
+                    if column.relation() == ::core::option::Option::Some(#name)
+                        && column.name() == ::laravel::model::Column::name(&#model::#column)
+                    {
+                        return (&GlobalRelated(ResourceModel::#relation, #model::#column)).condition(term, folded, mode);
+                    }
+                ));
+            }
+        }
+    }
+    let limit = global
+        .results_limit
+        .as_ref()
+        .map(|limit| quote!(.results_limit(#limit)));
+    let sort = global.sort.as_ref().map(|sort| quote!(.sort(#sort)));
+    let split = global.split_terms.map(|split| quote!(.split_terms(#split)));
+    let modify = call(
+        "modify_global_search_query",
+        quote!(builder, search),
+        quote!({
+            let _ = search;
+            builder
+        }),
+    );
+    let title = call(
+        "global_search_result_title",
+        quote!(record),
+        quote!(::halogen::Resource::<#user>::record_title(self, record)?),
+    );
+    let details = call(
+        "global_search_result_details",
+        quote!(record),
+        quote!(::std::vec::Vec::new()),
+    );
+    let url = call(
+        "global_search_result_url",
+        quote!(record),
+        quote!(::core::option::Option::None),
+    );
+    let actions = call(
+        "global_search_result_actions",
+        TokenStream::new(),
+        quote!(::std::vec::Vec::new()),
+    );
+    let has_view = args.view;
+    let belongs_to = (!belongs_to.is_empty()).then(|| {
+        quote! {
+            let _ = |model: &ResourceModel| {
+                #(#belongs_to)*
+            };
+        }
+    });
+    let items = quote! {
+        impl #resource {
+            /// The resource's global search, as its arguments declare it.
+            fn global_search_of() -> ::halogen::global_search::GlobalSearch<ResourceModel> {
+                #belongs_to
+                ::halogen::global_search::GlobalSearch::new([#(#columns),*]) #limit #sort #split
+            }
+        }
+
+        /// A related column of the global search, which matches a term through its relation when it
+        /// is text, told apart as `Lookup` does.
+        struct GlobalRelated<R, N, T>(R, ::laravel::model::Column<N, T>);
+
+        trait GlobalRelatedText {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
+        }
+
+        impl<R: ::laravel::model::Relation<ResourceModel>, N> GlobalRelatedText for GlobalRelated<R, N, ::std::string::String> {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
+                ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
+            }
+        }
+
+        impl<R: ::laravel::model::Relation<ResourceModel>, N> GlobalRelatedText
+            for GlobalRelated<R, N, ::core::option::Option<::std::string::String>>
+        {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                let matches = text_matches(::laravel::model::Column::name(&self.1), term, folded, mode)?;
+                ::core::result::Result::Ok(::core::option::Option::Some(::laravel::model::Relation::exists_where(self.0, matches)))
+            }
+        }
+
+        trait GlobalRelatedNothing {
+            fn condition(
+                &self,
+                term: &str,
+                folded: bool,
+                mode: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>>;
+        }
+
+        impl<R, N, T> GlobalRelatedNothing for &GlobalRelated<R, N, T> {
+            fn condition(
+                &self,
+                _: &str,
+                _: bool,
+                _: ::halogen::table::SearchMode,
+            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+                ::core::result::Result::Ok(::core::option::Option::None)
+            }
+        }
+
+        /// The condition that a term of the global search puts on the related column `column`.
+        fn global_relation_condition(
+            column: &::halogen::global_search::GlobalSearchColumn,
+            term: &str,
+            folded: bool,
+            mode: ::halogen::table::SearchMode,
+        ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
+            let _ = (column, term, folded, mode);
+            #(#relation_conditions)*
+            ::core::result::Result::Ok(::core::option::Option::None)
+        }
+
+        /// `builder`'s records that match each term of `search` in one of `columns`, in the table's
+        /// search mode: a full-text table's text columns through its index, ordered by relevance,
+        /// and the engine's records for a table that searches its model's search engine, when every
+        /// field that the engine matches is one of `columns`.
+        async fn global_searched(
+            builder: ::laravel::db::Builder<ResourceModel>,
+            table: &::halogen::table::Table<ResourceModel>,
+            columns: &[::halogen::global_search::GlobalSearchColumn],
+            search: &str,
+        ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
+            use ::halogen::table::SearchMode;
+            let mode = table.searches_with();
+            if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) && #engine_covers {
+                return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
+            }
+            let is_full_text = matches!(mode, SearchMode::FullText);
+            let terms = table.search_terms(search);
+            let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) = columns
+                .iter()
+                .filter(|column| column.relation().is_none())
+                .map(::halogen::global_search::GlobalSearchColumn::name)
+                .partition(|name| is_full_text && is_text_column(name) && table.is_search_folded(name));
+            let related: ::std::vec::Vec<_> = columns.iter().filter(|column| column.relation().is_some()).collect();
+            let term_mode = match mode {
+                SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
+                mode => mode,
+            };
+            let mut each_term = ::std::vec::Vec::new();
+            for term in &terms {
+                let mut conditions = ::std::vec::Vec::new();
+                for name in &others {
+                    conditions.extend(search_condition(name, term, table.is_search_folded(name), term_mode).await?);
+                }
+                for column in &related {
+                    let key = ::std::format!("{}__{}", column.relation().unwrap_or_default(), column.name());
+                    conditions.extend(global_relation_condition(column, term, table.is_search_folded(&key), term_mode)?);
+                }
+                each_term.push(::laravel::db::any(conditions));
+            }
+            if !is_full_text {
+                return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
+            }
+            let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
+                full_text_match(table, &texts, &terms)?.into_iter().collect();
+            if !others.is_empty() || !related.is_empty() {
+                branches.push(::laravel::db::all(each_term));
+            }
+            let builder = builder.filter(::laravel::db::any(branches));
+            ::core::result::Result::Ok(match relevance_in(table, &texts, search)? {
+                ::core::option::Option::Some((relevance, direction)) => builder.order_by(relevance.order(direction)),
+                ::core::option::Option::None => builder,
+            })
+        }
+    };
+    let methods = quote! {
+        fn is_globally_searchable(&self) -> bool {
+            true
+        }
+
+        fn global_search_sort(&self) -> ::core::option::Option<i32> {
+            #resource::global_search_of().sort_order()
+        }
+
+        fn global_search<'a>(
+            &'a self,
+            user: &'a #user,
+            search: &'a str,
+        ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::GlobalSearchResultGroup>> {
+            ::std::boxed::Box::pin(async move {
+                let global = #resource::global_search_of();
+                let slug = ::halogen::Resource::<#user>::slug(self);
+                let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
+                if !::halogen::Resource::<#user>::can_view_any(self, user).await? {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let table = global.table(self.table.visible_to(user).await?);
+                let columns = global.columns_for(&table);
+                if columns.is_empty() || table.search_terms(search).is_empty() {
+                    return ::core::result::Result::Ok(::core::option::Option::None);
+                }
+                let scope = self.current_scope();
+                let builder = trashed_scope(scoped(user, scope), ::core::option::Option::None);
+                let builder = global_searched(builder, &table, &columns, search).await?;
+                let builder = #modify.limit(global.limit());
+                let records = trace.query(builder.get()).await?;
+                let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
+                let mut results = ::std::vec::Vec::new();
+                for record in &records {
+                    let can_view = #has_view
+                        && allows(scope, user, record, ::halogen::RecordAbility::View).await?.allowed();
+                    let page = if can_view {
+                        ::halogen::macro_support::RecordPage::View
+                    } else if allows(scope, user, record, ::halogen::RecordAbility::Update).await?.allowed() {
+                        ::halogen::macro_support::RecordPage::Edit
+                    } else {
+                        continue;
+                    };
+                    let page = <#resource as ::halogen::ModelResource>::record_url(record, page)?;
+                    let title: ::std::string::String = #title;
+                    let custom: ::core::option::Option<::std::string::String> = #url;
+                    let details: ::std::vec::Vec<(&'static str, ::std::string::String)> = #details;
+                    results.extend(global.result(slug, record, title, (page, custom), details, &actions));
+                }
+                ::core::result::Result::Ok(::core::option::Option::Some(::halogen::schema::GlobalSearchResultGroup {
+                    resource: ::std::string::String::from(slug),
+                    label: ::core::clone::Clone::clone(&self.labels.plural_model_label),
+                    results,
+                }))
+            })
+        }
+    };
+    Ok(GlobalSearchCode { items, methods })
 }
 
 /// The model's columns that `table()` names in the first argument of its calls of `method`: as `id`
@@ -7171,7 +7634,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 35] = [
+const HOOKS: [&str; 40] = [
     "form",
     "table",
     "infolist",
@@ -7207,6 +7670,11 @@ const HOOKS: [&str; 35] = [
     "edit_page_redirect",
     "created_notification",
     "saved_notification",
+    "modify_global_search_query",
+    "global_search_result_title",
+    "global_search_result_details",
+    "global_search_result_url",
+    "global_search_result_actions",
 ];
 
 /// Rejects a function whose name is a typo of a hook's, such as `fn rule`, which the macro would
@@ -8146,6 +8614,128 @@ mod tests {
             error.to_string(),
             "a nested resource can't have bulk actions: its pages live under its parent record, whose \
              sub-navigation leads to them"
+        );
+    }
+
+    #[test]
+    fn the_global_search_types_its_columns_and_checks_its_relations_kind() {
+        let post = |args: TokenStream, extra: TokenStream| {
+            expand(
+                quote!(model = Post, policy = PostPolicy, #args),
+                quote!(
+                    impl PostResource {
+                        fn form(form: Form<Post>) -> Form<Post> {
+                            form
+                        }
+
+                        fn table(table: Table<Post>) -> Table<Post> {
+                            table
+                        }
+
+                        #extra
+                    }
+                ),
+            )
+        };
+        let tokens = post(
+            quote!(
+                globally_searchable_attributes = [Post::title, (Post::user, User::name)],
+                global_search_sort = 2
+            ),
+            quote!(
+                fn global_search_result_url(post: &Post) -> Option<String> {
+                    None
+                }
+            ),
+        )
+        .unwrap()
+        .to_string();
+        for expected in [
+            "GlobalSearchColumn :: new :: < ResourceModel , _ > (ResourceModel :: title)",
+            "GlobalSearchColumn :: relationship :: < ResourceModel , _ , _ , _ > (ResourceModel :: user , \"user\" , User :: name ,)",
+            "let _ : & :: laravel :: model :: BelongsTo < _ > = & model . user ;",
+            ". sort (2)",
+            "PostResource :: global_search_result_url (record)",
+        ] {
+            assert!(tokens.contains(expected), "{expected} in {tokens}");
+        }
+
+        let error = |args: TokenStream, extra: TokenStream| post(args, extra).unwrap_err().to_string();
+        assert!(
+            error(
+                quote!(globally_searchable_attributes = [User::name]),
+                TokenStream::new()
+            )
+            .contains("a column of `Post`")
+        );
+        assert!(error(quote!(globally_searchable_attributes = []), TokenStream::new()).contains("at least one column"));
+        assert!(
+            error(
+                quote!(globally_searchable_attributes = [Post::title, Post::title]),
+                TokenStream::new()
+            )
+            .contains("twice")
+        );
+        assert!(error(quote!(global_search_sort = 1), TokenStream::new()).contains("needs the columns"));
+        assert!(
+            error(
+                quote!(
+                    globally_searchable_attributes = [Post::title],
+                    global_search_results_limit = 0
+                ),
+                TokenStream::new()
+            )
+            .contains("at least 1")
+        );
+        let hook = quote!(
+            fn global_search_result_title(post: &Post) -> String {
+                String::new()
+            }
+        );
+        assert!(error(TokenStream::new(), hook).contains("globally_searchable_attributes"));
+        assert!(
+            error(
+                quote!(
+                    parent = AuthorResource,
+                    parent_relationship = Post::user,
+                    globally_searchable_attributes = [Post::title]
+                ),
+                TokenStream::new()
+            )
+            .contains("nested resource")
+        );
+    }
+
+    #[test]
+    fn the_global_search_asks_the_engine_only_when_it_matches_no_other_column() {
+        let search = |table: TokenStream| {
+            let args = Args::parse(quote!(
+                model = Post,
+                policy = PostPolicy,
+                globally_searchable_attributes = [Post::title]
+            ))
+            .unwrap();
+            let block: ItemImpl = syn::parse2(quote!(
+                impl PostResource {
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        #table
+                    }
+                }
+            ))
+            .unwrap();
+            let resource = self_type(&block, "halogen::resource", "PostResource").unwrap().clone();
+            let code = global_search(&args, &resource, &block.items, false).unwrap();
+            code.items.to_string()
+        };
+        let engine = search(quote!(table.search_mode(SearchMode::Engine)));
+        assert!(
+            engine.contains("Index :: of :: < ResourceModel > ()") && engine.contains("field . text . is_some ()"),
+            "{engine}"
+        );
+        let columns = search(quote!(table));
+        assert!(
+            columns.contains("SEARCHES_ENGINE && matches ! (mode , SearchMode :: Engine) && false"),
+            "{columns}"
         );
     }
 }

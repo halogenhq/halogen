@@ -29,6 +29,10 @@ pub struct Flash {
     /// select chooses or relabels.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option: Option<crate::SelectOption>,
+    /// The recovery codes that setting app authentication up, or replacing the codes, just made,
+    /// which the page shows this once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_codes: Option<Vec<String>>,
 }
 
 /// A save that another user's save overtook: nothing was written, and the form merges the record's

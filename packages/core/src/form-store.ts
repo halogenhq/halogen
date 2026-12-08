@@ -13,9 +13,11 @@ import { resolveFields, type FieldState } from './expr';
 import type {
     ColorPicker,
     FieldBase,
+    FieldFocus,
     FieldPatch,
     FormAction,
     FormTransform,
+    OneTimeCodeInput,
     Operation,
     OptionLabel,
     RecordActionState,
@@ -102,6 +104,21 @@ export type FormStore = {
     resolveConflicts: (theirs: string[]) => void;
     /** Keeps this form's values of the conflicting fields, without saving. */
     dismissConflicts: () => void;
+    /**
+     * Merges `record`, the record as a save that another user made while the form was open left it, which the edit page
+     * reloaded alone (D55), as `mergeSaved` does from `snapshot`, the values when the reload began: an untouched field
+     * takes the saved value, and a field that the user changed keeps their value, as one of `recordConflicts` when
+     * the save changed it too. The form takes the record's version once none conflicts, so that a save before the user
+     * chooses still meets the version check. A store without an `endpoint`, or of a create page, has none.
+     */
+    mergeRecord?: (record: Record<string, unknown>, snapshot: FormStoreValues) => void;
+    /** The fields that both this form and a save another user made while it was open changed, apart from a save's. */
+    recordConflicts: FieldConflict[];
+    /**
+     * Takes their values of the fields among `recordConflicts` that `theirs` names, keeps this form's of the others, and
+     * takes the record's version, without saving: the next save writes the form's values over theirs.
+     */
+    resolveRecordConflicts: (theirs: string[]) => void;
     /**
      * Validates the fields named `only` on the server, against the rules of the save to the store's `endpoint`, which
      * it authorizes as the save but doesn't make (Precognition, D29). Their errors show as a save's, and `onValid` runs
@@ -193,6 +210,54 @@ export function mergeConflict(
         }
     }
     return merged;
+}
+
+/**
+ * The merge of a form whose record another user saved while it was open (D55): `base` holds the values the form
+ * started from, `snapshot` the form's values when the page began to reload the record, `latest` its values now, and
+ * `theirs` the record as the other save left it. A field that the save left as it was stays as it is. One that the
+ * user hadn't changed, neither before the reload nor while it ran, takes the saved value, which becomes its `base`. One
+ * that the user changed keeps their value, and is a conflict unless it is the saved value, which keeps the field's old
+ * `base` so that the user's change still shows, and so that a save over the old version still conflicts. A field that
+ * their record doesn't carry, such as a password, keeps this form's value.
+ */
+export function mergeSaved(
+    fields: FormField[],
+    base: FormStoreValues,
+    snapshot: FormStoreValues,
+    latest: FormStoreValues,
+    theirs: Record<string, unknown>,
+): { base: FormStoreValues; values: FormStoreValues; conflicts: FieldConflict[] } {
+    const merged = { base: { ...base }, values: { ...latest }, conflicts: [] as FieldConflict[] };
+    for (const field of fields) {
+        if (!(field.name in theirs)) continue;
+        const their = initialValue(field, theirs[field.name]);
+        if (their === undefined) continue;
+        const [was, then, now] = [base[field.name], snapshot[field.name], latest[field.name]];
+        if (same(their, was)) continue;
+        if (same(then, was) && same(now, then)) {
+            merged.base[field.name] = their;
+            merged.values[field.name] = their;
+        } else if (same(now, their)) {
+            merged.base[field.name] = their;
+        } else {
+            merged.conflicts.push({ field, mine: now, theirs: their });
+        }
+    }
+    return merged;
+}
+
+/**
+ * What a form tells the others on its record's presence channel as its user enters the field `name` among `fields`,
+ * or leaves the field they were in (`null`): the field's path, never its value. A field that a policy shows to some
+ * users alone (`visibleTo`), or that a condition shows or hides (`visibleWhen`, `hiddenWhen`), tells nothing, since
+ * the others may not see it, and neither does a name that isn't one of the form's fields.
+ */
+export function fieldFocus(fields: FormField[], name: string | null): FieldFocus | undefined {
+    if (name === null) return { path: null };
+    const field = fields.find((candidate) => candidate.name === name);
+    if (!field || field.visibleTo || field.visibleWhen || field.hiddenWhen) return undefined;
+    return { path: field.name };
 }
 
 /**
@@ -432,6 +497,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
         case 'TimePicker':
             return typeof value === 'string' && value !== '' ? value : null;
         case 'ColorPicker':
+        case 'OneTimeCodeInput':
             return textValue(component, value == null ? '' : String(value));
         case 'TagsInput':
         case 'CheckboxList':
@@ -484,7 +550,7 @@ function isObject(value: unknown): value is Record<string, FormDataConvertible> 
 }
 
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
-export function textValue(component: TextInput | Textarea | ColorPicker, text: string) {
+export function textValue(component: TextInput | Textarea | ColorPicker | OneTimeCodeInput, text: string) {
     return component.nullable && text === '' ? null : text;
 }
 

@@ -1,0 +1,78 @@
+use laravel::auth::Authenticatable;
+use laravel::broadcast::{BroadcastFake, Broadcasted};
+use serde::Serialize;
+
+use crate::Resource;
+use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, user_channel};
+
+/// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
+/// broadcast fake recorded it:
+///
+/// ```ignore
+/// use halogen::testing::BroadcastAssertions;
+/// use laravel::broadcast;
+///
+/// let broadcasts = broadcast::fake();
+/// app.halogen().update::<PostResource>(post.id, json!({ "title": "New" })).acting_as(&ann).await;
+/// broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
+/// ```
+pub trait BroadcastAssertions {
+    /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`
+    /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, which its open edit forms
+    /// follow, as well as on `R`'s.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was, listing those that were.
+    fn assert_record_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self;
+
+    /// Assert that a notification titled `title` was broadcast to `user`, with
+    /// [`Notification::broadcast`](crate::Notification::broadcast).
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was, listing those that were broadcast to the user.
+    fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self;
+}
+
+impl BroadcastAssertions for BroadcastFake {
+    #[track_caller]
+    fn assert_record_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
+        let (resource, key) = (
+            R::default(),
+            serde_json::to_value(key).expect("the key serializes to JSON"),
+        );
+        let is_record = |broadcast: &Broadcasted| {
+            let panel = broadcast.payload["panel"].as_str().unwrap_or_default();
+            let channel = format!("private-{}", record_channel(panel, resource.slug(), &key));
+            broadcast.payload["resource"] == resource.slug()
+                && key_text(&broadcast.payload["key"]) == key_text(&key)
+                && broadcast.channels.contains(&channel)
+        };
+        let recorded = self.broadcasted::<RecordsChanged>();
+        assert!(
+            recorded.iter().any(is_record),
+            "expected a `RecordsChanged` of the `{}` record {key}; recorded: {:#?}",
+            resource.slug(),
+            recorded.iter().map(|broadcast| &broadcast.payload).collect::<Vec<_>>(),
+        );
+        self
+    }
+
+    #[track_caller]
+    fn assert_notification_broadcast<N: Authenticatable>(&self, user: &N, title: &str) -> &Self {
+        let key = serde_json::to_value(user.auth_id()).expect("the user's key serializes to JSON");
+        let channel = format!("private-{}", user_channel(&key));
+        let recorded: Vec<Broadcasted> = self
+            .broadcast_named(NOTIFICATION_EVENT)
+            .into_iter()
+            .filter(|broadcast| broadcast.channels.contains(&channel))
+            .collect();
+        assert!(
+            recorded.iter().any(|broadcast| broadcast.payload["title"] == title),
+            "expected a notification titled {title:?} on `{channel}`; recorded: {:#?}",
+            recorded.iter().map(|broadcast| &broadcast.payload).collect::<Vec<_>>(),
+        );
+        self
+    }
+}

@@ -1,0 +1,44 @@
+{
+    "description": "OneTimeCodeInput: a code's length and a submit once every digit is in.",
+    "cases": [
+        {
+            "name": "a six-digit code that submits once full, and a four-digit one",
+            "operation": "create",
+            "form": {
+                "columns": {
+                    "default": 1,
+                    "md": 2
+                },
+                "components": [
+                    {
+                        "component": "OneTimeCodeInput",
+                        "submitOnCompletion": true,
+                        "name": "slug",
+                        "label": "Slug",
+                        "required": true,
+                        "length": 6
+                    },
+                    {
+                        "component": "OneTimeCodeInput",
+                        "length": 4,
+                        "name": "keywords",
+                        "label": "Keywords",
+                        "required": false,
+                        "nullable": true
+                    }
+                ]
+            },
+            "record": {},
+            "expect": [
+                {
+                    "role": "textbox",
+                    "name": "Slug"
+                },
+                {
+                    "role": "textbox",
+                    "name": "Keywords"
+                }
+            ]
+        }
+    ]
+}

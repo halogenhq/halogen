@@ -85,6 +85,7 @@ pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
 mod page;
+pub(crate) mod queued;
 mod record_less;
 mod relationships;
 mod restore;
@@ -120,6 +121,8 @@ pub use self::group::ActionGroup;
 pub use self::input::{Input, InputField};
 use self::modal::RecordModal;
 pub use self::page::{PageAction, PageActionGroup, PageActions};
+use self::queued::assert_queueable;
+pub use self::queued::{IN_REQUEST_BUDGET, MAX_QUEUED_RECORDS, QueuedActions, QueuedKind, QueuedRun};
 pub use self::record_less::{RecordLessAction, ResourceAction};
 pub use self::relationships::Relationships;
 pub(crate) use self::relationships::unrelated_selects;
@@ -270,6 +273,9 @@ pub struct ActionResult {
     download: Option<Download>,
     /// The input of a download action's run, once it is valid, which the download's link runs with.
     pending_download: Option<Map<String, Value>>,
+    /// The input of a queued action's run, once it is valid, which its job runs with, and the
+    /// action's label.
+    pending_queue: Option<(Map<String, Value>, String)>,
     /// The steps that a run finished and those it didn't, for a run that did part of its work.
     partial: Option<Partial>,
     /// The action's application data, as JSON, or the error that serializing it gave.
@@ -367,6 +373,7 @@ impl ActionResult {
             redirect: None,
             download: None,
             pending_download: None,
+            pending_queue: None,
             partial: None,
             data: None,
             undo: None,
@@ -533,6 +540,27 @@ impl ActionResult {
     /// Takes the input of a download action's checked run, which waits for its download's link.
     pub(crate) fn take_pending_download(&mut self) -> Option<Map<String, Value>> {
         self.pending_download.take()
+    }
+
+    /// The result of a queued action's request, which checked the run with `input`: its job runs
+    /// the action labelled `label`.
+    fn pending_queue(input: Map<String, Value>, label: String) -> Self {
+        Self {
+            pending_queue: Some((input, label)),
+            ..Self::none()
+        }
+    }
+
+    /// Whether the run is a queued action's request, which checked it and leaves the action to its
+    /// job.
+    pub fn is_pending_queue(&self) -> bool {
+        self.pending_queue.is_some()
+    }
+
+    /// Takes the input of a queued action's checked run, which its job runs with, and the action's
+    /// label.
+    pub(crate) fn take_pending_queue(&mut self) -> Option<(Map<String, Value>, String)> {
+        self.pending_queue.take()
     }
 
     /// Takes the file that the action answered with.
@@ -1074,6 +1102,8 @@ pub struct RecordAction<R: ModelResource> {
     requires_version: bool,
     /// Whether the run's toast offers to undo it (see [`ActionDefinition::undoable`]).
     undoable: bool,
+    /// Whether the action runs on the queue (see [`ActionDefinition::queued`]).
+    queued: bool,
 }
 
 /// The input, as JSON, that a record action's modal opens with on a record, for a user.
@@ -1120,6 +1150,7 @@ impl<R: ModelResource> RecordAction<R> {
             .fill
             .take()
             .map(|fill| erase_fill::<R, A::Input>(A::NAME, fill));
+        assert_queueable(A::NAME, &definition);
         let record_modal = std::mem::take(&mut definition.record_modal);
         let per_record = std::mem::take(&mut definition.per_record);
         assert!(
@@ -1179,6 +1210,7 @@ impl<R: ModelResource> RecordAction<R> {
             replica,
             requires_version: definition.requires_version,
             undoable: definition.undoable,
+            queued: definition.queued,
         }
     }
 
@@ -1206,6 +1238,7 @@ impl<R: ModelResource> RecordAction<R> {
             replica: None,
             requires_version: false,
             undoable: false,
+            queued: false,
         }
     }
 
@@ -1404,7 +1437,9 @@ impl<R: ModelResource> RecordAction<R> {
     /// caller narrows them to its scope first. Call [`authorize`](Self::authorize) first.
     ///
     /// A download action's run, outside its download's link, stops once the input is valid, with
-    /// the [pending download](ActionResult::is_pending_download) that the link runs with.
+    /// the [pending download](ActionResult::is_pending_download) that the link runs with. So does a
+    /// queued action's outside its job, with the [pending run](ActionResult::is_pending_queue) that
+    /// the job runs with.
     ///
     /// The run stores the uploads that the modal's file fields submit, and returns them with the
     /// result: the caller commits them once its write transaction commits, as a save does, or
@@ -1434,6 +1469,14 @@ impl<R: ModelResource> RecordAction<R> {
                 input.insert(field.to_owned(), keys);
             }
             return Ok((ActionResult::pending_download(input), StoredFiles::default()));
+        }
+        if self.queued && !queued::is_running() {
+            runner.check(user, input.clone(), relationships).await?;
+            if let Some((field, keys)) = selected {
+                input.insert(field.to_owned(), keys);
+            }
+            let label = self.schema.label.clone();
+            return Ok((ActionResult::pending_queue(input, label), StoredFiles::default()));
         }
         if self.undoable {
             undo::collect();
@@ -1489,9 +1532,9 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
     /// Counts a run by `user` on the record whose route key is `key`, of the resource `slug`, against
     /// the action's [`rate_limit`](ActionDefinition::rate_limit). A run over it is a `429`.
     /// A download action counts the run of its download's link, which runs it, rather than the request
-    /// that checks it.
+    /// that checks it, and a queued action the request that queues it, rather than its job.
     pub async fn throttle(&self, user: &R::User, slug: &str, key: &str) -> laravel::Result<()> {
-        if self.downloads && !is_downloading() {
+        if (self.downloads && !is_downloading()) || (self.queued && queued::is_running()) {
             return Ok(());
         }
         throttle(self.rate_limit.as_ref(), user, &format!("{slug}|{}|{key}", self.name())).await

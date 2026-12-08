@@ -1,0 +1,21 @@
+error[E0277]: `User` has no recovery codes
+  --> tests/ui/multi_factor_recoverable_without_recovery_codes.rs:50:46
+   |
+50 |     let _ = AppAuthentication::<User>::new().recoverable();
+   |                                              ^^^^^^^^^^^ unsatisfied trait bound
+   |
+help: the trait `HasAppAuthenticationRecovery` is not implemented for `User`
+  --> tests/ui/multi_factor_recoverable_without_recovery_codes.rs:6:1
+   |
+ 6 | struct User {
+   | ^^^^^^^^^^^
+   = note: derive `HasAppAuthenticationRecovery` on the `#[model]` user, with `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>`, `#[serde(skip)]`
+note: required by a bound in `AppAuthentication::<U>::recoverable`
+  --> src/auth/app_authentication.rs
+   |
+   | impl<U: HasAppAuthentication> AppAuthentication<U> {
+...
+   |     pub fn recoverable(mut self) -> Self
+   |     where
+   |         U: HasAppAuthenticationRecovery,
+   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ required by this bound in `AppAuthentication::<U>::recoverable`

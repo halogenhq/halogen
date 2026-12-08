@@ -92,6 +92,9 @@ pub struct PagesShowProps {
     /// follows.
     #[serde(default)]
     pub is_profile: bool,
+    /// The profile's section of the user's multi-factor authentication, when the panel has it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub multi_factor_authentication: Option<super::MultiFactorAuthenticationState>,
     /// The labels of the records that the form's relationship selects hold, by field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option_labels: Option<OptionLabels>,

@@ -10,7 +10,9 @@ import { usePage } from '@inertiajs/react';
 import { LockIcon } from 'lucide-react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
+import { MultiFactorAuthentication } from '@/components/multi-factor-authentication';
 import { WizardActions } from '@/components/layouts/wizard';
+import { RenderHook } from '@/components/render-hook';
 import { formWidth, hasWizard } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -31,7 +33,8 @@ type Props = PagesShowProps;
  * and submits to the page's own URL, the actions in its header, its widgets above and below its content, and its
  * table under the form, whose query lives under `table` in the address and whose visits reload it alone. A page
  * without a submit handler shows its form read-only, as does one that the user may not submit, under the reason. The
- * profile also has the form that changes the user's password. A record page (`#[halogen::page(record)]`), whose slug
+ * profile also has the form that changes the user's password, and the user's second factors when the panel has
+ * multi-factor authentication. A record page (`#[halogen::page(record)]`), whose slug
  * is its path under its record, shows beside the record's sub-navigation, under the record's breadcrumbs.
  */
 export default function Show({
@@ -41,6 +44,7 @@ export default function Show({
     entryUrls,
     formActions,
     isProfile,
+    multiFactorAuthentication,
     table,
     headerWidgets,
     footerWidgets,
@@ -94,11 +98,16 @@ export default function Show({
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
                 {form}
                 {isProfile && <UpdatePasswordForm />}
+                {multiFactorAuthentication && <MultiFactorAuthentication state={multiFactorAuthentication} />}
                 {table && <TableWidget data={table} name="table" prop="table" />}
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );

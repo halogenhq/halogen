@@ -6,9 +6,11 @@
 #![warn(missing_docs)]
 
 pub mod action;
+pub mod activity_log;
 pub mod auth;
 mod boot;
 mod branding;
+pub mod broadcast;
 pub mod cluster;
 mod console;
 pub mod csp;
@@ -22,10 +24,12 @@ mod errors;
 pub mod events;
 pub mod export;
 pub mod form;
+pub mod global_search;
 mod http;
 pub mod i18n;
 pub mod import;
 pub mod macro_support;
+pub mod mail;
 mod model_column;
 mod navigation;
 mod notification;
@@ -56,7 +60,7 @@ pub use custom_elements::CustomElements;
 pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, cluster,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
     database_notification, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
@@ -75,9 +79,9 @@ pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOp
 pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
-#[cfg(feature = "custom-components")]
-pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
+#[cfg(feature = "custom-components")]
+pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
 pub use resource_url::{RedirectPage, ResourcePage};
