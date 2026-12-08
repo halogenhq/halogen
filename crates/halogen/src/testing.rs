@@ -64,6 +64,7 @@ mod rows;
 mod saved_views;
 mod smoke;
 mod snapshot;
+mod store;
 mod widgets;
 
 use laravel::Application;
@@ -93,6 +94,7 @@ pub use self::rows::{ExportChoice, ImportMapping, ImportOutcome};
 pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
+pub use self::store::{StoreFixtures, assert_store_conforms};
 pub use self::widgets::WidgetData;
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification fake and
@@ -100,6 +102,7 @@ pub use self::widgets::WidgetData;
 /// authentication, the links of an email change, the impersonations and the assertions of write and
 /// security events.
 pub mod prelude {
+    pub use super::StoreFixtures;
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
     pub use super::{
@@ -108,7 +111,7 @@ pub mod prelude {
         ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
         SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
         assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
-        assert_security_event, assert_write_event,
+        assert_security_event, assert_store_conforms, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{QueueAssertions, RunsImportWorkflows};
