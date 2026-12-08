@@ -8,12 +8,19 @@
 //! as a model's columns do, so a misspelled field fails to compile. Its key, the field marked
 //! `#[row(key)]`, names the record in the resource's URLs and ends every sort of its list, so that the
 //! list keeps one order from page to page.
+//!
+//! `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]` declares a resource over a store,
+//! a [`StoreResource`], in place of `model = ..`.
 
 mod query;
+mod resource;
 
 use std::future::Future;
 
 pub use query::{Stored, record_key};
+pub use resource::{
+    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record, record_url, row_labels, url,
+};
 
 use crate::form::FormData;
 use crate::table::{Row, Table, TableSource, source_problems};
@@ -120,22 +127,31 @@ pub struct StoreUse {
     pub edit: bool,
     /// It has a delete action, on a record or in bulk.
     pub delete: bool,
+    /// It has another record action or bulk action, which runs on a record that the store finds.
+    pub actions: bool,
 }
 
 impl StoreUse {
-    /// The capabilities that the store needs, each with the page or the action that needs it.
-    fn needs(self) -> impl Iterator<Item = (Capability, &'static str)> {
+    /// The capabilities that the store needs, each with the page or the action that needs it, and
+    /// for a page, the opt-out that leaves it out.
+    fn needs(self) -> impl Iterator<Item = (Capability, &'static str, Option<&'static str>)> {
+        let (view, create, edit) = (
+            Some("without_view_page"),
+            Some("without_create_page"),
+            Some("without_edit_page"),
+        );
         [
-            (self.view, Capability::Find, "a View page"),
-            (self.create, Capability::Create, "a Create page"),
-            (self.edit, Capability::Find, "an Edit page"),
-            (self.edit, Capability::Update, "an Edit page"),
-            (self.delete, Capability::Find, "a delete action"),
-            (self.delete, Capability::Delete, "a delete action"),
+            (self.view, Capability::Find, "a View page", view),
+            (self.create, Capability::Create, "a Create page", create),
+            (self.edit, Capability::Find, "an Edit page", edit),
+            (self.edit, Capability::Update, "an Edit page", edit),
+            (self.delete, Capability::Find, "a delete action", None),
+            (self.delete, Capability::Delete, "a delete action", None),
+            (self.actions, Capability::Find, "a record action", None),
         ]
         .into_iter()
         .filter(|(used, ..)| *used)
-        .map(|(_, capability, by)| (capability, by))
+        .map(|(_, capability, by, opt_out)| (capability, by, opt_out))
     }
 }
 
@@ -147,16 +163,23 @@ impl StoreUse {
 /// never shows on two pages of the list or on none.
 pub fn store_problems<U, S: RecordStore<U>>(owner: &str, uses: StoreUse, table: &Table<S::Row>) -> Vec<String> {
     let store = std::any::type_name::<S>();
-    let mut problems: Vec<String> = uses
-        .needs()
-        .filter(|(capability, _)| !S::CAPABILITIES.contains(capability))
-        .map(|(capability, by)| {
-            format!(
-                "{owner} has {by}, which its store `{store}` can't serve: the store's capabilities don't name `{}`",
-                capability.method()
-            )
-        })
-        .collect();
+    let mut problems: Vec<String> = Vec::new();
+    for (capability, by, opt_out) in uses.needs() {
+        if S::CAPABILITIES.contains(&capability) {
+            continue;
+        }
+        let problem = format!(
+            "{owner} has {by}, which its store `{store}` can't serve: the store's capabilities don't name `{}`",
+            capability.method()
+        );
+        let problem = match opt_out {
+            Some(opt_out) => format!("{problem}. Implement it, or leave the page out with `{opt_out}`"),
+            None => problem,
+        };
+        if !problems.contains(&problem) {
+            problems.push(problem);
+        }
+    }
     let key = <S::Row as Row>::KEY;
     let sources = source_problems::<U, S>(owner, table);
     if !S::SORTABLE.contains(&key) && !sources.iter().any(|problem| problem.contains(&format!("`{key}`"))) {
@@ -264,7 +287,8 @@ mod tests {
         assert!(
             problems[0].starts_with("MediaResource has an Edit page, which its store `")
                 && problems[0].contains("Folder` can't serve")
-                && problems[0].ends_with("don't name `update`"),
+                && problems[0].contains("don't name `update`")
+                && problems[0].ends_with("leave the page out with `without_edit_page`"),
             "{}",
             problems[0]
         );
@@ -277,13 +301,15 @@ mod tests {
             create: true,
             edit: true,
             delete: true,
+            actions: true,
         };
         let problems = store_problems::<(), Feed>("MediaResource", uses, &Table::new());
         let named: Vec<&str> = problems
             .iter()
-            .filter_map(|problem| problem.rsplit('`').nth(1))
+            .filter_map(|problem| problem.split("don't name `").nth(1)?.split('`').next())
             .collect();
-        assert_eq!(named, ["find", "create", "find", "update", "find", "delete", "path"]);
+        assert_eq!(named, ["find", "create", "find", "update", "find", "delete", "find"]);
+        assert!(problems.last().is_some_and(|problem| problem.contains("key `path`")));
         assert!(
             problems[0].starts_with("MediaResource has a View page"),
             "{}",

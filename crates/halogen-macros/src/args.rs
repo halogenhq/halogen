@@ -1,4 +1,4 @@
-use proc_macro2::{Span, TokenStream};
+use proc_macro2::{Span, TokenStream, TokenTree};
 use syn::meta::ParseNestedMeta;
 use syn::parse::Parser;
 use syn::{Expr, ExprLit, Ident, Lit, LitBool, LitInt, LitStr, Path};
@@ -596,4 +596,247 @@ pub fn navigation_group(group: Expr) -> syn::Result<Expr> {
         ));
     }
     Ok(group)
+}
+
+/// The arguments of `#[halogen::resource(store = MediaStore, ..)]`, a resource over a record store
+/// rather than a model.
+pub struct StoreArgs {
+    pub store: Path,
+    pub policy: Path,
+    pub user: Path,
+    pub slug: Option<LitStr>,
+    pub model_label: Option<LitStr>,
+    pub plural_model_label: Option<LitStr>,
+    pub navigation_label: Option<LitStr>,
+    /// An `Icon`, such as `Icon::Image`.
+    pub navigation_icon: Option<Expr>,
+    /// A value of the host's type of groups, such as `Desk::Newsroom`.
+    pub navigation_group: Option<Expr>,
+    /// The item's place in its group, an `i32`.
+    pub navigation_sort: Option<LitInt>,
+    /// Whether the sidebar has an item for the resource.
+    pub navigation: bool,
+    /// The record's field that titles it, as `MediaFile::name`.
+    pub record_title_attribute: Option<Expr>,
+    /// The policy has a `view` method, which authorizes the View page. Without it, `update` does.
+    pub view: bool,
+    /// Saves without checking that the record is still at the version the edit page showed.
+    pub without_version_check: bool,
+    /// Leaves the resource's writes out of the panel's activity log.
+    pub without_activity_log: bool,
+    /// A `Width` that bounds the content of the resource's pages.
+    pub max_content_width: Option<Expr>,
+    /// Keeps the create and edit forms' buttons below the forms.
+    pub without_sticky_form_actions: bool,
+    /// A `std::time::Duration` after which the edit page saves the form on its own.
+    pub autosave: Option<Expr>,
+    /// The `#[halogen::cluster]` that the resource joins.
+    pub cluster: Option<Path>,
+    /// Leaves the Create page out, for a store that doesn't create.
+    pub without_create_page: bool,
+    /// Leaves the Edit page out, for a store that doesn't update.
+    pub without_edit_page: bool,
+    /// Leaves the View page out.
+    pub without_view_page: bool,
+}
+
+const STORE_USAGE: &str = "expected `#[halogen::resource(store = MediaStore, policy = MediaPolicy)]`";
+
+/// The arguments of a resource over a model that a store-backed resource has no use for, with what
+/// each needs.
+const MODEL_ARGUMENTS: [(&str, &str); 13] = [
+    ("version", "a model's version column"),
+    ("input", "a model's write hooks"),
+    ("parent", "a model's relation to its parent"),
+    ("parent_relationship", "a model's relation to its parent"),
+    ("soft_deletes", "a model's deletion time"),
+    ("simple", "a model's list modals"),
+    ("database_transactions", "a model's database transaction"),
+    ("without_projection", "a model's serialized record"),
+    ("discussions", "a model's records"),
+    ("globally_searchable_attributes", "a model's query"),
+    ("global_search_results_limit", "a model's query"),
+    ("global_search_sort", "a model's query"),
+    ("split_global_search_terms", "a model's query"),
+];
+
+/// Whether `#[halogen::resource(..)]`'s arguments `tokens` name a record store, `store = ..`, which
+/// stands in place of the model.
+pub fn names_store(tokens: &TokenStream) -> bool {
+    let mut tokens = tokens.clone().into_iter().peekable();
+    let mut at_start = true;
+    while let Some(token) = tokens.next() {
+        match &token {
+            TokenTree::Ident(ident) if at_start && ident == "store" => {
+                if matches!(tokens.peek(), Some(TokenTree::Punct(punct)) if punct.as_char() == '=') {
+                    return true;
+                }
+                at_start = false;
+            }
+            TokenTree::Punct(punct) if punct.as_char() == ',' => at_start = true,
+            _ => at_start = false,
+        }
+    }
+    false
+}
+
+impl StoreArgs {
+    pub fn parse(tokens: TokenStream) -> syn::Result<Self> {
+        let mut paths: [(&str, Option<Path>); 4] =
+            [("store", None), ("policy", None), ("user", None), ("cluster", None)];
+        let mut exprs: [(&str, Option<Expr>); 5] = [
+            ("navigation_icon", None),
+            ("navigation_group", None),
+            ("record_title_attribute", None),
+            ("max_content_width", None),
+            ("autosave", None),
+        ];
+        let mut navigation_sort: Option<LitInt> = None;
+        let mut strings: [(&str, Option<LitStr>); 4] = [
+            ("slug", None),
+            ("model_label", None),
+            ("plural_model_label", None),
+            ("navigation_label", None),
+        ];
+        let mut bools: [(&str, Option<LitBool>); 2] = [("view", None), ("navigation", None)];
+        let mut flags: [(&str, bool); 6] = [
+            ("without_version_check", false),
+            ("without_activity_log", false),
+            ("without_sticky_form_actions", false),
+            ("without_create_page", false),
+            ("without_edit_page", false),
+            ("without_view_page", false),
+        ];
+        let parser = syn::meta::parser(|meta: ParseNestedMeta| {
+            if meta.path.is_ident("model") {
+                return Err(meta.error("a resource stands on a `model` or a `store`, not both: remove one of them"));
+            }
+            if let Some((name, what)) = MODEL_ARGUMENTS.iter().find(|(name, _)| meta.path.is_ident(name)) {
+                return Err(meta.error(format!(
+                    "`{name}` needs {what}, which a store-backed resource has none of: remove it"
+                )));
+            }
+            if meta.path.is_ident("navigation_sort") {
+                if navigation_sort.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                let sort: LitInt = meta
+                    .value()?
+                    .parse()
+                    .map_err(|_| meta.error("`navigation_sort` takes an `i32`, such as `navigation_sort = 2`"))?;
+                sort.base10_parse::<i32>()?;
+                navigation_sort = Some(sort);
+                return Ok(());
+            }
+            for (name, slot) in &mut paths {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(meta.value()?.parse()?);
+                    return Ok(());
+                }
+            }
+            for (name, slot) in &mut exprs {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(meta.value()?.parse()?);
+                    return Ok(());
+                }
+            }
+            for (name, slot) in &mut strings {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(meta.value()?.parse()?);
+                    return Ok(());
+                }
+            }
+            for (name, slot) in &mut bools {
+                if meta.path.is_ident(name) {
+                    if slot.is_some() {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *slot = Some(
+                        meta.value()?
+                            .parse()
+                            .map_err(|_| meta.error(format!("`{name}` takes `true` or `false`")))?,
+                    );
+                    return Ok(());
+                }
+            }
+            for (name, flag) in &mut flags {
+                if meta.path.is_ident(name) {
+                    if *flag {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    if !meta.input.is_empty() && !meta.input.peek(syn::Token![,]) {
+                        return Err(meta.error(format!("`{name}` takes no value")));
+                    }
+                    *flag = true;
+                    return Ok(());
+                }
+            }
+            Err(meta.error(
+                "unknown argument; a store-backed resource takes `store`, `policy`, `user`, `slug`, `model_label`, \
+                 `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, \
+                 `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, \
+                 `max_content_width`, `without_sticky_form_actions`, `autosave`, `cluster`, `without_create_page`, \
+                 `without_edit_page` or `without_view_page`",
+            ))
+        });
+        parser.parse2(tokens)?;
+        let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {STORE_USAGE}"));
+        let [store, policy, user, cluster] = paths.map(|(_, value)| value);
+        let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
+        let [view, navigation] = bools.map(|(_, value)| value.map(|value| value.value));
+        let [
+            navigation_icon,
+            navigation_group,
+            record_title_attribute,
+            max_content_width,
+            autosave,
+        ] = exprs.map(|(_, value)| value);
+        let [
+            without_version_check,
+            without_activity_log,
+            without_sticky_form_actions,
+            without_create_page,
+            without_edit_page,
+            without_view_page,
+        ] = flags.map(|(_, flag)| flag);
+        if let Some(icon @ Expr::Lit(ExprLit { lit: Lit::Str(_), .. })) = &navigation_icon {
+            return Err(syn::Error::new_spanned(
+                icon,
+                "`navigation_icon` takes an `Icon`, such as `navigation_icon = Icon::Image`",
+            ));
+        }
+        Ok(Self {
+            store: store.ok_or_else(|| missing("store"))?,
+            policy: policy.ok_or_else(|| missing("policy"))?,
+            user: user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)),
+            slug,
+            model_label,
+            plural_model_label,
+            navigation_label,
+            navigation_icon,
+            navigation_group: navigation_group.map(crate::args::navigation_group).transpose()?,
+            navigation_sort,
+            navigation: navigation.unwrap_or(true),
+            record_title_attribute,
+            view: view.unwrap_or(false),
+            without_version_check,
+            without_activity_log,
+            max_content_width,
+            without_sticky_form_actions,
+            autosave,
+            cluster,
+            without_create_page,
+            without_edit_page,
+            without_view_page,
+        })
+    }
 }
