@@ -47,6 +47,7 @@ mod batches;
 mod boot;
 mod broadcast;
 mod database_notifications;
+mod discussions;
 mod email_change;
 mod events;
 mod form_action;
@@ -74,6 +75,7 @@ pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
 pub use self::broadcast::BroadcastAssertions;
 pub use self::database_notifications::DatabaseNotificationAssertions;
+pub use self::discussions::{DiscussionBroadcastAssertions, DiscussionNotificationAssertions, MessageInput};
 pub use self::email_change::EmailChangeLinks;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
@@ -95,10 +97,10 @@ pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::widgets::WidgetData;
 
-/// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification fake and
-/// the mail fake their Halogen methods, the forms' typed input, the codes of multi-factor
-/// authentication, the links of an email change, the impersonations and the assertions of write and
-/// security events.
+/// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
+/// and broadcast fakes their Halogen methods, the forms' typed input, the messages of discussions,
+/// the codes of multi-factor authentication, the links of an email change, the impersonations and
+/// the assertions of write and security events.
 pub mod prelude {
     pub use super::{ActivityEvent, ActivityLogAssertions};
     pub use super::{AssertableGlobalSearch, AssertsGlobalSearch};
@@ -111,6 +113,7 @@ pub mod prelude {
         assert_security_event, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
+    pub use super::{DiscussionBroadcastAssertions, DiscussionNotificationAssertions, MessageInput};
     pub use super::{QueueAssertions, RunsImportWorkflows};
     pub use crate::action::Outcome;
     pub use crate::table::SortDirection;

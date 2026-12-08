@@ -15,6 +15,7 @@
 | T60.2 | **The discussion UI.** See the notes below. | `packages/react/src/components/discussions/**` (new), `packages/react/src/pages/Resources/{View,Edit}.tsx`, `packages/react/src/pages/Pages/**`, `crates/halogen/resources/lang/en.json` (`discussions.*`) | todo |
 | T60.3 | **Mentions and notifications without disclosure (S-CA-10).** See the notes below. | `crates/halogen/src/discussions/{mentions,notifications}.rs` (new), `packages/react/src/components/discussions/mention-picker.tsx` (new) | todo |
 | T60.4 | **Test kit, docs and demo (D35).** `halogen::testing` asserts a message's notifications with `assert_discussion_notified(&user)` and `assert_not_notified(&user)` over the framework's notification fake, and its broadcast with T38.1's fake; the guide page `discussions.md`. Demo: see the notes below. | `crates/halogen/src/testing/discussions.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/discussions.md` (new), `examples/demo/src/admin/{mod,resources/posts,resources/issues}.rs`, `examples/demo/src/models/{post,issue}.rs` (the policies' `discuss`), `examples/demo/tests/posts/discussions.rs` (new), `examples/demo/e2e/discussions.spec.ts` (new), `examples/demo/README.md` | todo |
+| T60.5 | **A notification's link that its recipient can open.** See the notes below. | `crates/halogen/src/discussions/{context,notifications}.rs`, `crates/halogen/src/http/handlers/discussions.rs`, `crates/halogen/docs/discussions.md`, `examples/demo/tests/posts/discussions.rs` | todo |
 
 **T60.1 notes**
 - **Host-generated, as P53's log.** `#[halogen::discussion(user = User)]` and `halogen:install --discussions` write the model and the `halogen_discussion_messages` migration: a ULID, the context's type and key, an optional parent message for a reply (one level), the author, the body as Markdown, its mentions, and the edited and deleted times. Halogen ships no table of its own and no schema the host must keep.
@@ -38,6 +39,10 @@
   - **Posts:** a post's review thread. Bao Le (Contributor) asks his reviewer about a cut; Minh Nguyen (Editor) replies and mentions the reviewer, who gets the bell's notification. Mentioning another contributor, who can't read Bao's post, notifies nobody and says so.
   - **Issues:** the next newsletter issue's planning thread among editors.
   - The agent joins these threads in P56 T56.10.
+  - **Seeded threads.** Bao's posts are Minh's to review, so in the seeded review thread of "WebAssembly components in practice" Bao asks Minh, and Minh mentions Linh Tran (Admin), the editor-in-chief, who gets the bell's notification.
+
+**T60.5 notes**
+- **Found by T60.4.** A discussion notification links to the record's View page (`/{slug}/{key}`) for every recipient, but a user who reads the record through its edit page alone can't open it: a reply in a post's review thread notifies its writer, and The Forge's contributors open no View page, so Bao's "Open" answers `403`. The link should be the page that each recipient may open, the View page or else the edit page, decided as the delivery checks the recipient's access.
 
 **Acceptance**
 - A contributor reads and posts in his own post's discussion and gets a `404` on another writer's (feature test).
