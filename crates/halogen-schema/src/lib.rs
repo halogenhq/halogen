@@ -177,6 +177,11 @@ pub struct Panel {
     /// The components of the asset modules that render in the layout's [`RenderHook`]s, in order.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub render_hooks: Vec<RenderHookComponent>,
+    /// How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over
+    /// Reverb: the lists then refresh as their records change, and the user's notifications reach
+    /// each panel they have open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub broadcasting: Option<props::Broadcasting>,
     /// The users' notifications, when the panel keeps them: the bell in the header shows the prop
     /// `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
     /// scroll prop `databaseNotifications`.

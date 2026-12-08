@@ -44,6 +44,7 @@
 
 mod batches;
 mod boot;
+mod broadcast;
 mod database_notifications;
 mod events;
 mod form_action;
@@ -64,6 +65,7 @@ use laravel::testing::{TestRequest, TestResponse};
 
 pub use self::batches::BatchAssertions;
 pub use self::boot::assert_panel_boots;
+pub use self::broadcast::BroadcastAssertions;
 pub use self::database_notifications::DatabaseNotificationAssertions;
 pub use self::events::{assert_security_event, assert_write_event};
 pub use self::form_action::TestFormAction;
@@ -83,11 +85,11 @@ pub use self::widgets::WidgetData;
 /// their Halogen methods, the forms' typed input and the assertions of write and security events.
 pub mod prelude {
     pub use super::{
-        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, DatabaseNotificationAssertions, ExportChoice,
-        FormData, FormStateResponse, ImportMapping, ImportOutcome, InteractsWithHalogen, SavedViewChoice,
-        SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, assert_panel_boots,
-        assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot, assert_security_event,
-        assert_write_event,
+        AssertableHalogenPage, AssertsHalogenPages, BatchAssertions, BroadcastAssertions,
+        DatabaseNotificationAssertions, ExportChoice, FormData, FormStateResponse, ImportMapping, ImportOutcome,
+        InteractsWithHalogen, SavedViewChoice, SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel,
+        TestRelationManager, assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
+        assert_security_event, assert_write_event,
     };
     pub use crate::action::Outcome;
     pub use crate::table::SortDirection;

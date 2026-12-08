@@ -9,6 +9,7 @@ pub mod action;
 pub mod auth;
 mod boot;
 mod branding;
+pub mod broadcast;
 pub mod cluster;
 mod console;
 pub mod csp;
@@ -75,9 +76,9 @@ pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOp
 pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
-#[cfg(feature = "custom-components")]
-pub use render_hook::HookComponent;
 pub use render_hook::RenderHook;
+#[cfg(feature = "custom-components")]
+pub use render_hook::{HookComponent, HookRegistration};
 pub use renderer::Renderer;
 pub use resource::{HeadingPage, ModelResource, ParentRecord, RecordAbility, Resource, ResourceAbility, SoftDeletes};
 pub use resource_url::{RedirectPage, ResourcePage};

@@ -45,7 +45,12 @@ unreadDatabaseNotificationsCount?: number | null,
  * The user's notifications, newest first, once the drawer asks for them: the pages it has
  * scrolled through.
  */
-databaseNotifications?: DatabaseNotificationPage | null, };
+databaseNotifications?: DatabaseNotificationPage | null,
+/**
+ * The props of the render hooks' components that each visit computes for the user, by their
+ * `propsKey`, once a page that shows one of them asks for them.
+ */
+renderHookProps?: { [key in string]: JsonValue } | null, };
 
 /**
  * The logged-in user, as every page shares them.
@@ -1033,6 +1038,12 @@ icons?: { [key in IconAlias]?: Icon },
  */
 renderHooks?: Array<RenderHookComponent>,
 /**
+ * How the browser connects to the panel's broadcasts, when the panel broadcasts its writes over
+ * Reverb: the lists then refresh as their records change, and the user's notifications reach
+ * each panel they have open.
+ */
+broadcasting?: Broadcasting | null,
+/**
  * The users' notifications, when the panel keeps them: the bell in the header shows the prop
  * `unreadDatabaseNotificationsCount` and opens the drawer, which asks for the optional infinite
  * scroll prop `databaseNotifications`.
@@ -1346,10 +1357,11 @@ export type Density = "comfortable" | "compact";
  * A place in the panel's layout where a component of an asset module renders, as Filament's
  * `PanelsRenderHook` names them.
  */
-export type RenderHook = "headEnd" | "bodyEnd" | "loginFormBefore" | "loginFormAfter" | "sidebarNavStart" | "sidebarNavEnd" | "contentBefore" | "contentAfter" | "userMenuBefore" | "userMenuAfter";
+export type RenderHook = "headEnd" | "bodyEnd" | "loginFormBefore" | "loginFormAfter" | "requestPasswordResetFormBefore" | "requestPasswordResetFormAfter" | "resetPasswordFormBefore" | "resetPasswordFormAfter" | "sidebarNavStart" | "sidebarNavEnd" | "userMenuBefore" | "userMenuAfter" | "topbarStart" | "topbarEnd" | "tenantMenuBefore" | "tenantMenuAfter" | "globalSearchBefore" | "globalSearchAfter" | "contentBefore" | "contentAfter" | "pageHeaderHeadingBefore" | "pageHeaderHeadingAfter" | "pageHeaderActionsBefore" | "pageHeaderActionsAfter" | "pageHeaderWidgetsBefore" | "pageHeaderWidgetsAfter" | "pageFooterWidgetsBefore" | "pageFooterWidgetsAfter" | "subNavigationBefore" | "subNavigationAfter" | "listRecordsTabsStart" | "listRecordsTabsEnd" | "listRecordsTableBefore" | "listRecordsTableAfter" | "relationManagerBefore" | "relationManagerAfter";
 
 /**
- * A component that a [`RenderHook`] renders, by the name its asset module registers it under.
+ * A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
+ * the pages it renders on.
  */
 export type RenderHookComponent = {
 /**
@@ -1361,9 +1373,51 @@ hook: RenderHook,
  */
 component: string,
 /**
- * What the component receives as `props`.
+ * What the component receives as `props`: `null` for a component whose props each visit
+ * computes, which `propsKey` names.
  */
-props: JsonValue, };
+props: JsonValue,
+/**
+ * The key of the component's props in the optional shared prop `renderHookProps`, which the
+ * page asks for once the component shows, when each visit computes them for the user.
+ */
+propsKey?: string | null,
+/**
+ * The slugs of the resources on whose pages it renders, or every page's when empty.
+ */
+resources?: Array<string>,
+/**
+ * The pages it renders on, or every page when empty.
+ */
+pages?: Array<PageComponent>, };
+
+/**
+ * How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher
+ * protocol: the application's key, never its secret, the server's host and port, and the panel's
+ * route that authorizes the private channels.
+ */
+export type Broadcasting = {
+/**
+ * The application's key, `REVERB_APP_KEY`.
+ */
+key: string,
+/**
+ * The server's host, such as `localhost`.
+ */
+wsHost: string,
+/**
+ * The server's port, such as `8080`.
+ */
+wsPort: number,
+/**
+ * Whether the connection is encrypted, `wss`.
+ */
+forceTls: boolean,
+/**
+ * The URL that authorizes a subscription to a private channel, the panel's
+ * `{panel}/broadcasting/auth`.
+ */
+authEndpoint: string, };
 
 /**
  * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>`.

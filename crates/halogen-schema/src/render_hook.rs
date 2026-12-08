@@ -4,6 +4,8 @@ use serde_json::Value;
 #[cfg(test)]
 use ts_rs::TS;
 
+use crate::PageComponent;
+
 /// A place in the panel's layout where a component of an asset module renders, as Filament's
 /// `PanelsRenderHook` names them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -19,21 +21,74 @@ pub enum RenderHook {
     LoginFormBefore,
     /// Below the login form, such as a link to single sign-on.
     LoginFormAfter,
+    /// Above the form that asks for the login whose password to reset.
+    RequestPasswordResetFormBefore,
+    /// Below the form that asks for the login whose password to reset.
+    RequestPasswordResetFormAfter,
+    /// Above the form that sets a new password.
+    ResetPasswordFormBefore,
+    /// Below the form that sets a new password.
+    ResetPasswordFormAfter,
     /// The start of the sidebar's navigation.
     SidebarNavStart,
     /// The end of the sidebar's navigation.
     SidebarNavEnd,
-    /// Above each page's heading.
-    ContentBefore,
-    /// Below each page's content.
-    ContentAfter,
     /// Above the user menu, at the foot of the sidebar.
     UserMenuBefore,
     /// Below the user menu.
     UserMenuAfter,
+    /// The start of the bar above each page, before its breadcrumbs.
+    TopbarStart,
+    /// The end of the bar above each page, after its search and its bell.
+    TopbarEnd,
+    /// Before the tenant menu, at the top of the sidebar of a panel with tenants.
+    TenantMenuBefore,
+    /// After the tenant menu.
+    TenantMenuAfter,
+    /// Before the global search.
+    GlobalSearchBefore,
+    /// After the global search.
+    GlobalSearchAfter,
+    /// Above each page's heading.
+    ContentBefore,
+    /// Below each page's content.
+    ContentAfter,
+    /// Above the page's heading, inside its header, after the breadcrumbs.
+    PageHeaderHeadingBefore,
+    /// Below the page's heading and its description, such as a banner about the record.
+    PageHeaderHeadingAfter,
+    /// Before the actions of the page's header.
+    PageHeaderActionsBefore,
+    /// After the actions of the page's header.
+    PageHeaderActionsAfter,
+    /// Above the widgets at the top of a page.
+    PageHeaderWidgetsBefore,
+    /// Below the widgets at the top of a page.
+    PageHeaderWidgetsAfter,
+    /// Above the widgets at the foot of a page.
+    PageFooterWidgetsBefore,
+    /// Below the widgets at the foot of a page.
+    PageFooterWidgetsAfter,
+    /// Before the sub-navigation of a record's or a cluster's pages.
+    SubNavigationBefore,
+    /// After the sub-navigation.
+    SubNavigationAfter,
+    /// The start of a list's tabs.
+    ListRecordsTabsStart,
+    /// The end of a list's tabs.
+    ListRecordsTabsEnd,
+    /// Above a list's table.
+    ListRecordsTableBefore,
+    /// Below a list's table.
+    ListRecordsTableAfter,
+    /// Above the relation managers of a record's page.
+    RelationManagerBefore,
+    /// Below the relation managers.
+    RelationManagerAfter,
 }
 
-/// A component that a [`RenderHook`] renders, by the name its asset module registers it under.
+/// A component that a [`RenderHook`] renders, by the name its asset module registers it under, and
+/// the pages it renders on.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +97,17 @@ pub struct RenderHookComponent {
     pub hook: RenderHook,
     /// The name that the asset module registers the component under.
     pub component: String,
-    /// What the component receives as `props`.
+    /// What the component receives as `props`: `null` for a component whose props each visit
+    /// computes, which `propsKey` names.
     pub props: Value,
+    /// The key of the component's props in the optional shared prop `renderHookProps`, which the
+    /// page asks for once the component shows, when each visit computes them for the user.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub props_key: Option<String>,
+    /// The slugs of the resources on whose pages it renders, or every page's when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub resources: Vec<String>,
+    /// The pages it renders on, or every page when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pages: Vec<PageComponent>,
 }
