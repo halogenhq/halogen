@@ -37,7 +37,7 @@ pub struct RecordDiscussion {
     pub route_key: String,
     /// The record's title, which a notification names it by.
     pub title: String,
-    /// Whether the user may post and reply: the policy's `discuss`, or else its `view`.
+    /// Whether the user may post and reply: the policy's `discuss`, or else the read access.
     pub can_post: bool,
     /// Whether the user may edit or delete the others' messages: the policy's `moderate_discussion`,
     /// which nobody has by default.
@@ -75,7 +75,7 @@ impl Context {
 }
 
 /// The discussion of `resource`'s record whose key is `key`, when the resource has one and `user`
-/// may read it: the record is in their query scope and the policy lets them `view` it.
+/// may read it: the record is in their query scope and the policy lets them `view` or `update` it.
 pub(crate) async fn record<U: PanelUser>(
     panel: &Panel<U>,
     user: &U,
