@@ -62,7 +62,12 @@ export function DatabaseNotifications({ open, onClose }: DatabaseNotificationsPr
                 {notifications && notifications.length > 0 && (
                     <div className="flex gap-4">
                         {count > 0 && (
-                            <Button variant="link" size="sm" className="h-auto px-0" onClick={markAllAsRead}>
+                            <Button
+                                variant="link"
+                                size="sm"
+                                className="h-auto px-0 text-primary-text"
+                                onClick={markAllAsRead}
+                            >
                                 {t('notifications.mark_all_as_read')}
                             </Button>
                         )}
@@ -155,7 +160,13 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
                 )}
                 {/* Each control names its notification, as the list repeats their labels. */}
                 <div className="mt-2 flex gap-4">
-                    <Button variant="link" size="sm" className="h-auto px-0" aria-describedby={title} onClick={onMark}>
+                    <Button
+                        variant="link"
+                        size="sm"
+                        className="h-auto px-0 text-primary-text"
+                        aria-describedby={title}
+                        onClick={onMark}
+                    >
                         {readAt ? t('notifications.mark_as_unread') : t('notifications.mark_as_read')}
                     </Button>
                     <Button

@@ -317,10 +317,11 @@ const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
 
 /**
- * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
- * the next cell, where a click follows the row's link.
+ * The selection column's cells, `SELECT_WIDTH` wide at least, which a squeezed table keeps. A checkbox is smaller than
+ * WCAG's 24px target, so the cell keeps that much space clear around it, up to the next cell, whose sort button reaches
+ * into the cell's own padding and where a click on a row follows its link.
  */
-const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
+const SELECT_CELL = 'w-10 min-w-10';
 
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',
@@ -1138,9 +1139,10 @@ function ListTable({
             {/*
              * The toolbar, on one row at every width: the search, the toolbar's actions, which move into a "More" menu
              * as the row narrows, then the Filters and View buttons, or on a narrow list a View button that holds the
-             * filters too. While records are selected, the selection bar takes the row's place.
+             * filters too. While records are selected, the selection bar takes the row's place, at the row's own
+             * height, one control high, so that nothing under it moves.
              */}
-            <div className="flex min-w-0 items-center gap-2">
+            <div className="flex min-h-(--control-h) min-w-0 items-center gap-2">
                 {!selecting && resource.table.searchable && (
                     <div className="relative min-w-0 flex-1 basis-40 @md/list:max-w-sm">
                         <AliasedIcon
@@ -1174,36 +1176,35 @@ function ListTable({
                         />
                     </Suspense>
                 )}
-                {!selecting && (
-                    <div className="ms-auto flex shrink-0 items-center gap-2">
-                        {!!polling && (
-                            <Suspense>
-                                <DataTablePolling
-                                    interval={polling}
-                                    only={embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts']}
-                                    reset={infinite ? RECORD_PROPS : undefined}
-                                    toggle={!!resource.table.pollingToggle}
-                                    storageKey={userStorageKey('polling', auth.user?.id, base)}
-                                    held={scrolledOn}
-                                />
-                            </Suspense>
-                        )}
-                        {hasFilters && (
-                            <div
-                                className={cn(
-                                    'flex',
-                                    hasView && 'hidden @md/list:flex',
-                                    beside === '3xl' && '@3xl/list:hidden',
-                                    beside === '4xl' && '@4xl/list:hidden',
-                                )}
-                            >
-                                <FiltersTrigger {...filterProps} sheet={narrow} />
-                            </div>
-                        )}
-                        {hasView && view('wide', hasFilters ? 'hidden @md/list:flex' : undefined)}
-                        {hasView && hasFilters && view('narrow', '@md/list:hidden')}
-                    </div>
-                )}
+                {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
+                <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
+                    {!!polling && (
+                        <Suspense>
+                            <DataTablePolling
+                                interval={polling}
+                                only={embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts']}
+                                reset={infinite ? RECORD_PROPS : undefined}
+                                toggle={!!resource.table.pollingToggle}
+                                storageKey={userStorageKey('polling', auth.user?.id, base)}
+                                held={scrolledOn}
+                            />
+                        </Suspense>
+                    )}
+                    {hasFilters && (
+                        <div
+                            className={cn(
+                                'flex',
+                                hasView && 'hidden @md/list:flex',
+                                beside === '3xl' && '@3xl/list:hidden',
+                                beside === '4xl' && '@4xl/list:hidden',
+                            )}
+                        >
+                            <FiltersTrigger {...filterProps} sheet={narrow} />
+                        </div>
+                    )}
+                    {hasView && view('wide', hasFilters ? 'hidden @md/list:flex' : undefined)}
+                    {hasView && hasFilters && view('narrow', '@md/list:hidden')}
+                </div>
             </div>
 
             {!selecting && columnSearches.length > 0 && (

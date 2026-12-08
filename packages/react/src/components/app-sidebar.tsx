@@ -17,6 +17,9 @@ import {
 } from '@/components/ui/sidebar';
 import { useTranslator } from '@/lib/i18n';
 
+/** The docked sidebar's id, which the toggles that open and close it control. */
+export const SIDEBAR_ID = 'halogen-sidebar';
+
 /**
  * The panel's sidebar: the brand, the navigation, the bell when the panel places it here, and the user menu, on the
  * page's chrome tone apart from it by a
@@ -30,9 +33,14 @@ export function AppSidebar() {
     const { state, isMobile } = useSidebar();
     const collapsible = panel.sidebar?.collapsible ?? 'icon';
     const collapsed = state === 'collapsed' && !isMobile;
+    // Docked, the sidebar is a landmark that its toggles control. Below the breakpoint it opens as a dialog, which
+    // names itself, and the primitive hands these props to the dialog's root, which renders no element.
+    const landmark = isMobile
+        ? {}
+        : { id: SIDEBAR_ID, role: 'complementary', 'aria-label': t('layout.sidebar.heading') };
 
     return (
-        <Sidebar collapsible={collapsible}>
+        <Sidebar collapsible={collapsible} {...landmark}>
             <SidebarHeader>
                 <SidebarMenu>
                     <SidebarMenuItem>

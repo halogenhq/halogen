@@ -9,6 +9,7 @@ import {
 import type { FormDataConvertible } from '@inertiajs/core';
 import { http } from '@inertiajs/react';
 import { useAsyncOptions } from '@ui-sdk/react/async-options';
+import { ComboboxClear } from '@ui-sdk/react/combobox';
 import { SelectClear, type ListData } from '@ui-sdk/react/select';
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, XIcon } from 'lucide-react';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -675,12 +676,21 @@ function SearchInput({
             aria-invalid={choice.invalid}
             aria-describedby={choice.describedBy}
             placeholder={placeholder}
-            showClear={choice.clearable}
             showTrigger={false}
             className="w-full"
         >
-            {/* The registry's trigger has no name, so the input's own is named in the panel's language. */}
+            {/* The registry's clear and trigger buttons have no names, so the input's own are named in the panel's
+                language. */}
             <InputGroupAddon align="inline-end">
+                {choice.clearable && (
+                    <ComboboxClear
+                        disabled={choice.disabled}
+                        aria-label={t('actions.clear')}
+                        render={<InputGroupButton size="icon-xs" variant="ghost" />}
+                    >
+                        <XIcon className="pointer-events-none" />
+                    </ComboboxClear>
+                )}
                 <ComboboxTrigger
                     render={<InputGroupButton size="icon-xs" variant="ghost" />}
                     disabled={choice.disabled}

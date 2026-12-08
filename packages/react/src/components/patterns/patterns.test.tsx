@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
@@ -202,7 +202,7 @@ describe('FilterTrigger', () => {
 });
 
 describe('SelectionBar', () => {
-    it('holds the count, the offer to select every match and the button that clears the selection', () => {
+    it('holds the count as a status, the offer to select every match and the button that clears the selection', () => {
         const onClear = vi.fn();
         const onSelect = vi.fn();
         render(
@@ -214,7 +214,8 @@ describe('SelectionBar', () => {
                 onClear={onClear}
             />,
         );
-        expect(screen.getByRole('region', { name: 'Selected posts' }).textContent).toContain('3 selected');
+        const bar = screen.getByRole('region', { name: 'Selected posts' });
+        expect(within(bar).getByRole('status').textContent).toBe('3 selected');
         fireEvent.click(screen.getByRole('button', { name: 'Select all 40 posts matching' }));
         fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
         expect(onSelect).toHaveBeenCalledOnce();

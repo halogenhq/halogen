@@ -805,7 +805,7 @@ async fn sections_and_grids_lay_out_fields_that_validate_and_write(app: Applicat
 
     // The content takes the room that the row leaves, beside an aside of the publishing settings.
     let row = layout("Flex", None);
-    assert_eq!(row["from"], "4xl");
+    assert_eq!(row["from"], "3xl");
     assert_eq!(row["children"][0]["heading"], "Content");
     assert_eq!(row["children"][1]["grow"], false);
     assert_eq!(

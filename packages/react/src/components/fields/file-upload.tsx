@@ -456,7 +456,7 @@ export function FileDropZone({
                     id={id}
                     type="button"
                     variant="link"
-                    className="h-auto p-0"
+                    className="h-auto p-0 text-primary-text"
                     aria-invalid={invalid}
                     aria-describedby={ariaDescribedBy}
                     onClick={() => input.current?.click()}

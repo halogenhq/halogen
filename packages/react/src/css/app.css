@@ -17,3 +17,71 @@
 @import '@halogenhq/core/preset.css';
 @import '@halogenhq/core/tokens.css';
 @source '..';
+
+/*
+ * Targets (D45). The registry's controls keep their own sizes, and the renderer meets D45's targets through the
+ * `data-slot` that UI SDK gives every part, its documented hook for styling a part from outside. Every button takes
+ * core's `hit-area`, which reaches `--hit` around it, 24 px with a mouse and 44 px on a coarse pointer, without moving
+ * anything; a component's own position, such as `absolute`, stays, since this sits under the utilities.
+ */
+@layer components {
+    :where(
+        [data-slot='button'],
+        [data-slot='toggle'],
+        [data-slot='toolbar-button'],
+        button[data-slot$='-trigger'],
+        a[data-slot$='-trigger'],
+        button[data-slot$='-close']
+    ) {
+        @apply relative hit-area;
+    }
+}
+
+/*
+ * On a coarse pointer the fields, the tabs, the items of a menu or a list and the sidebar's links grow to the density's
+ * control height, 44 px, and a checkbox's, a radio's or a switch's own hit area, which the registry sizes for a mouse,
+ * grows to `--hit`. These rules stay outside the layers, so that they win over the registry's own minimums and insets,
+ * which are utilities.
+ */
+@media (pointer: coarse) {
+    :where(
+        [data-slot='input'],
+        [data-slot='select-trigger'],
+        [data-slot='input-group'],
+        [data-slot='combobox-chips'],
+        [data-slot='date-picker-input'],
+        [role='group']:has(> [role='spinbutton']),
+        [data-slot='tabs-tab'],
+        [role='menuitem'],
+        [role='menuitemcheckbox'],
+        [role='menuitemradio'],
+        [role='option'],
+        [data-sidebar='menu-button'],
+        [data-sidebar='menu-sub-button']
+    ) {
+        min-height: var(--control-h);
+    }
+
+    /* A tab with a short label is as wide as it is high, and its list holds the taller tabs. */
+    :where([data-slot='tabs-tab']) {
+        min-width: var(--control-h);
+    }
+
+    :where([data-slot='tabs-list']) {
+        min-height: fit-content;
+    }
+
+    :is([data-slot='checkbox'], [data-slot='radio'], [data-slot='switch'])::after {
+        inset: min(0px, calc((100% - var(--hit)) / 2));
+    }
+}
+
+/*
+ * A sheet slides in through a transition of its `translate`; under reduced motion a popup's content only fades. Outside
+ * the layers, over the registry's `transition`.
+ */
+@media (prefers-reduced-motion: reduce) {
+    [data-slot$='-content'][data-side] {
+        transition-property: opacity;
+    }
+}

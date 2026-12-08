@@ -73,7 +73,7 @@
     --inset: #f2f4f6;
     --card: #ffffff;
     --popover: #ffffff;
-    --inverse: #17191f;
+    --inverse: #121418;
     --inverse-foreground: #ffffff;
 
     /*
@@ -83,10 +83,10 @@
     --border: #e2e4e7;
     --border-strong: #83868e;
     --input: #868991;
-    --ring: #4364df;
+    --ring: #141a94;
     --overlay: rgb(15 18 22 / 0.44);
 
-    --foreground: #17191f;
+    --foreground: #121418;
     --muted-foreground: #61656d;
     --sidebar-foreground: #32353c;
     --sidebar-muted: #60636a;
@@ -153,8 +153,8 @@
 
     --border: #26282c;
     --border-strong: #656970;
-    --input: #6a6d74;
-    --ring: #7699fb;
+    --input: #7a7d84;
+    --ring: #9bb6ff;
     --overlay: rgb(0 0 0 / 0.6);
 
     --foreground: #eff0f3;

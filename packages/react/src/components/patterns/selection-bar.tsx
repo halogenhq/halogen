@@ -30,11 +30,11 @@ export function SelectionBar({
     const t = useTranslator();
     return (
         <div role="region" aria-label={label} className={cn('selection-bar', className)}>
-            <span data-selection-count="" aria-live="polite">
+            <span data-selection-count="" role="status">
                 {count}
             </span>
             {selectAll && (
-                <Button variant="link" size="sm" onClick={selectAll.onSelect}>
+                <Button variant="link" size="sm" className="text-primary-text" onClick={selectAll.onSelect}>
                     {selectAll.label}
                 </Button>
             )}
