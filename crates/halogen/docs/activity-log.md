@@ -6,6 +6,7 @@
 - [Writes outside the panel](#writes-outside-the-panel)
 - [A record's timeline](#a-records-timeline)
 - [The Activity page](#the-activity-page)
+- [Tenants](#tenants)
 - [Retention](#retention)
 - [Testing](#testing)
 - [Reference](#reference)
@@ -41,6 +42,7 @@ pub struct ActivityEntry {
     pub record_key: Option<String>,
     pub event: String,
     pub batch: Option<String>,
+    pub tenant: Option<String>,
     pub changes: Json<Vec<FieldChange>>,
     pub created_at: Timestamp,
 }
@@ -54,6 +56,7 @@ The table holds one row for each entry:
 - the panel's path, the resource's slug and the record's key, as text. An entry without a record, such as a login, has neither a resource nor a key;
 - the event: `created`, `updated` or `deleted`, an action's name, such as `publish`, or a security event's, such as `logged_in`;
 - the batch that the entries of one bulk run share;
+- the key of the tenant that the write ran under, as text, in a panel with [tenancy](#tenants), and null elsewhere;
 - the changed fields, as JSON, each with its value before and after;
 - the time it was written.
 
@@ -79,7 +82,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-[`halogen:doctor`](deployment.md#checking-a-release) reports a panel whose log has no table to write to.
+Each panel of an application that keeps a log names its own model, which may be the same one: the entries carry their panel's path, so the staff's panel at `/admin` and a contributors' portal at `/write` share the table and never read each other's entries. [`halogen:doctor`](deployment.md#checking-a-release) reports a panel whose log has no table to write to.
 
 ## What the log records
 
@@ -128,6 +131,7 @@ impl ReindexPost {
             record_key: Some(self.post_id.to_string()),
             event: "reindexed".to_owned(),
             batch: None,
+            tenant: None,
             changes: Vec::new(),
         })
         .await
@@ -136,7 +140,7 @@ impl ReindexPost {
 # fn main() {}
 ```
 
-An entry under a name that no action of the resource has reads as the name itself, "Reindexed" here.
+An entry under a name that no action of the resource has reads as the name itself, "Reindexed" here. In a panel with tenancy, an entry that your code writes names its tenant's key as text in `tenant`, which the job reads from the context that it inherits as the panel's own code does, so that the Activity page keeps the entry to its tenant once its record is gone.
 
 ## A record's timeline
 
@@ -165,6 +169,12 @@ A row links to its record's View page while the record exists and the user may v
 
 **Each user reads only what they may see.** The page leaves out the entries of every resource whose list the user may not open, and the entries of each record that the user may not `view` or that the resource's [query scope](resources.md#scoping-the-records) keeps from them. The resource and event filters offer only those resources and their actions. The entries without a record, such as logins, show to every user who may open the page, so give the page to those who may read who logged in and from where.
 
+## Tenants
+
+In a panel with tenancy, each entry records the tenant that its write ran under, which the panel's tenant middleware keeps in the request's context and which the jobs that the request dispatches inherit. The log stores the tenant's key as text, so the model needs no type of the tenant's.
+
+The policy and the query scope keep a record of another tenant out of the page while the record exists. A deleted record has neither, so its entries would show to everyone who may list its resource, whatever tenant it belonged to. Under a tenant, the page keeps the entries of a record that no longer exists to the tenant they were written under. The Forge's editors never see a deleted post of The Anvil in their Activity page, while those of The Anvil see it in theirs. A panel without tenancy shows them all.
+
 ## Retention
 
 The log keeps its entries until `activity_log_retention` sets how long. `halogen:prune`, which your application schedules, then deletes the panel's entries older than that. A span of months or years counts back on the calendar from the moment of the prune, so `1.year()` keeps everything since the same date last year. A retention that isn't positive fails the panel's build.
@@ -183,12 +193,12 @@ fn schedule(schedule: &mut Schedule) {
 
 ## Testing
 
-`halogen::testing::ActivityLogAssertions`, which the testing prelude brings in, reads the panel's log as a test's requests leave it:
+`halogen::testing::ActivityLogAssertions`, which the testing prelude brings in, reads the log of the panel that a test's requests go to, as those requests leave it: `app.halogen()` reads the log of `halogen::Admin`, and `app.halogen().panel::<Write>()` the log of `Write`.
 
 - `assert_activity_logged::<R>(&key, |entry| ..)` passes when the log holds an entry of the record of `R` whose key is `key` that the closure accepts;
 - `assert_activity_not_logged::<R>(&key)` passes when it holds none.
 
-The closure reads a `LoggedActivity`: its `event`, an `ActivityEvent` (`Created`, `Updated`, `Deleted`, `ActivityEvent::action::<Publish>()` for an action's run, or `ActivityEvent::bulk_action::<ApproveSelected>()` for one record's part of a bulk run), its `actor`, its `batch`, its `changes` with `change(field)` and `changed(field)`, and its `created_at`. A failed assertion lists the record's entries. The entries keep the changes as the write's event carried them, before any reader narrows them, and a write that rolled back left none:
+The closure reads a `LoggedActivity`: its `event`, an `ActivityEvent` (`Created`, `Updated`, `Deleted`, `ActivityEvent::action::<Publish>()` for an action's run, or `ActivityEvent::bulk_action::<ApproveSelected>()` for one record's part of a bulk run), its `actor`, its `batch`, its `tenant`, its `changes` with `change(field)` and `changed(field)`, and its `created_at`. A failed assertion lists the record's entries. The entries keep the changes as the write's event carried them, before any reader narrows them, and a write that rolled back left none:
 
 ```rust,no_run,test_harness
 use app::admin::resources::PostResource;
@@ -239,5 +249,5 @@ The timeline and the Activity page are pages like any other: `show::<R>(key)` an
 | `Panel::activity_log_retention(1.year())` | Lets `halogen:prune` delete the entries older than the span. |
 | `#[halogen::resource(.., without_activity_log)]` | Leaves a resource's writes, exports and imports out of the log, with no timeline. |
 | A policy's `view_activity(user, record)` | Decides who sees a record's timeline, in place of `view`. |
-| `ActivityLogStore::record(NewActivity { .. })` | Writes an entry from your own code, such as a job's. |
-| `ActivityLogAssertions`, `LoggedActivity`, `ActivityEvent` | Assert on the log in tests. |
+| `ActivityLogStore::record(NewActivity { .. })` | Writes an entry from your own code, such as a job's, with its tenant's key in a panel with tenancy. |
+| `ActivityLogAssertions`, `LoggedActivity`, `ActivityEvent` | Assert on the log of the panel that a test's requests go to. |
