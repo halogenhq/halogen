@@ -2,7 +2,7 @@
 //! the exact-phrase search, the post and date filters, its empty state and polling that a moderator
 //! may pause, its rows' Markdown and reader's email, and the pending
 //! count in the sidebar, its rows that select on a click and expand to the whole comment, the spam
-//! tinted.
+//! tinted, its cells level with the comment, and its cards on a phone.
 
 use app::admin::actions::Approve;
 use app::admin::resources::CommentResource;
@@ -449,6 +449,46 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
     page.reload_only(&["expansion"])
         .await
         .equals("expansion.values.body", "All of it.");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_comments_status_and_time_sit_level_with_its_text_and_its_card_reads_as_the_queue(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+
+    let index = app
+        .halogen()
+        .index::<CommentResource>()
+        .acting_as(&moderator)
+        .await
+        .assert_halogen();
+    let columns = index
+        .prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .expect("the table's columns");
+    // A cell beside the comment's two lines keeps to the row's middle, so the status's select and the
+    // time read level with the reader's name and the comment rather than above them (U19).
+    let aligned: Vec<&str> = columns
+        .iter()
+        .filter(|column| column.get("verticalAlignment").is_some())
+        .filter_map(|column| column["name"].as_str())
+        .collect();
+    assert!(aligned.is_empty(), "{aligned:?}");
+    let places: Vec<(&str, &str)> = columns
+        .iter()
+        .filter_map(|column| Some((column["name"].as_str()?, column["card"].as_str()?)))
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("author_name", "title"),
+            ("body", "description"),
+            ("status", "meta"),
+            ("created_at", "meta")
+        ]
+    );
     Ok(())
 }
 

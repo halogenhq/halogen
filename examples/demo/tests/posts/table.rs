@@ -53,6 +53,30 @@ async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
 }
 
 #[laravel::test]
+async fn a_phone_shows_a_post_as_its_headline_stage_author_and_publication(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+
+    let index = index(&app, &editor).await;
+    let places: Vec<(&str, &str)> = index
+        .prop("resource.table.columns")
+        .and_then(Value::as_array)
+        .expect("the table's columns")
+        .iter()
+        .filter_map(|column| Some((column["name"].as_str()?, column["card"].as_str()?)))
+        .collect();
+    assert_eq!(
+        places,
+        [
+            ("title", "title"),
+            ("stage", "badge"),
+            ("user__name", "meta"),
+            ("published_at", "meta")
+        ]
+    );
+    Ok(())
+}
+
+#[laravel::test]
 async fn columns_carry_their_formats(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     create!(Post::factory() { user: &editor, stage: Stage::InReview, excerpt: "The teaser" }).await?;
@@ -345,12 +369,13 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
 }
 
 #[laravel::test]
-async fn the_filters_sit_above_the_list(app: Application) -> laravel::Result<()> {
+async fn the_filters_open_in_a_wide_modal_that_keeps_the_list_above_the_fold(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
 
     let index = index(&app, &editor).await;
     index
-        .equals("resource.table.filtersLayout", "aboveContent")
+        .equals("resource.table.filtersLayout", "modal")
+        .equals("resource.table.filtersFormWidth", "4xl")
         .equals(
             "resource.table.filtersFormSchema.0",
             json!({

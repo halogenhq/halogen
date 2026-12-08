@@ -504,7 +504,8 @@ impl PostResource {
                     .weight(FontWeight::SemiBold)
                     .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_title(),
                 TextColumn::new(Post::slug)
                     .font_family(FontFamily::Mono)
                     .size(TextSize::ExtraSmall)
@@ -513,11 +514,13 @@ impl PostResource {
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
-                    .toggleable(),
+                    .toggleable()
+                    .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_meta(),
                 TextColumn::relationship(Post::category, Category::name)
                     .label("Category")
                     .placeholder("Uncategorized"),
@@ -529,7 +532,8 @@ impl PostResource {
                     TextColumn::new(Post::published_at)
                         .date_time()
                         .since_tooltip()
-                        .sortable(),
+                        .sortable()
+                        .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable(),
                 ),
             ))
@@ -626,9 +630,11 @@ impl PostResource {
                 .collapsible()])
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
-            .filters_layout(FiltersLayout::AboveContent)
-            // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
-            // under the search and Columns, and "Has comments" beside the reading time's two fields on a row below.
+            // Editors combine several of the eight filters at once, in a modal wide enough for them that
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and
+            // "Has comments" beside the reading time's two fields on a row below. A phone stacks them.
+            .filters_layout(FiltersLayout::Modal)
+            .filters_form_width(Width::FourExtraLarge)
             .filters_form_schema((
                 FiltersGrid::new(
                     Responsive::new(1)
