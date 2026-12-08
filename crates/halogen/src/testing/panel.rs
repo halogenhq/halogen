@@ -1,3 +1,4 @@
+use std::any::type_name;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::marker::PhantomData;
@@ -37,6 +38,8 @@ use crate::{
 /// then [`Of<M>`], so that the list of another model's resource fails to compile.
 pub struct TestPanel<'a, U, T = ()> {
     app: &'a Application,
+    /// The panel's ID type's path, as `type_name` gives it.
+    panel: &'static str,
     path: String,
     query: String,
     /// The records' versions as the page showed them, by route key, which the runs of actions that
@@ -69,6 +72,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
     pub(super) fn new(app: &'a Application) -> Self {
         Self {
             app,
+            panel: type_name::<Admin>(),
             path: mounted::<U, Admin>(app),
             query: String::new(),
             versions: BTreeMap::new(),
@@ -80,12 +84,16 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
 
 impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
     /// Sends the requests to the panel `P` instead, at the path and on the domain that it registered,
-    /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`.
+    /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`, and reads `P`'s activity log
+    /// for the [assertions](super::ActivityLogAssertions) on it. One test runs the same action in two
+    /// panels this way, and asserts its outcome in each:
     ///
-    /// # Panics
-    ///
-    /// When the application has no panel `P` of the users `U`.
+    /// ```ignore
+    /// app.halogen().call_action::<PostResource, SubmitForReview>(post.id, ()).acting_as(&writer).await;
+    /// app.halogen().panel::<Write>().call_action::<DraftResource, SubmitForReview>(draft.id, ()).acting_as(&contributor).await;
+    /// ```
     pub fn panel<P: PanelId>(mut self) -> Self {
+        self.panel = type_name::<P>();
         self.path = mounted::<U, P>(self.app);
         self
     }
@@ -222,9 +230,16 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         self.app
     }
 
+    /// The panel that the requests go to, by its ID type's path, which the assertions on its activity
+    /// log read.
+    pub(super) fn panel_name(&self) -> &'static str {
+        self.panel
+    }
+
     fn of<M>(self) -> TestPanel<'a, U, Of<M>> {
         TestPanel {
             app: self.app,
+            panel: self.panel,
             path: self.path,
             query: self.query,
             versions: self.versions,

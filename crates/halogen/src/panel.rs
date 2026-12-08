@@ -2239,7 +2239,7 @@ impl Panels {
 
     /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that
     /// booted.
-    fn find<U: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<AnyPanel<U>>> {
+    pub(crate) fn find<U: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<AnyPanel<U>>> {
         let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
         panels
             .iter()
