@@ -210,7 +210,7 @@ Only the functions that may query the database can be `async`: the hooks, the ch
 A page whose actions the resource doesn't list gets the defaults:
 
 - each row's menu holds Edit and Delete;
-- the toolbar holds a bulk delete, which asks the policy's `delete` of every selected record;
+- the selection bar holds a bulk delete, which asks the policy's `delete` of every selected record;
 - the list's header holds the import and the export that the resource configures;
 - the edit page's header holds View and Delete, and the View page's header holds Edit;
 - the create page's header stays empty.
@@ -378,7 +378,20 @@ A [nested resource](#nested-resources) lives under its parent record, so `cluste
 
 ## A resource's pages
 
-A resource's pages share the panel's layout: a header with the page's heading and actions, breadcrumbs, and the content at the resource's `max_content_width`, or else the panel's. The header's actions sit in one row, with the page's primary action filled at its end, the list's New button or the View page's Edit, the others outlined before it, and those that don't fit in a "More" menu, the destructive ones apart at its end (see [Layout](panel.md#layout)). The list is the [table](columns.md), under the header. The other pages show the record's form or its entries, in cards.
+A resource's pages share the panel's layout: a header with the page's heading and actions, breadcrumbs, and the content at the resource's `max_content_width`, or else the panel's. The header's actions sit in one row, with the page's primary action filled at its end, the list's New button or the View page's Edit, the others outlined before it, and those that don't fit in a "More" menu, the destructive ones apart at its end (see [Layout](panel.md#layout)). The list shows the [table](columns.md) under the header, and the other pages show the record's form or its entries, in cards. Everything under the header lays out by the width of its own region rather than the window's, so a page reads the same beside a docked sidebar, on a tablet and on a wide screen.
+
+### The list
+
+The list, at `/admin/posts`, stacks the same regions on every resource, from the top:
+
+- the header, with the New button as its primary action;
+- the [header widgets](#widgets-on-a-resources-pages), such as The Forge's weekly chart of posts;
+- the [tabs](columns.md#tabs), when the table has any;
+- the toolbar, one row at every width: the search, the [toolbar actions](actions.md#listing-a-resources-actions) that run on no record, the Filters button and a View button with the sort, the group, the column manager and the saved views (see [Layout](filters.md#layout));
+- the records, as rows, or as cards on a phone (see [Phones and cards](columns.md#phones-and-cards));
+- the pagination, which shows its previous and next buttons at every width, and its page numbers and summary as the list's width allows (see [Pagination](columns.md#pagination)).
+
+The filters wait behind the Filters button, in a popover, or a sheet on a phone, unless the table sets another [filters layout](filters.md#layout) for a list whose people work through its filters all day: above or below the records, or in an aside beside them. Those layouts show only where the list has room for them, and a narrower list falls back to the Filters button, so its first records stay above the fold. Selecting records puts the [selection bar](actions.md#the-selection-bar) in the toolbar's row, with the count and the bulk actions, and no bulk action shows before a selection.
 
 ### The create and edit pages
 
