@@ -85,9 +85,7 @@ test("Minh's save goes through the version check and shows in Bao's form", async
     await expect(content(minh)).toContainText('Begin small. Then ship. Measure twice.');
 });
 
-// T61.4: each open form takes the others' edits as its own change and autosaves them after the post's 5 seconds, so
-// the article reaches the record without anyone saving.
-test.fixme('the post keeps its saved article while they type, until one of them saves', async ({ browser, run }) => {
+test('the post keeps its saved article while they type, until one of them saves', async ({ browser, run }) => {
     const { bao, minh, edit } = await coWritten(browser, `Co-drafted ${run}`);
     await content(bao).click();
     await bao.keyboard.press('End');
