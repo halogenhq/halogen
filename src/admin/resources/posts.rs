@@ -265,10 +265,12 @@ impl PostResource {
                     // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
                     // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
                     // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
-                    // the writer and the editor write the article together, each seeing the other's caret, in a draft
-                    // that reaches the post only when one of them saves.
+                    // the writer and the editor write the article together, each seeing the other's caret and the
+                    // images the other attaches, in a draft that reaches the post only when one of them saves. Once
+                    // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
                     RichEditor::new(Post::content)
                         .collaborative()
+                        .disabled_when(field(Post::stage).eq("ready"))
                         .toolbar_buttons::<ToolbarItem>(&[
                             &[
                                 RichEditorTool::Bold.into(),

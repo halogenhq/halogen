@@ -1,20 +1,28 @@
 //! A post's article, which its writer and its editor write together during review: their edits
 //! meet in a draft that changes no post until one of them saves, only those who may edit the post
-//! join it, and a draft that nobody touched for a month goes with the schedule's `halogen:prune`.
+//! join it, an image that one of them attaches is the other's to save too and settles in the draft
+//! once saved, a ready post's frozen article has no draft to join, and a draft that nobody touched
+//! for a month goes with the schedule's `halogen:prune`.
 
 use app::admin::resources::PostResource;
-use app::models::{CollaborationDraft, Post, Role, User};
+use app::models::{CollaborationDraft, Post, Role, Stage, User};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use halogen::schema::CollaborationSync;
 use halogen::testing::prelude::*;
 use laravel::Application;
 use laravel::broadcast;
-use laravel::model::create;
+use laravel::http::client::Attachment;
+use laravel::model::{create, update};
+use laravel::storage;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 use yrs::updates::decoder::Decode;
-use yrs::{Doc, GetString, ReadTxn, StateVector, Text, Transact, Update};
+use yrs::{
+    Any, Doc, GetString, Out, ReadTxn, StateVector, Text, Transact, Update, Xml, XmlElementPrelim, XmlFragment, XmlOut,
+    XmlTextPrelim,
+};
 
 use crate::support::{ActingAsStaff, staff};
 
@@ -50,8 +58,8 @@ fn started(text: &str) -> (Doc, Vec<u8>) {
     (doc, update)
 }
 
-/// The draft's text, as a browser that joins reads it.
-async fn draft_text(app: &Application, user: &User, post: &Post) -> laravel::Result<String> {
+/// The draft's state, as a browser that joins loads it.
+async fn draft(app: &Application, user: &User, post: &Post) -> laravel::Result<Update> {
     let response = app
         .halogen()
         .collaboration_draft::<PostResource>(post.id, Post::content)
@@ -60,11 +68,65 @@ async fn draft_text(app: &Application, user: &User, post: &Post) -> laravel::Res
     response.assert_ok();
     let sync: CollaborationSync = serde_json::from_value(response.json())?;
     let update = STANDARD.decode(sync.update.expect("the document has a draft"))?;
+    Ok(Update::decode_v1(&update)?)
+}
+
+/// The draft's text, as a browser that joins reads it.
+async fn draft_text(app: &Application, user: &User, post: &Post) -> laravel::Result<String> {
     let doc = Doc::new();
     let text = doc.get_or_insert_text("default");
     let mut txn = doc.transact_mut();
-    txn.apply_update(Update::decode_v1(&update)?)?;
+    txn.apply_update(draft(app, user, post).await?)?;
     Ok(text.get_string(&txn))
+}
+
+/// The article as the editor writes it, with an image whose `id` is `image`, shown from this
+/// browser's preview: that update.
+fn illustrated(image: &str) -> Vec<u8> {
+    let doc = Doc::new();
+    let article = doc.get_or_insert_xml_fragment("default");
+    let mut txn = doc.transact_mut();
+    article
+        .push_back(&mut txn, XmlElementPrelim::empty("paragraph"))
+        .push_back(&mut txn, XmlTextPrelim::new("Begin small."));
+    let figure = article.push_back(&mut txn, XmlElementPrelim::empty("image"));
+    figure.insert_attribute(&mut txn, "id", image);
+    figure.insert_attribute(&mut txn, "alt", "The pipeline");
+    txn.encode_state_as_update_v1(&StateVector::default())
+}
+
+/// The `id` and `src` of each image of the draft, as a browser that joins reads them.
+async fn draft_images(app: &Application, user: &User, post: &Post) -> laravel::Result<Vec<[Option<String>; 2]>> {
+    let doc = Doc::new();
+    let article = doc.get_or_insert_xml_fragment("default");
+    let mut txn = doc.transact_mut();
+    txn.apply_update(draft(app, user, post).await?)?;
+    let attribute = |image: &yrs::XmlElementRef, name: &str| match image.get_attribute(&txn, name) {
+        Some(Out::Any(Any::String(value))) => Some(value.to_string()),
+        _ => None,
+    };
+    Ok(article
+        .successors(&txn)
+        .filter_map(|node| match node {
+            XmlOut::Element(image) if image.tag().as_ref() == "image" => Some(image),
+            _ => None,
+        })
+        .map(|image| [attribute(&image, "id"), attribute(&image, "src")])
+        .collect())
+}
+
+/// Uploads an image for the post's article as `user`, on its edit page, in a session of their own.
+async fn attach(app: &Application, user: &User, post: &Post) -> TestResponse {
+    app.post("/admin/uploads")
+        .acting_as_staff(user)
+        .header("accept", "application/json")
+        .form([
+            ("resource", "posts"),
+            ("field", "content"),
+            ("record", &post.id.to_string()),
+        ])
+        .attach("file", Attachment::fake_image("pipeline.png", 64, 48))
+        .await
 }
 
 #[laravel::test(app = with_reverb)]
@@ -164,5 +226,96 @@ async fn halogen_prune_deletes_a_draft_left_idle_for_a_month(app: Application) -
         .assert_successful()
         .assert_error_output_contains("Deleted 1 collaborative drafts");
     assert_eq!(CollaborationDraft::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in_the_draft(
+    app: Application,
+) -> laravel::Result<()> {
+    let local = storage::fake("local")?;
+    let (writer, editor, post) = in_review().await?;
+    let broadcasts = broadcast::fake();
+
+    // Bao attaches a diagram to the article they write together, which reaches Minh's form through the draft.
+    let attached = attach(&app, &writer, &post).await;
+    attached.assert_ok();
+    let token = attached.json()["token"]
+        .as_str()
+        .expect("the upload's token")
+        .to_owned();
+    app.halogen()
+        .start_draft::<PostResource>(post.id, Post::content, &illustrated(&token))
+        .acting_as_staff(&writer)
+        .await
+        .assert_json_path("accepted", true);
+
+    // Minh saves the article from his own session, the diagram's token in it.
+    let saved = |user: &User, image: &str| {
+        app.halogen()
+            .update_raw::<PostResource>(
+                post.id,
+                json!({
+                    "title": post.title,
+                    "content": format!(r#"<p>Begin small.</p><img alt="The pipeline" data-id="{image}">"#),
+                }),
+            )
+            .acting_as_staff(user)
+    };
+    saved(&editor, &token)
+        .await
+        .assert_redirect_contains(&format!("/admin/posts/{}", post.id));
+    let content = Post::find_or_fail(post.id).await?.content.expect("the article");
+    let path = content
+        .split("data-id=\"")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .expect("the stored diagram")
+        .to_owned();
+    assert!(path.starts_with("posts/") && path.ends_with(".png"), "{path}");
+    local.assert_exists(&path).await;
+
+    // The draft holds the stored diagram in place of the spent token, shown from a signed URL, and each
+    // open editor hears of it, Minh's too.
+    broadcasts.assert_attachments_settled::<PostResource, User>(post.id, Post::content);
+    let [[id, src]] = &draft_images(&app, &writer, &post).await?[..] else {
+        panic!("the draft holds one image");
+    };
+    assert_eq!(id.as_deref(), Some(path.as_str()));
+    assert!(src.as_deref().is_some_and(|src| src.contains("signature=")), "{src:?}");
+
+    // So Bao's next save sends the stored path, which the post keeps.
+    saved(&writer, &path)
+        .await
+        .assert_redirect_contains(&format!("/admin/posts/{}", post.id));
+    local.assert_exists(&path).await;
+    Ok(())
+}
+
+#[laravel::test(app = with_reverb)]
+async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> laravel::Result<()> {
+    let _local = storage::fake("local")?;
+    let (writer, editor, post) = in_review().await?;
+    let mut ready = post.clone();
+    update!(ready { stage: Stage::Ready }).await?;
+
+    // Minh may still edit the post, but its form opens with the article disabled, so neither he nor Bao
+    // joins its draft or attaches an image to it.
+    for user in [&editor, &writer] {
+        app.halogen()
+            .collaboration_draft::<PostResource>(post.id, Post::content)
+            .acting_as_staff(user)
+            .await
+            .assert_forbidden();
+        attach(&app, user, &post).await.assert_forbidden();
+    }
+
+    // Taken back to review, the article opens again.
+    update!(ready { stage: Stage::InReview }).await?;
+    app.halogen()
+        .collaboration_draft::<PostResource>(post.id, Post::content)
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok();
     Ok(())
 }

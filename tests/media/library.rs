@@ -1,0 +1,328 @@
+//! The Media library at `/admin/media`, a resource over `MediaStore`: the editors browse the images by
+//! name, size and date, rename them from their edit page under the version check, beside the saves of
+//! the articles that show them, and delete the ones
+//! that no article shows, the board browses them, and the writers and moderators get a `403`.
+
+use app::admin::resources::{MediaResource, PostResource};
+use app::models::{Post, Role, User};
+use app::stores::MediaFile;
+use halogen::action::DeleteAction;
+use halogen::events::{RecordDeleted, RecordUpdated};
+use halogen::testing::prelude::*;
+use halogen::{RecordAbility, Status};
+use laravel::model::update;
+use laravel::testing::prelude::*;
+use laravel::{event, task};
+
+use crate::store::{ROOM, STAGE, fill_the_folder};
+use crate::support::{ActingAsStaff, draft, staff};
+
+/// The image names of the list's page, in its order.
+fn names(page: &AssertableHalogenPage) -> Vec<String> {
+    page.prop("records.data")
+        .and_then(|records| records.as_array())
+        .expect("the list's records")
+        .iter()
+        .map(|record| record["name"].as_str().expect("the image's name").to_owned())
+        .collect()
+}
+
+/// The version that `image`'s edit page holds, as `editor` opens it.
+async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_json::Value {
+    app.halogen()
+        .edit::<MediaResource>(image)
+        .acting_as_staff(editor)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .prop("record.version")
+        .cloned()
+        .expect("the edit page's record has a version")
+}
+
+#[laravel::test]
+async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> laravel::Result<()> {
+    fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+
+    let by_name = app
+        .get("/admin/media?sort=name")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    by_name.component("Halogen/Resources/Index").equals("records.total", 3);
+    assert_eq!(
+        names(&by_name),
+        ["hanoi-room-copy.jpg", "hanoi-room.jpg", "saigon-stage.jpg"],
+        "the library lists the folder's images alone, without its notes, its hidden file or the covers"
+    );
+    by_name
+        .resource::<MediaResource>()
+        .assert_record_allowed(RecordAbility::Update, "hanoi-room.jpg")
+        .assert_record_allowed(RecordAbility::Delete, "hanoi-room.jpg");
+
+    // The largest first: the two copies of the room's photo tie on their size, and their names order them.
+    let by_size = app
+        .get("/admin/media?sort=-size")
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    let larger = if ROOM.len() > STAGE.len() {
+        ["hanoi-room-copy.jpg", "hanoi-room.jpg", "saigon-stage.jpg"]
+    } else {
+        ["saigon-stage.jpg", "hanoi-room-copy.jpg", "hanoi-room.jpg"]
+    };
+    assert_eq!(names(&by_size), larger);
+
+    let found = app
+        .get("/admin/media?search=saigon")
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen();
+    assert_eq!(names(&found), ["saigon-stage.jpg"]);
+
+    app.get("/admin/media?sort=-modified_at")
+        .acting_as_staff(&editor)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .equals("records.total", 3);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> laravel::Result<()> {
+    let local = fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let events = event::fake();
+    let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
+
+    app.halogen()
+        .update::<MediaResource>(
+            "hanoi-room.jpg",
+            FormData::new()
+                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
+                .version(version),
+        )
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    local.assert_missing("posts/hanoi-room.jpg").await;
+    local.assert_contents("posts/hanoi-meetup-room.jpg", ROOM).await;
+    assert_write_event::<RecordUpdated>(&events, |event| {
+        event.resource == "media"
+            && event.key == "hanoi-meetup-room.jpg"
+            && event
+                .change("name")
+                .is_some_and(|change| change.old == "hanoi-room.jpg")
+    });
+
+    // A name that another image holds is the form's error, and overwrites nothing.
+    app.halogen()
+        .update::<MediaResource>(
+            "hanoi-meetup-room.jpg",
+            FormData::new().set(MediaFile::name, "saigon-stage.jpg".to_owned()),
+        )
+        .acting_as_staff(&editor)
+        .await
+        .assert_invalid(&["name"]);
+    local.assert_contents("posts/saigon-stage.jpg", STAGE).await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_each_other(
+    app: Application,
+) -> laravel::Result<()> {
+    fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let mut shown = draft(&writer, "The Hanoi meetup, in pictures").await?;
+    let article = r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-room.jpg">"#;
+    update!(shown {
+        content: Some(article.to_owned())
+    })
+    .await?;
+    let shown = Post::find_or_fail(shown.id).await?;
+    let image_version = opened_version(&app, &editor, "hanoi-room.jpg").await;
+    let edit = app.halogen().edit_url::<PostResource>(shown.id);
+
+    // The writer saves a new title, from the version his edit page opened, as the editor renames the
+    // image. Whichever goes first, the other never writes over it: the rename follows the image into
+    // the saved article, or the writer's save finds the article changed and writes nothing.
+    let rename = app
+        .halogen()
+        .update::<MediaResource>(
+            "hanoi-room.jpg",
+            FormData::new()
+                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
+                .version(image_version),
+        )
+        .acting_as_staff(&editor)
+        .into_future();
+    let save = app
+        .halogen()
+        .update::<PostResource>(
+            shown.id,
+            FormData::new()
+                .set(Post::title, "The Hanoi meetup, in twelve pictures")
+                .set(Post::excerpt, shown.excerpt.clone())
+                .set(Post::cover_licensed, shown.cover_licensed)
+                .set(Post::content, shown.content.clone())
+                .version(json!(shown.lock_version)),
+        )
+        .acting_as_staff(&writer)
+        .from(&edit)
+        .follow_redirects()
+        .into_future();
+    let (renamed, saved) = task::join!(rename, save);
+    renamed.assert_redirect();
+    let saved = saved.assert_halogen();
+    let conflicted = saved.page().flash.get("conflict").is_some();
+
+    let reloaded = Post::find_or_fail(shown.id).await?;
+    assert_eq!(
+        reloaded.content.as_deref(),
+        Some(r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-meetup-room.jpg">"#),
+        "the article shows the image by its new name"
+    );
+    let expected = match conflicted {
+        true => ("The Hanoi meetup, in pictures", shown.lock_version + 1),
+        false => ("The Hanoi meetup, in twelve pictures", shown.lock_version + 2),
+    };
+    assert_eq!((reloaded.title.as_str(), reloaded.lock_version), expected);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app: Application) -> laravel::Result<()> {
+    let local = fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
+
+    // A writer's save replaces the photo under its name while the editor's page is open.
+    local.put("posts/hanoi-room.jpg", STAGE).await?;
+
+    app.halogen()
+        .update::<MediaResource>(
+            "hanoi-room.jpg",
+            FormData::new()
+                .set(MediaFile::name, "hanoi-meetup-room.jpg".to_owned())
+                .version(version),
+        )
+        .acting_as_staff(&editor)
+        .from(&app.halogen().edit_url::<MediaResource>("hanoi-room.jpg"))
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .flash("conflict.theirs.name", "hanoi-room.jpg");
+    local.assert_contents("posts/hanoi-room.jpg", STAGE).await;
+    local.assert_missing("posts/hanoi-meetup-room.jpg").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> laravel::Result<()> {
+    let local = fill_the_folder().await?;
+    let editor = staff(Role::Editor).await?;
+    let writer = staff(Role::Author).await?;
+    let mut shown = draft(&writer, "The Hanoi meetup, in pictures").await?;
+    let article = r#"<p>The room filled early.</p><img alt="The room" data-id="posts/hanoi-room.jpg">"#;
+    update!(shown {
+        content: Some(article.to_owned())
+    })
+    .await?;
+    let events = event::fake();
+
+    app.get("/admin/media")
+        .acting_as_staff(&editor)
+        .await
+        .assert_halogen()
+        .resource::<MediaResource>()
+        .assert_record_forbidden(RecordAbility::Delete, "hanoi-room.jpg")
+        .assert_record_allowed(RecordAbility::Delete, "hanoi-room-copy.jpg");
+
+    app.halogen()
+        .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_forbidden();
+    local.assert_exists("posts/hanoi-room.jpg").await;
+
+    app.halogen()
+        .call_action::<MediaResource, DeleteAction>("hanoi-room-copy.jpg", ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    local.assert_missing("posts/hanoi-room-copy.jpg").await;
+    assert_write_event::<RecordDeleted>(&events, |event| {
+        event.resource == "media" && event.key == "hanoi-room-copy.jpg"
+    });
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> laravel::Result<()> {
+    let local = fill_the_folder().await?;
+    let viewer = staff(Role::Viewer).await?;
+
+    app.get("/admin/media")
+        .acting_as_staff(&viewer)
+        .await
+        .assert_ok()
+        .assert_halogen()
+        .resource::<MediaResource>()
+        .assert_can_see_table_records(["hanoi-room.jpg", "saigon-stage.jpg"])
+        .assert_record_forbidden(RecordAbility::Update, "hanoi-room.jpg")
+        .assert_record_forbidden(RecordAbility::Delete, "hanoi-room.jpg");
+    app.halogen()
+        .edit::<MediaResource>("hanoi-room.jpg")
+        .acting_as_staff(&viewer)
+        .await
+        .assert_forbidden();
+    app.halogen()
+        .call_action::<MediaResource, DeleteAction>("saigon-stage.jpg", ())
+        .acting_as_staff(&viewer)
+        .await
+        .assert_forbidden();
+    local.assert_exists("posts/saigon-stage.jpg").await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<()> {
+    let local = fill_the_folder().await?;
+    for role in [Role::Author, Role::Contributor, Role::Moderator] {
+        let member = staff(role).await?;
+        app.get("/admin/media")
+            .acting_as_staff(&member)
+            .await
+            .assert_forbidden();
+        app.halogen()
+            .edit::<MediaResource>("hanoi-room.jpg")
+            .acting_as_staff(&member)
+            .await
+            .assert_forbidden();
+        app.halogen()
+            .update::<MediaResource>(
+                "hanoi-room.jpg",
+                FormData::new().set(MediaFile::name, "mine.jpg".to_owned()),
+            )
+            .acting_as_staff(&member)
+            .from("/admin")
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, "The editors keep the articles' images.");
+        app.halogen()
+            .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
+            .acting_as_staff(&member)
+            .await
+            .assert_forbidden();
+    }
+    local.assert_exists("posts/hanoi-room.jpg").await;
+    local.assert_missing("posts/mine.jpg").await;
+    Ok(())
+}
