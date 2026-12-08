@@ -15,13 +15,14 @@ use serde_json::Value;
 use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use crate::Resource;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
 use crate::table::{
     Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
 };
-use crate::{Panel, Resource};
 
 /// How many entries the source reads at a time while it fills a page.
 const CHUNK: u64 = 100;
@@ -60,7 +61,7 @@ impl Row for ActivityRow {
 /// The log's table as `user` sees it: the actors, resources and events that its filters offer are
 /// theirs to see.
 pub(crate) async fn table<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
     user: &U,
 ) -> laravel::Result<Table<ActivityRow>> {
@@ -129,7 +130,7 @@ pub(crate) async fn table<U: PanelUser>(
 
 /// The resources of the panel whose entries `user` may see: those that the log records and whose
 /// records the policy's `view_any` lets them list.
-async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
+async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
     let mut listed = Vec::new();
     for resource in &panel.resources {
         if resource.has_activity_log() && resource.can_view_any(Some(user)).await? {
@@ -141,7 +142,7 @@ async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Res
 
 /// The log's entries for the Activity page, as one viewer may see them.
 pub(crate) struct ActivitySource<U> {
-    pub(crate) panel: Panel<U>,
+    pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) store: Arc<dyn UserActivity<U>>,
 }
 
@@ -288,7 +289,7 @@ async fn reach<U: PanelUser>(
 
 /// `entry` as a row of the page.
 fn row<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
     url: Option<String>,

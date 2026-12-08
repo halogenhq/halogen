@@ -6,10 +6,12 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::action::{QueuedRun, undo};
 use crate::export::owner;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
+use crate::panel::AnyPanel;
 use crate::schema::{BuiltinActionName, Status};
 use crate::{Notification, Panel, Resource};
 
@@ -58,8 +60,8 @@ struct PendingDownload {
 /// nothing here either, once its input is valid: the answer sends the browser to a signed link,
 /// which works once, within five minutes, for the user who ran it, where [`downloads::show`] runs
 /// the action and streams its file while the page stays.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, action)): Params<(String, String, String)>,
     request: Request,
@@ -71,8 +73,8 @@ pub async fn store<U: PanelUser>(
 /// Runs the record action `action` of `resource` on the record whose route key is `key`, as
 /// [`store`] describes it. A nested resource's action that downloads a file or offers an undo is
 /// refused, since its link would name the resource without its parent record.
-pub(super) async fn run<U: PanelUser>(
-    panel: &Panel<U>,
+pub(super) async fn run<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: String,
@@ -123,7 +125,7 @@ pub(super) async fn run<U: PanelUser>(
                 };
                 let lifetime = DOWNLOAD_LIFETIME_MINUTES.minutes();
                 cache::put(&download_key(&token), pending, lifetime).await?;
-                let link = url::temporary_signed_route(downloads::show::<U>, lifetime, (slug, token))?;
+                let link = url::temporary_signed_route(downloads::show::<U, I>, lifetime, (slug, token))?;
                 Ok(inertia::location(link)?.into_response())
             }
             None => {
@@ -181,7 +183,7 @@ pub(super) fn sent_version(request: &Request) -> Option<String> {
 /// an optional prop that a partial reload names, when a modal that shows the record opens. A footer
 /// action's modal reads its parent's input from `input`, as JSON.
 pub(super) fn modal_prop<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     query: &str,
@@ -211,7 +213,7 @@ pub(super) fn modal_prop<U: PanelUser>(
 
 /// The label in the panel's words of the built-in action named `name` that undoes a run from its
 /// toast, which the renderer can't word there as it words the action's own trigger.
-fn builtin_label<U: PanelUser>(panel: &Panel<U>, name: &str) -> Option<String> {
+fn builtin_label<U: PanelUser>(panel: &AnyPanel<U>, name: &str) -> Option<String> {
     (name == BuiltinActionName::Restore.as_str()).then(|| panel.trans("actions.restore", &[]))
 }
 
@@ -221,6 +223,7 @@ fn download_key(token: &str) -> String {
 }
 
 pub mod downloads {
+    use crate::PanelId;
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -236,8 +239,8 @@ pub mod downloads {
     /// resource's URL is a `404`. The record is read again, and the action authorized, throttled and
     /// run as [`store`](super::store) runs one, before the first byte. An action that answers without
     /// a file is a `500`.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, token)): Params<(String, String)>,
     ) -> laravel::Result<Response> {

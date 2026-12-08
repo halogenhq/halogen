@@ -88,7 +88,9 @@ pub use self::notifications::{
 use self::store::UserDiscussions;
 pub use self::store::{ContextRef, DiscussionStore, NewMessage, StoredMessage};
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 
 /// The panel's discussions: their store, how a message notifies its users, which the panel's user
 /// type knows how to receive, and which of its notifications go by email too.
@@ -124,7 +126,7 @@ impl<U> Clone for DiscussionMail<U> {
     }
 }
 
-impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
+impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
     /// Keeps the discussions of the resources and pages that ask for one, `#[halogen::resource(..,
     /// discussions)]` and `#[halogen::page(.., discussions)]`, in the table of the model `S`, which
     /// `#[halogen::discussion]` declares and `halogen:install --discussions` writes:
@@ -192,7 +194,7 @@ impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
 
 /// Registers what delivers the panel's discussion notifications, which checks each recipient's
 /// access again as it delivers.
-pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &Panel<U>) {
+pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &AnyPanel<U>) {
     if let Some(discussions) = &panel.discussions {
         notifications::register(app, panel, Arc::clone(&discussions.store));
     }
@@ -219,7 +221,7 @@ impl Broadcast for DiscussionChanged {
 
 /// Tells the other browsers on the context's channel that `message` changed, in a panel that
 /// broadcasts. A broadcast that fails is reported, and the write, which committed, stands.
-pub(crate) async fn announce<U>(panel: &Panel<U>, channel: &str, message: &str) {
+pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: &str, message: &str) {
     if !panel.broadcasting {
         return;
     }
@@ -257,7 +259,7 @@ const PRUNE_CHUNK: usize = 500;
 
 impl PruneDiscussions {
     /// The panel's discussions, when it has them.
-    pub(crate) fn of<U: 'static>(panel: &Panel<U>) -> Option<Self> {
+    pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Option<Self> {
         let discussions = panel.discussions.as_ref()?;
         let store: Arc<dyn store::KeepDiscussions> = discussions.store.clone();
         let resources = panel

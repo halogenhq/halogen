@@ -3,6 +3,7 @@ use std::fmt::Display;
 use std::marker::PhantomData;
 
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::http::client::Attachment;
 use laravel::testing::{MakesHttpRequests, TestRequest};
 use serde::Serialize;
@@ -14,12 +15,15 @@ use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
 use crate::form::relation_name;
+use crate::http::handlers::dashboard;
 use crate::page::relation_slug;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
-use crate::{HasRelation, ModelColumn, ModelResource, Page, PanelPage, RecordPage, Resource, SavedViewChanges};
+use crate::{
+    Admin, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource, SavedViewChanges,
+};
 
 /// Requests to a panel's resources, named after the resource's actions, such as
 /// `app.halogen().edit::<PostResource>(post.id)`, and to its pages, schema or custom, such as
@@ -60,11 +64,12 @@ impl<M> TableOf<M> for () {}
 
 impl<M> TableOf<M> for Of<M> {}
 
-impl<'a, U> TestPanel<'a, U> {
+impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
+    /// Requests to the panel [`Admin`].
     pub(super) fn new(app: &'a Application) -> Self {
         Self {
             app,
-            path: "/admin".to_owned(),
+            path: mounted::<U, Admin>(app),
             query: String::new(),
             versions: BTreeMap::new(),
             parent: String::new(),
@@ -73,13 +78,34 @@ impl<'a, U> TestPanel<'a, U> {
     }
 }
 
-impl<'a, U, T> TestPanel<'a, U, T> {
-    /// The path the panel is mounted at, as given to `Panel::path`.
-    pub fn path(mut self, path: &str) -> Self {
-        self.path = path.trim_end_matches('/').to_owned();
+impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
+    /// Sends the requests to the panel `P` instead, at the path and on the domain that it registered,
+    /// as in `app.halogen().panel::<Write>().index::<DraftResource>()`.
+    ///
+    /// # Panics
+    ///
+    /// When the application has no panel `P` of the users `U`.
+    pub fn panel<P: PanelId>(mut self) -> Self {
+        self.path = mounted::<U, P>(self.app);
         self
     }
+}
 
+/// Where the panel `P` of the users `U` answers in `app`, by its home route: its path, after its
+/// domain's origin when it has one, or `/{id}` when it isn't registered, as a panel that fails to
+/// boot.
+fn mounted<U: Authenticatable + Serialize, P: PanelId>(app: &Application) -> String {
+    let Some(route) = app.routes().handled_by(dashboard::show::<U, P>).next() else {
+        return format!("/{}", P::ID);
+    };
+    let path = route.uri.trim_end_matches('/');
+    match &route.domain {
+        Some(domain) => format!("http://{domain}{path}"),
+        None => path.to_owned(),
+    }
+}
+
+impl<'a, U, T> TestPanel<'a, U, T> {
     /// Sends the requests of a nested resource to its pages under the record of the resource `P`
     /// whose route key is `key`: `under::<MeetupResource>(meetup.id).index::<AgendaItemResource>()`
     /// lists the meetup's agenda at `/admin/meetups/1/agenda-items`.

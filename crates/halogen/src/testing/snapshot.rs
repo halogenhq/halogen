@@ -7,7 +7,7 @@ use serde_json::{Map, Value};
 
 use crate::http::PanelUser;
 use crate::http::handlers::resources::visible_schema;
-use crate::{ModelResource, Panel, Resource};
+use crate::{ModelResource, Resource};
 
 /// What a redacted value reads in a snapshot.
 const REDACTED: &str = "[redacted]";
@@ -47,7 +47,7 @@ where
     R::User: PanelUser,
 {
     let slug = R::default().slug().to_owned();
-    let panel = laravel::resolve::<Panel<R::User>>().await?;
+    let panel = crate::panel::current::<R::User>().await?;
     let resource = panel.find(&slug)?;
     let (schema, access) = visible_schema(&**resource, user).await?;
     let mut snapshot = serde_json::to_value(schema)?;

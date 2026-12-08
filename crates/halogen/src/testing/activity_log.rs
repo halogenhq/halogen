@@ -3,11 +3,11 @@ use std::future::Future;
 use serde::Serialize;
 
 use super::TestPanel;
+use crate::Resource;
 use crate::action::ActionName;
 use crate::activity_log::{ActivityQuery, StoredActivity, key_text};
 use crate::events::FieldChange;
 use crate::http::PanelUser;
-use crate::{Panel, Resource};
 
 /// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;
@@ -152,7 +152,7 @@ impl ActivityEvent {
 
 /// The record that `key` names, and every entry of it in the log of the panel of `U`, newest first.
 async fn logged<U: PanelUser, R: Resource<U> + Default>(key: impl Serialize) -> (String, Vec<LoggedActivity<U>>) {
-    let panel = laravel::resolve::<Panel<U>>()
+    let panel = crate::panel::current::<U>()
         .await
         .unwrap_or_else(|error| panic!("the panel isn't registered: {error}"));
     let log = panel

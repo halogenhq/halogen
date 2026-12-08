@@ -2,6 +2,7 @@ use laravel::prelude::*;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 
@@ -15,8 +16,8 @@ use crate::http::precognition::{self, Precognition};
 /// `404`, a denied one a `403`, invalid input a `422` with the fields' errors, and a run over the
 /// action's rate limit a `429`. A Precognition request (D29) validates the input and runs nothing,
 /// answering `204` when it is valid.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(action): Params<String>,
     Json(input): Json<Map<String, Value>>,

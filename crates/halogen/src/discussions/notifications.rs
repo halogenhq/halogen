@@ -16,8 +16,9 @@ use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
+use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
-use crate::{Panel, schema};
+use crate::schema;
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
@@ -56,7 +57,7 @@ pub struct DiscussionDelivery {
     pub notification: schema::Notification,
 }
 
-/// Why a message notifies a user, which [`Panel::discussion_mail`] mails for those it names.
+/// Why a message notifies a user, which [`Panel::discussion_mail`](crate::Panel::discussion_mail) mails for those it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscussionReason {
@@ -116,7 +117,7 @@ async fn deliverer() -> laravel::Result<Inject<dyn Deliver>> {
 }
 
 struct PanelDelivery<U> {
-    panel: Panel<U>,
+    panel: Arc<AnyPanel<U>>,
     store: Arc<dyn UserDiscussions<U>>,
 }
 
@@ -153,7 +154,7 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
 }
 
 /// How the panel mails the notifications of `reason`, when it does.
-fn mailed<U>(panel: &Panel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
+fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
     panel
         .discussions
         .as_ref()
@@ -165,7 +166,7 @@ fn mailed<U>(panel: &Panel<U>, reason: DiscussionReason) -> Option<&super::Discu
 /// leading to the page they reach the discussion through, when the user still exists and may open
 /// the panel and read the discussion.
 async fn reached<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     store: &dyn UserDiscussions<U>,
     key: &NotifiableKey,
     delivery: &DiscussionDelivery,
@@ -199,7 +200,7 @@ fn email(notification: &schema::Notification) -> DiscussionEmail {
 /// Whether `user` may open the panel and read the discussion that the table keys as
 /// `context_type` and `key`, which a mention and a reply ask.
 pub(crate) async fn may_read<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context_type: &str,
     key: &str,
@@ -210,7 +211,7 @@ pub(crate) async fn may_read<U: PanelUser>(
 /// The discussion that the table keys as `context_type` and `key`, as `user` reaches it now, when
 /// they may open the panel and read it, which a delivery asks.
 async fn reachable<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context_type: &str,
     key: &str,
@@ -222,15 +223,16 @@ async fn reachable<U: PanelUser>(
 }
 
 /// Makes the panel the one that the channel delivers through.
-pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &Panel<U>, store: Arc<dyn UserDiscussions<U>>) {
+pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &AnyPanel<U>, store: Arc<dyn UserDiscussions<U>>) {
     app.instance_as::<dyn Deliver>(Arc::new(PanelDelivery {
-        panel: panel.clone(),
+        panel: Arc::new(panel.clone()),
         store,
     }));
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::Panel;
     use serde_json::json;
 
     use super::*;
@@ -368,7 +370,10 @@ mod tests {
     fn deliver(key: i64) -> laravel::Result<()> {
         let panel = Panel::new(is_staff);
         let store = crate::discussions::store::of::<Members, Member>();
-        let delivery = PanelDelivery { panel, store };
+        let delivery = PanelDelivery {
+            panel: panel.erased(),
+            store,
+        };
         block_on(delivery.deliver(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 
@@ -407,7 +412,10 @@ mod tests {
             .discussions::<Members>()
             .discussion_mail([DiscussionReason::Mention]);
         let store = crate::discussions::store::of::<Members, Member>();
-        let delivery = PanelDelivery { panel, store };
+        let delivery = PanelDelivery {
+            panel: panel.erased(),
+            store,
+        };
         block_on(delivery.mail(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 

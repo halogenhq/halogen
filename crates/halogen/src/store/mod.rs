@@ -19,7 +19,8 @@ use std::future::Future;
 
 pub use query::{Stored, record_key};
 pub use resource::{
-    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, delete_record, record_url, row_labels, url,
+    StoreDeclaration, StorePages, StoreParts, StoreResource, StoreRules, current_url, delete_record, record_url,
+    row_labels, url,
 };
 
 use crate::form::FormData;

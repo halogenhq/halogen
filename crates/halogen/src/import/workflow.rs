@@ -24,8 +24,9 @@ use laravel::validation::InvalidInput;
 use laravel::workflow::{self, RunId, Status, Workflow};
 
 use super::QueuedImport;
+use crate::ModelResource;
 use crate::http::PanelUser;
-use crate::{ModelResource, Panel};
+use crate::panel::AnyPanel;
 
 /// How many of an import's chunks one batch runs. The run waits once for each batch, so that an
 /// import of many chunks waits a few times rather than reading an inbox once for each chunk.
@@ -110,21 +111,21 @@ impl QueuedImport {
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was
     /// cancelled or that another import of the user's stopped from starting leaves them.
     pub async fn discard<U: PanelUser>(&self) -> laravel::Result<()> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         self.forget(&panel).await
     }
 
     /// The error of an import that another import of the user's into the same resource, still
     /// running, kept from starting, on the import's file.
     pub async fn already_running<U: PanelUser>() -> laravel::Result<laravel::Error> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         Ok(InvalidInput::new()
             .with("file", panel.trans("imports.file.running", &[]))
             .into())
     }
 
     /// Deletes the import's files and the record of its rows.
-    pub(super) async fn forget<U: PanelUser>(&self, panel: &Panel<U>) -> laravel::Result<()> {
+    pub(super) async fn forget<U: PanelUser>(&self, panel: &AnyPanel<U>) -> laravel::Result<()> {
         self.disk()?.delete_directory(&self.work_directory()).await?;
         panel.find(&self.resource)?.forget_imported_rows(&self.id).await
     }

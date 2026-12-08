@@ -10,6 +10,7 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_props};
 use super::{action_runs, form_action_runs, saved_views};
+use crate::PanelId;
 use crate::cluster::member_sub_navigation;
 use crate::errors::debug_detail;
 use crate::form::{FieldAccess, file_urls, hydrate_extra_inputs, item_fields, save_alone};
@@ -17,6 +18,7 @@ use crate::http::middleware::{deny_guest, note_denial};
 use crate::http::precognition::{self, Precognition};
 use crate::http::{PanelUser, memo};
 use crate::page::{ActivePage, sub_navigation};
+use crate::panel::AnyPanel;
 use crate::resource::{
     FormRecord, HeadingPage, IndexRecords, Narrowing, PageHeader, RecordLessPage, RecordOptions, RecordPage,
     SavedRecord, TableQuery, Update, key_segment,
@@ -37,8 +39,8 @@ use crate::{ActionResult, Notification, NotificationAction, Panel, RedirectPage,
 /// A table that is read-only for the user lists its records without their record actions, bulk
 /// actions and versions, so that no row offers an action or a selection. A panel with
 /// [`guest_access`](Panel::guest_access) lists them to guests as well (see [`guest_list`]).
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Params(slug): Params<String>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -53,7 +55,7 @@ pub async fn index<U: PanelUser>(
 /// `resource`'s list for `user`, as [`index`] describes it, with `sub_navigation`, the
 /// sub-navigation of the parent record that a nested resource's list is a page of.
 async fn list<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
@@ -175,7 +177,7 @@ async fn list<U: PanelUser>(
 /// records of the resource's query for a guest, with what a guest may do to each. A guest whom the
 /// policy denies goes to the login page (see [`deny_guest`]).
 async fn guest_list<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
 ) -> laravel::Result<Response> {
@@ -440,7 +442,7 @@ fn heading_prop<U: PanelUser>(user: &U, resource: &Arc<dyn Resource<U>>, page: H
 /// The sub-navigation of the cluster that `resource` joins, on its page, when the page shows no
 /// sub-navigation of its own (`free`): none for a resource outside a cluster.
 fn cluster_navigation_prop<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     free: bool,
@@ -456,7 +458,12 @@ fn cluster_navigation_prop<U: PanelUser>(
 /// names, under the policy's `update`, or else a blank create, under its `create`. A visit to a URL
 /// that opens the modal, with `edit` or `create`, sends it with the list, and a partial reload asks
 /// for it alone as the modal opens; any other visit leaves it out.
-fn record_modal_prop<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &Arc<dyn Resource<U>>, query: &str) -> Prop {
+fn record_modal_prop<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    resource: &Arc<dyn Resource<U>>,
+    query: &str,
+) -> Prop {
     let (mut key, mut opens) = (None, false);
     for (name, value) in form_urlencoded::parse(query.as_bytes()) {
         match &*name {
@@ -526,8 +533,8 @@ async fn tab_counts<U: PanelUser>(
 /// The create page, under the policy's `create`, with its header's actions. Its URL's `fill[..]`
 /// starts fields with values, as `?fill[post_id]=12`, which `Resource::create_form_for` keeps or
 /// leaves out.
-pub async fn create<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn create<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     request: Request,
@@ -538,7 +545,7 @@ pub async fn create<U: PanelUser>(
 
 /// `resource`'s create page for `user`, as [`create`] describes it.
 async fn create_page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: U,
     resource: Arc<dyn Resource<U>>,
     request: &Request,
@@ -583,8 +590,8 @@ pub struct StoreQuery {
 
 /// Creates a record, or answers a Precognition request, which validates the create's input and
 /// writes nothing (D29).
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     Query(query): Query<StoreQuery>,
@@ -597,7 +604,7 @@ pub async fn store<U: PanelUser>(
 /// Creates a record of `resource` from `input`, as [`store`] describes it, then goes to its page
 /// under the resource's slug.
 async fn store_record<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     query: StoreQuery,
@@ -627,8 +634,8 @@ async fn store_record<U: PanelUser>(
 /// its `update` when the resource declares no `view`, with its header's actions, `EditAction` by
 /// default, and its relation managers, read-only. Each lazy section of the infolist loads its entries as the optional
 /// prop `lazyEntries.<key>`.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Params((slug, key)): Params<(String, String)>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -652,7 +659,7 @@ pub async fn show<U: PanelUser>(
 /// guest none of its records. A guest whom the policy denies goes to the login page (see
 /// [`deny_guest`]).
 async fn guest_record_page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
     request: &Request,
@@ -702,8 +709,8 @@ async fn guest_record_page<U: PanelUser>(
 
 /// The edit page, under the policy's `update`, with its header's actions, `ViewAction` and
 /// `DeleteAction` by default, and its relation managers.
-pub async fn edit<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn edit<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     request: Request,
@@ -720,7 +727,7 @@ pub async fn edit<U: PanelUser>(
 /// infolist receives the states of its lazy sections' entries as optional props instead of option
 /// labels.
 async fn record_page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -968,7 +975,7 @@ pub(super) async fn refuse_read_only<U: PanelUser>(
 /// The resource's [`visible_schema`] for `user`, with what they may do with its fields, and the
 /// schema as a `once` prop (see [`once_schema`]).
 pub(super) async fn page_schema<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
@@ -981,7 +988,7 @@ pub(super) async fn page_schema<U: PanelUser>(
 /// send the same schema, so that a visit between them sends it once. The breadcrumbs of a resource
 /// of a cluster start with the cluster's, and the table of a panel that broadcasts is live.
 fn once_schema<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     (mut schema, access): (schema::Resource, FieldAccess),
 ) -> laravel::Result<(schema::Resource, FieldAccess, Prop)> {
@@ -1005,7 +1012,7 @@ fn once_schema<U: PanelUser>(
 /// past its options' limit turns searchable. A table without relationship filters has none, and a
 /// partial reload of the list's records doesn't ask for them.
 fn filters_prop<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     schema: &schema::Resource,
@@ -1036,7 +1043,7 @@ fn filters_prop<U: PanelUser>(
 /// not see, has none. A relationship select in a list's items has the options that its items chose,
 /// as a list too, under its path, as `sections.story.post_id`, which each item picks its own from.
 pub(super) async fn option_labels<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     schema: &schema::Resource,
@@ -1117,7 +1124,7 @@ pub(super) async fn option_labels<U: PanelUser>(
 /// The labels of the related records that the user's create page starts its relationship selects
 /// with, which their `default_with` chooses (see [`option_labels`]).
 pub(super) async fn default_labels<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     schema: &schema::Resource,
@@ -1144,8 +1151,8 @@ pub struct UpdateQuery {
 /// writes nothing (D29). A section's save validates and writes the fields of its input alone, and
 /// leaves the others as they are. An autosave shows no toast, since the form's bar says it saved,
 /// and neither hook nor panel sends it elsewhere.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     Query(query): Query<UpdateQuery>,
@@ -1158,7 +1165,7 @@ pub async fn update<U: PanelUser>(
 /// Updates the record of `resource` whose route key is `key` from `input`, as [`update`] describes
 /// it, then goes to its page under the resource's slug.
 async fn update_record<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     key: &str,
@@ -1212,7 +1219,7 @@ async fn update_record<U: PanelUser>(
 }
 
 /// Where a saved record's page goes when its resource has no hook that chooses (see [`saved_path`]).
-fn saved_url<U: PanelUser>(panel: &Panel<U>, slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
+fn saved_url<U: PanelUser>(panel: &AnyPanel<U>, slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
     panel.url(&saved_path(slug, saved, page))
 }
 
@@ -1234,7 +1241,7 @@ fn saved_path(slug: &str, saved: &SavedRecord, page: RedirectPage) -> String {
 /// of a record of `resource`: the create's toast, then the copy's edit page, or else the page of it
 /// that the user may open.
 pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRecord) -> laravel::Result<ActionResult> {
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     let result = match saved_toast(&panel, resource, &saved, "resources.notifications.created") {
         Some(toast) => ActionResult::notify(toast),
         None => ActionResult::none(),
@@ -1245,7 +1252,7 @@ pub async fn replicated<U: PanelUser>(resource: &dyn Resource<U>, saved: SavedRe
 /// The toast of a saved record: the one that the resource's hook gives, or else `message`, which
 /// names the model, with the record's title and a link to its View page when the user may view it.
 fn saved_toast<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     saved: &SavedRecord,
     message: &str,
@@ -1276,7 +1283,7 @@ fn saved_toast<U: PanelUser>(
 /// instead. Invalid input stays a `422` with the fields' errors. With `APP_DEBUG`, a server error's
 /// toast tells its message and where it originated.
 pub(super) fn respond<U: PanelUser, T>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     result: laravel::Result<T>,
     message: String,
     to: impl FnOnce(T) -> Redirect,
@@ -1291,7 +1298,7 @@ pub(super) fn respond<U: PanelUser, T>(
 
 /// A write responds as [`respond`] does, with the toast that `toast` gives its result, if any.
 pub(super) fn respond_with<U: PanelUser, T>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     result: laravel::Result<T>,
     toast: impl FnOnce(&T) -> Option<Notification>,
     to: impl FnOnce(T) -> Redirect,
@@ -1347,7 +1354,7 @@ pub mod nested {
     /// The nested resource `nested` bound to `owner`, the record of `parent` whose route key is
     /// `key`, which its resource found and authorized.
     pub(crate) fn nest<U: PanelUser>(
-        panel: &Panel<U>,
+        panel: &AnyPanel<U>,
         parent: &dyn Resource<U>,
         key: &str,
         nested: &Arc<dyn Resource<U>>,
@@ -1376,7 +1383,7 @@ pub mod nested {
     /// The resource at `page` nested under the record of the resource at `slug` whose route key is
     /// `key`, bound to that record.
     async fn bound<U: PanelUser>(
-        panel: &Panel<U>,
+        panel: &AnyPanel<U>,
         user: &U,
         slug: &str,
         key: &str,
@@ -1390,7 +1397,7 @@ pub mod nested {
 
     /// The nested resource's list under its parent record, with the parent record's sub-navigation.
     pub(crate) async fn index<U: PanelUser>(
-        panel: &Panel<U>,
+        panel: &AnyPanel<U>,
         user: U,
         nested: Arc<dyn Resource<U>>,
         request: &Request,
@@ -1400,8 +1407,8 @@ pub mod nested {
     }
 
     /// The nested resource's create page, `GET {panel}/{resource}/{key}/{page}/create`.
-    pub async fn create<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn create<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page)): Params<(String, String, String)>,
         request: Request,
@@ -1412,8 +1419,8 @@ pub mod nested {
 
     /// Creates a record of the nested resource under its parent record, `POST
     /// {panel}/{resource}/{key}/{page}`, whose relation to the parent the create fills in.
-    pub async fn store<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page)): Params<(String, String, String)>,
         Query(query): Query<StoreQuery>,
@@ -1424,8 +1431,8 @@ pub mod nested {
     }
 
     /// The View page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page, record)): Params<(String, String, String, String)>,
         request: Request,
@@ -1438,8 +1445,8 @@ pub mod nested {
     }
 
     /// The edit page of a record of the nested resource, `GET {panel}/{resource}/{key}/{page}/{record}/edit`.
-    pub async fn edit<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn edit<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page, record)): Params<(String, String, String, String)>,
         request: Request,
@@ -1450,8 +1457,8 @@ pub mod nested {
     }
 
     /// Updates a record of the nested resource, `PATCH {panel}/{resource}/{key}/{page}/{record}`.
-    pub async fn update<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn update<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page, record)): Params<(String, String, String, String)>,
         Query(query): Query<UpdateQuery>,
@@ -1464,8 +1471,8 @@ pub mod nested {
     /// Runs a record action on a record of the nested resource,
     /// `POST {panel}/{resource}/{key}/{page}/{record}/actions/{action}`, as
     /// [`action_runs::store`](super::action_runs::store) runs one.
-    pub async fn run_action<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn run_action<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, page, record, action)): Params<(String, String, String, String, String)>,
         request: Request,

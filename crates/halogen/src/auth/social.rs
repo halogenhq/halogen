@@ -9,9 +9,9 @@ use std::sync::Arc;
 use laravel::auth::social;
 use laravel::routing::Router;
 
-use crate::Panel;
 use crate::http::PanelUser;
 use crate::i18n::Label;
+use crate::panel::AnyPanel;
 use crate::schema::{self, Icon};
 
 /// A provider that the login page offers, by its name in `laravel::auth::social`, such as `github`,
@@ -108,7 +108,11 @@ impl Provider {
     }
 
     /// The button that `panel`'s login page shows, which leads to `url`.
-    pub(crate) fn to_schema<U: PanelUser>(&self, panel: &Panel<U>, url: String) -> schema::props::SocialLoginProvider {
+    pub(crate) fn to_schema<U: PanelUser>(
+        &self,
+        panel: &AnyPanel<U>,
+        url: String,
+    ) -> schema::props::SocialLoginProvider {
         let label = match &self.label {
             ProviderLabel::Name => self.name.to_string(),
             ProviderLabel::Panel(key) => panel.trans(key, &[]),

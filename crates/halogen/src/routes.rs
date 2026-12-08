@@ -6,6 +6,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::StartSession;
 
+use crate::PanelId;
 use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::http::PanelUser;
@@ -36,7 +37,16 @@ pub fn assets<R: Renderer>(route: &mut Router) {
         .middleware(compression());
 }
 
-pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
+/// The routes of the panel `I`, on its domain when it has one.
+pub fn routes<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
+    match &panel.domain {
+        Some(domain) => route.domain(domain).group(|route| mount(route, panel)),
+        None => mount(route, panel),
+    }
+}
+
+/// The panel's routes under its path.
+fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     // The browser writes the theme's and the sidebar's cookies, which the server reads as they are.
     let web = MiddlewareGroup::new()
         .with(compression())
@@ -128,7 +138,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     // A probe has no session, and only learns whether the checks pass.
     if panel.has_readiness_route {
         route
-            .get(&format!("{}/ready", panel.path), crate::console::doctor::ready)
+            .get(&format!("{}/ready", panel.path), crate::console::doctor::ready::<U, I>)
             .middleware(Throttle::per_minute(6).bucket("halogen.ready"));
     }
 
@@ -138,7 +148,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .with_head(head)
         .group(move |route| {
             // The browser fetches the manifest without the user's cookies.
-            route.get("/manifest.webmanifest", manifest::show::<U>);
+            route.get("/manifest.webmanifest", manifest::show::<U, I>);
             // The host's fixed paths beat the resources' `/{resource}`.
             for register in &host_routes {
                 register(route);
@@ -157,7 +167,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             }
 
             route.middleware(authenticate.clone()).group(|route| {
-                route.post("/logout", auth::logout::<U>);
+                route.post("/logout", auth::logout::<U, I>);
                 // The prompt's own routes, which an unverified user may reach.
                 if let Some(verification) = verification {
                     (verification.routes)(route);
@@ -169,34 +179,34 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
             });
 
             if let Some(multi_factor_authentication) = multi_factor_authentication {
-                multi_factor_challenge_routes::<U>(route);
+                multi_factor_challenge_routes::<U, I>(route);
                 route
                     .middleware(challenged)
-                    .group(|route| multi_factor_authentication.routes::<U>(route));
+                    .group(|route| multi_factor_authentication.routes::<U, I>(route));
             }
 
             if let Some(guest_routes) = guest_routes.clone() {
                 route.middleware(guest_routes).group(|route| {
-                    readable_resource_routes::<U>(route);
+                    readable_resource_routes::<U, I>(route);
                     for &slug in &clusters {
                         route
                             .prefix(&format!("/{slug}"))
                             .middleware(InCluster(slug))
-                            .group(readable_resource_routes::<U>);
+                            .group(readable_resource_routes::<U, I>);
                     }
                 });
             }
 
             route.middleware(panel_routes).group(|route| {
-                route.get("/", dashboard::show::<U>);
-                password_confirmations::routes::<U>(route);
-                route.post("/uploads", uploads::store::<U>);
+                route.get("/", dashboard::show::<U, I>);
+                password_confirmations::routes::<U, I>(route);
+                route.post("/uploads", uploads::store::<U, I>);
                 route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
                 route
-                    .post("/user-menu/actions/{action}", user_menu_actions::store::<U>)
+                    .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
                     .middleware(HandlePrecognitiveRequests);
                 if has_profile {
-                    route.put("/password", passwords::update::<U>);
+                    route.put("/password", passwords::update::<U, I>);
                 }
                 if let Some(email_change) = email_change {
                     (email_change.verify)(route);
@@ -211,17 +221,17 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     register(route);
                 }
                 if has_database_notifications {
-                    route.patch("/database-notifications", database_notifications::all::update::<U>);
-                    route.delete("/database-notifications", database_notifications::all::destroy::<U>);
-                    route.patch("/database-notifications/{id}", database_notifications::update::<U>);
-                    route.delete("/database-notifications/{id}", database_notifications::destroy::<U>);
+                    route.patch("/database-notifications", database_notifications::all::update::<U, I>);
+                    route.delete("/database-notifications", database_notifications::all::destroy::<U, I>);
+                    route.patch("/database-notifications/{id}", database_notifications::update::<U, I>);
+                    route.delete("/database-notifications/{id}", database_notifications::destroy::<U, I>);
                 }
                 if has_activity_page {
-                    route.get("/activity", activity::index::<U>);
+                    route.get("/activity", activity::index::<U, I>);
                 }
                 if has_global_search {
                     route
-                        .get("/global-search", global_search::index::<U>)
+                        .get("/global-search", global_search::index::<U, I>)
                         .middleware(global_search::throttle());
                 }
                 // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
@@ -231,12 +241,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 let has_readable_routes = guest_routes.is_none();
                 let resources = |route: &mut Router| {
                     if has_readable_routes {
-                        readable_resource_routes::<U>(route);
+                        readable_resource_routes::<U, I>(route);
                     }
-                    resource_routes::<U>(route, has_saved_views, import_uploads);
+                    resource_routes::<U, I>(route, has_saved_views, import_uploads);
                 };
                 resources(route);
-                signed_resource_routes::<U>(route);
+                signed_resource_routes::<U, I>(route);
                 // A cluster's resources answer under its prefix, whose fixed segment beats `/{resource}`.
                 for &slug in &clusters {
                     route
@@ -252,11 +262,11 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
 /// The multi-factor challenge's routes, outside the guest and logged-in groups: the challenge serves
 /// a user whose password passed, whom nobody logged in yet, as well as a session that logged in
 /// elsewhere in the application.
-fn multi_factor_challenge_routes<U: PanelUser>(route: &mut Router) {
+fn multi_factor_challenge_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     let path = multi_factor_challenge::PATH;
-    route.get(path, multi_factor_challenge::show::<U>);
-    route.post(path, multi_factor_challenge::store::<U>);
-    route.post(&format!("{path}/codes"), multi_factor_challenge::codes::store::<U>);
+    route.get(path, multi_factor_challenge::show::<U, I>);
+    route.post(path, multi_factor_challenge::store::<U, I>);
+    route.post(&format!("{path}/codes"), multi_factor_challenge::codes::store::<U, I>);
 }
 
 /// The providers of the panel's multi-factor authentication, whose management routes it registers.
@@ -271,26 +281,29 @@ struct MultiFactorRoutes {
 impl MultiFactorRoutes {
     /// The set-up page's route and those of each provider's management, which the profile's section
     /// and the set-up page post to.
-    fn routes<U: PanelUser>(self, route: &mut Router) {
-        route.get(SET_UP_PATH, multi_factor_set_up::show::<U>);
+    fn routes<U: PanelUser, I: PanelId>(self, route: &mut Router) {
+        route.get(SET_UP_PATH, multi_factor_set_up::show::<U, I>);
         let base = "/multi-factor-authentication";
         if self.app {
-            route.get(&format!("{base}/app/create"), app_authentication::create::<U>);
-            route.post(&format!("{base}/app"), app_authentication::store::<U>);
-            route.delete(&format!("{base}/app"), app_authentication::destroy::<U>);
-            route.post(&format!("{base}/app/recovery-codes"), recovery_codes::store::<U>);
+            route.get(&format!("{base}/app/create"), app_authentication::create::<U, I>);
+            route.post(&format!("{base}/app"), app_authentication::store::<U, I>);
+            route.delete(&format!("{base}/app"), app_authentication::destroy::<U, I>);
+            route.post(&format!("{base}/app/recovery-codes"), recovery_codes::store::<U, I>);
         }
         if self.email {
-            route.post(&format!("{base}/email/codes"), email_authentication_codes::store::<U>);
-            route.post(&format!("{base}/email"), email_authentication::store::<U>);
-            route.delete(&format!("{base}/email"), email_authentication::destroy::<U>);
+            route.post(
+                &format!("{base}/email/codes"),
+                email_authentication_codes::store::<U, I>,
+            );
+            route.post(&format!("{base}/email"), email_authentication::store::<U, I>);
+            route.delete(&format!("{base}/email"), email_authentication::destroy::<U, I>);
         }
         #[cfg(feature = "passkeys")]
         if self.passkeys {
             use crate::http::handlers::passkeys;
-            route.get(&format!("{base}/passkeys/create"), passkeys::create::<U>);
-            route.post(&format!("{base}/passkeys"), passkeys::store::<U>);
-            route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U>);
+            route.get(&format!("{base}/passkeys/create"), passkeys::create::<U, I>);
+            route.post(&format!("{base}/passkeys"), passkeys::store::<U, I>);
+            route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U, I>);
         }
     }
 }
@@ -299,155 +312,164 @@ impl MultiFactorRoutes {
 /// alone: a link to a cluster's resource carries its whole slug, as `website%2Fredirects`, in that
 /// one segment, since a handler that answered under each cluster's prefix too would have no single
 /// URL to sign.
-fn signed_resource_routes<U: PanelUser>(route: &mut Router) {
+fn signed_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
     route
-        .get("/{resource}/exports/streams/{token}", exports::streams::show::<U>)
+        .get("/{resource}/exports/streams/{token}", exports::streams::show::<U, I>)
         .middleware(ValidateSignature);
     route
         .get(
             "/{resource}/action-downloads/{token}",
-            action_runs::downloads::show::<U>,
+            action_runs::downloads::show::<U, I>,
         )
         .middleware(ValidateSignature);
 }
 
 /// The routes of the resources' lists and View pages, at `/{resource}` under the panel's path or a
 /// cluster's prefix, which a panel with guest access opens to guests.
-fn readable_resource_routes<U: PanelUser>(route: &mut Router) {
-    route.get("/{resource}", resources::index::<U>);
-    route.get("/{resource}/{key}", resources::show::<U>);
+fn readable_resource_routes<U: PanelUser, I: PanelId>(route: &mut Router) {
+    route.get("/{resource}", resources::index::<U, I>);
+    route.get("/{resource}/{key}", resources::show::<U, I>);
 }
 
 /// The routes of the resources' other pages and writes, at `/{resource}` under the panel's path or a
 /// cluster's prefix.
-fn resource_routes<U: PanelUser>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
-    route.get("/{resource}/create", resources::create::<U>);
-    route.post("/{resource}/exports", exports::store::<U>);
-    route.get("/{resource}/exports/{file}", exports::files::show::<U>);
+fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views: bool, import_uploads: LimitUploads) {
+    route.get("/{resource}/create", resources::create::<U, I>);
+    route.post("/{resource}/exports", exports::store::<U, I>);
+    route.get("/{resource}/exports/{file}", exports::files::show::<U, I>);
     route
-        .post("/{resource}/import", imports::store::<U>)
+        .post("/{resource}/import", imports::store::<U, I>)
         .middleware(import_uploads);
-    route.get("/{resource}/import/example", imports::example::show::<U>);
+    route.get("/{resource}/import/example", imports::example::show::<U, I>);
     if has_saved_views {
-        route.post("/{resource}/saved-views", saved_views::store::<U>);
-        route.patch("/{resource}/saved-views/{id}", saved_views::update::<U>);
-        route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U>);
+        route.post("/{resource}/saved-views", saved_views::store::<U, I>);
+        route.patch("/{resource}/saved-views/{id}", saved_views::update::<U, I>);
+        route.delete("/{resource}/saved-views/{id}", saved_views::destroy::<U, I>);
     }
-    route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U>);
+    route.get("/{resource}/imports/{import}/failures", imports::failures::show::<U, I>);
     route
-        .post("/{resource}", resources::store::<U>)
+        .post("/{resource}", resources::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route
-        .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U>)
+        .post("/{resource}/bulk-actions/{action}", bulk_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route.post("/{resource}/undo/{id}", undo::store::<U>);
-    route.delete("/{resource}/undo/{id}", undo::destroy::<U>);
+    route.post("/{resource}/undo/{id}", undo::store::<U, I>);
+    route.delete("/{resource}/undo/{id}", undo::destroy::<U, I>);
     route
-        .post("/{resource}/actions/{action}", resource_action_runs::store::<U>)
+        .post("/{resource}/actions/{action}", resource_action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route
-        .post("/{resource}/form-state", form_states::store::<U>)
+        .post("/{resource}/form-state", form_states::store::<U, I>)
         .middleware(precognition::throttle());
-    route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U>);
-    route.get("/{resource}/{key}/edit", resources::edit::<U>);
+    route.post("/{resource}/form-actions/{action}", form_action_runs::store::<U, I>);
+    route.get("/{resource}/{key}/edit", resources::edit::<U, I>);
     route
-        .patch("/{resource}/{key}", resources::update::<U>)
+        .patch("/{resource}/{key}", resources::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U>);
+    route.patch("/{resource}/{key}/columns/{column}", column_updates::update::<U, I>);
     route.get(
         "/{resource}/{key}/fields/{field}/collaboration",
-        collaboration::sync::show::<U>,
+        collaboration::sync::show::<U, I>,
     );
     route.post(
         "/{resource}/{key}/fields/{field}/collaboration",
-        collaboration::sync::update::<U>,
+        collaboration::sync::update::<U, I>,
     );
     route
-        .post("/{resource}/{key}/actions/{action}", action_runs::store::<U>)
+        .post("/{resource}/{key}/actions/{action}", action_runs::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route
-        .post("/{resource}/{key}/relations/{relation}", relation_managers::store::<U>)
+        .post(
+            "/{resource}/{key}/relations/{relation}",
+            relation_managers::store::<U, I>,
+        )
         .middleware(HandlePrecognitiveRequests);
     route.get(
         "/{resource}/{key}/relations/{relation}/{related}",
-        relation_managers::edit::<U>,
+        relation_managers::edit::<U, I>,
     );
     route
         .patch(
             "/{resource}/{key}/relations/{relation}/{related}",
-            relation_managers::update::<U>,
+            relation_managers::update::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
     route
         .post(
             "/{resource}/{key}/relations/{relation}/{related}/actions/{action}",
-            relation_managers::actions::store::<U>,
+            relation_managers::actions::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
     route
         .post(
             "/{resource}/{key}/relations/{relation}/bulk-actions/{action}",
-            relation_managers::bulk_actions::store::<U>,
+            relation_managers::bulk_actions::store::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
     route.post(
         "/{resource}/{key}/relations/{relation}/actions/{action}",
-        relation_managers::links::store::<U>,
+        relation_managers::links::store::<U, I>,
     );
     route.get(
         "/{resource}/{key}/relations/{relation}/actions/{action}/fields/{field}/options",
-        relation_managers::links::index::<U>,
+        relation_managers::links::index::<U, I>,
     );
     route.get(
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
-        relation_managers::field_options::index::<U>,
+        relation_managers::field_options::index::<U, I>,
     );
-    route.get("/{resource}/{key}/discussion", discussions::index::<U>);
-    route.post("/{resource}/{key}/discussion", discussions::store::<U>);
-    route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U>);
-    route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U>);
-    route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U>);
+    route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
+    route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
+    route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
+    route.patch("/{resource}/{key}/discussion/{message}", discussions::update::<U, I>);
+    route.delete("/{resource}/{key}/discussion/{message}", discussions::destroy::<U, I>);
     // A record's own pages, its relation pages and the lists of the resources nested
     // under it, whose records' pages and writes follow.
-    route.get("/{resource}/{key}/{page}", relation_pages::show::<U>);
+    route.get("/{resource}/{key}/{page}", relation_pages::show::<U, I>);
     route
-        .patch("/{resource}/{key}/{page}", relation_pages::update::<U>)
+        .patch("/{resource}/{key}/{page}", relation_pages::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route
-        .post("/{resource}/{key}/{page}", resources::nested::store::<U>)
+        .post("/{resource}/{key}/{page}", resources::nested::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
-    route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U>);
-    route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U>);
-    route.get("/{resource}/{key}/{page}/{record}/edit", resources::nested::edit::<U>);
+    route.get("/{resource}/{key}/{page}/create", resources::nested::create::<U, I>);
+    route.get("/{resource}/{key}/{page}/{record}", resources::nested::show::<U, I>);
+    route.get(
+        "/{resource}/{key}/{page}/{record}/edit",
+        resources::nested::edit::<U, I>,
+    );
     route
-        .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U>)
+        .patch("/{resource}/{key}/{page}/{record}", resources::nested::update::<U, I>)
         .middleware(HandlePrecognitiveRequests);
     route
         .post(
             "/{resource}/{key}/{page}/{record}/actions/{action}",
-            resources::nested::run_action::<U>,
+            resources::nested::run_action::<U, I>,
         )
         .middleware(HandlePrecognitiveRequests);
-    route.get("/{resource}/fields/{field}/options", field_options::index::<U>);
-    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U>);
-    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U>);
-    route.get("/{resource}/fields/{field}/option-form/{key}", field_options::edit::<U>);
+    route.get("/{resource}/fields/{field}/options", field_options::index::<U, I>);
+    route.get("/{resource}/fields/{field}/option-form", field_options::create::<U, I>);
+    route.post("/{resource}/fields/{field}/option-form", field_options::store::<U, I>);
+    route.get(
+        "/{resource}/fields/{field}/option-form/{key}",
+        field_options::edit::<U, I>,
+    );
     route.patch(
         "/{resource}/fields/{field}/option-form/{key}",
-        field_options::update::<U>,
+        field_options::update::<U, I>,
     );
-    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U>);
+    route.get("/{resource}/fields/{field}/mentions", rich_content::mentions::<U, I>);
     route.get(
         "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_form::<U>,
+        rich_content::block_form::<U, I>,
     );
     route.post(
         "/{resource}/fields/{field}/blocks/{block}",
-        rich_content::block_preview::<U>,
+        rich_content::block_preview::<U, I>,
     );
     route.post(
         "/{resource}/fields/{field}/blocks/{block}/preview",
-        rich_content::stored_block_preview::<U>,
+        rich_content::stored_block_preview::<U, I>,
     );
-    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U>);
+    route.get("/{resource}/filters/{filter}/options", filter_options::index::<U, I>);
 }

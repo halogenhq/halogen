@@ -9,35 +9,37 @@ use laravel::mail::Address;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
+use crate::PanelId;
 use crate::auth::email_change::{block, is_blocked};
 use crate::auth::{HasEmailChangeVerification, user_param};
 use crate::events::{EmailChangeReverted, EmailChanged, dispatch_security};
 use crate::http::handlers::dashboard;
 use crate::http::{PanelUser, throttle};
+use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
 
 /// Openings of the links from one IP address, and for one user.
 const LIMIT: Limit = Limit::per_minute(6);
 
 /// The new address's link, which the panel's logged-in routes add.
-pub(crate) fn verify_routes<U>(route: &mut Router)
+pub(crate) fn verify_routes<U, I: PanelId>(route: &mut Router)
 where
     U: PanelUser + HasEmailChangeVerification,
     for<'a> &'a U: Into<Address>,
 {
     route
-        .get("/email-change/verify", verify::<U>)
+        .get("/email-change/verify", verify::<U, I>)
         .middleware(ValidateSignature);
 }
 
 /// The old address's link, which works without a login.
-pub(crate) fn revert_routes<U>(route: &mut Router)
+pub(crate) fn revert_routes<U, I: PanelId>(route: &mut Router)
 where
     U: PanelUser + HasEmailChangeVerification,
     for<'a> &'a U: Into<Address>,
 {
     route
-        .get("/email-change/revert", revert::<U>)
+        .get("/email-change/revert", revert::<U, I>)
         .middleware(ValidateSignature);
 }
 
@@ -53,8 +55,8 @@ pub struct EmailChangeLink {
 /// opens: for the user it was sent to, logged in, while their address is still the one it replaces
 /// and the old address's link hasn't blocked it. It dispatches [`EmailChanged`]. A link that no
 /// longer works leads home with a toast that says so, and a link for another user is a `403`.
-pub async fn verify<U>(
-    panel: Inject<Panel<U>>,
+pub async fn verify<U, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     Query(link): Query<EmailChangeLink>,
     request: Request,
@@ -66,7 +68,7 @@ where
     let id = user_param(&user)?;
     throttle_link(&panel, &request, &link.user).await?;
     laravel::abort_unless(link.user == id, 403)?;
-    let home = laravel::url::route(dashboard::show::<U>, ())?;
+    let home = laravel::url::route(dashboard::show::<U, I>, ())?;
     if user.email_for_verification() != link.from || is_blocked(&panel.path, &id, &link.email).await? {
         expired(&panel)?;
         return Ok(Redirect::to(home));
@@ -88,8 +90,8 @@ where
 /// whoever is logged in: it puts the address back when the change went through, and blocks the new
 /// address's link otherwise. It dispatches [`EmailChangeReverted`]. A link whose change was replaced
 /// by another leads to the login page with a toast that says it no longer works.
-pub async fn revert<U>(
-    panel: Inject<Panel<U>>,
+pub async fn revert<U, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Query(link): Query<EmailChangeLink>,
     request: Request,
 ) -> laravel::Result<Redirect>
@@ -126,7 +128,7 @@ where
 }
 
 /// Counts an opening against the address's and the user's limits.
-async fn throttle_link<U: PanelUser>(panel: &Panel<U>, request: &Request, user: &str) -> laravel::Result<()> {
+async fn throttle_link<U: PanelUser>(panel: &AnyPanel<U>, request: &Request, user: &str) -> laravel::Result<()> {
     throttle(
         panel,
         &format!("halogen.email_change.ip:{}|{}", panel.path, request.ip()),
@@ -137,7 +139,7 @@ async fn throttle_link<U: PanelUser>(panel: &Panel<U>, request: &Request, user: 
 }
 
 /// Says that the link no longer works.
-fn expired<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<()> {
+fn expired<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<()> {
     Notification::new(panel.trans("auth.email_change.expired", &[]))
         .status(Status::Danger)
         .send()

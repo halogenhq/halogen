@@ -37,12 +37,13 @@ use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::model_column::ModelColumn;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
-use crate::page::{AnyPage, Navigation, PanelPage};
+use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
 /// The boxed future of a write that a page's [`transaction`](CustomPage::transaction) runs, as
 /// `futures::future::BoxFuture<'a, laravel::Result<T>>` is.
 pub use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
+use crate::{Admin, PanelId};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
 /// a location. The component receives the field's props with `Props` as `component.props`, and
@@ -406,7 +407,20 @@ pub trait CustomPage: Send + Sync + 'static {
     where
         Self: Sized,
     {
-        url::route(show::<Self>, ())
+        Self::url_in::<Admin>()
+    }
+
+    /// The page's absolute URL in the panel `W`, which registers it at a slug of its own with
+    /// [`Panel::custom_page_with`](crate::Panel::custom_page_with), as `CalendarPage::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        url::route(show::<Self, W>, ())
     }
 }
 
@@ -570,14 +584,14 @@ impl<P: CustomPage> Default for PageHandlers<P> {
 
 /// A typed handler of a custom page, `POST {panel}/{slug}/{handler}`, under the page's policy and the
 /// handler's `authorize`, with the JSON body that the input's rules validated, in the page's
-/// transaction (see [`PageHandler`]).
+/// transaction (see [`PageHandler`]), in each panel that registers the page.
 pub async fn handle<P: CustomPage, H: PageHandler<P>>(
-    panel: Inject<Panel<P::User>>,
     Authenticated(user): Authenticated<P::User>,
     Valid(input): Valid<H::Input>,
 ) -> laravel::Result<Json<H::Output>> {
     P::authorize(&user).await?.authorize()?;
     H::authorize(&user).await?.authorize()?;
+    let panel = crate::panel::current::<P::User>().await?;
     let output = <P as CustomPage>::transaction(panel.database_transactions, Box::pin(H::handle(&user, input))).await?;
     Ok(Json(output))
 }
@@ -585,15 +599,37 @@ pub async fn handle<P: CustomPage, H: PageHandler<P>>(
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
 /// actions in its header and its handlers built once.
 pub(crate) struct RegisteredPage<P: CustomPage> {
+    /// The page's path under the panel.
+    path: String,
+    /// How the panel shows it.
+    options: PageOptions<P::User>,
+    /// Adds its routes, as the panel's handlers that it was registered with.
+    routes: fn(&Self, &mut Router),
     actions: PageActions<P>,
     handlers: PageHandlers<P>,
 }
 
 impl<P: CustomPage> RegisteredPage<P> {
-    pub(crate) fn new() -> Self {
+    /// The page for the panel `I`, which shows it as `options` say.
+    pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
+            path: options.path(P::SLUG, None),
+            options,
+            routes: Self::add_routes::<I>,
             actions: P::header_actions(PageActions::new()),
             handlers: P::handlers(PageHandlers::new()),
+        }
+    }
+
+    /// Adds the page's routes, to the handlers of the panel `I`.
+    fn add_routes<I: PanelId>(&self, route: &mut Router) {
+        let path = format!("/{}", self.path);
+        route.get(&path, show::<P, I>);
+        route
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
+            .middleware(HandlePrecognitiveRequests);
+        for (name, add) in &self.handlers.routes {
+            add(route, &format!("{path}/{name}"));
         }
     }
 
@@ -612,21 +648,25 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
         self
     }
 
-    fn slug(&self) -> &'static str {
-        P::SLUG
+    fn slug(&self) -> &str {
+        &self.path
     }
 
     fn navigation(&self) -> Option<Navigation> {
-        P::SHOULD_REGISTER_NAVIGATION.then_some(Navigation {
-            label: P::NAVIGATION_LABEL,
-            icon: P::NAVIGATION_ICON,
-            group: P::NAVIGATION_GROUP,
-            sort: P::NAVIGATION_SORT,
+        P::SHOULD_REGISTER_NAVIGATION.then(|| {
+            self.options.navigation(Navigation {
+                label: P::NAVIGATION_LABEL,
+                icon: P::NAVIGATION_ICON,
+                group: P::NAVIGATION_GROUP,
+                sort: P::NAVIGATION_SORT,
+            })
         })
     }
 
     fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
-        P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>)
+        self.options
+            .badge(user)
+            .or_else(|| P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>))
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
@@ -656,14 +696,7 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
     }
 
     fn routes(&self, route: &mut Router) {
-        let path = format!("/{}", P::SLUG);
-        route.get(&path, show::<P>);
-        route
-            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
-            .middleware(HandlePrecognitiveRequests);
-        for (name, add) in &self.handlers.routes {
-            add(route, &format!("{path}/{name}"));
-        }
+        (self.routes)(self, route);
     }
 }
 
@@ -671,8 +704,8 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 /// content's width, the actions in its header that the user may see, as `headerActions`, and the
 /// props that the page gives the user for the query string's parameters, which a partial reload of
 /// `props` asks for alone.
-pub async fn show<P: CustomPage>(
-    panel: Inject<Panel<P::User>>,
+pub async fn show<P: CustomPage, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     request: Request,
 ) -> laravel::Result<inertia::Page> {

@@ -14,8 +14,9 @@ use serde_json::Value;
 #[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
-#[cfg(feature = "custom-components")]
 use crate::Panel;
+#[cfg(feature = "custom-components")]
+use crate::PanelId;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema;
 pub use crate::schema::RenderHook;
@@ -176,7 +177,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
 }
 
 #[cfg(feature = "custom-components")]
-impl<U: Authenticatable + Serialize> Panel<U> {
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
     /// Renders the component `C` with `props` in `hook`, after the components that the hook already
     /// renders. Every page of the layout renders it, for every user that the hook shows to: the hooks
     /// of the document and of the guest pages' forms show to guests too, so their props are public.

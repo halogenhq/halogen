@@ -10,10 +10,12 @@ use serde_json::{Map, Value};
 
 use super::resources::respond;
 use super::{form_action_runs, verification};
+use crate::PanelId;
 use crate::action::Input;
 use crate::form::{FieldAccess, Form, Operation, file_urls};
 use crate::http::precognition::{self, Precognition};
 use crate::page::{AnyPage, Page, Registered, TABLE};
+use crate::panel::AnyPanel;
 use crate::schema::{self, PageComponent, Status};
 use crate::widgets::{Location, props};
 use crate::{ActionResult, Notification, Panel};
@@ -28,8 +30,8 @@ use crate::{ActionResult, Notification, Panel};
 /// `authorize_submit` denies sees the form read-only, under the denial's message. The widgets that the
 /// user may see load after the page, and its table under the form reads its own query, `table[..]`,
 /// which a partial reload of `table` asks for alone.
-pub async fn show<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn show<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     request: Request,
 ) -> laravel::Result<inertia::Page> {
@@ -138,8 +140,8 @@ pub async fn show<P: Page>(
 ///
 /// A save of the user's [`profile`](Panel::profile) may have changed their email address, so with
 /// [`email_verification`](Panel::email_verification), the prompt sends a link if it shows next.
-pub async fn update<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn update<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     session: Session,
     Json(input): Json<Map<String, Value>>,
@@ -289,7 +291,7 @@ pub(crate) mod record {
     /// `submit` is a `404`, and a Precognition request validates the input and submits nothing (D29).
     pub(crate) async fn update<P: RecordPage>(
         page: &RegisteredRecordPage<P>,
-        panel: &Panel<User<P>>,
+        panel: &AnyPanel<User<P>>,
         user: &User<P>,
         resource: &dyn Resource<User<P>>,
         key: &str,

@@ -17,7 +17,24 @@ A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor rel
 
 ## 0.2
 
-In 0.2, what a page holds lays out by the width of its own region rather than the window's, the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them, and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once.
+In 0.2, a panel is a type, so that an application runs several panels beside each other; what a page holds lays out by the width of its own region rather than the window's; the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them; and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once. An application whose own code injects the panel or writes a plugin changes a type parameter.
+
+### Panels as types
+
+**Possible.** A panel's type names its ID: `Panel<U, P: PanelId = Admin>` (see [Several panels](panel.md#several-panels)). `Panel::new` makes the panel `halogen::Admin`, so `Panel<User>` keeps meaning the panel at `/admin`, and an application with one panel changes nothing in how it builds it. What names the panel by its type changes:
+
+| 0.1 | 0.2 |
+|---|---|
+| A handler or a service of your own that takes `Inject<Panel<User>>` | `Inject<Panel<User>>` for the panel `Admin`, or `Inject<Panel<User, Write>>` for the panel that `.id::<Write>()` names |
+| `ResourcePage::Index.url::<User>("posts")` | `ResourcePage::Index.url::<User, Admin>("posts")`, and `simple_url::<User, Admin>` likewise; `PostResource::url(page)` needs no change |
+| `halogen::store::url::<MediaResource>(page)` | `halogen::store::url::<MediaResource, Admin>(page)`, or `MediaResource::url(page)` |
+| `impl Plugin<User> for Redirects` | Unchanged for a plugin of the panel `Admin`; a plugin of any panel implements `impl<P: PanelId> Plugin<User, P> for Redirects`, whose `register` and `boot` take `Panel<User, P>` |
+
+A run's redirect and a resource's `index_url` and `record_url`, which the built-in actions and the save pages follow, link into the panel that serves the request, where 0.1 linked into the only panel there was. Nothing changes for an application with one panel.
+
+**Possible.** `TestPanel::path` is gone. `app.halogen()` reads the path that the panel `Admin` registered, so a test that called `app.halogen().path("/backoffice")` for a panel at another path drops the call, and a test of another panel calls `app.halogen().panel::<Write>()` (see [Visiting pages](testing.md#visiting-pages)).
+
+**Unlikely.** `halogen:doctor` prints a heading for each panel, as Panel `admin`, once an application has more than one, and `halogen:prune` cleans every panel's files.
 
 ### Layout by container size
 

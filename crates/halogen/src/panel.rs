@@ -1,9 +1,10 @@
-use std::any::TypeId;
+use std::any::{Any, TypeId};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::marker::PhantomData;
-use std::sync::Arc;
+use std::ops::{Deref, DerefMut};
+use std::sync::{Arc, Mutex, PoisonError, RwLock, Weak};
 use std::time::Duration;
 
 use laravel::auth::{Ability, Authenticatable, MustVerifyEmail};
@@ -49,7 +50,8 @@ use crate::http::handlers::{
 };
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
-use crate::page::{AnyPage, Page, PanelPage, Registered};
+use crate::page::{AnyPage, Page, PageOptions, PanelPage, Registered};
+use crate::panel_id::{Admin, PanelId, PanelKey};
 use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source, Stylesheet};
 use crate::render_hook::RegisteredHook;
 use crate::renderer::{PanelRenderer, Renderer};
@@ -76,33 +78,56 @@ const GLOBAL_SEARCH_DEBOUNCE: Duration = Duration::from_millis(500);
 /// How long the files of queued exports and imports stay unless the panel sets it: a week.
 const EXPORTS_RETENTION_SECONDS: i64 = 7 * 86_400;
 
-/// An admin panel, mounted at `/admin` by default, for users of the host's session guard.
-pub struct Panel<U> {
+/// An admin panel, mounted at `/admin` by default, for users of the host's session guard, named by
+/// its ID type `P`: [`Admin`] unless [`id`](Self::id) names another, so that the container, the
+/// handlers and the URLs of two panels of one user type are each panel's own.
+pub struct Panel<U, P: PanelId = Admin> {
+    any: Arc<AnyPanel<U>>,
+    /// The plugins that the panel registers as it registers itself.
+    pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
+    /// The plugins that the panel registered, which boot with it.
+    pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U, P>>>,
+    /// What runs once the application boots, which [`boot_using`](Self::boot_using) adds.
+    pub(crate) boot_using: Vec<BoxBoot<U, P>>,
+}
+
+/// A panel whatever its ID type: what its handlers, pages, actions and jobs read of it, which
+/// [`Panel`] dereferences to, and which [`current`] finds for the code that doesn't know the panel's
+/// type.
+pub struct AnyPanel<U> {
+    /// The panel's ID type, which [`Panel::id`] sets.
+    pub(crate) id: PanelKey,
+    /// The URL of the panel's own path, by its home route, which names its domain.
+    pub(crate) root: fn() -> laravel::Result<String>,
+    /// What the builder bound to the panel's ID type before [`Panel::id`] changed it, if anything.
+    pub(crate) bound: Vec<String>,
+    /// The host that the panel answers on alone, which [`Panel::domain`] sets.
+    pub(crate) domain: Option<Cow<'static, str>>,
     pub(crate) path: Cow<'static, str>,
     /// The panel's name, or until it registers without one, none: it then takes the application's.
     pub(crate) brand_name: Option<Cow<'static, str>>,
     pub(crate) branding: Branding,
-    /// The renderer that draws the panel's pages, which [`renderer`](Self::renderer) chooses.
+    /// The renderer that draws the panel's pages, which [`renderer`](Panel::renderer) chooses.
     pub(crate) renderer: Option<PanelRenderer>,
-    /// The guest routes of the login page, the panel's own unless [`login`](Self::login) sets another, or
-    /// none with [`without_login`](Self::without_login).
+    /// The guest routes of the login page, the panel's own unless [`login`](Panel::login) sets another, or
+    /// none with [`without_login`](Panel::without_login).
     pub(crate) login: Option<AuthRoutes>,
-    /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
+    /// The guest routes of the password reset, which [`password_reset`](Panel::password_reset) adds.
     pub(crate) password_reset: Option<AuthRoutes>,
-    /// The guest routes of the sign-up page, which [`registration`](Self::registration) adds.
+    /// The guest routes of the sign-up page, which [`registration`](Panel::registration) adds.
     pub(crate) registration: Option<AuthRoutes>,
     /// The links of the email change verification, which
-    /// [`email_change_verification`](Self::email_change_verification) adds.
+    /// [`email_change_verification`](Panel::email_change_verification) adds.
     pub(crate) email_change: Option<EmailChangeRoutes>,
-    /// The providers of the social login, which [`social_login`](Self::social_login) adds.
+    /// The providers of the social login, which [`social_login`](Panel::social_login) adds.
     pub(crate) social_login: Option<SocialLogin>,
-    /// The routes of the impersonation, which [`impersonation`](Self::impersonation) adds.
+    /// The routes of the impersonation, which [`impersonation`](Panel::impersonation) adds.
     pub(crate) impersonation: Option<ImpersonationRoutes>,
     /// Whether guests open the resources' lists and View pages, which
-    /// [`guest_access`](Self::guest_access) sets.
+    /// [`guest_access`](Panel::guest_access) sets.
     pub(crate) guest_access: bool,
     /// How many seconds a user's confirmation that it's them lasts, which
-    /// [`password_confirmation`](Self::password_confirmation) sets.
+    /// [`password_confirmation`](Panel::password_confirmation) sets.
     pub(crate) password_confirmation_timeout: i64,
     /// The path segments of the login pages.
     pub(crate) auth_slugs: AuthSlugs,
@@ -111,13 +136,13 @@ pub struct Panel<U> {
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
     /// The second factors that the login asks for, which
-    /// [`multi_factor_authentication`](Self::multi_factor_authentication) adds.
+    /// [`multi_factor_authentication`](Panel::multi_factor_authentication) adds.
     pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     /// Where the create and edit pages go once they save, which
-    /// [`resource_create_page_redirect`](Self::resource_create_page_redirect) and
-    /// [`resource_edit_page_redirect`](Self::resource_edit_page_redirect) set.
+    /// [`resource_create_page_redirect`](Panel::resource_create_page_redirect) and
+    /// [`resource_edit_page_redirect`](Panel::resource_edit_page_redirect) set.
     pub(crate) create_page_redirect: RedirectPage,
     pub(crate) edit_page_redirect: RedirectPage,
     pub(crate) access: BoxAbility<U>,
@@ -127,68 +152,62 @@ pub struct Panel<U> {
     /// The slug of each resource, by the resource's type, which a navigation item names it by.
     pub(crate) resource_slugs: BTreeMap<TypeId, String>,
     pub(crate) pages: Vec<Arc<dyn AnyPage<U>>>,
-    /// The home dashboard, at the panel's own path, which [`dashboard`](Self::dashboard) adds.
+    /// The home dashboard, at the panel's own path, which [`dashboard`](Panel::dashboard) adds.
     pub(crate) dashboard: Option<Arc<dyn AnyDashboard<U>>>,
     /// Where the panel's own path and its logo lead without a home dashboard, which
-    /// [`home_url`](Self::home_url) sets.
+    /// [`home_url`](Panel::home_url) sets.
     pub(crate) home_url: Option<Cow<'static, str>>,
     pub(crate) asset_modules: Vec<AssetModule>,
     pub(crate) render_hooks: Vec<RegisteredHook<U>>,
-    /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Self::stylesheet)
+    /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Panel::stylesheet)
     /// adds.
     pub(crate) stylesheets: Vec<Stylesheet>,
-    /// Whether the panel broadcasts its writes, which [`broadcasting`](Self::broadcasting) turns on.
+    /// Whether the panel broadcasts its writes, which [`broadcasting`](Panel::broadcasting) turns on.
     pub(crate) broadcasting: bool,
-    /// The host's routes under the panel's middleware, which [`routes`](Self::routes) adds, and those
-    /// of its logged-in users, which [`authenticated_routes`](Self::authenticated_routes) adds.
+    /// The host's routes under the panel's middleware, which [`routes`](Panel::routes) adds, and those
+    /// of its logged-in users, which [`authenticated_routes`](Panel::authenticated_routes) adds.
     pub(crate) routes: Vec<BoxRoutes>,
     pub(crate) authenticated_routes: Vec<BoxRoutes>,
-    /// What runs once the application boots, which [`boot_using`](Self::boot_using) adds.
-    pub(crate) boot_using: Vec<BoxBoot<U>>,
-    /// The plugins that the panel registered, which boot with it.
-    pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U>>>,
-    /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
+    /// The icons that replace the panel's own, which [`icons`](Panel::icons) sets.
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
-    /// The plugins that the panel registers as it registers itself.
-    pub(crate) plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     pub(crate) navigation_groups: Vec<NavigationGroup>,
     pub(crate) navigation_items: Vec<NavigationItem<U>>,
     /// The navigation that the host builds for each user in place of the panel's, which
-    /// [`navigation_using`](Self::navigation_using) sets.
+    /// [`navigation_using`](Panel::navigation_using) sets.
     pub(crate) navigation_using: Option<BoxNavigationBuilder<U>>,
     /// The user menu's items, in the groups that `user_menu_items` adds.
     pub(crate) user_menu_groups: Vec<Vec<MenuItem<U>>>,
     pub(crate) user_name: Option<BoxUserName<U>>,
     pub(crate) user_avatar: Option<BoxUserAvatar<U>>,
     pub(crate) unsaved_changes_alerts: bool,
-    /// How much room the controls, rows and sections take, which [`density`](Self::density) sets.
+    /// How much room the controls, rows and sections take, which [`density`](Panel::density) sets.
     pub(crate) density: Density,
-    /// The defaults of the fields of the panel's forms, which [`form_defaults`](Self::form_defaults) sets.
+    /// The defaults of the fields of the panel's forms, which [`form_defaults`](Panel::form_defaults) sets.
     pub(crate) form_defaults: FormDefaults,
     pub(crate) shell: Shell,
-    /// How wide the pages' content is at most, which [`max_content_width`](Self::max_content_width) sets.
+    /// How wide the pages' content is at most, which [`max_content_width`](Panel::max_content_width) sets.
     pub(crate) max_content_width: Option<Width>,
     /// How wide the login pages' content is at most, which
-    /// [`simple_page_max_content_width`](Self::simple_page_max_content_width) sets.
+    /// [`simple_page_max_content_width`](Panel::simple_page_max_content_width) sets.
     pub(crate) simple_page_max_content_width: Option<Width>,
     pub(crate) error_notifications: ErrorNotifications,
-    /// The store of the users' notifications, which [`database_notifications`](Self::database_notifications) chose.
+    /// The store of the users' notifications, which [`database_notifications`](Panel::database_notifications) chose.
     pub(crate) database_notifications: Option<Arc<dyn UserNotifications<U>>>,
     pub(crate) database_notifications_polling_interval: Option<Duration>,
-    /// Where the bell sits, which [`database_notifications_position`](Self::database_notifications_position) sets.
+    /// Where the bell sits, which [`database_notifications_position`](Panel::database_notifications_position) sets.
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
-    /// The panel's activity log, which [`activity_log`](Self::activity_log) turns on.
+    /// The panel's activity log, which [`activity_log`](Panel::activity_log) turns on.
     pub(crate) activity_log: Option<ActivityLog<U>>,
-    /// The discussions of the resources and pages that have one, which [`discussions`](Self::discussions) turns on.
+    /// The discussions of the resources and pages that have one, which [`discussions`](Panel::discussions) turns on.
     pub(crate) discussions: Option<crate::discussions::Discussions<U>>,
     /// The palette's search of the resources' records, unless
-    /// [`without_global_search`](Self::without_global_search) turned it off.
+    /// [`without_global_search`](Panel::without_global_search) turned it off.
     pub(crate) global_search: Option<GlobalSearchOptions>,
-    /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
+    /// Where the toasts show, which [`notifications_position`](Panel::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
-    /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
+    /// The store of the users' saved views of the lists, which [`saved_views`](Panel::saved_views) chose.
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
-    /// The collaborative fields' drafts, which [`collaboration_drafts`](Self::collaboration_drafts) keeps.
+    /// The collaborative fields' drafts, which [`collaboration_drafts`](Panel::collaboration_drafts) keeps.
     pub(crate) collaboration_drafts: Option<Drafts>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
@@ -196,27 +215,27 @@ pub struct Panel<U> {
     pub(crate) locale: Cow<'static, str>,
     pub(crate) locale_resolver: Option<BoxLocaleResolver<U>>,
     pub(crate) translator: Arc<Translator>,
-    /// The checks of the application's catalogs that [`catalog`](Self::catalog) registers, each given
+    /// The checks of the application's catalogs that [`catalog`](Panel::catalog) registers, each given
     /// the panel's locales.
     pub(crate) catalogs: Vec<(TypeId, i18n::CatalogCheck)>,
     /// The IANA name of the zone that the panel shows and reads dates in, which
-    /// [`timezone`](Self::timezone) sets.
+    /// [`timezone`](Panel::timezone) sets.
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
-    /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Self::login_rate_limit) sets.
+    /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Panel::login_rate_limit) sets.
     pub(crate) login_rate_limit: Limit,
     /// The bytes of the uploads that one user's saves haven't taken yet, at most.
     pub(crate) max_pending_upload_bytes: Option<u64>,
-    /// The disk of the panel's own files, which [`files_disk`](Self::files_disk) names, or else the
+    /// The disk of the panel's own files, which [`files_disk`](Panel::files_disk) names, or else the
     /// default disk.
     pub(crate) files_disk: Option<String>,
     /// How many seconds the files of queued exports and imports stay, which
-    /// [`exports_retention`](Self::exports_retention) sets.
+    /// [`exports_retention`](Panel::exports_retention) sets.
     pub(crate) exports_retention: i64,
     /// Whether the disks of the panel's files may be public, as
-    /// [`allow_public_files_disk`](Self::allow_public_files_disk) lets them.
+    /// [`allow_public_files_disk`](Panel::allow_public_files_disk) lets them.
     pub(crate) allows_public_files_disk: bool,
     /// Whether the panel answers `GET {path}/ready` with the outcome of `halogen:doctor`.
     pub(crate) has_readiness_route: bool,
@@ -258,22 +277,27 @@ pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Syn
 /// Registers the host's routes inside the panel's route group.
 pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
 /// Runs once the application boots, with the panel.
-pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
+pub(crate) type BoxBoot<U, P> = Arc<dyn for<'a> Fn(&'a Panel<U, P>) -> BoxFuture<'a, ()> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
-    /// Creates a panel that lets in the users the `access` policy method allows, such as
-    /// `AdminPolicy::view_panel`. Pass [`any_user`] to let in every logged-in user.
+    /// Creates the panel [`Admin`] that lets in the users the `access` policy method allows, such as
+    /// `AdminPolicy::view_panel`. Pass [`any_user`] to let in every logged-in user. Name another
+    /// panel with [`id`](Self::id).
     pub fn new<F, M>(access: F) -> Self
     where
         F: Ability<U, (), M> + 'static,
         M: 'static,
     {
-        Self {
+        let any = AnyPanel {
+            id: PanelKey::of::<Admin>(),
+            root: root::<U, Admin>,
+            bound: Vec::new(),
+            domain: None,
             path: Cow::Borrowed("/admin"),
             brand_name: None,
             branding: Branding::default(),
             renderer: None,
-            login: Some(login::routes::<PanelLogin<U>>),
+            login: Some(login::routes::<PanelLogin<U>, Admin>),
             password_reset: None,
             registration: None,
             guest_access: false,
@@ -303,10 +327,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             broadcasting: false,
             routes: Vec::new(),
             authenticated_routes: Vec::new(),
-            boot_using: Vec::new(),
-            registered_plugins: Vec::new(),
             icons: BTreeMap::new(),
-            plugins: Vec::new(),
             navigation_groups: Vec::new(),
             navigation_items: Vec::new(),
             navigation_using: None,
@@ -345,12 +366,99 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             exports_retention: EXPORTS_RETENTION_SECONDS,
             allows_public_files_disk: false,
             has_readiness_route: false,
+        };
+        Self {
+            any: Arc::new(any),
+            plugins: Vec::new(),
+            registered_plugins: Vec::new(),
+            boot_using: Vec::new(),
         }
+    }
+}
+
+impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
+    /// Names the panel by the ID type `W`, as Filament's `id('write')`: the container holds it as
+    /// `Panel<U, W>`, which its handlers inject, its routes are its own instantiations, and
+    /// `url_in::<W>` links into it. Call it right after [`Panel::new`]: the panel fails to boot when
+    /// it already registered pages, login pages, plugins or boot callbacks, which are bound to the
+    /// ID they were added under.
+    ///
+    /// ```ignore
+    /// pub struct Write;
+    ///
+    /// impl halogen::PanelId for Write {
+    ///     const ID: &'static str = "write";
+    /// }
+    ///
+    /// Panel::new(PortalPolicy::view_portal).id::<Write>().path("/write")
+    /// ```
+    pub fn id<W: PanelId>(self) -> Panel<U, W> {
+        let Self {
+            mut any,
+            plugins,
+            boot_using,
+            ..
+        } = self;
+        let panel = Arc::make_mut(&mut any);
+        let mut bound = std::mem::take(&mut panel.bound);
+        if !plugins.is_empty() {
+            bound.push("its plugins".to_owned());
+        }
+        if !boot_using.is_empty() {
+            bound.push("its `boot_using` callbacks".to_owned());
+        }
+        if !bound.is_empty() {
+            panel.checks.problem(format!(
+                "`.id::<{}>()` comes right after `Panel::new`, but {} came before it, bound to the panel `{}`: \
+                 call `.id` first",
+                short_name::<W>(),
+                bound.join(", "),
+                panel.id.id,
+            ));
+        }
+        panel.id = PanelKey::of::<W>();
+        panel.root = root::<U, W>;
+        if panel.login.is_some() && !bound.iter().any(|what| what == LOGIN_PAGE) {
+            panel.login = Some(login::routes::<PanelLogin<U>, W>);
+        }
+        Panel {
+            any,
+            plugins: Vec::new(),
+            registered_plugins: Vec::new(),
+            boot_using: Vec::new(),
+        }
+    }
+
+    /// The panel, its type erased, as the code that outlives the request keeps it.
+    pub(crate) fn erased(&self) -> Arc<AnyPanel<U>> {
+        Arc::clone(&self.any)
+    }
+
+    /// Records that the builder bound `what` to the panel's ID type, which [`id`](Self::id) can't
+    /// carry over to another.
+    fn bind(&mut self, what: impl Into<String>) {
+        self.bound.push(what.into());
     }
 
     /// The URL path the panel serves under, `/admin` unless set.
     pub fn path(mut self, path: impl Into<Cow<'static, str>>) -> Self {
         self.path = path.into();
+        self
+    }
+
+    /// Mounts the panel on the host `domain` alone, such as `write.example.com`, at its
+    /// [`path`](Self::path), as laravel-rust's domain routing does: its routes answer requests for
+    /// that host, and its URLs name it. A domain other than `APP_URL`'s and its subdomains is one of
+    /// the application's trusted hosts. The application fails to boot when two panels share a domain
+    /// and a path.
+    pub fn domain(mut self, domain: impl Into<Cow<'static, str>>) -> Self {
+        let domain = domain.into();
+        if domain.is_empty() || domain.contains('/') {
+            self.checks.problem(format!(
+                "its domain `{domain}` isn't a host, such as `write.example.com`"
+            ));
+        }
+        self.domain = Some(domain);
         self
     }
 
@@ -454,7 +562,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// Makes `P` the panel's login page, whose form and checks the host sets (see [`Login`]), such as
     /// a notice above the fields or a captcha.
     pub fn login<P: Login<User = U>>(mut self) -> Self {
-        self.login = Some(login::routes::<P>);
+        self.login = Some(login::routes::<P, I>);
+        self.bind(LOGIN_PAGE);
         self
     }
 
@@ -489,7 +598,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         R: ResetPassword<User = U>,
         for<'a> &'a U: Into<Address>,
     {
-        self.password_reset = Some(password_resets::routes::<Q, R>);
+        self.password_reset = Some(password_resets::routes::<Q, R, I>);
+        self.bind("its password reset");
         self
     }
 
@@ -514,7 +624,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// one address, and two for one login, are allowed, and each dispatches
     /// [`Registered`](crate::events::Registered).
     pub fn registration<P: Registration<User = U>>(mut self) -> Self {
-        self.registration = Some(registrations::routes::<P>);
+        self.registration = Some(registrations::routes::<P, I>);
+        self.bind("its registration");
         self
     }
 
@@ -538,9 +649,11 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         for<'a> &'a U: Into<Address>,
     {
         self.email_change = Some(EmailChangeRoutes {
-            verify: email_changes::verify_routes::<U>,
-            revert: email_changes::revert_routes::<U>,
+            verify: email_changes::verify_routes::<U, I>,
+            revert: email_changes::revert_routes::<U, I>,
+            links: crate::auth::email_change::links::<U, I>,
         });
+        self.bind("its email change verification");
         self
     }
 
@@ -578,8 +691,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         }
         self.social_login = Some(SocialLogin {
             providers,
-            routes: social_logins::routes::<U>,
+            routes: social_logins::routes::<U, I>,
         });
+        self.bind("its social login");
         self
     }
 
@@ -593,9 +707,11 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         U: HasImpersonation,
     {
         self.impersonation = Some(ImpersonationRoutes {
-            start: impersonations::start_routes::<U>,
-            stop: impersonations::stop_routes::<U>,
+            start: impersonations::start_routes::<U, I>,
+            stop: impersonations::stop_routes::<U, I>,
+            link: crate::action::impersonate::link::<U, I>,
         });
+        self.bind("its impersonation");
         self
     }
 
@@ -679,7 +795,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         U: MustVerifyEmail,
         for<'a> &'a U: Into<Address>,
     {
-        self.verification = Some(Verification::new());
+        self.verification = Some(Verification::new::<I>());
+        self.bind("its email verification");
         self
     }
 
@@ -890,7 +1007,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .any(|page| page.as_cluster().is_some_and(|known| known.slug == cluster.slug));
         if !known {
             self.checks.cluster(&cluster);
-            self.pages.push(Arc::new(RegisteredCluster::<U>::new(cluster)));
+            self.bind(format!("the cluster `{}`", cluster.slug));
+            self.pages.push(Arc::new(RegisteredCluster::<U>::new::<I>(cluster)));
         }
     }
 
@@ -901,12 +1019,27 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// header action or its modal's fields, is empty, when its form can't be submitted (see
     /// [`Page`]), and when its slug is a resource's or another page's, or one of the panel's own
     /// paths, such as `login` or `verify-email`.
-    pub fn page<P: Page<User = U>>(mut self) -> Self {
-        let page = Registered::<P>::new();
+    pub fn page<P: Page<User = U>>(self) -> Self {
+        self.page_with::<P>(|page| page)
+    }
+
+    /// Adds the schema page `P` as [`page`](Self::page) does, shown as `configure` sets for this
+    /// panel: its slug, and its sidebar item's label, group, sort and badge (see [`PageOptions`]).
+    /// One page type registers in several panels this way, each with its own slug and item, and its
+    /// form, actions and access check the same in each; [`Page::url_in`] links to it in each panel.
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .page_with::<SettingsPage>(|page| page.slug("preferences").navigation_label("Preferences"))
+    /// ```
+    pub fn page_with<P: Page<User = U>>(mut self, configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>) -> Self {
+        let page = Registered::<P>::new::<I>(configure(PageOptions::new()));
         self.checks.page(&page);
         if let Some(cluster) = P::CLUSTER {
             self.join_cluster(cluster);
         }
+        self.bind(format!("the page `{}`", short_name::<P>()));
         self.pages.push(Arc::new(page));
         self
     }
@@ -940,9 +1073,29 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// empty, and when its slug is a resource's or another page's, or one of the panel's own paths,
     /// such as `login` or `verify-email`.
     #[cfg(feature = "custom-components")]
-    pub fn custom_page<P: CustomPage<User = U>>(mut self) -> Self {
-        let page = RegisteredPage::<P>::new();
+    pub fn custom_page<P: CustomPage<User = U>>(self) -> Self {
+        self.custom_page_with::<P>(|page| page)
+    }
+
+    /// Adds the custom page `P` as [`custom_page`](Self::custom_page) does, shown as `configure`
+    /// sets for this panel: its slug, and its sidebar item's label, group, sort and badge (see
+    /// [`PageOptions`]). One page type registers in several panels this way, each with its own slug
+    /// and item, its props, actions and access check the same in each;
+    /// [`CustomPage::url_in`](crate::custom::CustomPage::url_in) links to it in each panel.
+    ///
+    /// ```ignore
+    /// Panel::new(PortalPolicy::view_portal)
+    ///     .id::<Write>()
+    ///     .custom_page_with::<CalendarPage>(|page| page.navigation_label("Meetups").navigation_sort(1))
+    /// ```
+    #[cfg(feature = "custom-components")]
+    pub fn custom_page_with<P: CustomPage<User = U>>(
+        mut self,
+        configure: impl FnOnce(PageOptions<U>) -> PageOptions<U>,
+    ) -> Self {
+        let page = RegisteredPage::<P>::new::<I>(configure(PageOptions::new()));
         self.checks.custom_page(&page);
+        self.bind(format!("the page `{}`", short_name::<P>()));
         self.pages.push(Arc::new(page));
         self
     }
@@ -962,8 +1115,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     ///
     /// When it lists a widget twice.
     pub fn dashboard<D: Dashboard<User = U>>(mut self) -> Self {
-        let dashboard = Arc::new(RegisteredDashboard::<D>::new());
+        let dashboard = Arc::new(RegisteredDashboard::<D>::new::<I>());
         self.checks.dashboard(&*dashboard);
+        self.bind(format!("the dashboard `{}`", short_name::<D>()));
         if RegisteredDashboard::<D>::is_home() && self.dashboard.is_none() {
             self.dashboard = Some(Arc::clone(&dashboard) as Arc<dyn AnyDashboard<U>>);
         }
@@ -1064,7 +1218,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// ```
     pub fn boot_using<F>(mut self, boot: F) -> Self
     where
-        F: for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+        F: for<'a> Fn(&'a Panel<U, I>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
     {
         self.boot_using.push(Arc::new(boot));
         self
@@ -1096,7 +1250,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a slug of its resources or
     /// pages is another's, when one of its asset modules doesn't list a component that it renders,
     /// and with any problem of what it adds.
-    pub fn plugin<P: Plugin<U> + Default>(mut self) -> Self {
+    pub fn plugin<P: Plugin<U, I> + Default>(mut self) -> Self {
         self.plugins.push(Arc::new(crate::plugin::Registered(P::default())));
         self
     }
@@ -1255,7 +1409,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
     /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
     pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
-        let (page, retention) = self.activity_log.map_or((None, None), |log| (log.page, log.retention));
+        let (page, retention) = self
+            .activity_log
+            .take()
+            .map_or((None, None), |log| (log.page, log.retention));
         self.activity_log = Some(ActivityLog {
             store: crate::activity_log::store::of::<S, U>(),
             page,
@@ -1514,7 +1671,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self.has_readiness_route = true;
         self
     }
+}
 
+impl<U: Authenticatable + Serialize> AnyPanel<U> {
     /// The message of `key` in the request's locale, with its `:name` placeholders replaced.
     pub(crate) fn trans(&self, key: &str, replacements: &[(&str, &dyn Display)]) -> String {
         i18n::replace(self.translator.message(&i18n::locale(), key), replacements)
@@ -1589,8 +1748,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self.brand_name.as_deref().unwrap_or_default()
     }
 
+    /// The absolute URL of `path` under the panel's, on its [`domain`](Panel::domain) when it has one.
     pub(crate) fn url(&self, path: &str) -> String {
-        laravel::url::to(&format!("{}{path}", self.path))
+        match &self.domain {
+            Some(_) => match (self.root)() {
+                Ok(root) => format!("{}{path}", root.trim_end_matches('/')),
+                Err(_) => laravel::url::to(&format!("{}{path}", self.path)),
+            },
+            None => laravel::url::to(&format!("{}{path}", self.path)),
+        }
     }
 
     /// The page where users log in: the panel's, or else the application's.
@@ -1723,7 +1889,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 }
 
-impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
+impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
     /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
         let mut panel = self.with_plugins(Some(app.config()));
@@ -1736,8 +1902,8 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             app.instance(renderer);
         }
         app.instance(panel.clone());
-        app.instance(PanelFiles::of(&panel));
-        app.instance(PanelDoctor::of(&panel));
+        app.instance(Panels::default());
+
         app.instance(CurrentPasswordCheck::<U>::new());
         if let Some(store) = &panel.database_notifications {
             store.register(app);
@@ -1765,7 +1931,9 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
             // The namespace that `vendor_asset` hashes the bundle's files under, which the renderer's
             // route serves before the framework's asset route.
             app.routing().assets(&renderer.namespace(), renderer.assets());
-            app.routing().routes(renderer.routes);
+            if routes_bundle(app, renderer.id()) {
+                app.routing().routes(renderer.routes);
+            }
         }
         for module in panel.loaded_modules() {
             if let Source::Embedded { namespace, files, .. } = module.source {
@@ -1790,7 +1958,8 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
                 panel.path.clone(),
             ))
             .with(panel.middleware.clone());
-        app.routing().routes(move |route| crate::routes::routes(route, &routed));
+        app.routing()
+            .routes(move |route| crate::routes::routes::<U, I>(route, &routed));
     }
 
     /// Fails with a report of every problem that keeps the panel, with its plugins, from booting
@@ -1798,9 +1967,11 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
     /// the final configuration names.
     async fn boot(&self, app: &Container) -> laravel::Result<()> {
         let panel = app.resolve::<Self>().await?;
+        let mounted = app.resolve::<Panels>().await?.mount::<U>(Arc::clone(&panel.any));
         panel
             .check_with(Some(app.config()))
             .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        mounted.map_err(laravel::Error::msg)?;
         for plugin in &panel.registered_plugins {
             plugin.boot(&panel, Some(app.config())).await?;
         }
@@ -1838,9 +2009,13 @@ impl<R: Renderer> ServiceProvider for HalogenServiceProvider<R> {
     }
 }
 
-impl<U> Clone for Panel<U> {
+impl<U> Clone for AnyPanel<U> {
     fn clone(&self) -> Self {
         Self {
+            id: self.id,
+            root: self.root,
+            bound: self.bound.clone(),
+            domain: self.domain.clone(),
             path: self.path.clone(),
             brand_name: self.brand_name.clone(),
             branding: self.branding.clone(),
@@ -1875,10 +2050,7 @@ impl<U> Clone for Panel<U> {
             broadcasting: self.broadcasting,
             routes: self.routes.clone(),
             authenticated_routes: self.authenticated_routes.clone(),
-            boot_using: self.boot_using.clone(),
-            registered_plugins: self.registered_plugins.clone(),
             icons: self.icons.clone(),
-            plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),
             navigation_items: self.navigation_items.clone(),
             navigation_using: self.navigation_using.clone(),
@@ -1921,6 +2093,177 @@ impl<U> Clone for Panel<U> {
     }
 }
 
+impl<U, P: PanelId> Clone for Panel<U, P> {
+    fn clone(&self) -> Self {
+        Self {
+            any: Arc::clone(&self.any),
+            plugins: self.plugins.clone(),
+            registered_plugins: self.registered_plugins.clone(),
+            boot_using: self.boot_using.clone(),
+        }
+    }
+}
+
+impl<U, P: PanelId> Deref for Panel<U, P> {
+    type Target = AnyPanel<U>;
+
+    fn deref(&self) -> &AnyPanel<U> {
+        &self.any
+    }
+}
+
+impl<U, P: PanelId> DerefMut for Panel<U, P> {
+    fn deref_mut(&mut self) -> &mut AnyPanel<U> {
+        Arc::make_mut(&mut self.any)
+    }
+}
+
+/// What [`Panel::login`] binds to the panel's ID type, which [`Panel::id`] otherwise carries over.
+const LOGIN_PAGE: &str = "its login page";
+
+/// The renderers whose bundle's route each application has, by the address of its configuration,
+/// with a token that its container keeps, so that the entry lives as long as the application: a
+/// configuration's address is the application's own only while its token lives.
+static BUNDLE_ROUTES: Mutex<Vec<Routed>> = Mutex::new(Vec::new());
+
+/// An application's entry in [`BUNDLE_ROUTES`]: its configuration's address, its token and the IDs
+/// of the renderers whose bundle it routes.
+type Routed = (usize, Weak<BundleRoutes>, Vec<&'static str>);
+
+/// The token of an application's entry in [`BUNDLE_ROUTES`], which its container keeps.
+struct BundleRoutes;
+
+/// Whether the panel that `app` registers adds the route of the bundle of the renderer `id`: the
+/// application's first panel with that renderer does, and the others share its route, since the
+/// application refuses a route registered twice.
+fn routes_bundle(app: &mut Registrar, id: &'static str) -> bool {
+    let address = std::ptr::from_ref(app.config()) as usize;
+    let mut applications = BUNDLE_ROUTES.lock().unwrap_or_else(PoisonError::into_inner);
+    applications.retain(|(_, token, _)| token.strong_count() > 0);
+    if let Some((_, _, renderers)) = applications.iter_mut().find(|(other, ..)| *other == address) {
+        if renderers.contains(&id) {
+            return false;
+        }
+        renderers.push(id);
+        return true;
+    }
+    let token = Arc::new(BundleRoutes);
+    applications.push((address, Arc::downgrade(&token), vec![id]));
+    app.instance_as(token);
+    true
+}
+
+/// The URL of the panel `P`'s own path, from its home route, which names its domain.
+fn root<U: Authenticatable + Serialize, P: PanelId>() -> laravel::Result<String> {
+    laravel::url::route(crate::http::handlers::dashboard::show::<U, P>, ())
+}
+
+/// The key of the request's or the job's panel in the context, the path of its ID type, which
+/// [`SetLocale`](crate::http::middleware::SetLocale) adds.
+pub(crate) const CURRENT: &str = "halogen.panel_type";
+
+/// The key of the own URL of the request's or the job's panel in the context, which
+/// [`SetLocale`](crate::http::middleware::SetLocale) adds, and which the URLs of the resources' pages
+/// that a run leads to start with.
+pub(crate) const CURRENT_URL: &str = "halogen.panel_url";
+
+/// The application's panels, which each adds itself to as it boots: the registry that [`current`]
+/// reads, and that keeps two panels from sharing a domain and a path.
+#[derive(Default)]
+pub(crate) struct Panels(RwLock<Vec<Mounted>>);
+
+/// A panel of the application, its type erased.
+struct Mounted {
+    user: TypeId,
+    key: PanelKey,
+    domain: Option<String>,
+    path: String,
+    panel: Arc<dyn Any + Send + Sync>,
+    files: PanelFiles,
+    doctor: PanelDoctor,
+}
+
+impl Panels {
+    /// Adds `panel`, or says why it can't share the application with the panels before it: one of
+    /// its user type with its ID, or one on its domain at its path.
+    pub(crate) fn mount<U: Authenticatable + Serialize>(&self, panel: Arc<AnyPanel<U>>) -> Result<(), String> {
+        let mut panels = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        let path = panel.path.trim_end_matches('/').to_owned();
+        let domain = panel.domain.as_deref().map(str::to_ascii_lowercase);
+        let key = panel.id;
+        let id = key.id;
+        for other in panels.iter() {
+            if other.user == TypeId::of::<U>() && other.key.id == id {
+                return Err(format!(
+                    "two panels of the users `{}` have the ID `{id}`: give each its own with `.id::<W>()`",
+                    short_name::<U>()
+                ));
+            }
+            if other.domain == domain && other.path == path {
+                let host = domain
+                    .as_deref()
+                    .map_or_else(String::new, |domain| format!(" on `{domain}`"));
+                let at = if path.is_empty() { "/" } else { &path };
+                return Err(format!(
+                    "the panels `{}` and `{id}` are both at `{at}`{host}: give each its own path or domain",
+                    other.key.id,
+                ));
+            }
+        }
+        panels.push(Mounted {
+            user: TypeId::of::<U>(),
+            key,
+            domain,
+            path,
+            files: PanelFiles::of(&panel),
+            doctor: PanelDoctor::of(&panel),
+            panel,
+        });
+        Ok(())
+    }
+
+    /// What `halogen:prune` cleans of each panel, in the order they booted.
+    pub(crate) fn files(&self) -> Vec<PanelFiles> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels.iter().map(|panel| panel.files.clone()).collect()
+    }
+
+    /// The checkup of each panel, with its ID, in the order they booted.
+    pub(crate) fn doctors(&self) -> Vec<(&'static str, PanelDoctor)> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .map(|panel| (panel.key.id, panel.doctor.clone()))
+            .collect()
+    }
+
+    /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that
+    /// booted.
+    fn find<U: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<AnyPanel<U>>> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .filter(|panel| panel.user == TypeId::of::<U>())
+            .find(|panel| name.is_none_or(|name| panel.key.name == name))
+            .and_then(|panel| Arc::clone(&panel.panel).downcast().ok())
+    }
+}
+
+/// The panel of the users `U` that serves the current request, or whose request dispatched the
+/// current job, for the code that doesn't know its type: an action's handler, a page's hook or a
+/// queued run. Outside a panel's request, the panel of `U` that booted first.
+///
+/// # Errors
+///
+/// Fails when the application has no panel of the users `U`.
+pub(crate) async fn current<U: Send + Sync + 'static>() -> laravel::Result<Arc<AnyPanel<U>>> {
+    let name = laravel::context::Context::current().and_then(|_| laravel::context::get_hidden::<String>(CURRENT));
+    let panels = laravel::resolve::<Panels>().await?;
+    panels
+        .find::<U>(name.as_deref())
+        .ok_or_else(|| laravel::Error::msg(format!("no panel of the users `{}` is registered", short_name::<U>())))
+}
+
 /// A panel access rule that lets in every logged-in user, for development only.
 ///
 /// Every account that can log in reaches the panel, including one that anybody can register.
@@ -1928,4 +2271,127 @@ impl<U> Clone for Panel<U> {
 /// `AdminPolicy::view_panel` checking an `is_admin` column.
 pub fn any_user<U>(_user: &U) -> bool {
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Clone, Serialize)]
+    struct User;
+
+    impl Authenticatable for User {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    #[derive(Clone, Serialize)]
+    struct Reader;
+
+    impl Authenticatable for Reader {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            1
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
+    struct Write;
+
+    impl PanelId for Write {
+        const ID: &'static str = "write";
+    }
+
+    fn admin() -> Panel<User> {
+        Panel::new(any_user::<User>)
+    }
+
+    fn write() -> Panel<User, Write> {
+        Panel::new(any_user::<User>).id::<Write>().path("/write")
+    }
+
+    #[test]
+    fn two_panels_of_one_user_type_mount_at_their_own_paths() {
+        let panels = Panels::default();
+        panels.mount(admin().erased()).unwrap();
+        panels.mount(write().erased()).unwrap();
+        assert!(panels.find::<User>(Some(std::any::type_name::<Write>())).is_some());
+        assert_eq!(panels.find::<User>(None).unwrap().id.id, "admin");
+    }
+
+    #[test]
+    fn a_second_panel_at_the_first_ones_path_fails_the_boot() {
+        let panels = Panels::default();
+        panels.mount(admin().erased()).unwrap();
+        let error = panels.mount(write().path("/admin/").erased()).unwrap_err();
+        assert_eq!(
+            error,
+            "the panels `admin` and `write` are both at `/admin`: give each its own path or domain"
+        );
+    }
+
+    #[test]
+    fn panels_on_their_own_domains_share_a_path_but_not_a_domain() {
+        let panels = Panels::default();
+        panels.mount(admin().erased()).unwrap();
+        panels
+            .mount(write().path("/admin").domain("write.example.com").erased())
+            .unwrap();
+        let readers = Panel::new(any_user::<Reader>).domain("Write.example.com");
+        let error = panels.mount(readers.erased()).unwrap_err();
+        assert_eq!(
+            error,
+            "the panels `write` and `admin` are both at `/admin` on `write.example.com`: give each its own path or \
+             domain"
+        );
+    }
+
+    #[test]
+    fn two_panels_of_one_user_type_need_their_own_ids() {
+        let panels = Panels::default();
+        panels.mount(admin().erased()).unwrap();
+        let error = panels.mount(admin().path("/staff").erased()).unwrap_err();
+        assert!(
+            error.starts_with("two panels of the users `User` have the ID `admin`"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_domain_is_a_host() {
+        let error = admin().domain("https://write.example.com").check().unwrap_err();
+        assert!(
+            error
+                .to_string()
+                .contains("its domain `https://write.example.com` isn't a host"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_id_carries_the_default_login_over() {
+        let panel = write();
+        assert!(panel.bound.is_empty());
+        assert!(panel.login.is_some());
+        assert!(panel.id.is::<Write>());
+    }
 }

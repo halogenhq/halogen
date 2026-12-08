@@ -11,10 +11,12 @@ use laravel::rate_limit::Limit;
 use laravel::routing::Router;
 use serde_json::Value;
 
+use crate::PanelId;
 use crate::discussions::context::{self, Context, DiscussionKey};
 use crate::discussions::{DiscussionDelivery, DiscussionReason, NewMessage, StoredMessage, markdown, mentions};
 use crate::http::PanelUser;
 use crate::page::Page;
+use crate::panel::AnyPanel;
 use crate::{Notification, NotificationAction, Panel, schema};
 
 /// How many messages a page of the discussion holds.
@@ -72,8 +74,8 @@ pub struct UpdateMessage {
 }
 
 /// A page of a record's discussion: its newest messages, or those before `?before=`.
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     Query(query): Query<ThreadQuery>,
@@ -83,8 +85,8 @@ pub async fn index<U: PanelUser>(
 }
 
 /// Posts a message, or a reply, in a record's discussion.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     Valid(input): Valid<StoreMessage>,
@@ -94,8 +96,8 @@ pub async fn store<U: PanelUser>(
 }
 
 /// The users whom a record's discussion may mention.
-pub async fn mentions<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn mentions<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key)): Params<(String, String)>,
     Query(query): Query<MentionQuery>,
@@ -105,8 +107,8 @@ pub async fn mentions<U: PanelUser>(
 }
 
 /// Edits a message of a record's discussion.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, id)): Params<(String, String, String)>,
     Valid(input): Valid<UpdateMessage>,
@@ -116,8 +118,8 @@ pub async fn update<U: PanelUser>(
 }
 
 /// Deletes a message of a record's discussion.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, id)): Params<(String, String, String)>,
 ) -> laravel::Result<Response> {
@@ -126,17 +128,17 @@ pub async fn destroy<U: PanelUser>(
 }
 
 /// Adds the discussion's routes of the page `P` at `path`.
-pub(crate) fn page_routes<P: Page>(route: &mut Router, path: &str) {
-    route.get(&format!("{path}/discussion"), page_index::<P>);
-    route.post(&format!("{path}/discussion"), page_store::<P>);
-    route.get(&format!("{path}/discussion/mentions"), page_mentions::<P>);
-    route.patch(&format!("{path}/discussion/{{message}}"), page_update::<P>);
-    route.delete(&format!("{path}/discussion/{{message}}"), page_destroy::<P>);
+pub(crate) fn page_routes<P: Page, I: PanelId>(route: &mut Router, path: &str) {
+    route.get(&format!("{path}/discussion"), page_index::<P, I>);
+    route.post(&format!("{path}/discussion"), page_store::<P, I>);
+    route.get(&format!("{path}/discussion/mentions"), page_mentions::<P, I>);
+    route.patch(&format!("{path}/discussion/{{message}}"), page_update::<P, I>);
+    route.delete(&format!("{path}/discussion/{{message}}"), page_destroy::<P, I>);
 }
 
 /// A page of the page `P`'s discussion.
-pub async fn page_index<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn page_index<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Query(query): Query<ThreadQuery>,
 ) -> laravel::Result<Response> {
@@ -145,8 +147,8 @@ pub async fn page_index<P: Page>(
 }
 
 /// Posts a message, or a reply, in the page `P`'s discussion.
-pub async fn page_store<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn page_store<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Valid(input): Valid<StoreMessage>,
 ) -> laravel::Result<Response> {
@@ -155,8 +157,8 @@ pub async fn page_store<P: Page>(
 }
 
 /// The users whom the page `P`'s discussion may mention.
-pub async fn page_mentions<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn page_mentions<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Query(query): Query<MentionQuery>,
 ) -> laravel::Result<Response> {
@@ -165,8 +167,8 @@ pub async fn page_mentions<P: Page>(
 }
 
 /// Edits a message of the page `P`'s discussion.
-pub async fn page_update<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn page_update<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(id): Params<String>,
     Valid(input): Valid<UpdateMessage>,
@@ -176,8 +178,8 @@ pub async fn page_update<P: Page>(
 }
 
 /// Deletes a message of the page `P`'s discussion.
-pub async fn page_destroy<P: Page>(
-    panel: Inject<Panel<P::User>>,
+pub async fn page_destroy<P: Page, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(id): Params<String>,
 ) -> laravel::Result<Response> {
@@ -187,7 +189,7 @@ pub async fn page_destroy<P: Page>(
 
 /// The discussion of the record of the resource at `slug` whose route key is `key`: a `404` when
 /// the user may not read it.
-async fn record<U: PanelUser>(panel: &Panel<U>, user: &U, slug: &str, key: &str) -> laravel::Result<Context> {
+async fn record<U: PanelUser>(panel: &AnyPanel<U>, user: &U, slug: &str, key: &str) -> laravel::Result<Context> {
     let resource = panel.find(slug)?;
     context::record(panel, user, resource, DiscussionKey::Route(key))
         .await?
@@ -195,7 +197,7 @@ async fn record<U: PanelUser>(panel: &Panel<U>, user: &U, slug: &str, key: &str)
 }
 
 /// The discussion of the page `P`: a `404` when the user may not open the page.
-async fn page<P: Page>(panel: &Panel<P::User>, user: &P::User) -> laravel::Result<Context> {
+async fn page<P: Page>(panel: &AnyPanel<P::User>, user: &P::User) -> laravel::Result<Context> {
     let page = panel.find_page::<P>()?;
     context::page(panel, user, page)
         .await?
@@ -203,7 +205,7 @@ async fn page<P: Page>(panel: &Panel<P::User>, user: &P::User) -> laravel::Resul
 }
 
 async fn thread<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context: &Context,
     query: ThreadQuery,
@@ -231,7 +233,7 @@ async fn thread<U: PanelUser>(
 }
 
 async fn post<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context: &Context,
     input: StoreMessage,
@@ -295,7 +297,7 @@ async fn post<U: PanelUser>(
 }
 
 async fn edit<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context: &Context,
     id: &str,
@@ -324,7 +326,7 @@ async fn edit<U: PanelUser>(
     json(posted)
 }
 
-async fn delete<U: PanelUser>(panel: &Panel<U>, user: &U, context: &Context, id: &str) -> laravel::Result<Response> {
+async fn delete<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context, id: &str) -> laravel::Result<Response> {
     let author = mentions::key_of(user)?;
     writable(panel, context, id, &author).await?;
     discussions(panel)?.store.delete(id).await?;
@@ -333,7 +335,7 @@ async fn delete<U: PanelUser>(panel: &Panel<U>, user: &U, context: &Context, id:
 }
 
 async fn candidates<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context: &Context,
     search: &str,
@@ -347,7 +349,7 @@ async fn candidates<U: PanelUser>(
 /// The message `id` of the discussion, which `author` wrote or the reader moderates: a `404` when
 /// the discussion has no such message, or it was deleted, and a `403` when it isn't theirs.
 async fn writable<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     context: &Context,
     id: &str,
     author: &Value,
@@ -367,7 +369,7 @@ async fn writable<U: PanelUser>(
 /// The message `id` as its author sees it, with the mentions among `mentioned` that `notified`
 /// doesn't hold.
 async fn posted<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     context: &Context,
     id: &str,
     author: &Value,
@@ -387,7 +389,7 @@ async fn posted<U: PanelUser>(
 
 /// `stored` as `reader` sees it.
 fn message<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     reader: &Value,
     context: &Context,
     stored: StoredMessage<U>,
@@ -429,7 +431,7 @@ fn is_author<U: PanelUser>(stored: &StoredMessage<U>, user: &Value) -> laravel::
 /// Queues the notification of `body`, by `author` in `context`, to `users`, each of whom the
 /// delivery checks again.
 async fn notify<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     author: &U,
     context: &Context,
     users: Vec<U>,
@@ -467,7 +469,7 @@ fn excerpt(body: &str) -> String {
     }
 }
 
-async fn throttle<U: PanelUser>(panel: &Panel<U>, user: &U, context: &Context) -> laravel::Result<()> {
+async fn throttle<U: PanelUser>(panel: &AnyPanel<U>, user: &U, context: &Context) -> laravel::Result<()> {
     let key = format!(
         "halogen.discussion:{}:{}",
         mentions::key_of(user)?,
@@ -476,7 +478,7 @@ async fn throttle<U: PanelUser>(panel: &Panel<U>, user: &U, context: &Context) -
     crate::http::throttle(panel, &key, LIMIT).await
 }
 
-fn discussions<U>(panel: &Panel<U>) -> laravel::Result<&crate::discussions::Discussions<U>> {
+fn discussions<U>(panel: &AnyPanel<U>) -> laravel::Result<&crate::discussions::Discussions<U>> {
     panel.discussions.as_ref().ok_or_else(|| laravel::abort(404))
 }
 

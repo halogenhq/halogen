@@ -2,9 +2,10 @@ use laravel::auth::Access;
 use laravel::http::{Method, Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::events::{ACTOR, AuthorizationDenied, PANEL, dispatch_security};
 use crate::http::{PanelUser, memo};
+use crate::panel::AnyPanel;
+use crate::{Admin, Panel, PanelId};
 
 /// Lets in only logged-in users that the panel's access rule allows. Guests go to the panel's
 /// login page, or to the application's when the panel has none.
@@ -13,7 +14,7 @@ use crate::http::{PanelUser, memo};
 /// [`ACTOR`] and [`PANEL`], which the jobs and workflows that the request starts inherit. A `403` to
 /// the user, from the access rule or from the route, dispatches [`AuthorizationDenied`], as does a
 /// denied write that goes back to its form with the denial as a toast.
-pub struct Authenticate<U>(pub Panel<U>);
+pub struct Authenticate<U, P: PanelId = Admin>(pub Panel<U, P>);
 
 /// The hidden context value that marks a request whose `403` a handler answered otherwise, such as a
 /// denied write that goes back to its page with a toast.
@@ -28,7 +29,7 @@ pub(crate) fn note_denial() {
 /// What the panel's access rule says of `user`, which a request decides once: the props that
 /// [`HandleInertiaRequests`](super::HandleInertiaRequests) shares ask first, and [`Authenticate`]
 /// reuses the answer.
-pub(crate) async fn panel_access<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Access> {
+pub(crate) async fn panel_access<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<Access> {
     let id = (panel.path.to_string(), serde_json::to_string(&user.auth_id())?);
     memo::once(id, (panel.access.clone(), user.clone()), |(access, user)| async move {
         access.check(&user).await
@@ -36,7 +37,7 @@ pub(crate) async fn panel_access<U: PanelUser>(panel: &Panel<U>, user: &U) -> la
     .await
 }
 
-impl<U: PanelUser> Middleware for Authenticate<U> {
+impl<U: PanelUser, P: PanelId> Middleware for Authenticate<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(user) = request.user::<U>().await? else {
             if self.0.login.is_none() || request.expects_json() {
@@ -77,9 +78,9 @@ impl<U: PanelUser> Middleware for Authenticate<U> {
 /// [`guest_access`](Panel::guest_access) opens to guests: the resources' lists and View pages, whose
 /// handlers authorize a guest under the resource's policy. A logged-in user goes through
 /// [`Authenticate`], the panel's access rule included.
-pub struct AllowGuests<U>(pub Authenticate<U>);
+pub struct AllowGuests<U, P: PanelId = Admin>(pub Authenticate<U, P>);
 
-impl<U: PanelUser> Middleware for AllowGuests<U> {
+impl<U: PanelUser, P: PanelId> Middleware for AllowGuests<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         if request.user::<U>().await?.is_some() {
             return self.0.handle(request, next).await;
@@ -94,7 +95,7 @@ impl<U: PanelUser> Middleware for AllowGuests<U> {
 /// What a guest whom a resource's policy denies receives: on a visit to a page, the panel's login
 /// page, which returns them to the page once they log in, or else `denial`, the policy's answer.
 pub(crate) fn deny_guest<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     request: &Request,
     denial: laravel::Error,
 ) -> laravel::Result<Response> {

@@ -23,7 +23,6 @@ use laravel::config::filesystems::{DiskConfig, Filesystems};
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::cluster::ClusterInfo;
 #[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
@@ -436,7 +435,7 @@ impl fmt::Display for BootError {
     }
 }
 
-impl<U: Authenticatable + Serialize> Panel<U> {
+impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
     /// Checks that the panel can boot: what its builder noted, its slugs, the related models of its
     /// resources' relationships and relation managers, which need resources of their own to scope and
     /// authorize the records they offer and write, and its locale's messages.
@@ -621,7 +620,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     }
 }
 
-impl<U> Panel<U> {
+impl<U> crate::panel::AnyPanel<U> {
     /// The problems of the asset modules' manifests: a host's module that lists another schema
     /// version, and each component that the host renders and that no module that the panel loads
     /// lists. Without a renderer, which is a problem of its own, every module counts.
@@ -836,6 +835,7 @@ fn is_blank(label: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Panel;
     use crate::entries::TextEntry;
     use crate::form::{Form, Hidden, Section, TextInput};
     use crate::model_column::fixtures::Post;

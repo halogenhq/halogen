@@ -23,10 +23,11 @@ use crate::export::owner;
 use crate::form::save_alone;
 use crate::http::PanelUser;
 use crate::i18n;
+use crate::panel::AnyPanel;
 use crate::resource::Update;
 use crate::schema::Status;
 use crate::table::option_text;
-use crate::{Notification, NotificationAction, Panel, Resource};
+use crate::{Notification, NotificationAction, Resource};
 
 /// How long a run's undo works at most, for a toast that never told the server it closed.
 const LIFETIME_MINUTES: i64 = 10;
@@ -152,7 +153,7 @@ fn keep(resource: &str, key: &Value, changes: &[FieldChange]) {
 /// keeps the version that the run left it at, read inside its transaction. The undo is stored until
 /// its toast forgets it, for [`LIFETIME_MINUTES`] at most.
 pub(crate) async fn offer<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     slug: &str,
@@ -221,7 +222,7 @@ pub(crate) async fn offer<U: PanelUser>(
 /// `user` restore some of them. The undo restores those, until its toast forgets it, for
 /// [`LIFETIME_MINUTES`] at most.
 pub(crate) async fn offer_restore<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     slug: &str,
@@ -300,7 +301,7 @@ impl Undone {
     /// The undo's toast: a success when it put every record back, a warning when it kept some, and a
     /// danger when it put none back, with how many changed since and how many the user may no longer
     /// write, worded with the resource's model labels.
-    pub(crate) fn toast<U: PanelUser>(self, panel: &Panel<U>, schema: &crate::schema::Resource) -> Notification {
+    pub(crate) fn toast<U: PanelUser>(self, panel: &AnyPanel<U>, schema: &crate::schema::Resource) -> Notification {
         let title = match self.restored {
             0 => panel.trans("actions.undo.nothing", &[]),
             _ => panel.trans("actions.undo.undone", &[]),

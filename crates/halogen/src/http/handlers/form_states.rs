@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::PanelId;
 use crate::form::update_state;
 use crate::http::PanelUser;
 use crate::relation_manager::Owner;
@@ -41,8 +42,8 @@ pub struct FormStateUpdate {
 ///
 /// The route shares Precognition's throttle: a form's live changes and its live validation count
 /// against one budget a user, whatever headers the request sends.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     input: ValidRequest<FormStateUpdate>,

@@ -24,9 +24,11 @@ use yrs::updates::decoder::Decode;
 use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
 use super::drafts::{Document, PanelDrafts};
+use crate::PanelId;
 use crate::broadcast::{is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord};
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
 use crate::{Panel, Resource};
@@ -52,8 +54,8 @@ const ATTACHED: &str = "halogen.collaboration.attached";
 /// What `GET` answers: what the document's draft holds beyond the browser's state vector,
 /// `?state_vector=` in base64, or all of it without one: `{ "update" }`, `null` before the document
 /// has a draft.
-pub(crate) async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, record, field)): Params<(String, String, String)>,
     request: Request,
@@ -85,8 +87,8 @@ pub(crate) async fn show<U: PanelUser>(
 /// update starts the draft, unless another browser started it first. Answers whether the draft took
 /// the update; one that it didn't take tells the browser to sync again. An update that isn't one of
 /// Yjs's is a `422`.
-pub(crate) async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, record, field)): Params<(String, String, String)>,
     Json(body): Json<Map<String, Value>>,
@@ -162,8 +164,8 @@ pub(crate) fn channel(panel: &str, resource: &str, key: &str, field: &str) -> St
 
 /// Whether the user may subscribe to the channel of a document, which its record's primary key
 /// names: when they may join the document.
-pub(crate) async fn channel_access<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((resource, key, field)): Params<(String, String, String)>,
 ) -> laravel::Result<bool> {
@@ -189,7 +191,7 @@ pub(crate) async fn channel_access<U: PanelUser>(
 /// A field that isn't a collaborative editor, or a panel without drafts, is a `404`, and a denial a
 /// `403`. An upload of an attachment for the document asks the same.
 pub(crate) async fn join<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
     record: &str,
@@ -273,7 +275,7 @@ pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>
 /// URL instead, and the change reaches every open editor of the document, the saver's too, so that
 /// the next save sends the stored path rather than a spent token. A draft that can't be settled is
 /// reported, as the save stands, and its editors keep the tokens until the next save takes them.
-pub(crate) async fn settle_attachments<U>(panel: &Panel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
+pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
     let Some(documents) = laravel::context::get_hidden::<BTreeMap<String, BTreeMap<String, Attachment>>>(ATTACHED)
     else {
         return;

@@ -7,6 +7,7 @@ use serde_json::{Map, Value};
 
 use super::form_states::{Save, authorize_save};
 use crate::Panel;
+use crate::PanelId;
 use crate::action::form_action::FormActions;
 use crate::http::PanelUser;
 use crate::relation_manager::Owner;
@@ -32,8 +33,8 @@ pub struct FormActionRun {
 /// key is `key` within the resource's query scope, then as the page shows the action. A key outside the
 /// scope is a `404`, as is an action that the page doesn't show, and a hidden, disabled or denied
 /// action a `403`.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, action)): Params<(String, String)>,
     input: ValidRequest<FormActionRun>,
@@ -78,6 +79,7 @@ pub(super) async fn states<U: PanelUser>(
 }
 
 pub mod pages {
+    use crate::PanelId;
     use std::collections::BTreeMap;
 
     use laravel::prelude::*;
@@ -104,8 +106,8 @@ pub mod pages {
     /// the page's policy and its `authorize_submit`, whose denial is a `403` with its message, and answers
     /// as a resource's form does (see [`store`](super::store)). A page that doesn't submit shows its form
     /// read-only, which runs no form action.
-    pub async fn store<P: Page>(
-        panel: Inject<Panel<P::User>>,
+    pub async fn store<P: Page, I: PanelId>(
+        panel: Inject<Panel<P::User, I>>,
         Authenticated(user): Authenticated<P::User>,
         Params(action): Params<String>,
         input: ValidRequest<PageFormActionRun>,

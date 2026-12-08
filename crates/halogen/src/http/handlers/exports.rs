@@ -6,6 +6,7 @@ use laravel::{cache, url};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::export::{ExportFormat, ExportRequest, owner};
 use crate::http::{PanelUser, throttle};
 use crate::resource::{ResourceAbility, TableQuery};
@@ -57,8 +58,8 @@ struct StoreExport {
 /// long enough for it to change.
 ///
 /// [`ExportBulkAction`]: crate::export::ExportBulkAction
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     mut request: Request,
@@ -99,7 +100,8 @@ pub async fn store<U: PanelUser>(
             request: export_request,
         };
         cache::put(&stream_key(&token), pending, STREAM_LIFETIME_MINUTES.minutes()).await?;
-        let link = url::temporary_signed_route(streams::show::<U>, STREAM_LIFETIME_MINUTES.minutes(), (slug, token))?;
+        let link =
+            url::temporary_signed_route(streams::show::<U, I>, STREAM_LIFETIME_MINUTES.minutes(), (slug, token))?;
         return Ok(inertia::location(link)?.into_response());
     }
     // An export that may queue whatever its size needs the notifications to boot, so only a list
@@ -128,6 +130,7 @@ fn stream_key(token: &str) -> String {
 }
 
 pub mod streams {
+    use crate::PanelId;
     use laravel::cache;
     use laravel::prelude::*;
 
@@ -142,8 +145,8 @@ pub mod streams {
     /// for the user who started the export: a second visit, another user's or one through another
     /// resource's URL is a `404`. The records are read again, in the user's scope, under the policy's
     /// export ability, and the panel's access rule is checked before the first byte.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, token)): Params<(String, String)>,
     ) -> laravel::Result<Response> {
@@ -176,6 +179,8 @@ pub mod streams {
 }
 
 pub mod files {
+    use crate::PanelId;
+    use crate::panel::AnyPanel;
     use laravel::http::Download;
     use laravel::inertia::{self, Props};
     use laravel::prelude::*;
@@ -194,8 +199,8 @@ pub mod files {
     /// of the notification that the export sent. The file sits in the user's own directory for the
     /// resource, so that another user's file is a `404`, as is one of a resource whose records the user
     /// may no longer export, even through the URL of a resource whose records they may.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, file)): Params<(String, String)>,
     ) -> laravel::Result<Response> {
@@ -238,7 +243,7 @@ pub mod files {
     /// panel's `exports_retention`, which its ULID name dates, whether or not `halogen:prune` deleted
     /// it yet. The framework's error pages tell a `410` by its reason alone, so the panel renders its
     /// own.
-    pub(crate) fn expired<U: PanelUser>(panel: &Panel<U>, path: &str) -> Option<Response> {
+    pub(crate) fn expired<U: PanelUser>(panel: &AnyPanel<U>, path: &str) -> Option<Response> {
         if !is_expired(path, panel.exports_retention) {
             return None;
         }

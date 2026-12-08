@@ -1,18 +1,18 @@
 use laravel::http::{Middleware, Next, StatusCode};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::auth::confirmation;
 use crate::http::PanelUser;
+use crate::{Admin, Panel, PanelId};
 
 /// Tells the panel's actions whether the logged-in user confirmed it's them within the panel's
 /// [`password_confirmation`](Panel::password_confirmation) timeout, and sends a visit whose run of an
 /// action that [requires it](crate::ActionDefinition::requires_password_confirmation) answered `423`
 /// to the confirm page, which returns to the page the run came from once it passes, as Laravel's
 /// `RequirePassword` does. A request that expects JSON keeps its `423`.
-pub struct RequirePasswordConfirmation<U>(pub Panel<U>);
+pub struct RequirePasswordConfirmation<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> Middleware for RequirePasswordConfirmation<U> {
+impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(user) = request.user::<U>().await? else {
             return Ok(next.run(request).await);

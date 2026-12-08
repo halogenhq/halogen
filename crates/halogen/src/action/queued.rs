@@ -32,10 +32,11 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 use super::{ActionDefinition, BulkOutcome, RecordOutcome};
+use crate::Notification;
 use crate::http::PanelUser;
 use crate::i18n::Label;
+use crate::panel::AnyPanel;
 use crate::schema::{self, Status};
-use crate::{Notification, Panel};
 
 /// How long an in-request bulk run goes on before it stops between two records, well within the
 /// timeout that a proxy commonly gives a request. The records that it didn't get to are counted as
@@ -259,7 +260,7 @@ impl TimeBudget {
         if is_running() {
             return Ok(Self(None));
         }
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let reason = panel.trans("actions.queued.out_of_time", &[]);
         Ok(Self(Some((Instant::now() + IN_REQUEST_BUDGET, reason))))
     }
@@ -293,7 +294,7 @@ struct Outcomes {
 /// Fails when the user lost access to the panel, the resource or the action is gone, or the cache
 /// can't keep the outcomes.
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     panel.access.check(user).await?.authorize()?;
     laravel::context::add_hidden(RUNNING, true);
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
@@ -368,7 +369,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
 ///
 /// Fails when the panel isn't registered or the cache can't be read.
 pub async fn finish_run<U: PanelUser>(user: &U, run: &QueuedRun, batch: &Batch) -> laravel::Result<Notification> {
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     let mut outcome = BulkOutcome::new(&run.keys);
     let mut toast = None;
     let not_run = match batch.is_cancelled() {
@@ -426,7 +427,7 @@ fn notification_of(toast: schema::Notification) -> Notification {
 /// Tells the browsers of `user` that `run` went on, in a panel that broadcasts, so that their
 /// `queuedRuns` prop reloads. Progress is a hint: the run's notification tells its outcome, so a
 /// broadcast that fails doesn't fail the job.
-async fn progressed<U: PanelUser>(panel: &Panel<U>, user: &U, run: &QueuedRun) {
+async fn progressed<U: PanelUser>(panel: &AnyPanel<U>, user: &U, run: &QueuedRun) {
     if !crate::broadcast::is_connected(panel) {
         return;
     }
@@ -492,7 +493,10 @@ pub async fn follow_run<U: Authenticatable>(user: &U, run: &QueuedRun, batch: Ba
 
 /// The runs of `user` that go on, with their progress, as the `queuedRuns` prop shows them, and
 /// those that finished since the last time, at 100%, after which they are no longer followed.
-pub(crate) async fn runs<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Vec<schema::props::QueuedRun>> {
+pub(crate) async fn runs<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Vec<schema::props::QueuedRun>> {
     let key = runs_key(&crate::export::owner(user));
     let followed: Vec<Followed> = cache::get(&key).await?.unwrap_or_default();
     if followed.is_empty() {

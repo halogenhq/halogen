@@ -47,9 +47,10 @@ pub use workflow::{BATCH_CHUNKS, DurableImport, IMPORTED_ROWS_TABLE, ImportedRow
 use crate::export::{self, file_path, owner, work_directory};
 use crate::form::{Form, FormValue, disk};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::ResourceAbility;
 use crate::schema::{self, Status};
-use crate::{ModelColumn, Notification, NotificationAction, Panel, Resource};
+use crate::{ModelColumn, Notification, NotificationAction, Resource};
 
 /// The most rows a file may hold, unless [`ImportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 10_000;
@@ -574,7 +575,7 @@ impl QueuedImport {
         if workflow::is_cancelled(run).await? {
             return Ok(());
         }
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(&self.resource)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
@@ -614,7 +615,7 @@ impl QueuedImport {
     /// asked for the import how it went. The jobs' rows stay until the run, once it has sent the
     /// notification, [discards](Self::discard) them.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
         let mut failures = Vec::new();
         for chunk in 0..self.chunks() {
@@ -648,7 +649,7 @@ impl QueuedImport {
     /// written before it stopped stay written, and the import's files and the record of its rows
     /// stay, so that `workflow:retry` resumes it, until `halogen:prune` deletes them.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
             .status(Status::Danger))
@@ -657,7 +658,7 @@ impl QueuedImport {
     /// The CSV file of the failed rows: the file's columns, then why each failed, every cell kept
     /// from running as a formula, and the cells of `importer`'s [`sensitive`](ImportColumn::sensitive)
     /// columns left blank.
-    fn failures_csv<U: PanelUser>(&self, panel: &Panel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
+    fn failures_csv<U: PanelUser>(&self, panel: &AnyPanel<U>, importer: &Importer, failures: Vec<Failure>) -> String {
         let hidden = importer.sensitive_cells(&self.mapping);
         let error = panel.trans("imports.failures.error", &[]);
         let header = self.headers.iter().map(String::as_str).chain([error.as_str()]);
@@ -711,7 +712,7 @@ pub(crate) struct Row<'a> {
 /// cell decoded as its field writes it, and a relationship column's looked up among `user`'s
 /// records of the related resource. A row of a queued import is `imported`, which the write records.
 pub(crate) async fn write_row<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     importer: &Importer,
     related: &[(&str, &dyn Resource<U>)],
@@ -770,7 +771,7 @@ pub(crate) fn failures_name(id: &str) -> String {
 /// Why a row wasn't written, as the failures' file says it: the messages of the fields that failed
 /// validation, a client error's message, or for a server error, which may hold what the user mustn't
 /// see, that the row failed.
-pub(crate) fn reason<U: PanelUser>(panel: &Panel<U>, error: &laravel::Error) -> String {
+pub(crate) fn reason<U: PanelUser>(panel: &AnyPanel<U>, error: &laravel::Error) -> String {
     if let Some(invalid) = error.downcast_ref::<InvalidInput>() {
         let messages: Map<String, Value> = match serde_json::to_value(invalid) {
             Ok(Value::Object(messages)) => messages,

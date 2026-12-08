@@ -14,12 +14,14 @@ use laravel::rate_limit::TooManyAttempts;
 use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
+use crate::PanelId;
 use crate::auth::multi_factor_authentication::{self as mfa, PendingChallenge, PendingState};
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthentication, Prepared, attempt_challenge};
 use crate::events::{LoggedIn, dispatch_security};
 use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::http::middleware::panel_access;
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
 use crate::{Notification, Panel, Status};
@@ -69,8 +71,8 @@ impl<U> Challenged<U> {
 /// The challenge's page, `GET {panel}/multi-factor-authentication/challenge`, which asks for the
 /// chosen provider's answer. As it opens on a provider, it gets the provider ready once: the email
 /// provider mails a code, and a passkey's ceremony starts on every visit, since each takes its own.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Query(query): Query<ChallengeQuery>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -88,7 +90,7 @@ pub async fn show<U: PanelUser>(
         .and_then(|id| enabled.iter().find(|provider| provider.id() == id))
         .or(enabled.first())
     else {
-        return Ok(Redirect::intended(dashboard::show::<U>, ()).into_response());
+        return Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response());
     };
 
     let session_id = session.id();
@@ -153,8 +155,8 @@ pub async fn show<U: PanelUser>(
 /// password step read; then the provider, which the user must still have on, checks the answer. A
 /// wrong one is a `422` on the field that held it. A right one logs the user in, with `remember` as
 /// the login asked, and marks the session as having passed the challenge.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     mut request: Request,
 ) -> laravel::Result<Response> {
@@ -210,7 +212,7 @@ pub async fn store<U: PanelUser>(
         .await;
     }
     mfa::pass(session, challenged.user())?;
-    Ok(Redirect::intended(dashboard::show::<U>, ()).into_response())
+    Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response())
 }
 
 /// Sends a new code, `POST {panel}/multi-factor-authentication/challenge/codes`, for a provider that
@@ -218,7 +220,10 @@ pub async fn store<U: PanelUser>(
 pub mod codes {
     use super::*;
 
-    pub async fn store<U: PanelUser>(panel: Inject<Panel<U>>, mut request: Request) -> laravel::Result<Response> {
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
+        mut request: Request,
+    ) -> laravel::Result<Response> {
         let mfa = multi_factor_authentication(&panel)?;
         request.load_input().await?;
         let resend: ResendCode = request.validate().await?;
@@ -244,7 +249,7 @@ pub mod codes {
 }
 
 /// Shows whether a provider's new code went out, or when the user may ask for another.
-pub(crate) fn code_sent<U: PanelUser>(panel: &Panel<U>, prepared: &Prepared) -> laravel::Result<()> {
+pub(crate) fn code_sent<U: PanelUser>(panel: &AnyPanel<U>, prepared: &Prepared) -> laravel::Result<()> {
     match prepared {
         Prepared::CodeSent => Notification::new(panel.trans("auth.multi_factor.challenge.code_sent", &[]))
             .status(Status::Success)
@@ -260,7 +265,7 @@ pub(crate) fn code_sent<U: PanelUser>(panel: &Panel<U>, prepared: &Prepared) -> 
 }
 
 /// The panel's multi-factor authentication, without which its routes don't exist.
-pub(crate) fn multi_factor_authentication<U>(panel: &Panel<U>) -> laravel::Result<&MultiFactorAuthentication<U>> {
+pub(crate) fn multi_factor_authentication<U>(panel: &AnyPanel<U>) -> laravel::Result<&MultiFactorAuthentication<U>> {
     panel
         .multi_factor_authentication
         .as_deref()
@@ -269,7 +274,7 @@ pub(crate) fn multi_factor_authentication<U>(panel: &Panel<U>) -> laravel::Resul
 
 /// Counts an attempt at `user`'s challenge, which the panel's management of the providers shares:
 /// the 6th in a minute is a `429`, with a toast that tells when to try again.
-pub(crate) async fn attempt<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<()> {
+pub(crate) async fn attempt<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<()> {
     let id = serde_json::to_string(&user.auth_id())?;
     match attempt_challenge(&panel.path, &id).await? {
         Ok(()) => Ok(()),
@@ -277,7 +282,7 @@ pub(crate) async fn attempt<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel
     }
 }
 
-fn too_many_attempts<U: PanelUser>(panel: &Panel<U>, too_many: TooManyAttempts) -> laravel::Error {
+fn too_many_attempts<U: PanelUser>(panel: &AnyPanel<U>, too_many: TooManyAttempts) -> laravel::Error {
     let seconds = too_many.retry_after().as_millis().div_ceil(1000).max(1);
     let toast = Notification::new(panel.trans("actions.throttled.title", &[]))
         .body(panel.trans("actions.throttled.body", &[("seconds", &seconds)]))
@@ -293,8 +298,8 @@ fn too_many_attempts<U: PanelUser>(panel: &Panel<U>, too_many: TooManyAttempts) 
 /// it, or has no provider on, goes on to the page they asked for, and a challenge that expired, or
 /// whose user's password changed or turned every provider off, returns to the login page with a
 /// toast.
-async fn challenged<U: PanelUser>(
-    panel: &Panel<U>,
+async fn challenged<U: PanelUser, I: PanelId>(
+    panel: &Panel<U, I>,
     mfa: &MultiFactorAuthentication<U>,
     request: &Request,
     session: &Session,
@@ -302,7 +307,7 @@ async fn challenged<U: PanelUser>(
     if let Some(user) = request.user::<U>().await? {
         panel_access(panel, &user).await?.authorize()?;
         if !mfa.is_enabled(&user) || mfa::has_passed(session, &user)? {
-            return Ok(Err(Redirect::intended(dashboard::show::<U>, ()).into_response()));
+            return Ok(Err(Redirect::intended(dashboard::show::<U, I>, ()).into_response()));
         }
         return Ok(Ok(Challenged::LoggedIn(user)));
     }
@@ -321,7 +326,7 @@ async fn challenged<U: PanelUser>(
 }
 
 /// Ends a challenge that can no longer pass, and returns to the login page with a toast.
-fn spent<U: PanelUser, T>(panel: &Panel<U>, session: &Session) -> laravel::Result<Result<T, Response>> {
+fn spent<U: PanelUser, T>(panel: &AnyPanel<U>, session: &Session) -> laravel::Result<Result<T, Response>> {
     mfa::forget(session);
     Notification::new(panel.trans("auth.multi_factor.challenge.expired", &[]))
         .status(Status::Warning)

@@ -2,6 +2,7 @@
 
 - [Introduction](#introduction)
 - [The Forge's panel](#the-forges-panel)
+- [Several panels](#several-panels)
 - [The renderer](#the-renderer)
 - [Authentication pages](#authentication-pages)
 - [Branding and theme](#branding-and-theme)
@@ -28,11 +29,11 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another: its pages, its account pages and its renderer's bundle. Its routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
+A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another, and on one host when `domain("write.example.com")` names one: its pages, its account pages and its renderer's bundle. Its routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
 
 `halogen:install`, as [Installation](installation.md) runs it, writes three things. The panel goes into `src/admin/mod.rs`, its home page into `src/admin/dashboard.rs` as a [dashboard](#dashboards) with no widgets, and `src/app.rs` registers the panel with `providers.add(admin::panel())`.
 
-The application's user model types the panel, as in `Panel<User>`. Users log in through the session guard, with the model's login field and their password, or through the [providers](#social-login) that the panel offers. `Panel::new` takes the rule that decides who may use the panel at all: a policy method that reads the user and no record, such as `AdminPolicy::view_panel`. The panel asks the rule again on each request of a logged-in user, so a user whose access is withdrawn is out at their next click. `halogen::any_user` lets every logged-in user in. It exists for development, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in every other environment.
+Two types name a panel: the application's user model, and the panel's ID type, as in `Panel<User, Admin>`. `Panel<User>` is that panel, `halogen::Admin`, which `Panel::new` makes. An application with more than one panel names each of the others with a type of its own (see [Several panels](#several-panels)). Users log in through the session guard, with the model's login field and their password, or through the [providers](#social-login) that the panel offers. `Panel::new` takes the rule that decides who may use the panel at all: a policy method that reads the user and no record, such as `AdminPolicy::view_panel`. The panel asks the rule again on each request of a logged-in user, so a user whose access is withdrawn is out at their next click. `halogen::any_user` lets every logged-in user in. It exists for development, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in every other environment.
 
 Every page of a panel is for its users, and sends a visitor who hasn't logged in to the login page. A panel whose records are partly public can open the lists and View pages of some of its resources to such visitors, under their resources' policies, with [guest access](#guest-access).
 
@@ -43,11 +44,11 @@ A panel serves these kinds of page, each registered by its type:
 | A resource's list, create, edit and View pages | `resource::<PostResource>()` | A model's records, with a table and a form (see [Resources](resources.md)). |
 | A record's own pages | The resource's `record_sub_navigation` | Further forms of a record, and its relation managers on pages of their own (see [A record's pages](resources.md#a-records-pages)). |
 | A dashboard | `dashboard::<AdminDashboard>()` | Widgets on a grid, with filters that they read (see [Dashboards](#dashboards)). |
-| A schema page | `page::<SettingsPage>()` | A form that Rust lays out over data of the application's own, with a table under it if needed (see [Schema pages](#schema-pages)). |
-| A custom page | `custom_page::<CalendarPage>()` | Content that a component of the application draws inside the panel's layout (see [Custom pages](plugins.md#custom-pages)). |
+| A schema page | `page::<SettingsPage>()`, or `page_with` | A form that Rust lays out over data of the application's own, with a table under it if needed (see [Schema pages](#schema-pages)). |
+| A custom page | `custom_page::<CalendarPage>()`, or `custom_page_with` | Content that a component of the application draws inside the panel's layout (see [Custom pages](plugins.md#custom-pages)). |
 | The profile | `profile::<ProfilePage>()` | A schema page of the user's own record, at the top of the user menu (see [Authentication pages](#authentication-pages)). |
 
-Resources and schema pages can also join a [cluster](#clusters), which gathers them under one item of the navigation and one path.
+Resources and schema pages can also join a [cluster](#clusters), which gathers them under one item of the navigation and one path. A schema or custom page that several panels show registers in each with `page_with` or `custom_page_with`, at a slug and an item of that panel's own (see [Pages in several panels](#pages-in-several-panels)).
 
 ## The Forge's panel
 
@@ -175,13 +176,104 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A panel is one chain of builder calls. What the panel builds itself, it takes by type: the renderer, the login page, the stores of its notifications, discussions, drafts, views and log, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
+A panel is one chain of builder calls. What the panel builds itself, it takes by type: its ID, the renderer, the login page, the stores of its notifications, discussions, drafts, views and log, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path, the domain and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
-The rest of this page follows the panel in the order a user meets it. It starts with the renderer that draws the panel and the account pages that open it: the login, the sign-up, the second factor, the confirmation that guards a sensitive action, an admin's acting as another user, and the guests whom a panel may let in. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, the views each user keeps of the lists, and the log, discussions and drafts that the staff share. [The reference](#reference) lists every option.
+The rest of this page follows the panel in the order a user meets it. It starts with the panels that an application may run beside each other, the renderer that draws each, and the account pages that open it: the login, the sign-up, the second factor, the confirmation that guards a sensitive action, an admin's acting as another user, and the guests whom a panel may let in. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, the views each user keeps of the lists, and the log, discussions and drafts that the staff share. [The reference](#reference) lists every option.
+
+## Several panels
+
+An application may serve several audiences from panels of their own, such as a magazine's staff from `/admin` and its freelance contributors from `/write`, each with its own access rule, navigation, language and pages, and the same user model. Filament tells its panels apart by a string ID. Halogen names each panel by a type, which implements `halogen::PanelId`:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{Panel, PanelId};
+use halogen_react::React;
+
+use crate::admin::pages::CalendarPage;
+use crate::admin::navigation::Desk;
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// The contributors' portal, beside the staff's panel at `/admin`.
+pub struct Write;
+
+impl PanelId for Write {
+    const ID: &'static str = "write";
+}
+
+pub fn portal() -> Panel<User, Write> {
+    Panel::new(AdminPolicy::view_panel)
+        .id::<Write>()
+        .path("/write")
+        .renderer::<React>()
+        .custom_page_with::<CalendarPage>(|page| {
+            page.slug("meetups").navigation_label("Meetups").navigation_group(&Desk::Events).navigation_sort(1)
+        })
+}
+# fn main() {}
+```
+
+`Panel::new` makes the panel `halogen::Admin`, whose ID is `admin`, and `.id::<Write>()` turns it into the panel `Write`, as Filament's `id('write')` does. Call `.id` right after `Panel::new`: pages, login pages, plugins and boot callbacks are bound to the panel they are added to, so the panel fails to boot when `.id` follows one of them, naming each. `src/app.rs` registers every panel, as `providers.add(admin::panel())` and `providers.add(write::panel())`.
+
+The ID type is what keeps two panels apart:
+
+- **The container** holds each panel under its own type, `Panel<User, Admin>` and `Panel<User, Write>`, and a handler or a service of the application injects the one it serves, as `Inject<Panel<User, Write>>`.
+- **The routes** of each panel are its own instantiations of Halogen's handlers, so a URL that a handler gives, such as the home page's, is the panel's own.
+- **The URLs** name the panel by its type: `PostResource::url(page)` links into `Admin`, and `PostResource::url_in::<Write>(page)` into `Write`, as `SettingsPage::url_in::<Write>()` and `CalendarPage::url_in::<Write>()` do for a page. A URL into a panel that doesn't exist fails to compile. A run's redirect, such as a delete's back to the list, and a save's next page stay in the panel that serves the request.
+- **The tests** reach each panel at the path it registered: `app.halogen()` the panel `Admin`, and `app.halogen().panel::<Write>()` another (see [Visiting pages](testing.md#visiting-pages)).
+
+The application fails to boot when two panels of one user type share an ID, and when two panels share a domain and a path, whichever their user types, since their routes would answer for each other. [`halogen:doctor`](deployment.md#checking-a-release) checks every panel, and `halogen:prune` cleans the files and logs of each.
+
+### Domains
+
+`domain("write.example.com")` mounts a panel on that host, at its path: its routes answer the requests for that host alone, and its URLs, its links and its redirects name it, as laravel-rust's domain routing does. Two panels on two hosts may share a path, such as `/` on `admin.example.com` and on `write.example.com`. A host other than `APP_URL`'s and its subdomains is one of the application's [trusted hosts](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-hosts), or the application refuses its requests. A domain that isn't a host, such as one with a scheme or a path, fails the boot.
+
+### Pages in several panels
+
+A page is a type, written once: its form, its actions and its access check. `page_with::<P>(|page| ..)` and `custom_page_with::<P>(|page| ..)` register a schema or custom page in a panel as `page` and `custom_page` do, and say how that panel shows it, with a `PageOptions`:
+
+- `slug("meetups")`, its path segment in this panel, under its cluster's when it joins one;
+- `navigation_label`, `navigation_group` and `navigation_sort`, which place its item in this panel's navigation;
+- `navigation_badge(|user| Box::pin(async move { .. }))`, its item's badge in this panel, in place of the page's own.
+
+Whatever the options leave out is the page's own. Each panel routes its own instantiation of the page's handlers, so `CalendarPage::url_in::<Write>()` gives its URL in the portal, and its `authorize` runs in every panel that shows it. The Forge's Calendar is one page: under Events in `/admin`, and in `/write` as Meetups, where contributors see the meetups they may pitch a talk for.
+
+### The panel in context
+
+A definition that several panels share may differ by panel. `halogen::is_panel::<Write>()` says whether the panel `Write` serves the request, or served the request that dispatched the current job, so an action's handler, a page's `mount` or `title`, or a resource's `query` decides by a type rather than a string:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{PanelId, is_panel};
+
+use crate::models::Post;
+
+/// The contributors' portal.
+pub struct Write;
+
+impl PanelId for Write {
+    const ID: &'static str = "write";
+}
+
+/// The heading of a post's review: the contributor's in the portal, the editor's in `/admin`.
+pub fn review_heading(post: &Post) -> String {
+    match is_panel::<Write>() {
+        true => format!("Your pitch: {}", post.title),
+        false => format!("Review: {}", post.title),
+    }
+}
+# fn main() {}
+```
+
+A widget reads it from its context as `context.is_panel::<Write>()`. Outside a panel's request, no panel is current, and `is_panel` answers `false`.
+
+### Generating a panel
+
+`laravel make:halogen-panel Write` writes `src/write/mod.rs`, with the ID type `Write` and a panel at `/write` that names it, and registers the panel in `src/app.rs`, as `halogen:install` registers the first. The new panel starts with the renderer of the first, a home dashboard and no resources.
 
 ## The renderer
 
-Halogen describes a panel in Rust as a schema, and a [renderer](renderers.md) draws that schema in the browser. `renderer::<React>()` chooses `halogen-react`, Halogen's renderer, which draws with React. The renderer's crate embeds its built bundle in the application's binary: the script, the stylesheet, the fonts, and a chunk for each page. The panel serves the bundle under `/vendor/halogen-react/`, each file at its content hash, so the panel runs with no frontend build and no Node.
+Halogen describes a panel in Rust as a schema, and a [renderer](renderers.md) draws that schema in the browser. `renderer::<React>()` chooses `halogen-react`, Halogen's renderer, which draws with React. The renderer's crate embeds its built bundle in the application's binary: the script, the stylesheet, the fonts, and a chunk for each page. The panel serves the bundle under `/vendor/halogen-react/`, each file at its content hash, so the panel runs with no frontend build and no Node. Panels with the same renderer share its bundle and its route.
 
 Whatever this page says the browser shows is what `halogen-react` draws. The application's own frontend code is written for the renderer too. The [custom theme](#custom-theme) imports its stylesheet, an [asset module](plugins.md#asset-modules) names it, as `AssetModule::new::<React>(..)` does, and the generators write its components. Components written as [custom elements](plugins.md#custom-elements), which the generators write with `--element`, run under any renderer.
 
@@ -265,7 +357,7 @@ A guest's form has no table to check a `unique` rule against, so `register` chec
 - the old address receives a notice with a link that puts it back, which works for a day, even without a login, as after a stolen session;
 - a toast tells the user where the link went, and their address stays as it is until the link is opened.
 
-Nothing waits in the database: the signed links carry the change. A user asks for two changes a minute at most. The user model implements `HasEmailChangeVerification`, whose `change_email` writes the verified address, which a unique index refuses when another user took it meanwhile, and whose `find_for_email_change` reads the user again for the notice's link. It also converts into a mail `Address`. The request, the change and its reversal dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. The Forge's staff change their address on their profile this way, since the address signs them in and receives their password resets.
+Nothing waits in the database: the signed links carry the change, into the panel whose profile asked for it. A user asks for two changes a minute at most. The user model implements `HasEmailChangeVerification`, whose `change_email` writes the verified address, which a unique index refuses when another user took it meanwhile, and whose `find_for_email_change` reads the user again for the notice's link. It also converts into a mail `Address`. The request, the change and its reversal dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. The Forge's staff change their address on their profile this way, since the address signs them in and receives their password resets.
 
 ### Social login
 
@@ -336,7 +428,7 @@ The Forge asks an admin to confirm before they change a colleague's role from th
 - `can_be_impersonated()` names who others may act as, everyone who may not impersonate others unless the application says otherwise, so an admin is never impersonated by default;
 - `find_for_impersonation(id)` reads a user again from the database, as the impersonation starts and as it stops.
 
-`ImpersonateAction` starts it, from the rows or the View page of a resource whose model is the panel's user. It shows to a user whom `can_impersonate` allows, on a record that `can_be_impersonated` allows and that the panel's access rule lets in, never on the user's own record. Its run leads the browser to a signed link that works for a minute, for the user who ran it, where the switch happens: the session keeps the impersonator's key alone, and the guard logs the other user in, with their second factor counted as passed, since the impersonator passed their own to get there. Every page then shows a banner with "Stop impersonating", which logs the impersonator back in and forgets the key, at `DELETE {panel}/impersonation`. Starting and stopping dispatch `ImpersonationStarted` and `ImpersonationStopped`, which name both users, so the [activity log](activity-log.md) says who acted as whom.
+`ImpersonateAction` starts it, from the rows or the View page of a resource whose model is the panel's user. It shows to a user whom `can_impersonate` allows, on a record that `can_be_impersonated` allows and that the panel's access rule lets in, never on the user's own record. Its run leads the browser to a signed link of the panel that ran it, which works for a minute, for the user who ran it, where the switch happens: the session keeps the impersonator's key alone, and the guard logs the other user in, with their second factor counted as passed, since the impersonator passed their own to get there. Every page then shows a banner with "Stop impersonating", which logs the impersonator back in and forgets the key, at `DELETE {panel}/impersonation`. Starting and stopping dispatch `ImpersonationStarted` and `ImpersonationStopped`, which name both users, so the [activity log](activity-log.md) says who acted as whom.
 
 A resource that lists `ImpersonateAction` in a panel without `impersonation()` fails the boot, which names the resource and says to add `impersonation()`, rather than an action that would fail at its first run. The Forge's admins act as a writer from the Staff list's rows, to see the draft or the button that the writer can't find.
 
@@ -562,7 +654,7 @@ A group is a value of a type that the application owns, usually an enum that der
 - A group with an icon shows it beside its heading, and its items then go without theirs.
 - A group that a resource names but `navigation_groups` doesn't declare comes after the declared ones, with no icon.
 
-Within a group, the items with a `navigation_sort` come first, the lowest first, and the rest follow in the order the panel registers them. `navigation = false` keeps a resource or a page out of the navigation, and its URLs go on working.
+Within a group, the items with a `navigation_sort` come first, the lowest first, and the rest follow in the order the panel registers them. `navigation = false` keeps a resource or a page out of the navigation, and its URLs go on working. A page that several panels show takes its label, group and sort in each from its [registration](#pages-in-several-panels) there.
 
 The sidebar is a navigation landmark, and the link to the current page is marked as current. On every page, the first stop of Tab is a "Skip to content" link, which takes the focus past the sidebar to the page's heading. The toggle in the bar above the page, or `Ctrl`/`⌘`+`B`, narrows the sidebar to a rail of icons, and a cookie keeps it narrow on the user's later visits. On the rail, a group with an icon becomes one menu of its items, a badge shrinks to a dot, and `brand_logo_collapsed` takes the logo's place.
 
@@ -582,7 +674,7 @@ The sidebar is a navigation landmark, and the link to the current page is marked
 
 An item without a URL fails the boot.
 
-Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts. In a panel that [broadcasts](#live-widgets-and-badges), a resource's badge also reloads as its records change. A guest's sidebar shows no badge.
+Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, or the badge that a panel gives the page with [`PageOptions::navigation_badge`](#pages-in-several-panels), and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts. In a panel that [broadcasts](#live-widgets-and-badges), a resource's badge also reloads as its records change. A guest's sidebar shows no badge.
 
 ### Items under items
 
@@ -733,7 +825,7 @@ The user menu opens from the user's avatar at the end of the bar above the page,
 
 `user_menu_items([..])` adds a group of items above the choice of theme, one group for each call, with a divider between groups. An item is one of two kinds:
 
-- a link, with an `icon`, a `color`, `open_url_in_new_tab()` and a `visible` of its own;
+- a link, with an `icon`, a `color`, `open_url_in_new_tab()` and a `visible` of its own, such as a link to another panel built with `url_in`;
 - a typed `UserMenuAction`, added with `MenuItem::action::<ClearMyDrafts>()`. It runs for the user at `{panel}/user-menu/actions/{name}`, after its confirmation or its modal if it has one (see [User menu actions](actions.md#user-menu-actions)). The Forge's writers clear their drafts with one when they start their pitches over.
 
 A [profile](#authentication-pages) page heads the menu under its navigation label, and the [translations](#languages) word the theme choice and the logout.
@@ -867,7 +959,7 @@ A field's own modifier always wins over the panel's default. The forms of the li
 
 Halogen's interface speaks English, from its `en` catalog, [`resources/lang/en.json`](../resources/lang/en.json). `translations(locale, json)` teaches it another locale, or, given `en`, rewords some of its English messages. The JSON maps catalog keys to messages, as `{ "resources.created": "Đã tạo." }`. A key that the JSON leaves out falls back to English, and a key that the catalog doesn't have, such as a misspelt one, fails the boot. A plural message takes one key for each CLDR category (`key.one`, `key.other`, …), as the login's wait does with `auth.throttled.one` and `auth.throttled.other`. The `layout.direction` message, `ltr` or `rtl`, sets `<html dir>`. The Forge loads its Vietnamese with `.translations("vi", include_str!("../../resources/lang/halogen/vi.json"))`.
 
-`locale("vi")` sets the panel's locale, `en` unless set, which needs messages from Halogen or from `translations`. `locale_using(|request, user| ..)` chooses a locale for each request, from the user's settings, the `Accept-Language` header or anything else in the request. When it returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `vi-VN` reads `vi`. The Forge serves each member of staff in the language they chose, and a guest in the browser's first language. The locale also formats the panel's numbers and dates, the buckets of a chart's trend included.
+`locale("vi")` sets the panel's locale, `en` unless set, which needs messages from Halogen or from `translations`. Each panel has its own, so a contributors' portal may speak Vietnamese beside a staff panel in English. `locale_using(|request, user| ..)` chooses a locale for each request, from the user's settings, the `Accept-Language` header or anything else in the request. When it returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `vi-VN` reads `vi`. The Forge serves each member of staff in the language they chose, and a guest in the browser's first language. The locale also formats the panel's numbers and dates, the buckets of a chart's trend included.
 
 Halogen's catalog holds Halogen's own words. The labels in the application's builders are the application's, and a label given as text, such as `label("Starts")`, reads the same in every locale. An application in several languages keeps its words in a catalog of its own:
 
@@ -920,7 +1012,7 @@ These options shape how the panel handles its requests, its writes and the files
 ### Writes
 
 - `database_transactions()` runs each write in a database transaction. The transaction wraps the policy check, the validation, the resource's hooks, the relationship syncs and the `at_dispatch` listeners of its write events, so a failure in any of them rolls the whole write back (see [Resources](resources.md#transactions-and-write-events)). A schema page runs its submit and its header actions in it too, and a record page its submit. A custom page or a dashboard runs its handlers and actions in it through a `transaction` of its own, since Halogen has no database driver to open one for it (see [Handlers](plugins.md#handlers)).
-- `resource_create_page_redirect(RedirectPage::Index)` and `resource_edit_page_redirect(..)` choose where every resource's create and edit pages go after a save, the record's edit page unless set (see [After a save](resources.md#after-a-save)). A simple resource's modal stays on its list whatever they say.
+- `resource_create_page_redirect(RedirectPage::Index)` and `resource_edit_page_redirect(..)` choose where every resource's create and edit pages go after a save, the record's edit page unless set, in the panel of the save (see [After a save](resources.md#after-a-save)). A simple resource's modal stays on its list whatever they say.
 - `unsaved_changes_alerts()` asks the user to confirm before leaving a create or edit form, or an action's modal, that has unsaved changes, whether through a link, by closing the tab, or by reloading it.
 
 ### Middleware and security
@@ -1170,7 +1262,8 @@ A widget is a type that implements `Widget`. It shows on a dashboard, above or b
 
 - `user()` is the user who sees it;
 - `filters()` holds the dashboard's validated filters;
-- on a resource's page, `table_query()` is the list's query and `record_key()` the record's key, and `page()` says which page it is.
+- on a resource's page, `table_query()` is the list's query and `record_key()` the record's key, and `page()` says which page it is;
+- `is_panel::<Write>()` says whether it shows in the panel `Write`, for a widget that the dashboards of [several panels](#several-panels) list and that differs by panel.
 
 `HEADING` and `DESCRIPTION` give the widget a title and a line under it. `fn heading(context)` works the heading out instead, for the user and the filters, such as a heading that names the days the widget counts. The Forge's chart of published posts reads "by section", or "by subsection" once a section is chosen. The heading runs with the page, before the content does.
 
@@ -1576,7 +1669,7 @@ impl SettingsPage {
 # fn main() {}
 ```
 
-The page lives at `{panel}/{slug}`, or under its [cluster's](#clusters) path, here `{panel}/website/settings`. `SettingsPage::url()` gives that URL, following the panel's path, for a navigation item's `url_using` or a notification's link. The navigation shows the page to the users whom its policy method allows, here in the Website cluster's sub-navigation, and anyone else who opens it gets a `403`.
+The page lives at `{panel}/{slug}`, or under its [cluster's](#clusters) path, here `{panel}/website/settings`. `SettingsPage::url()` gives that URL in the panel `Admin`, following the panel's path, for a navigation item's `url_using` or a notification's link, and `SettingsPage::url_in::<Write>()` its URL in another panel that registers it (see [Pages in several panels](#pages-in-several-panels)). The navigation shows the page to the users whom its policy method allows, here in the Website cluster's sub-navigation, and anyone else who opens it gets a `403`.
 
 The `impl` block defines `components` and any of the other functions:
 
@@ -1603,7 +1696,7 @@ The macro requires `policy`, a policy method that reads the user and no record. 
 - `cluster`, the [cluster](#clusters) that the page joins;
 - `discussions`, which gives the page a [discussion](#working-together) of its own.
 
-With the panel's [`database_transactions()`](#writes), `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query that it ran.
+A panel that registers the page with `page_with` gives it another slug, label, group, sort or badge in that panel alone, and its functions run the same in each, where `halogen::is_panel` tells them apart (see [Several panels](#several-panels)). With the panel's [`database_transactions()`](#writes), `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query that it ran.
 
 A schema page needs no frontend code from the application, so it renders alike under every renderer. The same macro declares a [record page](resources.md#record-pages), a form of one record beside its edit page, with `resource = PostResource, record`. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages), whose content a component of the renderer or a custom element draws. Pages are for the panel's users, so a guest of a panel with guest access is sent to log in.
 
@@ -1736,8 +1829,10 @@ The Forge keeps all three: a year of its newsroom's activity, the review threads
 
 | Method | Effect |
 |---|---|
-| `Panel::new(AdminPolicy::view_panel)` | Admits the users whom the policy method allows (see [Introduction](#introduction)). |
+| `Panel::new(AdminPolicy::view_panel)` | Makes the panel `Admin`, which admits the users whom the policy method allows (see [Introduction](#introduction)). |
+| `id::<Write>()` | Names the panel by the ID type `Write`, right after `Panel::new` (see [Several panels](#several-panels)). |
 | `path("/backoffice")` | Mounts the panel at another path than `/admin`. |
+| `domain("write.example.com")` | Mounts the panel on a host (see [Domains](#domains)). |
 | `renderer::<React>()` | Chooses the [renderer](#the-renderer) that draws the panel, which every panel needs. |
 | `login`, `without_login`, `login_rate_limit`, `password_reset`, `password_reset_pages`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `registration::<Register>()` | Lets guests [sign up](#registration). |
@@ -1771,6 +1866,7 @@ The Forge keeps all three: a year of its newsroom's activity, the review threads
 | `home_url` | Sends the panel's path and its logo to a URL, for a panel without a home dashboard (see [The home page](#the-home-page)). |
 | `resource::<PostResource>()` | Adds a [resource](resources.md), in the order that the navigation lists them, with its [cluster](#clusters) when it joins one. |
 | `page`, `custom_page` | Adds a [schema page](#schema-pages), with its cluster when it joins one, or a [custom page](plugins.md#custom-pages). |
+| `page_with`, `custom_page_with` | Adds a schema or custom page at a slug, label, group, sort and badge of this panel's own (see [Pages in several panels](#pages-in-several-panels)). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
 | `saved_views::<SavedView>()` | Keeps the users' [saved views](#saved-views), and gives every list its Views menu. |
 | `activity_log::<ActivityEntry>()`, `activity_log_page`, `activity_log_retention` | Keeps the panel's [activity log](#working-together), with its page and its retention. |
@@ -1782,4 +1878,4 @@ The Forge keeps all three: a year of its newsroom's activity, the review threads
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, clusters, dashboards, account pages, navigation, theme, catalogs, key bindings, stores and plugins. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its ID, its renderer, resources, pages, clusters, dashboards, account pages, navigation, theme, catalogs, key bindings, stores and plugins, and that no other panel of the application shares its ID or its domain and path. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

@@ -11,8 +11,10 @@ use laravel::prelude::*;
 use laravel::validation::{InvalidInput, Sometimes};
 use serde_json::Value;
 
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::http::handlers::resources::applied;
+use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::saved_views::store::UserSavedViews;
 use crate::saved_views::{NewSavedView, SavedViewChanges};
@@ -64,8 +66,8 @@ pub struct UpdateSavedView {
 
 /// Saves the list's state as one of the user's views: `POST {panel}/{resource}/saved-views` with
 /// `{ name, query, layout, shared, isDefault }`. Sharing it takes the policy's `share_views`.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     Valid(input): Valid<StoreSavedView>,
@@ -89,8 +91,8 @@ pub async fn store<U: PanelUser>(
 /// Renames one of the user's views, saves the list's state into it, shares it or stops, or marks it
 /// as their default or not: `PATCH {panel}/{resource}/saved-views/{id}` with what changes of
 /// `{ name, query, layout, shared, isDefault }`.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, id)): Params<(String, String)>,
     Valid(input): Valid<UpdateSavedView>,
@@ -119,8 +121,8 @@ pub async fn update<U: PanelUser>(
 }
 
 /// Deletes one of the user's views: `DELETE {panel}/{resource}/saved-views/{id}`.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, id)): Params<(String, String)>,
 ) -> laravel::Result<Redirect> {
@@ -134,7 +136,7 @@ pub async fn destroy<U: PanelUser>(
 /// whitelist, and whether they may share theirs. Null for a panel without saved views and a table
 /// without them.
 pub(crate) fn prop<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     table: &schema::Table,
@@ -157,7 +159,7 @@ pub(crate) fn prop<U: PanelUser>(
 /// query is left once the table's whitelist has read it. The list's own visits are partial reloads,
 /// so a list whose query the user clears stays cleared.
 pub(crate) async fn default_view<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     table: &schema::Table,
@@ -180,7 +182,7 @@ pub(crate) async fn default_view<U: PanelUser>(
 /// `view_any`. A `404` for a panel without saved views, a resource it doesn't have and a table
 /// without saved views.
 async fn list<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
 ) -> laravel::Result<(&'a dyn UserSavedViews<U>, &'a Arc<dyn Resource<U>>, schema::Table)> {
@@ -199,7 +201,7 @@ async fn list<'a, U: PanelUser>(
 /// The state that `query` and `layout` give, through `table`'s whitelist. A layout that isn't a
 /// table's is invalid input.
 fn whitelisted<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     query: String,
     layout: Option<Value>,
     table: &schema::Table,
@@ -233,6 +235,6 @@ fn applied_state(state: TableState, table: &schema::Table) -> TableState {
 }
 
 /// Shows the toast of the message `key`.
-fn notify<U: PanelUser>(panel: &Panel<U>, key: &str) -> laravel::Result<()> {
+fn notify<U: PanelUser>(panel: &AnyPanel<U>, key: &str) -> laravel::Result<()> {
     Notification::new(panel.trans(key, &[])).status(Status::Success).send()
 }

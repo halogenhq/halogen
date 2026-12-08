@@ -1570,15 +1570,21 @@ pub async fn delete_record<R: StoreResource>(
     .await
 }
 
-/// The URL of `page` of the store-backed resource `R`, whose records' keys are text.
-pub fn url<R: StoreResource>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
-    page.url::<R::User>(&R::labels().slug)
+/// The URL of `page` of the store-backed resource `R`, whose records' keys are text, in the panel `P`.
+pub fn url<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
+    page.url::<R::User, P>(&R::labels().slug)
 }
 
-/// The URL of `page` of `record`, a record of the store-backed resource `R`.
+/// The URL of `page` of the store-backed resource `R` in the request's panel, or else in the panel
+/// [`Admin`](crate::Admin), which a run's redirect follows.
+pub fn current_url<R: StoreResource>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
+    crate::resource_url::current_url::<R::User, str>(page, &R::labels().slug, false)
+}
+
+/// The URL of `page` of `record`, a record of the store-backed resource `R`, in the request's panel.
 pub fn record_url<R: StoreResource>(record: &R::Model, page: RecordPage) -> laravel::Result<String> {
     let key = record_key(record)?;
-    url::<R>(match page {
+    current_url::<R>(match page {
         RecordPage::Edit => ResourcePage::Edit(&key),
         RecordPage::View => ResourcePage::View(&key),
     })

@@ -3,6 +3,7 @@ use laravel::prelude::*;
 
 use super::field_options::parent;
 use crate::Panel;
+use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
 use crate::http::PanelUser;
 use crate::schema::{PageComponent, SelectOption};
@@ -11,8 +12,8 @@ use crate::schema::{PageComponent, SelectOption};
 /// policy, with the widgets that the user may see and the filters that the query string sets,
 /// validated. A panel without one sends the user to its [`home_url`](Panel::home_url), or else links
 /// to its pages.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -33,8 +34,8 @@ pub async fn show<U: PanelUser>(
 
 /// A dashboard at a slug of its own, `GET {panel}/{slug}`, under its policy, as the home page shows
 /// its own.
-pub async fn page<D: Dashboard>(
-    panel: Inject<Panel<D::User>>,
+pub async fn page<D: Dashboard, I: PanelId>(
+    panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,
     request: Request,
 ) -> laravel::Result<inertia::Page> {
@@ -56,8 +57,8 @@ pub async fn page<D: Dashboard>(
 ///
 /// A filter hidden from the user, or one they may not change, is a `403`, and any other field a
 /// `404`.
-pub async fn options<D: Dashboard>(
-    panel: Inject<Panel<D::User>>,
+pub async fn options<D: Dashboard, I: PanelId>(
+    panel: Inject<Panel<D::User, I>>,
     Authenticated(user): Authenticated<D::User>,
     Params(field): Params<String>,
     request: Request,

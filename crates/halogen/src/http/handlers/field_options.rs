@@ -4,8 +4,10 @@ use laravel::str::Str;
 use serde_json::{Map, Value};
 
 use super::resources::{hide_fields, option_labels, respond_with};
+use crate::PanelId;
 use crate::form::{OptionFormGrant, file_urls, located};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord, Update};
 use crate::schema::{self, Operation, OptionForm, SelectOption};
 use crate::{Panel, Resource};
@@ -30,8 +32,8 @@ use crate::{Panel, Resource};
 /// A field hidden from the user (`visible_to`), or a relationship select they may not change
 /// (`editable_by`), is a `403`, as is any select of an item that the user may not change. Any other
 /// field is a `404`.
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field)): Params<(String, String)>,
     request: Request,
@@ -103,8 +105,8 @@ pub async fn index<U: PanelUser>(
 /// [`Select::create_option_form`](crate::form::Select::create_option_form)). The user must see the
 /// select and be allowed to change it, and the related resource's policy must allow them to
 /// `view_any` and `create`, or it is a `403`.
-pub async fn create<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn create<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field)): Params<(String, String)>,
 ) -> laravel::Result<Json<OptionForm>> {
@@ -126,8 +128,8 @@ pub async fn create<U: PanelUser>(
 /// record through the related model's resource, under its policy, with its validation, hooks and
 /// events, as its own create page would, and goes back with the record's option, labelled as the
 /// select labels its options, flashed as `option` for the select to choose.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field)): Params<(String, String)>,
     Json(input): Json<Map<String, Value>>,
@@ -163,8 +165,8 @@ pub async fn store<U: PanelUser>(
 /// fields upload for (see [`Select::edit_option_form`](crate::form::Select::edit_option_form)). The
 /// user must see the select and be allowed to change it, and the related resource's policy must
 /// allow them to `view_any` and to `update` the record.
-pub async fn edit<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn edit<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field, key)): Params<(String, String, String)>,
 ) -> laravel::Result<Json<OptionForm>> {
@@ -205,8 +207,8 @@ pub async fn edit<U: PanelUser>(
 /// record whose key is `key`, as the select holds it, through the related model's resource, as its
 /// own edit page would, and goes back with the record's option flashed as `option`, which the select
 /// relabels.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, field, key)): Params<(String, String, String)>,
     Json(input): Json<Map<String, Value>>,
@@ -242,7 +244,7 @@ pub async fn update<U: PanelUser>(
 /// The related model's resource of the relationship select `field` of the resource `slug`, when the
 /// user's [`OptionFormGrant`] for it holds `granted`, and otherwise a `403`.
 async fn option_form<'p, U: PanelUser>(
-    panel: &'p Panel<U>,
+    panel: &'p AnyPanel<U>,
     user: &U,
     slug: &str,
     field: &str,
@@ -271,7 +273,7 @@ async fn route_key<U: PanelUser>(related: &dyn Resource<U>, user: &U, key: &str)
 /// The option of the record that an option form saved, labelled as the select `field` labels its
 /// options, or by the record's title when the select's `modify_query` leaves it out.
 async fn saved_option<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     slug: &str,
     field: &str,

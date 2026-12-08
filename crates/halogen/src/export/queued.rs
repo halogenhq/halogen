@@ -41,7 +41,7 @@ use super::{ExportFormat, ExportRequest, Sheet, csv};
 use crate::form::disk;
 use crate::http::PanelUser;
 use crate::schema::Status;
-use crate::{Notification, NotificationAction, Panel};
+use crate::{Notification, NotificationAction};
 
 /// The directory of a files disk that holds the users' exported files and the failed rows of their
 /// imports, one directory for each user and resource.
@@ -167,7 +167,7 @@ impl QueuedExport {
 
     /// Fails with a `403` when the panel's access rule no longer lets `user` in.
     pub async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()
     }
 
@@ -219,7 +219,7 @@ impl QueuedExport {
     /// Writes the file from the jobs' parts, and returns the notification that links the user who
     /// asked for the export to the file.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
         let mut written = 0;
         for chunk in 0..self.chunks() {
@@ -249,7 +249,7 @@ impl QueuedExport {
 
     /// The notification that tells the user who asked for the export that it failed.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         Ok(Notification::new(panel.trans("exports.failed.title", &[]))
             .body(panel.trans("exports.failed.body", &[]))
             .status(Status::Danger))

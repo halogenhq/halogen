@@ -6,7 +6,8 @@ use serde_json::Value;
 use super::context::Context;
 use super::notifications::may_read;
 use crate::http::PanelUser;
-use crate::{Panel, schema};
+use crate::panel::AnyPanel;
+use crate::schema;
 
 /// How many users the picker offers at once.
 pub(crate) const PICKER_LIMIT: usize = 8;
@@ -22,7 +23,7 @@ const SEARCH_LENGTH: usize = 100;
 pub(crate) const MAX_MENTIONS: usize = 20;
 
 /// A user as a discussion shows them: their key, name and avatar, never their email address.
-pub(crate) fn shown<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<schema::DiscussionUser> {
+pub(crate) fn shown<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<schema::DiscussionUser> {
     let shown = crate::http::middleware::panel_user(panel, user, &serde_json::to_value(user)?)?;
     Ok(schema::DiscussionUser {
         id: shown.id,
@@ -39,7 +40,7 @@ pub(crate) fn key_of<U: PanelUser>(user: &U) -> laravel::Result<Value> {
 /// The users whose searched columns contain `search` and who may read `context`, checked through
 /// the policy one by one, at most [`PICKER_LIMIT`] of them, the author aside.
 pub(crate) async fn candidates<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     author: &U,
     context: &Context,
     search: &str,
@@ -63,7 +64,7 @@ pub(crate) async fn candidates<U: PanelUser>(
 
 /// The users among `keys` who may read `context`, the author aside, each once.
 pub(crate) async fn readers<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     author: &U,
     context: &Context,
     keys: &[Value],

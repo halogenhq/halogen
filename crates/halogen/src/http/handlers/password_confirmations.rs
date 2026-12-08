@@ -14,6 +14,7 @@ use laravel::session::Session;
 use laravel::validation::InvalidInput;
 
 use crate::Panel;
+use crate::PanelId;
 use crate::auth::confirmation::{self, PATH};
 use crate::auth::multi_factor_authentication as mfa;
 use crate::auth::{Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared};
@@ -22,6 +23,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::dashboard;
 use crate::http::handlers::multi_factor_challenge::code_sent;
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvider};
 
@@ -29,10 +31,10 @@ use crate::schema::props::{MultiFactorChallengeInput, MultiFactorChallengeProvid
 const CONFIRMATION_LIMIT: Limit = Limit::per_minute(5);
 
 /// Adds the confirm page's routes, among the panel's logged-in routes.
-pub(crate) fn routes<U: PanelUser>(route: &mut Router) {
-    route.get(PATH, show::<U>);
-    route.post(PATH, store::<U>);
-    route.post(&format!("{PATH}/codes"), codes::store::<U>);
+pub(crate) fn routes<U: PanelUser, I: PanelId>(route: &mut Router) {
+    route.get(PATH, show::<U, I>);
+    route.post(PATH, store::<U, I>);
+    route.post(&format!("{PATH}/codes"), codes::store::<U, I>);
 }
 
 #[laravel::query]
@@ -60,8 +62,8 @@ pub struct ResendCode {
 /// The confirm page, `GET {panel}/confirm-password`, which asks for the password, or for the chosen
 /// second factor's answer. As it opens on a second factor, it gets it ready as the challenge does:
 /// the email provider mails a code once, and a passkey's ceremony starts on every visit.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Query(query): Query<ConfirmQuery>,
     request: Request,
@@ -133,8 +135,8 @@ pub async fn show<U: PanelUser>(
 /// `422` on the field that held it, and counts against the user's and the address's limits; over
 /// either, the field names the seconds to wait. A right one keeps the time in the session, clears the
 /// user's count and returns to the page the action ran from.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -210,7 +212,7 @@ pub async fn store<U: PanelUser>(
         ip,
     })
     .await;
-    Ok(Redirect::intended(dashboard::show::<U>, ()))
+    Ok(Redirect::intended(dashboard::show::<U, I>, ()))
 }
 
 /// Sends a new code, `POST {panel}/confirm-password/codes`, for a second factor that sends its
@@ -218,8 +220,8 @@ pub async fn store<U: PanelUser>(
 pub mod codes {
     use super::*;
 
-    pub async fn store<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         mut request: Request,
     ) -> laravel::Result<Redirect> {
@@ -244,7 +246,7 @@ pub mod codes {
 
 /// The second factors that `user` turned on, which the page asks for instead of the password.
 fn second_factors<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
 ) -> Vec<&'a dyn MultiFactorAuthenticationProvider<U>> {
     panel

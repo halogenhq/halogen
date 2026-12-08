@@ -14,11 +14,13 @@ use laravel::auth::Ability;
 use laravel::inertia;
 use serde_json::Value;
 
+use crate::PanelId;
 use crate::action::{MenuAction, UserMenuAction};
 use crate::boot::short_name;
 use crate::branding::css_length;
 use crate::http::PanelUser;
 use crate::page::{AnyPage, PanelPage};
+use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{
     self, Color, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition,
@@ -94,7 +96,7 @@ impl Shell {
 /// The navigation that [`Panel::navigation_using`] builds for a user.
 pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync>;
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Leaves out the breadcrumbs above the pages' headings, as Filament's `breadcrumbs(false)` does.
     pub fn without_breadcrumbs(mut self) -> Self {
         self.shell.without_breadcrumbs = true;
@@ -550,7 +552,7 @@ impl<U: PanelUser> NavigationItem<U> {
 
     /// The item's URL for `user`, or for a guest when `user` is `None`, whom a URL built for a user
     /// gives none.
-    fn url_for(&self, panel: &Panel<U>, user: Option<&U>) -> laravel::Result<String> {
+    fn url_for(&self, panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
             Target::Url(url) => Ok(url.to_string()),
@@ -794,7 +796,7 @@ impl<U> Clone for MenuItem<U> {
     }
 }
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds a group of items to the user menu, above its theme choice and logout: each call is a group
     /// of its own, which a divider parts from the others. The panel fails to boot when a link has no
     /// [`url`](MenuItem::url), or two actions share a name.
@@ -834,7 +836,9 @@ impl<U: PanelUser> Panel<U> {
         self.shell.without_user_menu = true;
         self
     }
+}
 
+impl<U: PanelUser> AnyPanel<U> {
     /// The user menu's action named `name`.
     pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
         self.user_menu_groups
@@ -847,7 +851,10 @@ impl<U: PanelUser> Panel<U> {
 
 /// The user menu as `user` may see it: the user's [`profile`](Panel::profile) leads the first group,
 /// then the panel's items, in their groups. A group without an item the user may see is left out.
-pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<schema::UserMenu>> {
+pub(crate) async fn user_menu<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Option<schema::UserMenu>> {
     if panel.shell.without_user_menu {
         return Ok(None);
     }
@@ -889,7 +896,7 @@ static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("haloge
 /// `attributes` these are, as `once` props, so that a visit from a page that has them computes
 /// neither. It changes with the user and any of their attributes, such as their role, with the
 /// locale, the panel's messages and the application's run, and the browser then asks for both again.
-pub(crate) fn key<U>(panel: &Panel<U>, attributes: &Value, locale: &str) -> String {
+pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, locale: &str) -> String {
     let mut hasher = DefaultHasher::new();
     (
         &panel.path,
@@ -927,7 +934,7 @@ enum Found<'a, U> {
 }
 
 /// The resource or the page of the type `id`, when the panel registers it.
-fn find<U: 'static>(panel: &Panel<U>, id: TypeId) -> Option<Found<'_, U>> {
+fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<'_, U>> {
     if let Some(slug) = panel.resource_slugs.get(&id) {
         return panel
             .resources
@@ -944,7 +951,7 @@ fn find<U: 'static>(panel: &Panel<U>, id: TypeId) -> Option<Found<'_, U>> {
 
 /// The panel's item that stands for the resource or the page of the type `id`, in place of the one
 /// that it adds itself.
-fn own_item<U>(panel: &Panel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
+fn own_item<U>(panel: &AnyPanel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
     panel
         .navigation_items
         .iter()
@@ -952,7 +959,7 @@ fn own_item<U>(panel: &Panel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
 }
 
 /// The type of the resource `resource`.
-fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
+fn resource_type<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
     panel
         .resource_slugs
         .iter()
@@ -963,7 +970,7 @@ fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<Type
 /// The item of `resource`, whose type is `id`, as `user` or a guest sees it: `None` when its policy's
 /// `view_any` hides it from them.
 async fn resource_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     resource: &dyn Resource<U>,
     id: Option<TypeId>,
@@ -991,7 +998,7 @@ async fn resource_entry<U: PanelUser>(
 /// from them, and for a guest, whom pages are closed to. The profile has none, since it leads the
 /// user menu instead.
 async fn page_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     page: &dyn AnyPage<U>,
 ) -> laravel::Result<Option<Entry>> {
@@ -1034,7 +1041,7 @@ async fn page_entry<U: PanelUser>(
 /// for: `None` when its `visible`, or the policy of its resource or page, hides it from them, and
 /// for a guest when its URL is built for a user.
 async fn item_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<Entry>> {
@@ -1089,7 +1096,7 @@ async fn item_entry<U: PanelUser>(
 /// others in that order, and each child follows under its parent. A group without an item the user
 /// may see is left out.
 pub(crate) async fn navigation<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
     if panel.shell.without_navigation {
@@ -1132,7 +1139,7 @@ pub(crate) async fn navigation<U: PanelUser>(
 }
 
 /// The item of the panel's Activity page, for the users whom its ability allows.
-async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
+async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
     let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
         return Ok(None);
     };
@@ -1209,7 +1216,7 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 /// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
 /// page that it stands for. An item hidden from the user has none.
 async fn item_badge<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
@@ -1250,7 +1257,7 @@ async fn item_badge<U: PanelUser>(
 /// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
 /// the panel's own, or those of the items that [`navigation_using`](Panel::navigation_using) builds.
 pub(crate) async fn badges<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
@@ -1306,7 +1313,7 @@ pub(crate) async fn badges<U: PanelUser>(
 /// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
 /// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
 /// whose badge the user may see reloads them, throttled, in place of the next page's reload.
-pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> laravel::Result<inertia::Prop> {
+pub(crate) async fn badges_prop<U: PanelUser>(panel: Arc<AnyPanel<U>>, user: U) -> laravel::Result<inertia::Prop> {
     let mut listeners = Vec::new();
     if crate::broadcast::is_connected(&panel) {
         for resource in &panel.resources {
@@ -1326,7 +1333,7 @@ pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> larav
 }
 
 /// Whether an item that `user` may be shown has a badge, which the pages then load.
-pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
+pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> bool {
     if panel.shell.without_navigation {
         return false;
     }
@@ -1360,7 +1367,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
 /// room, and an item that names a resource or a page that the panel doesn't register, or one that
 /// another item names, or a parent that isn't an item of the panel in the item's group, or that is
 /// itself under another (see [`Panel::navigation_item`]).
-pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.shell.problems();
     let items = &panel.navigation_items;
     for (index, item) in items.iter().enumerate() {
@@ -1414,7 +1421,7 @@ pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
 }
 
 /// The group of `item`, its own or else that of the resource or the page that it stands for.
-fn group_of<U: 'static>(panel: &Panel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
+fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
     let item = item?;
     item.group.clone().or_else(|| {
         let registered = item.registered()?;
@@ -1430,11 +1437,11 @@ fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<String> {
     }
 }
 
-fn resource_url<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> String {
+fn resource_url<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> String {
     format!("{}/{}", panel.path, resource.slug())
 }
 
-fn page_url<U: 'static>(panel: &Panel<U>, page: &dyn AnyPage<U>) -> String {
+fn page_url<U: 'static>(panel: &AnyPanel<U>, page: &dyn AnyPage<U>) -> String {
     format!("{}/{}", panel.path, page.slug())
 }
 

@@ -1,6 +1,7 @@
 use laravel::prelude::*;
 
 use crate::Panel;
+use crate::PanelId;
 use crate::action::undo::{self, Undone};
 use crate::http::PanelUser;
 
@@ -16,8 +17,8 @@ use crate::http::PanelUser;
 /// left it, and dispatches [`RecordUpdated`](crate::events::RecordUpdated). A record that changed
 /// since the run keeps its values, as does one that the user may no longer write, and the toast
 /// counts them.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, id)): Params<(String, String)>,
 ) -> laravel::Result<Response> {
@@ -41,8 +42,8 @@ pub async fn store<U: PanelUser>(
 /// Forgets the undo of a run, `DELETE {panel}/{resource}/undo/{id}`, once its toast closed without the
 /// user picking "Undo", so that nothing undoes the run that no toast offers to undo any more. It
 /// answers `204`, or `404` as [`store`] does for an undo that it wouldn't run.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, id)): Params<(String, String)>,
 ) -> laravel::Result<Response> {

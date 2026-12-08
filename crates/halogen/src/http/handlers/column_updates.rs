@@ -3,6 +3,7 @@ use laravel::str::Str;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::form::save_alone;
 use crate::http::PanelUser;
 use crate::resource::Update;
@@ -22,8 +23,8 @@ use crate::{Notification, Panel, Resource};
 /// It goes back with a toast: the save's, or, on a version conflict, one that tells the record
 /// changed. A policy that denies the write is a `403`, a column that the user's table doesn't edit
 /// is a `404`, and an invalid value is a `422` with the field's error, so that the cell rolls back.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, column)): Params<(String, String, String)>,
     Json(mut update): Json<Map<String, Value>>,

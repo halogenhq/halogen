@@ -210,10 +210,18 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                     }
                 }
 
-                /// The URL of one of the resource's pages, as in
+                /// The URL of one of the resource's pages in the panel `Admin`, as in
                 /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
                 pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self>(page)
+                    ::halogen::store::url::<Self, ::halogen::Admin>(page)
+                }
+
+                /// The URL of one of the resource's pages in the panel `W`, as in
+                /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
+                pub fn url_in<W: ::halogen::PanelId>(
+                    page: ::halogen::ResourcePage<'_, str>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    ::halogen::store::url::<Self, W>(page)
                 }
             }
 
@@ -242,7 +250,7 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                 }
 
                 fn index_url() -> ::laravel::Result<::std::string::String> {
-                    Self::url(::halogen::ResourcePage::Index)
+                    ::halogen::store::current_url::<Self>(::halogen::ResourcePage::Index)
                 }
 
                 fn record_url(

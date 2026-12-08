@@ -33,8 +33,10 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use crate::PanelId;
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::RecordPage;
 use crate::schema::props::PresenceMember;
 use crate::{Panel, Resource, schema};
@@ -142,7 +144,7 @@ pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
 /// prop carries. The channel is named by the primary key that the write events carry, rather than
 /// by the route key of the page's URL, which a save may change. The form reloads the record itself
 /// on each write that another browser makes, so the prop has no throttle.
-pub(crate) fn edit_record<U>(panel: &Panel<U>, slug: &str, key: &Value, record: Value) -> (Prop, Option<String>) {
+pub(crate) fn edit_record<U>(panel: &AnyPanel<U>, slug: &str, key: &Value, record: Value) -> (Prop, Option<String>) {
     let prop = Prop::value(record);
     let name = record_channel(&panel.path, slug, key);
     match Channel::private(name.clone()) {
@@ -195,16 +197,16 @@ async fn announce(changed: Option<RecordsChanged>) {
 
 /// The handler of the panel's `POST {panel}/broadcasting/auth`, which authorizes the panel's
 /// channels.
-pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
+pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channels {
     let mut channels = Channels::default();
     let prefix = format!("halogen.{}", panel_segment(&panel.path));
-    channels.private(&format!("{prefix}.{{resource}}"), resource_channel_access::<U>);
-    channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U>);
-    channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U>);
+    channels.private(&format!("{prefix}.{{resource}}"), resource_channel_access::<U, I>);
+    channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U, I>);
+    channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U, I>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
     channels.private(
         &crate::collaboration::sync::channel(&panel.path, "{resource}", "{key}", "{field}"),
-        crate::collaboration::sync::channel_access::<U>,
+        crate::collaboration::sync::channel_access::<U, I>,
     );
     channels
 }
@@ -212,8 +214,8 @@ pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
 /// Whether the user may subscribe to the channel of the resource whose segment is `resource`: when
 /// its policy lets them list its records. A page with a discussion has a channel of the same form,
 /// which the users who may open the page subscribe to.
-async fn resource_channel_access<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+async fn resource_channel_access<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(resource): Params<String>,
 ) -> laravel::Result<bool> {
@@ -228,8 +230,8 @@ async fn resource_channel_access<U: PanelUser>(
 
 /// Whether the user may subscribe to the channel of a record, which its primary key names: when they
 /// may open its View page, or else its edit page, within their query scope.
-async fn record_channel_access<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+async fn record_channel_access<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((resource, key)): Params<(String, String)>,
 ) -> laravel::Result<bool> {
@@ -238,8 +240,8 @@ async fn record_channel_access<U: PanelUser>(
 
 /// The user as the others on a record's presence channel see them, when they may subscribe to the
 /// record's channel: their key, name and avatar as the panel shows them.
-async fn record_presence<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+async fn record_presence<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((resource, key)): Params<(String, String)>,
 ) -> laravel::Result<Option<Member>> {
@@ -257,7 +259,7 @@ async fn record_presence<U: PanelUser>(
 
 /// Whether `user` may open the record whose primary key is `key` of the resource whose segment is
 /// `resource`: its View page, or else its edit page, within their query scope.
-async fn may_open<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &str, key: &str) -> laravel::Result<bool> {
+async fn may_open<U: PanelUser>(panel: &AnyPanel<U>, user: &U, resource: &str, key: &str) -> laravel::Result<bool> {
     let Some(resource) = find(panel, resource) else {
         return Ok(false);
     };
@@ -282,7 +284,7 @@ async fn user_channel_access<U: PanelUser>(
 }
 
 /// The resource of the panel whose channel segment is `segment`.
-fn find<'a, U>(panel: &'a Panel<U>, segment_of: &str) -> Option<&'a Arc<dyn Resource<U>>> {
+fn find<'a, U>(panel: &'a AnyPanel<U>, segment_of: &str) -> Option<&'a Arc<dyn Resource<U>>> {
     panel
         .resources
         .iter()
@@ -331,7 +333,7 @@ pub(crate) fn connection(config: &Config, path: &str) -> Option<schema::props::B
 
 /// Whether `panel` broadcasts its writes to browsers that a Reverb connection reaches, whose lists
 /// then refresh on its broadcasts rather than poll.
-pub(crate) fn is_connected<U>(panel: &Panel<U>) -> bool {
+pub(crate) fn is_connected<U>(panel: &AnyPanel<U>) -> bool {
     panel.broadcasting && connection(&laravel::config(), &panel.path).is_some()
 }
 

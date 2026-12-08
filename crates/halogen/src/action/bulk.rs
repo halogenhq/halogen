@@ -950,7 +950,7 @@ impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
         if !self.is_stale(key, current) {
             return Ok(());
         }
-        let panel = laravel::resolve::<crate::Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         Err(Skip(panel.trans("bulk_actions.changed_since_selected", &[])).into())
     }
 }

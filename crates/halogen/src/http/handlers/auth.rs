@@ -8,12 +8,14 @@ use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::PanelId;
 use crate::auth::multi_factor_authentication;
 use crate::auth::{AuthSlugs, Login, LoginFields, validate};
 use crate::events::{Lockout, LoggedIn, LoggedOut, LoginFailed, dispatch_security};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::http::handlers::{dashboard, multi_factor_challenge, registrations, social_logins};
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 
 /// Failed attempts at one login from one IP address.
@@ -24,10 +26,10 @@ const LOGIN_LIMIT: Limit = Limit::per_minute(5);
 const LOGIN_TURN_SECONDS: i64 = 10;
 
 /// Adds the login page `P`'s routes, at the panel's login slug.
-pub(crate) fn routes<P: Login>(route: &mut Router, slugs: &AuthSlugs) {
+pub(crate) fn routes<P: Login, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
     let path = format!("/{}", slugs.login);
-    route.get(&path, show_login::<P>);
-    route.post(&path, login::<P>);
+    route.get(&path, show_login::<P, I>);
+    route.post(&path, login::<P, I>);
 }
 
 #[laravel::input]
@@ -42,7 +44,7 @@ pub struct Credentials {
 /// [`password_reset`](Panel::password_reset), a "Sign up" link when it has a
 /// [`registration`](Panel::registration), and a button for each provider of its
 /// [`social_login`](Panel::social_login) whose client the application configured.
-pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
+pub async fn show_login<P: Login, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     let social_providers: Vec<_> = panel
         .social_login
         .iter()
@@ -71,8 +73,8 @@ pub async fn show_login<P: Login>(panel: Inject<Panel<P::User>>) -> Page {
 /// login's and the address's limits, and a throttled attempt is invalid input on the login field that
 /// names the seconds to wait, so the form stays. A user who turned a second factor on isn't logged in
 /// yet: the session keeps their challenge, which the login leads to.
-pub async fn login<P: Login>(
-    panel: Inject<Panel<P::User>>,
+pub async fn login<P: Login, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -143,11 +145,11 @@ pub async fn login<P: Login>(
     auth.login(&user).remember(credentials.remember).await?;
     let actor = serde_json::to_value(user.auth_id())?;
     dispatch_security(LoggedIn { panel: path, actor, ip }).await;
-    Ok(Redirect::intended(dashboard::show::<P::User>, ()))
+    Ok(Redirect::intended(dashboard::show::<P::User, I>, ()))
 }
 
-pub async fn logout<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn logout<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
 ) -> laravel::Result<Redirect> {
@@ -162,13 +164,13 @@ pub async fn logout<U: PanelUser>(
 }
 
 /// The login page `P`'s form, in the request's locale.
-fn form<P: Login>(panel: &Panel<P::User>) -> Form<P::Data> {
+fn form<P: Login>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
     P::form(Form::new().columns(1), LoginFields::new(panel))
 }
 
 /// An attempt over a limit as invalid input on `field` that names the seconds to wait, so that the
 /// login pages keep their forms rather than leaving for an error page.
-pub(crate) fn throttled<U: PanelUser>(panel: &Panel<U>, field: &str, too_many: &TooManyAttempts) -> laravel::Error {
+pub(crate) fn throttled<U: PanelUser>(panel: &AnyPanel<U>, field: &str, too_many: &TooManyAttempts) -> laravel::Error {
     let seconds = usize::try_from(too_many.retry_after().as_millis().div_ceil(1000))
         .unwrap_or(usize::MAX)
         .max(1);

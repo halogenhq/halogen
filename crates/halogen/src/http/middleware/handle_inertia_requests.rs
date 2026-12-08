@@ -10,12 +10,13 @@ use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
+use crate::panel::AnyPanel;
 use crate::plugin::Versioned;
-use crate::{AssetModule, Panel, i18n, navigation, render_hook, schema};
+use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
 
-pub struct HandleInertiaRequests<U>(pub Panel<U>);
+pub struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
+impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         // A panel without a renderer fails its boot and registers no routes.
         let renderer = self
@@ -137,7 +138,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
         let badges = match member.clone().filter(|_| has_badges) {
-            Some(user) => Some(navigation::badges_prop(self.0.clone(), user).await?),
+            Some(user) => Some(navigation::badges_prop(self.0.erased(), user).await?),
             None => None,
         };
         let mut panel = panel.into_props()?;
@@ -216,7 +217,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     }
 }
 
-impl<U: PanelUser> HandleInertiaRequests<U> {
+impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     /// The page's stylesheets: the renderer's or the host's theme, and then those that the host and
     /// the plugins add, whose rules then win at equal specificity.
     fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
@@ -285,7 +286,7 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
 /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
 /// `email` attribute when the model has one. `attributes` is the user as JSON.
 pub(crate) fn panel_user<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     attributes: &Value,
 ) -> laravel::Result<schema::PanelUser> {
