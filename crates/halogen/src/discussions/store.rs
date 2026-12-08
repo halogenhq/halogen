@@ -68,14 +68,15 @@ pub trait DiscussionStore<U>: Send + Sync + 'static {
 }
 
 /// The context of a discussion as the table keys it: its panel, its type, a resource's slug or a
-/// page's, and its key, a record's primary key as text, or empty for a page.
+/// page's, and its key, a record's primary key as text, or for a page the key of the tenant that it is
+/// discussed under, empty without one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ContextRef<'a> {
     /// The panel's path.
     pub panel: &'a str,
     /// The resource's slug, or the page's.
     pub context_type: &'a str,
-    /// The record's primary key, as text, or empty for a page.
+    /// The record's primary key, as text, or for a page its tenant's key, empty without one.
     pub key: &'a str,
 }
 
@@ -88,7 +89,7 @@ pub struct NewMessage {
     pub panel: String,
     /// The resource's slug, or the page's.
     pub context_type: String,
-    /// The record's primary key, as text, or empty for a page.
+    /// The record's primary key, as text, or for a page its tenant's key, empty without one.
     pub context_key: String,
     /// The message that it replies to, which is never a reply itself.
     pub parent: Option<String>,

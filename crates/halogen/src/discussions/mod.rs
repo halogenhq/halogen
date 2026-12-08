@@ -31,7 +31,8 @@
 //!
 //! `#[halogen::resource(.., discussions)]` gives each record a discussion on its View and edit
 //! pages, keyed by the resource's slug and the record's primary key, and `#[halogen::page(..,
-//! discussions)]` gives a page one, keyed by its slug. The routes are `GET` and `POST
+//! discussions)]` gives a page one, keyed by its slug and, in a panel with tenancy, by the current
+//! tenant's key, so that each tenant has its own thread. The routes are `GET` and `POST
 //! {panel}/{resource}/{key}/discussion`, `PATCH` and `DELETE` on `…/discussion/{message}`, and the
 //! mention picker's `GET …/discussion/mentions`, and a page's at `{panel}/{page}/discussion`.
 //!
@@ -55,7 +56,8 @@
 //! to a user who has lost access since, and whose [`SendDiscussionEmail`] checks once more as it
 //! sends the email of a notification that the panel mails. A notification names the context by its
 //! record's title and links each user to the page they reach it through: the record's View page, or
-//! else its edit page.
+//! else its edit page. Each panel delivers the notifications of its own discussions, so that in an
+//! application of several panels each checks its own access rule and links into itself.
 //!
 //! # Live
 //!
@@ -76,7 +78,6 @@ pub(crate) mod store;
 use std::sync::Arc;
 
 use laravel::broadcast::{self, Broadcast, Channel};
-use laravel::container::Registrar;
 use laravel::mail::Address;
 use laravel::notification::Receives;
 use serde::{Deserialize, Serialize};
@@ -189,14 +190,6 @@ impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
             address: Arc::new(|user: &U| user.into()),
         });
         self
-    }
-}
-
-/// Registers what delivers the panel's discussion notifications, which checks each recipient's
-/// access again as it delivers.
-pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &AnyPanel<U>) {
-    if let Some(discussions) = &panel.discussions {
-        notifications::register(app, panel, Arc::clone(&discussions.store));
     }
 }
 

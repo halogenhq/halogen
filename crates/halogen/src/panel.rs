@@ -41,6 +41,7 @@ use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
 use crate::database_notifications::DatabaseNotificationStore;
 use crate::database_notifications::store::{self, UserNotifications};
+use crate::discussions::notifications::PanelDiscussions;
 use crate::errors::ErrorNotifications;
 use crate::form::{FormDefaults, item_form_fields};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
@@ -1911,7 +1912,6 @@ impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I>
         if panel.broadcasting {
             crate::broadcast::listen(app, &panel.path);
         }
-        crate::discussions::register(app, &panel);
         if let Some(log) = &panel.activity_log {
             let without = panel
                 .resources
@@ -2181,6 +2181,7 @@ struct Mounted {
     panel: Arc<dyn Any + Send + Sync>,
     files: PanelFiles,
     doctor: PanelDoctor,
+    discussions: Option<PanelDiscussions>,
 }
 
 impl Panels {
@@ -2217,6 +2218,7 @@ impl Panels {
             path,
             files: PanelFiles::of(&panel),
             doctor: PanelDoctor::of(&panel),
+            discussions: PanelDiscussions::of(&panel),
             panel,
         });
         Ok(())
@@ -2235,6 +2237,16 @@ impl Panels {
             .iter()
             .map(|panel| (panel.key.id, panel.doctor.clone()))
             .collect()
+    }
+
+    /// What delivers the discussions' notifications of the panel that a delivery names `name`.
+    pub(crate) fn discussions(&self, name: &str) -> Option<PanelDiscussions> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .filter_map(|panel| panel.discussions.as_ref())
+            .find(|discussions| discussions.is(name))
+            .cloned()
     }
 
     /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that

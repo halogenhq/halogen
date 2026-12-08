@@ -53,7 +53,7 @@ pub struct RecordDiscussion {
 pub(crate) struct Context {
     /// The resource's slug, or the page's.
     pub(crate) context_type: String,
-    /// The record's primary key, as text, or empty for a page.
+    /// The record's primary key, as text, or for a page the current tenant's key, empty without one.
     pub(crate) key: String,
     /// The record's title, or the page's.
     pub(crate) title: String,
@@ -110,11 +110,24 @@ pub(crate) async fn record<U: PanelUser>(
     }))
 }
 
-/// The discussion of `page`, when it has one and `user` may open the page, which lets them post too.
+/// The discussion of `page` under the request's tenant, when it has one and `user` may open the page,
+/// which lets them post too. A page has no record, so in a panel with tenancy its discussion is keyed
+/// by the tenant, and each tenant has a thread of its own.
 pub(crate) async fn page<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     page: &dyn AnyPage<U>,
+) -> laravel::Result<Option<Context>> {
+    let tenant = crate::activity_log::tenant_key().unwrap_or_default();
+    page_under(panel, user, page, tenant).await
+}
+
+/// The discussion of `page` under the tenant whose key is `tenant`, or without one when it is empty.
+async fn page_under<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    page: &dyn AnyPage<U>,
+    tenant: String,
 ) -> laravel::Result<Option<Context>> {
     if panel.discussions.is_none() || !page.has_discussions() || !page.can_access(user).await? {
         return Ok(None);
@@ -122,7 +135,7 @@ pub(crate) async fn page<U: PanelUser>(
     let slug = page.slug();
     Ok(Some(Context {
         context_type: slug.to_owned(),
-        key: String::new(),
+        key: tenant,
         title: page
             .navigation()
             .map_or_else(|| slug.to_owned(), |navigation| navigation.label.to_owned()),
@@ -135,7 +148,7 @@ pub(crate) async fn page<U: PanelUser>(
 }
 
 /// The discussion that the table keys as `context_type` and `key`, as `user` may reach it now: the
-/// record's of the resource of that slug, or else the page's.
+/// record's of the resource of that slug, or else the page's under the tenant that `key` names.
 pub(crate) async fn stored<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -146,8 +159,8 @@ pub(crate) async fn stored<U: PanelUser>(
         return record(panel, user, resource, DiscussionKey::Primary(key)).await;
     }
     match panel.pages.iter().find(|page| page.slug() == context_type) {
-        Some(found) if key.is_empty() => page(panel, user, &**found).await,
-        _ => Ok(None),
+        Some(found) => page_under(panel, user, &**found, key.to_owned()).await,
+        None => Ok(None),
     }
 }
 
