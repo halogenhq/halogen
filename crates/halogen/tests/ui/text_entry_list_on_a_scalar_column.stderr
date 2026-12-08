@@ -20,7 +20,7 @@ help: the following other types implement trait `halogen::form::List`
   |
   | impl List for RelatedKeys {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^ `RelatedKeys`
-  = note: required for `String` to implement `EntryList<Stored>`
+  = note: required for `String` to implement `EntryList<halogen::table::Stored>`
 note: required by a bound in `halogen::entries::TextEntry::<M, V, S>::bulleted`
  --> src/entries/text_entry.rs
   |
