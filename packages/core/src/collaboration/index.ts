@@ -20,6 +20,9 @@ export const UPDATED = 'halogen.collaboration';
 /** The client event of a caret, an update of Yjs's awareness protocol. */
 export const AWARENESS = 'client-awareness';
 
+/** The event of each successful subscription to the channel: the first, and each again after the socket reconnects. */
+export const SUBSCRIBED = 'pusher:subscription_succeeded';
+
 /** The origin of what the provider applies from the server or the others, which it doesn't send back. */
 const REMOTE = Symbol('remote');
 
@@ -129,16 +132,17 @@ export class CollaborationProvider {
     }
 
     /**
-     * Listens on `channel`, the document's, which relays the others' updates and carries the carets, and fetches what
-     * the document missed before it listened.
+     * Listens on `channel`, the document's, which relays the others' updates and carries the carets. Each time the
+     * subscription succeeds, the first time and after each reconnection, it fetches what the document missed while it
+     * wasn't listening, as the channel relays nothing from before, and tells the others the user's caret.
      */
     connect(channel: CollaborationChannel): void {
         if (this.destroyed || this.channel) return;
         this.channel = channel;
         channel.bind(UPDATED, this.onRelayed);
         channel.bind(AWARENESS, this.onCaret);
-        void this.onRelayed({ update: null });
-        this.tellCaret();
+        channel.bind(SUBSCRIBED, this.onSubscribed);
+        if (channel.subscribed) this.onSubscribed();
     }
 
     /** Stops sending the carets, which the server refused as client events. */
@@ -157,6 +161,7 @@ export class CollaborationProvider {
         this.awareness.off('update', this.onAwareness);
         this.channel?.unbind(UPDATED, this.onRelayed);
         this.channel?.unbind(AWARENESS, this.onCaret);
+        this.channel?.unbind(SUBSCRIBED, this.onSubscribed);
         this.awareness.destroy();
     }
 
@@ -233,6 +238,11 @@ export class CollaborationProvider {
         } catch {
             // The next relayed update, or the next sync, brings it.
         }
+    };
+
+    private onSubscribed = () => {
+        void this.onRelayed({ update: null });
+        this.tellCaret();
     };
 
     private onCaret = ({ update }: { update: string }) => {

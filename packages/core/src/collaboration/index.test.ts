@@ -5,6 +5,7 @@ import {
     collaborationChannel,
     CollaborationProvider,
     fromBase64,
+    SUBSCRIBED,
     toBase64,
     UPDATED,
     type CollaborationChannel,
@@ -122,6 +123,45 @@ describe('a collaborative document', () => {
         const stored = new Y.Doc();
         Y.applyUpdate(stored, server.draft!);
         expect(stored.getXmlFragment('default').toString()).toBe('Hello!');
+    });
+
+    it('fetches what it missed each time its subscription succeeds, after a reconnection too', async () => {
+        const server = new Server();
+        const ann = browser(server, 'Hello');
+        await ann.provider.ready;
+        const doc = new Y.Doc();
+        const channel = new Channel(server);
+        channel.subscribed = false;
+        const bob = new CollaborationProvider(
+            doc,
+            server.transport(() => channel),
+            {
+                seed: () => {},
+            },
+        );
+        bob.connect(channel);
+        await bob.ready;
+        const text = () => doc.getXmlFragment('default').toString();
+
+        // Ann writes before Bob's subscription succeeds, and again while his socket is away: the channel relays
+        // neither to him.
+        server.channels.splice(server.channels.indexOf(channel), 1);
+        (ann.doc.getXmlFragment('default').get(0) as Y.XmlText).insert(5, ' world');
+        await settled();
+        expect(text()).toBe('Hello');
+        channel.subscribed = true;
+        channel.emit(SUBSCRIBED, {});
+        await settled();
+        expect(text()).toBe('Hello world');
+
+        channel.subscribed = false;
+        (ann.doc.getXmlFragment('default').get(0) as Y.XmlText).insert(11, '!');
+        await settled();
+        expect(text()).toBe('Hello world');
+        channel.subscribed = true;
+        channel.emit(SUBSCRIBED, {});
+        await settled();
+        expect(text()).toBe('Hello world!');
     });
 
     it("tells the others the user's caret, and that it left", async () => {
