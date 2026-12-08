@@ -1,16 +1,19 @@
-import type { Color, EmptyState, IconPrime, ImagePrime, TextPrime, UnorderedList } from '@halogenhq/core';
+import {
+    colorClass,
+    type Color,
+    type EmptyState,
+    type IconPrime,
+    type ImagePrime,
+    type TextPrime,
+    type UnorderedList,
+} from '@halogenhq/core';
 import { cn } from 'cn';
 import { Icon } from '@/components/icon';
 
-/** The color of a prime's text or icon: the muted text's unless it sets one. */
-const textColors: Record<Color, string> = {
-    primary: 'text-primary-text',
-    gray: 'text-gray-text',
-    success: 'text-success-text',
-    warning: 'text-warning-text',
-    danger: 'text-danger-text',
-    info: 'text-info-text',
-};
+/** The color of a prime's text or icon (core's colour map): the muted text's unless it sets one. */
+function textColor(color: Color | null | undefined): string {
+    return color ? colorClass(color, 'text') : 'text-muted-foreground';
+}
 
 /** A placeholder for something that has nothing to show yet: its icon, heading and description, centered. */
 export function EmptyStateView({ component }: { component: EmptyState }) {
@@ -29,16 +32,12 @@ export function EmptyStateView({ component }: { component: EmptyState }) {
 
 /** A line of text, in the muted text's color unless it sets one. */
 export function TextView({ component }: { component: TextPrime }) {
-    return (
-        <p className={cn('text-sm', component.color ? textColors[component.color] : 'text-muted-foreground')}>
-            {component.content}
-        </p>
-    );
+    return <p className={cn('text-sm', textColor(component.color))}>{component.content}</p>;
 }
 
 /** An icon, which screen readers name by its label, and pass over without one. */
 export function IconView({ component }: { component: IconPrime }) {
-    const color = component.color ? textColors[component.color] : 'text-muted-foreground';
+    const color = textColor(component.color);
     const icon = <Icon name={component.icon} aria-hidden="true" className={cn('size-5', color)} />;
     if (!component.label) return icon;
     return (
