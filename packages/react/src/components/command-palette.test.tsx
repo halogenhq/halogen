@@ -66,6 +66,23 @@ describe('CommandPalette', () => {
         expect(screen.queryByRole('option', { name: 'Create post' })).toBeNull();
     });
 
+    it('lines up the secondary text of its rows in a column at their end, whatever their labels (B12)', () => {
+        const records = [{ slug: 'posts', label: 'Post', key: '12', title: 'A very long title of a post', edit: true }];
+        window.localStorage.setItem('halogen:recent-records', JSON.stringify({ user: '1', records }));
+        page();
+        palette();
+        for (const [option, detail] of [
+            [/^A very long title/, 'Post'],
+            [/^Comments/, 'Community'],
+        ] as const) {
+            const row = screen.getByRole('option', { name: option });
+            const text = [...row.querySelectorAll('span')].find((span) => span.textContent === detail)!;
+            expect(text.className).toContain('w-1/3');
+            expect(text.className).toContain('shrink-0');
+            expect(text.previousElementSibling!.className).toContain('min-w-0 flex-1 truncate');
+        }
+    });
+
     it("offers the records the user opened last, and none of another user's", () => {
         const records = [{ slug: 'posts', label: 'Post', key: '12', title: 'Rust 2027', edit: true }];
         window.localStorage.setItem('halogen:recent-records', JSON.stringify({ user: '1', records }));

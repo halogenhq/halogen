@@ -26,9 +26,17 @@ type Props = {
     onShowShortcuts: () => void;
 };
 
-/** Text at the end of a command, such as a record's model label, which the search doesn't match. */
+/** A command's label, which takes the row's room and is cut short before the detail's column. */
+function Title({ children }: { children: string }) {
+    return <span className="min-w-0 flex-1 truncate">{children}</span>;
+}
+
+/**
+ * Text at the end of a command, such as a record's model label, which the search doesn't match: a column of its own at
+ * the row's end, so that the details of the rows line up whatever their labels' lengths.
+ */
 function Detail({ children }: { children: string }) {
-    return <span className="ms-auto truncate text-xs text-muted-foreground">{children}</span>;
+    return <span className="w-1/3 shrink-0 truncate text-end text-xs text-muted-foreground">{children}</span>;
 }
 
 /**
@@ -93,7 +101,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     onSelect={() => visit(recentRecordUrl(panel.path, record))}
                                 >
                                     <HistoryIcon />
-                                    <span className="truncate">{record.title}</span>
+                                    <Title>{record.title}</Title>
                                     <Detail>{record.label}</Detail>
                                 </CommandItem>
                             ))}
@@ -112,7 +120,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     }
                                 >
                                     <PlusIcon />
-                                    {create}
+                                    <Title>{create}</Title>
                                 </CommandItem>
                             )}
                             {actions.map((action) => {
@@ -127,7 +135,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                         onSelect={() => select(action.run)}
                                     >
                                         <ZapIcon />
-                                        {action.label}
+                                        <Title>{action.label}</Title>
                                         {keys && <CommandShortcut />}
                                     </CommandItem>
                                 );
@@ -142,7 +150,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                 onSelect={() => visit(panel.path)}
                             >
                                 <AliasedIcon alias="dashboardNavigationItem" fallback={LayoutGridIcon} />
-                                {t('pages.dashboard.title')}
+                                <Title>{t('pages.dashboard.title')}</Title>
                             </CommandItem>
                         )}
                         {panel.navigation.flatMap((group) =>
@@ -155,7 +163,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                                     onSelect={() => visit(item.url, item.shouldOpenUrlInNewTab)}
                                 >
                                     {item.icon ? <Icon name={item.icon} /> : <FileTextIcon />}
-                                    <span className="truncate">{item.label}</span>
+                                    <Title>{item.label}</Title>
                                     {group.label && <Detail>{group.label}</Detail>}
                                 </CommandItem>
                             )),
@@ -169,7 +177,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
                             onSelect={() => select(onShowShortcuts)}
                         >
                             <KeyboardIcon />
-                            {t('shortcuts.title')}
+                            <Title>{t('shortcuts.title')}</Title>
                             <CommandShortcut />
                         </CommandItem>
                     </CommandGroup>
