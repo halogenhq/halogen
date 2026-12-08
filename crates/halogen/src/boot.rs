@@ -386,9 +386,9 @@ impl BootChecks {
         }
     }
 
-    /// The slugs that the panel's own paths take, with its login pages' `auth`, and those that two
-    /// resources or pages share.
-    fn slug_problems(&self, auth: &[&str]) -> Vec<String> {
+    /// The slugs that the panel's own paths take, with `own`, its login pages' and its Activity
+    /// page's, and those that two resources or pages share.
+    fn slug_problems(&self, own: &[&str]) -> Vec<String> {
         let mut problems = Vec::new();
         for (index, (_, slug)) in self.slugs.iter().enumerate() {
             if self.slugs[..index].iter().any(|(_, other)| other == slug) {
@@ -400,7 +400,7 @@ impl BootChecks {
                 .filter(|(_, other)| other == slug)
                 .map(|(owner, _)| owner.as_str())
                 .collect();
-            if RESERVED_SLUGS.contains(&slug.as_str()) || auth.contains(&slug.as_str()) {
+            if RESERVED_SLUGS.contains(&slug.as_str()) || own.contains(&slug.as_str()) {
                 problems.push(format!(
                     "{}'s slug `{slug}` is one of the panel's own paths, whose routes would shadow it: give it another",
                     and_list(&owners),
@@ -500,10 +500,18 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         problems.extend(crate::navigation::problems(self));
         problems.extend(crate::cluster::problems(self));
         let auth = &self.auth_slugs;
-        problems.extend(
-            self.checks
-                .slug_problems(&[&auth.login, &auth.request_password_reset, &auth.reset_password]),
-        );
+        // The Activity page's route, which the panel registers before its resources'.
+        let activity = self
+            .activity_log
+            .as_ref()
+            .and_then(|log| log.page.as_ref())
+            .map(|_| "activity");
+        let own: Vec<&str> = [&auth.login, &auth.request_password_reset, &auth.reset_password]
+            .into_iter()
+            .map(|slug| slug.as_ref())
+            .chain(activity)
+            .collect();
+        problems.extend(self.checks.slug_problems(&own));
         if self.dashboard.is_some() && self.home_url.is_some() {
             problems.push(
                 "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \
@@ -878,6 +886,19 @@ mod tests {
               reachable: give each its own"
             ]
         );
+    }
+
+    #[test]
+    fn the_activity_page_takes_its_slug_when_the_panel_lists_the_activity_log() {
+        let checks = slugs(&[("ActivityResource", "activity")]);
+        assert_eq!(
+            checks.slug_problems(&["login", "activity"]),
+            [
+                "ActivityResource's slug `activity` is one of the panel's own paths, whose routes would shadow it: \
+                 give it another"
+            ]
+        );
+        assert!(checks.slug_problems(&["login"]).is_empty());
     }
 
     #[test]
