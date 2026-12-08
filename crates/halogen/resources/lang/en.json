@@ -53,6 +53,11 @@
     "command_palette.navigation": "Pages",
     "command_palette.help": "Help",
 
+    "global_search.searching": "Searching the records…",
+    "global_search.empty": "No records match",
+    "global_search.throttled": "Too many searches. Wait a minute, then type again.",
+    "global_search.failed": "The records couldn't be searched.",
+
     "activity.title": "Activity",
     "activity.entry": "entry",
     "activity.heading": "Activity",

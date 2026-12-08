@@ -1,4 +1,4 @@
-import type { BreadcrumbItem as Crumb, NavigationPlace } from '@halogenhq/core';
+import type { BreadcrumbItem as Crumb, NavigationPlace, Panel } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
@@ -96,12 +96,15 @@ export function AppSidebarHeader({
 }
 
 /**
- * The top bar's search field, a button that looks like one and opens the command palette, with the hint of its
- * shortcut, ⌘K on Apple's devices and Ctrl+K elsewhere. Below `md` it keeps its icon alone, named by its label.
+ * The top bar's search field, a button that looks like one and opens the command palette, which searches the records
+ * in a panel with a global search, so that the search is in sight and reachable without the keyboard. It shows the
+ * hint of the palette's first key binding (`paletteKeys`), ⌘K on Apple's devices and Ctrl+K elsewhere unless the panel
+ * sets another. Below `md` it keeps its icon alone, named by its label.
  */
 function SearchField({ onOpen }: { onOpen: () => void }) {
     const t = useTranslator();
-    const hint = useShortcutHint('mod+k');
+    const { panel } = usePage().props;
+    const hint = useShortcutHint(paletteKeys(panel).split(' ')[0]);
     return (
         <Button
             variant="outline"
@@ -117,6 +120,14 @@ function SearchField({ onOpen }: { onOpen: () => void }) {
             </Kbd>
         </Button>
     );
+}
+
+/**
+ * The keys that open the command palette, each apart by a space as UI SDK takes them: the global search's key
+ * bindings, or ⌘K or Ctrl+K in a panel without one.
+ */
+export function paletteKeys(panel: Pick<Panel, 'globalSearch'>): string {
+    return panel.globalSearch?.keyBindings || 'mod+k';
 }
 
 /**
