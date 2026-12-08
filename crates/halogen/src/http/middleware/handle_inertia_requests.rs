@@ -134,6 +134,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             without_error_notifications: !self.0.error_notifications.is_enabled(),
             notifications_position: self.0.notifications_position,
             without_revealable_passwords: !self.0.revealable_passwords,
+            tenant: None,
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
