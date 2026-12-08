@@ -964,6 +964,7 @@ pub fn mode(args: &Args, context: &Context, manager: &Manager) -> syn::Result<Mo
         form_record_actions: quote! {
             let _ = user;
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                key,
                 record,
                 entry_urls,
                 header_actions: ::std::vec::Vec::new(),

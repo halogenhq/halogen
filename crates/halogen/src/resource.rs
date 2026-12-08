@@ -1290,6 +1290,9 @@ pub struct IndexRecords {
 /// return.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FormRecord {
+    /// The record's primary key, as the write events carry it, which names its broadcast channel
+    /// whatever its route key.
+    pub key: Value,
     /// The record, projected, with the values of the entries that the page shows, by name.
     pub record: Value,
     /// The URLs of the entries that link, by name.

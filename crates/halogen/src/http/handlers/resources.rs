@@ -577,6 +577,7 @@ async fn record_page<U: PanelUser>(
         return Err(laravel::abort(404));
     }
     let FormRecord {
+        key: record_key,
         mut record,
         entry_urls,
         header_actions,
@@ -670,7 +671,7 @@ async fn record_page<U: PanelUser>(
     // who else has the record open.
     let record = match operation {
         Operation::Edit => {
-            let (record, presence) = crate::broadcast::edit_record(panel, resource.slug(), key, record);
+            let (record, presence) = crate::broadcast::edit_record(panel, resource.slug(), &record_key, record);
             if let Some(presence) = presence {
                 props = props.with("presence", presence);
             }

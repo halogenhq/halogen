@@ -19,7 +19,8 @@
 //! which the same users join from the record's edit page, as the [`PresenceMember`] that the others
 //! see, and on which each form tells the others the field its user is in
 //! ([`FieldFocus`](crate::schema::props::FieldFocus)). `{panel}` is the panel's path without its
-//! slashes, as `admin`, and `{resource}` the resource's slug, a cluster's `/` written `;`.
+//! slashes, as `admin`, `{resource}` the resource's slug, a cluster's `/` written `;`, and a
+//! record's `{key}` its primary key, which stays the same when a save changes its route key.
 
 use std::sync::Arc;
 
@@ -136,12 +137,14 @@ pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
     LiveListener::new(LiveChannel::private(user_channel(user)), [NOTIFICATION_EVENT])
 }
 
-/// The edit page's `record` prop, live on the record's channel in a panel that broadcasts, and the
-/// name of the record's presence channel, which the page's `presence` prop carries. The form reloads
-/// the record itself on each write that another browser makes, so the prop has no throttle.
-pub(crate) fn edit_record<U>(panel: &Panel<U>, slug: &str, key: &str, record: Value) -> (Prop, Option<String>) {
+/// The edit page's `record` prop, live on the channel of the record whose primary key is `key` in a
+/// panel that broadcasts, and the name of the record's presence channel, which the page's `presence`
+/// prop carries. The channel is named by the primary key that the write events carry, rather than
+/// by the route key of the page's URL, which a save may change. The form reloads the record itself
+/// on each write that another browser makes, so the prop has no throttle.
+pub(crate) fn edit_record<U>(panel: &Panel<U>, slug: &str, key: &Value, record: Value) -> (Prop, Option<String>) {
     let prop = Prop::value(record);
-    let name = record_channel(&panel.path, slug, &Value::String(key.to_owned()));
+    let name = record_channel(&panel.path, slug, key);
     match Channel::private(name.clone()) {
         Ok(channel) if is_connected(panel) => (prop.live(inertia::on_channel::<RecordsChanged>(channel)), Some(name)),
         // A key that a channel can't hold, which no broadcast reaches either.
@@ -215,8 +218,8 @@ async fn resource_channel_access<U: PanelUser>(
     }
 }
 
-/// Whether the user may subscribe to the channel of a record: when they may open its View page, or
-/// else its edit page, within their query scope.
+/// Whether the user may subscribe to the channel of a record, which its primary key names: when they
+/// may open its View page, or else its edit page, within their query scope.
 async fn record_channel_access<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
@@ -244,14 +247,17 @@ async fn record_presence<U: PanelUser>(
     Ok(Some(Member::new(key_text(&member.id), member)?))
 }
 
-/// Whether `user` may open the record whose key is `key` of the resource whose segment is
+/// Whether `user` may open the record whose primary key is `key` of the resource whose segment is
 /// `resource`: its View page, or else its edit page, within their query scope.
 async fn may_open<U: PanelUser>(panel: &Panel<U>, user: &U, resource: &str, key: &str) -> laravel::Result<bool> {
     let Some(resource) = find(panel, resource) else {
         return Ok(false);
     };
+    let Some(route_key) = resource.route_key_of(user, key).await? else {
+        return Ok(false);
+    };
     for page in [RecordPage::View, RecordPage::Edit] {
-        if resource.owner(user, key, page).await.is_ok() {
+        if resource.owner(user, &route_key, page).await.is_ok() {
             return Ok(true);
         }
     }

@@ -4276,6 +4276,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     _ => ::core::option::Option::None,
                 };
+                let key = attributes
+                    .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
+                    .cloned()
+                    .unwrap_or_default();
                 #form_record_actions
             }
 
@@ -5485,6 +5489,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
                 }
             }
             ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                key,
                 record,
                 entry_urls,
                 header_actions: actions.to_schema_for(user).await?,
