@@ -9,6 +9,7 @@ mod form;
 mod inline_status;
 mod moderation;
 mod queue;
+mod realtime;
 mod saved_views;
 mod trash;
 mod undo;

@@ -1,0 +1,78 @@
+// Live record forms (D55), with the demo's server and a Reverb server on their private ports (`REVERB_PORT`): the
+// editor-in-chief and a section editor have one post open. A save of the section editor's reloads the post alone in the
+// other form, whose untouched excerpt takes the saved value while the title being typed keeps the user's; where both
+// changed the excerpt, a banner says who saved and offers the choice of the value to keep, after which the user's save
+// goes through; and a delete tells the other form that the post is gone. The scenario writes a draft for the run.
+import type { Browser, Page } from '@playwright/test';
+
+import { expect, logIn, test, toast } from './support';
+
+/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
+async function staffPage(browser: Browser, email: string) {
+    const page = await (await browser.newContext()).newPage();
+    await logIn(page, email);
+    return page;
+}
+
+const title = (page: Page) => page.getByLabel('Title', { exact: true });
+const excerpt = (page: Page) => page.getByLabel('Excerpt', { exact: true });
+
+/** Saves the page's edit form and waits for the edit page it lands back on. */
+async function save(page: Page) {
+    const edit = page.url().split('?')[0];
+    const landed = page.waitForResponse(
+        (response) => response.request().method() === 'GET' && response.url().split('?')[0] === edit,
+    );
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click();
+    await landed;
+}
+
+test("another editor's save goes into the fields the user left alone", async ({ browser, run }) => {
+    const linh = await staffPage(browser, 'test@example.com');
+    await linh.goto('/admin/posts/create');
+    await title(linh).fill(`Live draft ${run}`);
+    await linh.getByRole('button', { name: 'Create', exact: true }).click();
+    await linh.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    const edit = linh.url().split('?')[0];
+    const minh = await staffPage(browser, 'editor@example.com');
+    await minh.goto(edit);
+    await expect(linh.getByRole('group', { name: 'Also here' }), 'the other editor is shown').toBeVisible();
+
+    // Linh retitles the post while Minh writes its excerpt and saves.
+    await title(linh).fill(`Live draft ${run}, retitled`);
+    await excerpt(minh).fill('A first teaser.');
+    await save(minh);
+    await expect(excerpt(linh), 'the untouched excerpt takes the saved value').toHaveValue('A first teaser.');
+    await expect(title(linh), "the title being typed keeps the user's value").toHaveValue(
+        `Live draft ${run}, retitled`,
+    );
+    await expect(linh.getByRole('button', { name: 'Review changes' }), 'nothing conflicts').toHaveCount(0);
+
+    // Both change the excerpt: Linh's form keeps hers and says who saved theirs.
+    await excerpt(linh).fill('My teaser.');
+    await excerpt(minh).fill('Their teaser.');
+    await save(minh);
+    const review = linh.getByRole('button', { name: 'Review changes' });
+    await expect(review, 'the conflict shows a banner').toBeVisible();
+    await expect(linh.getByText(/Minh Nguyen.* saved this/)).toBeVisible();
+    await expect(excerpt(linh), "the user's value stays").toHaveValue('My teaser.');
+    await review.click();
+    const dialog = linh.getByRole('alertdialog');
+    await expect(dialog.getByText('Their teaser.')).toBeVisible();
+    await dialog.getByRole('radio', { name: 'Keep mine' }).click();
+    await dialog.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(review).toHaveCount(0);
+
+    // The choice adopted the saved version: the save goes through without asking again.
+    await save(linh);
+    await expect(toast(linh, /saved/i).first()).toBeVisible();
+    await expect(linh.getByRole('alertdialog')).toHaveCount(0);
+    await minh.reload();
+    await expect(excerpt(minh)).toHaveValue('My teaser.');
+    await expect(title(minh)).toHaveValue(`Live draft ${run}, retitled`);
+
+    // A delete tells the other form that the post is gone.
+    await minh.getByRole('button', { name: 'Xóa', exact: true }).click();
+    await minh.getByRole('alertdialog').getByRole('button', { name: 'Xóa', exact: true }).click();
+    await expect(linh.getByText(/Minh Nguyen.* deleted this record/)).toBeVisible();
+});

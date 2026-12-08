@@ -12,7 +12,9 @@ use crate::admin::navigation::Desk;
 use crate::admin::widgets::{
     AudienceOverview, NewSubscribers, NextMeetup, PendingComments, PostsByCategory, WriterFees,
 };
-use crate::models::{Category, CategoryPolicy, PostPolicy, Subscriber, SubscriberPolicy, SubscriberStatus, User};
+use crate::models::{
+    Category, CategoryPolicy, Comment, PostPolicy, Subscriber, SubscriberPolicy, SubscriberStatus, User,
+};
 
 /// What the dashboards' widgets count, from the query string, as `filters[from]=2026-11-01`: the
 /// days, and on the home dashboard the section.
@@ -71,7 +73,8 @@ impl Dashboard for AdminDashboard {
     fn widgets(widgets: Widgets<User, DashboardFilters>) -> Widgets<User, DashboardFilters> {
         widgets
             // The morning's figures show with the page, rather than right after it.
-            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full())
+            // The pending comments' count follows the moderators' work as they approve and file comments.
+            .add_with::<AudienceOverview>(|widget| widget.eager().column_span_full().live::<Comment>())
             .add_with::<WriterFees>(|widget| widget.can_view(PostPolicy::view_fee))
             // Counting the subscribers by day is expensive, and changes slowly.
             .add_with::<NewSubscribers>(|widget| {
@@ -80,7 +83,8 @@ impl Dashboard for AdminDashboard {
                     .cache(10.minutes(), 1.hour())
             })
             .add::<PostsByCategory>()
-            // New comments arrive while the moderators work through the queue, whose table holds its place as it loads.
+            // The queue's table follows the comments as they come in and as the moderators work through them, and holds its
+            // place as it loads. Where no Reverb server reaches the panel, it polls instead.
             .add_with::<PendingComments>(|widget| widget.poll(Duration::from_secs(30)).placeholder_height(320))
             .add::<NextMeetup>()
     }

@@ -304,6 +304,7 @@
                 "label": "Fee",
                 "required": false,
                 "helperText": "What the magazine pays a freelance writer.",
+                "visibleTo": true,
                 "type": "number",
                 "mask": {
                   "money": {
@@ -410,11 +411,12 @@
                   },
                   {
                     "component": "Checkbox",
-                    "default": false,
+                    "visibleTo": true,
                     "name": "featured",
                     "label": "Featured",
                     "required": false,
-                    "helperText": "Pin the post to the top of the home page."
+                    "helperText": "Pin the post to the top of the home page.",
+                    "default": false
                   }
                 ],
                 "heading": "Publishing",
