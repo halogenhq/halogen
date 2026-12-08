@@ -14,8 +14,11 @@ use crate::import::ImportCode;
 use crate::relation_manager::Manager;
 
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    let args = Args::parse(args)?;
     let block: ItemImpl = syn::parse2(item)?;
+    if crate::args::names_store(&args) {
+        return crate::store::expand(args, block);
+    }
+    let args = Args::parse(args)?;
     generate(args, block, None)
 }
 
@@ -7863,7 +7866,7 @@ fn filter_ident(name: &LitStr) -> String {
 
 /// The functions that `#[halogen::resource]` and `#[halogen::relation_manager]` read from their `impl`
 /// by name.
-const HOOKS: [&str; 43] = [
+pub(crate) const HOOKS: [&str; 43] = [
     "form",
     "table",
     "infolist",
@@ -7940,7 +7943,7 @@ fn check_hook_names(items: &[ImplItem], marked: &[&[FilterMethod]]) -> syn::Resu
 
 /// The optimal string alignment distance between `a` and `b`: the insertions, deletions,
 /// substitutions and swaps of adjacent characters that turn one into the other.
-fn edit_distance(a: &str, b: &str) -> usize {
+pub(crate) fn edit_distance(a: &str, b: &str) -> usize {
     let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
     let mut rows = vec![vec![0; b.len() + 1]; a.len() + 1];
     for (i, row) in rows.iter_mut().enumerate() {

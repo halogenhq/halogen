@@ -446,8 +446,7 @@ async fn create_page<U: PanelUser>(
     resource: Arc<dyn Resource<U>>,
     request: &Request,
 ) -> laravel::Result<Page> {
-    // A simple resource creates its records in its list's modal.
-    if resource.is_simple() {
+    if !resource.has_create_page() {
         return Err(laravel::abort(404));
     }
     if !resource.can_create(&user).await? {

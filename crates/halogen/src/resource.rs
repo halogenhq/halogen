@@ -33,7 +33,9 @@ use crate::widgets::WidgetConfiguration;
 /// The boxed future that [`Resource`]'s methods return, of a `laravel::Result<T>`.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = laravel::Result<T>> + Send + 'a>>;
 
-/// A model managed by a panel, which `#[halogen::resource]` implements.
+/// A model managed by a panel, which `#[halogen::resource]` implements, or the records of a
+/// [`RecordStore`](crate::store::RecordStore), for which `#[halogen::resource(store = ..)]` declares a
+/// [`StoreResource`](crate::store::StoreResource) that implements it.
 ///
 /// Every method that reads or writes records checks the policy: `view_any` for `index` and
 /// `matching_keys`, `view_any` and the optional `export` for `export`, `create` for `store`, `view` (or `update` when the policy has no `view`) for
@@ -220,6 +222,12 @@ pub trait Resource<U>: Send + Sync {
     fn can_view_any<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
     /// Whether the policy's `create` lets `user` create a record.
     fn can_create<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool>;
+    /// Whether the resource has a create page, whose URL is a `404` without one. Every resource has
+    /// one but a simple resource, which creates in its list's modal, and a store-backed resource
+    /// whose store doesn't create (see [`StorePages`](crate::store::StorePages)).
+    fn has_create_page(&self) -> bool {
+        !self.is_simple()
+    }
     /// The schema of the list page. A relationship filter whose relation is in `related`, with the
     /// related model's resource, offers the records of that resource that the user may see; any
     /// other offers none.

@@ -1,0 +1,19 @@
+error: `query` is a hook of a resource over a model, which a store-backed resource doesn't read: its store lists, finds and writes the records
+  --> tests/ui/store_with_a_model_hook.rs:20:8
+   |
+20 |     fn query(query: Builder<Post>, _user: &User) -> Builder<Post> {
+   |        ^^^^^
+
+error: `soft_deletes` needs a model's deletion time, which a store-backed resource has none of: remove it
+  --> tests/ui/store_with_a_model_hook.rs:25:74
+   |
+25 | #[halogen::resource(store = PostStore, policy = PostPolicy, user = User, soft_deletes = Post::deleted_at)]
+   |                                                                          ^^^^^^^^^^^^
+
+warning: unused import: `PostPolicy`
+ --> tests/ui/store_with_a_model_hook.rs:6:21
+  |
+6 | use support::{Post, PostPolicy, User};
+  |                     ^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
