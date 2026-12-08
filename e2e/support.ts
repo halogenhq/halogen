@@ -84,7 +84,7 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
 export const CHALLENGE = '/admin/multi-factor-authentication/challenge';
 
 /** The authenticator apps' secrets of the seeded admin and editor, which the seed fixes, in base32. */
-const SECRETS: Record<string, string> = {
+export const SECRETS: Record<string, string> = {
     'test@example.com': 'KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO',
     'editor@example.com': 'KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO',
 };

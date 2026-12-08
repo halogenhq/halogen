@@ -232,9 +232,21 @@ impl UserPolicy {
         }
     }
 
-    /// Decides what a staff member does at the magazine, which only admins do.
+    /// Decides what a new staff member does at the magazine, which only admins do.
     pub fn assign_role(user: &User) -> bool {
         user.is_admin()
+    }
+
+    /// Changes a colleague's role, which only admins do, and never their own, so that the magazine
+    /// always keeps an admin.
+    pub fn change_role(user: &User, member: &User) -> Access {
+        if user.id == member.id {
+            Access::deny("You can't change your own role.")
+        } else if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins change roles.")
+        }
     }
 
     /// Turns a colleague's second factors off, for someone who lost their phone and their recovery
