@@ -1,0 +1,19 @@
+import type { TenantItem } from './schema.gen';
+
+/** How many tenants the tenant menu lists before it offers a search field over them, as Filament's does. */
+export const TENANT_SEARCH_THRESHOLD = 10;
+
+/** Whether the tenant menu offers a search field over `tenants`. */
+export function isTenantSearchable(tenants: readonly TenantItem[]): boolean {
+    return tenants.length >= TENANT_SEARCH_THRESHOLD;
+}
+
+/** The tenants whose names hold `search`, as Filament's tenant menu matches them: whatever the case, accents and spaces. */
+export function filterTenants(tenants: readonly TenantItem[], search: string): TenantItem[] {
+    const wanted = normalize(search);
+    return wanted === '' ? [...tenants] : tenants.filter((tenant) => normalize(tenant.name).includes(wanted));
+}
+
+function normalize(text: string): string {
+    return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, '').toLocaleLowerCase();
+}

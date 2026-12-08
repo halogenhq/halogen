@@ -7,6 +7,7 @@ import { DatabaseNotificationsTrigger } from '@/components/database-notification
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import { RenderHook } from '@/components/render-hook';
+import { TenantMenu } from '@/components/tenant-menu';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
@@ -51,8 +52,8 @@ export function SidebarToggle() {
 }
 
 /**
- * The panel's sidebar: the brand, the navigation, the bell when the panel places it here, and the user menu, on the
- * page's chrome tone apart from it by a hairline (D45). Docked, it is a landmark that its toggles control, and it
+ * The panel's sidebar: the brand, the tenant menu of a panel with tenants, the navigation, the bell when the panel
+ * places it here, and the user menu, on the page's chrome tone apart from it by a hairline (D45). Docked, it is a landmark that its toggles control, and it
  * collapses as the panel's `sidebar` says. Collapsed to its icons, it shows the `brandLogoCollapsed` instead of a logo
  * it has no room for, or else the brand's monogram, which also stands beside the brand name of a panel without a logo.
  * Below its breakpoint it is a sheet over the page, named in the panel's language, even when it never collapses, so
@@ -88,6 +89,7 @@ export function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
+                <TenantMenu placement="sidebar" />
             </SidebarHeader>
             <SidebarContent>
                 <RenderHook hook="sidebarNavStart" />

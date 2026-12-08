@@ -97,6 +97,24 @@ describe('the sidebar', () => {
         expect(toggle.getAttribute('aria-controls')).toBe(sidebar.id);
     });
 
+    it('heads the navigation with the tenant menu of a panel with tenants, after the brand', () => {
+        renderLayout(
+            '/admin/forge/posts',
+            { tenant: { name: 'The Anvil', url: 'https://example.com/admin/anvil', menu: {} } },
+            member,
+        );
+        const sidebar = screen.getByRole('complementary', { name: 'Sidebar' });
+        const menu = within(sidebar).getByRole('button', { name: /The Anvil/ });
+        const navigation = within(sidebar).getByRole('navigation', { name: 'Navigation' });
+        expect(
+            within(sidebar)
+                .getByRole('link', { name: /The Forge/ })
+                .compareDocumentPosition(menu),
+        ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+        expect(menu.compareDocumentPosition(navigation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(within(screen.getByRole('banner')).queryByRole('button', { name: /The Anvil/ })).toBeNull();
+    });
+
     it('shows an item with its active icon while it is current', async () => {
         const { container } = renderLayout('/admin/comments');
         await vi.waitFor(() =>
@@ -128,6 +146,18 @@ describe('a panel without navigation or without the topbar', () => {
         renderLayout('/admin/posts', { withoutNavigation: true });
         expect(screen.queryByRole('navigation', { name: 'Navigation' })).toBeNull();
         expect(screen.getByRole('banner').textContent).toContain('The Forge');
+    });
+
+    it('puts the tenant menu in the topbar, after the brand', () => {
+        renderLayout(
+            '/admin/anvil/posts',
+            {
+                withoutNavigation: true,
+                tenant: { name: 'The Anvil', url: 'https://example.com/admin/anvil', menu: {} },
+            },
+            member,
+        );
+        expect(within(screen.getByRole('banner')).getByRole('button', { name: /The Anvil/ })).toBeTruthy();
     });
 
     it('heads the content with the breadcrumbs after the sidebar toggle', () => {
