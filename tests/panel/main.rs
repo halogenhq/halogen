@@ -12,6 +12,7 @@ mod clusters;
 mod csp;
 mod doctor;
 mod extension_points;
+mod global_search;
 mod history;
 mod i18n;
 mod login;
