@@ -45,6 +45,7 @@ mod resource_url;
 pub mod rich_content;
 mod routes;
 mod saved_views;
+pub mod store;
 pub mod table;
 pub mod testing;
 mod trace;
