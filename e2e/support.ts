@@ -1,6 +1,9 @@
 // What every scenario shares: the browser's errors, a name unique to the test, the renderer of its project, the seeded
 // staff's login with its second factor, the parts of the panel that the scenarios find by role, and axe.
 import { createHmac } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import AxeBuilder from '@axe-core/playwright';
 import { test as base, expect, type BrowserContext, type Cookie, type Locator, type Page } from '@playwright/test';
@@ -111,17 +114,28 @@ export function authenticationCode(secret: string, step = period()) {
 }
 
 /**
- * The last period whose code each secret spent: the panel takes a code once, so a second login in the same period
- * waits for the next one.
+ * The file that keeps the last period whose code each secret spent on the server that `page` is on: the panel takes a
+ * code once, so a second login in the same period waits for the next one. Playwright starts a new worker after a failed
+ * test, so the record lives in a file rather than in the worker's memory, where the next worker's first login would
+ * spend the same code again and be refused.
  */
-const spent = new Map<string, number>();
+const spentCodes = (page: Page) => join(tmpdir(), `halogen-e2e-codes-${new URL(page.url()).port}.json`);
+
+function readSpent(file: string): Record<string, number> {
+    try {
+        return JSON.parse(readFileSync(file, 'utf8'));
+    } catch {
+        return {};
+    }
+}
 
 /** The code of `secret` in a period that none of the run's logins spent yet, waiting for one if need be. */
 export async function freshCode(page: Page, secret: string) {
-    const last = spent.get(secret) ?? -1;
+    const file = spentCodes(page);
+    const last = readSpent(file)[secret] ?? -1;
     if (period() <= last) await page.waitForTimeout((last + 1) * 30_000 - Date.now() + 250);
     const step = period();
-    spent.set(secret, step);
+    writeFileSync(file, JSON.stringify({ ...readSpent(file), [secret]: step }));
     return authenticationCode(secret, step);
 }
 
