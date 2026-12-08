@@ -42,7 +42,7 @@ export function CodeEntryContent({ component, value }: { component: CodeEntry; v
     return <div ref={host} className="min-w-0 overflow-hidden rounded-lg border bg-muted/40 text-sm" />;
 }
 
-/** Precision's type and colors for the code, in light and dark alike. */
+/** The design tokens' type and colors for the code, in light and dark alike. */
 const theme = EditorView.theme({
     '&': { backgroundColor: 'transparent', color: 'var(--color-foreground)' },
     '&.cm-focused': { outline: 'none' },

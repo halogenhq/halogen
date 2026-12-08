@@ -2,8 +2,8 @@ import { HighlightStyle, syntaxHighlighting } from '@codemirror/language';
 import { tags } from '@lezer/highlight';
 
 /**
- * The code's colors, from Precision's text tokens, which read at 4.5:1 on the panel's surfaces in light and dark alike,
- * where CodeMirror's default style is drawn for a light page. It takes the place of that default.
+ * The code's colors, from the design tokens' text colors, which read at 4.5:1 on the panel's surfaces in light and
+ * dark alike, where CodeMirror's default style is drawn for a light page. It takes the place of that default.
  */
 export const codeHighlighting = syntaxHighlighting(
     HighlightStyle.define([
