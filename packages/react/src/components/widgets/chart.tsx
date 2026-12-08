@@ -177,7 +177,7 @@ function tooltipEntry(config: ChartConfig, value: (entry: TooltipEntry) => strin
         return (
             <>
                 <div
-                    className="size-2.5 shrink-0 rounded-[2px] bg-(--color-bg)"
+                    className="size-2.5 shrink-0 rounded-xs bg-(--color-bg)"
                     style={{ '--color-bg': color } as CSSProperties}
                 />
                 <div className="flex flex-1 items-center justify-between gap-2 leading-none">

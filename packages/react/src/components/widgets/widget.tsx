@@ -54,16 +54,16 @@ const HIDDEN_BELOW: Record<ContainerSize, string> = {
 
 /**
  * The widgets of a page in a grid of `columns`, each spanning its `columnSpan`, and each once the grid is as wide as its
- * `visibleFrom` container size. Each widget's data is a prop of the page that loads right after it, in a group of its own, or once
- * the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until then, and a
- * widget that failed to load says so and offers to load it again, while the others show. A widget that a narrow grid
- * leaves out never scrolls into view there, so its chart's data doesn't load.
+ * `visibleFrom` container size. Each widget's data is a prop of the page that loads right after it, in a group of its
+ * own, or once the widget scrolls into view for a chart, unless the widget is eager: a skeleton holds its place until
+ * then, and a widget that failed to load says so and offers to load it again, while the others show. A widget that a
+ * narrow grid leaves out never scrolls into view there, so its chart's data doesn't load.
  */
 export function Widgets({ widgets, columns = pageColumns }: { widgets: Widget[]; columns?: Responsive<number> }) {
     if (widgets.length === 0) return null;
     const tracks = grid.gridColumns(columns);
     return (
-        <grid.GridLayout columns={tracks} className="gap-4">
+        <grid.GridLayout columns={tracks} className="gap-sections">
             {widgets.map((widget) => {
                 const span = grid.gridItem(tracks, widget, 1);
                 return (
@@ -111,8 +111,8 @@ function WidgetCard({ widget }: { widget: Widget }) {
             <section aria-label={widget.heading ?? undefined} className="flex flex-col gap-3">
                 {widget.heading && widget.component !== 'TableWidget' && (
                     <div>
-                        <h2 className="font-medium">{widget.heading}</h2>
-                        {widget.description && <p className="text-sm text-muted-foreground">{widget.description}</p>}
+                        <h2 className="section-title">{widget.heading}</h2>
+                        {widget.description && <p className="section-description">{widget.description}</p>}
                     </div>
                 )}
                 {body}

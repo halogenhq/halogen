@@ -7,28 +7,32 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import type { LayoutProps } from '@/types';
 
 /**
- * The persistent layout of the login pages, which pass their title and description through `layout`, as wide as the
- * panel's `simplePageMaxContentWidth` (`sm` unless set), with the render hooks of the document.
+ * The persistent layout of the login pages, which pass their title and description through `layout`: the brand above a
+ * card as wide as the panel's `simplePageMaxContentWidth` (`sm` unless set), in the panel's density and on the page's
+ * padding, with the page title's type role and the render hooks of the document.
  */
 export default function AuthLayout({ title, description, children }: LayoutProps & { children: ReactNode }) {
     const { panel } = usePage().props;
 
     return (
-        <main className="flex min-h-svh flex-col items-center justify-center gap-6 bg-background p-4 sm:p-6">
+        <main
+            data-halogen-density={panel.density}
+            className="flex min-h-svh flex-col items-center justify-center gap-region bg-background p-page"
+        >
             <Head title={`${title} · ${panel.brandName}`} />
             <RenderHook hook="headEnd" />
             {panel.brandLogo ? (
                 <BrandLogo panel={panel} />
             ) : (
-                <div className="flex items-center gap-2.5 text-sm font-semibold">
+                <div className="flex items-center gap-2.5 text-label font-semibold">
                     <BrandMonogram panel={panel} />
                     {panel.brandName}
                 </div>
             )}
             <Card className={`w-full ${MAX_WIDTHS[panel.simplePageMaxContentWidth ?? 'sm']}`}>
                 <CardHeader className="text-center">
-                    <CardTitle className="text-xl leading-7 tracking-[-0.015em]">
-                        <h1>{title}</h1>
+                    <CardTitle>
+                        <h1 className="page-title">{title}</h1>
                     </CardTitle>
                     {description && <CardDescription>{description}</CardDescription>}
                 </CardHeader>

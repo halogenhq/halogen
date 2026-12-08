@@ -9,9 +9,9 @@ import {
     type SharedProps,
 } from '@halogenhq/core';
 import { Link, router, usePage } from '@inertiajs/react';
-import { lazy, Suspense, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { Card, CardHeader, CardTitle } from '@/components/ui/card';
-import { DashboardFilters, DashboardFiltersDialog } from '@/components/widgets/dashboard-filters';
+import { DashboardFilters, DashboardFilterTrigger } from '@/components/widgets/dashboard-filters';
 import { Widgets } from '@/components/widgets/widget';
 import type { LayoutProps } from '@/types';
 
@@ -23,14 +23,14 @@ const PageHeaderActions = lazy(() =>
 );
 
 /**
- * A dashboard: its filters, above its widgets or in a modal from its header, and its widgets. The panel's home page
- * without a dashboard shows a card for each page of its navigation instead.
+ * A dashboard: its filters, above its widgets or behind a Filters button in its header, and its widgets in a container
+ * grid. The panel's home page without a dashboard shows a card for each page of its navigation instead.
  */
 export default function Dashboard({ dashboard, filters, filterErrors, optionLabels }: Props) {
     useRememberedFilters(dashboard, filterErrors);
     if (!dashboard) return <NavigationCards />;
     return (
-        <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-region">
             {dashboard.filters && !dashboard.filtersInModal && (
                 // The form starts again from the values that the server read once a visit changes them.
                 <DashboardFilters
@@ -85,7 +85,7 @@ function filtersQuery(search: string) {
 function NavigationCards() {
     const { panel } = usePage().props;
     return (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="tile-grid">
             {panel.navigation
                 .flatMap((group) => group.items)
                 .map((item) => (
@@ -104,7 +104,7 @@ function NavigationCards() {
 Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     const { dashboard } = props;
     const filters = dashboard?.filters && dashboard.filtersInModal && (
-        <DashboardFiltersDialog
+        <DashboardFilterTrigger
             key={JSON.stringify(props.filters ?? {})}
             dashboard={dashboard}
             values={props.filters ?? {}}
@@ -119,12 +119,16 @@ Dashboard.layout = (props: Props & SharedProps): LayoutProps => {
     ) : undefined;
     return {
         title: dashboard?.title ?? translator(props)('pages.dashboard.title'),
-        actions:
-            filters || actions ? (
-                <div className="flex flex-wrap items-center gap-3">
-                    {filters}
-                    {actions}
-                </div>
-            ) : undefined,
+        actions: filters || actions ? <DashboardHeader filters={filters} actions={actions} /> : undefined,
     };
 };
+
+/** The dashboard's header controls: its filters' trigger, then its actions, which take the rest of the row. */
+function DashboardHeader({ filters, actions }: { filters: ReactNode; actions: ReactNode }) {
+    return (
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+            {filters && <div className="flex-none">{filters}</div>}
+            {actions && <div className="flex min-w-0 flex-1 justify-end">{actions}</div>}
+        </div>
+    );
+}

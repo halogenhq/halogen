@@ -95,7 +95,7 @@ export function RelationManagers({ tabs, resource, record, readOnly = false, con
                     </TabsContent>
                 )}
                 {tabs.map((tab) => (
-                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-8 pt-2">
+                    <TabsContent key={tab.name} value={tab.name} className="flex min-w-0 flex-col gap-region pt-2">
                         {tab.managers?.length
                             ? tab.managers.map((member) => manager(member, true, opened && open === tab.name))
                             : manager(tab, false, opened && open === tab.name)}
@@ -122,7 +122,7 @@ type SectionProps = {
 function ManagerSection({ tab, badge, heading, eager = false, resource, record, readOnly }: SectionProps) {
     const id = useId();
     const title = heading && (
-        <h2 id={id} className="flex items-center gap-2 text-base font-semibold">
+        <h2 id={id} className="section-title flex items-center gap-2">
             {tab.icon && <Icon name={tab.icon} className="size-4 text-muted-foreground" />}
             {tab.label}
             {badge && <TabBadge badge={badge} />}

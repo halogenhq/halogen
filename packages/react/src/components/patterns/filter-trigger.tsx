@@ -1,6 +1,7 @@
 import { cn } from 'cn';
 import { FilterIcon, XIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AliasedIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@/components/ui/popover';
 import { useIsBelow } from '@/components/patterns/use-breakpoint';
@@ -14,13 +15,15 @@ export interface FilterChip {
 }
 
 /**
- * A list's filters behind one button that counts the active ones: a popover from `sm` up and a bottom sheet below it,
- * with the active filters as removable chips under the toolbar.
+ * Filters behind one button that counts the active ones, a list's or a dashboard's: a popover from `sm` up and a bottom
+ * sheet below it, with the active filters as removable chips under the toolbar.
  */
 export function FilterTrigger({
     count,
     chips = [],
     onReset,
+    open,
+    onOpenChange,
     className,
     children,
 }: {
@@ -28,6 +31,9 @@ export function FilterTrigger({
     count: number;
     chips?: FilterChip[];
     onReset?: () => void;
+    /** Whether the filters' form is open, for a form that closes once it applies its filters. */
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
     className?: string;
     /** The filters' form. */
     children: ReactNode;
@@ -37,12 +43,12 @@ export function FilterTrigger({
     const label = t('table.filters.label');
     return (
         <div className={cn('flex min-w-0 flex-col gap-2', className)}>
-            <Popover presentation={phone ? 'sheet' : 'popover'}>
+            <Popover presentation={phone ? 'sheet' : 'popover'} open={open} onOpenChange={onOpenChange}>
                 <PopoverTrigger
                     render={<Button variant="outline" className="self-start" />}
                     aria-label={count ? t('table.filters.count', { count }) : label}
                 >
-                    <FilterIcon aria-hidden="true" />
+                    <AliasedIcon alias="tablesFiltersTriggerButton" fallback={FilterIcon} aria-hidden="true" />
                     {label}
                     {count > 0 && (
                         <span className="filter-count" aria-hidden="true">
