@@ -2605,7 +2605,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 .await?;
                             #take_extra_input
                             files = form
-                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None, ::core::option::Option::None)
                                 .await?;
                             #take_links
                             #take_children
@@ -2681,7 +2681,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #take_extra_input
                             let stored = to_json(&record)?;
                             files = form
-                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored), ::core::option::Option::Some(&key_value(&record)?))
                                 .await?;
                             #take_links
                             #take_children

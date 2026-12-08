@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { AnyComponent, Resource, RichEditor } from '@halogenhq/core';
 import { fromBase64, toBase64, UPDATED } from '@halogenhq/core/collaboration';
-import type { FormDataConvertible } from '@inertiajs/core';
+import { HttpResponseError, type FormDataConvertible } from '@inertiajs/core';
 import { http, router, usePage } from '@inertiajs/react';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
@@ -49,8 +49,18 @@ function draft(text: string): string {
     return toBase64(Y.encodeStateAsUpdate(doc));
 }
 
-/** Renders a collaborative editor in a record's live form, with the draft that the sync route holds. */
-function collaborative(stored: string | null) {
+/**
+ * Renders a collaborative editor of `value`, whose images show from `urls`, in a record's live form, with the draft that
+ * the sync route holds, or with `refused`, a sync route that refuses to let the user join the document.
+ */
+function collaborative(
+    stored: string | null,
+    {
+        value = '<p>Saved</p>',
+        urls,
+        refused = false,
+    }: { value?: string; urls?: Record<string, string>; refused?: boolean } = {},
+) {
     vi.mocked(usePage).mockReturnValue({
         props: {
             panel: { locale: 'en', path: 'admin', broadcasting: { key: 'key', wsHost: 'ws', wsPort: 8080 } },
@@ -65,14 +75,22 @@ function collaborative(stored: string | null) {
         connection: { bind: vi.fn(), unbind: vi.fn() },
     };
     vi.mocked(connectRealtime).mockResolvedValue(client as never);
-    const request = vi.fn(async ({ method }: { method: string }) => ({
-        data: JSON.stringify(method === 'get' ? { update: stored } : { accepted: true }),
-    }));
+    const request = vi.fn(async ({ method }: { method: string }) => {
+        if (refused) throw new HttpResponseError('Forbidden', { status: 403, data: '', headers: {} });
+        return { data: JSON.stringify(method === 'get' ? { update: stored } : { accepted: true }) };
+    });
     vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
     const onChange = vi.fn<(value: FormDataConvertible) => void>();
     render(
         <LiveFieldsContext value={live}>
-            <RichEditorField component={body} value="<p>Saved</p>" onChange={onChange} id="body" disabled={false} />
+            <RichEditorField
+                component={body}
+                value={value}
+                urls={urls}
+                onChange={onChange}
+                id="body"
+                disabled={false}
+            />
         </LiveFieldsContext>,
     );
     return { onChange, request, client };
@@ -108,6 +126,34 @@ describe('a collaborative RichEditor', () => {
         const seeded = new Y.Doc();
         Y.applyUpdate(seeded, fromBase64(update.update));
         expect(seeded.getXmlFragment('default').toString()).toContain('Saved');
+        expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it("shows an attached image from the record's URL, which the draft never holds", async () => {
+        const signed = 'https://forge.test/storage/posts/a.png?signature=abc';
+        const { request } = collaborative(null, {
+            value: '<p>Saved</p><img alt="A diagram" data-id="posts/a.png">',
+            urls: { 'posts/a.png': signed },
+        });
+
+        await waitFor(() => expect(screen.getByRole('img', { name: 'A diagram' }).getAttribute('src')).toBe(signed));
+        await waitFor(() => expect(request.mock.calls.some(([config]) => config.method === 'post')).toBe(true));
+        const initial = request.mock.calls.map(([config]) => config as { method: string; data?: string });
+        const update = JSON.parse(initial.find(({ method }) => method === 'post')!.data!) as { update: string };
+        const seeded = new Y.Doc();
+        Y.applyUpdate(seeded, fromBase64(update.update));
+        const stored = seeded.getXmlFragment('default').toString();
+        expect(stored).toContain('posts/a.png');
+        expect(stored).not.toContain('signature');
+    });
+
+    it('is a plain editor for a user whom the server refuses to let join the document', async () => {
+        const { onChange, client } = collaborative(draft('From the draft'), { refused: true });
+
+        const editor = () => screen.getByRole('textbox', { name: 'Body' });
+        await waitFor(() => expect(editor().getAttribute('contenteditable')).toBe('true'));
+        expect(editor().innerHTML).toContain('Saved');
+        expect(client.subscribe).not.toHaveBeenCalled();
         expect(onChange).not.toHaveBeenCalled();
     });
 });

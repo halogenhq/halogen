@@ -102,6 +102,19 @@ pub trait CollaborationAssertions {
     fn assert_draft_not_synced<R, U>(&self, key: impl Serialize, field: impl ModelColumn<R::Model>) -> &Self
     where
         R: Resource<U> + ModelResource + Default;
+
+    /// Assert that a save of the record of `R` whose primary key is `key` settled the images attached
+    /// in the document of its collaborative field `field`: the record was written, and the draft's
+    /// change, which puts their stored paths in place of their tokens, was relayed on the document's
+    /// channel to every open editor.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the record wasn't written or no change of the draft was relayed, listing the
+    /// broadcasts.
+    fn assert_attachments_settled<R, U>(&self, key: impl Serialize, field: impl ModelColumn<R::Model>) -> &Self
+    where
+        R: Resource<U> + ModelResource + Default;
 }
 
 impl CollaborationAssertions for BroadcastFake {
@@ -117,13 +130,7 @@ impl CollaborationAssertions for BroadcastFake {
             "expected an update of `{field}` of the `{slug}` record {key} relayed on its document's channel; recorded: {:#?}",
             channels(&self.broadcast_named(UPDATED)),
         );
-        let written: Vec<Broadcasted> = self
-            .broadcasted::<RecordsChanged>()
-            .into_iter()
-            .filter(|broadcast| {
-                broadcast.payload["resource"] == slug.as_str() && key_text(&broadcast.payload["key"]) == key
-            })
-            .collect();
+        let written = written(self, &slug, &key);
         assert!(
             written.is_empty(),
             "expected the update of `{field}` to change no record, but the `{slug}` record {key} was written: {:#?}",
@@ -146,6 +153,33 @@ impl CollaborationAssertions for BroadcastFake {
         );
         self
     }
+
+    #[track_caller]
+    fn assert_attachments_settled<R, U>(&self, key: impl Serialize, field: impl ModelColumn<R::Model>) -> &Self
+    where
+        R: Resource<U> + ModelResource + Default,
+    {
+        let (slug, key, field) = (R::default().slug().to_owned(), key_of(key), field.name());
+        assert!(
+            !written(self, &slug, &key).is_empty(),
+            "expected a save of the `{slug}` record {key}, which settles the attachments of `{field}`; recorded: {:#?}",
+            channels(&self.broadcasted::<RecordsChanged>()),
+        );
+        assert!(
+            !relayed(self, &slug, &key, field).is_empty(),
+            "expected the draft of `{field}` of the `{slug}` record {key} settled on its document's channel; recorded: {:#?}",
+            channels(&self.broadcast_named(UPDATED)),
+        );
+        self
+    }
+}
+
+/// The broadcasts of the writes of the `slug` record `key`.
+fn written(fake: &BroadcastFake, slug: &str, key: &str) -> Vec<Broadcasted> {
+    fake.broadcasted::<RecordsChanged>()
+        .into_iter()
+        .filter(|broadcast| broadcast.payload["resource"] == slug && key_text(&broadcast.payload["key"]) == key)
+        .collect()
 }
 
 /// The record's key as its channels write it.

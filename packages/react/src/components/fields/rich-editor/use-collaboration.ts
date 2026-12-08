@@ -14,11 +14,17 @@ export type CollaborationTarget = {
 
 /**
  * A collaborative editor's document as it loads: the extensions that bind the editor to it, none until they load,
- * whether it holds the draft or the saved value, and whether it started the draft from the saved value.
+ * whether it holds the draft or the saved value, whether it started the draft from the saved value, and whether the
+ * server refused to let the user join it, as when a condition disables the field on the record's saved values.
  */
-export type Collaborating = { extensions: AnyExtension[]; ready: boolean; seeded: boolean };
+export type Collaborating = { extensions: AnyExtension[]; ready: boolean; seeded: boolean; refused: boolean };
 
-const LOADING: Collaborating = { extensions: [], ready: false, seeded: false };
+const LOADING: Collaborating = { extensions: [], ready: false, seeded: false, refused: false };
+
+/** The key of `target`'s document: its record and field. */
+export function documentKey(target: Pick<CollaborationTarget, 'record' | 'name'>): string {
+    return `${target.record.url}\n${target.record.presence}\n${target.name}`;
+}
 
 /**
  * Syncs the document of `target`, a collaborative editor's, once per field and record, with `extensions`, the editor's
@@ -30,7 +36,7 @@ export function useCollaboration(
     user: Pick<PanelUser, 'id' | 'name' | 'avatarUrl'> | null,
 ): Collaborating | null {
     const [collaborating, setCollaborating] = useState(LOADING);
-    const key = target ? `${target.record.url}\n${target.record.presence}\n${target.name}` : null;
+    const key = target ? documentKey(target) : null;
 
     useEffect(() => {
         if (!target) return;

@@ -1,6 +1,6 @@
 import type { TextColor } from '@halogenhq/core';
 import { Mark, Node, mergeAttributes, type Editor } from '@tiptap/core';
-import Image from '@tiptap/extension-image';
+import Image, { type ImageOptions } from '@tiptap/extension-image';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 
@@ -24,12 +24,25 @@ const MAX_GRID_COLUMNS = 12;
 
 /**
  * An image that holds the file it shows in `data-id`: a stored file's path, or until the save stores it, an upload's
- * token. A private file's image has no `src` in the stored content, so the editor shows it from its signed URL.
+ * token. It shows from the URL that `source` gives its `data-id`, the record's URL of a stored file or this page's
+ * preview of an upload, or else from its `src`. A private file's image has no `src` in the stored content, so the editor
+ * shows it from its signed URL, which a shared document never holds, as it would outlive it.
  */
-export const AttachedImage = Image.extend({
+export const AttachedImage = Image.extend<ImageOptions & { source?: (id: string) => string | undefined }>({
+    addOptions() {
+        return { ...this.parent!(), source: undefined };
+    },
     addAttributes() {
         return {
             ...this.parent?.(),
+            src: {
+                default: null,
+                renderHTML: (attributes) => {
+                    const src =
+                        (typeof attributes.id === 'string' && this.options.source?.(attributes.id)) || attributes.src;
+                    return src ? { src } : {};
+                },
+            },
             id: {
                 default: null,
                 parseHTML: (element) => element.getAttribute('data-id'),

@@ -1,3 +1,4 @@
+import { HttpResponseError } from '@inertiajs/core';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
@@ -193,6 +194,30 @@ describe('a collaborative document', () => {
         await new Promise((resolve) => setTimeout(resolve, 150));
 
         expect(heard).toEqual([]);
+    });
+
+    it('syncs nothing for a user whom the server refuses to let join', async () => {
+        const refusal = new HttpResponseError('Forbidden', { status: 403, data: '', headers: {} });
+        const sent: Uint8Array[] = [];
+        const doc = new Y.Doc();
+        const provider = new CollaborationProvider(
+            doc,
+            {
+                fetch: () => Promise.reject(refusal),
+                send: async (update) => {
+                    sent.push(update);
+                    return true;
+                },
+            },
+            { seed: (fragment) => fragment.insert(0, [new Y.XmlText('Hello')]) },
+        );
+        await provider.ready;
+
+        doc.getXmlFragment('default').insert(0, [new Y.XmlText('Mine')]);
+        await settled();
+
+        expect(provider.refused).toBe(true);
+        expect(sent).toEqual([]);
     });
 });
 

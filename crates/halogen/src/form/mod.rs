@@ -14,6 +14,7 @@ mod text;
 
 pub use actions::Actions;
 pub use defaults::FormDefaults;
+pub(crate) use expr::FieldStates;
 pub use expr::{Condition, FieldRef, IntoOperand, Ordered, TextCondition, field};
 pub use field::Field;
 pub(crate) use field::{OPERATIONS, derived, field, trimmed};

@@ -39,7 +39,7 @@ import {
     type SuggestionBridge,
 } from './suggestions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf, ToolsProvider } from './toolbar';
-import { useCollaboration, type CollaborationTarget } from './use-collaboration';
+import { documentKey, useCollaboration, type CollaborationTarget } from './use-collaboration';
 
 /** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
 const BlockDialog = lazy(() => import('./block-dialog'));
@@ -103,10 +103,12 @@ const NO_PLUGINS: AnyExtension[] = [];
  * groups and dropdowns, as one tab stop whose items the arrow keys move between, and stays in view as the page scrolls
  * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. Attaching an image uploads it
  * to `{panel}/uploads` as a file upload's file, then inserts it with its token in `data-id`; the form doesn't save
- * while it uploads. An image the record holds shows from its URL in `urls`. The editor suspends until the extensions of
- * its `plugins` load. A `collaborative` editor of a record's live form edits one document with the others there: it
- * syncs with the record's draft of the field, shows their carets, and writes what the document holds into the form,
- * which saving publishes. Elsewhere it is an editor like any other.
+ * while it uploads. An image the record holds shows from its URL in `urls`, and an upload from this page's preview. The
+ * editor suspends until the extensions of its `plugins` load. A `collaborative` editor of a record's live form edits
+ * one document with the others there: it syncs with the record's draft of the field, shows their carets, and writes
+ * what the document holds into the form, which saving publishes; a save settles the images attached in it, whose paths
+ * and URLs then reach every open editor. Where the server refuses to let the user join the document, and elsewhere, it
+ * is an editor like any other.
  */
 export function RichEditorField(props: Props) {
     const { plugins } = props.component;
@@ -152,10 +154,23 @@ function EditorField({
         current: () => suggestionRef.current,
     }));
 
-    // Only a field of the form itself, not one inside a list's item, has a document of its own.
+    // The URLs that show the attached images, by path or token: the record's, and this page's previews of uploads.
+    const sources = useRef(urls);
+    sources.current = urls;
+    const [source] = useState(() => (id: string) => sources.current?.[id] ?? previews.get(id));
+
+    // The document that the server refused to let the user join, whose field they then edit alone.
+    const [refused, setRefused] = useState<string>();
+    // Only a field of the form itself, not one inside a list's item, has a document of its own. It starts from the saved
+    // value without the URLs that show its images, which expire while the draft lives on.
     const shared: CollaborationTarget | null =
-        component.collaborative && live && panel.broadcasting && (path ?? name) === name
-            ? { record: live.record, name, broadcasting: panel.broadcasting, content: () => toContent(value, urls) }
+        component.collaborative &&
+        !readOnly &&
+        live &&
+        panel.broadcasting &&
+        (path ?? name) === name &&
+        documentKey({ record: live.record, name }) !== refused
+            ? { record: live.record, name, broadcasting: panel.broadcasting, content: () => toContent(value) }
             : null;
 
     // Kept across renders while the settings hold: the editor compares its options on each render, and new extensions
@@ -174,14 +189,18 @@ function EditorField({
         collaborative: !!shared,
     } satisfies Settings);
     const ownExtensions = useMemo(
-        () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit),
-        [settings, plugins, bridge],
+        () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit, source),
+        [settings, plugins, bridge, source],
     );
     const collaborating = useCollaboration(shared, ownExtensions, auth.user);
+    const refusal = collaborating?.refused && shared ? documentKey(shared) : undefined;
+    useEffect(() => {
+        if (refusal) setRefused(refusal);
+    }, [refusal]);
     const bound = collaborating?.extensions;
     const extensions = useMemo(() => (bound ? [...ownExtensions, ...bound] : ownExtensions), [ownExtensions, bound]);
-    // A collaborative editor waits for its document, which holds the content.
-    const loading = !!collaborating && !collaborating.ready;
+    // A collaborative editor waits for its document, which holds the content, or until a refusal makes it a plain one.
+    const loading = !!collaborating && (!collaborating.ready || collaborating.refused);
     const editor = useEditor(
         {
             extensions,
@@ -215,9 +234,14 @@ function EditorField({
             },
             onBlur: () => onBlur?.(),
             // An editor takes extensions only when it starts, so a collaborative one starts again once they load,
-            // and with it, for what its attributes say. The document keeps the content.
+            // and with it, for what its attributes say. The document keeps the content. One that the server refused
+            // starts again without them, from the value.
         },
-        collaborating ? [extensions, label, error, ariaDescribedBy] : [],
+        collaborating
+            ? [extensions, label, error, ariaDescribedBy]
+            : refused
+              ? [refused, label, error, ariaDescribedBy]
+              : [],
     );
     // And until the editor in hand is the one that started with the extensions that bind it, it has no toolbar.
     const waiting = loading || (!!collaborating && editor?.options.extensions !== extensions);
@@ -258,12 +282,12 @@ function EditorField({
             setUploading((count) => count + 1);
             try {
                 const token = await uploadFile({ panelPath: panel.path, target, field: path ?? name, file });
-                const preview = URL.createObjectURL(file);
-                previews.set(token, preview);
+                // The image shows from this page's preview, which no other browser of a shared document could open.
+                previews.set(token, URL.createObjectURL(file));
                 editor
                     .chain()
                     .focus()
-                    .insertContent({ type: 'image', attrs: { src: preview, alt: file.name, id: token } })
+                    .insertContent({ type: 'image', attrs: { alt: file.name, id: token } })
                     .run();
             } catch (failure) {
                 setFailure(uploadError(failure) ?? t('forms.fields.file_upload.failed'));
@@ -410,6 +434,7 @@ function editorExtensions(
     plugins: AnyExtension[],
     bridge: SuggestionBridge,
     edit: (edit: BlockEdit) => void,
+    source: (id: string) => string | undefined,
 ): AnyExtension[] {
     const declared: AnyExtension[] = [];
     if (settings.url && settings.blocks.length > 0) {
@@ -441,9 +466,10 @@ function editorExtensions(
         TableKit,
         Grid,
         GridColumn,
-        AttachedImage.configure(
-            settings.resizableImages ? { resize: { enabled: true, alwaysPreserveAspectRatio: true } } : {},
-        ),
+        AttachedImage.configure({
+            source,
+            ...(settings.resizableImages && { resize: { enabled: true, alwaysPreserveAspectRatio: true } }),
+        }),
         Placeholder.configure({ placeholder: settings.placeholder }),
         ...declared,
         ...plugins,
@@ -454,7 +480,7 @@ function editorExtensions(
  * The content the editor starts from for the field's value: HTML or a JSON document, whose attached images show from
  * the URL that `urls` gives their path, or from this page's preview of an upload.
  */
-export function toContent(value: FormDataConvertible, urls: Record<string, string> | undefined): string | JSONContent {
+export function toContent(value: FormDataConvertible, urls?: Record<string, string>): string | JSONContent {
     const source = (id: string) => urls?.[id] ?? previews.get(id);
     if (typeof value === 'string') {
         if (!value.includes('data-id')) return value;
