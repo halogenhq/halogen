@@ -1,0 +1,77 @@
+// The panel's realtime, with the demo's server and a Reverb server on their private ports (`REVERB_PORT`): two
+// browsers have the comments' moderation queue open, and a comment that one approves shows the other a
+// "1 updated · Refresh" pill, whose Refresh reloads the queue without the approved comment; and an admin who publishes
+// the contributor's post shows the contributor, who has the panel open, a "Published" toast with Open the post. Without
+// Reverb the demo's lists poll, which `list-states.spec.ts` covers. The scenario files a pending comment from a reader
+// named for the run, and publishes a draft that it writes for the run.
+import type { Browser, Page } from '@playwright/test';
+
+import { expect, logIn, records, test, toast } from './support';
+
+const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
+
+/** A browser of its own, logged in as the seeded staff member whose email is `email`. */
+async function staffPage(browser: Browser, email = 'test@example.com') {
+    const page = await (await browser.newContext()).newPage();
+    await logIn(page, email);
+    return page;
+}
+
+/** Files a pending comment from `name` on a seeded post. */
+async function filePending(page: Page, name: string) {
+    await page.goto('/admin/comments/create');
+    await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
+    await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
+    await page.getByLabel('Author name', { exact: true }).fill(name);
+    await page
+        .getByLabel('Author email', { exact: true })
+        .fill(`${name.toLowerCase().replaceAll(' ', '.')}@example.net`);
+    await page.getByLabel('Body', { exact: true }).fill('Thanks for the write-up.');
+    await page.getByRole('combobox', { name: 'Status', exact: true }).click();
+    await page.getByRole('option', { name: 'Pending', exact: true }).click();
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+}
+
+test('a change in one browser shows in the lists of the others', async ({ browser, run }) => {
+    const reader = `Realtime reader ${run}`;
+    const [first, second] = await Promise.all([staffPage(browser), staffPage(browser)]);
+    await filePending(first, reader);
+    const queue = `/admin/comments?tab=pending&search=${encodeURIComponent(run)}`;
+    await Promise.all([first.goto(queue), second.goto(queue)]);
+
+    await rows(first).filter({ hasText: reader }).getByRole('button', { name: 'Approve', exact: true }).click();
+    await first.getByRole('dialog').getByRole('button', { name: 'Approve', exact: true }).click();
+
+    const refresh = second.getByRole('button', { name: /1 updated · Refresh/ });
+    await expect(refresh, 'the other list offers the change rather than moving its rows').toBeVisible();
+    await expect(rows(second).filter({ hasText: reader })).toHaveCount(1);
+    await refresh.click();
+    await expect(rows(second).filter({ hasText: reader }), 'the refresh shows the queue without it').toHaveCount(0);
+    await expect(refresh).toHaveCount(0);
+});
+
+test("a publish shows the post's author a toast", async ({ browser, run }) => {
+    const title = `Realtime draft ${run}`;
+    const contributor = await staffPage(browser, 'contributor@example.com');
+    await contributor.goto('/admin/posts/create');
+    await contributor.getByLabel('Title', { exact: true }).fill(title);
+    // The contributor reads the panel in Vietnamese.
+    await contributor.getByRole('button', { name: 'Tạo', exact: true }).click();
+    await contributor.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await contributor.goto('/admin');
+
+    const editor = await staffPage(browser);
+    await editor.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
+    await editor
+        .getByRole('table', { name: 'Posts', exact: true })
+        .getByRole('row', { name: new RegExp(title) })
+        .getByRole('button', { name: 'Publish', exact: true })
+        .click();
+    await editor.getByRole('dialog', { name: 'Publish' }).getByRole('button', { name: 'Publish', exact: true }).click();
+
+    // The toast says the notification's own words, which the publish writes.
+    const published = toast(contributor, 'Published');
+    await expect(published, 'the author sees the publish without a visit').toBeVisible();
+    await expect(published.getByRole('link', { name: 'Open the post' })).toBeVisible();
+});

@@ -1,5 +1,6 @@
-//! The panel's plugins: the Redirects plugin conforms to the plugin contract, and adds its render
-//! hook, its asset module and its Search Console link to the shell of the staff it shows to. Misuse
+//! The panel's plugins: the Redirects plugin conforms to the plugin contract, and adds its banner on
+//! the edit pages of posts, its asset module and its Search Console link to the shell of the staff
+//! it shows to. Misuse
 //! that names the plugin fails at boot: the plugin added twice, a slug of the panel's that the
 //! plugin takes, and widgets whose component none of the plugin's asset modules lists, whose fixtures
 //! are a plugin and a resource of this test.
@@ -141,7 +142,9 @@ fn a_widget_that_no_module_of_the_plugin_lists_fails_the_boot_naming_it() {
 }
 
 #[laravel::test]
-async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Application) -> laravel::Result<()> {
+async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_none(
+    app: Application,
+) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
     let dashboard = app.get("/admin").acting_as(&author).await;
@@ -149,9 +152,11 @@ async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Applicatio
     shell.equals(
         "panel.renderHooks",
         json!([{
-            "hook": "sidebarNavEnd",
+            "hook": "pageHeaderHeadingAfter",
             "component": "RedirectsNotice",
             "props": { "postPath": "/posts/" },
+            "resources": ["posts"],
+            "pages": ["Halogen/Resources/Edit"],
         }]),
     );
     let modules = shell
@@ -173,7 +178,7 @@ async fn the_staff_read_the_redirects_notice_and_guests_get_none(app: Applicatio
         "{urls:?}"
     );
 
-    // The sidebar's hooks are the staff's: the login page renders only the document's and the form's.
+    // The page header's hooks are the staff's: the login page renders only the document's and the form's.
     app.get("/admin/login")
         .await
         .assert_halogen()

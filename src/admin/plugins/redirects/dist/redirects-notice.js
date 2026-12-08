@@ -1,7 +1,7 @@
 /**
- * The Redirects plugin's notice at the end of the sidebar's navigation, a custom element that every renderer hosts: a
- * renamed post keeps its old link. It hides while the sidebar shows only icons. The renderer sets its render hook's
- * props as the `props` property, which renders it again, into its light DOM, where the panel's theme styles it.
+ * The Redirects plugin's banner under the heading of a post's edit page, a custom element that every renderer hosts: a
+ * renamed post keeps its old link. The renderer sets its render hook's props as the `props` property, which renders it
+ * again, into its light DOM, where the plugin's stylesheet styles it.
  *
  * @typedef {import('../../../../../resources/js/halogen/redirects-notice.gen').RedirectsNoticeProps} RedirectsNoticeProps
  */
@@ -26,7 +26,7 @@ class RedirectsNotice extends HTMLElement {
     #render() {
         if (!this.isConnected || !this.#props) return;
         const notice = this.querySelector('p') ?? this.appendChild(document.createElement('p'));
-        notice.className = 'px-4 py-2 text-small text-muted-foreground group-data-[collapsible=icon]:hidden';
+        notice.className = 'redirects-banner';
         notice.dataset.redirectsNotice = '';
         notice.textContent = `Renamed posts keep their old ${this.#props.postPath} links.`;
     }

@@ -105,6 +105,9 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        // Editors and moderators work the same lists: a post or a comment that one of them changes shows in the
+        // others' lists, and a writer whose post an editor publishes sees it as a toast.
+        .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
