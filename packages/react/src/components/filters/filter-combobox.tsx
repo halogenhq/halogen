@@ -126,10 +126,7 @@ export function FilterCombobox({
                     {chosenSummary(filter, value, labels, t)}
                 </span>
             </ComboboxTrigger>
-            <ComboboxContent
-                anchor={button}
-                className="data-[presentation=sheet]:h-[calc(100dvh-var(--spacing)*4)] data-[presentation=sheet]:max-h-none data-[presentation=sheet]:w-full data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-b-none"
-            >
+            <ComboboxContent anchor={button} className="responsive-dialog data-[presentation=sheet]:h-dvh">
                 <ComboboxInput
                     autoFocus={!sheet}
                     showTrigger={false}

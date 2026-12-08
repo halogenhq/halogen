@@ -1,19 +1,9 @@
-import type {
-    Alignment,
-    Column,
-    ColumnLayout,
-    ContainerSize,
-    ResourceRecord,
-    Responsive,
-    SortLevel,
-} from '@halogenhq/core';
-import { levelParam } from '@halogenhq/core/table';
+import type { Alignment, Column, ColumnLayout, ContainerSize, ResourceRecord, Responsive } from '@halogenhq/core';
 import { cn } from 'cn';
 import { useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import * as grid from '@/components/fields/grid';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useTranslator } from '@/lib/i18n';
 
 /** A split lays its parts side by side once its card is as wide as its container size, and stacks them below it. */
@@ -47,16 +37,16 @@ type Props = {
     recordKey: (record: ResourceRecord) => string;
     /** The columns that the viewer shows, in their order. */
     columns: Column[];
-    /** The table's columns layout, which lays each card out; without one, a card lists its columns' labels and values. */
+    /** The table's columns layout, which lays each card out; without one, its columns take their places on the card. */
     layout: ColumnLayout[];
     /** How many cards sit side by side at each size of the list's container. */
     grid?: Responsive<number> | null;
-    /** The column that names each record, which holds its link and leads a card without a layout. */
+    /** The column that names each record, which holds its link and titles a card whose columns name no title. */
     linkColumn: string | undefined;
     cell: (column: Column, record: ResourceRecord) => ReactNode;
     /** The card's selection checkbox, if it may be selected. */
     leading: (record: ResourceRecord) => ReactNode;
-    /** The card's actions, at its end. */
+    /** The card's actions, at the end of its first line. */
     trailing: (record: ResourceRecord) => ReactNode;
     /** What the card shows below its columns, such as its expansion. */
     below: (record: ResourceRecord) => ReactNode;
@@ -68,9 +58,11 @@ type Props = {
 
 /**
  * The records as cards rather than rows: on a phone, where a row of every column would scroll sideways, or at every
- * width for a table with a columns layout, in the table's content grid. A card holds the record's selection, its
- * columns, as its layout arranges them or else by the places that the columns take on it, and its actions, and a click
- * on it does what a click on its row would. Each card is a container, whose own width splits its layout's parts.
+ * width for a table with a columns layout, in the table's content grid. A card leads with the record's selection and
+ * ends its first line with its actions, and between them shows its columns, as its layout arranges them or else by the
+ * places that the columns take on it, compact enough for a phone to show several records at once. A click on it does
+ * what a click on its row would. Each card is a container, whose own width splits its layout's parts and labels its
+ * actions.
  */
 export function DataTableCards(props: Props) {
     const { label, records, recordKey, columns, layout, linkColumn, loading } = props;
@@ -82,11 +74,10 @@ export function DataTableCards(props: Props) {
             role="list"
             aria-label={label}
             aria-busy={loading}
-            className={cn('gap-3', loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
+            className={cn('gap-2', loading && 'opacity-60 transition-opacity duration-(--duration-fast)')}
         >
             {records.map((record) => {
                 const { className, ...attributes } = props.cardProps(record);
-                const title = linkColumn ? byName.get(linkColumn) : undefined;
                 return (
                     <li
                         key={recordKey(record)}
@@ -96,13 +87,13 @@ export function DataTableCards(props: Props) {
                         onMouseUp={(event) => props.onClick(event, record)}
                         onClick={(event) => props.onClick(event, record)}
                         className={cn(
-                            '@container flex min-w-0 flex-col gap-3 rounded-lg border bg-background p-3 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
+                            '@container flex min-w-0 flex-col gap-2 rounded-lg border bg-background px-3 py-2.5 text-sm transition-colors duration-(--duration-fast) has-[[data-row-link]]:cursor-pointer has-[[data-loading]]:bg-primary-subtle data-[state=selected]:bg-primary-subtle',
                             className,
                         )}
                     >
-                        <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex min-w-0 items-start gap-2">
                             {props.leading(record)}
-                            <div className="flex min-w-0 flex-1 flex-col gap-2">
+                            <div className="flex min-w-0 flex-1 flex-col gap-1">
                                 {layout.length > 0 ? (
                                     layout.map((part, index) => (
                                         <Part
@@ -113,37 +104,19 @@ export function DataTableCards(props: Props) {
                                             cell={props.cell}
                                         />
                                     ))
-                                ) : columns.some((column) => column.card) ? (
+                                ) : (
                                     <Placed
                                         columns={columns}
                                         linkColumn={linkColumn}
                                         record={record}
                                         cell={props.cell}
                                     />
-                                ) : (
-                                    <>
-                                        {title && (
-                                            <div data-column={title.name} className="min-w-0 font-medium">
-                                                {props.cell(title, record)}
-                                            </div>
-                                        )}
-                                        <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
-                                            {columns
-                                                .filter((column) => column !== title)
-                                                .map((column) => (
-                                                    <div key={column.name} className="contents">
-                                                        <dt className="text-muted-foreground">{column.label}</dt>
-                                                        <dd data-column={column.name} className="min-w-0 break-words">
-                                                            {props.cell(column, record)}
-                                                        </dd>
-                                                    </div>
-                                                ))}
-                                        </dl>
-                                    </>
                                 )}
                             </div>
+                            <div className="-my-1 flex shrink-0 items-center gap-1 empty:hidden">
+                                {props.trailing(record)}
+                            </div>
                         </div>
-                        <div className="flex items-center justify-end gap-2 empty:hidden">{props.trailing(record)}</div>
                         {props.below(record)}
                     </li>
                 );
@@ -153,9 +126,10 @@ export function DataTableCards(props: Props) {
 }
 
 /**
- * A card by the places that its columns take: the title, beside the badge, then the description, and the meta as
- * label and value pairs. A column without a place stays off the card, but the one that holds the record's link, which
- * shows among the meta when another column is the title.
+ * A card by the places that its columns take: the title, with its own description on one line, beside the badge, then
+ * the description on one line, and the meta on a line of label and value pairs that wraps. A column without a place
+ * stays off the card, but the one that holds the record's link, which titles a card whose columns name no title, or
+ * else shows among the meta.
  */
 function Placed({
     columns,
@@ -179,7 +153,10 @@ function Placed({
             {(title || badge) && (
                 <div className="flex min-w-0 items-start gap-2">
                     {title && (
-                        <div data-column={title.name} className="min-w-0 flex-1 font-medium">
+                        <div
+                            data-column={title.name}
+                            className="min-w-0 flex-1 font-medium [&_[data-cell-description]]:line-clamp-1"
+                        >
                             {cell(title, record)}
                         </div>
                     )}
@@ -192,17 +169,17 @@ function Placed({
                 </div>
             )}
             {description && (
-                <div data-column={description.name} className="min-w-0 text-muted-foreground">
+                <div data-column={description.name} className="min-w-0 truncate text-muted-foreground">
                     <span className="sr-only">{description.label}: </span>
                     {cell(description, record)}
                 </div>
             )}
             {meta.length > 0 && (
-                <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1.5">
+                <dl className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-small">
                     {meta.map((column) => (
-                        <div key={column.name} className="contents">
-                            <dt className="text-muted-foreground">{column.label}</dt>
-                            <dd data-column={column.name} className="min-w-0 break-words">
+                        <div key={column.name} className="flex min-w-0 items-baseline gap-1">
+                            <dt className="shrink-0 text-muted-foreground">{column.label}</dt>
+                            <dd data-column={column.name} className="min-w-0 truncate">
                                 {cell(column, record)}
                             </dd>
                         </div>
@@ -287,47 +264,5 @@ function CardPanel({
             </CollapsibleTrigger>
             <CollapsibleContent className={cn(surface, 'w-full')}>{children}</CollapsibleContent>
         </Collapsible>
-    );
-}
-
-type SortProps = {
-    columns: Column[];
-    /** The levels that the list is sorted by, in turn. */
-    sort: SortLevel[];
-    /** Whether the list has a default sort, which a list that the user stops sorting goes back to. */
-    hasDefault: boolean;
-    /** Sorts by `sort`, as the query string writes it (`-name` descending), or by default. */
-    onChange: (sort: string | undefined) => void;
-};
-
-/**
- * What sorts a list of cards, which has no headers to sort by: each sortable column, ascending or descending. A sort of
- * several levels shows none of them.
- */
-export function CardsSort({ columns, sort, hasDefault, onChange }: SortProps) {
-    const t = useTranslator();
-    const sortable = columns.filter((column) => column.sortable);
-    if (sortable.length === 0) return null;
-    const items = [
-        ...(hasDefault ? [] : [{ value: '', label: t('table.sort.default') }]),
-        ...sortable.flatMap((column) => [
-            { value: column.name, label: t('table.sort.ascending', { label: column.label }) },
-            { value: `-${column.name}`, label: t('table.sort.descending', { label: column.label }) },
-        ]),
-    ];
-    const value = sort.length === 1 ? levelParam(sort[0]) : '';
-    return (
-        <Select items={items} value={value} onValueChange={(next) => onChange(next || undefined)}>
-            <SelectTrigger aria-label={t('table.sort.label')} className="w-full sm:w-auto">
-                <SelectValue placeholder={t('table.sort.label')} />
-            </SelectTrigger>
-            <SelectContent>
-                {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                        {item.label}
-                    </SelectItem>
-                ))}
-            </SelectContent>
-        </Select>
     );
 }

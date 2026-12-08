@@ -527,6 +527,12 @@
                     "author_id": 4
                 }
             ],
+            "click": {
+                "role": "button",
+                "name": {
+                    "message": "table.view"
+                }
+            },
             "expect": [
                 {
                     "role": "columnheader",

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { levelParam, MAX_SORT_LEVELS, sortLevels, sortParam } from './table-sort';
+import translations from '../../../crates/halogen/resources/lang/en.json';
+import { translator } from './i18n';
+import type { Panel } from './schema.gen';
+import { defaultLevels, levelParam, MAX_SORT_LEVELS, sortChoices, sortLevels, sortParam } from './table-sort';
+
+const t = translator({ panel: { locale: 'en' } as Panel, translations });
 
 describe('table sort', () => {
     it('writes each level in turn, a descending one after a dash', () => {
@@ -29,5 +34,48 @@ describe('table sort', () => {
         ];
         expect(sortLevels(sortParam(levels))).toEqual(levels);
         expect(sortLevels(undefined)).toEqual([]);
+    });
+
+    describe('the "Sort by" select', () => {
+        const columns = [
+            { name: 'title', label: 'Title', sortable: true },
+            { name: 'stage', label: 'Stage', sortable: true },
+            { name: 'slug', label: 'Slug', sortable: false },
+        ];
+        const stage = { name: 'stage', descending: false };
+        const published = { name: 'published_at', descending: true };
+
+        it('offers the default order and each sortable column both ways', () => {
+            const { choices } = sortChoices(columns, [], [], t);
+            expect(choices.map((choice) => choice.label)).toEqual([
+                'Default order',
+                'Title, ascending',
+                'Title, descending',
+                'Stage, ascending',
+                'Stage, descending',
+            ]);
+        });
+
+        // B5: a list sorted by its default of two levels showed a blank select, whose value matched no choice.
+        it('shows the default order for a sort that is the table’s default, of one level or several', () => {
+            const defaults = defaultLevels({
+                defaultSort: { column: 'stage', descending: false },
+                defaultSortThen: [{ column: 'published_at', descending: true }],
+            });
+            expect(defaults).toEqual([stage, published]);
+            const { choices, value } = sortChoices(columns, [stage, published], defaults, t);
+            expect(value).toBe('');
+            expect(choices.find((choice) => choice.value === value)?.label).toBe('Default order');
+        });
+
+        it('shows a sort of one sortable column as that column’s choice', () => {
+            expect(sortChoices(columns, [{ name: 'title', descending: true }], [stage], t).value).toBe('-title');
+        });
+
+        it('names any other sort in turn, as a choice of its own', () => {
+            const { choices, value } = sortChoices(columns, [{ name: 'title', descending: false }, stage], [], t);
+            expect(value).toBe('title,stage');
+            expect(choices.at(-1)).toEqual({ value: 'title,stage', label: 'Title, ascending, then Stage, ascending' });
+        });
     });
 });

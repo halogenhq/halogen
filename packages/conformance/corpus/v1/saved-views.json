@@ -141,12 +141,20 @@
                     "canShare": false
                 }
             },
-            "click": {
-                "role": "button",
-                "name": {
-                    "message": "table.views.label"
+            "click": [
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.view"
+                    }
+                },
+                {
+                    "role": "button",
+                    "name": {
+                        "message": "table.views.label"
+                    }
                 }
-            }
+            ]
         }
     ]
 }

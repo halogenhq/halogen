@@ -58,6 +58,19 @@ type Props = {
 type Naming = { kind: 'save' } | { kind: 'copy'; view: SavedView } | { kind: 'rename'; view: SavedView };
 
 /**
+ * Lays the table out as the user's own default view does when a visit without a query opens the list with it, before
+ * the menu ever opens. It draws nothing.
+ */
+export function SavedViewLayout({ views, onLayout }: Pick<Props, 'views' | 'onLayout'>) {
+    const { url } = usePage();
+    useEffect(() => {
+        const active = activeView(views.views, url);
+        if (active?.isDefault && active.isOwn && active.state.layout) onLayout(active.state.layout);
+    }, []);
+    return null;
+}
+
+/**
  * The list's Views menu: the user's own views and those that the team shares with them, each of which shows the list
  * with its query and lays its columns out as it does. The user saves the list as a view, and saves it into one of
  * theirs, renames it, opens the list with it, shares it when the resource's policy allows, or deletes it; a view that
@@ -75,11 +88,6 @@ export function SavedViewsMenu({ views, base, layout, onApply, onLayout }: Props
     // The view that the list shows, or the one that the user last applied and has changed the list from since.
     const selected = active ?? views.views.find((view) => view.id === chosen);
     const { mine, shared } = viewGroups(views.views);
-
-    // A visit without a query opens the list with the user's default view, whose columns lay out as it does.
-    useEffect(() => {
-        if (active?.isDefault && active.isOwn && active.state.layout) onLayout(active.state.layout);
-    }, []);
 
     const apply = (id: string) => {
         const view = views.views.find((candidate) => candidate.id === id);

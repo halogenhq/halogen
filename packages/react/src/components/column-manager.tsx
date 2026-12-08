@@ -11,6 +11,7 @@ import {
     type TableDensity,
     type TableLayout,
 } from '@halogenhq/core';
+import { cn } from 'cn';
 import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react';
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -26,20 +27,20 @@ import { useTranslator } from '@/lib/i18n';
 /** How much an arrow key in a column's width field changes it, in pixels. */
 const WIDTH_STEP = 16;
 
-/** The classes that list the columns in the number of columns the table asks for, from the `sm` breakpoint up. */
+/** The classes that list the columns in the number of columns the table asks for, as the manager has room for them. */
 const GRID_COLUMNS: Record<number, string> = {
     1: '',
-    2: 'sm:grid-cols-2',
-    3: 'sm:grid-cols-3',
-    4: 'sm:grid-cols-4',
+    2: '@xl:grid-cols-2',
+    3: '@xl:grid-cols-2 @4xl:grid-cols-3',
+    4: '@xl:grid-cols-2 @4xl:grid-cols-3 @6xl:grid-cols-4',
 };
 
-/** The dropdown's width for each number of columns, within the room beside its button. */
+/** The dropdown's width for each number of columns, from the panel's container widths, within the room beside it. */
 const DROPDOWN_WIDTHS: Record<number, string> = {
-    1: 'w-96',
-    2: 'w-[48rem]',
-    3: 'w-[72rem]',
-    4: 'w-[96rem]',
+    1: 'w-sm',
+    2: 'w-3xl',
+    3: 'w-5xl',
+    4: 'w-7xl',
 };
 
 /** The modal's width for each number of columns. */
@@ -62,8 +63,6 @@ type Props = {
     /** The width that a column renders at, in pixels, which pinning it keeps. */
     measure: (id: string) => number | undefined;
     onApply: (layout: TableLayout) => void;
-    /** Whether it mounts open, as it does when its trigger was pressed while its code loaded. */
-    defaultOpen?: boolean;
     className?: string;
 };
 
@@ -82,11 +81,10 @@ export function ColumnManager({
     managerColumns = 1,
     measure,
     onApply,
-    defaultOpen = false,
     className,
 }: Props) {
     const t = useTranslator();
-    const [open, setOpen] = useState(defaultOpen);
+    const [open, setOpen] = useState(false);
     const [draft, setDraft] = useState(layout);
     const change = (next: boolean) => {
         if (next) setDraft(layout);
@@ -121,7 +119,7 @@ export function ColumnManager({
                     <Columns3Icon />
                     {t('table.columns')}
                 </Button>
-                <DialogContent className={MODAL_WIDTHS[managerColumns]}>
+                <DialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
                     <DialogHeader>
                         <DialogTitle>{t('table.columns')}</DialogTitle>
                     </DialogHeader>
@@ -136,7 +134,7 @@ export function ColumnManager({
             <PopoverTrigger render={trigger} />
             <PopoverContent
                 align="end"
-                className={`${DROPDOWN_WIDTHS[managerColumns]} max-w-(--available-width) gap-3`}
+                className={cn('@container max-w-(--available-width) gap-3', DROPDOWN_WIDTHS[managerColumns])}
             >
                 {body}
                 <Separator />
@@ -163,7 +161,7 @@ function Draft({ columns, draft, gridColumns, measure, onChange }: DraftProps) {
     const ordered = orderedColumns(draft, names);
     return (
         <>
-            <ul className={`grid gap-x-6 gap-y-1 ${GRID_COLUMNS[gridColumns]}`} aria-label={t('table.columns')}>
+            <ul className={cn('grid gap-x-6 gap-y-1', GRID_COLUMNS[gridColumns])} aria-label={t('table.columns')}>
                 {ordered.map((name, index) => {
                     const column = byName.get(name)!;
                     const pinned = draft.pinned.includes(name);

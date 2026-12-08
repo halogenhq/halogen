@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    besideFrom,
     changedFilters,
     chosenSummary,
     defersFilters,
@@ -8,7 +9,6 @@ import {
     formFilterRecord,
     formFilterValue,
     filtersFormParts,
-    filtersLayoutOf,
     indicatorOf,
     isCollapsible,
     opensFilters,
@@ -36,11 +36,10 @@ const stage: Filter = {
 };
 
 describe('filters', () => {
-    it('show where the layout says, or without one, in a dropdown past three and above the list otherwise', () => {
-        expect(filtersLayoutOf([stage], 'dropdown')).toBe('dropdown');
-        expect(filtersLayoutOf([stage, stage, stage, stage], 'aboveContent')).toBe('aboveContent');
-        expect(filtersLayoutOf([stage, stage, stage], null)).toBe('aboveContent');
-        expect(filtersLayoutOf([stage, stage, stage, stage], undefined)).toBe('dropdown');
+    it('show where the layout says, behind the trigger where the region is too narrow to hold them beside the list', () => {
+        expect([besideFrom('dropdown'), besideFrom('modal')]).toEqual([null, null]);
+        expect([besideFrom('aboveContent'), besideFrom('belowContent')]).toEqual(['3xl', '3xl']);
+        expect([besideFrom('beforeContent'), besideFrom('afterContentCollapsible')]).toEqual(['4xl', '4xl']);
         expect([opensFilters('modal'), opensFilters('belowContent')]).toEqual([true, false]);
         expect([
             sidebarSide('beforeContentCollapsible'),
