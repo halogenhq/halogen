@@ -99,6 +99,7 @@ import { DataTablePagination, paginationSummary } from '@/components/data-table-
 import { DataTableScroll } from '@/components/data-table-scroll';
 import { AliasedIcon } from '@/components/icon';
 import { useIsBelow } from '@/components/patterns/use-breakpoint';
+import { RenderHook } from '@/components/render-hook';
 import { FiltersTrigger } from '@/components/filters/filters-button';
 import type { CellEdit } from '@/components/columns/cell-write';
 import { ColumnCell, isEditableColumn } from '@/components/columns/column-cell';
@@ -196,6 +197,9 @@ const FilterIndicators = lazy(() =>
         default: module.FilterIndicators,
     })),
 );
+const DataTableLive = lazy(() =>
+    import('@/components/data-table-live').then((module) => ({ default: module.DataTableLive })),
+);
 const DataTablePolling = lazy(() =>
     import('@/components/data-table-polling').then((module) => ({
         default: module.DataTablePolling,
@@ -272,6 +276,9 @@ export const RECORD_PROPS = [
     'filterIndicators',
     'searchCapped',
 ];
+
+/** How often a live list polls in a panel that no Reverb server reaches, in milliseconds. */
+const LIVE_POLLING = 15_000;
 
 /** The filter key under which the query carries the open tab, which the query string names `tab`. */
 const TAB = 'tab';
@@ -665,7 +672,9 @@ function ListTable({
     // A list that polls reloads its records alone, so its query, and with it the selection, stays. It pauses while a
     // save is in flight, which would otherwise race it for the save's toast (see `isWriting`).
     // A list that scrolls infinitely polls while it shows its first page alone, which a reload replaces.
-    const polling = resource.table.pollingInterval;
+    // A list of a panel that broadcasts refreshes as its records change, or polls when no Reverb server reaches it.
+    const live = !embedded ? resource.table.live : undefined;
+    const polling = resource.table.pollingInterval ?? (live && !panel.broadcasting ? LIVE_POLLING : undefined);
     const scrolledOn = infinite && records.data.length > records.per_page;
 
     // The browser remembers the user's last query of the list, which a visit from another page to the list without
@@ -1182,6 +1191,16 @@ function ListTable({
                 )}
                 {/* Hidden rather than gone while records are selected, so that the polling goes on. */}
                 <div className={cn('ms-auto flex shrink-0 items-center gap-2', selecting && 'hidden')}>
+                    {live && panel.broadcasting && (
+                        <Suspense>
+                            <DataTableLive
+                                resource={resource.slug}
+                                auto={!!live.auto}
+                                only={[...RECORD_PROPS, 'tabCounts']}
+                                reset={infinite ? RECORD_PROPS : undefined}
+                            />
+                        </Suspense>
+                    )}
                     {!!polling && (
                         <Suspense>
                             <DataTablePolling
@@ -1648,6 +1667,7 @@ function ListTable({
                 </div>
             )}
             {/* The tabs load beside the list, never around it, so that the list stays mounted as they do. */}
+            {!embedded && <RenderHook hook="listRecordsTabsStart" />}
             {tabbed && (
                 <Suspense
                     fallback={<Skeleton aria-hidden="true" className="h-9 w-64 max-w-full pointer-coarse:h-12" />}
@@ -1663,6 +1683,7 @@ function ListTable({
                     />
                 </Suspense>
             )}
+            {!embedded && <RenderHook hook="listRecordsTabsEnd" />}
             {tabbed ? (
                 <div role="tabpanel" id={`${tableId}-panel`} aria-labelledby={tabId(tab)} className="flex flex-col">
                     {list}

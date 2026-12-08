@@ -5,6 +5,7 @@ import { HeaderActions } from '@/components/actions/header-actions';
 import { RecordView } from '@/components/record-view';
 import { formWidth } from '@/components/resource-form';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
+import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
 import { useTranslator } from '@/lib/i18n';
@@ -48,18 +49,26 @@ export default function View({
             {/* One column, the record's and its managers', whose edges they share: the content width, or a read-only
                 form's own. */}
             <div className={cn('flex flex-col gap-region', !resource.infolist && formWidth(resource.form))}>
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
                 {!combined && view}
                 {relationManagers.length > 0 && (
-                    <RelationManagers
-                        tabs={relationManagers}
-                        resource={resource}
-                        record={record}
-                        readOnly
-                        content={combined ? { label: t('actions.view'), children: view } : undefined}
-                    />
+                    <>
+                        <RenderHook hook="relationManagerBefore" />
+                        <RelationManagers
+                            tabs={relationManagers}
+                            resource={resource}
+                            record={record}
+                            readOnly
+                            content={combined ? { label: t('actions.view'), children: view } : undefined}
+                        />
+                        <RenderHook hook="relationManagerAfter" />
+                    </>
                 )}
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );

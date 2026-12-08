@@ -10,6 +10,7 @@ import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { RelationManagers } from '@/components/relation-managers/relation-managers';
+import { RenderHook } from '@/components/render-hook';
 import { formWidth, ResourceForm } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets } from '@/components/widgets/widget';
@@ -48,17 +49,25 @@ export default function Edit({
         <SubNavigation items={subNavigation}>
             {/* One column, the form's and its managers', whose edges they share. */}
             <div className={cn('flex flex-col gap-region', formWidth(resource.form))}>
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
                 {!combined && form}
                 {relationManagers.length > 0 && (
-                    <RelationManagers
-                        tabs={relationManagers}
-                        resource={resource}
-                        record={record}
-                        content={combined ? { label: t('actions.edit'), children: form } : undefined}
-                    />
+                    <>
+                        <RenderHook hook="relationManagerBefore" />
+                        <RelationManagers
+                            tabs={relationManagers}
+                            resource={resource}
+                            record={record}
+                            content={combined ? { label: t('actions.edit'), children: form } : undefined}
+                        />
+                        <RenderHook hook="relationManagerAfter" />
+                    </>
                 )}
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );

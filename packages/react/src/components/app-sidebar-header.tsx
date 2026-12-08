@@ -7,6 +7,7 @@ import { SidebarToggle } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
+import { RenderHook } from '@/components/render-hook';
 import {
     Breadcrumb,
     BreadcrumbItem,
@@ -54,6 +55,7 @@ export function AppSidebarHeader({
 
     return (
         <header className="sticky top-0 z-shell flex h-topbar shrink-0 items-center gap-2 border-b bg-background px-page">
+            <RenderHook hook="topbarStart" />
             {toggle && (
                 <>
                     <SidebarToggle />
@@ -82,9 +84,12 @@ export function AppSidebarHeader({
                 <PageBreadcrumbs title={title} breadcrumbs={breadcrumbs} />
             )}
             <div className="ms-auto flex shrink-0 items-center gap-2">
+                <RenderHook hook="globalSearchBefore" />
                 <SearchField onOpen={onSearch} />
+                <RenderHook hook="globalSearchAfter" />
                 <DatabaseNotificationsTrigger placement="topbar" />
                 <NavUser placement="topbar" />
+                <RenderHook hook="topbarEnd" />
             </div>
         </header>
     );

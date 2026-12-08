@@ -9,6 +9,7 @@ import { builtinName } from '@/components/actions/builtin-actions';
 import { ResourceHeaderActions } from '@/components/actions/header-actions';
 import { CreateLink } from '@/components/create-link';
 import { DataTable, RECORD_PROPS } from '@/components/data-table';
+import { RenderHook } from '@/components/render-hook';
 import { SubNavigation } from '@/components/sub-navigation';
 import { Widgets, widgetProp } from '@/components/widgets/widget';
 import { Button } from '@/components/ui/button';
@@ -58,7 +59,10 @@ export default function Index({
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
+                <RenderHook hook="listRecordsTableBefore" />
                 <DataTable
                     resource={resource}
                     records={records}
@@ -85,7 +89,10 @@ export default function Index({
                             : undefined
                     }
                 />
+                <RenderHook hook="listRecordsTableAfter" />
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
             {simple && recordModal && (
                 <Suspense>

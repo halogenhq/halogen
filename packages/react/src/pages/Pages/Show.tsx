@@ -11,6 +11,7 @@ import { LockIcon } from 'lucide-react';
 import { PageHeaderActions } from '@/components/actions/page-header-actions';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
+import { RenderHook } from '@/components/render-hook';
 import { formWidth, hasWizard } from '@/components/resource-form';
 import { SubNavigation } from '@/components/sub-navigation';
 import { SubmitButton } from '@/components/submit-button';
@@ -94,11 +95,15 @@ export default function Show({
     return (
         <SubNavigation items={subNavigation}>
             <div className="flex flex-col gap-region">
+                <RenderHook hook="pageHeaderWidgetsBefore" />
                 <Widgets widgets={headerWidgets} />
+                <RenderHook hook="pageHeaderWidgetsAfter" />
                 {form}
                 {isProfile && <UpdatePasswordForm />}
                 {table && <TableWidget data={table} name="table" prop="table" />}
+                <RenderHook hook="pageFooterWidgetsBefore" />
                 <Widgets widgets={footerWidgets} />
+                <RenderHook hook="pageFooterWidgetsAfter" />
             </div>
         </SubNavigation>
     );
