@@ -292,6 +292,34 @@ describe('FormRenderer layout', () => {
         });
     });
 
+    it('starts the controls of a row at one height, whatever their headings and affixes hold (B9)', async () => {
+        const schema = [
+            { component: 'TextInput', name: 'title', label: 'Title', required: false },
+            { component: 'TextInput', name: 'slug', label: 'Slug', required: true, hint: 'In the URL', prefix: '/' },
+            {
+                component: 'DateTimePicker',
+                name: 'published_at',
+                label: 'Published at',
+                required: false,
+                withoutTime: true,
+                inputWidth: '10rem',
+            },
+        ] as AnyComponent[];
+        renderForm(undefined, schema);
+        const heading = (label: string) => screen.getByText(label, { selector: 'label' }).closest('div')!;
+        // Each heading is a row one label line high at least, which the mark, the hint and its icons never grow.
+        for (const label of ['Title', 'Slug', 'Published at']) expect(heading(label).className).toContain('min-h-5');
+        expect(screen.getByText('In the URL').parentElement!.className).toContain('h-5');
+        expect(heading('Slug').querySelector('[aria-hidden="true"]')!.className).toContain('leading-none');
+        // A date's input is as high as a text input and an affixed one.
+        const date = await screen.findByLabelText('Published at');
+        expect(date.className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(screen.getByLabelText('Title').className).toMatch(/(^|\s)h-8(\s|$)/);
+        expect(screen.getByLabelText('Slug').closest('[data-slot="input-group"]')!.className).toMatch(
+            /(^|\s)h-8(\s|$)/,
+        );
+    });
+
     it('puts the label beside the input of a field that asks, and of each field in a layout that asks', () => {
         const schema = [
             { component: 'TextInput', name: 'title', label: 'Title', required: false },
