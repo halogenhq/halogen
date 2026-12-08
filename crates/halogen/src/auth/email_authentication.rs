@@ -204,7 +204,11 @@ mod tests {
     #[test]
     fn a_code_is_six_digits() {
         let codes: Vec<_> = (0..50).map(|_| generate_code().unwrap()).collect();
-        assert!(codes.iter().all(|code| code.len() == 6 && code.bytes().all(|byte| byte.is_ascii_digit())));
+        assert!(
+            codes
+                .iter()
+                .all(|code| code.len() == 6 && code.bytes().all(|byte| byte.is_ascii_digit()))
+        );
         assert!(codes.iter().any(|code| code != &codes[0]));
     }
 }
