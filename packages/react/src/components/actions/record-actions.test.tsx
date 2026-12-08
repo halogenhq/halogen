@@ -644,6 +644,23 @@ describe('ActionGroupMenu', () => {
         ]);
     });
 
+    it("aligns a section's label with its items at the start, in a cell that aligns at the end (B11)", async () => {
+        render(
+            <div className="text-end">
+                <ActionGroupMenu
+                    group={{ group: [archive, { group: [publish], label: 'Review' }] }}
+                    states={{ archive: {}, publish: {} }}
+                    onRun={() => {}}
+                />
+            </div>,
+        );
+        await openMenu(screen.getByRole('button', { name: 'Open actions' }));
+        const menu = await screen.findByRole('menu');
+        expect(menu.className).toContain('text-start');
+        expect(menu.className).toContain('w-max!');
+        expect(menu.contains(screen.getByText('Review'))).toBe(true);
+    });
+
     it('leaves out a section whose actions the record shows none of', async () => {
         render(
             <ActionGroupMenu
