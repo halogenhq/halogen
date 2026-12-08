@@ -7640,13 +7640,15 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
             ::core::result::Result::Ok(::core::option::Option::None)
         }
 
-        /// `builder`'s records that match each term of `search` in one of `columns`, in the table's
-        /// search mode: a full-text table's text columns through its index, ordered by relevance,
-        /// and the engine's records for a table that searches its model's search engine, when every
-        /// field that the engine matches is one of `columns`.
+        /// `builder`'s records that match each term of `search` in one of `columns`, the columns of
+        /// `global` that the user may search, in the table's search mode: a full-text table's index,
+        /// ordered by relevance, when `columns` hold the text columns that it covers, and the
+        /// engine's records for a table that searches its model's search engine, when every field
+        /// that the engine matches is one of `columns`.
         async fn global_searched(
             builder: ::laravel::db::Builder<ResourceModel>,
             table: &::halogen::table::Table<ResourceModel>,
+            global: &::halogen::global_search::GlobalSearch<ResourceModel>,
             columns: &[::halogen::global_search::GlobalSearchColumn],
             search: &str,
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
@@ -7655,13 +7657,14 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
             if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) && #engine_covers {
                 return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
             }
-            let is_full_text = matches!(mode, SearchMode::FullText);
+            let index = global.full_text_columns(table, is_text_column);
             let terms = table.search_terms(search);
-            let (texts, others): (::std::vec::Vec<&str>, ::std::vec::Vec<&str>) = columns
+            let others: ::std::vec::Vec<&str> = columns
                 .iter()
                 .filter(|column| column.relation().is_none())
                 .map(::halogen::global_search::GlobalSearchColumn::name)
-                .partition(|name| is_full_text && is_text_column(name) && table.is_search_folded(name));
+                .filter(|name| index.as_ref().is_none_or(|index| !index.contains(name)))
+                .collect();
             let related: ::std::vec::Vec<_> = columns.iter().filter(|column| column.relation().is_some()).collect();
             let term_mode = match mode {
                 SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
@@ -7679,16 +7682,16 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
                 }
                 each_term.push(::laravel::db::any(conditions));
             }
-            if !is_full_text {
+            let ::core::option::Option::Some(index) = index else {
                 return ::core::result::Result::Ok(each_term.into_iter().fold(builder, |builder, condition| builder.filter(condition)));
-            }
+            };
             let mut branches: ::std::vec::Vec<::laravel::db::Condition> =
-                full_text_match(table, &texts, &terms)?.into_iter().collect();
+                full_text_match(table, &index, &terms)?.into_iter().collect();
             if !others.is_empty() || !related.is_empty() {
                 branches.push(::laravel::db::all(each_term));
             }
             let builder = builder.filter(::laravel::db::any(branches));
-            ::core::result::Result::Ok(match relevance_in(table, &texts, search)? {
+            ::core::result::Result::Ok(match relevance_in(table, &index, search)? {
                 ::core::option::Option::Some((relevance, direction)) => builder.order_by(relevance.order(direction)),
                 ::core::option::Option::None => builder,
             })
@@ -7722,7 +7725,7 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
                 }
                 let scope = self.current_scope();
                 let builder = trashed_scope(scoped(user, scope), ::core::option::Option::None);
-                let builder = global_searched(builder, &table, &columns, search).await?;
+                let builder = global_searched(builder, &table, &global, &columns, search).await?;
                 let builder = #modify.limit(global.limit());
                 let records = trace.query(builder.get()).await?;
                 let actions: ::std::vec::Vec<::halogen::action::UrlAction<ResourceModel>> = #actions;
