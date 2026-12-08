@@ -85,7 +85,10 @@ export function DateRangePickerField({
             >
                 <div ref={setRow} className="flex flex-wrap items-start gap-x-3 gap-y-2">
                     {ends.map(({ field, parts, change, isEnd }) => {
-                        const chooseLabel = t('forms.fields.date.choose', { label: field.component.label });
+                        // The start's button is the range's own trigger, named by the range; the end's by its column.
+                        const chooseLabel = t('forms.fields.date.choose', {
+                            label: isEnd ? field.component.label : component.label,
+                        });
                         const describedBy =
                             [zoneId, helperId, field.ariaDescribedBy].filter(Boolean).join(' ') || undefined;
                         return (
