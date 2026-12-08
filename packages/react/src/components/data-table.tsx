@@ -355,24 +355,28 @@ const VISIBLE_FROM: Record<ContainerSize, string> = {
 
 /**
  * A list's table. A client-side table, `clientSide` in its schema, sorts and searches its records in the browser once
- * the features that do it have loaded, and the server does until then.
+ * the features that do it have loaded, in a chunk of their own, and the server does until then. The table is drawn
+ * from the first paint either way, and built again with those features once they arrive, since TanStack takes a
+ * table's features as it creates it.
  */
 export function DataTable(props: Props) {
-    const server = <ListTable {...props} />;
-    if (!props.resource.table.clientSide || props.embedded) return server;
-    return (
-        <Suspense fallback={server}>
-            <ClientDataTable {...props} />
-        </Suspense>
-    );
+    const client = useClientTable(!!props.resource.table.clientSide && !props.embedded);
+    return <ListTable key={client ? 'client' : 'server'} {...props} client={client} />;
 }
 
-/** A client-side table, once what sorts and searches its records in the browser has loaded, in a chunk of its own. */
-const ClientDataTable = lazy(() =>
-    import('@/lib/client-table-features').then((module) => ({
-        default: (props: Props) => <ListTable {...props} client={module.clientTable} />,
-    })),
-);
+/** What sorts and searches a client-side table's records in the browser, once its chunk has loaded. */
+function useClientTable(enabled: boolean): ClientTable | undefined {
+    const [client, setClient] = useState<ClientTable>();
+    useEffect(() => {
+        if (!enabled) return;
+        let live = true;
+        void import('@/lib/client-table-features').then((module) => live && setClient(module.clientTable));
+        return () => {
+            live = false;
+        };
+    }, [enabled]);
+    return enabled ? client : undefined;
+}
 
 function ListTable({
     resource,
