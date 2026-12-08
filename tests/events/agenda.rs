@@ -15,6 +15,7 @@ use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{error_names, input, meetup};
 
@@ -81,7 +82,7 @@ async fn a_has_many_repeater_describes_its_item_form_to_the_page(app: Applicatio
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let agenda = create.form_field("agenda_items");
@@ -134,7 +135,7 @@ async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Ap
             "Rust Hanoi",
             json!([slot(None, "Doors open", 15), slot(None, "Talks", 90)]),
         ))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = crate::saved("Rust Hanoi").await?;
@@ -143,7 +144,7 @@ async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Ap
     let doors = key_of(&saved, "Doors open").await?;
     app.halogen()
         .edit::<MeetupResource>(saved.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("record.agenda_items.0.id", doors)
@@ -184,7 +185,7 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
                 ]),
             ),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
     assert_eq!(
@@ -201,7 +202,7 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
     // An update that leaves the field out leaves the records as they are.
     app.halogen()
         .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi 2027", json!({})))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(agenda(&saved).await?.len(), 4);
@@ -221,7 +222,7 @@ async fn an_item_creates_a_record_unless_it_carries_the_key_of_one_of_the_record
             saved.id,
             with_agenda("Rust Hanoi", json!([slot(Some(keynote), "Stolen", 5)])),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(agenda(&saved).await?, ordered(&[("Stolen", 5)]));
@@ -249,7 +250,7 @@ async fn each_item_is_validated_and_its_errors_name_it(app: Application) -> lara
                 ]),
             ),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(
@@ -274,7 +275,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     let refused = app
         .halogen()
         .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([late])))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&refused), ["agenda_items.0.starts_at"]);
@@ -287,7 +288,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     on_step["starts_at"] = json!("19:05");
     app.halogen()
         .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([on_step])))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
     let slots = saved.agenda_items().get().await?;
@@ -299,7 +300,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     app.halogen()
         .under::<MeetupResource>(saved.id)
         .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Q&A", "starts_at": "20:02" }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
@@ -318,7 +319,7 @@ async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> larav
             saved.id,
             with_agenda("Renamed", json!([slot(Some(doors), "Doors open", 15)])),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Renamed");
@@ -331,13 +332,13 @@ async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> larav
             saved.id,
             with_agenda("Renamed again", json!([slot(Some(doors), "Doors", 15)])),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from(&edit)
         .await;
     refused.assert_redirect_to(&edit);
     app.halogen()
         .edit::<MeetupResource>(saved.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
@@ -367,13 +368,13 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
             saved.id,
             with_agenda("Renamed", json!([slot(Some(doors), "Doors", 30)])),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .await;
     refused.assert_redirect_to(&edit);
     app.halogen()
         .edit::<MeetupResource>(saved.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
@@ -390,7 +391,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
                 json!([slot(Some(keynote), "Keynote", 30), slot(Some(doors), "Doors open", 15)]),
             ),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(&edit);
     assert_eq!(agenda(&saved).await?, ordered(&[("Keynote", 30), ("Doors open", 15)]));
@@ -399,7 +400,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
         .store_raw::<MeetupResource>(with_agenda("Denied", json!([slot(None, "Doors open", 15)])))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/meetups/create")
         .await
         .assert_redirect_to("/admin/meetups/create");
@@ -425,14 +426,14 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
 
     panel
         .call_action::<MeetupResource, DeleteAction>(planned.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/meetups")
         .await
         .assert_forbidden()
         .assert_see("The editors set the programme: they clear its agenda first.");
     panel
         .call_bulk_action::<MeetupResource, DeleteBulkAction>([planned.id, confirmed.id, empty.id], ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/meetups")
         .follow_redirects()
         .await
@@ -442,14 +443,14 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
 
     panel
         .call_action::<MeetupResource, DeleteAction>(confirmed.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/meetups")
         .await
         .assert_forbidden()
         .assert_see("Its agenda has a confirmed slot, which can't be removed, only rescheduled.");
     panel
         .call_action::<MeetupResource, DeleteAction>(planned.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/meetups")
         .await
         .assert_redirect();
@@ -470,7 +471,7 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
             saved.id,
             with_agenda("Rust Hanoi", json!([slot(Some(doors), "Doors open", 30)])),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let item =
@@ -491,7 +492,7 @@ async fn more_records_than_the_repeater_processes_are_a_413(app: Application) ->
     let items = json!(vec![slot(None, "Talk", 10); 501]);
     app.halogen()
         .store_raw::<MeetupResource>(with_agenda("Crowded", items))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .header("precognition", "true")
         .await
@@ -507,7 +508,7 @@ async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<
     let page = app
         .halogen()
         .edit::<MeetupResource>(meetup.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     Ok(page
@@ -528,7 +529,7 @@ async fn stale_save(app: &Application, meetup: &Meetup, version: &Value, (doors,
     body["version"] = version.clone();
     app.halogen()
         .update_raw::<MeetupResource>(meetup.id, body)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -548,7 +549,7 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
             keys.1,
             json!({ "title": "Talks", "starts_at": "18:30", "minutes": 120 }),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let current = version_on_edit(&app, &saved).await?;

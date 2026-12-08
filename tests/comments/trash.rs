@@ -13,13 +13,14 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, pending_comment, staff};
 
 /// Puts `comment` in the trash as a moderator does from its row.
 async fn trash(app: &Application, comment: i64) -> laravel::Result<()> {
     app.halogen()
         .call_action::<CommentResource, DeleteAction>(comment, ())
-        .acting_as(&staff(Role::Moderator).await?)
+        .acting_as_staff(&staff(Role::Moderator).await?)
         .from("/admin/comments")
         .await
         .assert_redirect();
@@ -36,7 +37,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
     let events = event::fake();
     app.halogen()
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -52,7 +53,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
         app.halogen()
             .query(query)
             .index::<CommentResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
     list(None)
         .await
@@ -79,7 +80,7 @@ async fn a_moderators_delete_puts_the_comment_in_the_trash_out_of_the_queue(app:
     // A comment in the trash is deleted once.
     app.halogen()
         .call_action::<CommentResource, DeleteAction>(deleted.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     Ok(())
@@ -102,7 +103,7 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
         app.halogen()
             .query([("filter[trashed]", "0")])
             .index::<CommentResource>()
-            .acting_as(user)
+            .acting_as_staff(user)
     };
     trashed(&editor)
         .await
@@ -117,19 +118,19 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
 
     app.halogen()
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     app.halogen()
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
 
     let events = event::fake();
     app.halogen()
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -140,18 +141,18 @@ async fn editors_restore_and_admins_delete_for_good(app: Application) -> laravel
     // Only a comment in the trash is restored or deleted for good.
     app.halogen()
         .call_action::<CommentResource, RestoreAction>(comment.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     app.halogen()
         .call_action::<CommentResource, ForceDeleteAction>(comment.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_forbidden();
 
     app.halogen()
         .call_action::<CommentResource, ForceDeleteAction>(unwanted.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -171,7 +172,7 @@ async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> larav
     let restore = app
         .halogen()
         .call_action::<CommentResource, DeleteAction>(comment.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -185,7 +186,7 @@ async fn an_editors_delete_is_restored_from_its_toast(app: Application) -> larav
     assert!(Comment::find_or_fail(comment.id).await?.deleted_at.is_some());
 
     app.post(&restore)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .json(json!({}))
         .from("/admin/comments")
         .follow_redirects()
@@ -208,7 +209,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
 
     app.halogen()
         .call_bulk_action::<CommentResource, DeleteBulkAction>([first], ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -219,16 +220,16 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     let undo = app
         .halogen()
         .call_bulk_action::<CommentResource, DeleteBulkAction>([second, third], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/comments")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Deleted 2.")
         .undo_url();
-    app.post(&undo).acting_as(&moderator).await.assert_not_found();
+    app.post(&undo).acting_as_staff(&moderator).await.assert_not_found();
     app.post(&undo)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -242,7 +243,7 @@ async fn a_bulk_delete_is_restored_from_its_toast_for_whom_may_restore(app: Appl
     // The selection's Restore takes the trash's comments out of it, and refuses the others.
     app.halogen()
         .call_bulk_action::<CommentResource, RestoreBulkAction>([first, second], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -264,12 +265,12 @@ async fn a_posts_comments_page_deletes_into_the_trash_and_leaves_it_out(app: App
 
     comments
         .call_action::<DeleteAction>(gone.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     assert!(Comment::find_or_fail(gone.id).await?.deleted_at.is_some());
 
-    let page = comments.page().acting_as(&moderator).await.assert_halogen();
+    let page = comments.page().acting_as_staff(&moderator).await.assert_halogen();
     let shown: Vec<i64> = page
         .prop(&format!("{}.records.data", comments.prop()))
         .and_then(Value::as_array)

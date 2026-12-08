@@ -21,6 +21,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan};
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{error_names, meetup};
 
@@ -61,7 +62,7 @@ async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Applicatio
     let index = app
         .halogen()
         .index::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     index.assert_record_action_visible::<AddSpeakers>(saved.id);
@@ -88,7 +89,7 @@ async fn the_actions_open_a_slide_over_with_at_least_one_speaker(app: Applicatio
     // At least one speaker, appended at the end of the lineup.
     app.halogen()
         .call_action::<MeetupResource, AddSpeakers>(saved.id, adding(vec![]))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
@@ -107,7 +108,7 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
     let refused = app
         .halogen()
         .call_action::<MeetupResource, AddSpeakers>(saved.id, invalid())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&refused), INVALID);
@@ -116,12 +117,12 @@ async fn a_record_actions_items_are_validated_and_keep_only_their_fields(app: Ap
     let added = app
         .halogen()
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await;
     added.assert_redirect();
     app.halogen()
         .index::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&added)
         .await
         .assert_halogen()
@@ -141,7 +142,7 @@ async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Appl
     let refused = app
         .halogen()
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], invalid())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&refused), INVALID);
@@ -149,7 +150,7 @@ async fn a_bulk_actions_items_are_validated_and_keep_only_their_fields(app: Appl
 
     app.halogen()
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, saigon.id], with_extra_fields())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     for key in [hanoi.id, saigon.id] {
@@ -171,7 +172,7 @@ async fn a_touring_speaker_joins_every_upcoming_meetup(app: Application) -> lara
     app.halogen()
         .filter_named("upcoming", true)
         .call_bulk_action_on_matching::<MeetupResource, AddSpeakersToSelected>(adding(vec![speaker("Linh", 30, None)]))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     for key in [hanoi.id, saigon.id] {
@@ -190,14 +191,14 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
     let saved = meetup("Rust Hanoi").await?;
     app.halogen()
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<AddSpeakers>(saved.id);
     // The row doesn't offer it, so a forced request is forbidden.
     app.halogen()
         .call_action::<MeetupResource, AddSpeakers>(saved.id, with_extra_fields())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
 
@@ -206,13 +207,13 @@ async fn only_the_community_team_adds_speakers(app: Application) -> laravel::Res
     let skipped = app
         .halogen()
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([saved.id], with_extra_fields())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from(&index)
         .await;
     skipped.assert_redirect_to(&index);
     app.halogen()
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .with_cookies_from(&skipped)
         .await
         .assert_halogen()
@@ -234,14 +235,14 @@ async fn a_tour_goes_on_every_selected_meetup_or_on_none(app: Application) -> la
     let refused = app
         .halogen()
         .call_bulk_action::<MeetupResource, AddSpeakersToSelected>([hanoi.id, full.id], with_extra_fields())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from(&index)
         .await;
     refused.assert_redirect_to(&index);
     let page = app
         .halogen()
         .index::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&refused)
         .await;
     let page = page.assert_halogen();
@@ -390,7 +391,7 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     .await?;
     app.halogen()
         .index::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_visible::<ReplicateAction>(march.id)
@@ -400,7 +401,7 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     let copied = app
         .halogen()
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await;
     let april = Meetup::first_where(Meetup::id.ne(march.id)).await?.expect("the copy");
     copied.assert_redirect_to(app.halogen().edit_url::<MeetupResource>(april.id));
@@ -417,13 +418,13 @@ async fn a_meetup_is_duplicated_as_next_months_through_its_form(app: Application
     let viewer = staff(Role::Viewer).await?;
     app.halogen()
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<ReplicateAction>(march.id);
     app.halogen()
         .call_action::<MeetupResource, ReplicateAction>(march.id, ())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_eq!(Meetup::query().count().await?, 2);

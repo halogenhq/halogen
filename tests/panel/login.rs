@@ -9,7 +9,8 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{event, task};
 
-use crate::support::staff;
+use crate::support::ActingAsStaff;
+use crate::support::{CHALLENGE, pass_challenge, staff};
 
 #[laravel::test]
 async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()> {
@@ -21,18 +22,24 @@ async fn staff_log_in_through_the_panel(app: Application) -> laravel::Result<()>
         .assert_unprocessable()
         .assert_invalid(&["email"]);
 
+    // The password leads to the second factor, which logs the editor in.
     let login = app
         .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
         .await;
-    login.assert_redirect_to("/admin");
-    app.get("/admin").with_cookies_from(&login).await.assert_ok();
+    app.get("/admin")
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/admin/login");
+    let session = pass_challenge(&app, &login, &editor).await;
+    session.assert_redirect_to("/admin");
+    app.get("/admin").with_cookies_from(&session).await.assert_ok();
 
     // The address is looked up as its field trims it, as a paste with a trailing space leaves it.
     app.post("/admin/login")
         .json(json!({ "email": format!("  {}  ", editor.email), "password": "password" }))
         .await
-        .assert_redirect_to("/admin");
+        .assert_redirect_to(CHALLENGE);
     Ok(())
 }
 
@@ -59,15 +66,18 @@ async fn the_login_form_shows_the_staff_notice_above_its_fields(app: Application
 async fn logged_in_staff_skip_the_login_page_and_return_to_the_intended_page(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
     app.get("/admin/login")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect_to("/admin");
 
     let guest = app.halogen().index::<StaffResource>().await;
     guest.assert_redirect_to("/admin/login");
-    app.post("/admin/login")
+    let login = app
+        .post("/admin/login")
         .with_cookies_from(&guest)
         .json(json!({ "email": admin.email, "password": "password" }))
+        .await;
+    pass_challenge(&app, &login, &admin)
         .await
         .assert_redirect_to("/admin/staff");
     Ok(())
@@ -108,13 +118,13 @@ async fn a_sixth_failed_login_keeps_the_form_and_names_the_wait(app: Application
 
 #[laravel::test]
 async fn one_address_that_tries_many_accounts_is_throttled_after_the_fifth(app: Application) -> laravel::Result<()> {
-    // The whole newsroom logs in from the office's one address: a success doesn't count.
+    // The whole newsroom logs in from the office's one address: a password that passes doesn't count.
     for _ in 0..6 {
         let member = staff(Role::Author).await?;
         app.post("/admin/login")
             .json(json!({ "email": member.email, "password": "password" }))
             .await
-            .assert_redirect_to("/admin");
+            .assert_redirect_to(CHALLENGE);
     }
 
     // A password tried on 30 accounts, a bcrypt each, stops after the fifth, whatever the account.
@@ -166,12 +176,16 @@ async fn make_halogen_user_creates_a_staff_member_who_logs_in(app: Application) 
     .await
     .assert_successful()
     .assert_error_output_contains("Created linh@theforge.example.");
+    // The new editor logs in, and sets up a second factor before anything else.
     let login = app
         .post("/admin/login")
         .json(json!({ "email": "linh@theforge.example", "password": "a long secret" }))
         .await;
     login.assert_redirect_to("/admin");
-    app.get("/admin").with_cookies_from(&login).await.assert_ok();
+    app.get("/admin")
+        .with_cookies_from(&login)
+        .await
+        .assert_redirect_to("/admin/multi-factor-authentication/set-up");
 
     // It asks for what it isn't given, the password without showing it, and refuses a taken address.
     app.command("make:halogen-user --verified")

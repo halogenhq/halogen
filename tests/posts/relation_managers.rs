@@ -13,6 +13,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::draft;
 
 /// The titles of the records of a manager's table, in its order.
@@ -59,13 +60,13 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
     let from = tags.page_url();
 
     tags.link::<AttachAction>([rust.id, laravel.id])
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&from)
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Attached.");
-    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    let page = tags.page().acting_as_staff(&editor).await.assert_halogen();
     let mut shown = titles(&page, &tags.prop(), "name");
     shown.sort();
     assert_eq!(shown, ["Laravel", "Rust"]);
@@ -90,21 +91,21 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
         json!({ "titleAttribute": "name", "preload": true })
     );
     tags.link::<AttachAction>(Vec::<i64>::new())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_status(422);
 
     // An attached tag isn't offered again, nor attached twice.
-    let options = tags.linkable::<AttachAction>("").acting_as(&editor).await.json();
+    let options = tags.linkable::<AttachAction>("").acting_as_staff(&editor).await.json();
     assert_eq!(options, json!([]));
     tags.link::<AttachAction>([rust.id])
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_status(422);
 
     let events = event::fake();
     tags.call_action::<DetachAction>(rust.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&from)
         .await
         .assert_redirect();
@@ -116,7 +117,7 @@ async fn an_editor_attaches_creates_and_detaches_a_posts_tags(app: Application) 
 
     // A tag created through the manager is attached to the post.
     tags.store(FormData::new().set(Tag::name, "React").set(Tag::handle, "react"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&from)
         .await
         .assert_redirect();
@@ -143,7 +144,7 @@ async fn a_viewer_reads_the_tags_page_and_changes_nothing(app: Application) -> l
 
     // The page is one of the post's, which the viewer may view, and the tag policy keeps every row's
     // write from them.
-    let page = tags.page().acting_as(&viewer).await.assert_halogen();
+    let page = tags.page().acting_as_staff(&viewer).await.assert_halogen();
     page.component("Halogen/Resources/Related")
         .equals("relation.name", "tags")
         .equals(
@@ -153,7 +154,7 @@ async fn a_viewer_reads_the_tags_page_and_changes_nothing(app: Application) -> l
     assert_eq!(titles(&page, &tags.prop(), "name"), ["Rust"]);
 
     tags.call_action::<DetachAction>(rust.id, ())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from(&from)
         .follow_redirects()
         .await
@@ -184,7 +185,7 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
     let from = tags.page_url();
 
     // The row offers neither Edit nor Detach, which the tag policy's `update` denies to writers.
-    let page = tags.page().acting_as(&author).await.assert_halogen();
+    let page = tags.page().acting_as_staff(&author).await.assert_halogen();
     let states = page
         .prop(&format!("{}.recordActions", tags.prop()))
         .expect("the rows' actions");
@@ -192,14 +193,14 @@ async fn a_writer_neither_attaches_nor_detaches_a_tag(app: Application) -> larav
 
     let events = event::fake();
     tags.call_action::<DetachAction>(rust.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&from)
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Danger, "The editors curate the tags.");
     tags.link::<AttachAction>([laravel.id])
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&from)
         .follow_redirects()
         .await
@@ -232,7 +233,7 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
     // The toolbar detaches the selection, which each editor's row allows.
-    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    let page = tags.page().acting_as_staff(&editor).await.assert_halogen();
     page.equals(
         &format!("{}.resource.table.toolbarActions.0.name", tags.prop()),
         "detach",
@@ -241,7 +242,7 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
 
     // A writer's selection is refused row by row, and nothing is detached.
     tags.call_bulk_action::<DetachBulkAction>([rust.id, laravel.id], ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .submitted_from(&tags.page_url())
         .await
         .assert_redirect();
@@ -249,7 +250,7 @@ async fn an_editor_retags_a_post_by_detaching_several_tags_at_once(app: Applicat
 
     let events = event::fake();
     tags.call_bulk_action::<DetachBulkAction>([rust.id, laravel.id], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&tags.page_url())
         .await
         .assert_redirect();
@@ -283,7 +284,7 @@ async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Applicatio
         .relation_manager::<PostResource, TagsRelationManager>(post.id);
 
     // The picker loads its first tags as the modal opens.
-    let page = tags.page().acting_as(&editor).await.assert_halogen();
+    let page = tags.page().acting_as_staff(&editor).await.assert_halogen();
     page.equals(
         &format!(
             "{}.resource.table.headerActions.1.schema.0.relationship.preload",
@@ -300,15 +301,23 @@ async fn the_attach_picker_finds_a_tag_by_its_handle_or_its_name(app: Applicatio
             .map(|option| option["label"].as_str().unwrap_or_default().to_owned())
             .collect()
     };
-    let by_handle = tags.linkable::<AttachAction>("wasm").acting_as(&editor).await.json();
+    let by_handle = tags
+        .linkable::<AttachAction>("wasm")
+        .acting_as_staff(&editor)
+        .await
+        .json();
     assert_eq!(labels(by_handle), ["WebAssembly"]);
-    let by_name = tags.linkable::<AttachAction>("Rus").acting_as(&editor).await.json();
+    let by_name = tags
+        .linkable::<AttachAction>("Rus")
+        .acting_as_staff(&editor)
+        .await
+        .json();
     assert_eq!(labels(by_name), ["Rust"]);
-    let all = tags.linkable::<AttachAction>("").acting_as(&editor).await.json();
+    let all = tags.linkable::<AttachAction>("").acting_as_staff(&editor).await.json();
     assert_eq!(labels(all), ["Rust", "WebAssembly"]);
 
     tags.link::<AttachAction>([wasm.id])
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&tags.page_url())
         .await
         .assert_redirect();

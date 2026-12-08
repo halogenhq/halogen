@@ -12,6 +12,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::names;
 
 /// The SQL of the queries from now on, read as `Queries` reads it: in lowercase, with its
@@ -57,7 +58,7 @@ async fn list(app: &Application) -> laravel::Result<(User, Post, AssertableHalog
     let page = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     Ok((editor, post, page))
@@ -115,7 +116,7 @@ async fn the_tags_are_labelled_with_one_query(app: Application) -> laravel::Resu
     let edit = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
 
@@ -149,7 +150,7 @@ async fn a_visit_between_the_posts_pages_sends_the_schema_and_the_sidebar_once(
     let mut kept: Vec<String> = page.metadata.once_props.keys().cloned().collect();
     let visit = |url: String, kept: &[String]| {
         app.get(url)
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("x-inertia", "true")
             .header("x-inertia-version", &page.version)
             .header("x-inertia-except-once-props", kept.join(","))

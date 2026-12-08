@@ -21,6 +21,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::boot_check::boot_report;
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[test]
@@ -147,7 +148,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 ) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
-    let dashboard = app.get("/admin").acting_as(&author).await;
+    let dashboard = app.get("/admin").acting_as_staff(&author).await;
     let shell = dashboard.assert_halogen();
     shell.equals(
         "panel.renderHooks",
@@ -189,7 +190,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 /// The sidebar's item labelled `label` that `role` sees, if any.
 async fn sidebar_item(app: &Application, role: Role, label: &str) -> laravel::Result<Option<Value>> {
     let user = staff(role).await?;
-    let dashboard = app.get("/admin").acting_as(&user).await;
+    let dashboard = app.get("/admin").acting_as_staff(&user).await;
     let groups = dashboard
         .assert_halogen()
         .prop("panel.navigation")

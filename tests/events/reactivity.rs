@@ -8,6 +8,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use super::meetup;
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, staff};
 
 /// A venue whose room holds `capacity` people.
@@ -27,7 +28,7 @@ async fn choosing_a_venue_fills_the_capacity_without_writing(app: Application) -
                 .set(Meetup::capacity, 30),
         )
         .set(Meetup::venue_id, hall.id)
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_set(Meetup::capacity, 120)
         .assert_not_set(Meetup::title);
@@ -42,7 +43,7 @@ async fn clearing_the_venue_keeps_the_capacity(app: Application) -> laravel::Res
     app.halogen()
         .form_state::<MeetupResource>(FormData::new().set(Meetup::capacity, 30))
         .set(Meetup::venue_id, None::<i64>)
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_not_set(Meetup::capacity);
     Ok(())
@@ -57,7 +58,7 @@ async fn the_edit_page_fills_the_capacity_of_its_record(app: Application) -> lar
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id)
         .set(Meetup::venue_id, hall.id)
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_set(Meetup::capacity, 80);
     let talk = Meetup::find(talk.id).await?.expect("the meetup");
@@ -74,7 +75,7 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
         app.halogen()
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
-            .acting_as(&author)
+            .acting_as_staff(&author)
     };
     change().await.assert_forbidden();
     change().record(talk.id).await.assert_forbidden();
@@ -83,7 +84,7 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id + 1_000)
         .set(Meetup::venue_id, hall.id)
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_not_found();
     Ok(())
@@ -95,7 +96,7 @@ async fn only_a_live_field_runs_a_hook(app: Application) -> laravel::Result<()> 
     app.halogen()
         .form_state::<MeetupResource>(FormData::new())
         .set(Meetup::title, "Rust Hanoi")
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_not_found();
     Ok(())
@@ -107,7 +108,7 @@ async fn the_venue_select_is_live(app: Application) -> laravel::Result<()> {
     let page = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_halogen();
     assert_eq!(page.form_field("venue_id")["live"], serde_json::json!({}));
@@ -125,14 +126,14 @@ async fn live_changes_share_the_live_validation_throttle(app: Application) -> la
         app.halogen()
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
-            .acting_as(&organiser)
+            .acting_as_staff(&organiser)
     };
     for _ in 0..59 {
         change().await.assert_ok();
     }
     app.halogen()
         .store::<MeetupResource>(FormData::new())
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .header("accept", "application/json")
         .header("precognition", "true")
         .header("precognition-validate-only", "title")

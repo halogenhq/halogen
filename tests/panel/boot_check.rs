@@ -3,20 +3,24 @@
 //! that the panel or another resource has, nullable cursor sorts, a modal relationship select that
 //! the form doesn't have, a rule on a column that the form doesn't have, a relationship select of a
 //! column that no relation holds its key in, two actions of one page on one key binding, a key binding
-//! that the browser can't match, and actions placed where they can't run.
+//! that the browser can't match, actions placed where they can't run, and a component that no asset
+//! module lists.
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use app::admin::actions::ClearMyDrafts;
+use app::admin::components::MapPicker;
+use app::admin::pages::CalendarPage;
 use app::admin::panel;
 use app::admin::resources::PostResource;
 use app::models::{Category, CategoryPolicy, Post, PostPolicy, User};
 use halogen::action::{Actions, BulkActions, DeleteAction, EditAction};
+use halogen::custom::CustomField;
 use halogen::form::{Form, Rule, Rules, Select, TextInput};
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::table::{Group, Table, TextColumn};
 use halogen::testing::assert_panel_boots;
-use halogen::{Action, ActionDefinition, ActionResult, Input, Key, KeyBinding, MenuItem, Panel, any_user};
+use halogen::{Action, ActionDefinition, ActionResult, AssetModule, Input, Key, KeyBinding, MenuItem, Panel, any_user};
 use halogen_react::React;
 use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
@@ -426,5 +430,21 @@ fn a_punctuation_key_with_alt_or_shift_fails_the_boot_naming_the_upstream_issue(
 - FoldedCategoryResource's action `fold` binds `alt+,`, which the browser can't match yet: UI SDK matches `,`, `.` and \
          `/` only by the character they type, which Alt and Shift change \
          (https://github.com/vercel-labs/ui/issues/1974): give it another key"
+    );
+}
+
+/// The Calendar, with a module that lists the venues' map picker alone, as after a component was registered in
+/// `resources/js/halogen-extensions.ts` and left out of the panel's list.
+#[test]
+fn a_component_that_no_asset_module_lists_fails_the_boot() {
+    let panel = Panel::<User>::new(any_user)
+        .renderer::<React>()
+        .custom_page::<CalendarPage>()
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").components([MapPicker::COMPONENT]));
+    assert_eq!(
+        boot_report(&panel),
+        "the panel at `/admin` can't boot:
+- CalendarPage renders the component `Calendar`, which none of the panel's asset modules lists: register it in one, \
+         and list it, as in `AssetModule::new::<R>(url).pages([\"Calendar\"])`"
     );
 }

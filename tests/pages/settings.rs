@@ -19,6 +19,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 async fn publication() -> laravel::Result<Setting> {
@@ -48,7 +49,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
 
     app.halogen()
         .page::<SettingsPage>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_ok()
         .assert_halogen()
@@ -91,7 +92,7 @@ async fn the_page_shows_the_publications_settings(app: Application) -> laravel::
 async fn the_page_leads_the_website_cluster_for_whom_it_lets_in(app: Application) -> laravel::Result<()> {
     publication().await?;
     let sidebar = async |role: Role| -> laravel::Result<String> {
-        let page = app.get("/admin").acting_as(&staff(role).await?).await;
+        let page = app.get("/admin").acting_as_staff(&staff(role).await?).await;
         Ok(page.assert_halogen().prop("panel.navigation").unwrap().to_string())
     };
 
@@ -100,7 +101,7 @@ async fn the_page_leads_the_website_cluster_for_whom_it_lets_in(app: Application
     assert!(navigation.contains(r#""label":"Administration""#), "{navigation}");
     assert!(!sidebar(Role::Moderator).await?.contains("/admin/website"));
     app.get("/admin/website")
-        .acting_as(&staff(Role::Author).await?)
+        .acting_as_staff(&staff(Role::Author).await?)
         .await
         .assert_redirect_to("/admin/website/settings");
     Ok(())
@@ -114,7 +115,7 @@ async fn a_submit_saves_the_settings(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .submit::<SettingsPage>(settings("The Forge Weekly", structured_data))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -137,13 +138,13 @@ async fn an_invalid_submit_goes_back_with_the_errors(app: Application) -> larave
         .halogen()
         .submit::<SettingsPage>(settings("", "{ not json"))
         .submitted_from(&app.halogen().page_url::<SettingsPage>())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await;
     refused.assert_redirect_back_with_errors(&["site_name", "structured_data"]);
     // The errors show by their fields, without a toast.
     app.halogen()
         .page::<SettingsPage>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .with_cookies_from(&refused)
         .await
         .assert_halogen()
@@ -161,7 +162,7 @@ async fn a_precognition_request_validates_without_submitting(app: Application) -
     let precognition = |site_name: &str| {
         app.halogen()
             .submit::<SettingsPage>(settings(site_name, "{}"))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
             .header("precognition", "true")
     };
@@ -186,12 +187,12 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         let user = staff(role).await?;
         app.halogen()
             .page::<SettingsPage>()
-            .acting_as(&user)
+            .acting_as_staff(&user)
             .await
             .assert_forbidden();
         app.halogen()
             .submit::<SettingsPage>(settings("Nope", "{}"))
-            .acting_as(&user)
+            .acting_as_staff(&user)
             .await
             .assert_forbidden();
     }
@@ -202,7 +203,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
         let reader = staff(role).await?;
         app.halogen()
             .page::<SettingsPage>()
-            .acting_as(&reader)
+            .acting_as_staff(&reader)
             .await
             .assert_ok()
             .assert_halogen()
@@ -213,7 +214,7 @@ async fn the_policy_guards_the_page_and_its_submit(app: Application) -> laravel:
             .missing("formActions.send-test-email");
         app.halogen()
             .submit::<SettingsPage>(settings("Nope", "{}"))
-            .acting_as(&reader)
+            .acting_as_staff(&reader)
             .await
             .assert_forbidden()
             .assert_see("Only editors change the settings.");
@@ -229,7 +230,7 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
     let purge = || {
         app.halogen()
             .call_page_action::<SettingsPage, PurgeCache>(())
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     purge()
@@ -243,7 +244,7 @@ async fn purging_the_cache_starts_a_new_generation_of_the_websites_pages(app: Ap
 
     app.halogen()
         .call_page_action::<SettingsPage, PurgeCache>(())
-        .acting_as(&staff(Role::Viewer).await?)
+        .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     assert_eq!(cache::get::<i64>(PAGE_CACHE_GENERATION).await?, Some(2));
@@ -262,7 +263,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
                     .set(Settings::site_name, "The Forge")
                     .set(Settings::contact_email, from),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     let refused = send("not an address").await;
@@ -287,7 +288,7 @@ async fn a_test_email_goes_out_from_the_contact_address_before_it_is_saved(app: 
         .call_page_form_action::<SettingsPage, SendTestEmail>(
             FormData::new().set(Settings::contact_email, "desk@example.com"),
         )
-        .acting_as(&staff(Role::Viewer).await?)
+        .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     Ok(())
@@ -305,7 +306,7 @@ async fn an_editor_sends_five_test_emails_an_hour(app: Application) -> laravel::
                     .set(Settings::site_name, "The Forge")
                     .set(Settings::contact_email, "desk@example.com"),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     for _ in 0..5 {
@@ -343,7 +344,7 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
             invitee("Hoa Nguyen", "Hoa@Example.com", Role::Author),
             invitee("Khoa Le", "khoa@example.com", Role::Moderator),
         ]))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -382,7 +383,7 @@ async fn each_invitee_is_validated_and_a_colleague_is_invited_once(app: Applicat
     let invite = |staff: Vec<Invitee>| {
         app.halogen()
             .call_page_action::<SettingsPage, InviteStaff>(invitation(staff))
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
             .header("accept", "application/json")
     };
     let invited = async || User::query().count().await;
@@ -416,7 +417,7 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
     let page = app
         .halogen()
         .page::<SettingsPage>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.assert_page_action_visible::<PurgeCache>()
@@ -424,7 +425,7 @@ async fn only_admins_invite_staff(app: Application) -> laravel::Result<()> {
         .equals("formActions.send-test-email", json!({}));
     app.halogen()
         .call_page_action::<SettingsPage, InviteStaff>(invitation(vec![invitee("Hoa", "hoa@example.com", Role::Admin)]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     assert!(User::first_where(User::email.eq("hoa@example.com")).await?.is_none());

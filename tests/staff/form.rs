@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, staff};
 
 /// A staff member's name, email and role, which the form requires.
@@ -26,7 +27,7 @@ async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<
     let page = app
         .halogen()
         .create::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     page.equals("resource.form.components.0.component", "Tabs")
@@ -50,7 +51,7 @@ async fn the_form_reads_down_vertical_tabs(app: Application) -> laravel::Result<
             tess.id,
             member("Tess", &tess.email, Role::Author).set(User::bio, "x".repeat(501)),
         )
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .submitted_from(&app.halogen().edit_url::<StaffResource>(tess.id))
         .await
         .assert_redirect_back_with_errors(&["bio"]);
@@ -63,14 +64,14 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
 
     app.halogen()
         .store::<StaffResource>(FormData::new().set(User::name, "").set(User::email, "nope"))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .submitted_from("/admin/staff/create")
         .await
         .assert_redirect_back_with_errors(&["name", "email", "password"]);
 
     app.halogen()
         .store::<StaffResource>(member("Taken", &admin.email, Role::Author).set(User::password, "secret123"))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["email"]);
@@ -78,7 +79,7 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
     // Longer than bcrypt hashes.
     app.halogen()
         .store::<StaffResource>(member("Long", "long@example.com", Role::Author).set(User::password, "a".repeat(73)))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["password"]);
@@ -93,7 +94,7 @@ async fn staff_are_created_with_validation(app: Application) -> laravel::Result<
             "password": "secret123",
             "password_confirmation": "secret123",
         }))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect_contains("/edit");
 
@@ -119,7 +120,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
     let create = app
         .halogen()
         .create::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     let password = create.form_field("password");
@@ -144,7 +145,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
     for (password, confirmation) in [("", ""), ("short", "short"), ("correct horse", "correct hoarse")] {
         app.halogen()
             .store::<StaffResource>(pat(password, confirmation))
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
             .await
             .assert_unprocessable()
             .assert_invalid(&["password"]);
@@ -154,7 +155,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
 
     app.halogen()
         .store::<StaffResource>(pat("correct horse", "correct horse"))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect_contains("/edit");
     app.assert_database_missing(
@@ -169,7 +170,7 @@ async fn a_password_is_typed_twice_masked_and_hashed(app: Application) -> larave
 
     app.halogen()
         .edit::<StaffResource>(pat.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .assert_form_field_exists("password_confirmation")
@@ -191,7 +192,7 @@ async fn a_password_changes_only_when_filled_and_confirmed(app: Application) -> 
                     .set(User::password, password)
                     .set(StaffInput::password_confirmation, confirmation),
             )
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
     };
 
     let before = User::find_or_fail(other.id).await?.password;
@@ -224,7 +225,7 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
     for member in [&masthead.editor, &masthead.viewer] {
         app.halogen()
             .create::<StaffResource>()
-            .acting_as(member)
+            .acting_as_staff(member)
             .await
             .assert_forbidden();
     }
@@ -235,13 +236,13 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
                 .set(User::password, "secret123")
                 .set(StaffInput::password_confirmation, "secret123"),
         )
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .from("/admin/staff")
         .await;
     denied.assert_redirect_to("/admin/staff");
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -252,19 +253,19 @@ async fn only_admins_invite_staff_and_edit_another_admin(app: Application) -> la
     let admin = &masthead.admin;
     app.halogen()
         .edit::<StaffResource>(admin.id)
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .await
         .assert_forbidden();
     let denied = app
         .halogen()
         .update::<StaffResource>(admin.id, member("Changed", "changed@example.com", Role::Admin))
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .from("/admin/staff")
         .await;
     denied.assert_redirect_to("/admin/staff");
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -285,7 +286,7 @@ async fn an_admin_keeps_their_own_role(app: Application) -> laravel::Result<()> 
     // `rules` keeps an admin from demoting themselves, so the magazine always keeps one.
     app.halogen()
         .update::<StaffResource>(admin.id, member("Ada", "ada@example.com", Role::Editor))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_unprocessable()
         .assert_invalid(&["role"]);
@@ -294,7 +295,7 @@ async fn an_admin_keeps_their_own_role(app: Application) -> laravel::Result<()> 
 
     app.halogen()
         .update::<StaffResource>(other.id, member("Ola", "ola@example.com", Role::Editor))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect_to(format!("/admin/staff/{}/edit", other.id));
     app.assert_database_has("users", json!({ "id": other.id, "role": "editor" }))
@@ -308,7 +309,7 @@ async fn a_writer_edits_their_own_record_but_not_their_role(app: Application) ->
 
     app.halogen()
         .edit::<StaffResource>(author.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .assert_form_field_read_only("role")
@@ -318,7 +319,7 @@ async fn a_writer_edits_their_own_record_but_not_their_role(app: Application) ->
             author.id,
             member("Ann Pham", &author.email, Role::Admin).set(User::bio, "Writes about Rust."),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/staff/{}/edit", author.id));
     let reloaded = User::find_or_fail(author.id).await?;
@@ -339,7 +340,7 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
     let avatar = app
         .halogen()
         .create::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .form_field("avatar")
@@ -349,7 +350,7 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
 
     let uploaded = app
         .post("/admin/uploads")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .header("accept", "application/json")
         .form([("resource", "staff"), ("field", "avatar")])
         .attach("file", Attachment::fake_image("portrait.png", 64, 64))
@@ -364,7 +365,7 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
             writer.id,
             member(&writer.name, &writer.email, Role::Author).set(User::avatar, &token),
         )
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to(format!("/admin/staff/{}/edit", writer.id));
@@ -379,7 +380,7 @@ async fn an_avatar_is_stored_on_the_public_disk(app: Application) -> laravel::Re
     let edit = app
         .halogen()
         .edit::<StaffResource>(writer.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     let url = edit
@@ -401,7 +402,7 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
     let beats = app
         .halogen()
         .create::<StaffResource>()
-        .acting_as(&staff(Role::Admin).await?)
+        .acting_as_staff(&staff(Role::Admin).await?)
         .await
         .assert_halogen()
         .form_field("categories")
@@ -418,7 +419,7 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
             member(&writer.name, &writer.email, Role::Author)
                 .set_relationship(User::categories, [news.id, releases.id]),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(format!("/admin/staff/{}/edit", writer.id));
     let mut covered: Vec<String> = writer
@@ -436,7 +437,7 @@ async fn beats_are_checked_from_the_categories(app: Application) -> laravel::Res
             writer.id,
             member(&writer.name, &writer.email, Role::Author).set_relationship(User::categories, [releases.id]),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let covered: Vec<i64> = writer
@@ -457,7 +458,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
 
     app.halogen()
         .show::<StaffResource>(colleague.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .component("Halogen/Resources/View")
@@ -466,7 +467,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
         .missing("record.password_confirmation");
     app.halogen()
         .edit::<StaffResource>(colleague.id)
-        .acting_as(&staff(Role::Admin).await?)
+        .acting_as_staff(&staff(Role::Admin).await?)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
@@ -475,7 +476,7 @@ async fn the_view_page_tells_when_the_email_was_verified(app: Application) -> la
     // Viewers write nothing.
     app.halogen()
         .edit::<StaffResource>(colleague.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     Ok(())
@@ -491,7 +492,7 @@ async fn a_staff_member_away_from_the_newsroom_gets_their_time_zone(app: Applica
                 dung.id,
                 member("Dung", &dung.email, Role::Viewer).set(User::timezone, zone.map(str::to_owned)),
             )
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
     };
 
     update(Some("Mars/Olympus"))
@@ -514,7 +515,11 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
     let admin = staff(Role::Admin).await?;
     let tess = create!(User::factory().author() { name: "Tess" }).await?;
     let edit = app.halogen().edit_url::<StaffResource>(tess.id);
-    let page = app.halogen().edit::<StaffResource>(tess.id).acting_as(&admin).await;
+    let page = app
+        .halogen()
+        .edit::<StaffResource>(tess.id)
+        .acting_as_staff(&admin)
+        .await;
     let page = page.assert_halogen();
     let security = page
         .prop("resource.form.components.0.children.1.children.0")
@@ -535,7 +540,7 @@ async fn the_password_section_saves_alone(app: Application) -> laravel::Result<(
             app.halogen().show_url::<StaffResource>(tess.id)
         ))
         .json(json!({ "password": password, "password_confirmation": password, "version": version }))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
     };
     save("correct horse", &opened)
         .follow_redirects()

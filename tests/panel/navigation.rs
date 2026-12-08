@@ -8,6 +8,7 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::Masthead;
 
 /// Each group's label and its items' labels, with a parent's children after its label.
@@ -33,7 +34,7 @@ fn label(item: &Value) -> Value {
 #[laravel::test]
 async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let dashboard = app.get("/admin").acting_as(&masthead.admin).await;
+    let dashboard = app.get("/admin").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
     assert_eq!(
@@ -105,7 +106,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
     let mut seen = Vec::new();
     for (role, member) in masthead.members() {
         if expected.iter().any(|(expected_role, _)| *expected_role == role) {
-            let dashboard = app.get("/admin").acting_as(member).await;
+            let dashboard = app.get("/admin").acting_as_staff(member).await;
             seen.push((role, sidebar(&dashboard.assert_halogen())));
         }
     }
@@ -118,7 +119,7 @@ async fn a_resource_without_navigation_is_still_reachable(app: Application) -> l
     let masthead = Masthead::hire().await?;
     app.halogen()
         .index::<TagResource>()
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
@@ -131,13 +132,13 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
     let masthead = Masthead::hire().await?;
     // The browser writes the cookie in plain text, which the panel reads as it is.
     app.get("/admin")
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .cookie("sidebar_state", "false")
         .await
         .assert_halogen()
         .equals("panel.sidebar", json!({ "isCollapsed": true }));
     for open in [Some("true"), None] {
-        let request = app.get("/admin").acting_as(&masthead.editor);
+        let request = app.get("/admin").acting_as_staff(&masthead.editor);
         let request = match open {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
@@ -150,7 +151,12 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
 #[laravel::test]
 async fn the_first_paint_shows_categories_under_posts(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let html = app.get("/admin").acting_as(&masthead.editor).await.assert_ok().text();
+    let html = app
+        .get("/admin")
+        .acting_as_staff(&masthead.editor)
+        .await
+        .assert_ok()
+        .text();
     assert!(html.contains(r#"<div class="item">Posts</div><div class="item child">Categories</div>"#));
     Ok(())
 }

@@ -9,6 +9,7 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 const LIST: &str = "/admin/tags";
@@ -24,11 +25,11 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
 
     // There is no create or edit page: the list's URL opens its modal, where `create` and `edit` go.
     app.get("/admin/tags/create")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     app.get(format!("/admin/tags/{}/edit", rust.id))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     assert_eq!(app.halogen().create_url::<TagResource>(), "/admin/tags?create=1");
@@ -36,7 +37,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         app.halogen().edit_url::<TagResource>(rust.id),
         format!("/admin/tags?edit={}", rust.id)
     );
-    let list = app.halogen().index::<TagResource>().acting_as(&editor).await;
+    let list = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
     let page = list.assert_halogen();
     page.equals("simple", true).missing("recordModal");
     page.reload_only(&["recordModal"])
@@ -45,14 +46,14 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .missing("recordModal.record");
     app.halogen()
         .create::<TagResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .has("recordModal")
         .missing("recordModal.record");
     app.halogen()
         .edit::<TagResource>(rust.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("recordModal.record.name", "Rust")
@@ -62,13 +63,13 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
     // A save goes back to the list, which reloads its records.
     app.halogen()
         .store::<TagResource>(tag("WebAssembly", "webassembly"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
         .update::<TagResource>(rust.id, tag("Rust", "rustlang"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(LIST)
         .follow_redirects()
         .await
@@ -89,7 +90,7 @@ async fn a_save_from_the_modal_that_another_overtook_writes_nothing(app: Applica
     let opened = app
         .halogen()
         .edit::<TagResource>(rust.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .prop("recordModal.record.version")
@@ -98,13 +99,13 @@ async fn a_save_from_the_modal_that_another_overtook_writes_nothing(app: Applica
 
     app.halogen()
         .update::<TagResource>(rust.id, tag("Rust lang", "rust").version(opened.clone()))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
         .update::<TagResource>(rust.id, tag("Rustacean", "rust").version(opened))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(LIST)
         .follow_redirects()
         .await
@@ -121,7 +122,7 @@ async fn a_handle_is_a_lowercase_hashtag(app: Application) -> laravel::Result<()
     let editor = staff(Role::Editor).await?;
     create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
 
-    let list = app.halogen().index::<TagResource>().acting_as(&editor).await;
+    let list = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
     let page = list.assert_halogen();
     let handle = page.form_field("handle");
     assert_eq!(handle["deriveFrom"], json!({ "field": "name", "using": "lowercase" }));
@@ -134,7 +135,7 @@ async fn a_handle_is_a_lowercase_hashtag(app: Application) -> laravel::Result<()
     ] {
         app.halogen()
             .store::<TagResource>(tag(name, handle))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -148,7 +149,7 @@ async fn the_list_shows_hashtags_to_copy_and_counts_posts(app: Application) -> l
     let editor = staff(Role::Editor).await?;
     let rust = create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
 
-    let index = app.halogen().index::<TagResource>().acting_as(&editor).await;
+    let index = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
     index
         .assert_halogen()
         .equals("resource.table.columns.1.name", "handle")
@@ -168,24 +169,24 @@ async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .index::<TagResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals("canCreate", false);
     // Neither modal opens for them.
     app.halogen()
         .create::<TagResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .edit::<TagResource>(rust.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .index::<TagResource>()
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     Ok(())

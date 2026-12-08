@@ -27,7 +27,10 @@ pub struct Profile {
 }
 
 /// A staff member's own profile, which leads the user menu: a schema page that reads it in `mount`
-/// and writes it in `submit`, below which the panel offers to change the password.
+/// and writes it in `submit`, below which the panel offers to change the password and, in its
+/// multi-factor authentication section, to set up the second factors that the panel offers: the
+/// authenticator app with its recovery codes, codes by email, and passkeys, such as the admin's
+/// laptop's fingerprint reader.
 #[halogen::page(policy = AdminPolicy::view_panel)]
 impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {

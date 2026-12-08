@@ -2,6 +2,7 @@
 //! on the edit and View pages, Add comment on the View page, and on the list "Sync partner feed" and
 //! the import in the header, with the export beside the bulk actions.
 
+use crate::support::ActingAsStaff;
 use app::admin::actions::{ChangeAuthor, Publish, PublishInput, PublishSelected, SyncPartnerFeed};
 use app::admin::resources::{CommentResource, PostResource};
 use app::models::{Comment, Post, Role, Stage, User};
@@ -21,7 +22,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
 
     app.halogen()
         .edit::<PostResource>(draft.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
@@ -34,7 +35,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
     // The contributor's own draft waits for an editor, who publishes it and hands it over.
     app.halogen()
         .edit::<PostResource>(draft.id)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<Publish>()
@@ -42,7 +43,7 @@ async fn the_edit_header_offers_publish_to_an_editor_and_not_to_a_contributor(ap
         .assert_header_action_visible::<DeleteAction>();
     app.halogen()
         .call_action::<PostResource, Publish>(draft.id, PublishInput { published_at: None })
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     assert!(!Post::find_or_fail(draft.id).await?.published);
@@ -61,7 +62,7 @@ async fn the_view_header_offers_the_post_actions_and_add_comment(app: Applicatio
     let add_comment = CommentResource::create_url_with(|data| data.set(Comment::post_id, syndicated.id))?;
     app.halogen()
         .show::<PostResource>(syndicated.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<Publish>()
@@ -81,7 +82,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
 
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "sync-partner-feed")
@@ -96,7 +97,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     // Only the editors sync the feed; every writer imports and exports.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<SyncPartnerFeed>()
@@ -107,7 +108,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     let viewer = User::factory().role(Role::Viewer).create().await?;
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .missing("actionStates.import")
@@ -116,7 +117,7 @@ async fn the_list_offers_the_partner_feed_and_the_import_above_it_and_the_export
     // The create page's header shows nothing.
     app.halogen()
         .create::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("headerActions", json!([]));
@@ -146,7 +147,7 @@ async fn syncing_the_partner_feed_files_new_articles_and_updates_the_filed_ones(
 
     app.halogen()
         .call_resource_action::<PostResource, SyncPartnerFeed>(())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -177,7 +178,7 @@ async fn a_writer_cannot_sync_the_partner_feed(app: Application) -> laravel::Res
 
     app.halogen()
         .call_resource_action::<PostResource, SyncPartnerFeed>(())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     http.assert_sent_count(0);

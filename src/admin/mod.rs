@@ -11,8 +11,11 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
+use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
 use halogen::form::FormDefaults;
+use halogen::widgets::CustomWidget;
 use halogen::{
     AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
     ThemeColor,
@@ -24,8 +27,11 @@ use laravel::time::ToSpan;
 
 use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
+use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::Desk;
+use self::pages::CalendarPage;
 use self::resources::PostResource;
+use self::widgets::NextMeetupData;
 use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
 use crate::policies::AdminPolicy;
 
@@ -54,6 +60,15 @@ pub fn panel() -> Panel<User> {
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
+        // Staff log in with a second factor that they set up on their profile: their authenticator app, with
+        // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one.
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new())
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
+        )
         .database_transactions()
         // The magazine's four desks. Every desk folds away: each role works at one or two of them.
         // Most staff work at the first desks, so Administration starts collapsed.
@@ -144,8 +159,18 @@ pub fn panel() -> Panel<User> {
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         // The demo's asset module, which Vite builds from `resources/js/halogen` with `vite.halogen.config.ts`, and the
-        // theme that Tailwind compiles from its components' utilities; the repository keeps both built.
-        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
+        // theme that Tailwind compiles from its components' utilities; the repository keeps both built. The module lists
+        // what `resources/js/halogen-extensions.ts` registers, and the boot fails on a component that it leaves out.
+        .asset_module(
+            AssetModule::new::<React>("/build/halogen-extensions.js")
+                .components([
+                    MapPicker::COMPONENT,
+                    LocationColumn::COMPONENT,
+                    LocationEntry::COMPONENT,
+                    NextMeetupData::COMPONENT,
+                ])
+                .pages([CalendarPage::COMPONENT]),
+        )
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't

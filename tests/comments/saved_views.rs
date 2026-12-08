@@ -7,6 +7,7 @@ use halogen::SavedViewChanges;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -17,14 +18,14 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
     app.halogen()
         .query([("tab", "spam"), ("group", "")])
         .save_view::<CommentResource>(SavedViewChoice::new("My spam sweep").as_default())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_back();
 
     // A visit without a query, as from the sidebar, goes to the view's query, which the address shows.
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to("/admin/comments?group=&tab=spam");
     // A visit with a query, and the queue's own visits, which reload its records alone, stay where
@@ -33,7 +34,7 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
         .halogen()
         .query([("tab", "pending")])
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     app.halogen()
@@ -42,13 +43,13 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
         .header("X-Inertia-Version", &pending.page().version)
         .header("X-Inertia-Partial-Component", "Halogen/Resources/Index")
         .header("X-Inertia-Partial-Data", "records,query")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok();
     // Another moderator's queue opens as it is.
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_ok();
 
@@ -56,14 +57,14 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
     app.halogen()
         .query([("tab", "approved")])
         .save_view::<CommentResource>(SavedViewChoice::new("Approved today").as_default())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_back();
     let page = app
         .halogen()
         .query([("tab", "pending")])
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let sweep = page.saved_view("My spam sweep");
@@ -77,12 +78,12 @@ async fn the_moderators_default_view_opens_the_queue(app: Application) -> larave
     };
     app.halogen()
         .update_view::<CommentResource>(&page.saved_view("Approved today").id, no_default)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_back();
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok();
     Ok(())

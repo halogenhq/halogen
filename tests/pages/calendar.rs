@@ -10,13 +10,14 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, staff};
 
 #[laravel::test]
 async fn the_panel_loads_the_asset_module_with_its_shared_modules(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let html = app.get("/admin").acting_as(&editor).await.text();
+    let html = app.get("/admin").acting_as_staff(&editor).await.text();
     let map = html
         .find(r#"<script type="importmap" nonce=""#)
         .expect("the page has an import map");
@@ -67,7 +68,7 @@ async fn the_calendar_shows_the_months_posts_and_meetups_on_their_days(app: Appl
 
     let page = app
         .get("/admin/calendar")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .assert_halogen();
@@ -125,7 +126,7 @@ async fn the_calendar_shows_each_event_on_its_day_in_the_readers_zone(app: Appli
     create!(Meetup::factory() { title: "Rust Hanoi", starts_at: starts_at }).await?;
 
     for (user, shown) in [(&hanoi, "2026-03-05"), (&berlin, "2026-03-04")] {
-        let page = app.get("/admin/calendar").acting_as(user).await.assert_halogen();
+        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
         page.equals("props.month", "2026-03");
         let days: Vec<String> = page
             .prop("props.weeks")
@@ -151,7 +152,7 @@ async fn the_calendar_shows_writers_their_own_posts_that_are_still_out(app: Appl
     create!(Post::factory() { user: &author, title: "Withdrawn", published_at: now }).await?;
 
     for (user, expected) in [(&author, vec!["Mine"]), (&editor, vec!["Mine", "The editor's"])] {
-        let page = app.get("/admin/calendar").acting_as(user).await.assert_halogen();
+        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
         let mut posts: Vec<String> = events(&page)
             .iter()
             .filter(|event| event["kind"] == "post")
@@ -185,7 +186,7 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
         (&masthead.contributor, json!(edit), Value::Null),
         (&masthead.viewer, json!(view), Value::Null),
     ] {
-        let page = app.get("/admin/calendar").acting_as(user).await.assert_halogen();
+        let page = app.get("/admin/calendar").acting_as_staff(user).await.assert_halogen();
         let urls: Vec<_> = events(&page)
             .iter()
             .map(|event| (event["title"].clone(), event["url"].clone()))
@@ -207,7 +208,7 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
 async fn the_calendar_has_a_sidebar_item_in_the_newsroom(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let page = app.get("/admin").acting_as(&editor).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&editor).await.assert_halogen();
     let newsroom = page
         .prop("panel.navigation")
         .and_then(Value::as_array)
@@ -240,7 +241,7 @@ async fn the_calendar_counts_the_meetups_of_the_week_in_its_badge(app: Applicati
     create!(Meetup::factory() { title: "Next month", starts_at: now + (30 * 24).hours() }).await?;
 
     app.get("/admin")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals("panel.hasNavigationBadges", true)
@@ -262,7 +263,7 @@ async fn the_calendar_pages_from_month_to_month(app: Application) -> laravel::Re
 
     let page = app
         .get("/admin/calendar?month=2026-01")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.equals("props.month", "2026-01")
@@ -273,7 +274,7 @@ async fn the_calendar_pages_from_month_to_month(app: Application) -> laravel::Re
 
     // A month that the calendar can't read shows the current one.
     app.get("/admin/calendar?month=soon")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("props.month", "2026-03");
@@ -301,7 +302,7 @@ async fn an_organiser_drops_a_meetup_on_another_day(app: Application) -> laravel
 
     let page = app
         .get("/admin/calendar")
-        .acting_as(&masthead.moderator)
+        .acting_as_staff(&masthead.moderator)
         .await
         .assert_halogen();
     page.equals("props.moveUrl", url);
@@ -309,7 +310,7 @@ async fn an_organiser_drops_a_meetup_on_another_day(app: Application) -> laravel
     assert_eq!(movable, [json!(meetup.id)]);
 
     app.post(url)
-        .acting_as(&masthead.moderator)
+        .acting_as_staff(&masthead.moderator)
         .json(json!({ "meetup": meetup.id, "day": "2026-03-10" }))
         .await
         .assert_ok()
@@ -322,7 +323,7 @@ async fn an_organiser_drops_a_meetup_on_another_day(app: Application) -> laravel
     );
 
     app.post(url)
-        .acting_as(&masthead.moderator)
+        .acting_as_staff(&masthead.moderator)
         .json(json!({ "meetup": meetup.id, "day": "someday" }))
         .await
         .assert_status(422);
@@ -334,11 +335,15 @@ async fn only_the_community_team_moves_meetups(app: Application) -> laravel::Res
     let author = staff(Role::Author).await?;
     let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: Timestamp::now() }).await?;
 
-    let page = app.get("/admin/calendar").acting_as(&author).await.assert_halogen();
+    let page = app
+        .get("/admin/calendar")
+        .acting_as_staff(&author)
+        .await
+        .assert_halogen();
     page.equals("props.moveUrl", Value::Null);
     assert!(events(&page).iter().all(|event| event["meetup"].is_null()));
     app.post("/admin/calendar/move-meetup")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .json(json!({ "meetup": meetup.id, "day": "2026-03-10" }))
         .await
         .assert_forbidden()

@@ -17,6 +17,7 @@ use tracing::span::{Attributes, Id};
 use tracing::{Dispatch, Subscriber};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, new_post, staff};
 
 /// A span's name, with its attributes as text.
@@ -99,21 +100,21 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, secret))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(spans.take(secret), stages("store", &["authorize", "validate", "write"]));
 
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(spans.take(secret), stages("index", &["authorize", "query"]));
 
     app.halogen()
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_ok()
@@ -125,7 +126,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     let unpublished = draft(&editor, secret).await?;
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>([published.id, unpublished.id], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .await
         .assert_redirect();

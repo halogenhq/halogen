@@ -14,13 +14,14 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 
 /// The version of the post that the edit page shows.
 async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
     let page = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_halogen();
     page.prop("record.version")
@@ -43,7 +44,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
             post.id,
             edit_of(&post).set(Post::title, "Theirs").version(opened.clone()),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -61,7 +62,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
                     .set(Post::excerpt, "Mine")
                     .version(opened.clone()),
             )
-            .acting_as(&author)
+            .acting_as_staff(&author)
     };
     stale().submitted_from(&edit).await.assert_redirect_to(&edit);
     stale()
@@ -93,7 +94,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
                 .set(Post::excerpt, "Mine")
                 .version(current.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -122,7 +123,7 @@ async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::R
     let save = |title: &'static str| {
         app.halogen()
             .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from(&edit)
             .follow_redirects()
     };
@@ -147,7 +148,7 @@ async fn a_save_without_a_version_is_not_checked(app: Application) -> laravel::R
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Edited");
@@ -182,7 +183,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [react.id])
                 .version(opened.clone()),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -199,7 +200,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [rust.id])
                 .version(opened.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -215,7 +216,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
                 .set_relationship(Post::tags, [react.id])
                 .version(current),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&edit)
         .follow_redirects()
         .await
@@ -247,7 +248,7 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
     let save = |user: &User, title: &str| {
         app.halogen()
             .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
-            .acting_as(user)
+            .acting_as_staff(user)
             .from(&edit)
             .follow_redirects()
             .into_future()
@@ -278,7 +279,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     let edit = app.halogen().edit_url::<PostResource>(post.id);
     app.halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals("resource.autosave", 5000)
@@ -292,7 +293,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(opened.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&app.halogen().index_url::<PostResource>())
         .follow_redirects()
         .await
@@ -312,7 +313,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(saved.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
@@ -328,7 +329,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
                 .set(Post::excerpt, "Half")
                 .version(mine.clone()),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -336,7 +337,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
         .assert_notified(Status::Success, "Post saved");
     app.halogen()
         .autosave::<PostResource>(post.id, edit_of(&post).set(Post::excerpt, "Whole").version(mine))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&edit)
         .follow_redirects()
         .await

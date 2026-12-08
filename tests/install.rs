@@ -441,12 +441,11 @@ async fn every_generator_takes_the_same_flags_and_writes_formatted_code() {
         notice.contains("customElements.define('notices-notice', NoticesNotice);"),
         "{notice}"
     );
-    // A plugin for the renderer embeds a module for it.
+    // A plugin for the renderer embeds a module for it, built for this Halogen's schema version.
     let redirects = skeleton.read("src/admin/plugins/redirects.rs");
     assert!(
         redirects.contains(
-            "panel.asset_module(AssetModule::embedded::<halogen_react::React>(\n            \"redirects\",\n            \
-             BUNDLE,\n            \"redirects.js\",\n        ))"
+            r#"panel.asset_module(AssetModule::embedded::<halogen_react::React>("redirects", BUNDLE, "redirects.js").schema(1))"#
         ),
         "{redirects}"
     );

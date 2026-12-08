@@ -15,6 +15,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// An editor's redirect to a post that the newsroom deleted since, which leads nowhere.
@@ -31,7 +32,7 @@ async fn broken_redirect() -> laravel::Result<Redirect> {
 #[laravel::test]
 async fn the_plugins_stylesheet_follows_the_panels(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
-    let page = app.get("/admin").acting_as(&author).await;
+    let page = app.get("/admin").acting_as_staff(&author).await;
     let html = page.text();
     let theme = html
         .find("theme.css?id=")
@@ -65,11 +66,11 @@ async fn the_broken_links_download_is_the_editors(app: Application) -> laravel::
         .assert_redirect_to("/admin/login");
     let author = staff(Role::Author).await?;
     app.get("/admin/redirects/broken-links")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     let editor = staff(Role::Editor).await?;
-    let download = app.get("/admin/redirects/broken-links").acting_as(&editor).await;
+    let download = app.get("/admin/redirects/broken-links").acting_as_staff(&editor).await;
     download.assert_ok();
     assert_eq!(download.header("content-type"), Some("text/csv; charset=utf-8"));
     assert_eq!(
@@ -83,7 +84,7 @@ async fn the_broken_links_download_is_the_editors(app: Application) -> laravel::
 async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Application) -> laravel::Result<()> {
     broken_redirect().await?;
     let editor = staff(Role::Editor).await?;
-    let page = app.get("/admin").acting_as(&editor).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&editor).await.assert_halogen();
     let hooks = page.prop("panel.renderHooks").cloned().unwrap_or_default();
     let notice = hooks
         .as_array()
@@ -102,7 +103,7 @@ async fn the_editors_notice_counts_the_redirects_that_lead_nowhere(app: Applicat
 
     // A writer keeps no links, so neither the notice nor its props are theirs.
     let author = staff(Role::Author).await?;
-    let page = app.get("/admin").acting_as(&author).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&author).await.assert_halogen();
     page.satisfies("panel.renderHooks", |hooks: Vec<serde_json::Value>| {
         hooks.iter().all(|hook| hook["component"] != "BrokenLinksNotice")
     });
