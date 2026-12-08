@@ -35,6 +35,11 @@ mod newsletter;
 #[path = "fixtures/pages/usage.rs"]
 mod usage;
 
+// The panel that `make:halogen-panel Write` writes beside the installed one, compiled against the demo's `User` and the
+// installed policy.
+#[path = "fixtures/panels/write.rs"]
+mod write_panel;
+
 /// `crate::policies`, which the generated pages import the installed policy from.
 mod policies {
     pub use super::installed_policy::AdminPolicy;
@@ -458,7 +463,7 @@ async fn halogen_stubs_publishes_halogens_and_the_renderers_templates() {
     app.command("halogen:stubs")
         .await
         .assert_successful()
-        .assert_error_output_contains("Copied 43 templates to stubs/halogen.");
+        .assert_error_output_contains("Copied 46 templates to stubs/halogen.");
     assert!(skeleton.0.join("stubs/halogen/page.custom.rs.stub").exists());
     assert!(skeleton.0.join("stubs/halogen/element.page.js.stub").exists());
     for stub in [
@@ -602,6 +607,35 @@ async fn make_halogen_page_writes_a_form_and_a_read_only_page_with_their_tests()
     // The panel takes them as its pages: the form's with a submit, the read-only one's without.
     const { assert!(<newsletter::NewsletterPage as Page>::HAS_SUBMIT) };
     const { assert!(!<usage::UsagePage as Page>::HAS_SUBMIT) };
+}
+
+#[laravel::test]
+async fn make_halogen_panel_writes_another_panel_beside_the_admin_panel() {
+    let skeleton = Skeleton::new("panel");
+    let app = skeleton.app();
+    app.command("halogen:install").await.assert_successful();
+
+    app.command("make:halogen-panel Write")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Created the Write panel in src/write/mod.rs.")
+        .assert_error_output_contains("Registered the panel in src/app.rs.");
+    assert_eq!(
+        skeleton.read("src/write/mod.rs"),
+        include_str!("fixtures/panels/write.rs")
+    );
+    let app_rs = skeleton.read("src/app.rs");
+    assert!(app_rs.contains("use crate::write;\n"), "{app_rs}");
+    assert!(
+        app_rs.contains("            providers.add(write::panel());\n            providers.add(admin::panel());\n"),
+        "{app_rs}"
+    );
+    assert!(skeleton.read("src/lib.rs").contains("pub mod write;\n"));
+    app.command("make:halogen-panel Admin").await.assert_failed();
+
+    // Another panel of the same user, typed by its ID.
+    let _: halogen::Panel<User, write_panel::Write> = write_panel::panel();
+    assert_eq!(<write_panel::Write as halogen::PanelId>::ID, "write");
 }
 
 /// A resource of the skeleton's users, whose table shows their name and email, as a host writes it.
