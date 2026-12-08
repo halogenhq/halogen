@@ -7054,24 +7054,7 @@ fn search(relation_searches: &[TokenStream], relation_keys: &[LitStr], columns: 
 /// `#[model(searchable)]` generates, so that a model that isn't searchable fails to compile there.
 /// The search runs behind Halogen's `search` feature.
 fn engine_search(table: &syn::ImplItemFn) -> syn::Result<TokenStream> {
-    struct Engine(Option<syn::ExprPath>);
-
-    impl<'ast> Visit<'ast> for Engine {
-        fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
-            if let [.., mode, variant] = &path.path.segments.iter().collect::<Vec<_>>()[..]
-                && mode.ident == "SearchMode"
-                && variant.ident == "Engine"
-            {
-                self.0.get_or_insert_with(|| path.clone());
-            }
-        }
-
-        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
-    }
-
-    let mut engine = Engine(None);
-    engine.visit_impl_item_fn(table);
-    let Some(path) = engine.0 else {
+    let Some(path) = engine_mode(table) else {
         return Ok(quote! {
             /// Whether the table searches the model's search engine.
             const SEARCHES_ENGINE: bool = false;
@@ -7113,6 +7096,28 @@ fn engine_search(table: &syn::ImplItemFn) -> syn::Result<TokenStream> {
     })
 }
 
+/// The path of `SearchMode::Engine` in `table()`, when the table names it.
+fn engine_mode(table: &syn::ImplItemFn) -> Option<syn::ExprPath> {
+    struct Engine(Option<syn::ExprPath>);
+
+    impl<'ast> Visit<'ast> for Engine {
+        fn visit_expr_path(&mut self, path: &'ast syn::ExprPath) {
+            if let [.., mode, variant] = &path.path.segments.iter().collect::<Vec<_>>()[..]
+                && mode.ident == "SearchMode"
+                && variant.ident == "Engine"
+            {
+                self.0.get_or_insert_with(|| path.clone());
+            }
+        }
+
+        fn visit_item_fn(&mut self, _: &'ast syn::ItemFn) {}
+    }
+
+    let mut engine = Engine(None);
+    engine.visit_impl_item_fn(table);
+    engine.0
+}
+
 /// The global search's code: the items beside the resource, and its methods of `Resource`.
 struct GlobalSearchCode {
     items: TokenStream,
@@ -7151,6 +7156,22 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
             items: TokenStream::new(),
             methods: TokenStream::new(),
         });
+    };
+    // The engine matches a term in every text field of the model's index, so the search asks it only
+    // when each of those is a column that the user may search, and otherwise searches the columns.
+    let engine_covers = match hook("table").and_then(engine_mode) {
+        Some(_) => quote! {
+            ::laravel::search::Index::of::<ResourceModel>()
+                .fields
+                .iter()
+                .filter(|field| field.text.is_some())
+                .all(|field| {
+                    columns
+                        .iter()
+                        .any(|column| column.relation().is_none() && column.name() == field.name)
+                })
+        },
+        None => quote!(false),
     };
     if is_manager {
         return Err(syn::Error::new(
@@ -7339,7 +7360,8 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
 
         /// `builder`'s records that match each term of `search` in one of `columns`, in the table's
         /// search mode: a full-text table's text columns through its index, ordered by relevance,
-        /// and the engine's records for a table that searches its model's search engine.
+        /// and the engine's records for a table that searches its model's search engine, when every
+        /// field that the engine matches is one of `columns`.
         async fn global_searched(
             builder: ::laravel::db::Builder<ResourceModel>,
             table: &::halogen::table::Table<ResourceModel>,
@@ -7348,7 +7370,7 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
         ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
             use ::halogen::table::SearchMode;
             let mode = table.searches_with();
-            if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) {
+            if SEARCHES_ENGINE && matches!(mode, SearchMode::Engine) && #engine_covers {
                 return ::core::result::Result::Ok(engine_searched(builder, table, search).await?.0);
             }
             let is_full_text = matches!(mode, SearchMode::FullText);
@@ -7359,7 +7381,10 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
                 .map(::halogen::global_search::GlobalSearchColumn::name)
                 .partition(|name| is_full_text && is_text_column(name) && table.is_search_folded(name));
             let related: ::std::vec::Vec<_> = columns.iter().filter(|column| column.relation().is_some()).collect();
-            let term_mode = if is_full_text { SearchMode::Contains } else { mode };
+            let term_mode = match mode {
+                SearchMode::FullText | SearchMode::Engine => SearchMode::Contains,
+                mode => mode,
+            };
             let mut each_term = ::std::vec::Vec::new();
             for term in &terms {
                 let mut conditions = ::std::vec::Vec::new();
@@ -8759,6 +8784,39 @@ mod tests {
                 TokenStream::new()
             )
             .contains("nested resource")
+        );
+    }
+
+    #[test]
+    fn the_global_search_asks_the_engine_only_when_it_matches_no_other_column() {
+        let search = |table: TokenStream| {
+            let args = Args::parse(quote!(
+                model = Post,
+                policy = PostPolicy,
+                globally_searchable_attributes = [Post::title]
+            ))
+            .unwrap();
+            let block: ItemImpl = syn::parse2(quote!(
+                impl PostResource {
+                    fn table(table: Table<Post>) -> Table<Post> {
+                        #table
+                    }
+                }
+            ))
+            .unwrap();
+            let resource = self_type(&block, "halogen::resource", "PostResource").unwrap().clone();
+            let code = global_search(&args, &resource, &block.items, false).unwrap();
+            code.items.to_string()
+        };
+        let engine = search(quote!(table.search_mode(SearchMode::Engine)));
+        assert!(
+            engine.contains("Index :: of :: < ResourceModel > ()") && engine.contains("field . text . is_some ()"),
+            "{engine}"
+        );
+        let columns = search(quote!(table));
+        assert!(
+            columns.contains("SEARCHES_ENGINE && matches ! (mode , SearchMode :: Engine) && false"),
+            "{columns}"
         );
     }
 }
