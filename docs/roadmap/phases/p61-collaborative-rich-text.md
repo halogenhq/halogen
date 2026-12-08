@@ -1,6 +1,6 @@
 # P61: Collaborative rich text
 
-- **Status:** todo
+- **Status:** in progress
 - **Effort:** about 9 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
 
@@ -11,10 +11,12 @@
 
 | Task | Scope | Owns | Status |
 |---|---|---|---|
-| T61.1 | **The transport, measured first.** See the notes below. | `docs/research/collaborative-text-transport-*.md` (new, the measurement), `examples/demo/benches/**` | todo |
-| T61.2 | **`RichEditor::collaborative()`.** See the notes below. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen/src/collaboration/{mod,drafts,sync}.rs` (new), `crates/halogen-macros/src/collaboration_draft.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/src/{panel,routes}.rs`, `crates/halogen/Cargo.toml` (`yrs`, if T61.1 keeps a server merge), `packages/react/src/components/fields/{rich-editor,editor-toolbar}.tsx`, `packages/react/package.json` (`yjs`, `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret`) | todo |
-| T61.3 | **Test kit, docs and demo (D35).** `halogen::testing` asserts that a draft update reached the draft store and changed no record, over the broadcast fake; Vitest covers two editors merging over an in-memory provider; the guide page section in `fields.md` on `collaborative()`. Demo: see the notes below. | `crates/halogen/src/testing/collaboration.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/fields.md`, `examples/demo/src/admin/resources/posts.rs`, `examples/demo/tests/posts/collaboration.rs` (new), `examples/demo/e2e/collaborative-text.spec.ts` (new), `examples/demo/README.md` | todo |
-| T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | todo |
+| T61.1 | **The transport, measured first.** See the notes below. | `docs/research/collaborative-text-transport-*.md` (new, the measurement), `examples/demo/benches/**` | done |
+| T61.2 | **`RichEditor::collaborative()`.** See the notes below. | `crates/halogen/src/form/fields/rich_editor.rs`, `crates/halogen/src/collaboration/{mod,drafts,sync}.rs` (new), `crates/halogen-macros/src/collaboration_draft.rs` (new), `crates/halogen/src/console/{install,prune}.rs`, `crates/halogen/src/{panel,routes}.rs`, `crates/halogen/Cargo.toml` (`yrs`, if T61.1 keeps a server merge), `packages/react/src/components/fields/{rich-editor,editor-toolbar}.tsx`, `packages/react/package.json` (`yjs`, `@tiptap/extension-collaboration`, `@tiptap/extension-collaboration-caret`) | done |
+| T61.3 | **Test kit, docs and demo (D35).** `halogen::testing` asserts that a draft update reached the draft store and changed no record, over the broadcast fake; Vitest covers two editors merging over an in-memory provider; the guide page section in `fields.md` on `collaborative()`. Demo: see the notes below. | `crates/halogen/src/testing/collaboration.rs` (new), `crates/halogen/src/testing.rs`, `crates/halogen/docs/fields.md`, `examples/demo/src/admin/resources/posts.rs`, `examples/demo/tests/posts/collaboration.rs` (new), `examples/demo/e2e/collaborative-text.spec.ts` (new), `examples/demo/README.md` | done |
+| T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | done |
+| T61.5 | **Attachments in a shared document.** See the notes below. | `crates/halogen/src/form/fields/{rich_editor,file_upload}.rs`, `crates/halogen/src/collaboration/{drafts,sync}.rs`, `packages/react/src/components/fields/rich-editor/{index.tsx,collaboration.ts}`, `crates/halogen/docs/fields.md`, `examples/demo/tests/posts/collaboration.rs` | todo |
+| T61.6 | **A field's live conditions on joining.** See the notes below. | `crates/halogen/src/collaboration/sync.rs`, `examples/demo/tests/posts/collaboration.rs` | todo |
 
 **T61.1 notes**
 - **The candidates,** read on 2026-12-05: Yjs 13.6.33 with TipTap's `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1 in the browser, on P31's TipTap 3.35.1; on the server, `yrs` 0.28.2, the Rust port of Yjs, if the server merges.
@@ -34,6 +36,13 @@
 **T61.4 notes**
 - **Found by T61.3.** Each open form takes an edit of the shared document, its own or another browser's, as a change of its value, so a resource that autosaves saves the record from every open form once the delay passes: The Forge's posts autosave after 5 seconds, so the article that Bao and Minh write together reaches the record unsaved, and their forms' autosaves race the version check. The draft already keeps the shared edits, so an edit of a collaborative field that came from the document alone shouldn't start the autosave, while the user's explicit save still sends the field's value.
 - **Demo.** `e2e/collaborative-text.spec.ts`'s "the post keeps its saved article" scenario, marked `fixme` until this lands.
+
+**T61.5 notes**
+- **Found in the phase's review.** An image attached in a collaborative editor enters the shared document with its upload token and the uploader's local preview. The token is bound to the uploader's session (`file_upload.rs`), so another participant's save is a `422`; and once the uploader saves, the document keeps the token rather than the stored path, since a collaborative editor doesn't take the saved value, so the next save sends a spent token. A document seeded from the saved value also keeps the record's display URLs in the images' `src`, so a draft that outlives a signed URL shows the image broken until the next save.
+- **Wanted.** An attachment that every participant who may join the document can save, authorized as the sync route authorizes, and a save that settles the document's attachments in the draft too, their stored paths and display URLs in place of the tokens, relayed to the open editors. Demo: the images that Bao and Minh attach to the post's article while they write it together.
+
+**T61.6 notes**
+- **Found by T61.2.** Joining a document checks `update` on the record, a locked form, `is_writable_on(Edit)` and the field's access for the user (`visible_to`, read-only, disabled on the edit page), but not a condition on the form's live values, such as `disabled_when`, which the server evaluates only on a save. A user whose form disables the field can still join its document and edit the draft, though their save of it is refused. The join should evaluate the field's conditions on the record's saved values, as the edit page first shows them. Demo: the post's content, once a condition locks it.
 
 **Acceptance**
 - Two browsers editing one post's content converge on the same text, and the record keeps its saved value until one of them saves (E2E).
