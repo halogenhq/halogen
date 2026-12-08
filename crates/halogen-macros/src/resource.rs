@@ -1556,97 +1556,36 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
     let export_finished = format_ident!("{resource}ExportFinished");
     let export_items = export.as_ref().map(|_| {
         quote! {
-            /// Whether a queued export can split `sort` into ranges: a keyset on the model's own
-            /// columns, whose values a boundary keeps.
-            fn is_ranged(sort: &Sort) -> bool {
-                let columns = <ResourceModel as ::laravel::model::Model>::META.columns;
-                sort.is_keyset()
-                    && sort
-                        .levels
-                        .iter()
-                        .all(|level| columns.iter().any(|column| column.name == level.name))
-            }
-
-            /// The values of `model` in each column of `sort`, which bound a range of a queued export.
-            fn boundary_of(model: &ResourceModel, sort: &Sort) -> ::laravel::Result<::halogen::export::Boundary> {
-                let Value::Object(mut attributes) = ::halogen::json::to_value(model)? else {
-                    return ::core::result::Result::Err(::laravel::Error::msg("a model's JSON is an object"));
-                };
-                sort.levels
-                    .iter()
-                    .map(|level| match attributes.remove(&level.name) {
-                        ::core::option::Option::Some(value) => ::core::result::Result::Ok((::core::clone::Clone::clone(&level.name), value)),
-                        ::core::option::Option::None => ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
-                            "{} can't split a queued export by `{}`, which its JSON hides",
-                            ::core::stringify!(#resource),
-                            level.name,
-                        ))),
-                    })
-                    .collect()
-            }
-
-            /// The value of `boundary` in the column `name`, bound as the column's type, or `None`
-            /// for NULL.
-            fn boundary_value(
-                boundary: &::halogen::export::Boundary,
-                name: &str,
-            ) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>> {
-                let value = boundary.get(name).cloned().unwrap_or(Value::Null);
-                if value.is_null() {
-                    return ::core::result::Result::Ok(::core::option::Option::None);
-                }
-                if name == <ResourceModel as ::laravel::model::Model>::META.key.name() {
-                    let key: <ResourceModel as ::laravel::model::Model>::Key = ::halogen::json::from_value(value)?;
-                    return ::core::result::Result::Ok(::core::option::Option::Some(::laravel::db::expr(key)));
-                }
-                #(
-                    if name == ::laravel::model::Column::name(&ResourceModel::#sort_columns) {
-                        return match (&&Filtered(ResourceModel::#sort_columns)).literal(value) {
-                            ::core::option::Option::Some(value) => ::core::result::Result::Ok(::core::option::Option::Some(value)),
-                            ::core::option::Option::None => ::core::result::Result::Err(::laravel::Error::msg(::std::format!(
-                                "a queued export's boundary holds a value of `{name}` that its column doesn't decode",
-                            ))),
-                        };
+            /// The pages of the records whose keys are `keys`, in that order, among `matching`'s:
+            /// those of a queued export's job, which its plan froze. A record that left `matching`
+            /// since, as one deleted, out of the user's scope or of the export's filters now, is left
+            /// out.
+            fn frozen_pages(
+                matching: ::laravel::db::Builder<ResourceModel>,
+                keys: ::std::vec::Vec<<ResourceModel as ::laravel::model::Model>::Key>,
+                shown: ::std::vec::Vec<::std::string::String>,
+                slug: ::std::string::String,
+            ) -> ::laravel::stream::BoxStream<'static, ::laravel::Result<::std::vec::Vec<ResourceModel>>> {
+                ::std::boxed::Box::pin(::laravel::stream::try_stream! {
+                    let shown: ::std::vec::Vec<&str> = shown.iter().map(::std::string::String::as_str).collect();
+                    let key = <ResourceModel as ::laravel::model::Model>::META.key;
+                    for wanted in keys.chunks(::halogen::export::CHUNK_SIZE as usize) {
+                        let builder = eager(::core::clone::Clone::clone(&matching), &shown).filter(key.is_in(wanted.to_vec()));
+                        let found: ::std::vec::Vec<ResourceModel> =
+                            ::halogen::macro_support::Trace::new(&slug, "export").query(builder.get()).await?;
+                        let mut by_key = ::std::collections::HashMap::with_capacity(found.len());
+                        for model in found {
+                            by_key.insert(key_value(&model)?.to_string(), model);
+                        }
+                        let mut page = ::std::vec::Vec::with_capacity(by_key.len());
+                        for wanted in wanted {
+                            if let ::core::option::Option::Some(model) = by_key.remove(&::halogen::json::to_value(wanted)?.to_string()) {
+                                page.push(model);
+                            }
+                        }
+                        yield page;
                     }
-                )*
-                ::core::result::Result::Ok(untyped(value))
-            }
-
-            /// `matching`'s records in a range of `sort`: after the record `after`, and up to the
-            /// record `through`, that one included.
-            fn within(
-                mut matching: ::laravel::db::Builder<ResourceModel>,
-                sort: &Sort,
-                after: ::core::option::Option<&::halogen::export::Boundary>,
-                through: ::core::option::Option<&::halogen::export::Boundary>,
-            ) -> ::laravel::Result<::laravel::db::Builder<ResourceModel>> {
-                if let ::core::option::Option::Some(after) = after {
-                    matching = matching.filter(sort.after_values(|name| boundary_value(after, name))?);
-                }
-                if let ::core::option::Option::Some(through) = through {
-                    matching = matching.filter(sort.through_values(|name| boundary_value(through, name))?);
-                }
-                ::core::result::Result::Ok(matching)
-            }
-
-            impl Sort {
-                /// The condition that a record comes before the one whose value in each level's
-                /// column `value` gives, in this order, or is that one.
-                fn through_values(
-                    &self,
-                    value: impl Fn(&str) -> ::laravel::Result<::core::option::Option<::laravel::db::Expr>>,
-                ) -> ::laravel::Result<::laravel::db::Condition> {
-                    let before = self.reversed().after_values(&value)?;
-                    let mut same: ::std::vec::Vec<::laravel::db::Condition> = ::std::vec::Vec::new();
-                    for level in &self.levels {
-                        let target = sort_target(&level.name, level.ordering);
-                        same.push(match value(&level.name)? {
-                            ::core::option::Option::Some(value) => target.eq(value),
-                            ::core::option::Option::None => target.is_null(),
-                        });
-                    }
-                    ::core::result::Result::Ok(before | ::laravel::db::all(same))
-                }
+                })
             }
 
             impl ::halogen::export::ExportJobs for #resource {
@@ -1696,41 +1635,24 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             impl #resource {
-                /// `export` split into ranges of `RANGE_ROWS` records of the list's order: the last
-                /// record of each range, each found after the one before it, so that the walk reads
-                /// the order once.
+                /// `export` with its records frozen: their keys, in the list's order, which one query
+                /// reads, split into ranges of `RANGE_ROWS`, one for each job.
                 async fn plan_export(
                     &self,
                     user: &#user,
                     export: ::halogen::export::QueuedExport,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
                     let scope = self.current_scope();
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "export");
                     let table = self.table.visible_to(user).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let sort = Sort::of(&table, &request.query)?;
-                    if !is_ranged(&sort) {
-                        return ::core::result::Result::Ok(export);
-                    }
                     let matching = self.exported(&table, &request, user, scope).await?;
-                    let mut boundaries: ::std::vec::Vec<::halogen::export::Boundary> = ::std::vec::Vec::new();
-                    loop {
-                        let after = within(
-                            ::core::clone::Clone::clone(&matching),
-                            &sort,
-                            boundaries.last(),
-                            ::core::option::Option::None,
-                        )?;
-                        let last = in_order(after, &sort)
-                            .offset(::halogen::export::RANGE_ROWS - 1)
-                            .limit(1);
-                        let ::core::option::Option::Some(last) = trace.query(last.get()).await?.into_iter().next() else {
-                            break;
-                        };
-                        boundaries.push(boundary_of(&last, &sort)?);
-                    }
-                    ::core::result::Result::Ok(export.planned(boundaries))
+                    let key = qualified(<ResourceModel as ::laravel::model::Model>::META.key.name());
+                    let keys = in_order(matching, &sort)
+                        .select_column(key)
+                        .cursor::<<ResourceModel as ::laravel::model::Model>::Key>();
+                    export.freeze(keys).await
                 }
 
                 /// Writes the rows of the queued export's job `chunk`, the records of its range, once
@@ -1760,12 +1682,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let matching = self.exported(&table, &request, user, scope).await?;
-                    let sort = Sort::of(&table, &request.query)?;
-                    let (after, through) = export.range(chunk);
-                    let matching = within(matching, &sort, after, through)?;
-                    let pages = keyset_pages(
+                    let pages = frozen_pages(
                         matching,
-                        sort,
+                        export.keys(chunk).await?,
                         ::core::clone::Clone::clone(&shown),
                         ::std::string::String::from(slug),
                     );

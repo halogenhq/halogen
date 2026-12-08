@@ -1,13 +1,14 @@
-//! An export that a queue batch writes on key ranges: a job for each range of the list's order, then
-//! a callback that puts the file together and notifies the user who asked for it.
+//! An export that a queue batch writes on ranges of its records: a job for each range of the list's
+//! order, then a callback that puts the file together and notifies the user who asked for it.
 //!
-//! When the export is queued, `#[halogen::resource]` plans it: it walks the list's order and keeps,
-//! every [`RANGE_ROWS`] records, the values of the record there in each column of the order, its
-//! key included. Those boundaries split the order into ranges, and each job reads its range a page
-//! at a time, each page after the last record of the one before. A record that the list held at the
-//! start lands in one range alone, so the file holds it once, wherever it moves in the table, and a
-//! job's query costs the same however deep in the list its range is. An order that has no keyset,
-//! such as one by a `#[sort]` method or a relationship's column, is one range.
+//! When the export is queued, `#[halogen::resource]` plans it: one query reads the keys of the
+//! records that the list holds, in its order, and the plan writes them to the export's files disk,
+//! [`RANGE_ROWS`] to a range. That freezes the export's records: each job reads the records of its
+//! own range's keys, a page at a time, and writes them in the order that the plan read. A record
+//! that the list held at the start lands in one range alone, so the file holds it once, however its
+//! values move it in the list's order while the jobs run, and a record added since waits for the next
+//! export. A record deleted since, or one that the user's query scope or the export's filters no
+//! longer let in, is left out.
 //!
 //! Each job appends its rows to a part of the file on the export's files disk, as CSV lines or, for
 //! a workbook, as a JSON line for each row, and the callback writes the file from the parts as
@@ -30,8 +31,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use laravel::auth::Authenticatable;
 use laravel::storage::{Bytes, Disk};
 use laravel::stream::{BoxStream, Stream, TryStreamExt, try_stream};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 #[cfg(feature = "xlsx")]
 use super::xlsx;
@@ -67,10 +69,6 @@ pub(crate) struct QueuedColumn {
     pub(crate) is_protected: bool,
 }
 
-/// The values of a record in each column of an export's order, by the column's name, which bound a
-/// range of the order.
-pub type Boundary = Map<String, Value>;
-
 /// An export on its way through a queue batch, which its jobs and its callback carry:
 /// `#[halogen::resource]` dispatches it through [`Resource::queue_export`](crate::Resource::queue_export).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,8 +79,8 @@ pub struct QueuedExport {
     request: ExportRequest,
     columns: Vec<QueuedColumn>,
     format: ExportFormat,
-    /// The last record of each range but the last, in the order.
-    boundaries: Vec<Boundary>,
+    /// How many ranges the plan froze the records in, one for each job.
+    ranges: u64,
     /// The disk that holds the parts and the file, or the default disk.
     disk: Option<String>,
 }
@@ -103,7 +101,7 @@ impl QueuedExport {
             request,
             columns,
             format,
-            boundaries: Vec::new(),
+            ranges: 0,
             disk,
         }
     }
@@ -121,23 +119,45 @@ impl QueuedExport {
         sheet.select(Some(&names)).map_err(|_| changed_columns())
     }
 
-    /// The export split at `boundaries`, the last record of each range of the list's order but the
-    /// last range, which its plan found every [`RANGE_ROWS`] records.
-    pub fn planned(self, boundaries: Vec<Boundary>) -> Self {
-        Self { boundaries, ..self }
+    /// The export with its records frozen: `keys`, the keys of the records in the list's order,
+    /// written to the export's files disk [`RANGE_ROWS`] to a range. A list without records has one
+    /// range, which holds none.
+    ///
+    /// # Errors
+    ///
+    /// Fails when a key can't be read or a range can't be written.
+    pub async fn freeze<K: Serialize>(self, mut keys: BoxStream<'_, laravel::Result<K>>) -> laravel::Result<Self> {
+        let disk = self.disk()?;
+        let mut ranges = 0;
+        let mut range = Vec::new();
+        while let Some(key) = keys.try_next().await? {
+            range.push(key);
+            if range.len() as u64 == RANGE_ROWS {
+                disk.put(&self.keys_path(ranges), serde_json::to_vec(&range)?).await?;
+                range.clear();
+                ranges += 1;
+            }
+        }
+        if !range.is_empty() || ranges == 0 {
+            disk.put(&self.keys_path(ranges), serde_json::to_vec(&range)?).await?;
+            ranges += 1;
+        }
+        Ok(Self { ranges, ..self })
     }
 
-    /// How many jobs write the rows: one for each range, and one for a list without boundaries.
+    /// How many jobs write the rows: one for each range.
     pub fn chunks(&self) -> u64 {
-        self.boundaries.len() as u64 + 1
+        self.ranges
     }
 
-    /// The bounds of the job `chunk`'s range: the record after which it starts, and the record with
-    /// which it ends, none for the first range and the last.
-    pub fn range(&self, chunk: u64) -> (Option<&Boundary>, Option<&Boundary>) {
-        let chunk = usize::try_from(chunk).unwrap_or(usize::MAX);
-        let after = chunk.checked_sub(1).and_then(|before| self.boundaries.get(before));
-        (after, self.boundaries.get(chunk))
+    /// The keys of the records of the job `chunk`'s range, in the list's order, as the plan froze
+    /// them.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the range can't be read.
+    pub async fn keys<K: DeserializeOwned>(&self, chunk: u64) -> laravel::Result<Vec<K>> {
+        self.disk()?.json(&self.keys_path(chunk)).await
     }
 
     /// The name of the batch, `halogen.export.{resource}`, which `halogen::testing` asserts on.
@@ -291,6 +311,13 @@ impl QueuedExport {
         disk(self.disk.as_deref())
     }
 
+    fn keys_path(&self, chunk: u64) -> String {
+        format!(
+            "{}/{chunk:06}.keys",
+            work_directory(&self.owner, &self.resource, &self.id)
+        )
+    }
+
     fn part_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.part",
@@ -354,40 +381,23 @@ fn hex(text: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use serde_json::json;
-
     use super::*;
 
-    fn export() -> QueuedExport {
-        QueuedExport {
+    #[test]
+    fn the_batch_is_named_after_the_resource() {
+        let export = QueuedExport {
             id: "01J".into(),
             resource: "posts".into(),
             owner: "3432".into(),
             request: ExportRequest::default(),
             columns: Vec::new(),
             format: ExportFormat::Csv,
-            boundaries: Vec::new(),
+            ranges: 3,
             disk: None,
-        }
-    }
-
-    fn boundary(id: i64) -> Boundary {
-        let Value::Object(boundary) = json!({ "id": id }) else {
-            unreachable!()
         };
-        boundary
-    }
-
-    #[test]
-    fn the_jobs_split_the_order_into_ranges_at_its_boundaries() {
-        assert_eq!(export().chunks(), 1);
-        assert_eq!(export().range(0), (None, None));
-        let export = export().planned(vec![boundary(10), boundary(20)]);
         assert_eq!(export.chunks(), 3);
-        assert_eq!(export.range(0), (None, Some(&boundary(10))));
-        assert_eq!(export.range(1), (Some(&boundary(10)), Some(&boundary(20))));
-        assert_eq!(export.range(2), (Some(&boundary(20)), None));
         assert_eq!(export.batch_name(), "halogen.export.posts");
+        assert_eq!(export.keys_path(2), "halogen-files/3432/706f737473/01J/000002.keys");
     }
 
     #[test]
