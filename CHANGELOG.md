@@ -69,6 +69,7 @@ All notable changes to this project are documented in this file. The format foll
 - **Numbers show in the panel's locale** rather than the browser's.
 - **A page's form and View page draw in cards,** a section on its own and the fields between sections together, the table of contents marks the section in view, and read-only and disabled inputs look apart.
 - **The panel is comfortable by default,** with 36 px controls, and the user menu is the avatar at the end of the bar above the page unless `user_menu_position(UserMenuPosition::Sidebar)`.
+- **The column manager, the filters' modal, the export and import dialogs, the saved view's dialog, the shortcut sheet and a relation manager's form** show as a bottom sheet below the window's `sm`, as an action's modal does.
 - **The tokens take shadcn/ui's names,** with a control's boundary as `--input`, `text-sm` at 14 px on a 20 px line, and the radius scale from shadcn's `--radius`, 0.375 rem. The UI primitives are the shadcn registry's files for the `ui-sdk-nova` style, unedited.
 
 ### Fixed

@@ -15,14 +15,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -264,12 +258,12 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
     };
 
     return (
-        <Dialog
+        <ResponsiveDialog
             open={open}
             onOpenChange={(next) => !processing && setOpen(next)}
             onOpenChangeComplete={(next) => !next && onClose()}
         >
-            <DialogContent className="sm:max-w-md!">
+            <ResponsiveDialogContent className="sm:max-w-md!">
                 <form onSubmit={submit} className="contents">
                     <DialogHeader>
                         <DialogTitle>{heading}</DialogTitle>
@@ -332,8 +326,8 @@ function NameDialog({ naming, canShare, onClose, onSubmit }: NameDialogProps) {
                         </Button>
                     </DialogFooter>
                 </form>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 

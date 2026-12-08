@@ -1,7 +1,8 @@
 import type { Translator } from '@halogenhq/core';
 import { shortcuts, useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { useId, useMemo } from 'react';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Kbd } from '@/components/ui/kbd';
 import { Switch } from '@/components/ui/switch';
@@ -114,8 +115,8 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     }, [open]);
     const page = pageKeyBindings(listed);
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+        <ResponsiveDialog open={open} onOpenChange={onOpenChange}>
+            <ResponsiveDialogContent className="sm:max-w-lg">
                 <DialogHeader>
                     <DialogTitle>{t('shortcuts.title')}</DialogTitle>
                     <DialogDescription>{t('shortcuts.description')}</DialogDescription>
@@ -141,7 +142,7 @@ export function ShortcutSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                         </FieldDescription>
                     </FieldContent>
                 </Field>
-            </DialogContent>
-        </Dialog>
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }

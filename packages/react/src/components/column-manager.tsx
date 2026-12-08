@@ -16,7 +16,8 @@ import { ArrowDownIcon, ArrowUpIcon, Columns3Icon, PinIcon } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -114,19 +115,19 @@ export function ColumnManager({
 
     if (managerLayout === 'modal') {
         return (
-            <Dialog open={open} onOpenChange={change}>
+            <ResponsiveDialog open={open} onOpenChange={change}>
                 <Button variant="outline" className={className} aria-haspopup="dialog" onClick={() => change(true)}>
                     <Columns3Icon />
                     {t('table.columns')}
                 </Button>
-                <DialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
+                <ResponsiveDialogContent className={cn('@container', MODAL_WIDTHS[managerColumns])}>
                     <DialogHeader>
                         <DialogTitle>{t('table.columns')}</DialogTitle>
                     </DialogHeader>
                     {body}
                     <DialogFooter>{buttons}</DialogFooter>
-                </DialogContent>
-            </Dialog>
+                </ResponsiveDialogContent>
+            </ResponsiveDialog>
         );
     }
     return (

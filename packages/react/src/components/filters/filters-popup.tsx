@@ -5,7 +5,8 @@ import { useId, useState, type ReactNode } from 'react';
 import { FiltersButton } from '@/components/filters/filters-button';
 import { FiltersForm, type FiltersProps } from '@/components/filters/table-filters';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
+import { DialogTitle } from '@/components/ui/dialog';
+import { ResponsiveDialog, ResponsiveDialogContent } from '@/components/patterns/responsive-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { modalWidth } from '@/lib/modal-width';
@@ -108,10 +109,12 @@ function FiltersDialog({ sheet, ...props }: FiltersProps & { sheet: boolean }) {
             </Sheet>
         );
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <ResponsiveDialog open={open} onOpenChange={setOpen}>
             {trigger}
-            <DialogContent className={modalWidth(props.table.filtersFormWidth, 'lg')}>{form}</DialogContent>
-        </Dialog>
+            <ResponsiveDialogContent className={modalWidth(props.table.filtersFormWidth, 'lg')}>
+                {form}
+            </ResponsiveDialogContent>
+        </ResponsiveDialog>
     );
 }
 
