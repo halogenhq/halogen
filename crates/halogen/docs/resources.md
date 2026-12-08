@@ -7,6 +7,7 @@
 - [Scoping the records](#scoping-the-records)
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
   - [A resource in a cluster](#a-resource-in-a-cluster)
+- [Global search](#global-search)
 - [A resource's pages](#a-resources-pages)
   - [The create and edit pages](#the-create-and-edit-pages)
   - [The View page](#the-view-page)
@@ -375,6 +376,61 @@ A cluster gathers resources and pages that belong together under one item of the
 - its pages start their breadcrumbs with the cluster's, and show the cluster's sub-navigation, with an item for each member that the user may open.
 
 A [nested resource](#nested-resources) lives under its parent record, so `cluster` beside `parent` fails to compile. [Clusters](panel.md#clusters) describes the cluster itself, its item and its path.
+
+## Global search
+
+A resource opts into the panel's global search, which finds records from the [command palette](panel.md#command-palette) on any page, by listing the columns that the search looks in. They are typed as the resource's other arguments, so a misspelled column fails `cargo check`, and a column of a record that a `#[belongs_to]` relation relates is written as a pair, such as `(Post::user, User::name)`. The Forge's staff find meetups by their title, and tell this month's from last month's by where they meet:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+use laravel::db::Builder;
+
+use crate::models::{Meetup, MeetupPolicy};
+
+/// The magazine's meetups, which the global search finds by their title.
+#[halogen::resource(
+    model = Meetup,
+    policy = MeetupPolicy,
+    record_title_attribute = Meetup::title,
+    globally_searchable_attributes = [Meetup::title],
+    global_search_results_limit = 5
+)]
+impl MeetupResource {
+    fn modify_global_search_query(query: Builder<Meetup>, _search: &str) -> Builder<Meetup> {
+        query.with(Meetup::venue)
+    }
+
+    fn global_search_result_details(meetup: &Meetup) -> Vec<(&'static str, String)> {
+        let venue = meetup.venue.as_ref().map_or("Online", |venue| venue.name.as_str());
+        vec![("Venue", venue.to_owned())]
+    }
+
+    fn form(form: Form<Meetup>) -> Form<Meetup> {
+        form.components((TextInput::new(Meetup::title).required().max_length(255),))
+    }
+
+    fn table(table: Table<Meetup>) -> Table<Meetup> {
+        table.columns((TextColumn::new(Meetup::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+The search runs as the resource's list would. It runs only for a user whom the policy lets `view_any`, over the records of the resource's [`query` scope](#scoping-the-records), splits the search into terms, each of which a record must match in one of the columns, and matches them in the table's [search mode](columns.md#search-modes). A column that the table shows only to some users is searched only for them, so which records match never tells a value that the user may not see. A record is a result only when the policy lets the user `view` or `update` it, and it reaches the browser as its title, its details, its URL and its URL actions, never as the record itself.
+
+The resource shapes its results with optional functions of its `impl`:
+
+| Function | Default |
+|---|---|
+| `fn modify_global_search_query(query: Builder<M>, search: &str) -> Builder<M>` | The query as it is, after the scope and the terms, such as eager loads for the details |
+| `fn global_search_result_title(record: &M) -> String` | The record's title, as its pages show it |
+| `fn global_search_result_details(record: &M) -> Vec<(&'static str, String)>` | None |
+| `fn global_search_result_url(record: &M) -> Option<String>` | Its View page, when the resource has one and the policy allows it, or else its edit page |
+| `fn global_search_result_actions() -> Vec<UrlAction<M>>` | None |
+
+A custom URL replaces the page's for a record that the policy already admits, and must be relative or of a scheme that the panel links to; a `javascript:` URL drops the result. `global_search_results_limit` returns at most that many records of the resource, 10 unless set, since a palette is scanned rather than paged. `global_search_sort` orders the resources' groups in the palette, before the panel's order of its resources, and `split_global_search_terms = false` searches for the whole search rather than for each of its words. The Forge searches its posts, staff, subscribers, meetups and venues: an author finds only their own posts, as the posts' scope keeps to them, and an editor reads each post's author and section beside its title.
 
 ## A resource's pages
 
@@ -1508,7 +1564,7 @@ Some exports run over a queue batch instead, and a [database notification](panel
 - an export marked `queued()`;
 - an XLSX workbook, which can't be sent while it is written, so it always queues.
 
-A queued export has no row cap. When it starts, it walks the list's order once and notes the record at every 10,000th place, so the batch has a job for each range of 10,000 records between two of them. Each job reads its range in the same pages of 500 records, and appends its rows to a part of the file on the files disk. Once every job has run, the batch's callback writes the file from the parts as streams and sends the notification, and the parts are deleted whether the batch finished, failed or timed out. Neither a job nor the callback holds more than a page of rows in memory, so a list of a million records takes the memory of a short one. A range is bounded by its records' values in the sorted columns, not by places in the list, so a record that the list held at the start is written once even when others are added or deleted while the jobs run. A record added within a range that a job has already written waits for the next export. An order that a `#[sort]` method or a relationship's column decides has no such bounds, and its export is one job.
+A queued export has no row cap. As it starts, one query reads the keys of the records that the list holds, in the list's order, and writes them to the files disk, 10,000 to a file, which freezes the export's records: the batch has a job for each file of keys, and each job reads the records of its own keys, a page at a time, and writes them in the order that the query read them. A record that the list held at the start is therefore written once, however a change of its values moves it in the list's order while the jobs run, and whatever decides the order, a `#[sort]` method or a relationship's column included. A record added since waits for the next export, and one deleted since, or that the user's query scope or the export's filters no longer let in, is left out. Each job appends its rows to a part of the file on the files disk. Once every job has run, the batch's callback writes the file from the parts as streams and sends the notification, and the keys and the parts are deleted whether the batch finished, failed or timed out. Neither a job nor the callback holds more than a page of rows in memory, so a list of a million records takes the memory of a short one.
 
 The `xlsx` feature writes workbooks and is on by default. A workbook's cells hold text and numbers, never formulas, and its rows go on over further sheets beyond what one sheet holds. It is written a row at a time through temporary files, so a workbook of a million rows takes the memory of one. An export that may queue needs the panel's database notifications, or the panel fails to boot. Without them, a streamed export refuses a list above its cap, which the user narrows first.
 
@@ -1602,7 +1658,7 @@ A cell becomes the value that its field sends, the way a query string's text doe
 
 The import runs on a durable [workflow](https://laravel.com/rust/docs/workflows), `{Resource}Import`, which the resource generates beside itself. It writes the rows in chunks of `chunk_size` rows (100 by default), a job for each chunk, in queue batches of ten chunks, and waits for each batch once. Each job checks the panel's access rule and the policy again before it writes. A row that fails lands in a file of failures with its reason, while the other rows are written. Once the last batch ends, a notification tells the user how it went, with a link to a CSV of the rows that failed and why.
 
-The run survives a worker that stops halfway: its next advance goes on from the pending batch, and a chunk whose job stopped runs again in the run, skipping the rows that it wrote. Each row is recorded with its write, in the same transaction, in the `imported_rows` table, so a row is written once however often its chunk runs. A user runs one import into a resource at a time, and a second file is refused until the first has finished. `laravel workflow:cancel {id}` stops an import, whose rows written so far stay written, and `laravel workflow:retry {id}` resumes a failed one from the step that failed. The import needs the workflow tables and the `imported_rows` table, whose migrations are in [Deployment](deployment.md#queue-workers).
+The run survives a worker that stops halfway: its next advance goes on from the pending batch, and a chunk whose job stopped runs again in the run, skipping the rows that it wrote. Each row is recorded with its write, in the same transaction, in the `imported_rows` table, so a row is written once however often its chunk runs. A user runs one import into a resource at a time, and a second file is refused until the first has finished. `laravel workflow:cancel {id}` stops an import, whose rows written so far stay written. An import that failed, such as one whose user lost access to the resource halfway, keeps its file and the record of the rows it wrote until [`halogen:prune`](deployment.md#pruning) deletes them past the exports retention, so `laravel workflow:retry {id}` resumes it from the step that failed without writing a row twice. The import needs the workflow tables and the `imported_rows` table, whose migrations are in [Deployment](deployment.md#imports-and-workflows).
 
 The panel won't boot with an import and without database notifications. It won't boot either when the import has no columns, imports a column twice, writes a column or a `fill_on_create` value that no field of the form writes, gives a `fallback` to a column that isn't a relationship, resolves records by a column it doesn't import, or is `update_only()` without `resolve_record`.
 

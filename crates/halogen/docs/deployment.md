@@ -8,7 +8,10 @@
 - [The environment](#the-environment)
 - [Checking a release](#checking-a-release)
 - [Queue workers](#queue-workers)
+- [Imports and workflows](#imports-and-workflows)
+- [Realtime](#realtime)
 - [Uploads and files](#uploads-and-files)
+- [Pruning](#pruning)
 - [Database notifications](#database-notifications)
 - [Tracing](#tracing)
 
@@ -21,7 +24,7 @@ A panel belongs to your application and ships inside it. Laravel for Rust's [dep
 - **Write who may enter.** The `AdminPolicy::view_panel` that `halogen:install` writes admits users only while `APP_ENV` is `local` or `testing`, so nobody enters a production panel until you replace it with a rule of your own (see [Installation](installation.md#who-may-enter-the-panel)). `halogen::any_user` is for development alone.
 - **Run the boot check in CI.** As the application starts, the panel checks its renderer, resources, pages, dashboards and plugins, and refuses to start, listing every problem it found. The `panel_boots` test runs the same check under `cargo test`, so a mistake fails your CI rather than your deploy (see [Testing](testing.md#the-boot-check)).
 - **Run `halogen:doctor` against the release's database.** The boot check reads the code alone; the doctor reads the database and the configuration as well (see [Checking a release](#checking-a-release)).
-- **Serve the panel over HTTPS.** Browsers encrypt the panel's history only in a secure context (see [Security](security.md#history-encryption)). Trust your load balancer, so that the URLs that the panel signs and links to start with `https://`.
+- **Serve the panel over HTTPS.** Browsers encrypt the panel's history only in a secure context (see [Security](security.md#history-encryption)), and they create and use passkeys only there. Trust your load balancer, so that the URLs that the panel signs and links to start with `https://`.
 
 ## Building
 
@@ -51,7 +54,7 @@ To deploy a version, replace the binary and restart the server and the queue wor
 The panel decides how everything it serves is cached and compressed, so a proxy or a CDN in front of it needs no rules for the panel:
 
 - **The bundle's chunks and fonts** carry a hash of their content in their names. The browser keeps them for a year as `immutable` and never asks for them again, so reloading a page that it has already seen requests none of them. A release that changes one gives it a different name, which the next page loads.
-- **The entry script, the stylesheets and the shared modules that the import map gives asset modules** have fixed names, such as `app.js`, `app.css` and `fonts.css`. Pages link them with their content hash in the query string (`app.js?id=…`), which makes them `immutable` too, and a deploy that changes one reloads the pages that are open. Requested without that hash, they are sent `no-cache`.
+- **The entry script, the stylesheets and the shared modules that the import map gives asset modules** have fixed names, such as `app.js`, `app.css` and `fonts.css`. Pages link them with their content hash in the query string (`app.js?id=…`), which makes them `immutable` too, and a deploy that changes one reloads the pages that are open. Requested without that hash, they are sent `no-cache`. A plugin's or a host's [stylesheets](plugins.md) are linked the same way, after the panel's own.
 - **Responses are compressed** with Brotli or gzip, whichever the browser accepts: the bundle, the pages and their Inertia visits alike. A body under 32 bytes, an image and an event stream go out as they are, and so does a CSV export, which the panel streams as it reads the rows.
 
 Each response is compressed as it is sent, by [tower-http](https://docs.rs/tower-http)'s `CompressionLayer`, which the [middleware guide](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#tower-layers) describes. The layer never compresses a response twice, so an application that adds it to its global middleware for its own routes still sends the panel's responses compressed once.
@@ -63,9 +66,10 @@ The panel reads the environment variables that your application sets anyway:
 | Setting | What the panel does with it |
 |---|---|
 | `APP_NAME` | Names the panel, unless `Panel::brand_name` gives another name: every page's title ends with it, and the brand shows it in place of a logo, or as the logo's text alternative. |
-| `APP_KEY` | Encrypts the panel's cookies and its upload tokens, and signs the URLs of private files. Changing it logs every user out and voids the uploads that no save has taken yet. |
-| `APP_URL` | Builds the links of the password reset and verification emails, and of the notifications of queued exports. |
+| `APP_KEY` | Encrypts the panel's cookies, its upload tokens and the secrets of its users' authenticator apps, and signs the URLs of private files. Changing it logs every user out, voids the uploads that no save has taken yet, and leaves the authenticator apps' secrets unreadable, so that each user of one must set it up again. |
+| `APP_URL` | Builds the links of the password reset and verification emails, and of the notifications of queued work. Its host is the relying party of the users' [passkeys](panel.md#authentication-pages): a passkey made for one host signs in only there, so moving the panel to another host leaves its users' passkeys unusable. |
 | `APP_ENV`, `APP_DEBUG` | Set them to `production` and `false`. Outside `local` and `testing`, the installed access rule admits nobody. With `APP_DEBUG` on, the toast of a failed write shows the error's message and the place in the code it came from, and the panel reads its renderer's bundle from the crate's `dist/` directory while that directory exists, for a frontend build that watches it. |
+| `BROADCAST_CONNECTION`, `REVERB_*` | Connect a panel that [broadcasts](#realtime) to its Reverb server. |
 | A plugin's config section, such as `REDIRECTS_POST_PATH` | A panel refuses to start while one of its plugins' sections is unset. |
 
 ## Checking a release
@@ -98,14 +102,18 @@ For a deploy's readiness probe, `Panel::readiness_route()` answers `GET {panel}/
 
 The panel needs a queue worker, run as the deployment guide describes, when it uses any of these:
 
-- `Panel::password_reset()` or `email_verification()`, which queue their emails;
+- `Panel::password_reset()` or `email_verification()`, and the codes of [email authentication](panel.md#authentication-pages), which queue their emails;
+- an action marked [`queued()`](actions.md), which runs in jobs of 100 records and sums up its run in a database notification;
 - a queued export or an XLSX export, which runs as a queue batch of a job for every 10,000 records;
-- an import, which runs on a durable workflow of queue batches;
+- an import, which runs on a durable [workflow](#imports-and-workflows) of queue batches;
+- a panel that [broadcasts](#realtime), whose broadcasts the framework delivers through the queue;
 - notifications that your own code queues with `notification::to(..).queue(..)`.
 
 On a `sync` default queue, that work runs inside the request instead, and `halogen:doctor` reports such a queue outside `local` and `testing`. A worker runs the code that it was compiled with, so restart it with the server on every deploy.
 
-An export's jobs write the parts of its file to the files disk, which the batch deletes once they have all run. A workbook is then written through the system's temporary directory, `TMPDIR` or `/tmp`, before it goes to the files disk, so the worker needs room there for the largest workbook that its users export.
+An export freezes the keys of its records as it starts, in files of 10,000 keys on the files disk, so each job writes its part of the file from records that no later write moves between parts. The jobs write their parts to the files disk, which the batch deletes once they have all run. A workbook is then written through the system's temporary directory, `TMPDIR` or `/tmp`, before it goes to the files disk, so the worker needs room there for the largest workbook that its users export.
+
+## Imports and workflows
 
 An import keeps its run in the framework's workflow tables, and records each row that it writes in an `imported_rows` table, so that a run that a stopped worker left goes on without writing a row twice. A panel with an import needs both migrations:
 
@@ -130,7 +138,28 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 }
 ```
 
-Schedule the framework's `workflow:recover`, which requeues a run whose wake-up a stopped worker lost, and `workflow:prune`, which deletes the finished runs, as the [workflows guide](https://laravel.com/rust/docs/workflows#commands) describes. `laravel workflow:list --name=halogen.import.SubscriberResource` lists the runs of one resource's imports, `workflow:cancel {id}` stops one, and `workflow:retry {id}` resumes a failed one from the step that failed.
+Schedule the framework's `workflow:recover`, which requeues a run whose wake-up a stopped worker lost, and `workflow:prune`, which deletes the finished runs, as the [workflows guide](https://laravel.com/rust/docs/workflows#commands) describes. `laravel workflow:list --name=halogen.import.SubscriberResource` lists the runs of one resource's imports, and `workflow:cancel {id}` stops one. A run that failed keeps its file and the record of the rows it wrote, so `workflow:retry {id}` resumes it from the step that failed, without writing a row twice.
+
+## Realtime
+
+A panel built with [`broadcasting()`](panel.md#realtime) sends each write of its records, and each notification sent with `Notification::broadcast`, to the browsers that show them. The browsers connect to a Reverb server, and the application publishes to it through its default broadcast connection, as the framework's [broadcasting guide](https://laravel.com/rust/docs/broadcasting) describes:
+
+```ini
+BROADCAST_CONNECTION=reverb
+REVERB_APP_ID=…
+REVERB_APP_KEY=…
+REVERB_APP_SECRET=…
+REVERB_HOST=ws.example.com
+REVERB_PORT=443
+REVERB_SCHEME=https
+```
+
+- **The server.** In production, use a managed Reverb server, such as Laravel Cloud's, rather than `laravel reverb:start`.
+- **The browser.** It receives the key, the host, the port and the scheme, never the secret, and connects to the same host and port that the application publishes to. A deploy whose browsers must reach Reverb at another address than the server does can't say so yet.
+- **The Content Security Policy.** The panel adds the Reverb server's origin to its `connect-src`, so a proxy that sets its own policy must allow that origin too.
+- **The queue.** Broadcasts go through the queue, so a panel that broadcasts needs a [queue worker](#queue-workers), and a write's broadcast reaches the browsers once a worker has run it.
+
+Without a Reverb connection, as with `BROADCAST_CONNECTION=log` or with no key, the panel broadcasts nothing, and each live list polls its records every 15 seconds instead.
 
 ## Uploads and files
 
@@ -140,7 +169,9 @@ The files of a private disk are shown through signed URLs that last 30 minutes. 
 
 The panel's [`exports_retention`](panel.md#requests-and-writes), a week unless set, says how long the files of exports and imports stay. Past it, a link to one answers `410` with a page saying that the file expired, whether or not the file is still on the disk.
 
-Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`. It deletes the uploads that nothing took within a day, and the files of exports and imports older than the exports retention:
+## Pruning
+
+Run the scheduler, as the deployment guide describes, and schedule `halogen:prune`:
 
 ```rust,standalone_crate
 use laravel::schedule::{self, Schedule};
@@ -152,9 +183,17 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
+Each run deletes:
+
+- the uploads that nothing took within a day;
+- the files of exports and imports older than the exports retention, with the record of the rows that those imports wrote;
+- the [activity log](activity-log.md#retention)'s entries older than its retention, for a panel that sets one with `activity_log_retention`. Without it, the log keeps every entry.
+
+A file that can't be deleted is reported, and the next run tries it again.
+
 ## Database notifications
 
-`laravel halogen:install --notifications` writes the migration of the notifications' table, which your deploy's `migrate --force` step runs with your other migrations. `halogen:doctor` reports a panel whose bell has no table to read.
+`laravel halogen:install --notifications` writes the migration of the notifications' table, which your deploy's `migrate --force` step runs with your other migrations. Queued actions and queued exports and imports tell their users how they went through these notifications. `halogen:doctor` reports a panel whose bell has no table to read.
 
 ## Tracing
 

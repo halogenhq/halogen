@@ -184,9 +184,8 @@ Build it with `--no-default-features --features mysql` for MySQL and MariaDB, an
 
 Filament has years of features, plugins and users behind it. Halogen's first release, 0.1.0, came out on 2026-12-08, and before 1.0 a minor release may break your code, as the [upgrade guide](upgrade.md) lists for each one. 1.0 comes when the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md) is built, and the roadmap still holds, among other work:
 
-- global search, multi-factor authentication, tenancy, and more than one panel in an application;
+- tenancy, and more than one panel in an application;
 - reordering of a table's records;
-- realtime updates and an activity log of every write;
 - a [benchmark](#benchmark) run of this version on every engine, which measures its search modes and capped counts at a million rows, and a list's first load under 150 KB of JavaScript.
 
 React is Halogen's only renderer. The renderer contract and its conformance suite let another frontend stack join as a crate and an npm package without any change to `halogen`, and the roadmap's backlog holds renderers for Vue and Svelte, for after 1.0. A component that must run under every renderer is written as a custom element.

@@ -67,6 +67,7 @@ Some parts of the `halogen` crate bring dependencies or generated code of their 
 | `xlsx` | On | `ExportFormat::Xlsx`, which writes [exports](resources.md#exports-and-imports) as Excel workbooks, and the reading of the `.xlsx` files that an import takes |
 | `custom-components` | On | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) whose components are your own, and `halogen::TS`, which types their props |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` command |
+| `passkeys` | On | `PasskeyAuthentication`, which lets users pass the panel's [multi-factor authentication](panel.md#multi-factor-authentication) with a passkey, on WebAuthn |
 | `search` | Off | `SearchMode::Engine`, which hands a list's [search](columns.md#search-modes) to the search engine of a `#[model(searchable)]` model. It works with laravel-rust's own `search` feature, which the application enables beside it |
 
 An application that wants fewer crates to compile turns the defaults off and names the features it uses. One whose lists search through a search engine adds `search`. `halogen-react` has no features of its own:
@@ -94,13 +95,14 @@ The installer writes the panel and its home page, the rule that decides who may 
 
 The installer edits existing files in place. Each module declaration goes to its sorted place among the others, and rustfmt formats every Rust file that it writes, with your `rustfmt.toml`. It never overwrites a file that exists, so running it twice changes nothing, and it prints any edit that it can't make safely, for you to make by hand. If `User` has a required column that `make:halogen-user` can't fill in, such as a role, the installer prints the command's code for you to complete rather than writing it.
 
-Three options write more:
+Four options write more:
 
 - `--notifications` writes the model and the migration of the users' [database notifications](panel.md#database-notifications), and prints the line that enables them in the panel.
 - `--saved-views` writes the model and the migration of the users' [saved views](panel.md#saved-views) of the lists, and prints the line that gives every list its Views menu.
+- `--activity-log` writes the model and the migration of the panel's [activity log](activity-log.md), and prints the line that keeps it.
 - `--agents` writes the agent skill for coding agents that [Coding agents](#coding-agents) describes.
 
-The two models go in `src/models/database_notification.rs` and `src/models/saved_view.rs`, exported from `src/models/mod.rs`, and their migrations in `database/migrations`. Each model's `user_id` has the type of `User`'s key, and its column is a foreign key that cascades on delete, so a user's rows go with the user. When the installer can't read `User`, the key is an `i64`, and the installer says so. A later run with the same option leaves the model and the migration as they are.
+The models go in `src/models/database_notification.rs`, `src/models/saved_view.rs` and `src/models/activity_entry.rs`, exported from `src/models/mod.rs`, and their migrations in `database/migrations`. Each model's `user_id` has the type of `User`'s key, and its column is a foreign key that cascades on delete, so a user's rows go with the user. When the installer can't read `User`, the key is an `i64`, and the installer says so. A later run with the same option leaves the model and the migration as they are.
 
 ### Creating users
 

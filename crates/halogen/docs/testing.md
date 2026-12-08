@@ -2,12 +2,14 @@
 
 - [Introduction](#introduction)
 - [Setting up](#setting-up)
+- [Multi-factor authentication](#multi-factor-authentication)
 - [The boot check](#the-boot-check)
 - [Smoke tests](#smoke-tests)
 - [Schema snapshots](#schema-snapshots)
 - [Visiting pages](#visiting-pages)
 - [Asserting on pages](#asserting-on-pages)
 - [Groups, sorts, searches and counts](#groups-sorts-searches-and-counts)
+- [Global search](#global-search)
 - [Custom filters and the query builder](#custom-filters-and-the-query-builder)
 - [Saved views](#saved-views)
 - [Tables from other sources](#tables-from-other-sources)
@@ -21,6 +23,7 @@
 - [Live fields](#live-fields)
 - [Relationship select options](#relationship-select-options)
 - [Actions](#actions)
+- [Queued actions](#queued-actions)
 - [Form actions](#form-actions)
 - [Relation managers](#relation-managers)
 - [Schema pages](#schema-pages)
@@ -31,6 +34,7 @@
 - [Write events](#write-events)
 - [Security events](#security-events)
 - [Database notifications](#database-notifications)
+- [Realtime](#realtime)
 - [Exports and imports](#exports-and-imports)
 - [Reference](#reference)
 
@@ -92,6 +96,19 @@ The generators start the tests of the code they write, in files under `tests/` t
 
 The resource and action tests log in a user made by the user model's factory, and work on records made by the resource model's factory; the command warns when either model lacks a factory. `make:halogen-component` and `make:halogen-page --custom` write no test, with or without `--element`: a component's props reach the page that shows it, and that page's tests read them, while what the component draws needs a browser test.
 
+## Multi-factor authentication
+
+The framework's `acting_as` logs a user in without the panel's login, and so without its [challenge](panel.md#multi-factor-authentication), which the panel's logged-in routes then ask a user with a second factor for. `with_multi_factor_challenge_passed(&user)`, from `PassesMultiFactorChallenges`, seeds the request's session as the challenge leaves it, so that the request reaches the page: `app.halogen().index::<PostResource>().acting_as(&editor).with_multi_factor_challenge_passed(&editor)`.
+
+A test of the challenge itself logs in with the password, then answers it. `app_authentication_code(&user)` computes the code that the user's authenticator app shows at `laravel::now()`, from the secret stored in their row, and `email_authentication_code(&user)`, from `EmailAuthenticationCodes` on `mail::fake()`, reads the last code that the challenge mailed to them:
+
+- `POST /admin/multi-factor-authentication/challenge` with `{ "provider": "app", "code": app_authentication_code(&editor) }` and the login's cookies logs the editor in, and a second request with the same code fails, since a code passes once;
+- a recovery code passes once in place of a code, even when two requests send it at once;
+- with the clock frozen by `app.freeze_time()`, a code passes once and an older one never: after a code passed, it and the code of the period before fail, while the code of the next period passes;
+- the sixth answer in a minute waits, even when it is right.
+
+The Forge's tests cover each provider, the set-up page that editors and admins meet until they turn one on, the profile's management, and the admins' reset of a colleague's factors. A passkey's ceremony needs an authenticator, which a feature test has none of.
+
 ## The boot check
 
 During the application's boot, the panel goes over its renderer, resources, pages, clusters, dashboards and plugins. If anything is wrong, the boot fails a single time, and its report lists all the problems at once:
@@ -108,12 +125,14 @@ During the application's boot, the panel goes over its renderer, resources, page
 - what a dashboard's filters need and a dashboard hasn't: a `unique` rule, which needs a table, and a relationship select whose related model is unknown, so that no resource can serve its options;
 - a widget that a resource shows in both its header and its footer on one page, and a dashboard's widget placed on a resource's page with `on`, since a dashboard shows each of its widgets;
 - an action that its place can't run: a record action in the list's header, say, or a form action anywhere but a resource's create and edit forms and a submitting schema page's form;
-- [key bindings](actions.md#key-bindings) that clash on a page, the header of a schema page, a custom page or a dashboard among them: one binding for two actions, an action bound to the panel's own `mod+k` or `?`, an action bound to `mod+s` on the create and edit pages, where `mod+s` saves the form, a bare Enter, and a bulk action with any binding;
+- [key bindings](actions.md#key-bindings) that clash on a page, the header of a schema page, a custom page or a dashboard among them: one binding for two actions, an action bound to one of the command palette's keys or to `?`, an action bound to `mod+s` on the create and edit pages, where `mod+s` saves the form, a bare Enter, and a bulk action with any binding;
 - a live field anywhere but a resource's create and edit forms;
 - an import, or an export that is queued or writes XLSX files, in a panel without `database_notifications`, which tell the user how an import went and link them to an export's file;
-- a plugin built for another schema version, two plugins that share an ID, a component that a plugin renders without listing it in its modules for the panel's renderer or in its custom-element modules, and an embedded module in Halogen's namespace `halogen` or in a renderer's `halogen-{id}`;
+- a plugin built for another schema version, two plugins that share an ID, a component that a plugin or the application renders without listing it in a module for the panel's renderer or in a custom-element module, an asset module that lists another schema version, and an embedded module in Halogen's namespace `halogen` or in a renderer's `halogen-{id}`;
+- a render hook whose component is empty or whose props don't serialize to JSON, and a stylesheet that is neither a path of the public directory nor a URL on an origin that the Content Security Policy allows in `style-src`;
+- multi-factor authentication without a profile, where users turn it on and off; a global search that waits more than 5 seconds for the typing to stop, or that no key binding opens; and an activity log's retention without its `activity_log::<S>()`;
 - a panel locale that has no messages, messages for keys that Halogen doesn't define, a time zone missing from the IANA database, and an application catalog that lacks one of the panel's locales or a message for one of its keys;
-- from the application's configuration: a files disk that is public or not configured, and an asset module or host theme with no file in the public directory.
+- from the application's configuration: a files disk that is public or not configured, a plugin's config section that isn't set, and an asset module, a stylesheet or a host theme with no file in the public directory.
 
 A nested resource's exports and imports, bulk actions, list header actions, relation managers, sub-navigation of its own, widgets, navigation badge and soft deletes fail to compile rather than to boot.
 
@@ -123,7 +142,7 @@ the panel at `/admin` can't boot:
 - the `posts` resource's `category_id` relates to a model that the panel has no resource for: add that model's resource, whose query scope and policy bound the records it offers and writes
 ```
 
-`assert_panel_boots(&panel)` panics with that same report, after running every check that the code alone decides, which leaves out only the configuration's. The panel's plugins register with their default config sections. Since `halogen:install` puts the call in `tests/panel_boots.rs`, `cargo test` finds a mistake before any deploy does.
+`assert_panel_boots(&panel)` panics with that same report. In a `#[laravel::test]`, it reads the application's configuration as the boot does, so a plugin's config section that isn't set fails, and so do the panel's files that the public directory doesn't have. Outside an application, it runs every check that the code alone decides, and the plugins register with their default config sections. `halogen:install` puts the call in `tests/panel_boots.rs`, in a `#[laravel::test]`, so `cargo test` finds a mistake before any deploy does.
 
 `assert_plugin_conforms::<User, P, R>()` tests the plugin `P` on its own, in a panel of its own whose user model is `User` and whose renderer is `R`, such as `halogen_react::React`. The plugin conforms when it targets this Halogen's schema version, boots with its default config section, lists every component that it renders in one of its modules for `R` or in one of its custom-element modules, and gives each of its resources and render hooks a schema that survives a round trip through the schema types that renderers are generated from. A plugin whose components are all custom elements conforms with every renderer, as The Forge's Redirects does, whose sidebar notice is a custom element.
 
@@ -131,9 +150,10 @@ the panel at `/admin` can't boot:
 use app::admin::plugins::Redirects;
 use app::models::User;
 use halogen_react::React;
+use laravel::testing::prelude::*;
 
-#[test]
-fn panel_boots() {
+#[laravel::test]
+fn panel_boots(_app: Application) {
     halogen::testing::assert_panel_boots(&app::admin::panel());
 }
 
@@ -642,6 +662,16 @@ A table's [search mode](columns.md#search-modes) decides how `search` finds its 
 A table that pages by number counts its records, and `assert_count_table_records` reads that count, the paginator's `total`. A page that the pager turns to carries the total in its URL as `total`, which the server takes rather than counting again, so a test of a deep page sends it too: `query([("page", "210"), ("total", "10001")])`.
 
 A table with a [count limit](columns.md#counting-the-records) counts up to the limit and no further. Past it, `records.total` is the limit plus one, as `10001` for `count_limit(10_000)`, which the pager shows as "10,000+", and `resource.table.countLimit` holds the limit. A search or a filter that brings the list under the limit gives the exact total, and a `last_page` with it. The Forge's subscribers list counts its first 10,000 readers this way, and its test counts the queries too, through the framework's `laravel::db::listen`.
+
+## Global search
+
+`global_search("release")` asks the panel's [global search](resources.md#global-search) what it finds for the user, and `assert_global_search()`, from `AssertsGlobalSearch`, reads the answer's groups:
+
+- `assert_global_search_result::<PostResource>(post.id)` and `assert_global_search_result_missing::<PostResource>(post.id)` check one record;
+- `assert_global_search_result_url::<PostResource, _>(post.id, ResourcePage::View(&post.id))` checks where its result leads;
+- `assert_global_search_group::<SubscriberResource>()` and `assert_global_search_group_missing::<SubscriberResource>()` check a resource's whole group, as for a user whom its policy doesn't let list its records.
+
+The Forge's tests search as each role, so an author finds their own posts and no one else's, and a moderator finds no subscriber.
 
 ## Custom filters and the query builder
 
@@ -1840,6 +1870,10 @@ async fn a_link_opens_approve_on_the_comment(app: Application) -> laravel::Resul
 }
 ```
 
+## Queued actions
+
+A [queued action](actions.md#queued-actions) dispatches a queue batch, which the framework's queue fake holds without running. `QueueAssertions` checks it: `assert_action_queued::<UnsubscribeSelected>()` that a run of the action was queued, and `assert_bulk_batch(n)` that it was queued in `n` jobs, one for each chunk of at most 100 selected records, and one for a record action or a bulk collection action. `queue.queued_run::<SubscriberResource, _>()` hands back the run's jobs and its batch callback, which the framework's `app.job(job)` and `app.callback(finished).finally()` run as a worker would, so a test can change the records or the user's access between them and assert that a job authorizes each record again. Without the queue fake, the tests' `sync` queue runs the jobs and the callback during the request, and a test asserts on the records and the notification instead.
+
 ## Form actions
 
 `call_form_action::<R, A>(input)` triggers `A`, a [form action](actions.md#form-actions) on the resource's form, with `input`, a `FormData` of the model, as the form's state. That state is the create page's unless `record(key)` makes it the edit page's for that record. Authorization follows the page's save first and the action's place on the page second, and the run leaves the form unwritten. For a schema page's form, `call_page_form_action::<P, A>(input)` does the same with a `FormData` of the page's data. An action that belongs to another model's form is a compile error.
@@ -2387,6 +2421,10 @@ The closure gets the `halogen::schema::Notification` that the user's drawer woul
 
 With no fake in place, the notification lands in the user's drawer. Each page carries the number of unread ones as `unreadDatabaseNotificationsCount`, while the drawer requests the `databaseNotifications` prop on its own, which `reload_only(&["databaseNotifications"])` loads.
 
+## Realtime
+
+`laravel::broadcast::fake()` records what a panel that [broadcasts](panel.md#realtime) sends, and `BroadcastAssertions` asserts on it: `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's open panels. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/broadcasting/auth` for a channel as each user, so that only the users whom the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so the browser tests check it.
+
 ## Exports and imports
 
 ### Exporting
@@ -2575,6 +2613,7 @@ For actions:
 | `call_bulk_action_on_matching::<PostResource, PublishSelected>(input)` | `POST /admin/posts/bulk-actions/publish-selected`, with `{ "all": true, "input": {...} }` |
 | `call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(except, input)` | `POST /admin/subscribers/bulk-actions/unsubscribe-selected`, with `{ "all": true, "except": [...], "input": {...} }` |
 | `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>(keys, input)` | `POST /admin/subscribers/bulk-actions/email-selected-subscribers`, with `{ "keys": [...], "input": {...} }` |
+| `global_search(search)` | `GET /admin/global-search?search=…` |
 
 For a record's other pages, and for pages, schema, custom or dashboard:
 
@@ -2598,6 +2637,7 @@ For a record's other pages, and for pages, schema, custom or dashboard:
 | `import_row::<R>(&user, cells, mapping).await` | Writes one row of `R`'s import as `user`, and answers an `ImportOutcome` (see [Exports and imports](#exports-and-imports)). |
 | `export_rows::<R>(&user).await` | Reads the rows of `R`'s export as `user`, for the records that the query string selects. |
 | `export_rows_with::<R>(&user, choice).await` | Reads them with the columns and the records that an `ExportChoice` picks, as CSV. |
+| `app_authentication_code(&user)` | The code that the user's authenticator app shows now (see [Multi-factor authentication](#multi-factor-authentication)). |
 | `assert_panel_boots(&panel)` | Asserts that the panel boots (see [The boot check](#the-boot-check)). |
 | `assert_plugin_conforms::<User, P, R>()` | Asserts that the plugin `P` meets the panel's contract, in a panel that the renderer `R` draws. |
 | `assert_renderer_conforms::<R>()` | Asserts that the renderer `R` keeps the renderer contract (see [A renderer's contract](#a-renderers-contract)). |
@@ -2617,5 +2657,12 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `SubmitsHalogenForms` | `TestRequest` | `request.submitted_from(page)` |
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `queued_export::<R, _>()` |
+| `QueueAssertions` | the queue fake | `assert_action_queued::<A>()`, `assert_bulk_batch(jobs)`, `queued_run::<R, _>()` |
+| `RunsImportWorkflows` | `Application` | `app.run_import_workflow::<R>(user, import)`, which advances an import's workflow step by step |
+| `BroadcastAssertions` | the broadcast fake | `assert_record_broadcast::<R, U>(key)`, `assert_notification_broadcast(&user, title)` |
+| `AssertsGlobalSearch` | `TestResponse` | `response.assert_global_search()` |
+| `PassesMultiFactorChallenges` | `TestRequest` | `request.with_multi_factor_challenge_passed(&user)` |
+| `EmailAuthenticationCodes` | the mail fake | `email_authentication_code(&user)` |
+| `ActivityLogAssertions` | `Application` | `assert_activity_logged::<R>(&key, matches)`, `assert_activity_not_logged::<R>(&key)` (see [Activity log](activity-log.md#testing)) |
 
 With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `SortDirection` and `Outcome`, and the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
