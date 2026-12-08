@@ -22,15 +22,19 @@ import {
 } from '@halogenhq/core';
 import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ConflictDialog } from '@/components/conflict-dialog';
 import { FormActionsBar, type AutosaveStatus } from '@/components/form-actions-bar';
 import { FormRenderer } from '@/components/form-renderer';
 import { Banner } from '@/components/patterns/banner';
 import { WizardActions } from '@/components/layouts/wizard';
+import { LiveFieldsContext, RecordPresence, type LiveFields } from '@/components/presence-avatars';
+import { RecordChangedBanner } from '@/components/record-changed-banner';
 import { SubmitButton } from '@/components/submit-button';
 import { Button } from '@/components/ui/button';
+import { fieldOf, useFieldFocus } from '@/hooks/use-field-focus';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
+import { useLiveRecord } from '@/hooks/use-live-record';
 import { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
@@ -68,6 +72,12 @@ const ANOTHER = 'another';
  * discard them. A save forgets them unless it fails, and so does a change of the record's version. A save that the
  * network fails keeps the form, says that nothing was saved with a Retry button, and goes again once when the browser
  * is back online, which the record's version keeps from overwriting a later save.
+ *
+ * On an edit page whose `presence` channel the panel gives, as a panel that broadcasts does, the form is live (D55): it
+ * shows the others who have the record open, at its top and on the field each of them is in, and tells them the field
+ * its user is in, never its value. A save that another user makes reloads the record alone, whose changes go into the
+ * fields the user left alone; a field that both changed keeps the user's value, with who saved theirs, and a banner
+ * offers the choice of the values to keep. A banner also tells the user that another deleted the record.
  */
 export function ResourceForm(props: Props) {
     // Discarding a draft starts the form over, from the record's values.
@@ -90,12 +100,24 @@ function DraftedForm({
     const base = `${panel.path}/${resource.slug}`;
     const invalidateCacheTags = resourceCacheTag(resource.slug);
     const endpoint: FormEndpoint = record
-        ? { method: 'patch', url: recordUrl(base, resource, record), options: { invalidateCacheTags } }
+        ? {
+              method: 'patch',
+              url: recordUrl(base, resource, record),
+              options: { invalidateCacheTags },
+          }
         : { method: 'post', url: base };
     const live: LiveEndpoint = record
-        ? { url: `${base}/form-state`, action: 'update', key: recordKey(resource, record) }
+        ? {
+              url: `${base}/form-state`,
+              action: 'update',
+              key: recordKey(resource, record),
+          }
         : { url: `${base}/form-state`, action: 'create' };
-    const actions: ActionsEndpoint = { ...live, url: `${base}/form-actions`, states: formActions };
+    const actions: ActionsEndpoint = {
+        ...live,
+        url: `${base}/form-actions`,
+        states: formActions,
+    };
     const key = draftKey(resource.slug, record && recordKey(resource, record));
     const [draft] = useState(() => restoreDraft(key, record?.version));
     const locked = !!resource.form.locked;
@@ -110,6 +132,19 @@ function DraftedForm({
         draft,
     );
     useUnsavedChanges(store.isDirty);
+    const channel = record ? (page.props as { presence?: string | null }).presence : undefined;
+    const presence = useFieldFocus(panel.broadcasting, channel, store.fields);
+    const change = useLiveRecord(store, resource.slug, presence);
+    const [reviewing, setReviewing] = useState(false);
+    const names = useMemo(() => new Set(store.fields.map(({ name }) => name)), [store.fields]);
+    const liveFields: LiveFields | null = channel
+        ? {
+              focusedOn: presence.focusedOn,
+              conflictOf: (id) =>
+                  store.recordConflicts.some(({ field }) => field.name === id) ? { by: change?.by } : undefined,
+              review: () => setReviewing(true),
+          }
+        : null;
     const [offline, setOffline] = useState(false);
     const form = useRef<HTMLFormElement>(null);
     // The button that sent the last save, which a retry presses again.
@@ -211,7 +246,10 @@ function DraftedForm({
                     return false;
                 };
                 if (record) {
-                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
+                    store.submit(endpoint.method, endpoint.url, {
+                        invalidateCacheTags,
+                        onNetworkError,
+                    });
                 } else if (submitter.current?.getAttribute('name') === ANOTHER) {
                     // The server returns to this page, whose form then starts over blank unless the save failed.
                     store.submit('post', `${base}?_another=1`, {
@@ -220,12 +258,27 @@ function DraftedForm({
                         preserveState: (page) => Object.keys(page.props.errors ?? {}).length > 0 || failed(page),
                     });
                 } else {
-                    store.submit(endpoint.method, endpoint.url, { invalidateCacheTags, onNetworkError });
+                    store.submit(endpoint.method, endpoint.url, {
+                        invalidateCacheTags,
+                        onNetworkError,
+                    });
                 }
+            }}
+            onFocus={(event) => {
+                if (form.current) presence.focus(fieldOf(event.target, form.current, names));
+            }}
+            onBlur={(event) => {
+                if (!form.current?.contains(event.relatedTarget)) presence.focus(null);
             }}
             className={formWidth(resource.form)}
         >
             <div className="flex flex-col gap-sections">
+                <RecordPresence presence={presence} />
+                <RecordChangedBanner
+                    change={change}
+                    conflicts={store.recordConflicts.length}
+                    onReview={() => setReviewing(true)}
+                />
                 {offline && (
                     <Banner
                         tone="danger"
@@ -258,20 +311,25 @@ function DraftedForm({
                     </Banner>
                 )}
                 <WizardActions value={{ submit, cancel }}>
-                    <FormRenderer
-                        store={store}
-                        resourceUrl={base}
-                        optionLabels={optionLabels}
-                        entryUrls={entryUrls}
-                        columns={resource.form.columns}
-                        recordKey={record ? recordKey(resource, record) : undefined}
-                        files={{
-                            target: { resource: resource.slug, record: record && recordKey(resource, record) },
-                            urls: fileUrls,
-                        }}
-                        tableOfContents={resource.form.tableOfContents}
-                        fillsPage
-                    />
+                    <LiveFieldsContext value={liveFields}>
+                        <FormRenderer
+                            store={store}
+                            resourceUrl={base}
+                            optionLabels={optionLabels}
+                            entryUrls={entryUrls}
+                            columns={resource.form.columns}
+                            recordKey={record ? recordKey(resource, record) : undefined}
+                            files={{
+                                target: {
+                                    resource: resource.slug,
+                                    record: record && recordKey(resource, record),
+                                },
+                                urls: fileUrls,
+                            }}
+                            tableOfContents={resource.form.tableOfContents}
+                            fillsPage
+                        />
+                    </LiveFieldsContext>
                 </WizardActions>
                 {!wizard && (
                     <FormActionsBar
@@ -289,6 +347,17 @@ function DraftedForm({
                     conflicts={store.conflicts}
                     onResolve={store.resolveConflicts}
                     onDismiss={store.dismissConflicts}
+                />
+            )}
+            {reviewing && store.recordConflicts.length > 0 && (
+                <ConflictDialog
+                    conflicts={store.recordConflicts}
+                    saves={false}
+                    onResolve={(theirs) => {
+                        store.resolveRecordConflicts(theirs);
+                        setReviewing(false);
+                    }}
+                    onDismiss={() => setReviewing(false)}
                 />
             )}
         </form>

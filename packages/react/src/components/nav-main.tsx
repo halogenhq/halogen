@@ -51,9 +51,9 @@ export type NavLink = {
 };
 
 /**
- * The badges of the items, which load after each page: until they do, the navigation keeps showing those of the page
- * before. They wait for a save in flight, whose flashed toast the two requests would otherwise race for (see
- * `isWriting`).
+ * The badges of the items, which load after each page, and again as the records they count change in a panel that
+ * broadcasts: until they do, the navigation keeps showing those of the page before. They wait for a save in flight,
+ * whose flashed toast the two requests would otherwise race for (see `isWriting`).
  */
 function useBadges(): Record<string, NavigationBadge> {
     const { url, props } = usePage();

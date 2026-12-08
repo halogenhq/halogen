@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
     chosenOptionLabel,
     derivedValues,
+    fieldFocus,
     followers,
     initialValue,
     initialValues,
@@ -9,6 +10,7 @@ import {
     keepEdits,
     keepLater,
     mergeConflict,
+    mergeSaved,
     numberValue,
     resolveForm,
     runTransform,
@@ -389,5 +391,66 @@ describe('list items', () => {
         expect(siblingChoices([['a', 'b'], ['c'], 4], ['b'])).toEqual(['a', 'c', '4']);
         expect(siblingChoices([true, false], null)).toEqual(['true', 'false']);
         expect(siblingChoices([], 'edit')).toEqual([]);
+    });
+});
+
+describe('mergeSaved', () => {
+    const fields = [
+        field('TextInput', { name: 'title' }),
+        field('Textarea', { name: 'excerpt' }),
+        field('TextInput', { name: 'password', type: 'password' }),
+    ];
+    const base = { title: 'Hello', excerpt: 'Short', password: '' };
+
+    it('gives an untouched field the saved value and keeps the field the user is editing', () => {
+        const mine = { ...base, title: 'Hello, world' };
+        const theirs = { title: 'Hello', excerpt: 'Their excerpt' };
+        expect(mergeSaved(fields, base, mine, mine, theirs)).toEqual({
+            base: { ...base, excerpt: 'Their excerpt' },
+            values: { ...mine, excerpt: 'Their excerpt' },
+            conflicts: [],
+        });
+    });
+
+    it('keeps the text typed while the reload ran, against the snapshot taken when it began', () => {
+        const typed = { ...base, excerpt: 'Short, and more' };
+        const merge = mergeSaved(fields, base, base, typed, { title: 'Hello', excerpt: 'Their excerpt' });
+        expect(merge.values.excerpt).toBe('Short, and more');
+        expect(merge.base.excerpt).toBe('Short');
+        expect(merge.conflicts).toEqual([{ field: fields[1], mine: 'Short, and more', theirs: 'Their excerpt' }]);
+    });
+
+    it('keeps the old base of a conflict, so that a save over the old version still conflicts', () => {
+        const mine = { ...base, title: 'My title' };
+        const merge = mergeSaved(fields, base, mine, mine, { title: 'Their title', excerpt: 'Short' });
+        expect(merge.base).toEqual(base);
+        expect(merge.values).toEqual(mine);
+        expect(merge.conflicts).toEqual([{ field: fields[0], mine: 'My title', theirs: 'Their title' }]);
+        expect(mergeConflict(fields, merge.base, merge.values, { title: 'Their title' }).conflicts).toHaveLength(1);
+    });
+
+    it('sees no conflict where the user made the saved change, and leaves a password alone', () => {
+        const mine = { ...base, title: 'Same', password: 'secret' };
+        const merge = mergeSaved(fields, base, mine, mine, { title: 'Same', excerpt: 'Short' });
+        expect(merge).toEqual({ base: { ...base, title: 'Same' }, values: mine, conflicts: [] });
+    });
+});
+
+describe('fieldFocus', () => {
+    const fields = [
+        field('TextInput', { name: 'title' }),
+        field('TextInput', { name: 'fee', visibleTo: true }),
+        field('Toggle', { name: 'featured', visibleWhen: { field: 'published', is: true } as never }),
+        field('TextInput', { name: 'note', hiddenWhen: { field: 'published', is: true } as never }),
+    ];
+
+    it("carries the field's path and never its value", () => {
+        expect(fieldFocus(fields, 'title')).toEqual({ path: 'title' });
+        expect(Object.keys(fieldFocus(fields, 'title') ?? {})).toEqual(['path']);
+        expect(fieldFocus(fields, null)).toEqual({ path: null });
+    });
+
+    it('tells nothing of a field that some users may not see, nor of an unknown one', () => {
+        for (const name of ['fee', 'featured', 'note', 'unknown']) expect(fieldFocus(fields, name)).toBeUndefined();
     });
 });

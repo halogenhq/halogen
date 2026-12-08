@@ -11,6 +11,8 @@ import type { FormDataConvertible } from '@inertiajs/core';
 import { cn } from 'cn';
 import { HintActions } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
+import { PresenceAvatars, useLiveFields } from '@/components/presence-avatars';
+import { Button } from '@/components/ui/button';
 import { FieldDescription, FieldLabel, FieldLegend } from '@/components/ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTranslator } from '@/lib/i18n';
@@ -29,10 +31,13 @@ type Props = {
 
 /**
  * A field's label, which `hiddenLabel` leaves to screen readers, then the required mark of a field that the page
- * requires, the `afterLabel` slots, and at the end of its row the field's `hint`, with its color, its icon and the
+ * requires, the `afterLabel` slots, in a live record form the avatars of the others in the field and who saved a value
+ * of it that conflicts with the user's, and at the end of its row the field's `hint`, with its color, its icon and the
  * icon's tooltip, and its hint actions. The hint has the id that `hintId` gives, so that the control can be described
- * by it. The mark sits outside the label, so the control's name stays the label's words: the asterisk is hidden from
- * assistive technology, which hears "required" from the visually hidden text and the control's own `required`.
+ * by it. The label or legend carries its control's id as `data-field-control`, by which the form finds the field that
+ * holds the focus. The mark sits outside the label, so the control's name stays the label's words: the asterisk is
+ * hidden from assistive technology, which hears "required" from the visually hidden text and the control's own
+ * `required`.
  *
  * The heading's row is one label line high whatever it holds: the mark adds no height, and the slots and the hint,
  * whose icons and action buttons may be taller, center on the line rather than grow it, so that the controls of a row
@@ -43,9 +48,11 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
         component;
     const labelClass = cn(hiddenLabel && 'sr-only', className);
     const mark = showsRequiredMark(component) && <RequiredMark />;
-    const slots = !!afterLabel?.length && (
+    const live = useLiveIndicators(id, label);
+    const slots = (!!afterLabel?.length || live) && (
         <span className="flex h-5 items-center gap-1.5">
-            {afterLabel.map((slot, index) => slot.type === 'text' && <Slot key={index} slot={slot} />)}
+            {afterLabel?.map((slot, index) => slot.type === 'text' && <Slot key={index} slot={slot} />)}
+            {live}
         </span>
     );
     const icon = hintIcon && <Icon name={hintIcon} aria-hidden="true" className="size-3.5" />;
@@ -78,7 +85,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
     if (legendId) {
         return (
             <>
-                <FieldLegend id={legendId} variant="label" className={labelClass}>
+                <FieldLegend id={legendId} variant="label" className={labelClass} data-field-control={id}>
                     {label}
                     {mark && <span aria-hidden="true">{ASTERISK}</span>}
                 </FieldLegend>
@@ -93,7 +100,7 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
         );
     }
     const text = (
-        <FieldLabel htmlFor={id} className={labelClass}>
+        <FieldLabel htmlFor={id} className={labelClass} data-field-control={id}>
             {label}
         </FieldLabel>
     );
@@ -107,6 +114,31 @@ export function FieldHeading({ component, id, legendId, className }: Props) {
             {slots}
             {note}
         </div>
+    );
+}
+
+/**
+ * In a live record form, the others in the field whose control's id is `id`, in a group that its `label` names, and,
+ * when another user saved a value of it that conflicts with the user's, who did, as a button that opens the choice of
+ * the value to keep; nothing when neither is.
+ */
+function useLiveIndicators(id: string, label: string) {
+    const live = useLiveFields();
+    const t = useTranslator();
+    if (!live) return null;
+    const focused = live.focusedOn(id);
+    const conflict = live.conflictOf(id);
+    if (focused.length === 0 && !conflict) return null;
+    const name = conflict?.by?.name ?? t('realtime.someone');
+    return (
+        <>
+            <PresenceAvatars members={focused} size="sm" label={t('realtime.in_field', { label })} />
+            {conflict && (
+                <Button type="button" variant="outline" size="xs" onClick={live.review}>
+                    {t('realtime.saved_value', { name })}
+                </Button>
+            )}
+        </>
     );
 }
 
