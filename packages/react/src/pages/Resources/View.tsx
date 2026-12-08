@@ -2,6 +2,7 @@ import { breadcrumbItems, recordTitle, translator, type SharedProps, type Resour
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
 import { HeaderActions } from '@/components/actions/header-actions';
+import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
 import { RecordView } from '@/components/record-view';
 import { formWidth } from '@/components/resource-form';
@@ -80,7 +81,7 @@ export default function View({
 }
 
 View.layout = (props: Props & SharedProps): LayoutProps => {
-    const { resource, record, panel, headerActions, actionStates } = props;
+    const { resource, record, panel, headerActions, actionStates, discussion } = props;
     const t = translator(props);
     const name = recordTitle(resource, record);
     return withHeading(
@@ -94,13 +95,16 @@ View.layout = (props: Props & SharedProps): LayoutProps => {
                 { title: t('resources.pages.view.breadcrumb') },
             ],
             actions: (
-                <HeaderActions
-                    resource={resource}
-                    record={record}
-                    actions={headerActions}
-                    states={actionStates}
-                    choice="edit"
-                />
+                <>
+                    {discussion && <DiscussionButton discussion={discussion} />}
+                    <HeaderActions
+                        resource={resource}
+                        record={record}
+                        actions={headerActions}
+                        states={actionStates}
+                        choice="edit"
+                    />
+                </>
             ),
         },
         props.heading,

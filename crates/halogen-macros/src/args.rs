@@ -39,6 +39,8 @@ pub struct Args {
     pub without_version_check: bool,
     /// Leaves the resource's writes out of the panel's activity log.
     pub without_activity_log: bool,
+    /// Whether each record has a discussion on its View and edit pages.
+    pub discussions: bool,
     /// A `Width`, such as `Width::Full`, that bounds the content of the resource's pages.
     pub max_content_width: Option<Expr>,
     /// Keeps the create and edit forms' buttons below the forms rather than in a bar at the bottom
@@ -100,6 +102,7 @@ impl Args {
         let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
         let (mut without_sticky_form_actions, mut without_activity_log) = (false, false);
+        let mut discussions = false;
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
         let mut global_columns: Option<Expr> = None;
         let (mut global_results_limit, mut global_sort): (Option<LitInt>, Option<LitInt>) = (None, None);
@@ -245,6 +248,7 @@ impl Args {
                 ("without_version_check", &mut without_version_check),
                 ("without_sticky_form_actions", &mut without_sticky_form_actions),
                 ("without_activity_log", &mut without_activity_log),
+                ("discussions", &mut discussions),
                 ("simple", &mut simple),
             ] {
                 if meta.path.is_ident(name) {
@@ -284,7 +288,7 @@ impl Args {
                 "unknown argument; expected `model`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
                  `record_title_attribute`, `without_projection`, `view`, `database_transactions`, `version`, \
-                 `without_version_check`, `without_activity_log`, `max_content_width`, `without_sticky_form_actions`, \
+                 `without_version_check`, `without_activity_log`, `discussions`, `max_content_width`, `without_sticky_form_actions`, \
                  `autosave`, `input`, \
                  `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `globally_searchable_attributes`, \
                  `global_search_results_limit`, `global_search_sort` or `split_global_search_terms`",
@@ -385,6 +389,7 @@ impl Args {
             version,
             without_version_check,
             without_activity_log,
+            discussions,
             max_content_width,
             without_sticky_form_actions,
             autosave,

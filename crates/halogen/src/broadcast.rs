@@ -206,15 +206,19 @@ pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
 }
 
 /// Whether the user may subscribe to the channel of the resource whose segment is `resource`: when
-/// its policy lets them list its records.
+/// its policy lets them list its records. A page with a discussion has a channel of the same form,
+/// which the users who may open the page subscribe to.
 async fn resource_channel_access<U: PanelUser>(
     panel: Inject<Panel<U>>,
     Authenticated(user): Authenticated<U>,
     Params(resource): Params<String>,
 ) -> laravel::Result<bool> {
-    match find(&panel, &resource) {
-        Some(resource) => resource.can_view_any(&user).await,
-        None => Ok(false),
+    if let Some(resource) = find(&panel, &resource) {
+        return resource.can_view_any(&user).await;
+    }
+    match panel.pages.iter().find(|page| segment(page.slug()) == resource) {
+        Some(page) if page.has_discussions() => page.can_access(&user).await,
+        _ => Ok(false),
     }
 }
 

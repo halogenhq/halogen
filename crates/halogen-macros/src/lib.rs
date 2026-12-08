@@ -10,6 +10,7 @@ mod catalog;
 mod cluster;
 mod columns;
 mod database_notification;
+mod discussion;
 mod import;
 mod input;
 mod multi_factor_authentication;
@@ -214,6 +215,10 @@ pub fn blocks(item: TokenStream) -> TokenStream {
 /// - `without_activity_log`: leaves the resource's writes out of the panel's activity log. With
 ///   one, the View page shows a record's timeline to the users whom the policy's optional
 ///   `view_activity(user, record)` allows, or else its `view`.
+/// - `discussions`: gives each record a discussion on its View and edit pages, in the panel's
+///   `Panel::discussions`, which the users whom the policy's `view` allows read, those whom its
+///   optional `discuss(user, record)`, or else its `view`, allows post in, and those whom its
+///   optional `moderate_discussion(user, record)` allows moderate.
 /// - `max_content_width = Width::Full`, a `halogen::Width` that bounds the content of the
 ///   resource's pages, the panel's `Panel::max_content_width` unless given.
 /// - `input = PostInput`, a `#[derive(halogen::Input)]` struct of the form's extra inputs, which no
@@ -568,6 +573,46 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
 #[proc_macro_attribute]
 pub fn activity_log(args: TokenStream, item: TokenStream) -> TokenStream {
     activity_log::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the panel's discussions, which `halogen:install --discussions`
+/// writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "halogen_discussion_messages")]
+/// #[halogen::discussion(user = User, search = [User::name, User::email])]
+/// pub struct DiscussionMessage {
+///     pub id: Ulid,
+///     pub user_id: Option<i64>,
+///     pub panel: String,
+///     pub context_type: String,
+///     pub context_key: String,
+///     pub parent_id: Option<Ulid>,
+///     pub body: String,
+///     pub mentions: Json<Vec<serde_json::Value>>,
+///     pub edited_at: Option<Timestamp>,
+///     pub deleted_at: Option<Timestamp>,
+///     pub created_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel)
+///     .database_notifications::<DatabaseNotification>()
+///     .discussions::<DiscussionMessage>()
+/// ```
+///
+/// The macro implements `halogen::DiscussionStore<User>` for the model, with typed queries of a
+/// context's messages that load their authors, and makes `User` receive
+/// `halogen::DiscussionChannel`, which delivers the discussions' notifications.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `search`: the user's columns that the mention picker searches, `[User::name]` by default.
+#[proc_macro_attribute]
+pub fn discussion(args: TokenStream, item: TokenStream) -> TokenStream {
+    discussion::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

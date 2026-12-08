@@ -11,7 +11,7 @@ use ts_rs::TS;
 
 use super::{RelationManagerProp, ResourceRecord, SharedProps, WidgetData, WidgetProp};
 use crate::{
-    ActionItem, ActionModal, ActivityPage, Breadcrumb, EntryStates, Filter, FilterIndicator, Form, Icon,
+    ActionItem, ActionModal, ActivityPage, Breadcrumb, Discussion, EntryStates, Filter, FilterIndicator, Form, Icon,
     NavigationBadge, PageHeading, RecordActionState, Resource, SelectOption, SubNavigationItem, TableDensity, Widget,
 };
 
@@ -219,6 +219,9 @@ pub struct ResourcesEditProps {
     /// broadcasts: the form shows who else has the record open, and the field each of them is in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub presence: Option<String>,
+    /// The record's discussion, for a user who may read it, when the resource has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discussion: Option<Discussion>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,
@@ -301,6 +304,9 @@ pub struct ResourcesViewProps {
     /// The panel's Activity page filtered by the record, when the user may open it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub activity_url: Option<String>,
+    /// The record's discussion, for a user who may read it, when the resource has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discussion: Option<Discussion>,
     /// The relation managers' tables and the widgets' data, each under its prop.
     #[serde(flatten)]
     pub keyed: RecordKeyedProps,

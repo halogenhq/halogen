@@ -114,6 +114,9 @@ pub async fn show<P: Page>(
         props.insert("breadcrumbs", breadcrumbs);
         props.insert("subNavigation", sub_navigation);
     }
+    if P::HAS_DISCUSSIONS {
+        props = crate::discussions::context::page_props(&panel, &user, TypeId::of::<P>(), props).await?;
+    }
     if P::table().is_some() {
         let (panel, user, path) = (Arc::new((*panel).clone()), user.clone(), page.slug().to_owned());
         props.insert(

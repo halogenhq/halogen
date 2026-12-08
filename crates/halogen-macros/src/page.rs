@@ -35,6 +35,8 @@ struct Args {
     max_content_width: Option<Expr>,
     /// The `halogen::Cluster` that the page joins, such as `WebsiteCluster`.
     cluster: Option<Path>,
+    /// Whether the page has a discussion.
+    discussions: bool,
 }
 
 impl Args {
@@ -42,6 +44,7 @@ impl Args {
         let (mut policy, mut user, mut navigation_icon, mut navigation_group, mut navigation_sort, mut navigation) =
             (None, None, None, None, None, None);
         let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
+        let mut discussions = false;
         let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
@@ -63,12 +66,14 @@ impl Args {
             if meta.path.is_ident("cluster") {
                 return set(&mut cluster, &meta);
             }
-            if meta.path.is_ident("record") {
-                if record {
-                    return Err(meta.error("duplicate argument"));
+            for (name, flag) in [("record", &mut record), ("discussions", &mut discussions)] {
+                if meta.path.is_ident(name) {
+                    if *flag {
+                        return Err(meta.error("duplicate argument"));
+                    }
+                    *flag = true;
+                    return Ok(());
                 }
-                record = true;
-                return Ok(());
             }
             if meta.path.is_ident("navigation_icon") {
                 set::<Expr>(&mut navigation_icon, &meta)?;
@@ -106,12 +111,19 @@ impl Args {
             Err(meta.error(
                 "unknown argument; expected `policy`, `user`, `resource`, `record`, `slug`, `title`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
-                 `max_content_width` or `cluster`",
+                 `max_content_width`, `cluster` or `discussions`",
             ))
         });
         parser.parse2(tokens)?;
         let [slug, title, navigation_label] = strings.map(|(_, value)| value);
         match (&resource, record) {
+            (Some(_), true) if discussions => {
+                return Err(syn::Error::new(
+                    Span::call_site(),
+                    "a record page takes no `discussions`: its record's discussion is the resource's, which \
+                     `#[halogen::resource(.., discussions)]` gives",
+                ));
+            }
             (Some(_), true) => {
                 let sidebar = [
                     ("user", user.is_some()),
@@ -155,6 +167,7 @@ impl Args {
             navigation: navigation.is_none_or(|navigation| navigation.value),
             max_content_width,
             cluster,
+            discussions,
         })
     }
 }
@@ -391,6 +404,21 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             }
         }
     });
+    let discussions = args.discussions.then(|| {
+        let moderate = function("moderate_discussion").map(|moderate| {
+            let call = call(moderate, quote!(user));
+            quote! {
+                async fn moderate_discussion(user: &Self::User) -> ::laravel::Result<bool> {
+                    ::core::result::Result::Ok(::laravel::auth::Decision::into_access(#call)?.allowed())
+                }
+            }
+        });
+        quote! {
+            const HAS_DISCUSSIONS: bool = true;
+
+            #moderate
+        }
+    });
     let heading = |name: &str, output: TokenStream| {
         function(name).map(|function| {
             let ident = &function.sig.ident;
@@ -490,6 +518,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #header_actions
             #submit
             #authorize_submit
+            #discussions
             #title_fn
             #subheading
             #(#widgets)*

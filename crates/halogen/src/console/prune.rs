@@ -6,6 +6,7 @@ use laravel::stream::TryStreamExt;
 use laravel::time::Span;
 
 use crate::activity_log::store::PruneActivity;
+use crate::discussions::PruneDiscussions;
 use crate::export::DIRECTORY;
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
 use crate::resource::BoxFuture;
@@ -27,6 +28,8 @@ pub(crate) struct PanelFiles {
     activity_log: Option<(String, Span, Arc<dyn PruneActivity>)>,
     /// The resources with an import, whose record of the rows that old imports wrote goes.
     imports: Vec<Arc<dyn PruneImportedRows>>,
+    /// The discussions, whose messages of the records that no longer exist go.
+    discussions: Option<PruneDiscussions>,
 }
 
 /// A resource's [`Resource::prune_imported_rows`], for any panel's user.
@@ -70,6 +73,7 @@ impl PanelFiles {
             retention: panel.exports_retention,
             activity_log,
             imports,
+            discussions: PruneDiscussions::of(panel),
         }
     }
 }
@@ -91,7 +95,8 @@ impl Pruned {
 /// Delete the panel's stale files and old activity: the uploads that no save took within a day, the
 /// files of exports and imports older than the panel's `exports_retention`, a week unless set, with
 /// the record of the rows that those imports wrote, and the activity log's entries older than its
-/// `activity_log_retention`, which it keeps forever unless set. Schedule it, as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
+/// `activity_log_retention`, which it keeps forever unless set, and the discussions' messages of
+/// the records that no longer exist. Schedule it, as in `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
 pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel::Result<u8> {
@@ -132,6 +137,18 @@ pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel:
             Err(error) => {
                 laravel::report(error);
                 console.error("The activity log's old entries couldn't be deleted, as the error log reports.");
+                failed = true;
+            }
+        }
+    }
+    if let Some(discussions) = &files.discussions {
+        match discussions.prune().await {
+            Ok(deleted) => console.success(format!(
+                "Deleted {deleted} discussion messages of records that no longer exist."
+            )),
+            Err(error) => {
+                laravel::report(error);
+                console.error("The discussions of deleted records couldn't be deleted, as the error log reports.");
                 failed = true;
             }
         }
