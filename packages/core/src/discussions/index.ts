@@ -4,7 +4,7 @@
 // shell leaves out.
 import { http } from '@inertiajs/core';
 import type { DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser } from '../schema.gen';
-import { readStorage, userStorageKey, writeStorage } from '../user-storage';
+import { readStorage, type StorageOwner, userStorageKey, writeStorage } from '../user-storage';
 import { afterWrites } from '../writes';
 
 async function request<T>(config: {
@@ -146,9 +146,9 @@ function compareIds(a: string, b: string): number {
     return a < b ? -1 : a > b ? 1 : 0;
 }
 
-/** The key under which the browser keeps the newest message of the discussion at `url` that `user` saw. */
-export function lastSeenKey(user: number | string | undefined, url: string): string {
-    return userStorageKey('discussion-seen', user, url);
+/** The key under which the browser keeps the newest message of the discussion at `url` that the user of `owner` saw. */
+export function lastSeenKey(owner: StorageOwner, url: string): string {
+    return userStorageKey('discussion-seen', owner, url);
 }
 
 /** The newest message that the user saw, under `key`. */

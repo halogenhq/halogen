@@ -492,7 +492,7 @@ function ListTable({
 
     // The viewer's layout of the table, which the browser keeps per user, panel and resource (D22), over the table's
     // own, with its density.
-    const layoutKey = userStorageKey('layout', auth.user?.id, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
+    const layoutKey = userStorageKey('layout', { auth, panel }, `${base}${embedded ? `:${embedded.namespace}` : ''}`);
     const density = resource.table.density ?? undefined;
     const tableLayout = useMemo(
         () => defaultLayout(resource.table.columns, density),
@@ -688,7 +688,7 @@ function ListTable({
     // one, such as from the sidebar or after a save or a delete, returns to (D22). A list that the browser loads by its
     // address shows what the address says. An embedded table's state is its page's, which the page's address holds,
     // and a table without query persistence forgets its query, as one that searches readers' emails must.
-    const listKey = userStorageKey('list', auth.user?.id, base);
+    const listKey = userStorageKey('list', { auth, panel }, base);
     const restored = useRef(false);
     useEffect(() => {
         if (embedded) return;
@@ -1232,7 +1232,7 @@ function ListTable({
                                 only={embedded ? [embedded.prop] : [...RECORD_PROPS, 'tabCounts']}
                                 reset={infinite ? RECORD_PROPS : undefined}
                                 toggle={!!resource.table.pollingToggle}
-                                storageKey={userStorageKey('polling', auth.user?.id, base)}
+                                storageKey={userStorageKey('polling', { auth, panel }, base)}
                                 held={scrolledOn}
                             />
                         </Suspense>

@@ -1,0 +1,52 @@
+use halogen::form::{Form, TextInput};
+use halogen::json::{Map, Value};
+use halogen::{ActionResult, Input};
+use laravel::prelude::*;
+use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{User, {{ tenant }}};
+use crate::policies::{{ tenant }}Policy;
+
+/// What a new {{ tenant_title }} starts with.
+#[derive(Input, Serialize, Deserialize)]
+pub struct New{{ tenant }} {
+    pub name: String,
+    /// The {{ tenant_title }}'s address in the panel, as `/admin/{slug}`.
+    pub slug: String,
+}
+
+/// The page that registers a new {{ tenant_title }}, at the panel's `/new`, which the tenant menu links to and where a
+/// user who belongs to none lands. `submit` creates it, under the policy's `create`, with the user as its first member,
+/// and takes them there. Add the {{ tenant_title }}'s other columns to `New{{ tenant }}`, the form and the create.
+#[halogen::page(slug = "new", title = "Register {{ tenant_title }}", policy = {{ tenant }}Policy::create)]
+impl {{ page }} {
+    fn components(form: Form<New{{ tenant }}>) -> Form<New{{ tenant }}> {
+        form.components((
+            TextInput::new(New{{ tenant }}::name).required().max_length(255),
+            TextInput::new(New{{ tenant }}::slug).required().alpha_dash().max_length(255),
+        ))
+    }
+
+    async fn submit(user: &User, data: New{{ tenant }}) -> laravel::Result<ActionResult> {
+        // A slug that is one of the panel's own paths, such as `new` or `logout`, would be shadowed by its route.
+        if halogen::tenancy::is_reserved_slug(&data.slug) {
+            return Err(InvalidInput::new()
+                .with("slug", "The panel uses this address for a page of its own.")
+                .into());
+        }
+        let input = Map::from_iter([("slug".to_owned(), Value::from(data.slug.as_str()))]);
+        Rules::new()
+            .field("slug", [Rule::unique({{ tenant }}::slug)])
+            .validate(&input)
+            .await?;
+
+        let tenant = create!({{ tenant }} {
+            name: &data.name,
+            slug: &data.slug,
+        })
+        .await?;
+        tenant.users().attach(user).await?;
+        Ok(ActionResult::none().redirect(halogen::tenancy::url(&tenant)?))
+    }
+}

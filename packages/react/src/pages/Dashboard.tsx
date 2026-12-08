@@ -54,7 +54,7 @@ export default function Dashboard({ dashboard, filters, filterErrors, optionLabe
 function useRememberedFilters(dashboard: DashboardProps['dashboard'], errors: DashboardProps['filterErrors']) {
     const { url, props } = usePage<SharedProps>();
     const restored = useRef(false);
-    const key = dashboard && userStorageKey('dashboard', props.auth.user?.id, dashboard.url);
+    const key = dashboard && userStorageKey('dashboard', props, dashboard.url);
     useEffect(() => {
         if (!dashboard || !key) return;
         if (!dashboard.persistFilters) return removeStorage(key);

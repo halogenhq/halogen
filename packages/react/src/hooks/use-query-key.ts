@@ -59,5 +59,5 @@ export function useQueryKey(
 export function useRememberedKey(name: string | null | undefined) {
     const { panel, auth, resource } = usePage<{ resource?: { slug: string } }>().props;
     if (!name) return null;
-    return userStorageKey(name, auth?.user?.id, `${panel?.path ?? ''}/${resource?.slug ?? ''}`);
+    return userStorageKey(name, { auth, panel }, `${panel?.path ?? ''}/${resource?.slug ?? ''}`);
 }

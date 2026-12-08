@@ -55,7 +55,12 @@ renderHookProps?: { [key in string]: JsonValue } | null,
  * The user's runs of queued actions that go on, with their progress, and those that finished
  * since the last visit, once: only a user who ran one has them.
  */
-queuedRuns?: Array<QueuedRun> | null, };
+queuedRuns?: Array<QueuedRun> | null,
+/**
+ * The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never
+ * reads the user's memberships: only a panel with a tenant switcher has them.
+ */
+tenants?: Array<TenantItem> | null, };
 
 /**
  * The logged-in user, as every page shares them.
@@ -1664,7 +1669,85 @@ notificationsPosition?: NotificationsPosition,
  * Whether the password inputs of the panel's own forms leave out the button that shows what the
  * user typed.
  */
-withoutRevealablePasswords?: boolean, };
+withoutRevealablePasswords?: boolean,
+/**
+ * The tenant whose records the page shows, in a panel with tenants, which keys what the browser
+ * keeps per user and heads the sidebar's tenant menu.
+ */
+tenant?: PanelTenant | null, };
+
+/**
+ * The current tenant of a panel with tenants, such as the publication whose posts the page lists.
+ */
+export type PanelTenant = {
+/**
+ * The tenant's name, such as "The Forge".
+ */
+name: string,
+/**
+ * The tenant's avatar, or none for its initials.
+ */
+avatarUrl?: string | null,
+/**
+ * The line above the name, such as "Current publication".
+ */
+label?: string | null,
+/**
+ * The tenant's home in the panel, which tells it apart from the user's other tenants.
+ */
+url: string,
+/**
+ * The tenant menu, at the top of the sidebar, or none in a panel without one.
+ */
+menu?: TenantMenu | null, };
+
+/**
+ * The tenant menu: the user's other tenants, which the optional shared prop `tenants` holds once the
+ * menu opens, then the host's items and the links to the tenant's profile, its billing and the
+ * registration of a new tenant, each when the panel has it.
+ */
+export type TenantMenu = {
+/**
+ * Whether the menu leaves out the list of the user's tenants, so that it never asks for
+ * `tenants`.
+ */
+withoutSwitcher?: boolean,
+/**
+ * The host's items that the user may see: links, and actions that post to
+ * `{tenant}/tenant-menu/actions/{name}`.
+ */
+items?: Array<MenuItem>,
+/**
+ * The link to the tenant's profile page, for a user who may edit the tenant.
+ */
+profile?: MenuItem | null,
+/**
+ * The link to the tenant's billing, in a panel with a billing provider.
+ */
+billing?: MenuItem | null,
+/**
+ * The link to the page that registers a new tenant, for a user who may create one.
+ */
+registration?: MenuItem | null, };
+
+/**
+ * One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
+ * tenant.
+ */
+export type TenantItem = {
+/**
+ * The tenant's name.
+ */
+name: string,
+/**
+ * The tenant's avatar, or none for its initials.
+ */
+avatarUrl?: string | null,
+/**
+ * The page that the user is on, under this tenant, or the tenant's home where that page has no
+ * counterpart, as for a record of the current tenant.
+ */
+url: string, };
 
 /**
  * How the panel shows the users' notifications.

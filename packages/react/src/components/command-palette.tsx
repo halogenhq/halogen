@@ -1,4 +1,4 @@
-import type { Resource, Translator } from '@halogenhq/core';
+import { type Resource, storageOwnerKey, type Translator } from '@halogenhq/core';
 import { RECORD_MODAL_VISIT, recordModalUrl } from '@halogenhq/core/record-modal';
 import { router, usePage } from '@inertiajs/react';
 import { CommandStatus, type ListFilter } from '@ui-sdk/react/command';
@@ -88,10 +88,7 @@ export function CommandPalette({ open, onOpenChange, onShowShortcuts }: Props) {
     const bindings = useRegisteredKeyBindings();
     const actions = pageKeyBindings(bindings).filter((binding) => !binding.row);
     // The records as they were when the palette opened.
-    const recent = useMemo(
-        () => (open ? recentRecords(auth.user ? String(auth.user.id) : undefined) : []),
-        [open, auth.user],
-    );
+    const recent = useMemo(() => (open ? recentRecords(storageOwnerKey({ auth, panel })) : []), [open, auth, panel]);
     // What to run once the palette has closed and returned the focus, such as an action whose modal takes it next.
     const pending = useRef<(() => void) | null>(null);
     const select = (run: () => void) => {

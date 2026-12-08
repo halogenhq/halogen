@@ -25,63 +25,126 @@ pub(crate) enum Kind {
     Profile,
     /// The sign-up page: a [`Registration`](crate::auth::Registration) that creates the user.
     Registration,
+    /// A schema page that registers a new tenant, with the user as its first member.
+    TenantRegistration,
+    /// A schema page that edits the current tenant.
+    TenantProfile,
 }
 
 /// Create a page of the panel: a schema page and its test, with `--form` one that edits its data and
 /// with `--read-only` one that shows it, or with `--custom`, a page that a component of the host's
 /// asset module renders, written for the panel's renderer, or with `--element` too, as a custom
 /// element, which every renderer hosts. `--profile` makes the user's profile, and `--registration`
-/// the page where guests sign up.
+/// the page where guests sign up. In a panel with tenants, `--tenant-registration` makes the page that
+/// registers a new tenant and `--tenant-profile` the tenant's profile, for the model that `--model` names
+/// or else the page's name, as `Publication` in `RegisterPublication` and `EditPublicationProfile`.
 #[command("make:halogen-page")]
 pub async fn make_page(
     renderer: Inject<PanelRenderer>,
     /// The page, such as `Settings` or `Reports`.
     name: String,
     /// Make a schema page whose form `mount` fills and `submit` saves.
-    #[arg(long, conflicts_with_all = ["read_only", "custom", "profile", "registration"])]
+    #[arg(long, conflicts_with_all = ["read_only", "custom", "profile", "registration", "tenant_registration", "tenant_profile"])]
     form: bool,
     /// Make a schema page whose entries show what `mount` reads, with no submit.
-    #[arg(long, conflicts_with_all = ["custom", "profile", "registration"])]
+    #[arg(long, conflicts_with_all = ["custom", "profile", "registration", "tenant_registration", "tenant_profile"])]
     read_only: bool,
     /// Make a custom page, which a component of the host's asset module renders with typed props.
-    #[arg(long, conflicts_with_all = ["profile", "registration"])]
+    #[arg(long, conflicts_with_all = ["profile", "registration", "tenant_registration", "tenant_profile"])]
     custom: bool,
     /// Write the custom page's component as a custom element, which imports no framework, rather than
     /// for the panel's renderer.
     #[arg(long, requires = "custom")]
     element: bool,
     /// Make the page the user's profile, which edits their name and email and leads the user menu.
-    #[arg(long, conflicts_with = "registration")]
+    #[arg(long, conflicts_with_all = ["registration", "tenant_registration", "tenant_profile"])]
     profile: bool,
     /// Make the page where guests sign up, whose `register` creates the user.
-    #[arg(long)]
+    #[arg(long, conflicts_with_all = ["tenant_registration", "tenant_profile"])]
     registration: bool,
+    /// Make the page that registers a new tenant, whose `submit` creates it with the user as its member.
+    #[arg(long, conflicts_with = "tenant_profile")]
+    tenant_registration: bool,
+    /// Make the current tenant's profile, whose `submit` updates the tenant.
+    #[arg(long)]
+    tenant_profile: bool,
     #[command(flatten)] flags: Flags,
     console: &mut Console,
 ) -> u8 {
     let base = laravel::config().app.base_path.clone();
-    let kind = match (form, read_only, custom, profile, registration) {
+    let kind = match (
+        form,
+        read_only,
+        custom,
+        profile,
+        registration,
+        tenant_registration,
+        tenant_profile,
+    ) {
         (true, ..) => Kind::Form,
         (_, true, ..) => Kind::ReadOnly,
         (_, _, true, ..) => Kind::Custom,
-        (.., true, _) => Kind::Profile,
-        (.., true) => Kind::Registration,
+        (_, _, _, true, ..) => Kind::Profile,
+        (.., true, _, _) => Kind::Registration,
+        (.., true, _) => Kind::TenantRegistration,
+        (.., true) => Kind::TenantProfile,
         _ => Kind::Schema,
     };
     let module = match element {
         true => Module::Elements,
         false => Module::Extensions(&renderer),
     };
-    let made = flags
-        .without_model("make:halogen-page")
-        .and_then(|()| make(&base, &module, &name, kind, flags.force));
+    let made = match kind {
+        Kind::TenantRegistration | Kind::TenantProfile => {
+            tenant_model(&flags, &name).and_then(|tenant| make(&base, &module, &name, kind, Some(&tenant), flags.force))
+        }
+        _ => flags
+            .without_model("make:halogen-page")
+            .and_then(|()| make(&base, &module, &name, kind, None, flags.force)),
+    };
     report(console, made)
+}
+
+/// The model of a tenant's page: the one that `--model` names, or else the page's name without its `Register` or
+/// `Edit` and its `Profile`, as `Publication` in `RegisterPublication` and `EditPublicationProfile`.
+fn tenant_model(flags: &Flags, name: &str) -> Result<String, String> {
+    let given: Vec<&str> = [(flags.path.is_some(), "--path"), (flags.generate, "--generate")]
+        .into_iter()
+        .filter_map(|(given, flag)| given.then_some(flag))
+        .collect();
+    if !given.is_empty() {
+        return Err(format!(
+            "A tenant's page reads no model's fields, so it takes no {}.",
+            given.join(" or ")
+        ));
+    }
+    if let Some(model) = &flags.model {
+        return Ok(model.studly());
+    }
+    let studly = name.studly();
+    let page = studly.strip_suffix("Page").unwrap_or(&studly);
+    let page = page.strip_suffix("Profile").unwrap_or(page);
+    let model = ["Register", "Edit"]
+        .into_iter()
+        .find_map(|verb| page.strip_prefix(verb))
+        .unwrap_or(page);
+    match model.is_empty() {
+        true => Err("Name the tenant's model with --model, such as `--model Publication`.".to_owned()),
+        false => Ok(model.to_owned()),
+    }
 }
 
 /// Writes `src/admin/pages/<name>.rs` under the project at `base`, with the test of a schema page, or
 /// the component of a [`Kind::Custom`] page from the renderer's template or the custom element's,
-/// registered in `module`, and adds it to the panel.
-pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: bool) -> Result<Vec<Note>, String> {
+/// registered in `module`, and adds it to the panel. A tenant's page is for the model `tenant`.
+pub(crate) fn make(
+    base: &Path,
+    module: &Module,
+    name: &str,
+    kind: Kind,
+    tenant: Option<&str>,
+    force: bool,
+) -> Result<Vec<Note>, String> {
     let custom = kind == Kind::Custom;
     let studly = name.studly();
     let base_name = studly
@@ -95,7 +158,7 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
     let test_stub = match kind {
         Kind::Schema | Kind::ReadOnly => Some("page.test.rs.stub"),
         Kind::Form => Some("page.form.test.rs.stub"),
-        Kind::Custom | Kind::Profile | Kind::Registration => None,
+        Kind::Custom | Kind::Profile | Kind::Registration | Kind::TenantRegistration | Kind::TenantProfile => None,
     };
     let test = test_stub.map(|_| format!("tests/{snake}_page.rs"));
     for file in [Some(&file), custom.then_some(&component), test.as_ref()]
@@ -112,7 +175,13 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         format!("../../../resources/js/halogen/{kebab}.gen"),
         format!("{base_name}Props"),
     );
+    let tenant = tenant.unwrap_or_default();
+    let tenant_headline = tenant.headline();
+    let tenant_title = tenant_headline.to_lowercase();
     let values = [
+        ("tenant", tenant),
+        ("tenant_headline", &tenant_headline),
+        ("tenant_title", &tenant_title),
         ("page", page.as_str()),
         ("name", base_name),
         ("snake", &snake),
@@ -129,6 +198,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::Custom => "page.custom.rs.stub",
         Kind::Profile => "page.profile.rs.stub",
         Kind::Registration => "page.registration.rs.stub",
+        Kind::TenantRegistration => "page.tenant-registration.rs.stub",
+        Kind::TenantProfile => "page.tenant-profile.rs.stub",
     };
     project.write(&file, &render(&project.stub(stub), &values))?;
     notes.push(Note::Done(format!("Created {file}.")));
@@ -150,6 +221,8 @@ pub(crate) fn make(base: &Path, module: &Module, name: &str, kind: Kind, force: 
         Kind::Custom => format!(".custom_page::<pages::{page}>()"),
         Kind::Profile => format!(".profile::<pages::{page}>()"),
         Kind::Registration => format!(".registration::<pages::{page}>()"),
+        Kind::TenantRegistration => format!(".tenant_registration::<pages::{page}>()"),
+        Kind::TenantProfile => format!(".tenant_profile::<pages::{page}>()"),
     };
     match project.read(admin) {
         Ok(source) => {
@@ -239,6 +312,7 @@ mod tests {
             &Module::Extensions(&renderer),
             "SalesReports",
             Kind::Custom,
+            None,
             false,
         )
         .unwrap();
@@ -282,6 +356,7 @@ mod tests {
             &Module::Extensions(&renderer),
             "SalesReports",
             Kind::Custom,
+            None,
             true,
         )
         .unwrap();
@@ -293,7 +368,7 @@ mod tests {
     fn a_custom_pages_element_is_registered_for_every_renderer() {
         let project = Scratch::new("element");
 
-        let notes = make(&project.0, &Module::Elements, "SalesReports", Kind::Custom, false).unwrap();
+        let notes = make(&project.0, &Module::Elements, "SalesReports", Kind::Custom, None, false).unwrap();
 
         let page = project.read("src/admin/pages/sales_reports.rs");
         assert!(page.contains("impl CustomPage for SalesReportsPage {"), "{page}");
@@ -336,6 +411,7 @@ mod tests {
             &Module::Extensions(&renderer),
             "SettingsPage",
             Kind::Schema,
+            None,
             false,
         )
         .unwrap();
@@ -359,6 +435,7 @@ mod tests {
                 &Module::Extensions(&renderer),
                 "Settings",
                 Kind::Schema,
+                None,
                 false
             )
             .unwrap_err(),
@@ -376,6 +453,7 @@ mod tests {
             &Module::Extensions(&renderer),
             "Newsletter",
             Kind::Form,
+            None,
             false,
         )
         .unwrap();
@@ -416,6 +494,7 @@ mod tests {
                 &Module::Extensions(&renderer),
                 "Newsletter",
                 Kind::Form,
+                None,
                 false
             )
             .unwrap_err(),
@@ -433,6 +512,7 @@ mod tests {
             &Module::Extensions(&renderer),
             "Usage",
             Kind::ReadOnly,
+            None,
             false,
         )
         .unwrap();
@@ -455,6 +535,7 @@ mod tests {
             &Module::Extensions(&PanelRenderer::of::<Fixture>()),
             "EditProfile",
             Kind::Profile,
+            None,
             false,
         )
         .unwrap();
@@ -488,6 +569,7 @@ mod tests {
             &Module::Extensions(&PanelRenderer::of::<Fixture>()),
             "Register",
             Kind::Registration,
+            None,
             false,
         )
         .unwrap();
@@ -504,5 +586,92 @@ mod tests {
             ),
             "{admin}"
         );
+    }
+
+    #[test]
+    fn a_tenant_registration_page_creates_the_tenant_unless_its_slug_is_the_panels() {
+        let project = Scratch::new("tenant-registration");
+        let flags = Flags::default();
+        let tenant = tenant_model(&flags, "RegisterPublication").unwrap();
+        assert_eq!(tenant, "Publication");
+
+        make(
+            &project.0,
+            &Module::Extensions(&PanelRenderer::of::<Fixture>()),
+            "RegisterPublication",
+            Kind::TenantRegistration,
+            Some(&tenant),
+            false,
+        )
+        .unwrap();
+
+        let page = project.read("src/admin/pages/register_publication.rs");
+        assert!(
+            page.contains(
+                r#"#[halogen::page(slug = "new", title = "Register publication", policy = PublicationPolicy::create)]"#
+            ),
+            "{page}"
+        );
+        assert!(page.contains("impl RegisterPublicationPage {"), "{page}");
+        assert!(page.contains("pub struct NewPublication {"), "{page}");
+        assert!(
+            page.contains("if halogen::tenancy::is_reserved_slug(&data.slug) {"),
+            "{page}"
+        );
+        assert!(page.contains("Rule::unique(Publication::slug)"), "{page}");
+        assert!(page.contains("tenant.users().attach(user).await?;"), "{page}");
+        assert!(!page.contains("{{"), "{page}");
+        assert!(
+            project
+                .read("src/admin/mod.rs")
+                .contains("        .tenant_registration::<pages::RegisterPublicationPage>()\n}")
+        );
+    }
+
+    #[test]
+    fn a_tenant_profile_edits_the_current_tenant() {
+        let project = Scratch::new("tenant-profile");
+        assert_eq!(
+            tenant_model(&Flags::default(), "EditPublicationProfile").as_deref(),
+            Ok("Publication")
+        );
+        let flags = Flags {
+            model: Some("blog_publication".into()),
+            ..Flags::default()
+        };
+        let tenant = tenant_model(&flags, "Settings").unwrap();
+
+        make(
+            &project.0,
+            &Module::Extensions(&PanelRenderer::of::<Fixture>()),
+            "EditBlogProfile",
+            Kind::TenantProfile,
+            Some(&tenant),
+            false,
+        )
+        .unwrap();
+
+        let page = project.read("src/admin/pages/edit_blog_profile.rs");
+        assert!(
+            page.contains(
+                r#"#[halogen::page(slug = "profile", title = "Blog Publication profile", policy = BlogPublicationPolicy::update)]"#
+            ),
+            "{page}"
+        );
+        assert!(
+            page.contains("let key = halogen::tenancy::key::<BlogPublication>()?;"),
+            "{page}"
+        );
+        assert!(page.contains("pub struct BlogPublicationProfile {"), "{page}");
+        assert!(
+            project
+                .read("src/admin/mod.rs")
+                .contains(".tenant_profile::<pages::EditBlogProfilePage>()")
+        );
+        assert_eq!(
+            tenant_model(&Flags::default(), "EditProfile").unwrap_err(),
+            "Name the tenant's model with --model, such as `--model Publication`."
+        );
+        assert!(tenant_model(&Flags::with(true, false), "RegisterPublication").is_err());
     }
 }

@@ -20,6 +20,8 @@ mod make_importer;
 #[cfg(feature = "generators")]
 mod make_page;
 #[cfg(feature = "generators")]
+mod make_panel;
+#[cfg(feature = "generators")]
 mod make_plugin;
 #[cfg(feature = "generators")]
 mod make_relation_manager;

@@ -1,0 +1,21 @@
+use halogen::{Panel, PanelId};
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// The {{ title }} panel's type, which names it wherever one panel is meant among several:
+/// `PostResource::url_in::<{{ id }}>(page)` links into it, and `app.halogen().panel::<{{ id }}>()` tests it.
+pub struct {{ id }};
+
+impl PanelId for {{ id }} {
+    const ID: &'static str = "{{ slug }}";
+}
+
+/// The {{ title }} panel at `/{{ slug }}`, beside the admin panel. Register its resources and pages here, and let in
+/// the users it serves with a rule of its own in place of `AdminPolicy::view_panel`.
+pub fn panel() -> Panel<User, {{ id }}> {
+    Panel::new(AdminPolicy::view_panel)
+        .id::<{{ id }}>()
+        .path("/{{ slug }}")
+        .renderer::<{{ renderer }}>()
+}
