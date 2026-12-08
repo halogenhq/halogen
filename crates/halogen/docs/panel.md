@@ -23,15 +23,18 @@
 - [Schema pages](#schema-pages)
 - [Database notifications](#database-notifications)
 - [Saved views](#saved-views)
+- [Working together](#working-together)
 - [Reference](#reference)
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another: its pages, its login pages and its renderer's bundle. Its routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
+A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another: its pages, its account pages and its renderer's bundle. Its routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
 
 `halogen:install`, as [Installation](installation.md) runs it, writes three things. The panel goes into `src/admin/mod.rs`, its home page into `src/admin/dashboard.rs` as a [dashboard](#dashboards) with no widgets, and `src/app.rs` registers the panel with `providers.add(admin::panel())`.
 
-The application's user model types the panel, as in `Panel<User>`. Users log in through the session guard, with the model's login field and their password. `Panel::new` takes the rule that decides who may use the panel at all: a policy method that reads the user and no record, such as `AdminPolicy::view_panel`. The panel asks the rule again on each request of a logged-in user, so a user whose access is withdrawn is out at their next click. `halogen::any_user` lets every logged-in user in. It exists for development, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in every other environment.
+The application's user model types the panel, as in `Panel<User>`. Users log in through the session guard, with the model's login field and their password, or through the [providers](#social-login) that the panel offers. `Panel::new` takes the rule that decides who may use the panel at all: a policy method that reads the user and no record, such as `AdminPolicy::view_panel`. The panel asks the rule again on each request of a logged-in user, so a user whose access is withdrawn is out at their next click. `halogen::any_user` lets every logged-in user in. It exists for development, and [`halogen:doctor`](deployment.md#checking-a-release) flags it in every other environment.
+
+Every page of a panel is for its users, and sends a visitor who hasn't logged in to the login page. A panel whose records are partly public can open the lists and View pages of some of its resources to such visitors, under their resources' policies, with [guest access](#guest-access).
 
 A panel serves these kinds of page, each registered by its type:
 
@@ -48,14 +51,15 @@ Resources and schema pages can also join a [cluster](#clusters), which gathers t
 
 ## The Forge's panel
 
-The Forge, Halogen's reference application, is a software magazine. Its staff run the newsroom, the events and the audience from one panel. This is that panel, reduced to three of its ten resources and without the Vietnamese messages that [Languages](#languages) adds:
+The Forge, Halogen's reference application, is a software magazine. Its staff run the newsroom, the events and the audience from one panel. This is that panel, reduced to three of its ten resources and without the second factor that [Multi-factor authentication](#multi-factor-authentication) adds or the Vietnamese messages that [Languages](#languages) adds:
 
 ```rust,standalone_crate
 # use app::*;
+use halogen::auth::social::Provider;
 use halogen::form::FormDefaults;
 use halogen::{
-    AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
-    ThemeColor,
+    AssetModule, Colors, DiscussionReason, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel,
+    ResourcePage, ThemeColor,
 };
 use halogen_react::React;
 use laravel::http::StatusCode;
@@ -67,7 +71,9 @@ use crate::admin::auth::StaffLogin;
 use crate::admin::navigation::Desk;
 use crate::admin::resources::PostResource;
 use crate::admin::{dashboard, pages, plugins, profile, resources};
-use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
+use crate::models::{
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
+};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel. It takes the magazine's name, "The Forge", from `APP_NAME`.
@@ -87,6 +93,9 @@ pub fn panel() -> Panel<User> {
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
+        .email_change_verification()
+        .social_login([Provider::github()])
+        .impersonation()
         .database_transactions()
         .navigation_groups([
             NavigationGroup::new(Desk::Newsroom).icon(Icon::Newspaper).collapsible(),
@@ -127,8 +136,14 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        .discussions::<DiscussionMessage>()
+        .discussion_mail([DiscussionReason::Mention])
         .broadcasting()
         .saved_views::<SavedView>()
+        .collaboration_drafts::<CollaborationDraft>()
+        .activity_log::<ActivityEntry>()
+        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_retention(1.year())
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
         .timezone("Asia/Ho_Chi_Minh")
@@ -160,9 +175,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A panel is one chain of builder calls. What the panel builds itself, it takes by type: the renderer, the login page, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
+A panel is one chain of builder calls. What the panel builds itself, it takes by type: the renderer, the login page, the stores of its notifications, discussions, drafts, views and log, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
-The rest of this page follows the panel in the order a user meets it. It starts with the renderer that draws the panel and the login that opens it. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, and the views each user keeps of the lists. [The reference](#reference) lists every option.
+The rest of this page follows the panel in the order a user meets it. It starts with the renderer that draws the panel and the account pages that open it: the login, the sign-up, the second factor, the confirmation that guards a sensitive action, an admin's acting as another user, and the guests whom a panel may let in. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, the views each user keeps of the lists, and the log, discussions and drafts that the staff share. [The reference](#reference) lists every option.
 
 ## The renderer
 
@@ -178,12 +193,17 @@ A guest arrives at the login page, `{panel}/login`. Its form asks for the login,
 
 Every failed attempt counts against two limits. A login may fail five times a minute from one IP address. The address also has its own limit across all the logins it tries (see [Security](security.md#panel-access)), five a minute unless `login_rate_limit(Limit::per_minute(10))` sets another. Past either limit, the form keeps what the user typed, and an error under the login takes the focus and says how many seconds to wait, as "Too many attempts. Try again in 42 seconds.". A successful login clears its own count.
 
-The other account pages take one call each:
+The other account pages and flows take one call each:
 
 - `without_login()` drops the panel's login page and sends guests to the application's own, the handler marked `#[laravel::auth::page(login)]`.
 - `password_reset()` puts a "Forgot password?" link under the login form. At `{panel}/forgot-password`, the user asks for a link, and the reply reads the same for every address, whether or not it has an account. laravel-rust's `ResetPasswordEmail` sends the link, to `{panel}/reset-password/{token}`, through the queue, so a worker must run. An email that can't be queued goes to Laravel for Rust's error reporting, and the user sees the same reply. A link works once, for 60 minutes, and setting the password logs the user out of their other sessions. Each of the two pages accepts two requests a minute from one IP address, and the page that sets the password also two for one login. Beyond that, each keeps its form and names the wait, as the login does. "Back to login", under the request form, is a plain link.
+- `registration::<Register>()` lets guests sign up at `{panel}/register`, from a "Sign up" link under the login form (see [Registration](#registration)).
 - `email_verification()` holds a user whose email address isn't verified at `{panel}/verify-email` until they verify it, with a button that sends another link. The user model derives `MustVerifyEmail`. The link opens the application's page marked `#[laravel::auth::page(verify_email)]`, which sends the user back to the panel.
+- `email_change_verification()` changes a user's address only once its owner opens a link mailed to it (see [Email change verification](#email-change-verification)).
+- `social_login([Provider::github()])` adds a button for each provider to the login page (see [Social login](#social-login)).
 - `profile::<ProfilePage>()` gives each user a [schema page](#schema-pages) of their own record, at the top of the user menu. Under its form, a user changes their password by typing the current one, which logs them out of their other sessions. With `email_verification()`, saving an address that isn't verified sends it a link at once. `laravel make:halogen-page Profile --profile` writes the page.
+
+Behind the login, `multi_factor_authentication(..)` asks for a [second factor](#multi-factor-authentication), `password_confirmation(..)` sets how long a user's [confirmation that it's them](#password-confirmation) lasts before a sensitive action asks again, `impersonation()` lets admins [act as another user](#impersonation), and `guest_access()` lets visitors who haven't logged in [read what their policies allow](#guest-access). Every one of these flows throttles its requests and dispatches its own [security events](security.md#security-events), which the panel's [activity log](activity-log.md) records.
 
 ### Login pages of your own
 
@@ -224,6 +244,36 @@ The form is a Halogen form of one column, with every field and layout that a res
 - The second implements `ResetPassword`, whose `form` lays out `ResetPasswordFields`: the link's login, read-only, then the new password and its confirmation. The page takes the login exactly as the link carries it, since the token was issued for that login.
 
 Each has its own `Data` and `authenticate`. `password_reset()` is this call with the panel's own two pages.
+
+### Registration
+
+`registration::<Register>()` lets guests open an account at `{panel}/register`, as Filament's `registration()` does. The page is a type of the application that implements `halogen::auth::Registration`:
+
+- `form` lays the sign-up out from `RegistrationFields`: the name, the login, the password and its confirmation, in that order unless the page arranges them otherwise, beside fields of its own;
+- `type Data` is what those own fields collect, `()` or a struct that derives `halogen::Input`, such as the acceptance of the terms;
+- `register(account, request)` creates the user from the validated `NewAccount`, with its `name`, its `login` as the field writes it, its `password`, which the form checked against its confirmation and the password rules, and the page's `data`.
+
+A guest's form has no table to check a `unique` rule against, so `register` checks itself that the login is free, and an `InvalidInput` on a field shows beside that field while the form keeps what the guest typed. The sign-up logs the new user in. With `email_verification()`, it also sends them a link and holds them on the prompt, so that they open the panel only once their address is verified, and the panel's access rule still decides what they may open. Two sign-ups a minute from one IP address, and two for one login, are allowed; beyond that the form names the wait, as the login does. Each sign-up dispatches `Registered`.
+
+`laravel make:halogen-page Register --registration` writes the page. The Forge's staff never sign themselves up: an admin creates each account, and the newcomer sets their password from the reset link of their invitation. [Account flows](testing.md#account-flows) shows how a test signs a guest up.
+
+### Email change verification
+
+`email_change_verification()` changes a user's email address only once the new address proves to be theirs, as Filament's `emailChangeVerification()` does. The profile's `submit` calls `halogen::auth::request_email_change(user, &profile.email)` in place of writing the address:
+
+- the new address receives a link that makes it the user's address, verified, which works once, for 60 minutes, while the user's address is still the one it replaces;
+- the old address receives a notice with a link that puts it back, which works for a day, even without a login, as after a stolen session;
+- a toast tells the user where the link went, and their address stays as it is until the link is opened.
+
+Nothing waits in the database: the signed links carry the change. A user asks for two changes a minute at most. The user model implements `HasEmailChangeVerification`, whose `change_email` writes the verified address, which a unique index refuses when another user took it meanwhile, and whose `find_for_email_change` reads the user again for the notice's link. It also converts into a mail `Address`. The request, the change and its reversal dispatch `EmailChangeRequested`, `EmailChanged` and `EmailChangeReverted`. The Forge's staff change their address on their profile this way, since the address signs them in and receives their password resets.
+
+### Social login
+
+`social_login([Provider::github()])` puts a button for each provider on the login page, as Filament's social login plugin does, on laravel-rust's `laravel::auth::social`. `Provider::github()` and `Provider::google()` name the common providers, `Provider::new("gitlab")` any other that laravel-rust knows, and `label(..)` and `scopes([..])` word the button and widen what the provider is asked for. A provider's button shows once its client ID and secret are configured, as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`, and leads to `{panel}/auth/{provider}/redirect`. The provider sends the user back to `{panel}/auth/{provider}/callback`, the URL that its `*_REDIRECT_URI` names.
+
+The user model implements `HasSocialLogin`, whose `find_for_social_login(profile)` links the provider's profile to a user of the application, or refuses with `None`. The panel's access rule then checks that user, and a user with a second factor meets the [challenge](#multi-factor-authentication) before they are in, as after a password. A cancelled login, a profile that links to no user and a user whom the panel refuses go back to the login page with a toast, and each counts against the provider's account and the IP address as a failed password does, five a minute. The panel fails to boot without providers, with two of one name, and without its login page.
+
+The Forge's staff sign in with GitHub, which links a staff member whose GitHub account verified their staff address, and never creates an account. The public deployment has no OAuth app, so it shows no button.
 
 ### Multi-factor authentication
 
@@ -268,13 +318,78 @@ Each provider needs columns on the user model, which a derive reads and writes w
 
 A user with a provider on isn't logged in by the password: it leads to `{panel}/multi-factor-authentication/challenge`, which logs them in once a provider accepts its answer. The challenge lasts 10 minutes and allows 5 attempts a minute per user, and its code inputs are [`OneTimeCodeInput`](fields.md)s, one box per digit, which a pasted or autofilled code fills at once. Every logged-in route asks for the challenge too, of a session that logged in anywhere else in the application. `required()` or `required_for(ability)` makes the users it covers turn a provider on: until they do, every page leads them to `{panel}/multi-factor-authentication/set-up`.
 
-Users turn their providers on and off, see how many recovery codes they have left, replace them, and add and remove passkeys on their [profile](#authentication-pages), which the panel fails to boot without. The Forge's Staff resource has a "Reset multi-factor authentication" action for an admin, which turns every factor of a colleague off when they lost their phone and their recovery codes. The [test kit](testing.md) computes a user's current app code, so a feature test logs in through the challenge.
+Users turn their providers on and off, see how many recovery codes they have left, replace them, and add and remove passkeys on their [profile](#authentication-pages), which the panel fails to boot without. The Forge's Staff resource has a "Reset multi-factor authentication" action for an admin, which turns every factor of a colleague off when they lost their phone and their recovery codes. The [test kit](testing.md#multi-factor-authentication) computes a user's current app code, so a feature test logs in through the challenge.
+
+### Password confirmation
+
+Some actions are worth asking again for, even of a logged-in user, such as changing a colleague's role or inviting a new member of staff. An action marked [`requires_password_confirmation()`](actions.md#triggers) runs only for a user who confirmed it's them within the panel's timeout, three hours unless `password_confirmation(15.minutes())` sets another, as Laravel's `auth.password_timeout`. A span that isn't positive, or that counts months or years, whose length varies, panics as the panel is built.
+
+A run without a recent confirmation leads to the confirm page, `{panel}/confirm-password`, and once it passes, back to the page that the run came from, where the user runs the action again. A request that expects JSON gets `423` instead. The page asks for the user's password, or, for a user with a second factor on, for a code or a passkey of that factor, and the session keeps when the user answered, for that user alone: an admin [acting as another user](#impersonation) brings no confirmation of their own along. It allows 5 wrong answers a minute for a user from one IP address, as well as the panel's `login_rate_limit` for the address, and dispatches `PasswordConfirmed` or `PasswordConfirmationFailed`. The page is a simple page, as wide as the login, and nothing but the session's own entry is stored.
+
+The Forge asks an admin to confirm before they change a colleague's role from the Staff list, and an editor before they invite staff from the Settings page.
+
+### Impersonation
+
+`impersonation()` lets the users whom the user model allows act as another user, as Filament's impersonation plugins do: the panel then shows exactly what that user sees, until the impersonator stops. The user model implements `HasImpersonation`:
+
+- `can_impersonate()` names who may act as others, nobody unless the application says otherwise;
+- `can_be_impersonated()` names who others may act as, everyone who may not impersonate others unless the application says otherwise, so an admin is never impersonated by default;
+- `find_for_impersonation(id)` reads a user again from the database, as the impersonation starts and as it stops.
+
+`ImpersonateAction` starts it, from the rows or the View page of a resource whose model is the panel's user. It shows to a user whom `can_impersonate` allows, on a record that `can_be_impersonated` allows and that the panel's access rule lets in, never on the user's own record. Its run leads the browser to a signed link that works for a minute, for the user who ran it, where the switch happens: the session keeps the impersonator's key alone, and the guard logs the other user in, with their second factor counted as passed, since the impersonator passed their own to get there. Every page then shows a banner with "Stop impersonating", which logs the impersonator back in and forgets the key, at `DELETE {panel}/impersonation`. Starting and stopping dispatch `ImpersonationStarted` and `ImpersonationStopped`, which name both users, so the [activity log](activity-log.md) says who acted as whom.
+
+A resource that lists `ImpersonateAction` in a panel without `impersonation()` fails the boot, which names the resource and says to add `impersonation()`, rather than an action that would fail at its first run. The Forge's admins act as a writer from the Staff list's rows, to see the draft or the button that the writer can't find.
+
+### Guest access
+
+`guest_access()` lets guests, visitors who haven't logged in, open the lists and the View pages of the resources whose policies let a guest in, as Laravel's policies let guests in through a `?User` parameter. A policy method that takes `&User` denies a guest without running, and one that takes `Option<&User>` runs for a guest with `None`, as laravel-rust's `Ability` does. A resource's policy lets guests list its records with such a `view_any`, and view them with such a `view`, with `view = true` on the resource:
+
+```rust,standalone_crate
+# use app::*;
+use crate::models::{Post, User};
+
+/// What the readers of a public panel may read of the posts: every published post, signed in or not,
+/// while only staff change them.
+pub struct ReadingPolicy;
+
+impl ReadingPolicy {
+    pub fn view_any(_user: Option<&User>) -> bool {
+        true
+    }
+
+    pub fn view(_user: Option<&User>, post: &Post) -> bool {
+        post.published
+    }
+
+    pub fn create(_user: &User) -> bool {
+        false
+    }
+
+    pub fn update(_user: &User, _post: &Post) -> bool {
+        false
+    }
+
+    pub fn delete(_user: &User, _post: &Post) -> bool {
+        false
+    }
+}
+# fn main() {}
+```
+
+What a guest sees follows the same rule all the way down:
+
+- **Records.** A resource's `query`, and its `#[filter]`, `#[search]`, `#[tab]` and `#[ternary]` methods, run for a guest when they take `Option<&User>`, and reach no record for a guest when they take `&User`, so a scope that needs a user never widens for a guest. A store-backed resource reads its store for a user, so it shows a guest nothing.
+- **What shows of them.** A column's `visible_when` and an entry's `visible_to` show to a guest only through a method that takes `Option<&User>`. A guest's table is read-only: its rows offer no action and no selection, its header no action, and the list has no saved views, no widgets, and no relationship filter, whose options would be records of another resource.
+- **The View page** shows the resource's infolist as a guest may see it on the record, with its lazy sections, and no action, relation manager, widget, activity or discussion. A resource without an infolist shows a guest none of its records, since its form's fields decide what a user sees through abilities of their own.
+- **The sidebar** lists the resources that a guest may list, outside clusters, and the links whose `visible` allows a guest. A link whose `url_using` builds its URL for a user, a page, a cluster and the panel's own pages don't show, and neither does a [navigation of each user](#the-navigation-of-each-user), which needs a user: a guest sees the panel's own navigation. A guest has no user menu and no bell, and their command palette lists pages and no records.
+
+Every other page, the dashboard and the create and edit pages among them, sends a guest to the login page, as does a list or a record that the policy refuses them, which returns them there once they log in. A request that expects JSON gets the refusal itself. A logged-in user goes through the panel's access rule and its gates as on any panel, and the panel's `auth_middleware` runs for guests on the lists and View pages too. The Forge's panel is its staff's alone, so it opens nothing to guests; the [test kit](testing.md#guest-access) sends a request as a guest by leaving out `acting_as`.
 
 ### Paths and passwords
 
-`login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`. `request_password_reset_route_slug` and `reset_password_route_slug` move the two password reset pages, and the emailed link then opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. Any other slug fails the boot. So does a resource, page or cluster whose slug is one of these, since the login pages would hide its routes.
+`login_route_slug("sign-in")` moves the login page to `{panel}/sign-in`. `registration_route_slug` moves the sign-up page, and `request_password_reset_route_slug` and `reset_password_route_slug` move the two password reset pages, whose emailed link then opens `{panel}/{slug}/{token}`. A slug is a single path segment of letters, digits, `-` and `_`. Any other slug fails the boot. So does a resource, page or cluster whose slug is one of these, since the account pages would hide its routes.
 
-`without_revealable_passwords()` takes the reveal button off the panel's own password inputs: the login's, the reset's new password, and the profile's password change. In the application's forms, a `TextInput` has that button only with its own `revealable()`.
+`without_revealable_passwords()` takes the reveal button off the panel's own password inputs: the login's, the sign-up's, the reset's new password, the confirm page's and the profile's password change. In the application's forms, a `TextInput` has that button only with its own `revealable()`.
 
 ## Branding and theme
 
@@ -435,7 +550,7 @@ registerHalogenIcon('brand-mark', [
 
 ## Navigation
 
-The navigation lists the places of the panel that the user may open: its dashboards, resources, schema pages, custom pages and clusters, and the links that the panel adds. It lives in the sidebar, unless the panel moves it into the [topbar](#the-navigation-in-the-topbar) or [leaves it out](#without-navigation). Every item shows only to the users who may open what it leads to, so the navigation never offers a page that answers `403`.
+The navigation lists the places of the panel that the user may open: its dashboards, resources, schema pages, custom pages and clusters, and the links that the panel adds. It lives in the sidebar, unless the panel moves it into the [topbar](#the-navigation-in-the-topbar) or [leaves it out](#without-navigation). Every item shows only to the users who may open what it leads to, so the navigation never offers a page that answers `403`. A guest of a panel with [guest access](#guest-access) sees the items of the resources and links that guests may open.
 
 ### The sidebar
 
@@ -461,13 +576,13 @@ The sidebar is a navigation landmark, and the link to the current page is marked
 
 `navigation_item(NavigationItem::new("Analytics").url(..))` adds a link to something that is neither a resource nor a page, with an `icon`, a `group`, a `sort` and `open_url_in_new_tab()`:
 
-- `visible(AdminPolicy::view_analytics)` shows the item only to the users whom the policy method allows.
-- `url_using(|user| ..)` works the URL out for each user, or from a typed target, as The Forge's "New post" item does with `PostResource::url(ResourcePage::Create)`.
+- `visible(AdminPolicy::view_analytics)` shows the item only to the users whom the policy method allows, and to guests only when the method takes `Option<&User>`.
+- `url_using(|user| ..)` works the URL out for each user, or from a typed target, as The Forge's "New post" item does with `PostResource::url(ResourcePage::Create)`. A guest has no user to work it out for, so they don't see the item.
 - `active_icon(..)` gives an item another icon while its page is open, such as a filled shape of its icon.
 
 An item without a URL fails the boot.
 
-Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts. In a panel that [broadcasts](#live-widgets-and-badges), a resource's badge also reloads as its records change.
+Badges count what waits behind an item: a resource's [navigation badge](resources.md#labels-urls-and-navigation), a schema or custom page's `navigation_badge`, and an item's `badge(|user| async ..)`. They load after the page, so a slow count never holds it up, and `Badge::tooltip` says what a badge counts. In a panel that [broadcasts](#live-widgets-and-badges), a resource's badge also reloads as its records change. A guest's sidebar shows no badge.
 
 ### Items under items
 
@@ -610,7 +725,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The closure decides what a user's navigation offers, never who may open a page. The items of resources and pages keep their policies, and every item keeps its `visible`. An item that names a resource or a page that the panel doesn't register fails the request that builds the navigation. The closure runs once for each user, role and language, and the browser keeps what it built from page to page, as it keeps the panel's own navigation.
+The closure decides what a user's navigation offers, never who may open a page. The items of resources and pages keep their policies, and every item keeps its `visible`. An item that names a resource or a page that the panel doesn't register fails the request that builds the navigation. The closure runs once for each user, role and language, and the browser keeps what it built from page to page, as it keeps the panel's own navigation. A guest has no user to build for, and sees the panel's own navigation.
 
 ### The user menu
 
@@ -633,7 +748,7 @@ In a wide window, a page's content stays centered under a bar that spans the who
 - a schema page or a record page, with the same argument to `#[halogen::page]`;
 - a [custom page](plugins.md#custom-pages), with `const MAX_CONTENT_WIDTH`.
 
-The Forge gives the whole window to its posts and its meetups, the lists with the most columns, and to its month calendar. `simple_page_max_content_width` sets the width of the login, password reset and email verification pages, `Width::Small` unless set.
+The Forge gives the whole window to its posts and its meetups, the lists with the most columns, and to its month calendar. `simple_page_max_content_width` sets the width of the account pages, the login, sign-up, password reset, email verification and password confirmation among them, `Width::Small` unless set.
 
 Every page of the layout has the same header: the page's heading, with its actions in one row beside it. One action is primary and filled, at the row's end: the list's New button, the View page's Edit, or a schema or custom page's first action with a color. The others are outlined, and those that don't fit as the window narrows move into a "More" menu, by measured width, with the destructive ones, such as Delete, apart at its end. A create or edit page has no primary header action, since its Save is primary. The actions belong to a resource, a [schema page](#schema-pages), a [dashboard](#more-dashboards) or a [custom page](plugins.md#header-actions). The server authorizes them for the user, and the renderer draws them, whatever renders the rest of the page. A resource's pages take their titles and headings from its labels and the record's title, in the catalog's words (see [Titles and headings](resources.md#titles-and-headings)), and a schema page words its own. A page with a [sub-navigation](#sub-navigation) shows it beside its content, at the panel's `sub_navigation_position`.
 
@@ -652,7 +767,7 @@ A page paints before the renderer's script has loaded. The server writes a frame
 - the bar above the page;
 - pulsing placeholders where the content goes.
 
-The login pages get a card of placeholders instead. The frame uses the [design tokens](#design-tokens) and nothing else, so it looks the same whichever renderer takes over. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
+The account pages get a card of placeholders instead. The frame uses the [design tokens](#design-tokens) and nothing else, so it looks the same whichever renderer takes over. On a slow connection, the user sees the frame while the script downloads, and the page takes its place as soon as the script renders. Screen readers skip the frame, and its placeholders hold still when the system asks for reduced motion. An error page has no frame, since its layout depends on whether the panel admits the user.
 
 From then on, a visit loads only the next page's props:
 
@@ -671,7 +786,7 @@ From then on, a visit loads only the next page's props:
 - **Records**: what the [global search](resources.md#global-search) finds in the resources that opt in, a group for each resource under its plural label, each record with its title, its details and its URL actions.
 - **Help**: the keyboard shortcuts, another way into the [shortcut sheet](#keyboard-shortcuts).
 
-The filter matches loosely, on the typed letters in order rather than on whole words, against each item's label, a record's model and a page's group, so "post" finds the recent posts by their model. The records come from the server: once the user stops typing for 500 ms, the palette asks `{panel}/global-search` for them, and a status line says how many it found. The server searches only the resources whose policy lets the user list their records, under each resource's query scope, and returns only the records that the user may view or edit, so the palette shows nothing that the lists and the record pages wouldn't. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal.
+The filter matches loosely, on the typed letters in order rather than on whole words, against each item's label, a record's model and a page's group, so "post" finds the recent posts by their model. The records come from the server: once the user stops typing for 500 ms, the palette asks `{panel}/global-search` for them, and a status line says how many it found. The server searches only the resources whose policy lets the user list their records, under each resource's query scope, and returns only the records that the user may view or edit, so the palette shows nothing that the lists and the record pages wouldn't. An action run from the palette opens its modal, if it has one, once the palette has closed, and the focus moves into the modal. The palette searches for logged-in users alone, so a guest's palette lists pages and no records.
 
 Three options shape it:
 
@@ -727,7 +842,7 @@ The words of a resource's crumbs come from the panel's catalog (see [Titles and 
 
 A resource's create and edit forms keep what the user typed and hasn't saved in the page's entry of the browser's history. The user may return to the form through the history, with Back or Forward or from another site. The form then opens with those changes and the notice "Restored unsaved changes". Its Discard button starts the form over, from the record on the edit page and from the defaults on the create page. A reload starts the form over too, since Inertia drops a page's remembered state when it reloads.
 
-A draft never holds a password, a file upload, or a repeater or builder that holds either, so no secret enters the history. A save forgets the draft unless it fails, and a later version of the record, saved by anyone, discards it. With the panel's [history encryption](security.md#history-encryption), the browser keeps the draft encrypted, and a logout makes it unreadable. `without_history_encryption()` leaves it in the history as plain data.
+A draft never holds a password, a file upload, or a repeater or builder that holds either, so no secret enters the history. A save forgets the draft unless it fails, and a later version of the record, saved by anyone, discards it. With the panel's [history encryption](security.md#history-encryption), the browser keeps the draft encrypted, and a logout makes it unreadable. `without_history_encryption()` leaves it in the history as plain data. A [collaborative field](#working-together) keeps its draft on the server instead, shared by everyone in its document.
 
 The network's own failures are reported as well:
 
@@ -746,7 +861,7 @@ A background reload, such as a widget's poll or a [live](#realtime) list's, fail
 - `without_trim()` keeps the whitespace at either end of what users type. Otherwise, a `TextInput`, a `Textarea` and a `TagsInput` trim their text before the form validates it. A value of nothing but spaces then fails `required`, and the spaces around a pasted value never reach the database. A field's `trim()` and `without_trim()` override the panel, and a password is never trimmed (see [Trimming and stripping](fields.md#trimming-and-stripping)).
 - `live_validation()` validates each field on the server as soon as the user leaves it after a change, with a Precognition request that writes nothing, so its error shows before the form is submitted. It applies to the forms of resources, relation managers and schema pages. An action's modal leaves its fields to the run. A field's `without_live_validation()` leaves that field to the save, and its `live_validation()` validates one field this way in a panel that doesn't (see [Validating as the user goes](fields.md#validating-as-the-user-goes)). The Forge checks only its two unique values as the user goes, a category's slug and a staff member's email, so it keeps the panel's default and sets those two fields one by one.
 
-A field's own modifier always wins over the panel's default. A form built for a guest, or outside a request, takes the defaults of `FormDefaults::new()`. That covers the login pages' forms, whose login is trimmed whatever the panel sets, and any form that a test or a console command builds.
+A field's own modifier always wins over the panel's default. The forms of the lists and View pages that a [guest](#guest-access) opens take the panel's defaults too. A form built outside a request takes the defaults of `FormDefaults::new()`, as do the account pages' forms, whose login is trimmed whatever the panel sets, and any form that a test or a console command builds.
 
 ## Languages
 
@@ -810,7 +925,7 @@ These options shape how the panel handles its requests, its writes and the files
 
 ### Middleware and security
 
-- `middleware(..)` adds the application's middleware to every route of the panel, the login pages included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users alone. The Forge uses the two to have browsers revalidate every page of the panel and never store a logged-in user's page.
+- `middleware(..)` adds the application's middleware to every route of the panel, the account pages included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users, which runs once the panel lets the user in, and on a panel with [guest access](#guest-access) for the guests of its lists and View pages as well. The Forge uses the two to have browsers revalidate every page of the panel and never store a logged-in user's page.
 - `content_security_policy(|csp| ..)` loosens or tunes the panel's strict Content Security Policy. `csp.add(Directive::ImgSrc, ["https://cdn.example.com"])` lets images load from a CDN of avatars, and `csp.report_to_panel()`, which The Forge calls, logs whatever the policy refuses (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` leaves the pages in the browser's history unencrypted, along with the forms' [drafts](#drafts-and-network-failures). A panel served over plain HTTP needs it (see [Security](security.md#history-encryption)).
 
@@ -833,13 +948,14 @@ The channels are private, and the panel authorizes them at `POST {panel}/broadca
 | Channel | Carries | Who may subscribe |
 |---|---|---|
 | `halogen.{panel}.{resource}` | The writes of the resource's records, for its lists, widgets and badge | A user whom the resource's policy lets `view_any` |
-| `halogen.{panel}.{resource}.{key}` | The writes of one record, for its open edit forms | A user who may open the record's View or edit page |
+| `halogen.{panel}.{resource}.{key}` | The writes of one record, for its open edit forms, and its discussion's messages | A user who may open the record's View or edit page |
 | `presence-halogen.{panel}.{resource}.{key}` | Who has the record's edit form open, and the field each of them is in | The same users as the record's channel |
+| `halogen-collaboration.{panel}.{resource}.{key}.{field}` | The edits of a [collaborative field](#working-together)'s document | A user who may join the document: the policy lets them update the record, and the field is theirs to write |
 | `halogen-user.{key}` | The user's broadcast notifications | The user whose key it is |
 
 `{panel}` is the panel's path without its slashes, as `admin`, and `{resource}` the resource's slug, with a cluster's `/` written `;`. A record whose key holds a character that a channel name can't, such as a space, has no channel of its own, and its edit form isn't live.
 
-When the default connection is Reverb's, each page carries the server's key, host and port, and the panel adds the server's origin to its Content Security Policy's `connect-src`. With any other connection, as with `BROADCAST_CONNECTION=log` in development or in tests, the pages connect to nothing: a list polls its records every 15 seconds, and forms, widgets and badges load with the page. Broadcasts go through the queue, so a worker delivers them; [Deployment](deployment.md#realtime) covers the Reverb server and its settings.
+When the default connection is Reverb's, each page carries the server's key, host and port, and the panel adds the server's origin to its Content Security Policy's `connect-src`. With any other connection, as with `BROADCAST_CONNECTION=log` in development or in tests, the pages connect to nothing: a list polls its records every 15 seconds, and forms, widgets and badges load with the page. Broadcasts go through the queue, so a worker delivers them; [Deployment](deployment.md#realtime) covers the Reverb server and its settings. A page connects for a user whom the panel lets in, so a guest's list polls.
 
 [`Notification::broadcast(&user)`](actions.md#results-and-notifications) shows a notification as a toast in each page of the panel that the user has open, on the user's channel, and reloads the count of their bell. A page that is closed misses it, so a notification that must wait for the user also goes [to the database](#database-notifications). The Forge tells a writer both ways that an editor published their post.
 
@@ -859,7 +975,7 @@ The form takes the record's latest version only when no field conflicts, or once
 
 Each form also tells the others the field its user is in, and shows on each field the avatars of the others in it, until they leave the field or the page, or for 30 seconds without word. The form sends the field's name and never its value, as a client event over Reverb (`client-focus`), which goes from browser to browser without reaching the application. A field that a policy shows to some users alone (`visible_to`), or that a condition shows or hides (`visible_when`, `hidden_when`), tells nothing, so no one learns of a field that they may not see. Reverb accepts client events from a channel's members unless `REVERB_APP_ACCEPT_CLIENT_EVENTS_FROM=none` turns them off, and the forms then show who is there without the fields they are in.
 
-The Forge's newsroom edits its posts this way. When a section editor saves a post's excerpt while the editor-in-chief retitles it, her form takes the excerpt and keeps her title. The writer's fee, which only some of the staff see, tells no one who is in it.
+The Forge's newsroom edits its posts this way. When a section editor saves a post's excerpt while the editor-in-chief retitles it, her form takes the excerpt and keeps her title. The writer's fee, which only some of the staff see, tells no one who is in it. A field that two people write at the same moment, such as a post's article, is a [collaborative field](#working-together) instead, whose edits merge as they are typed.
 
 ### Live widgets and badges
 
@@ -869,7 +985,7 @@ The navigation's badges reload in the same way, on the channels of the resources
 
 ### Testing realtime
 
-`laravel::broadcast::fake()` records what the panel broadcasts during a test, and `halogen::testing::BroadcastAssertions` asserts on it. `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's panels. A test that builds the application with Reverb's settings, as The Forge's realtime tests do, finds each live prop's channel in the page's metadata, and the grant of a presence channel, whose member data is the user's `id`, `name` and `avatarUrl` and nothing else. The focus that the forms send never reaches the server, so browser tests check what goes over the socket.
+`laravel::broadcast::fake()` records what the panel broadcasts during a test, and `halogen::testing::BroadcastAssertions` asserts on it. `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's panels. A test that builds the application with Reverb's settings, as The Forge's realtime tests do, finds each live prop's channel in the page's metadata, and the grant of a presence channel, whose member data is the user's `id`, `name` and `avatarUrl` and nothing else. The focus that the forms send never reaches the server, so browser tests check what goes over the socket. The discussions and the collaborative fields have assertions of their own (see [Testing](testing.md#discussions)).
 
 ## Dashboards
 
@@ -1058,7 +1174,7 @@ A widget is a type that implements `Widget`. It shows on a dashboard, above or b
 
 `HEADING` and `DESCRIPTION` give the widget a title and a line under it. `fn heading(context)` works the heading out instead, for the user and the filters, such as a heading that names the days the widget counts. The Forge's chart of published posts reads "by section", or "by subsection" once a section is chosen. The heading runs with the page, before the content does.
 
-A widget counts only what its user may see. `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource, through that resource's `query` function. It leaves the query of a model with no resource in the panel as it is.
+A widget counts only what its user may see. `context.scope::<Post>(Post::query())` narrows a query to the records that the user may list on the posts resource, through that resource's `query` function. It leaves the query of a model with no resource in the panel as it is. Widgets show to logged-in users alone, so a guest's list and View pages have none.
 
 | Content | Shows |
 |---|---|
@@ -1484,11 +1600,12 @@ The macro requires `policy`, a policy method that reads the user and no record. 
 - `slug` and `title`, from the type's name without `Page` unless given, and `navigation_label`, the title unless given;
 - `navigation_icon`, `navigation_group`, `navigation_sort`, and `navigation = false`, which leaves the page out of the navigation;
 - `max_content_width`, the page's content width (see [Layout](#layout));
-- `cluster`, the [cluster](#clusters) that the page joins.
+- `cluster`, the [cluster](#clusters) that the page joins;
+- `discussions`, which gives the page a [discussion](#working-together) of its own.
 
 With the panel's [`database_transactions()`](#writes), `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query that it ran.
 
-A schema page needs no frontend code from the application, so it renders alike under every renderer. The same macro declares a [record page](resources.md#record-pages), a form of one record beside its edit page, with `resource = PostResource, record`. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages), whose content a component of the renderer or a custom element draws.
+A schema page needs no frontend code from the application, so it renders alike under every renderer. The same macro declares a [record page](resources.md#record-pages), a form of one record beside its edit page, with `resource = PostResource, record`. A page that a form can't express, such as The Forge's month calendar of posts and meetups, is a [custom page](plugins.md#custom-pages), whose content a component of the renderer or a custom element draws. Pages are for the panel's users, so a guest of a panel with guest access is sent to log in.
 
 ### Who may submit
 
@@ -1500,7 +1617,7 @@ The Forge's Settings page is open to the whole staff, since anyone may need the 
 
 `header_actions` lists the [page actions](actions.md#page-actions) beside the page's heading. These are the typed actions that a dashboard's header and a [custom page's](plugins.md#header-actions) take as well, and the layout draws them in the same header. `PageActionGroup` gathers several of them into one menu, with a `label`, an `icon` and the trigger's look, such as `button()` and `outlined()`. A group shows the actions that the user may see, and goes away when none is left.
 
-The Forge's Settings page keeps the upkeep of the website and its staff in one outlined "Tools" button, `actions.group(PageActionGroup::new().label("Tools").icon(Icon::Wrench).button().outlined().add::<InviteStaff>().add::<PurgeCache>())`, since the editors reach for it less often than for the form. Viewers see neither tool, so the menu leaves their header empty.
+The Forge's Settings page keeps the upkeep of the website and its staff in one outlined "Tools" button, `actions.group(PageActionGroup::new().label("Tools").icon(Icon::Wrench).button().outlined().add::<InviteStaff>().add::<PurgeCache>())`, since the editors reach for it less often than for the form. Inviting staff asks the editor to [confirm it's them](#password-confirmation) first. Viewers see neither tool, so the menu leaves their header empty.
 
 `header_widgets` and `footer_widgets` add [widgets](#widgets) above and below the page's content, built on `widgets` as a dashboard's are, such as `widgets.add::<NextMeetup>()`. Their filters are `()`. Each widget shows to the users whom its `can_view` lets see it, and loads after the page, as a dashboard's do. A widget appears once on a page, so the boot refuses a page that shows the same widget in both places.
 
@@ -1522,6 +1639,7 @@ The table keeps its search, sort, filters and page in the query string under `ta
 - `--form` writes a page that edits its data: the data struct with a field, the form with a `TextInput`, `mount` and `submit`, and a test that opens the form and saves it;
 - `--read-only` writes a page that shows its data: the data struct, an entry that shows it, and `mount`, with no `submit`, and the test that opens it;
 - `--profile` writes the user's [profile](#authentication-pages) page, with no test;
+- `--registration` writes a [sign-up page](#registration), with no test;
 - `--custom` writes a [custom page](plugins.md#generating-the-pieces) and its component instead, with no test.
 
 ## Database notifications
@@ -1553,7 +1671,7 @@ The bell opens a drawer of the user's notifications, the newest first, which loa
 
 A notification's actions work in the drawer as they do in a toast. A link opens its URL, and `NotificationAction::run` runs a record action through that action's own endpoint, policy and throttle (see [Results and notifications](actions.md#results-and-notifications)). `mark_as_read()` and `mark_as_unread()` mark the notification before they open the URL or send the run, so leaving the page can't cut the mark short. A link that opens in another tab goes straight away. Choosing a link closes the drawer, as does a run whose action says `close()`.
 
-A notification sent inside a write's transaction is stored only when the write commits. Queued exports and imports tell their user that they finished in the same way, with a link to the file, which works for the panel's [exports retention](#uploads-exports-and-imports). [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
+A notification sent inside a write's transaction is stored only when the write commits. Queued exports and imports tell their user that they finished in the same way, with a link to the file, which works for the panel's [exports retention](#uploads-exports-and-imports), and the [discussions](#working-together) tell the users whom a message mentions. [Testing](testing.md#database-notifications) shows how a test asserts on the notifications it sends.
 
 The bell refreshes its count every 30 seconds. `database_notifications_polling_interval` sets another interval, and `without_database_notifications_polling()` refreshes the count only as pages load. In a panel that [broadcasts](#broadcasting), a notification sent with `broadcast` as well refreshes it at once. A store that fails to count, as when its table is missing, goes to Laravel for Rust's error reporting, and the pages render without the bell rather than failing. [`halogen:doctor`](deployment.md#checking-a-release) names the missing table.
 
@@ -1574,7 +1692,7 @@ The model is marked `#[halogen::saved_view(user = User)]`, which implements `hal
 
 A view keeps everything that the list's URL holds apart from the page: its search, column searches, filters, sort, group, tab and page size. It also keeps the [layout](columns.md#the-viewers-layout) of the table's columns: their visibility, order, pins and widths, and the rows' density. Applying a view writes its query to the URL, as every change of the list does, so the address still shows what the list holds and a link to it opens the same list. A view's state passes through the table's whitelist as it is saved, and again each time it is applied. A view that names a filter, a column, a sort, a group or a tab that the table doesn't have applies without it. A view none of whose filters the table has still keeps the table's default filters off.
 
-The menu lists the user's own views first, and then those that colleagues share, each in name order, and marks the view that the list shows. From it, a user saves the list as a view, saves the list into one of their own views, renames, deletes, shares or stops sharing one, and makes it their default or stops. A view that someone else shares, the user applies, or saves a copy of, which is theirs. Every change is filtered by the user's key, so a change to another user's view, shared or not, answers `404`. The menu loads in a chunk of its own with the first list that shows it. Each change waits until no other request is in flight, so that another response doesn't swallow its toast.
+The menu lists the user's own views first, and then those that colleagues share, each in name order, and marks the view that the list shows. From it, a user saves the list as a view, saves the list into one of their own views, renames, deletes, shares or stops sharing one, and makes it their default or stops. A view that someone else shares, the user applies, or saves a copy of, which is theirs. Every change is filtered by the user's key, so a change to another user's view, shared or not, answers `404`. The menu loads in a chunk of its own with the first list that shows it. Each change waits until no other request is in flight, so that another response doesn't swallow its toast. A guest has no views, so their lists show no menu.
 
 A user has at most one default view of a list, and marking another replaces it. A visit to the list without a query, from the navigation, the command palette or a bookmark of the bare list, goes to the default view's query, ahead of the query that the browser remembers. The list's own visits stay where they are, such as when the user clears its search, so a list whose query the user clears stays cleared.
 
@@ -1604,6 +1722,16 @@ impl PostPolicy {
 
 A list that nobody returns to in the same state, or whose searches are private in themselves, calls `.without_saved_views()` on its table. It shows no Views menu, and its views' endpoints answer `404`. The Forge's staff look subscribers up by their email addresses, which no view should keep. The endpoints are `POST {panel}/{resource}/saved-views` to save a view, and `PATCH` and `DELETE {panel}/{resource}/saved-views/{id}` to change and delete one, all behind the list's own `view_any`. [`halogen:doctor`](deployment.md#checking-a-release) names a missing table, and [Testing](testing.md#saved-views) shows how a test saves, changes and applies views.
 
+## Working together
+
+Three of the panel's stores keep what its users share beyond the records themselves: the log of who changed what, the discussions beside the records, and the drafts of the fields that several people write at once. Each lives in a table of the application, whose model a macro of Halogen's implements the store for and `halogen:install` writes, since `halogen` itself has no database driver, and each is one call on the panel.
+
+- **The activity log.** `activity_log::<ActivityEntry>()` records every write and action of the panel, with the fields it changed, beside the logins, logouts, impersonations, password resets, denials, exports and imports of the [security events](security.md#security-events), each entry of a write in the write's own transaction. A record's View page shows its timeline to the users whom its policy's `view_activity`, or else its `view`, allows. `activity_log_page(AdminPolicy::view_activity)` lists the whole log at `{panel}/activity`, with an item in the navigation, and `activity_log_retention(1.year())` keeps it for that long, which the scheduled `halogen:prune` holds to. [Activity log](activity-log.md) covers the model, the timeline and the page.
+- **Discussions.** `discussions::<DiscussionMessage>()` keeps the discussions of the resources and pages that ask for one with `discussions` in `#[halogen::resource]` or `#[halogen::page]`: the people who may read a record talk about it in a side sheet of its pages, with replies one level deep and mentions that notify only those who may read it, through the panel's database notifications, which come first. `discussion_mail([DiscussionReason::Mention])` mails the notifications of those reasons too, as each is delivered, through the application's mailer, to the address that the user model converts into. In a panel that broadcasts, each message reloads the discussion in the other browsers on the record's pages. [Discussions](discussions.md) covers who reads and who writes, the mentions and the mail.
+- **Collaborative fields.** `collaboration_drafts::<CollaborationDraft>()` keeps the drafts of the [collaborative](fields.md#writing-together) rich editors, whose document every browser that has the record's form open edits at once, the edits merging as they are typed, with each writer's caret in the others' editors. The draft reaches the record only when someone saves, and `collaboration_draft_retention(7.days())` sets how long a draft that nobody edits waits for its save, 30 days unless set, before `halogen:prune` deletes it. The panel fails to boot with a collaborative field and no drafts.
+
+The Forge keeps all three: a year of its newsroom's activity, the review threads of its posts and the planning threads of its newsletter issues, whose mentions reach the editors by email as well, and the article of a post in review, which its writer and its editor write together.
+
 ## Reference
 
 | Method | Effect |
@@ -1612,7 +1740,14 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `path("/backoffice")` | Mounts the panel at another path than `/admin`. |
 | `renderer::<React>()` | Chooses the [renderer](#the-renderer) that draws the panel, which every panel needs. |
 | `login`, `without_login`, `login_rate_limit`, `password_reset`, `password_reset_pages`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
-| `login_route_slug`, `request_password_reset_route_slug`, `reset_password_route_slug`, `without_revealable_passwords` | The [paths and passwords](#paths-and-passwords) of the authentication pages. |
+| `registration::<Register>()` | Lets guests [sign up](#registration). |
+| `email_change_verification` | Changes a user's address once its owner [opens the link](#email-change-verification) mailed to it. |
+| `social_login([Provider::github()])` | Logs users in through [providers](#social-login). |
+| `multi_factor_authentication` | Asks for a [second factor](#multi-factor-authentication). |
+| `password_confirmation(15.minutes())` | How long a user's [confirmation that it's them](#password-confirmation) lasts. |
+| `impersonation` | Lets the users whom the model allows [act as others](#impersonation). |
+| `guest_access` | Opens the lists and View pages that policies allow [to guests](#guest-access). |
+| `login_route_slug`, `registration_route_slug`, `request_password_reset_route_slug`, `reset_password_route_slug`, `without_revealable_passwords` | The [paths and passwords](#paths-and-passwords) of the account pages. |
 | `brand_name`, `brand_logo`, `dark_mode_brand_logo`, `brand_logo_height`, `brand_logo_collapsed`, `favicon`, `touch_icon`, `theme_color`, `manifest` | [Branding](#branding-and-theme). |
 | `colors`, `font`, `mono_font`, `serif_font`, `default_theme_mode`, `without_theme_switcher`, `without_dark_mode`, `force_dark_mode` | The [theme](#branding-and-theme): brand colors, fonts, and light and dark mode. |
 | `density` | The [density](#density) of the panel's controls, rows and sections. |
@@ -1623,6 +1758,7 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `top_navigation`, `without_topbar`, `without_navigation`, `navigation_using` | Where the [navigation](#navigation) shows, and the [navigation of each user](#the-navigation-of-each-user). |
 | `user_menu_items`, `user_menu_position`, `without_user_menu`, `user_name`, `user_avatar` | The [user menu](#the-user-menu). |
 | `max_content_width`, `simple_page_max_content_width` | The [layout](#layout). |
+| `global_search_key_bindings`, `global_search_debounce`, `without_global_search` | The [command palette](#command-palette). |
 | `notifications_position`, `error_notification`, `without_error_notifications`, `without_breadcrumbs` | [Toasts](#toasts) and [breadcrumbs](#breadcrumbs). |
 | `form_defaults` | The [defaults](#form-defaults) of every form's fields: seconds, trimming and live validation. |
 | `translations`, `locale`, `locale_using`, `catalog` | [Languages](#languages). |
@@ -1637,9 +1773,13 @@ A list that nobody returns to in the same state, or whose searches are private i
 | `page`, `custom_page` | Adds a [schema page](#schema-pages), with its cluster when it joins one, or a [custom page](plugins.md#custom-pages). |
 | `database_notifications`, `database_notifications_polling_interval`, `without_database_notifications_polling`, `database_notifications_position` | [Database notifications](#database-notifications). |
 | `saved_views::<SavedView>()` | Keeps the users' [saved views](#saved-views), and gives every list its Views menu. |
+| `activity_log::<ActivityEntry>()`, `activity_log_page`, `activity_log_retention` | Keeps the panel's [activity log](#working-together), with its page and its retention. |
+| `discussions::<DiscussionMessage>()`, `discussion_mail` | Keeps the [discussions](#working-together) of the records and pages that have one, and mails their notifications of some reasons. |
+| `collaboration_drafts::<CollaborationDraft>()`, `collaboration_draft_retention` | Keeps the drafts of the [collaborative fields](#working-together). |
 | `asset_module`, `render_hook`, `plugin::<Redirects>()` | Loads an [asset module](plugins.md#asset-modules), renders a component in a [render hook](plugins.md#render-hooks), and registers a [plugin](plugins.md#writing-a-plugin). |
+| `routes`, `authenticated_routes`, `boot_using` | Adds the application's own routes, for everyone or for logged-in users, and a step after the panel boots (see [Plugins](plugins.md)). |
 | `readiness_route` | Answers a deploy's [readiness probe](deployment.md#checking-a-release) at `{panel}/ready` with the checks of `halogen:doctor`. |
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its renderer, resources, pages, clusters, dashboards, login pages, navigation, theme, catalogs, key bindings and plugins. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its renderer, resources, pages, clusters, dashboards, account pages, navigation, theme, catalogs, key bindings, stores and plugins. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
