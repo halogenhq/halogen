@@ -1,6 +1,6 @@
 import { CircleAlertIcon, CircleCheckIcon, LoaderCircleIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cn } from 'cn';
+import { StickyActionBar } from '@/components/patterns/sticky-action-bar';
 import { useTranslator } from '@/lib/i18n';
 
 /** Where the edit page's own save is: running, done, or failed, which leaves the form's changes unsaved. */
@@ -18,8 +18,8 @@ type Props = {
 
 /**
  * The buttons of a resource's create or edit form, beside a status that says whether the form has unsaved changes and
- * where its autosave is, which a screen reader hears as it changes. A `sticky` bar stays at the bottom of the window,
- * over the card's bottom edge, so that a long form saves from anywhere in it.
+ * where its autosave is, which a screen reader hears as it changes. A `sticky` bar is the sticky action bar, which stays
+ * at the bottom of the window so that a long form saves from anywhere in it, and under which the toasts rise.
  */
 export function FormActionsBar({ sticky, isDirty, autosave, children }: Props) {
     const t = useTranslator();
@@ -42,18 +42,18 @@ export function FormActionsBar({ sticky, isDirty, autosave, children }: Props) {
                         text: t('resources.form.autosaved'),
                     }
                   : null;
-    return (
-        <div
-            className={cn(
-                'flex flex-wrap items-center gap-2',
-                sticky && 'sticky bottom-0 z-10 -mx-6 -mb-6 rounded-b-lg border-t bg-card px-6 py-3',
-            )}
-        >
+    const content = (
+        <>
             {children}
             <p role="status" className="ms-auto flex items-center gap-1.5 text-sm text-muted-foreground [&_svg]:size-4">
                 {status?.icon}
                 {status?.text}
             </p>
-        </div>
+        </>
+    );
+    return sticky ? (
+        <StickyActionBar>{content}</StickyActionBar>
+    ) : (
+        <div className="flex flex-wrap items-center gap-2">{content}</div>
     );
 }
