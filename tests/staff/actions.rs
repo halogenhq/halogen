@@ -89,24 +89,6 @@ async fn an_admin_regenerates_a_staff_members_api_token_in_the_form(app: Applica
 }
 
 #[laravel::test]
-async fn a_new_colleague_gets_a_token_on_the_create_page(app: Application) -> laravel::Result<()> {
-    let admin = staff(Role::Admin).await?;
-    app.halogen()
-        .create::<StaffResource>()
-        .acting_as_staff(&admin)
-        .await
-        .assert_halogen()
-        .equals("formActions.regenerate-api-token", json!({}));
-    app.halogen()
-        .call_form_action::<StaffResource, RegenerateApiToken>(FormData::new())
-        .acting_as_staff(&admin)
-        .await
-        .assert_ok()
-        .assert_json_path_where::<String>("state.api_token", |token| token.len() == 40);
-    Ok(())
-}
-
-#[laravel::test]
 async fn only_admins_see_and_regenerate_api_tokens(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
     let writer = create!(User::factory().author() { api_token: "tok_kept" }).await?;

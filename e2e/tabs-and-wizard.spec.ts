@@ -29,7 +29,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await expect(tab(page, 'Profile'), 'the first tab opens').toHaveAttribute('aria-selected', 'true');
     await tab(page, 'Profile').focus();
     await page.keyboard.press('ArrowDown');
-    await expect(tab(page, 'Security'), 'ArrowDown moves down the vertical list').toBeFocused();
+    await expect(tab(page, 'Beats'), 'ArrowDown moves down the vertical list').toBeFocused();
     await page.keyboard.press('ArrowUp');
     await expect(tab(page, 'Profile'), 'and ArrowUp back up it').toBeFocused();
     await tab(page, 'Beats').click();
@@ -51,9 +51,6 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await page.getByLabel('Name', { exact: true }).fill(`Tab Tester ${run}`);
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');
-    await tab(page, 'Security').click();
-    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
-    await page.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await tab(page, 'Beats').click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(tab(page, /Profile.*1 error/), 'a field that fails to save marks its inactive tab').toBeVisible();

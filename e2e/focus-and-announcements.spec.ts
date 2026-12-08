@@ -144,16 +144,13 @@ test("a tab's name tells its errors apart from its label", async ({ page, errors
     await page.getByLabel('Name', { exact: true }).fill(`Named Tab ${run}`);
     // Taken by the seeded admin, which only the server knows.
     await page.getByLabel('Email', { exact: true }).fill('test@example.com');
-    await page.getByRole('tab', { name: 'Security' }).click();
-    await page.getByRole('textbox', { name: 'Password', exact: true }).fill('a-password');
-    await page.getByLabel('Confirm password', { exact: true }).fill('a-password');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(
         page.getByRole('tab', { name: 'Profile, 1 error', exact: true }),
         "the tab's name separates its error count",
     ).toBeVisible();
     await expect(
-        page.getByRole('tab', { name: 'Security', exact: true }),
+        page.getByRole('tab', { name: 'Beats', exact: true }),
         'a tab without errors keeps its label',
     ).toBeVisible();
 });

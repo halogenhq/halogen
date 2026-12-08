@@ -41,19 +41,16 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     );
     const verifyLinks = /https?:\/\/[^\s"'\\]+\/verify-email\/\d+\/[^\s"'\\]+/g;
 
-    // An admin adds the staff member, whose email isn't verified.
+    // An admin invites the staff member, whose email isn't verified, and who sets their password themselves.
     const admin = await browser.newPage();
     await logIn(admin);
     await admin.goto('/admin/staff/create');
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);
-    await admin.getByRole('tab', { name: 'Security' }).click();
-    await admin.getByRole('textbox', { name: 'Password', exact: true }).fill('first-password');
-    await admin.getByLabel('Confirm password', { exact: true }).fill('first-password');
     await admin.getByRole('button', { name: 'Create', exact: true }).click();
     await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
 
-    // The user forgot their password: the login page links to the request for a reset link.
+    // The invited user has no password yet: the login page links to the request for a reset link.
     await page.goto('/admin/login');
     await page.getByRole('link', { name: 'Forgot password?' }).click();
     await page.waitForURL('/admin/forgot-password');

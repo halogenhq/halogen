@@ -46,7 +46,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     const email = `mfa-${run}@example.com`;
     const name = `Second Factor ${run}`;
 
-    // An admin adds an editor, who has no second factor yet.
+    // An admin invites an editor, who has no second factor yet, then gives them a password to log in with.
     const admin = await browser.newPage();
     await logIn(admin);
     await admin.goto('/admin/staff/create');
@@ -54,10 +54,12 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await admin.getByLabel('Email', { exact: true }).fill(email);
     await admin.getByRole('combobox', { name: 'Role', exact: true }).click();
     await admin.getByRole('option', { name: 'Editor', exact: true }).click();
+    await admin.getByRole('button', { name: 'Create', exact: true }).click();
+    await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
     await admin.getByRole('tab', { name: 'Security' }).click();
     await admin.getByRole('textbox', { name: 'Password', exact: true }).fill('a-long-password');
     await admin.getByLabel('Confirm password', { exact: true }).fill('a-long-password');
-    await admin.getByRole('button', { name: 'Create', exact: true }).click();
+    await admin.getByRole('button', { name: 'Save changes', exact: true }).click();
     await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
     await admin.getByRole('tab', { name: 'Security' }).click();
     await expect(admin.getByText('Not set up'), 'a colleague reads that they have none').toBeVisible();

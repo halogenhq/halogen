@@ -1,6 +1,7 @@
 // The password inputs of the Staff form's Security tab, a password typed twice: a server error keeps what the user
 // typed, a save that lands back on the edit page empties both, and a later save of another field sends blank
-// passwords, which keep the staff member's. It creates a staff member whose email is unique to the run.
+// passwords, which keep the staff member's. It invites a staff member whose email is unique to the run, whose
+// create page asks for no password.
 import type { Page } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -33,7 +34,7 @@ test("the staff form's password and its confirmation", async ({ page, browser, r
     await page.goto('/admin/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Password Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`password-${run}@example.com`);
-    await type(page, 'first-password');
+    await expect(password(page), 'nobody types an invited colleague\'s password').toHaveCount(0);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await page.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
     await page.getByRole('tab', { name: 'Security' }).click();
