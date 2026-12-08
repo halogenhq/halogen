@@ -140,7 +140,8 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
         .equals("auth.user.name", "Linh Tran (Admin)")
         .equals("auth.user.avatarUrl", "/storage/avatars/linh-tran.png");
 
-    // Writers follow the house style, and start their pitches over in a group of its own.
+    // Writers follow the house style, reach the contributors' portal, and start their pitches over in a group of its
+    // own.
     let page = app.get("/admin").acting_as_staff(&author).await;
     let page = page.assert_halogen();
     page.equals(
@@ -153,6 +154,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
                 "shouldOpenUrlInNewTab": true,
                 "icon": "book-open",
             },
+            { "label": "Contributor portal", "url": "/write", "icon": "pen-line" },
         ]),
     )
     .equals("panel.userMenu.groups.1.0.label", "Clear my drafts")

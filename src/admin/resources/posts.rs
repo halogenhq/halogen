@@ -30,8 +30,8 @@ use serde_json::Value;
 
 use crate::admin::DONG;
 use crate::admin::actions::{
-    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
-    open_original, preview_post,
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SubmitForReview,
+    SyncPartnerFeed, add_comment, open_original, preview_post,
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
@@ -720,8 +720,9 @@ impl PostResource {
             .resolve_record(Post::canonical_url)
     }
 
+    /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().group(
+        actions.add::<Publish>().add::<SubmitForReview>().group(
             ActionGroup::new()
                 .group(
                     ActionGroup::new()

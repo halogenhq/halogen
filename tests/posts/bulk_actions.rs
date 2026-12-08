@@ -231,8 +231,8 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
-        .equals("resource.table.recordActions.1.group.2.name", "edit")
-        .equals("resource.table.recordActions.1.group.3.name", "delete")
+        .equals("resource.table.recordActions.2.group.2.name", "edit")
+        .equals("resource.table.recordActions.2.group.3.name", "delete")
         .equals(
             &format!("recordActions.{}.edit", draft.id),
             json!({ "url": edit(&draft) }),

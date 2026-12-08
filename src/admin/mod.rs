@@ -36,7 +36,8 @@ use self::widgets::NextMeetupData;
 use crate::models::{
     ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
 };
-use crate::policies::AdminPolicy;
+use crate::policies::{AdminPolicy, PortalPolicy};
+use crate::write;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
@@ -115,11 +116,18 @@ pub fn panel() -> Panel<User> {
                 .group(Desk::Administration)
                 .visible(AdminPolicy::view_analytics),
         )
-        .user_menu_items([MenuItem::new("Style guide")
-            .url("https://theforge.example/style-guide")
-            .open_url_in_new_tab()
-            .icon(Icon::BookOpen)
-            .visible(AdminPolicy::view_style_guide)])
+        .user_menu_items([
+            MenuItem::new("Style guide")
+                .url("https://theforge.example/style-guide")
+                .open_url_in_new_tab()
+                .icon(Icon::BookOpen)
+                .visible(AdminPolicy::view_style_guide),
+            // Writers pitch and draft in the contributors' portal, which their session opens as it is.
+            MenuItem::new("Contributor portal")
+                .url(write::PATH)
+                .icon(Icon::PenLine)
+                .visible(PortalPolicy::view_portal),
+        ])
         // Writers start their pitches over, apart from the links above.
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))

@@ -1,0 +1,48 @@
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification};
+use laravel::auth::Access;
+
+use crate::admin::resources::PostResource;
+use crate::models::{Post, PostPolicy, Stage, User};
+
+/// Hands a draft to the editors: its stage moves from Draft to In review, where an editor picks it up. One action of
+/// both panels, written once: writers run it from a draft's row on Posts in `/admin`, and contributors from the
+/// portal. Its rule, its confirmation and its toast are the same wherever it runs.
+#[derive(Action)]
+pub struct SubmitForReview;
+
+impl SubmitForReview {
+    /// Whether `user` may send `post` to review: a draft that they may edit, and nothing that the editors already
+    /// have.
+    fn access(user: &User, post: &Post) -> Access {
+        match post.stage {
+            Stage::Draft => PostPolicy::update(user, post),
+            Stage::InReview => Access::deny("The post is already in review."),
+            Stage::Pitch => Access::deny("An editor commissions a pitch before it's written."),
+            Stage::Ready => Access::deny("The post is already reviewed."),
+        }
+    }
+}
+
+impl Action<PostResource> for SubmitForReview {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {
+        definition
+            .label("Submit for review")
+            .icon(Icon::ScanEye)
+            .color(Color::Warning)
+            .requires_confirmation()
+            .modal_description_with(|post| format!("The editors review “{}” before it's published.", post.title))
+    }
+
+    async fn authorize(user: &User, post: &Post) -> laravel::Result<Access> {
+        Ok(Self::access(user, post))
+    }
+
+    async fn handle(post: &mut Post, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        post.update().stage(Stage::InReview).await?;
+        Ok(ActionResult::success(
+            Notification::new("Sent for review.").body(post.title.clone()),
+        ))
+    }
+}

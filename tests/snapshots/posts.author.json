@@ -1025,6 +1025,15 @@
         "requiresVersion": true
       },
       {
+        "name": "submit-for-review",
+        "label": "Submit for review",
+        "icon": "scan-eye",
+        "color": "warning",
+        "requiresConfirmation": true,
+        "modalWidth": "md",
+        "hasRecordModal": true
+      },
+      {
         "group": [
           {
             "group": [

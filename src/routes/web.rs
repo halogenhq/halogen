@@ -1,10 +1,15 @@
+use laravel::auth::RedirectIfAuthenticated;
 use laravel::http::middleware::{Throttle, ValidateSignature};
 use laravel::prelude::*;
 
-use crate::http::handlers::{posts, subscriptions, verification, welcome};
+use crate::http::handlers::{auth, posts, subscriptions, verification, welcome};
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+    route.middleware(RedirectIfAuthenticated).group(|route| {
+        route.get("/login", auth::show_login);
+        route.post("/login", auth::login);
+    });
     route
         .get("/verify-email/{id}/{hash}", verification::verify)
         .middleware(Throttle::per_minute(6));
