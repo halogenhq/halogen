@@ -1,7 +1,8 @@
-//! The Media library's images: the pictures that writers attach to their posts, kept in the public
-//! disk's `media/` folder, where the website serves them. No table lists them: the folder is the
-//! library, which editors browse by name, size and date, and whose images they rename and delete
-//! through laravel-rust's storage.
+//! The Media library's images: the pictures that writers attach to their articles in the post's rich
+//! editor, which keeps them in the private `local` disk's `posts/` folder, as it keeps a post's licensed
+//! cover beside them in `covers/`. No table lists them: the folder is the library, which editors browse
+//! by name, size and date, and whose images they rename and delete through laravel-rust's storage, as
+//! when they clear out the pictures of an article that never ran.
 
 use std::cmp::Ordering;
 
@@ -9,19 +10,21 @@ use halogen::form::FormData;
 use halogen::store::{Capability, RecordStore, Stored};
 use halogen::table::{SortDirection, SourcePage, SourceQuery, TableSource};
 use laravel::container::singleton;
+use laravel::model::update;
 use laravel::storage::{self, Disk};
 use laravel::stream::TryStreamExt;
 use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::Serialize;
 
-use crate::models::User;
+use crate::models::{Post, User};
 
-/// The disk that the website serves the images from, at `/storage/media/..`.
-const DISK: &str = "public";
+/// The private disk that the rich editor stores the articles' images on, which the editor and the
+/// post's preview show through signed URLs.
+const DISK: &str = "local";
 
-/// The library's folder on the disk.
-const FOLDER: &str = "media";
+/// The folder of the disk that the rich editor stores the images in, and the library lists.
+const FOLDER: &str = "posts";
 
 /// The extensions of the images that the rich editor takes, which the library lists alone.
 const IMAGES: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
@@ -29,7 +32,8 @@ const IMAGES: [&str; 4] = ["jpg", "jpeg", "png", "webp"];
 /// An image of the library, named by its file name in the folder.
 #[derive(Debug, Clone, PartialEq, Serialize, halogen::Row)]
 pub struct MediaFile {
-    /// The file's name, such as `hanoi-meetup.jpg`, which the website's links end with.
+    /// The file's name, such as `hanoi-meetup.jpg`: a random one as the rich editor stores it, until an
+    /// editor names it for what it shows.
     #[row(key)]
     pub name: String,
     /// The file's size, in bytes.
@@ -38,7 +42,18 @@ pub struct MediaFile {
     pub modified_at: Timestamp,
 }
 
-/// The images of the public disk's `media/` folder, which every member of staff who may open the
+impl MediaFile {
+    /// Whether an article shows the image, which the library then keeps: its delete would leave a hole
+    /// in the article.
+    pub async fn is_shown(&self) -> laravel::Result<bool> {
+        Post::query()
+            .filter(Post::content.contains(reference(&self.name)))
+            .exists()
+            .await
+    }
+}
+
+/// The images of the `local` disk's `posts/` folder, which every member of staff who may open the
 /// library sees alike.
 #[derive(Debug, Default)]
 pub struct MediaStore;
@@ -84,6 +99,11 @@ async fn image(disk: &Disk, name: &str) -> laravel::Result<Option<MediaFile>> {
 /// The path on the disk of the image named `name`.
 fn path(name: &str) -> String {
     format!("{FOLDER}/{name}")
+}
+
+/// How an article's content holds the image named `name`: its path, in the `data-id` of its `<img>`.
+fn reference(name: &str) -> String {
+    format!(r#"data-id="{}""#, path(name))
 }
 
 /// Whether `name` names an image directly in the folder: a file name with an image's extension,
@@ -157,7 +177,9 @@ impl RecordStore<User> for MediaStore {
         image(&storage::disk(DISK)?, key).await
     }
 
-    /// Renames the image, keeping its extension, unless another image of the library has that name.
+    /// Renames the image, keeping its extension, unless another image of the library has that name, and
+    /// follows it into the articles that show it, whose save from an edit page opened before the rename
+    /// is then a stale one.
     async fn update(
         &self,
         key: &str,
@@ -187,6 +209,16 @@ impl RecordStore<User> for MediaStore {
             return Err(errors.into());
         }
         disk.move_to(&path(&current.name), &path(&name)).await?;
+        let (from, to) = (reference(&current.name), reference(&name));
+        let articles = Post::query()
+            .filter(Post::content.contains(from.as_str()))
+            .get()
+            .await?;
+        for mut post in articles {
+            let content = post.content.as_deref().map(|content| content.replace(&from, &to));
+            let lock_version = post.lock_version + 1;
+            update!(post { content, lock_version }).await?;
+        }
         let renamed = image(&disk, &name).await?.ok_or_else(|| laravel::abort(404))?;
         Ok(Stored::Saved(renamed))
     }

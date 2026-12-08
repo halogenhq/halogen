@@ -44,7 +44,7 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
             [null, ["Activity"]],
             [
                 "Newsroom",
-                [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
+                [["Posts", ["Categories"]], "New post", "Comments", "Media", "Calendar"]
             ],
             ["Events", ["Meetups", "Venues"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],

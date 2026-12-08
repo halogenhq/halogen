@@ -178,6 +178,7 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::CommentResource>()
         .resource::<resources::CategoryResource>()
         .resource::<resources::TagResource>()
+        .resource::<resources::MediaResource>()
         .resource::<resources::MeetupResource>()
         .resource::<resources::AgendaItemResource>()
         .resource::<resources::VenueResource>()
