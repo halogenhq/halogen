@@ -64,7 +64,7 @@ function Run({ run }: { run: QueuedRun }) {
                 aria-valuetext={state}
                 className="h-1.5 w-32 shrink-0 overflow-hidden rounded-full bg-muted"
             >
-                <div className="h-full bg-primary transition-[width]" style={{ width: `${run.progress}%` }} />
+                <div className="h-full bg-primary transition-all" style={{ width: `${run.progress}%` }} />
             </div>
             <span className="w-24 shrink-0 text-muted-foreground tabular-nums" aria-live="polite">
                 {state}

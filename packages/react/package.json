@@ -119,7 +119,7 @@
                 "../../crates/halogen-react/dist/assets/icon-runtime-*.js"
             ],
             "gzip": true,
-            "limit": "131.23 kB"
+            "limit": "131.21 kB"
         },
         {
             "name": "The posts list's page and table",
@@ -128,7 +128,7 @@
                 "../../crates/halogen-react/dist/assets/data-table-????????.js"
             ],
             "gzip": true,
-            "limit": "34.07 kB"
+            "limit": "34.05 kB"
         },
         {
             "name": "The posts list's whole first load: the shell, the layout, the page, and every chunk and icon they import",
