@@ -322,6 +322,18 @@ export function useFormStore(
         }
     });
 
+    // A validation that the server refuses rather than answers, such as a policy's denial or a locked record's 409,
+    // shows its message, where Precognition would otherwise throw it.
+    const refused = (response: { data: unknown }) =>
+        void toast({ status: 'danger', title: answerMessage(response.data) ?? t('errors.error') });
+    const refusals = {
+        onUnauthorized: refused,
+        onForbidden: refused,
+        onNotFound: refused,
+        onConflict: refused,
+        onLocked: refused,
+    };
+
     // A Precognition request validates the values that the save would send.
     const sendAsSaved = () =>
         transform((values: FormStoreValues) => {
@@ -395,12 +407,7 @@ export function useFormStore(
             precognitive &&
             ((only, onValid) => {
                 sendAsSaved();
-                precognitive.validate({
-                    only,
-                    onPrecognitionSuccess: () => onValid(),
-                    onForbidden: (response) =>
-                        void toast({ status: 'danger', title: (response.data as { message: string }).message }),
-                });
+                precognitive.validate({ only, onPrecognitionSuccess: () => onValid(), ...refusals });
             }),
         // Inertia's validator holds its requests back as the user moves on, and sends only a value that changed since the
         // server last saw it. An action's modal wraps its input beside the records it runs on, under other names than
@@ -409,10 +416,7 @@ export function useFormStore(
             precognitive && !endpoint?.wrap
                 ? (name) => {
                       sendAsSaved();
-                      precognitive.validate(name, {
-                          onForbidden: (response) =>
-                              void toast({ status: 'danger', title: (response.data as { message: string }).message }),
-                      });
+                      precognitive.validate(name, refusals);
                   }
                 : undefined,
         validating,
@@ -424,8 +428,14 @@ export function useFormStore(
 
 /** The message of a JSON error answer, such as a policy's denial. */
 function responseMessage(failure: HttpResponseError): string | undefined {
+    return answerMessage(failure.response.data);
+}
+
+/** The `message` of an error answer's JSON body, as text or as Precognition parsed it. */
+function answerMessage(data: unknown): string | undefined {
     try {
-        return (JSON.parse(failure.response.data) as { message?: string }).message || undefined;
+        const body = (typeof data === 'string' ? JSON.parse(data) : data) as { message?: unknown } | null;
+        return typeof body?.message === 'string' && body.message !== '' ? body.message : undefined;
     } catch {
         return undefined;
     }

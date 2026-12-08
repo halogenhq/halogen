@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FormRenderer } from '@/components/form-renderer';
 import { WizardActions } from '@/components/layouts/wizard';
 import { useFormStore } from '@/lib/form-store';
+import { toast } from '@/lib/toast';
+
+vi.mock('@/lib/toast', () => ({ toast: vi.fn() }));
 
 const text = (name: string, label: string) => ({ component: 'TextInput', name, label, required: false });
 
@@ -198,6 +201,31 @@ describe('WizardLayout', () => {
         const steps = within(screen.getByRole('navigation', { name: 'Steps' }));
         fireEvent.click(steps.getByRole('button', { name: /Comment/ }));
         expect(screen.getByLabelText('Body')).not.toBeNull();
+    });
+
+    it("shows the server's refusal of a step's validation, such as a locked record's 409, and stays (B2)", async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(JSON.stringify({ message: 'A sent issue is locked.' }), {
+                status: 409,
+                headers: { 'Content-Type': 'application/json', Precognition: 'true' },
+            }),
+        );
+        function Edit() {
+            const store = useFormStore(wizard, 'edit', { post_id: '1', body: 'Hi' }, { method: 'patch', url: '/x' });
+            return (
+                <WizardActions value={{ submit: () => <button type="submit">Save</button>, cancel: null }}>
+                    <form>
+                        <FormRenderer store={store} resourceUrl="/admin/issues" />
+                    </form>
+                </WizardActions>
+            );
+        }
+        render(<Edit />);
+        await act(async () => fireEvent.click(await screen.findByRole('button', { name: 'Next' })));
+        await vi.waitFor(() =>
+            expect(toast).toHaveBeenCalledWith({ status: 'danger', title: 'A sent issue is locked.' }),
+        );
+        expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
     });
 
     it("doesn't open a step that the user hasn't reached", async () => {

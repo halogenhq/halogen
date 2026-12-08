@@ -56,7 +56,8 @@ const ANOTHER = 'another';
  * field, in a dialog that opens in the top layer from inside the form and holds no form of its own. A form with a wizard
  * shows its buttons in the wizard, and its submit buttons on the last step only. Any other keeps them in a bar at the bottom of the window,
  * unless its resource opts out, and ⌘S or Ctrl+S saves it. A locked form, whose record the server refuses to save,
- * shows no save button, binds no shortcut and never autosaves.
+ * shows no save button, binds no shortcut, never autosaves and validates nothing, so that its wizard moves between
+ * steps freely.
  *
  * The edit form of a resource that autosaves saves on its own once the user has stopped changing it for the resource's
  * delay, as one save of every change since the last, version-guarded as a save is and quiet unless it fails: the bar
@@ -98,11 +99,13 @@ function DraftedForm({
     const actions: ActionsEndpoint = { ...live, url: `${base}/form-actions`, states: formActions };
     const key = draftKey(resource.slug, record && recordKey(resource, record));
     const [draft] = useState(() => restoreDraft(key, record?.version));
+    const locked = !!resource.form.locked;
+    // A locked record takes no save, so its form validates nothing either, and its wizard moves freely between steps.
     const store = useFormStore(
         resource.form.components,
         record ? 'edit' : 'create',
         record,
-        endpoint,
+        locked ? undefined : endpoint,
         live,
         actions,
         draft,
@@ -114,7 +117,6 @@ function DraftedForm({
     const submitter = useRef<HTMLElement | null>(null);
     const save = useRef<HTMLButtonElement>(null);
     const wizard = hasWizard(resource.form.components);
-    const locked = !!resource.form.locked;
     const [autosave, setAutosave] = useState<AutosaveStatus | null>(null);
 
     // A running save forgets the draft, and one that fails, which leaves the form dirty, remembers it again. A visit
