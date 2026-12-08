@@ -3,6 +3,7 @@
 - [Introduction](#introduction)
 - [Setting up](#setting-up)
 - [Multi-factor authentication](#multi-factor-authentication)
+- [Account flows](#account-flows)
 - [The boot check](#the-boot-check)
 - [Smoke tests](#smoke-tests)
 - [Schema snapshots](#schema-snapshots)
@@ -13,6 +14,7 @@
 - [Custom filters and the query builder](#custom-filters-and-the-query-builder)
 - [Saved views](#saved-views)
 - [Tables from other sources](#tables-from-other-sources)
+- [Record stores](#record-stores)
 - [Form input](#form-input)
 - [Writing records](#writing-records)
 - [The trash](#the-trash)
@@ -34,6 +36,8 @@
 - [Write events](#write-events)
 - [Security events](#security-events)
 - [Database notifications](#database-notifications)
+- [Discussions](#discussions)
+- [Collaborative fields](#collaborative-fields)
 - [Realtime](#realtime)
 - [Exports and imports](#exports-and-imports)
 - [Reference](#reference)
@@ -50,7 +54,9 @@ The module gives you:
 - `assert_halogen()`, which opens a Halogen page to assertions whose names are Filament's in snake case, such as `assert_can_see_table_records` and `assert_notified`, after it checks the page's props against the types its renderer is built from;
 - `undo_url` and `toast_action_url`, which read the Undo and the Restore that a toast offers, for the request that its button sends;
 - `save_view`, `update_view` and `delete_view`, the Views menu's requests, with `saved_views` and `saved_view` to read the views that a user may apply;
-- `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks in the form of tests, and `assert_renderer_conforms`, the test that a renderer's own crate runs against the renderer contract;
+- the account flows' helpers: `with_multi_factor_challenge_passed` and the second factor's codes, `with_password_confirmed` for an action that asks the user to confirm it's them, `impersonated_by`, `impersonation_url` and `assert_impersonated_by` for an admin who acts as another user, and the email change's links;
+- `post_message` and the discussions' notification, mail and broadcast assertions, and `start_draft` and `sync_draft` for a collaborative field's document;
+- `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks in the form of tests, `assert_store_conforms`, which runs a record store through its contract, and `assert_renderer_conforms`, the test that a renderer's own crate runs against the renderer contract;
 - `assert_resource_smoke`, a single call that opens a resource's list and pages, makes its writes, and makes sure that whatever the policy denies, the panel refuses;
 - `assert_schema_snapshot`, which keeps in a file what each role sees of a resource;
 - assertions that read the framework's fakes: its event fake for write and security events, its notification fake for database notifications, and its queue fake for exports and imports that go over the queue;
@@ -83,7 +89,7 @@ async fn editors_open_the_posts(app: Application) -> laravel::Result<()> {
 }
 ```
 
-A `#[laravel::test]` gets a fresh application, and the `refresh_database()` in `src/testing.rs` gives it a fresh database too. Factories, `acting_as` and the database assertions used here belong to the framework, and its [testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md) covers them.
+A `#[laravel::test]` gets a fresh application, and the `refresh_database()` in `src/testing.rs` gives it a fresh database too. Factories, `acting_as` and the database assertions used here belong to the framework, and its [testing guide](https://github.com/laravel/rust-framework/blob/0.x/docs/testing.md) covers them. A request without `acting_as` is a guest's, which the panel sends to its login page unless the panel lets guests in (see [Guest access](#guest-access)).
 
 The generators start the tests of the code they write, in files under `tests/` that you extend as that code grows:
 
@@ -92,13 +98,14 @@ The generators start the tests of the code they write, in files under `tests/` t
 | `halogen:install` | `tests/panel_boots.rs`, which runs the [boot check](#the-boot-check) |
 | `make:halogen-resource --generate` | `tests/<records>_resource.rs`, such as `tests/posts_resource.rs`, with the resource's [smoke test](#smoke-tests) and [schema snapshot](#schema-snapshots) |
 | `make:halogen-action` | `tests/<action>_action.rs`, which runs the action on a record, on a selection with `--bulk`, or with `--page` from the header of a schema or [custom page](#custom-pages), and asserts on its answer |
+| `make:halogen-page` | `tests/<page>_page.rs`, which opens a schema page, and with `--form` saves it too |
 | `make:halogen-plugin` | `tests/<plugin>_plugin.rs`, which asserts that the plugin [conforms](#the-boot-check) with the panel's renderer, whether its asset module is written for that renderer or, with `--element`, as custom elements |
 
-The resource and action tests log in a user made by the user model's factory, and work on records made by the resource model's factory; the command warns when either model lacks a factory. `make:halogen-component` and `make:halogen-page --custom` write no test, with or without `--element`: a component's props reach the page that shows it, and that page's tests read them, while what the component draws needs a browser test.
+The resource and action tests log in a user made by the user model's factory, and work on records made by the resource model's factory; the command warns when either model lacks a factory. `make:halogen-component`, `make:halogen-page --custom`, `--profile` and `--registration` write no test, with or without `--element`: a component's props reach the page that shows it, and that page's tests read them, while what the component draws needs a browser test.
 
 ## Multi-factor authentication
 
-The framework's `acting_as` logs a user in without the panel's login, and so without its [challenge](panel.md#multi-factor-authentication), which the panel's logged-in routes then ask a user with a second factor for. `with_multi_factor_challenge_passed(&user)`, from `PassesMultiFactorChallenges`, seeds the request's session as the challenge leaves it, so that the request reaches the page: `app.halogen().index::<PostResource>().acting_as(&editor).with_multi_factor_challenge_passed(&editor)`.
+The framework's `acting_as` logs a user in without the panel's login, and so without its [challenge](panel.md#multi-factor-authentication), which the panel's logged-in routes then ask a user with a second factor for. `with_multi_factor_challenge_passed(&user)`, from `PassesMultiFactorChallenges`, seeds the request's session as the challenge leaves it, so that the request reaches the page: `app.halogen().index::<PostResource>().acting_as(&editor).with_multi_factor_challenge_passed(&editor)`. The Forge's factory turns an authenticator app on for every member of staff, so its tests send each request this way, through a helper of their own.
 
 A test of the challenge itself logs in with the password, then answers it. `app_authentication_code(&user)` computes the code that the user's authenticator app shows at `laravel::now()`, from the secret stored in their row, and `email_authentication_code(&user)`, from `EmailAuthenticationCodes` on `mail::fake()`, reads the last code that the challenge mailed to them:
 
@@ -108,6 +115,159 @@ A test of the challenge itself logs in with the password, then answers it. `app_
 - the sixth answer in a minute waits, even when it is right.
 
 The Forge's tests cover each provider, the set-up page that editors and admins meet until they turn one on, the profile's management, and the admins' reset of a colleague's factors. A passkey's ceremony needs an authenticator, which a feature test has none of.
+
+## Account flows
+
+The [account pages](panel.md#authentication-pages) are requests like any other, and the helpers below seed the session where a flow leaves its mark there, or read the links that a flow mails. Each flow dispatches its [security events](#security-events) through the event fake, which `assert_security_event` reads: `Registered`, `EmailChangeRequested`, `EmailChanged`, `EmailChangeReverted`, `PasswordConfirmed`, `PasswordConfirmationFailed`, `ImpersonationStarted` and `ImpersonationStopped`.
+
+### Signing up
+
+A panel with [registration](panel.md#registration) answers `GET {panel}/register` with its sign-up page, `Halogen/Auth/Register`, and `POST {panel}/register` with the guest's name, login, password, its confirmation and the page's own fields as JSON. A sign-up logs the new user in and redirects into the panel, or to the email verification prompt with `email_verification()`, and an `InvalidInput` that the page's `register` raises, such as a login that is taken, answers `422` with that field's error. The third sign-up in a minute from one address waits, as the login does.
+
+### Password confirmation
+
+An action that [requires a confirmation](panel.md#password-confirmation) runs only for a session that confirmed it's its user within the panel's timeout. `with_password_confirmed(&user)`, from `ConfirmsPasswords`, seeds the session as the confirm page leaves it, at the clock's time, so that the run goes through. Without it, a run sent as a visit, with the `x-inertia: true` header, is redirected to `{panel}/confirm-password`, and one that expects JSON answers `423`. A confirmation counts for its own user alone, so a session that confirmed another user's runs nothing, and `app.travel(..)` past the timeout makes the user confirm again. The confirm page itself takes `POST {panel}/confirm-password` with the `password`, or, for a user with a second factor on, the `code` of one they turned on; a wrong answer is a `422` on that field, and a right one returns to the page that the action ran from.
+
+An admin at The Forge confirms before a colleague's role changes, and confirms again three hours later:
+
+```rust,no_run,test_harness
+use app::admin::actions::{ChangeRole, ChangeRoleInput};
+use app::admin::resources::StaffResource;
+use app::models::{Role, User};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+use laravel::time::ToSpan;
+
+#[laravel::test]
+async fn a_role_change_waits_for_the_admin_to_confirm(app: Application) -> laravel::Result<()> {
+    app.freeze_time();
+    let admin = User::factory().admin().create().await?;
+    let writer = User::factory().author().create().await?;
+    let promote = || ChangeRoleInput { role: Role::Editor };
+
+    app.halogen()
+        .call_action::<StaffResource, ChangeRole>(writer.id, promote())
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .header("x-inertia", "true")
+        .await
+        .assert_redirect_to("/admin/confirm-password");
+
+    app.halogen()
+        .call_action::<StaffResource, ChangeRole>(writer.id, promote())
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .with_password_confirmed(&admin)
+        .header("x-inertia", "true")
+        .await
+        .assert_redirect();
+    assert_eq!(User::find_or_fail(writer.id).await?.role, Role::Editor);
+
+    let later = app
+        .halogen()
+        .call_action::<StaffResource, ChangeRole>(writer.id, ChangeRoleInput { role: Role::Author })
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .with_password_confirmed(&admin);
+    app.travel(3.hours().seconds(1));
+    later.await.assert_status(423);
+    Ok(())
+}
+```
+
+### Impersonation
+
+`ImpersonateAction`'s run answers an Inertia request with `409` and a signed link in `x-inertia-location`, where the switch happens, and `impersonation_url()`, from `AssertsImpersonation`, reads it from the response. A visit to the link by the user who ran the action logs the other user in and redirects into the panel, and `assert_impersonated_by(&admin)` checks that the session keeps the impersonator's key; anyone else who opens the link gets `403`. `DELETE {panel}/impersonation` stops, and `assert_not_impersonating()` checks that the key is gone. Each page of an impersonation carries `auth.impersonation.stopUrl`, which the banner posts to.
+
+To start a request inside an impersonation without running the action, `impersonated_by(&admin)`, from `ImpersonatesUsers`, seeds the session as the link leaves it: `app.get("/admin").acting_as(&writer).impersonated_by(&admin)`. The Forge's admin acts as a writer from the Staff list and goes back:
+
+```rust,no_run,test_harness
+use app::admin::resources::StaffResource;
+use app::models::User;
+use halogen::action::ImpersonateAction;
+use halogen::events::ImpersonationStarted;
+use halogen::testing::prelude::*;
+use laravel::event;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn an_admin_sees_the_panel_as_a_writer(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let admin = User::factory().admin().create().await?;
+    let writer = User::factory().author().create().await?;
+
+    let run = app
+        .halogen()
+        .call_action::<StaffResource, ImpersonateAction>(writer.id, ())
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .header("x-inertia", "true")
+        .await;
+    run.assert_status(409);
+    let started = app
+        .get(run.impersonation_url().as_str())
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .await;
+    started.assert_redirect_to("/admin").assert_impersonated_by(&admin);
+    assert_security_event::<ImpersonationStarted>(&events, |event| {
+        event.actor == json!(admin.id) && event.impersonated == json!(writer.id)
+    });
+
+    app.delete("/admin/impersonation")
+        .with_cookies_from(&started)
+        .await
+        .assert_redirect_to("/admin")
+        .assert_not_impersonating();
+    Ok(())
+}
+```
+
+### Email change
+
+With [email change verification](panel.md#email-change-verification), the profile's save queues two emails instead of writing the address. `EmailChangeLinks` reads their links from `mail::fake()`: `email_change_verification_url("new@example.com")` is the last link queued to the new address, and `email_change_revert_url(&user)` the last notice's link to the user's address. A visit to the first, as the user, makes the address theirs and redirects into the panel, and another user who opens it gets `403`. A visit to the second, which needs no login, puts the old address back and goes to the login page. The Forge's tests change a staff member's address, take it back, and call off a change that waits:
+
+```rust,no_run,test_harness
+use app::admin::profile::{Profile, ProfilePage};
+use app::models::User;
+use halogen::events::EmailChanged;
+use halogen::testing::prelude::*;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::{event, mail};
+
+#[laravel::test]
+async fn a_new_address_waits_for_its_owner(app: Application) -> laravel::Result<()> {
+    let ada = create!(User::factory().author() { email: "ada@example.test" }).await?;
+    let (mail, events) = (mail::fake(), event::fake());
+
+    app.halogen()
+        .submit::<ProfilePage>(
+            FormData::new()
+                .set(Profile::name, ada.name.clone())
+                .set(Profile::email, "new@example.test")
+                .set(Profile::current_password, Some("password".to_owned())),
+        )
+        .acting_as(&ada)
+        .with_multi_factor_challenge_passed(&ada)
+        .await
+        .assert_redirect_to("/admin/profile");
+    assert_eq!(User::find_or_fail(ada.id).await?.email, "ada@example.test");
+
+    app.get(mail.email_change_verification_url("new@example.test").as_str())
+        .acting_as(&ada)
+        .with_multi_factor_challenge_passed(&ada)
+        .await
+        .assert_redirect_to("/admin");
+    assert_eq!(User::find_or_fail(ada.id).await?.email, "new@example.test");
+    assert_security_event::<EmailChanged>(&events, |event| event.actor == json!(ada.id));
+    Ok(())
+}
+```
+
+### Guest access
+
+A request without `acting_as` is a guest's. On a panel with [guest access](panel.md#guest-access), `index` and `show` reach the lists and View pages that the resource's policy opens to guests, and `assert_halogen()` reads them as any other page: `auth.user` is `null`, the table offers no action, `canCreate` is `false`, and `panel.navigation` lists what a guest may open. Every other request of a guest, and a list or record that the policy refuses them, redirects to the login page, which `assert_redirect_to` checks, while a guest's request that expects JSON gets the refusal itself. Test what a guest reaches as part of the security of the panel, beside the users who may reach more.
 
 ## The boot check
 
@@ -122,16 +282,18 @@ During the application's boot, the panel goes over its renderer, resources, page
 - anything that a resource's builder rejects, such as a form field whose column isn't written as `Post::title`, a create that could leave a required column out, an invalid `regex`, a file field that keeps its files' names in a column that no field of the form writes, an editable column whose field the edit page's form doesn't write, a cursor-paginated table sorted by a nullable column or searched by relevance, a search mode beside a `search_using` method or on a client-side table, and a `count_limit` on a table that counts nothing;
 - what a resource's record pages can't have: a sub-navigation that lists a page twice, a relation page whose manager shows for some owners only, and a record page with a file field, a `unique` rule or a relationship select, which need routes that a record page hasn't;
 - what a [nested resource](resources.md#nested-resources) can't have, since its pages live under a parent record: a live field, a form action, a file field, a relationship select, a select whose options follow another field, an editable column, or a place in a cluster;
+- what a store-backed resource's [store](#record-stores) can't serve: a page or an action that needs a capability the store doesn't name, a table that sorts, searches or filters in a way the store doesn't, a sort without the record's key, and a field that only a model's table can check, such as a unique one;
 - what a dashboard's filters need and a dashboard hasn't: a `unique` rule, which needs a table, and a relationship select whose related model is unknown, so that no resource can serve its options;
 - a widget that a resource shows in both its header and its footer on one page, and a dashboard's widget placed on a resource's page with `on`, since a dashboard shows each of its widgets;
-- an action that its place can't run: a record action in the list's header, say, or a form action anywhere but a resource's create and edit forms and a submitting schema page's form;
+- an action that its place can't run: a record action in the list's header, say, or a form action anywhere but a resource's create and edit forms and a submitting schema page's form, and an `ImpersonateAction` in a panel without `impersonation()`, which names the resource;
 - [key bindings](actions.md#key-bindings) that clash on a page, the header of a schema page, a custom page or a dashboard among them: one binding for two actions, an action bound to one of the command palette's keys or to `?`, an action bound to `mod+s` on the create and edit pages, where `mod+s` saves the form, a bare Enter, and a bulk action with any binding;
 - a live field anywhere but a resource's create and edit forms;
-- an import, or an export that is queued or writes XLSX files, in a panel without `database_notifications`, which tell the user how an import went and link them to an export's file;
+- an import, or an export that is queued or writes XLSX files, in a panel without `database_notifications`, which tell the user how an import went and link them to an export's file, and discussions without them, which notify through them;
+- a social login without providers, with two providers of one name, or without the panel's login page, and an account page's slug that isn't one path segment;
+- multi-factor authentication without a profile, where users turn it on and off; a global search that waits more than 5 seconds for the typing to stop, or that no key binding opens; an activity log's retention without its `activity_log::<S>()`; and a collaborative field without the panel's `collaboration_drafts::<S>()`;
+- a panel locale that has no messages, messages for keys that Halogen doesn't define, a time zone missing from the IANA database, and an application catalog that lacks one of the panel's locales or a message for one of its keys;
 - a plugin built for another schema version, two plugins that share an ID, a component that a plugin or the application renders without listing it in a module for the panel's renderer or in a custom-element module, an asset module that lists another schema version, and an embedded module in Halogen's namespace `halogen` or in a renderer's `halogen-{id}`;
 - a render hook whose component is empty or whose props don't serialize to JSON, and a stylesheet that is neither a path of the public directory nor a URL on an origin that the Content Security Policy allows in `style-src`;
-- multi-factor authentication without a profile, where users turn it on and off; a global search that waits more than 5 seconds for the typing to stop, or that no key binding opens; and an activity log's retention without its `activity_log::<S>()`;
-- a panel locale that has no messages, messages for keys that Halogen doesn't define, a time zone missing from the IANA database, and an application catalog that lacks one of the panel's locales or a message for one of its keys;
 - from the application's configuration: a files disk that is public or not configured, a plugin's config section that isn't set, and an asset module, a stylesheet or a host theme with no file in the public directory.
 
 A nested resource's exports and imports, bulk actions, list header actions, relation managers, sub-navigation of its own, widgets, navigation badge and soft deletes fail to compile rather than to boot.
@@ -853,6 +1015,46 @@ async fn crawl_errors_that_tie_keep_one_order(_app: Application) -> laravel::Res
 
 A schema page that shows such a table under its form keeps the table's state in the query string under `table`, as `table[page]=2` (see [A table under the form](panel.md#a-table-under-the-form)), which a visit through `app.get` sends.
 
+## Record stores
+
+A [store-backed resource](resources.md) stands on a `RecordStore`, whose list, finds and writes the panel trusts as it trusts a model's queries: that its pages repeat no record and miss none, that a key outside the user's reach finds nothing, and that a save over a newer version writes nothing. `assert_store_conforms::<S, U>(&app, fixtures)` runs the store `S`, as the application's container holds it, through that contract for one user. `StoreFixtures::new(&user, keys)` says which records the store holds for them, and what else to try:
+
+- `search(term, keys)`, the records that a search finds;
+- `sort(field)`, a field that two of the records at least share a value of, by which the store sorts both ways, and by its key where the values tie;
+- `outside(key)`, a key that names no record that the user may see, which the store neither lists nor finds;
+- `create(data)` and `update(key, data)`, the form's data that the store creates a record from and writes over one.
+
+The assertion reads the store's list over pages of two, in the same order each time, with a total that counts every record when it gives one; finds each record by its key as it lists it; creates a record and finds it, when the store creates; refuses an update with a version that isn't the record's own as `Stored::Stale`, writing nothing, and saves one with the record's version; and deletes what it created or updated. Each step runs as far as the store's `CAPABILITIES`, `SEARCHABLE` and `SORTABLE` say, and a step that the fixtures leave without what it runs on panics, naming it. The first step that the store fails panics too, naming the step. The Forge holds its Media library's store over a faked public disk to the contract:
+
+```rust,no_run,test_harness
+use app::models::User;
+use app::stores::{MediaFile, MediaStore};
+use halogen::form::FormData;
+use halogen::testing::{StoreFixtures, assert_store_conforms};
+use laravel::storage;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_media_library_keeps_the_store_contract(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    for name in ["hanoi-room.jpg", "hanoi-room-copy.jpg", "saigon-stage.jpg"] {
+        public.put(&format!("media/{name}"), "a photo").await?;
+    }
+    let editor = User::factory().editor().create().await?;
+    let mut renamed = FormData::new();
+    renamed.set(MediaFile::name, "hanoi-room-wide.jpg");
+
+    let fixtures = StoreFixtures::new(&editor, ["hanoi-room.jpg", "hanoi-room-copy.jpg", "saigon-stage.jpg"])
+        .search("HANOI", ["hanoi-room.jpg", "hanoi-room-copy.jpg"])
+        .sort(MediaFile::size)
+        .outside("../avatars/linh-tran.jpg")
+        .update("hanoi-room-copy.jpg", renamed);
+    assert_store_conforms::<MediaStore, _>(&app, fixtures).await
+}
+```
+
+The resource's pages over the store are tested as any resource's, through `index`, `edit`, `update` and `call_action`. Its store reads for a user, so a guest of a panel with [guest access](#guest-access) reaches none of its records.
+
 ## Form input
 
 A `FormData::<Post>::new()` is the input that a post's form submits when it creates or updates a post. `set` takes a value of the type that the field writes: for a column, a `bool` for a `bool` column, a `civil::Date` for a date, text for a `String` and for the plaintext behind a `PasswordHash`, a `T` for a JSON column of `T`, and for an `Option` column either a value or `None`, which empties the column. It also takes the key of an [extra input](resources.md#extra-inputs), a field with no column, as `.set(StaffInput::password_confirmation, "secret123")` does on a staff member's form. `set_relationship` gives a `#[belongs_to_many]` relation's field the keys of the very records that the write should link, and no others.
@@ -1524,7 +1726,7 @@ async fn a_venue_is_booked_from_the_meetup(app: Application) -> laravel::Result<
 
 ## Actions
 
-`call_action::<R, A>(key, input)` does what the trigger of `A`, a record action of the resource `R`, does: it runs `A` on the record with the route key `key`, with the input that the action's modal collects. `EditAction`, `ViewAction`, `DeleteAction`, `ReplicateAction`, `RestoreAction` and `ForceDeleteAction` are built in and run the same way. When the record doesn't offer the action, because the action's `visible` closure or its policy hides it there, the answer is `403`, as no page of the panel would make that request. Naming an action of another resource, or one of another kind, is a compile error.
+`call_action::<R, A>(key, input)` does what the trigger of `A`, a record action of the resource `R`, does: it runs `A` on the record with the route key `key`, with the input that the action's modal collects. `EditAction`, `ViewAction`, `DeleteAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction` and `ImpersonateAction` are built in and run the same way. When the record doesn't offer the action, because the action's `visible` closure or its policy hides it there, the answer is `403`, as no page of the panel would make that request. Naming an action of another resource, or one of another kind, is a compile error. An action that [requires a password confirmation](#password-confirmation) runs only with `with_password_confirmed`.
 
 Each of the other kinds of action has a helper that matches its trigger:
 
@@ -1731,7 +1933,7 @@ async fn a_post_stays_with_its_writer(app: Application) -> laravel::Result<()> {
 
 ### Redirects and downloads
 
-When a result [leaves the page](actions.md#leaving-the-page) through `redirect`, the run answers with a redirect that `assert_redirect_to` checks; `ReplicateAction` leads to the copy's edit page. When it leaves with a full page load, as `redirect_external` does, an Inertia request, one sent with the `x-inertia: true` header, gets `409` with the target in `x-inertia-location`.
+When a result [leaves the page](actions.md#leaving-the-page) through `redirect`, the run answers with a redirect that `assert_redirect_to` checks; `ReplicateAction` leads to the copy's edit page. When it leaves with a full page load, as `redirect_external` does, an Inertia request, one sent with the `x-inertia: true` header, gets `409` with the target in `x-inertia-location`, as `ImpersonateAction`'s run does with its link (see [Impersonation](#impersonation)).
 
 A [download](actions.md#downloads) needs two requests, in a test as in the browser. To an Inertia request, the run answers `409` with a signed link in `x-inertia-location`. A single `app.get(link)` then runs the action and answers with the file, which the framework's `assert_download` checks; a second visit finds nothing. The Forge's moderators copy a monthly meetup into the next month, and its admins download what a freelance writer is owed:
 
@@ -2127,7 +2329,7 @@ async fn editors_keep_the_settings(app: Application) -> laravel::Result<()> {
 }
 ```
 
-Two checks guard a page action: the page's policy, and then the action's own `authorize`. Failing either one means `403`, which is also the answer for an action that `visible` hides or `disabled` disables, whereas an action name missing from the page means `404`.
+Two checks guard a page action: the page's policy, and then the action's own `authorize`. Failing either one means `403`, which is also the answer for an action that `visible` hides or `disabled` disables, whereas an action name missing from the page means `404`. A page action that [requires a password confirmation](#password-confirmation), as The Forge's Invite staff does, runs only with `with_password_confirmed`.
 
 A user whom the page's [`authorize_submit`](panel.md#who-may-submit) denies opens the same page without `page.hasSubmit`, with the denial's message in `page.submitDenial`, and a submit that they send anyway answers `403` with that message. The Forge's viewers and authors read the settings that way, under "Only editors change the settings.". A widget in the page's header or footer is read as on a dashboard (see [Widgets](#widgets)), and a [table under the form](panel.md#a-table-under-the-form) comes with the page, its state in the query string under `table`.
 
@@ -2357,11 +2559,11 @@ async fn a_save_dispatches_its_changes(app: Application) -> laravel::Result<()> 
 }
 ```
 
-Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run).
+Write events are dispatched within the panel's transaction and reach the fake on commit, so nothing is recorded for a write that a hook rolled back. Neither does a save without changes, such as the autosave of a form nobody touched, dispatch `RecordUpdated`, as the framework's `events.assert_not_dispatched::<RecordUpdated>()` confirms. While the fake records them, no listener hears the events, the panel's own included, so a run under the fake offers no [undo](#undoing-a-run). A store-backed resource's writes dispatch the same events, with the record's key as the store names it.
 
 ## Security events
 
-The panel's [security events](security.md#security-events) record logins that fail and logins that succeed, lockouts, logouts, requests for a password reset and the resets themselves, authorization denials, the downloads of exports and the starts of imports. `assert_security_event::<E>(&events, matches)` checks them the way `assert_write_event` checks writes:
+The panel's [security events](security.md#security-events) record logins that fail and logins that succeed, lockouts, logouts, sign-ups, requests for a password reset and the resets themselves, email changes and their reversals, password confirmations, impersonations, authorization denials, the downloads of exports and the starts of imports. `assert_security_event::<E>(&events, matches)` checks them the way `assert_write_event` checks writes:
 
 ```rust,no_run,test_harness
 use app::models::User;
@@ -2421,9 +2623,39 @@ The closure gets the `halogen::schema::Notification` that the user's drawer woul
 
 With no fake in place, the notification lands in the user's drawer. Each page carries the number of unread ones as `unreadDatabaseNotificationsCount`, while the drawer requests the `databaseNotifications` prop on its own, which `reload_only(&["databaseNotifications"])` loads.
 
+## Discussions
+
+A record's [discussion](discussions.md) is JSON requests beside its pages, and three helpers send them as its side sheet does:
+
+- `discussion::<R>(key)` reads the newest page of the record's discussion, a `DiscussionThread`;
+- `post_message::<R>(key, message)` posts a `MessageInput`: `MessageInput::new(body)`, a reply with `reply_to(id)`, and its mentions with `mention(&user)`, as the picker sends them, or `mention_key(key)`, as a forged request might. It answers `201` with a `DiscussionPosted`, whose `unnotified` holds the mentions that notified nobody;
+- `mention_candidates::<R>(key, search)` reads the picker's candidates, the users who may read the record.
+
+Each runs as a user with `acting_as`, and answers as the record's pages would refuse the user: `404` outside their query scope, and `403` when the policy doesn't let them read or, for a post, discuss the record.
+
+What a message notifies goes through the framework's fakes, and the prelude reads each:
+
+- under `laravel::notification::fake()`, `DiscussionNotificationAssertions` passes `assert_discussion_notified(&user)` when a discussion's notification was queued to the user, `assert_discussion_notified_where(&user, |notification| ..)` when one was that the closure accepts, and `assert_not_notified(&user)` when none was. `deliver_discussion_notification(&user)` delivers the first one queued to the user as the queue's worker would, checking again that they may read the record, so a test that takes the user's access away first sees the delivery dropped;
+- under `laravel::mail::fake()`, a delivery with the panel's `discussion_mail` queues its email, and `DiscussionMailAssertions` passes `assert_discussion_mailed(&user)` and `assert_discussion_not_mailed(&user)`;
+- under `laravel::broadcast::fake()`, `DiscussionBroadcastAssertions::assert_discussion_broadcast::<R, User>(key)` passes when a message's post, edit or delete broadcast its ID on the record's channel.
+
+[Discussions](discussions.md#testing) shows The Forge's test of a mention that reaches the reviewer by email and notifies nobody who can't read the post.
+
+## Collaborative fields
+
+A [collaborative field's](fields.md#writing-together) document syncs through JSON requests of its own, which three helpers send as the editor does, each naming the resource, the record's route key and the field by its model's column:
+
+- `collaboration_draft::<R>(key, field)` fetches the draft's whole state, a `CollaborationSync`, or `null` before the document has a draft;
+- `start_draft::<R>(key, field, &update)` starts the draft from a Yjs update, as the first browser to open the form does from the field's saved value, and answers whether the draft took it, which it doesn't once another browser started it;
+- `sync_draft::<R>(key, field, &update)` sends a user's edits, and answers whether the draft took them, which it doesn't while the document has no draft.
+
+The updates are Yjs's first encoding, which the `yrs` crate writes. Each request asks what joining the document asks: the policy's `update` on the record, within the user's query scope, a form that isn't locked, and a field that the user may write on the edit page. A user refused any of these gets `403`, and a field that isn't collaborative, or a panel without drafts, `404`.
+
+Under `laravel::broadcast::fake()`, `CollaborationAssertions` reads what reached the document's channel: `assert_draft_synced::<R, User>(key, field)` passes when an update reached the draft and was relayed to the other browsers without writing the record, `assert_draft_not_synced::<R, User>(key, field)` when none was, and `assert_attachments_settled::<R, User>(key, field)` when a save of the record put the stored paths of the images attached in the document in place of their tokens, for every open editor. The save itself is the record's own, through `update`.
+
 ## Realtime
 
-`laravel::broadcast::fake()` records what a panel that [broadcasts](panel.md#realtime) sends, and `BroadcastAssertions` asserts on it: `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's open panels. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/broadcasting/auth` for a channel as each user, so that only the users whom the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so the browser tests check it.
+`laravel::broadcast::fake()` records what a panel that [broadcasts](panel.md#realtime) sends, and `BroadcastAssertions` asserts on it: `assert_record_broadcast::<PostResource, User>(post.id)` checks that a write broadcast a `RecordsChanged` for the record on its resource's channel and on its own, and `assert_notification_broadcast(&author, "Published")` that a notification reached its user's open panels. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/broadcasting/auth` for a channel as each user, so that only the users whom the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so the browser tests check it. A discussion's messages and a collaborative field's updates have assertions of their own (see [Discussions](#discussions) and [Collaborative fields](#collaborative-fields)).
 
 ## Exports and imports
 
@@ -2615,6 +2847,17 @@ For actions:
 | `call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>(keys, input)` | `POST /admin/subscribers/bulk-actions/email-selected-subscribers`, with `{ "keys": [...], "input": {...} }` |
 | `global_search(search)` | `GET /admin/global-search?search=…` |
 
+For a record's discussion and its collaborative fields:
+
+| Helper | Sends |
+|---|---|
+| `discussion::<PostResource>(key)` | `GET /admin/posts/{key}/discussion`, as JSON |
+| `post_message::<PostResource>(key, message)` | `POST /admin/posts/{key}/discussion`, with a `MessageInput` as JSON |
+| `mention_candidates::<PostResource>(key, search)` | `GET /admin/posts/{key}/discussion/mentions?search=…` |
+| `collaboration_draft::<PostResource>(key, field)` | `GET /admin/posts/{key}/fields/{field}/collaboration`, as JSON |
+| `start_draft::<PostResource>(key, field, &update)` | `POST /admin/posts/{key}/fields/{field}/collaboration`, with the update in base64 and `"initial": true` |
+| `sync_draft::<PostResource>(key, field, &update)` | `POST /admin/posts/{key}/fields/{field}/collaboration`, with the update in base64 and `"initial": false` |
+
 For a record's other pages, and for pages, schema, custom or dashboard:
 
 | Helper | Sends |
@@ -2640,6 +2883,7 @@ For a record's other pages, and for pages, schema, custom or dashboard:
 | `app_authentication_code(&user)` | The code that the user's authenticator app shows now (see [Multi-factor authentication](#multi-factor-authentication)). |
 | `assert_panel_boots(&panel)` | Asserts that the panel boots (see [The boot check](#the-boot-check)). |
 | `assert_plugin_conforms::<User, P, R>()` | Asserts that the plugin `P` meets the panel's contract, in a panel that the renderer `R` draws. |
+| `assert_store_conforms::<S, U>(&app, fixtures).await` | Asserts that the record store `S` keeps the store contract for the fixtures' user (see [Record stores](#record-stores)). |
 | `assert_renderer_conforms::<R>()` | Asserts that the renderer `R` keeps the renderer contract (see [A renderer's contract](#a-renderers-contract)). |
 | `assert_resource_smoke::<R>(&app, &user, denied, factory).await` | Asserts that `R` works end to end and refuses what its policy denies (see [Smoke tests](#smoke-tests)). |
 | `assert_schema_snapshot::<R>(&user, role).await` | Asserts that `role`'s view of `R` matches `tests/snapshots/<slug>.<role>.json` (see [Schema snapshots](#schema-snapshots)). |
@@ -2655,14 +2899,22 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `InteractsWithHalogen` | `Application` | `app.halogen()` |
 | `AssertsHalogenPages` | `TestResponse` | `response.assert_halogen()` |
 | `SubmitsHalogenForms` | `TestRequest` | `request.submitted_from(page)` |
+| `PassesMultiFactorChallenges` | `TestRequest` | `request.with_multi_factor_challenge_passed(&user)` |
+| `ConfirmsPasswords` | `TestRequest` | `request.with_password_confirmed(&user)` (see [Password confirmation](#password-confirmation)) |
+| `ImpersonatesUsers` | `TestRequest` | `request.impersonated_by(&impersonator)` (see [Impersonation](#impersonation)) |
+| `AssertsImpersonation` | `TestResponse` | `impersonation_url()`, `assert_impersonated_by(&impersonator)`, `assert_not_impersonating()` |
+| `EmailAuthenticationCodes` | the mail fake | `email_authentication_code(&user)` |
+| `EmailChangeLinks` | the mail fake | `email_change_verification_url(email)`, `email_change_revert_url(&user)` (see [Email change](#email-change)) |
 | `DatabaseNotificationAssertions` | the notification fake | `assert_database_notification_sent::<T>(&user, matches)`, `assert_database_notification_not_sent::<T>(&user)` |
+| `DiscussionNotificationAssertions` | the notification fake | `assert_discussion_notified(&user)`, `assert_discussion_notified_where(&user, matches)`, `assert_not_notified(&user)`, `deliver_discussion_notification(&user)` (see [Discussions](#discussions)) |
+| `DiscussionMailAssertions` | the mail fake | `assert_discussion_mailed(&user)`, `assert_discussion_not_mailed(&user)` |
+| `DiscussionBroadcastAssertions` | the broadcast fake | `assert_discussion_broadcast::<R, U>(key)` |
+| `CollaborationAssertions` | the broadcast fake | `assert_draft_synced::<R, U>(key, field)`, `assert_draft_not_synced::<R, U>(key, field)`, `assert_attachments_settled::<R, U>(key, field)` (see [Collaborative fields](#collaborative-fields)) |
 | `BatchAssertions` | the queue fake | `assert_export_queued::<R, _>(jobs)`, `queued_export::<R, _>()` |
 | `QueueAssertions` | the queue fake | `assert_action_queued::<A>()`, `assert_bulk_batch(jobs)`, `queued_run::<R, _>()` |
 | `RunsImportWorkflows` | `Application` | `app.run_import_workflow::<R>(user, import)`, which advances an import's workflow step by step |
 | `BroadcastAssertions` | the broadcast fake | `assert_record_broadcast::<R, U>(key)`, `assert_notification_broadcast(&user, title)` |
 | `AssertsGlobalSearch` | `TestResponse` | `response.assert_global_search()` |
-| `PassesMultiFactorChallenges` | `TestRequest` | `request.with_multi_factor_challenge_passed(&user)` |
-| `EmailAuthenticationCodes` | the mail fake | `email_authentication_code(&user)` |
 | `ActivityLogAssertions` | `Application` | `assert_activity_logged::<R>(&key, matches)`, `assert_activity_not_logged::<R>(&key)` (see [Activity log](activity-log.md#testing)) |
 
-With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `SortDirection` and `Outcome`, and the functions `assert_panel_boots`, `assert_plugin_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
+With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `SortDirection` and `Outcome`, and the functions `app_authentication_code`, `assert_panel_boots`, `assert_plugin_conforms`, `assert_store_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
