@@ -28,6 +28,8 @@
 - [Locking the form](#locking-the-form)
 - [Hooks](#hooks)
 - [Changing the form's data](#changing-the-forms-data)
+- [Replacing the write](#replacing-the-write)
+  - [One action's write](#one-actions-write)
 - [Saving the form](#saving-the-form)
 - [After a save](#after-a-save)
 - [Stale saves](#stale-saves)
@@ -38,6 +40,9 @@
   - [The import](#the-import)
   - [Who may export and import](#who-may-export-and-import)
   - [The files](#the-files)
+- [Records from a store](#records-from-a-store)
+  - [What a store can do](#what-a-store-can-do)
+  - [Testing a store](#testing-a-store)
 - [Linking to a resource's pages](#linking-to-a-resources-pages)
 - [How a request goes through Halogen](#how-a-request-goes-through-halogen)
 
@@ -49,7 +54,7 @@ A resource gives its model a list, a create page, an edit page and a View page. 
 
 `laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step. `--simple` writes a simple resource.
 
-This page follows a resource from its declaration outwards: who may reach which records, where its pages live and what they show, what happens around each write, and what its list exports and imports. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
+This page follows a resource from its declaration outwards: who may reach which records, where its pages live and what they show, what happens around each write and how a resource performs the write itself, and what its list exports and imports. It ends with the [record stores](#records-from-a-store) that hold records no model reads, such as the files of a folder. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
 
 ## The model
 
@@ -83,7 +88,7 @@ halogen::columns!(Category);
 # fn main() {}
 ```
 
-A column's Rust type decides which fields and table columns may bind to it: a text input to a `String`, a toggle to a `bool`, an optional date and time picker to an `Option<Timestamp>`. A create has to write every column that is neither an `Option` nor `#[default]`, and the [boot check](testing.md#the-boot-check) fails for a form that could leave one of them out.
+A column's Rust type decides which fields and table columns may bind to it: a text input to a `String`, a toggle to a `bool`, an optional date and time picker to an `Option<Timestamp>`. A create has to write every column that is neither an `Option` nor `#[default]`, and the [boot check](testing.md#the-boot-check) fails for a form that could leave one of them out, unless the resource [replaces its create](#replacing-the-write).
 
 The panel looks records up by the model's route key, the slug here, as in `/admin/categories/news`. A key that doesn't parse as the route key's type answers `404`.
 
@@ -194,6 +199,7 @@ The block must declare `form` and `table`. It may declare any of these functions
 | `form_locked(record: &M, user: &User) -> Option<String>` | Why the record's form is locked, or `None` (see [Locking the form](#locking-the-form)). |
 | `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` | The [hooks](#hooks) around a write. |
 | `mutate_before_create`, `mutate_before_save`, `mutate_before_fill` | [Changes to the form's data](#changing-the-forms-data) before a write, and before a page shows a record. |
+| `create_using`, `save_using`, `delete_using` | The write itself, in place of the model's insert, update and delete (see [Replacing the write](#replacing-the-write)). |
 | `create_page_redirect`, `edit_page_redirect` | Where the create and edit pages go once they save (see [After a save](#after-a-save)). |
 | `created_notification`, `saved_notification` | The toasts of a create and of a save (see [After a save](#after-a-save)). |
 | `record_actions(actions: Actions<Self>) -> Actions<Self>` | The [actions](actions.md#record-actions) on each row of the list. |
@@ -206,7 +212,7 @@ The block must declare `form` and `table`. It may declare any of these functions
 | `export`, `import` | The list's [export and import](#exports-and-imports). |
 | `#[filter("name")]` methods | What the [`QueryFilter`](filters.md#query-filters) of that name does to the query. |
 
-Only the functions that may query the database can be `async`: the hooks, the changes to the form's data, `form_locked` and `navigation_badge`. The others describe the resource and run nothing.
+Only the functions that may query the database can be `async`: the hooks, the changes to the form's data, the replaced writes, `form_locked` and `navigation_badge`. The others describe the resource and run nothing.
 
 A page whose actions the resource doesn't list gets the defaults:
 
@@ -537,7 +543,7 @@ The modal is the form that a [relation manager](#relation-managers) creates and 
 - an edit sends the record's version, so a save that another overtook asks which value to keep, as the edit page does (see [Stale saves](#stale-saves));
 - a [locked form](#locking-the-form) shows its fields read-only under its reason, with nothing to save;
 - a create offers "Create & create another", which starts the form over in the same modal, unless the table sets `without_create_another()`;
-- the row's `EditAction` and the list's create action give the modal their slide-over and width when the resource sets them.
+- the row's `EditAction` and the list's create action give the modal their slide-over and width when the resource sets them, and the row's `EditAction` may [replace the save](#one-actions-write) of its modal.
 
 A save closes the modal, shows its toast and reloads the list's records, which stay as the user left them, with their search, filters and page. A save that fails keeps the modal open with the fields' errors. Since a save stays on the list, `create_page_redirect`, `edit_page_redirect` and the panel's redirects play no part. The modal saves only from its button, never by an `autosave`. The form's code loads the first time a modal opens, so a list that never opens one never downloads it.
 
@@ -639,6 +645,7 @@ A host's action runs in a manager's rows once it implements `Action` for the man
 - `search_columns([Tag::handle, Tag::name])` searches the listed columns instead of the manager's `record_title_attribute`.
 - `options_scope(|query, user| ..)` narrows what the picker offers, within the related resource's scope, as The Forge's editors pick reviews among the unpublished posts alone.
 - `allow_duplicates()` lets Attach link a record that the owner already has, for a join table that may hold one pair twice.
+- `CreateAction::using(..)` creates the related record through a write of your own, for this manager alone (see [One action's write](#one-actions-write)).
 
 Create picks no record, so the panel won't boot when Create sets one of the picker's options. A foreign key holds a single owner, so the panel won't boot either when an action other than Attach allows duplicates. A row's action takes its modal's options from its own definition, as it does everywhere: The Forge's community team cancels a meetup in a slide-over from its venue's page, through the `CancelMeetup` action of the venue's meetups manager. The create modal offers "Create & create another" unless the manager's table sets `without_create_another()`.
 
@@ -694,7 +701,7 @@ impl PostsRelationManager {
 
 A manager builds its table with a resource's builders. Its block may declare those of a resource's functions that work in a modal on the owner's page, and they behave as a resource's do:
 
-- the hooks, and the changes to the form's data;
+- the hooks, the changes to the form's data, and the [replaced writes](#replacing-the-write);
 - the toasts, "Created." and "Saved." unless `created_notification` or `saved_notification` replaces them;
 - `rules`, and `#[filter]` methods;
 - `input` and its [extra inputs](#extra-inputs), which reach its hooks typed;
@@ -877,7 +884,7 @@ impl AgendaItemResource {
 | The create page | `/admin/meetups/{meetup}/agenda-items/create` |
 | The View and edit pages | `/admin/meetups/{meetup}/agenda-items/{key}` and `.../{key}/edit` |
 
-The parent record comes first. A request finds it within the parent resource's `query` scope, and needs the user to view it under the parent's policy, before the nested resource's own policy authorizes the list, the record or the write. The nested resource then reaches only the parent record's related records, so a slot asked for under another meetup is a `404`. A create writes the new slot's `meetup_id` itself, whatever the form sends. The nested resource's `query` scope, rules, hooks, row actions and the header actions of its edit and View pages work as a resource's do.
+The parent record comes first. A request finds it within the parent resource's `query` scope, and needs the user to view it under the parent's policy, before the nested resource's own policy authorizes the list, the record or the write. The nested resource then reaches only the parent record's related records, so a slot asked for under another meetup is a `404`. A create writes the new slot's `meetup_id` itself, whatever the form sends, which is why a nested resource takes no `create_using`. The nested resource's `query` scope, rules, hooks, row actions and the header actions of its edit and View pages work as a resource's do.
 
 Its list is one of the parent record's pages, so it has no sidebar item: `navigation = true` fails to compile. A nested resource has full pages and lives under its parent, so `simple`, `cluster` and `soft_deletes` fail to compile on it too.
 
@@ -1106,13 +1113,13 @@ A create or an update goes through these steps, and each hook has its own step:
 2. The form's fields and `rules` validate the input. The relationship fields' choices are checked against the related resource's scope and a [tree's](#records-in-a-tree) ancestry, the [extra inputs](#extra-inputs) are decoded, and the uploads are stored.
 3. `mutate_before_create(data, user)` or `mutate_before_save(data, record, user)` gets its chance to [change the form's data](#changing-the-forms-data).
 4. `before_create(user)` runs, or `before_save(record, user)` with the record as it stood before the save.
-5. The model's setters write the record, one per form field, so the model's own hooks and events run as for any other write, and the relationships that the form edits are synced.
+5. The model's setters write the record, one per form field, so the model's own hooks and events run as for any other write, or the resource's [replaced write](#replacing-the-write) writes it in their place. The relationships that the form edits are then synced.
 6. The write's [event](#transactions-and-write-events) is dispatched.
 7. `after_create(record, user)` or `after_save(record, user)` receives the saved record.
 
 On a resource with `input`, the hooks of steps 3, 4 and 7 may also take the extra inputs, just before the user.
 
-A delete runs `before_delete(record, user)`, deletes the record or puts it in the [trash](#soft-deletes), dispatches its event, and runs `after_delete(record, user)` with a copy of the record as it was. A bulk delete does the same for each of its records.
+A delete runs `before_delete(record, user)`, deletes the record, through the model, the resource's `delete_using` or into the [trash](#soft-deletes), dispatches its event, and runs `after_delete(record, user)` with a copy of the record as it was. A bulk delete does the same for each of its records.
 
 Every hook returns `laravel::Result<()>` and may be `async`. An error stops the write, and inside a [transaction](#transactions-and-write-events) rolls it back. A client error, such as `laravel::abort_with(409, "..")`, returns the user to the form with its message in a danger toast and their input still in place. A bulk delete skips each record whose `before_delete` fails, and its toast counts the records it skipped.
 
@@ -1260,6 +1267,120 @@ fn stamp_publication(data: &mut FormData<Post>) {
 
 A value that depends only on who creates the record needs no hook, since [`Hidden::fill_on_create`](fields.md#who-sees-and-changes-a-field) sets it on its field. A change to a single field's value, such as an address stored lowercased, belongs on that field (see [Derived and transformed values](fields.md#derived-and-transformed-values)).
 
+## Replacing the write
+
+A write has three parts that a resource customizes apart: preparing it, through the [changes to the form's data](#changing-the-forms-data) and the `before_*` hooks; performing it; and following it up, through the `after_*` hooks and the [write events](#transactions-and-write-events). The model's setters perform the write unless the resource replaces them:
+
+| Function | Replaces | Receives | Returns |
+|---|---|---|---|
+| `create_using(data, user)` | The model's insert | The form's valid values, as a `halogen::form::FormData<M>` | The created record |
+| `save_using(record, data, user)` | The model's update | The record as it is stored, and the form's valid values | The saved record |
+| `delete_using(record, user)` | The model's delete, or its move to the [trash](#soft-deletes) | The record | `()` |
+
+Each returns a `laravel::Result` and may be `async`. The replacement serves every page and modal of the resource, and a relation manager declares its own as a resource does. A new member of The Forge's staff is invited rather than inserted, so that nobody types a colleague's password: Staff's Create page calls the invitation service that the Settings page's "Invite staff" uses too, and both set a colleague up with the same account and the same mail:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::form::{Form, FormData, Select, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::invitations;
+use crate::models::{Role, User, UserPolicy};
+
+#[halogen::resource(model = User, policy = UserPolicy, slug = "staff", record_title_attribute = User::name)]
+impl StaffResource {
+    /// A colleague added here is invited, as from the Settings page: an account with a password that
+    /// nobody typed, and a mail that asks them to set their own.
+    async fn create_using(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+        let name = data.get(User::name).unwrap_or_default();
+        let email = data.get(User::email).unwrap_or_default();
+        let role = data.get(User::role).unwrap_or(Role::Author);
+        invitations::invite(&name, &email, role).await
+    }
+
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((
+            TextInput::new(User::name).required().max_length(255),
+            TextInput::new(User::email).email().required().unique(),
+            Select::new(User::role).enum_options().required(),
+        ))
+    }
+
+    fn table(table: Table<User>) -> Table<User> {
+        table.columns((TextColumn::new(User::name).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+The replacement takes the place of the model's write and of nothing else, so no write can skip the steps around it:
+
+- the policy authorizes the write, an update checks the [locked form](#locking-the-form) and the record's [version](#stale-saves), and the form and `rules` validate the input;
+- `mutate_before_*` changes the data that the replacement receives, and the `before_*` hook runs;
+- the write runs in a transaction unless the resource sets `database_transactions = false`, so an error from the replacement rolls back everything around it: an invitation whose mail can't go out leaves no account;
+- once the replacement returns, the relationships that the form edits are synced with the record it returns, as Staff's beats are, the counter of `version = ..` counts the save, the write's event is dispatched and the [activity log](activity-log.md) records it, and the `after_*` hook runs.
+
+A create that a resource replaces writes its required columns itself, so the boot doesn't ask its form to write each of them (see [The model](#the-model)). A [nested resource](#nested-resources) creates its records under the parent record that binds them, and fails to compile with a `create_using`. An [import](#the-import) writes its rows through the resource's replacements as the pages do.
+
+### One action's write
+
+`CreateAction::using(..)`, `EditAction::using(..)` and `DeleteAction::using(..)` replace the write for one action alone, and leave the resource's own pages and its imports on theirs. Each takes an `async fn` or an async closure of the same shape as the resource's replacement, typed by the action's model and the panel's user, through `add_with`, and runs inside the same path:
+
+- `CreateAction::using(..)` in a relation manager's header creates the related record, which the manager then relates to the owner: it attaches it through a `#[belongs_to_many]` relation unless the owner has it already, or writes the owner's key into the manager's `foreign_key`. A manager that could do neither fails to boot.
+- `EditAction::using(..)` saves where the action edits in a modal, in a relation manager's rows or a simple resource's list. A resource whose `EditAction` opens its edit page fails to boot with one, since that page saves through the resource's `save_using`.
+- `DeleteAction::using(..)` deletes the record of its row, between `before_delete` and `after_delete`.
+
+The Forge's editors type a post's tag as they think of it. The post's Tags manager gives them the magazine's tag of that handle, or else that name, when there is one, and creates the tag otherwise, while the Tags list's own Create keeps the insert that refuses a taken handle:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::action::{Actions, AttachAction, CreateAction, DetachAction, EditAction};
+use halogen::form::{Form, FormData, TextInput};
+use halogen::relation_manager::HeaderActions;
+use halogen::table::{Table, TextColumn};
+use laravel::model::create;
+
+use crate::models::{Post, Tag, User};
+
+#[halogen::relation_manager(relationship = Post::tags, record_title_attribute = Tag::name)]
+impl TagsRelationManager {
+    fn form(form: Form<Tag>) -> Form<Tag> {
+        form.components((
+            TextInput::new(Tag::name).required().max_length(255),
+            TextInput::new(Tag::handle).required().alpha_num(),
+        ))
+    }
+
+    fn table(table: Table<Tag>) -> Table<Tag> {
+        table.columns((TextColumn::new(Tag::name).sortable().searchable(),))
+    }
+
+    fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
+        actions
+            .add_with::<CreateAction>(CreateAction::using(Self::reuse_tag))
+            .add::<AttachAction>()
+    }
+
+    /// The magazine's tag of the typed handle, or else of the typed name, rather than a second one.
+    async fn reuse_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
+        let name = data.get(Tag::name).unwrap_or_default();
+        let handle = data.get(Tag::handle).unwrap_or_default().to_lowercase();
+        if let Some(tag) = Tag::first_where(Tag::handle.eq(handle.as_str())).await? {
+            return Ok(tag);
+        }
+        if let Some(tag) = Tag::first_where(Tag::name.eq(name.as_str())).await? {
+            return Ok(tag);
+        }
+        create!(Tag { name, handle }).await
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DetachAction>()
+    }
+}
+# fn main() {}
+```
+
 ## Saving the form
 
 While a create or edit form runs past the bottom of the window, its buttons stay in a bar along that edge: Create or Save changes, and Cancel. The user can therefore save a long form from anywhere in it, and as soon as a value changes, the bar says "Unsaved changes". Save is the page's primary action, so the page's header fills none of its own, and toasts rise above the bar rather than cover it. ⌘S, or Ctrl+S, saves from inside any field just as the first button does, and the shortcut sheet that `?` opens lists it. The panel won't boot when a header action of the create or edit page binds the same keys. While a save is on its way, its button shows a spinner and can't send the form twice (see [Validation](fields.md#validation)).
@@ -1390,7 +1511,7 @@ Redirects and toasts are plain functions of the saved record, so neither one is 
 
 Two people editing the same record never silently overwrite each other's work. The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the versions. When another save changed the record in between, it writes nothing. The edit page then takes the record's current values into the form and asks, for each field that both sides changed, which value to keep.
 
-Every other save of a record sends the version as well: a simple resource's or a relation manager's edit modal, a [record page](#record-pages), a section that saves alone and an autosave. So does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it.
+Every other save of a record sends the version as well: a simple resource's or a relation manager's edit modal, a [record page](#record-pages), a section that saves alone and an autosave. So does the run of an action that [requires the version](actions.md#the-record-as-the-user-saw-it), such as The Forge's Publish, which refuses a post that changed after the editor opened it. A [replaced update](#replacing-the-write) runs only once its record passed the check.
 
 The version is, in order of preference:
 
@@ -1404,7 +1525,7 @@ An update that carries a version always runs in a transaction, which keeps the r
 
 ## Transactions and write events
 
-`Panel::database_transactions()` runs each of the panel's writes in a database transaction on the model's connection, together with its hooks, its relationship syncs and the `at_dispatch` listeners of its write event, so an error anywhere rolls back the whole write. A resource decides for itself with `database_transactions = false` or `true`. Some writes run in a transaction whatever the settings:
+`Panel::database_transactions()` runs each of the panel's writes in a database transaction on the model's connection, together with its hooks, its relationship syncs, its [replaced write](#replacing-the-write) and the `at_dispatch` listeners of its write event, so an error anywhere rolls back the whole write. A resource decides for itself with `database_transactions = false` or `true`. Some writes run in a transaction whatever the settings:
 
 - a save that syncs a `#[belongs_to_many]` field, or writes the records of a has-many repeater;
 - an update with a [version](#stale-saves) to check;
@@ -1414,7 +1535,7 @@ A [resource action](actions.md#resource-actions) runs on no record, so it opens 
 
 Every write dispatches one of the events in `halogen::events`:
 
-- `RecordCreated`, `RecordUpdated` or `RecordDeleted` for a create, an update or a delete;
+- `RecordCreated`, `RecordUpdated` or `RecordDeleted` for a create, an update or a delete, the replaced ones included;
 - `ActionRan` for an action's run on a record;
 - `BulkActionRan` for each record that a bulk action ran on.
 
@@ -1458,7 +1579,7 @@ Every other listener runs after the transaction commits. A job that a hook dispa
 
 A resource that names a nullable time column in `soft_deletes`, as `soft_deletes = Comment::deleted_at`, puts the records that it deletes in the trash rather than deleting their rows: its delete sets the column to the current time through the model. The column must be an `Option<Timestamp>`, or the resource fails to compile. The policy then needs `restore(user, record)` and `force_delete(user, record)` as well, and fails to compile without them. A [nested resource](#nested-resources) deletes its records for good and takes no `soft_deletes`.
 
-The list, its counts, a relationship select's options and a relation manager's rows leave the trash out, and a [trashed filter](filters.md#trashed-filters) shows it again. A record's own pages and actions still reach a trashed record by its key. The delete runs [hooks](#hooks) and dispatches `RecordDeleted` as any delete does.
+The list, its counts, a relationship select's options and a relation manager's rows leave the trash out, and a [trashed filter](filters.md#trashed-filters) shows it again. A record's own pages and actions still reach a trashed record by its key. The delete runs [hooks](#hooks) and dispatches `RecordDeleted` as any delete does, and a resource's `delete_using` takes the place of the move to the trash.
 
 The built-in delete skips its confirmation, since its toast takes the delete back: the toast stays until the user closes it, and offers Restore to a user whom the policy's `restore` allows. The built-in `RestoreAction`, `ForceDeleteAction` and their bulk forms serve the records in the trash. The Forge's moderators delete comments, its editors restore them, and its admins delete them for good. [Soft deletes](actions.md#soft-deletes) describes the actions, the toast and the events.
 
@@ -1635,7 +1756,7 @@ Each row then goes through the resource's form, as a write from the create or th
 
 - the form's rules validate it, and it needs the policy's `create` or `update`;
 - it updates only records within the query scope, and fails when it would update a record whose [form is locked](#locking-the-form);
-- it runs the hooks, the changes to the form's data and the write events;
+- it runs the hooks, the changes to the form's data and the write events, and writes through the resource's [replaced write](#replacing-the-write) where it has one, but never through an action's;
 - it carries no [extra input](#extra-inputs), so its hooks receive each one at its `#[serde(default)]`.
 
 A cell becomes the value that its field sends, the way a query string's text does: `"true"` or `"1"` for a boolean, `"5"` for a number, a list's items separated by commas, and a blank cell `null`. An `ImportColumn` shapes how its cells are read:
@@ -1700,6 +1821,162 @@ impl SubscriberPolicy {
 
 A queued export's file, and an import's rows and the file of its failures, live on the panel's [files disk](panel.md#requests-and-writes), or on the disk that `file_disk("exports")` names on the `ExportAction` or the `ImportAction`. They stay for the panel's `exports_retention`, a week unless `.exports_retention(30.days())` or another span in days of 24 hours or shorter units sets it. Past that, the link in the user's notification answers `410` with a page that says the file expired, even before the scheduled [`halogen:prune`](deployment.md#uploads-and-files) deletes it. [Security](security.md#exports-and-imports) covers formula injection, the caps on an import's file, who may download the files, and which disks may hold them.
 
+## Records from a store
+
+Some records live where no model reads them: the files of a disk's folder, or the entries that another service keeps. A `halogen::store::RecordStore<U>` holds such records for a user of type `U`. It is a [`TableSource`](columns.md#tables-from-other-sources) whose rows are the records, a struct that derives `halogen::Row`, so it lists them page by page as a source fills a table, with the same `SORTABLE`, `SEARCHABLE` and `FILTERABLE`, and it finds, creates, updates and deletes them as far as it says it can. A store fills a [schema page's table](panel.md#a-table-under-the-form) through `PageTable::source` as any source does.
+
+The record's field marked `#[row(key)]` names it, as `halogen::store::record_key(&record)` gives it: a string as it is, and a number as its text. Every sort of the list ends with the key, so a record never shows on two pages or on none, which is why a store must sort by its key. Every method receives the user, so a store reaches only the records that the user may see, and a key outside them is a record that it doesn't find.
+
+### What a store can do
+
+Besides `records`, a store implements the methods that its `CAPABILITIES` name, and a method that it doesn't name fails when it is called:
+
+| Method | Capability | What it does |
+|---|---|---|
+| `find(key, user)` | `Capability::Find` | The record whose key is `key`, or `None` when the user has none. A View page, an edit page and every record action need it. |
+| `create(data, user)` | `Capability::Create` | Creates a record from the form's valid values, a `FormData` of the record, and returns it. |
+| `update(key, version, data, user)` | `Capability::Update` | Writes the form's valid values over the record, and returns `Stored::Saved` with the record it holds then, or `Stored::Stale` with the record as it is when its version is no longer `version`, writing nothing. |
+| `delete(key, user)` | `Capability::Delete` | Deletes the record. |
+
+`version(record)` gives a record's version, such as its modification time or a hash of its contents, which an edit page holds and an update receives back, so that a save that another save overtook writes nothing, as a model's [stale save](#stale-saves) does. A store whose records have no version returns `None` and takes every save.
+
+`store_problems::<User, S>(owner, uses, &table)` lists what a resource that holds its records in the store `S` and does what `uses` says with them would need that `S` can't do, each as a sentence that names both: a View page over a store that doesn't find, a Create page over one that doesn't create, an Edit page over one that doesn't update, a delete action over one that doesn't delete, and a store that doesn't sort by its record's key, beside what the table claims that the source can't do, as `source_problems` lists it.
+
+The Forge keeps the pictures that its writers attach to their posts in the public disk's `media/` folder, where the website serves them, and no table lists them. A store over the folder lists them by name and size through laravel-rust's [storage](https://laravel.com/rust/docs/filesystem), finds one by its file name and deletes it:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::store::{Capability, RecordStore, StoreUse, store_problems};
+use halogen::table::{SortDirection, SourcePage, SourceQuery, Table, TableSource, TextColumn};
+use laravel::storage;
+use laravel::stream::TryStreamExt;
+use serde::Serialize;
+
+use crate::models::User;
+
+/// A picture that a writer attached to a post, named by its file name in the folder.
+#[derive(halogen::Row, Serialize, Clone)]
+pub struct Picture {
+    #[row(key)]
+    pub name: String,
+    pub size: i64,
+}
+
+/// The pictures of the public disk's `media/` folder, which every editor sees alike.
+pub struct Pictures;
+
+impl Pictures {
+    /// The picture named `name`, which leaves the folder through no `/`.
+    async fn picture(&self, name: &str) -> laravel::Result<Option<Picture>> {
+        let disk = storage::disk("public")?;
+        let path = format!("media/{name}");
+        if name.contains('/') || name.starts_with('.') || disk.missing(&path).await? {
+            return Ok(None);
+        }
+        let size = i64::try_from(disk.size(&path).await?)?;
+        Ok(Some(Picture { name: name.to_owned(), size }))
+    }
+}
+
+impl TableSource<User> for Pictures {
+    type Row = Picture;
+
+    const SORTABLE: &'static [&'static str] = &["name", "size"];
+
+    async fn records(&self, query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<Picture>> {
+        let paths: Vec<String> = storage::disk("public")?.files("media").try_collect().await?;
+        let mut pictures = Vec::new();
+        for path in paths {
+            if let Some(picture) = self.picture(path.trim_start_matches("media/")).await? {
+                pictures.push(picture);
+            }
+        }
+        for &(field, direction) in query.sort.iter().rev() {
+            pictures.sort_by(|a, b| {
+                let order = match field {
+                    "size" => a.size.cmp(&b.size),
+                    _ => a.name.cmp(&b.name),
+                };
+                if direction == SortDirection::Desc { order.reverse() } else { order }
+            });
+        }
+        let total = pictures.len() as u64;
+        let rows = pictures.into_iter().skip(query.offset() as usize).take(query.per_page as usize).collect();
+        Ok(SourcePage { rows, total: Some(total) })
+    }
+}
+
+impl RecordStore<User> for Pictures {
+    const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
+
+    async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<Picture>> {
+        self.picture(key).await
+    }
+
+    async fn delete(&self, key: &str, _user: &User) -> laravel::Result<()> {
+        storage::disk("public")?.delete(&format!("media/{key}")).await
+    }
+}
+
+/// The pictures, the largest first.
+pub fn pictures() -> Table<Picture> {
+    Table::new()
+        .columns((TextColumn::new(Picture::name), TextColumn::new(Picture::size).numeric(0).sortable()))
+        .default_sort(Picture::size, SortDirection::Desc)
+        .paginated([25, 50])
+}
+
+# fn main() {
+let uses = StoreUse { view: true, delete: true, ..StoreUse::default() };
+assert!(store_problems::<User, Pictures>("The media library", uses, &pictures()).is_empty());
+# }
+```
+
+The Forge's own `MediaStore`, in `app::stores`, keeps each picture's modification time as well, gives that time with the size as its version, and renames a picture as its update. A rename keeps the picture's extension and refuses a name that another picture of the folder holds, so no picture is overwritten.
+
+### Testing a store
+
+`halogen::testing::assert_store_conforms::<S, _>(&app, fixtures)` holds a store to the contract above, as a page over it relies on it. It takes the store from the application's container, as a handler's `Inject<S>` would, so the store is registered as a service: `MediaStore` registers itself with laravel-rust's `#[singleton]`. A `StoreFixtures` names, as a user sees the store, the keys of every record that it holds for them, and what the test tries:
+
+| `StoreFixtures` | What the store must do |
+|---|---|
+| `new(&user, keys)` | List those records and no others, over pages of two that repeat none and miss none, in the same order on every read, with a total that counts them all when it gives one, and find each by its key as it lists it. |
+| `.search(search, keys)` | Find those records for the search, and no others. A store that searches needs it, and one that doesn't refuses it. |
+| `.sort(field)` | Order the records by the field both ways, and the records whose values tie by their key, as its list by the key alone orders them. Two of the records at least must tie on the field. A store that sorts by any field besides its key needs it. |
+| `.outside(key)` | Neither list nor find the record of a key outside the user's scope. |
+| `.create(data)` | Create a record from the data, which it then finds and lists. A store that creates needs it. |
+| `.update(key, data)` | Refuse an update of the record with a version that isn't its own as `Stored::Stale`, with the record as it is and nothing written, then save one with its own version. A store that updates needs it. |
+
+A store that deletes then deletes the record that it created or updated, and neither finds nor lists it afterwards. The kit panics with the first step that the store fails, naming the store and the step. The Forge holds its `MediaStore` to it over a fake public disk, on a photo that a writer attached twice under two names, which tie on their size:
+
+```rust,no_run,test_harness
+use app::models::{Role, User};
+use app::stores::{MediaFile, MediaStore};
+use halogen::form::FormData;
+use halogen::testing::{StoreFixtures, assert_store_conforms};
+use laravel::storage;
+use laravel::testing::prelude::*;
+
+#[laravel::test]
+async fn the_media_store_conforms(app: Application) -> laravel::Result<()> {
+    let public = storage::fake("public")?;
+    public.put("media/hanoi-room.jpg", "the room from the back").await?;
+    public.put("media/hanoi-room-copy.jpg", "the room from the back").await?;
+    public.put("media/saigon-stage.jpg", "the stage").await?;
+    public.put("avatars/linh-tran.jpg", "a portrait").await?;
+    let editor = User::factory().role(Role::Editor).create().await?;
+
+    let mut renamed = FormData::new();
+    renamed.set(MediaFile::name, "hanoi-room-wide.jpg");
+    let fixtures = StoreFixtures::new(&editor, ["hanoi-room.jpg", "hanoi-room-copy.jpg", "saigon-stage.jpg"])
+        .search("hanoi", ["hanoi-room.jpg", "hanoi-room-copy.jpg"])
+        .sort(MediaFile::size)
+        .outside("../avatars/linh-tran.jpg")
+        .update("hanoi-room-copy.jpg", renamed);
+    assert_store_conforms::<MediaStore, _>(&app, fixtures).await
+}
+```
+
 ## Linking to a resource's pages
 
 A resource builds the absolute URLs of its own pages, under the panel's path, from a `ResourcePage`: `Index`, `Create`, `Edit(&key)` or `View(&key)`, as in `PostResource::url(ResourcePage::Edit(&post.id))`. The key is typed as the model's route key, so a key of any other type fails to compile. The Forge's notifications about a post link to its edit page, where the post's writer and reviewer work on it:
@@ -1755,5 +2032,5 @@ Most surprises make sense once you follow a request along its path:
 1. The panel's own middleware stack receives the request, with its cookies, session, CSRF protection and Inertia, and your `web` middleware never sees it.
 2. `Authenticate` sends a guest to the panel's login page, and answers `403` to a logged-in user whom the panel's access rule refuses. For a user it lets in, it hands the panel's [form defaults](panel.md#form-defaults) to the forms that the request builds.
 3. The resource's handler asks the policy, and finds the record within the resource's `query` scope. A nested resource's handler finds its parent record first, and then the record among the parent's.
-4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, and checks its relationship choices. It applies the changes to the form's data, runs the `before_*` hook, calls the model's setter for each field that the page shows and the user may change, dispatches its write event and runs the `after_*` hook. It then redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
+4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, and checks its relationship choices. It applies the changes to the form's data and runs the `before_*` hook. It then calls the model's setter for each field that the page shows and the user may change, or the resource's or the action's [replaced write](#replacing-the-write), dispatches its write event and runs the `after_*` hook. It redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
 5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, the page's [heading](#titles-and-headings), and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).
