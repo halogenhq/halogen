@@ -462,6 +462,23 @@ The tree only holds code that is correct and in use. Nothing is published before
 
 Each phase's review checks for leftovers, and R5 sweeps the whole repository once.
 
+### D58: The Forge in its own repository, checked out as a submodule
+
+The Forge lives in its own public repository, `halogenhq/demo`, with its history, as Filament's demo does. Halogen checks it out as the git submodule `examples/demo`.
+
+Why a submodule rather than two sibling checkouts or published packages:
+- **Halogen's tests stay whole.** The feature tests, the E2E, the docs' compiled samples (`examples/demo/src/docs.rs`) and the benches run against The Forge (P43). The submodule keeps every path, the Cargo and npm workspace members and CI as they are.
+- **One commit for both halves.** The demo serves the bundle embedded in `halogen-react` and builds its theme and asset module against `@halogenhq/react`. Its path and workspace dependencies on the checkout around it keep both at the same commit. npm can't take a package from a subdirectory of a git repository, and pre-release publishing needs the maintainer's second factor.
+- **Git's own mechanism.** Nothing is custom.
+
+How work lands:
+- A demo change is committed in the submodule, on a branch named as Halogen's.
+- The Halogen commit records the submodule's commit.
+- A feature that needs both lands as two pull requests. The demo's merges first on `halogenhq/demo`, then Halogen's, whose pointer names that merged commit.
+- Workflow lanes get the demo as a worktree of the main checkout's demo repository, so their branches are shared.
+
+The demo builds only inside a Halogen checkout (`git clone --recurse-submodules`). Once Halogen's releases carry what the demo needs, the demo can move to released crates and packages and build alone.
+
 ## Frontend and tooling
 
 ### D4: Lint and format with Oxc

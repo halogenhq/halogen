@@ -76,7 +76,7 @@ The documentation is Markdown in [`crates/halogen/docs`](crates/halogen/docs/REA
 - [Upgrade guide](crates/halogen/docs/upgrade.md) and [Version support](crates/halogen/docs/version-support.md)
 - [Contributing](crates/halogen/docs/contributing.md) and [Halogen and its alternatives](crates/halogen/docs/positioning.md)
 
-The reference app is [The Forge](examples/demo/README.md), in `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
+The reference app is [The Forge](https://github.com/halogenhq/demo), in its own repository and checked out here as the submodule `examples/demo`: a software magazine whose newsroom, events and audience use every feature where the magazine needs it. Its coverage map links each feature to the page that documents it, and [demo.halogenhq.dev](https://demo.halogenhq.dev) runs it with a test account filled in.
 
 ## Requirements
 
