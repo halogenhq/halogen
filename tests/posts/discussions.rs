@@ -1,7 +1,7 @@
 //! A post's review thread: its writer and the editors talk it over on its edit page, a mention
 //! notifies only those who may read the post and tells the writer whom it didn't, a reply notifies
-//! the thread, the delivery checks the reader's access again, and a message's Markdown never runs
-//! a script or a `javascript:` link.
+//! the thread, the delivery checks the reader's access again and links each to the page they reach
+//! the post through, and a message's Markdown never runs a script or a `javascript:` link.
 
 use app::admin::resources::PostResource;
 use app::models::{DatabaseNotification, Post, Role, User};
@@ -104,11 +104,7 @@ async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_other
     posted.assert_status(201).assert_json_path("unnotified", [colleague.id]);
     notifications
         .assert_discussion_notified_where(&reviewer, |notification| {
-            notification
-                .actions
-                .first()
-                .and_then(|action| action.url.as_deref())
-                .is_some_and(|url| url.ends_with(&format!("/admin/posts/{}", post.id)))
+            notification.title.contains("WebAssembly components in practice")
         })
         .assert_not_notified(&colleague)
         .assert_not_notified(&writer);
@@ -142,6 +138,46 @@ async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> l
         .assert_discussion_notified(&writer)
         .assert_discussion_notified(&chief)
         .assert_not_notified(&reviewer);
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_reach(
+    app: Application,
+) -> laravel::Result<()> {
+    let (writer, reviewer, post) = in_review().await?;
+    let chief = staff(Role::Admin).await?;
+    let notifications = notification::fake();
+    app.halogen()
+        .post_message::<PostResource>(
+            post.id,
+            MessageInput::new("@Bao, @Linh: the benchmarks stay.")
+                .mention(&writer)
+                .mention(&chief),
+        )
+        .acting_as_staff(&reviewer)
+        .await
+        .assert_status(201);
+    notifications.deliver_discussion_notification(&writer).await?;
+    notifications.deliver_discussion_notification(&chief).await?;
+
+    // Bao, a contributor, reaches his post through its edit page alone, and the editor-in-chief through its View page.
+    for (reader, page) in [
+        (&writer, format!("/admin/posts/{}/edit", post.id)),
+        (&chief, format!("/admin/posts/{}", post.id)),
+    ] {
+        let delivered = DatabaseNotification::query()
+            .filter(DatabaseNotification::user_id.eq(reader.id))
+            .first()
+            .await?
+            .expect("the notification is delivered");
+        let url = delivered.data.0.actions[0]
+            .url
+            .clone()
+            .expect("the notification opens the post");
+        assert!(url.ends_with(&page), "{url} leads to {page}");
+        app.get(page).acting_as_staff(reader).await.assert_ok();
+    }
     Ok(())
 }
 
