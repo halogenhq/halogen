@@ -1,5 +1,5 @@
-// What hosts and plugins add to the panel. On every renderer: the Redirects plugin's render hook ends the sidebar's
-// navigation with its notice, a custom element of the plugin's own module, which passes axe; the dashboard's
+// What hosts and plugins add to the panel. On every renderer: the Redirects plugin's render hook puts its banner under
+// the heading of a post's edit page, a custom element of the plugin's own module, which passes axe; the dashboard's
 // navigation item shows the Forge's anvil, lucide's, that `Panel::icons` gives it; and the layout, navigation,
 // page header, table and form carry their `data-halogen-*` hooks. On React, the demo's asset module registers a page,
 // a field, a column and an entry as React components: the Calendar page renders inside the persistent layout, with no
@@ -22,8 +22,10 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
     await logIn(page);
     const sidebar = page.getByRole('complementary', { name: 'Sidebar' });
 
-    const notice = sidebar.getByText(NOTICE, { exact: true });
-    await expect(notice, "the plugin's render hook shows its notice with its props").toBeVisible();
+    const notice = page.getByText(NOTICE, { exact: true });
+    await expect(notice, 'the banner is on the edit pages of posts alone').toHaveCount(0);
+    await page.goto('/admin/posts/1/edit');
+    await expect(notice, "the plugin's render hook shows its banner with its props").toBeVisible();
     expect(
         await notice.evaluate(
             (element) => element.closest('redirects-notice') instanceof customElements.get('redirects-notice')!,
@@ -45,8 +47,8 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
     await page.goto('/admin/website/redirects');
     await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Redirects');
     await expect(page.locator('[data-halogen-table]'), 'the table').toHaveCount(1);
-    await expect(notice, 'the notice ends the navigation of every page').toBeVisible();
-    await audit(page, "the Redirects plugin's list with its notice");
+    await expect(notice, 'the banner stays off the lists').toHaveCount(0);
+    await audit(page, "the Redirects plugin's list");
 
     await page.goto('/admin/venues/create');
     await expect(page.locator('[data-halogen-form]'), 'the form').toHaveCount(1);

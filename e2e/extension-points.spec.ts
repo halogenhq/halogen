@@ -1,0 +1,51 @@
+// What the Redirects plugin adds through the panel's extension points, on every renderer: its stylesheet, which styles
+// its banner under the heading of a post's edit page with the panel's tokens; and the editors' notice at the end of the
+// sidebar's navigation, whose count of the redirects that lead nowhere the page asks for once it shows, with the link
+// that downloads their list from the plugin's own route. The scenario adds a redirect to a post link that no post has,
+// named for the run, and deletes it at the end.
+import { audit, expect, logIn, records, test } from './support';
+
+test("the plugin's stylesheet styles its banner", async ({ page }) => {
+    await logIn(page);
+    await page.goto('/admin/posts/1/edit');
+    const banner = page.getByText(/^Renamed posts keep their old .+ links\.$/);
+    await expect(banner).toBeVisible();
+    expect(
+        await banner.evaluate((element) => getComputedStyle(element).borderTopStyle),
+        "`redirects.css`, linked after the panel's stylesheet, draws the banner's border",
+    ).toBe('solid');
+    await audit(page, "a post's edit page with the plugin's banner");
+});
+
+test("the editors' notice counts the redirects that lead nowhere", async ({ page, run }) => {
+    const from = `/posts/gone-${run}`;
+    await logIn(page);
+    await page.goto('/admin/website/redirects/create');
+    await page.getByLabel('Old link', { exact: true }).fill(from);
+    await page.getByLabel('Leads to', { exact: true }).fill(`/posts/nowhere-${run}`);
+    await page.getByRole('button', { name: 'Create', exact: true }).click();
+
+    await page.goto('/admin');
+    const notice = page
+        .getByRole('complementary', { name: 'Sidebar' })
+        .getByText(/redirects? leads? nowhere/)
+        .first();
+    await expect(notice, 'the notice loads its count as it shows').toBeVisible();
+    const download = page.waitForEvent('download');
+    await notice.getByRole('link', { name: 'Download the list' }).click();
+    expect((await download).suggestedFilename()).toBe('broken-links.csv');
+
+    await page.goto(`/admin/website/redirects?search=${encodeURIComponent(from)}`);
+    await records(page.getByRole('table', { name: 'Redirects' }))
+        .first()
+        .getByRole('button', { name: 'Delete' })
+        .click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+});
+
+test('a writer gets neither the notice nor its download', async ({ page }) => {
+    await logIn(page, 'author@example.com');
+    await expect(page.getByRole('link', { name: 'Download the list' })).toHaveCount(0);
+    const response = await page.request.get('/admin/redirects/broken-links');
+    expect(response.status()).toBe(403);
+});

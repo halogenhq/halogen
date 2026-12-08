@@ -11,6 +11,7 @@ mod boot_check;
 mod clusters;
 mod csp;
 mod doctor;
+mod extension_points;
 mod history;
 mod i18n;
 mod login;

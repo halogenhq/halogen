@@ -1,0 +1,29 @@
+/*
+ * The Redirects plugin's stylesheet, which the page links after the panel's own, so that its rules read the panel's
+ * design tokens and win over the panel's at equal specificity. Written by hand, as the plugin's elements are.
+ */
+.redirects-banner {
+    margin-top: 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--inset);
+    padding: 0.5rem 0.75rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.redirects-sidebar-notice {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.redirects-sidebar-notice a {
+    color: var(--primary-text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+[data-collapsible='icon'] .redirects-sidebar-notice {
+    display: none;
+}
