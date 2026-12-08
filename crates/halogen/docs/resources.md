@@ -5,6 +5,11 @@
 - [Defining a resource](#defining-a-resource)
 - [Authorization](#authorization)
 - [Scoping the records](#scoping-the-records)
+- [Tenants](#tenants)
+  - [Every read and write](#every-read-and-write)
+  - [What the boot checks](#what-the-boot-checks)
+  - [Shared records and the host's queries](#shared-records-and-the-hosts-queries)
+  - [The tenant's subscription](#the-tenants-subscription)
 - [Labels, URLs and navigation](#labels-urls-and-navigation)
   - [The panel's own paths](#the-panels-own-paths)
   - [A resource in a cluster](#a-resource-in-a-cluster)
@@ -57,7 +62,7 @@ A resource gives its model a list, a create page, an edit page and a View page. 
 
 `laravel make:halogen-resource Post` writes a resource, writes a policy too when the model has none, and registers the resource with the panel, as [Your first resource](installation.md#your-first-resource) shows step by step. `--simple` writes a simple resource.
 
-This page follows a resource from its declaration outwards: who may reach which records, where its pages live and what they show, what happens around each write and how a resource or one of its actions performs the write itself, and what its list exports and imports. It ends with the [record stores](#records-from-a-store) that hold records no model reads, the resources over them and the test that holds a store to its contract. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
+This page follows a resource from its declaration outwards: who may reach which records, and in a panel with tenants whose records they are, where its pages live and what they show, what happens around each write and how a resource or one of its actions performs the write itself, and what its list exports and imports. It ends with the [record stores](#records-from-a-store) that hold records no model reads, the resources over them and the test that holds a store to its contract. The list's columns, filters and search, the form's fields and the actions each have a page of their own.
 
 ## The model
 
@@ -192,6 +197,9 @@ The macro takes these arguments. Each row says what holds when the argument is l
 | `discussions` | Off. Gives each record a discussion on its View and edit pages, under the record's own `discussion` route (see [Discussions](discussions.md#turning-discussions-on)). |
 | `globally_searchable_attributes`, `global_search_results_limit`, `global_search_sort`, `split_global_search_terms` | None. The resource's records in the panel's [global search](#global-search). |
 | `parent`, `parent_relationship` | None. Both together nest the resource under another resource's records, as `parent = MeetupResource, parent_relationship = AgendaItem::meetup` (see [Nested resources](#nested-resources)). |
+| `tenant`, `tenant_ownership_relationship` | None. Both together make each record a tenant's, as `tenant = Publication, tenant_ownership_relationship = Post::publication_id`, which a panel with tenants requires unless the resource says `without_tenant_scope` (see [Tenants](#tenants)). |
+| `without_tenant_scope` | Off. Shares the records between every tenant of a panel with tenants. `tenant` and `without_tenant_scope` together fail to compile. |
+| `requires_tenant_subscription` | The panel's requirement. `true` or `false` decides for the resource's pages whether the tenant needs its subscription (see [The tenant's subscription](#the-tenants-subscription)). |
 
 The block must declare `form` and `table`. It may declare any of these functions besides:
 
@@ -258,7 +266,7 @@ A resource's policy keeps guarding its records when another resource's form crea
 
 ## Scoping the records
 
-`query` narrows every read of a resource to the records that the user may reach: the list and its exports, a row's expansion, the bulk actions, the View and edit pages, the record's other pages, the record actions and the writes. A record outside the scope is a `404`, so the user can't even learn that it exists. The Forge's authors and contributors reach only their own posts:
+`query` narrows every read of a resource to the records that the user may reach, within the request's tenant in a panel with [tenants](#tenants): the list and its exports, a row's expansion, the bulk actions, the View and edit pages, the record's other pages, the record actions and the writes. A record outside the scope is a `404`, so the user can't even learn that it exists. The Forge's authors and contributors reach only their own posts:
 
 ```rust,standalone_crate
 # use app::*;
@@ -305,7 +313,209 @@ impl PostResource {
 - an import's relationship column looks the related record up within it;
 - a widget that narrows its query with [`Context::scope`](panel.md#widgets) counts only the records inside it.
 
-A `pub` scope serves your own code too, such as a custom page or a [resource action](actions.md#resource-actions): `PostResource::query(Post::query(), user)` gives the posts that the user may reach.
+A `pub` scope serves your own code too, such as a custom page or a [resource action](actions.md#resource-actions): `PostResource::query(Post::query(), user)` gives the posts that the user may reach. `PostResource::scoped_query(&user)?` gives the records that the list starts from: the tenant's, within the `query` scope, outside the trash.
+
+## Tenants
+
+In a panel with [tenants](panel.md#tenancy), every resource says whose its records are. A tenant-owned resource names the tenants' model with `tenant` and what holds a record's tenant with `tenant_ownership_relationship`. A resource whose records every tenant shares says `without_tenant_scope`, as Filament's `$isScopedToTenant = false`. The panel doesn't boot while one of its resources says neither, so a resource added to a panel with tenants never shows one tenant's records to another by omission.
+
+What holds the tenant is one of three things of the resource's model, each typed:
+
+| `tenant_ownership_relationship` | What it is | What the resource does |
+|---|---|---|
+| `Issue::publication_id` | A column whose type is the tenant's key, never an `Option`, so every record has an owner | Keeps the records whose column holds the request's tenant's key, and writes that key into each record it creates, whatever the input says |
+| `Letter::issue` | A `#[belongs_to]` relation to a parent record that a tenant owns | Keeps the records whose parent the request's tenant owns, through the parent resource's own condition |
+| `Venue::publications` | A `#[belongs_to_many]` relation to the tenants, whose join table has no columns of its own | Keeps the records that the join table links to the request's tenant, and links each record it creates to that tenant |
+
+A column of another type, such as an `Option<i64>`, fails to compile with a message that names what the resource takes. A publisher's editions belong to one of its titles each, a reader's letter belongs to the edition it answers, and a stage may host the meetups of several titles:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::Tenant;
+use halogen::form::{Form, Select, TextInput};
+use halogen::table::{Table, TextColumn};
+use laravel::auth::policy;
+use laravel::model::{BelongsTo, BelongsToMany, model};
+
+use crate::models::User;
+
+/// A title of the publisher, which the panel's tenants are.
+#[model(route_key = "slug")]
+pub struct Title {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+
+    #[belongs_to_many]
+    pub stages: BelongsToMany<Stage>,
+}
+
+impl Tenant for Title {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+/// An issue of one title.
+#[model]
+pub struct Edition {
+    pub id: i64,
+    pub title_id: i64,
+    pub number: i64,
+    pub theme: String,
+
+    #[belongs_to]
+    pub title: BelongsTo<Title>,
+}
+
+/// A reader's letter, which belongs to the edition it answers.
+#[model]
+pub struct Letter {
+    pub id: i64,
+    pub edition_id: i64,
+    pub body: String,
+
+    #[belongs_to]
+    pub edition: BelongsTo<Edition>,
+}
+
+/// A stage that several titles book for their meetups.
+#[model]
+pub struct Stage {
+    pub id: i64,
+    pub name: String,
+
+    #[belongs_to_many]
+    pub titles: BelongsToMany<Title>,
+}
+
+halogen::columns!(Title, Edition, Letter, Stage);
+
+/// Every member of a title's staff works on its editions, letters and stages.
+macro_rules! staff_policy {
+    ($policy:ident, $model:ident) => {
+        pub struct $policy;
+
+        #[policy]
+        impl $policy {
+            pub fn view_any(_user: &User) -> bool {
+                true
+            }
+
+            pub fn create(_user: &User) -> bool {
+                true
+            }
+
+            pub fn update(_user: &User, _record: &$model) -> bool {
+                true
+            }
+
+            pub fn delete(_user: &User, _record: &$model) -> bool {
+                true
+            }
+        }
+    };
+}
+
+staff_policy!(EditionPolicy, Edition);
+staff_policy!(LetterPolicy, Letter);
+staff_policy!(StagePolicy, Stage);
+
+/// Each title numbers its own editions.
+#[halogen::resource(
+    model = Edition,
+    policy = EditionPolicy,
+    tenant = Title,
+    tenant_ownership_relationship = Edition::title_id,
+    record_title_attribute = Edition::theme
+)]
+impl EditionResource {
+    fn form(form: Form<Edition>) -> Form<Edition> {
+        form.components((
+            TextInput::new(Edition::number).required().unique(),
+            TextInput::new(Edition::theme).required(),
+        ))
+    }
+
+    fn table(table: Table<Edition>) -> Table<Edition> {
+        table.columns((TextColumn::new(Edition::number).sortable(), TextColumn::new(Edition::theme)))
+    }
+}
+
+#[halogen::resource(
+    model = Letter,
+    policy = LetterPolicy,
+    tenant = Title,
+    tenant_ownership_relationship = Letter::edition
+)]
+impl LetterResource {
+    fn form(form: Form<Letter>) -> Form<Letter> {
+        form.components((
+            Select::relationship(Letter::edition_id, Edition::theme).required(),
+            TextInput::new(Letter::body).required(),
+        ))
+    }
+
+    fn table(table: Table<Letter>) -> Table<Letter> {
+        table.columns((TextColumn::new(Letter::body),))
+    }
+}
+
+#[halogen::resource(
+    model = Stage,
+    policy = StagePolicy,
+    tenant = Title,
+    tenant_ownership_relationship = Stage::titles,
+    record_title_attribute = Stage::name
+)]
+impl StageResource {
+    fn form(form: Form<Stage>) -> Form<Stage> {
+        form.components((TextInput::new(Stage::name).required(),))
+    }
+
+    fn table(table: Table<Stage>) -> Table<Stage> {
+        table.columns((TextColumn::new(Stage::name).searchable(),))
+    }
+}
+# fn main() {}
+```
+
+### Every read and write
+
+The tenant's condition is the first part of the resource's scope, before its `query` hook, so the hook narrows the tenant's records and never widens them. It holds wherever the resource reads or writes a record: the list with its search, tabs, filters, counts and pages, a selection of every matching record, the View, edit and record pages, the record and bulk actions, the editable columns, the exports, queued or not, the imports, the [global search](#global-search), the options of every relationship select and filter that offers the resource's records, and the relation managers whose records the resource holds. A record of another tenant is a `404`, as a record outside the `query` scope is.
+
+A request under a tenant reads its key from the request (see [Under a tenant](panel.md#under-a-tenant)), and a queued job inherits it from the request that dispatched it. A resource's query that runs where no tenant was identified, such as a console command, reaches no record.
+
+The writes hold to the tenant as the reads do:
+
+- **A create** writes the tenant's key into a column-owned record, links a record owned through a join table to the tenant, and checks a record owned through its parent against the parent's condition, whatever the form sends. A resource whose `create_using` [replaces the write](#replacing-the-write) finds the tenant's key in its data.
+- **Every save** checks that the tenant still owns the record once it is written, inside the save's transaction, so a write that leaves the tenant out, or a parent of another tenant that reached the form, fails with a `403` and writes nothing.
+- **A relation manager's create** of a tenant-owned model writes the tenant in, as the model's own resource would, and so does a shared resource's.
+- **`unique()` and `unique_where`** on a column-owned or join-table-owned resource look for the value among the tenant's records alone, so two titles may each number an edition 12, and one title never learns what another stores. A value that must be unique across every tenant takes the host's own `rule(Rule::unique(..))`, as Filament's `scopedUnique` is the other way around.
+
+The panel sets the owner, so no form field, editable or searchable column, or filter may write or filter what holds it: the boot fails for a field, a column or a filter on the ownership column, on its `#[belongs_to]` relation, or on the join table's relation. A record owned through its parent keeps its parent's foreign key on the form, where a relationship select offers only the tenant's parents.
+
+### What the boot checks
+
+The panel's boot fails, naming the resource, when:
+
+- a resource of a panel with tenants declares neither `tenant` nor `without_tenant_scope`;
+- a tenant-owned resource sits in a panel without tenants, or in a panel whose tenants are another model;
+- a form field, a column or a filter writes or filters what holds the record's tenant;
+- a resource owned through its parent sits in a panel that has no tenant-owned resource of the parent's model, whose condition it reads, or names a relation that no foreign key of its model holds;
+- a resource owned through its parent declares `unique()`, which its table holds no tenant to scope by;
+- two resources own one model in different ways, since a parent's condition and a relation manager's create read the model's one owner;
+- a tenant-owned resource's relationship select, filter or relation manager reaches a model that the panel has no resource of, since its `exists` check alone would accept another tenant's key, as every resource's does in any panel.
+
+### Shared records and the host's queries
+
+A `without_tenant_scope` resource reaches the records of its `query`, under every tenant, as a publisher's staff and events serve all its titles. Its creates of a tenant-owned model still write the request's tenant in.
+
+The panel's condition lives in the resource's generated queries: laravel-rust has no global scopes, so a query of your own reaches every tenant's rows until you narrow it. `PostResource::scoped_query(&user)?` gives the records that the user reaches through the resource, the tenant's within its `query` scope and outside the trash, for a navigation badge's count or a widget's query. It fails where no tenant was identified. `halogen::tenancy::key::<Publication>()?` gives the tenant's key to the rest of your code, such as a hook or a job. A cached [widget](panel.md#widgets) keeps each tenant's data apart in its cache.
+
+### The tenant's subscription
+
+`requires_tenant_subscription = true` asks the tenant's subscription of the resource's pages, and `requires_tenant_subscription = false` leaves them open under a panel that requires it everywhere, as Filament's `isTenantSubscriptionRequired()`. Without the argument, the resource follows the panel's `requires_tenant_subscription()` (see [Tenancy](panel.md#tenancy)).
 
 ## Labels, URLs and navigation
 
@@ -2134,6 +2344,6 @@ Most surprises make sense once you follow a request along its path:
 
 1. The panel's own middleware stack receives the request, with its cookies, session, CSRF protection and Inertia, and your `web` middleware never sees it.
 2. `Authenticate` sends a guest to the panel's login page, and answers `403` to a logged-in user whom the panel's access rule refuses. For a user it lets in, it hands the panel's [form defaults](panel.md#form-defaults) to the forms that the request builds.
-3. The resource's handler asks the policy, and finds the record within the resource's `query` scope, or through its store's `find`. A nested resource's handler finds its parent record first, and then the record among the parent's.
+3. The resource's handler asks the policy, and finds the record within the resource's `query` scope, after the tenant's condition in a panel with [tenants](#tenants), or through its store's `find`. A nested resource's handler finds its parent record first, and then the record among the parent's.
 4. A write refuses a record whose form is locked, validates its input against the form's fields and your `rules`, and checks its relationship choices. It applies the changes to the form's data and runs the `before_*` hook. It then calls the model's setter for each field that the page shows and the user may change, or the resource's or the action's [replaced write](#replacing-the-write), or its store's write, dispatches its write event and runs the `after_*` hook. It redirects, with its toast, to the page that [After a save](#after-a-save) chooses, or back to a simple resource's list.
 5. The response is an Inertia page whose props, typed in Rust, hold the resource's schema with its `v` version, the page's [heading](#titles-and-headings), and the records, each cut down to what the page shows. The panel's chosen [renderer](renderers.md) draws the page from those props: with `.renderer::<React>()`, that is the React bundle which the `halogen-react` crate embeds and the panel serves under `/vendor/halogen-react/`. The browser keeps the page encrypted in its history, so it can't be restored after a logout (see [Security](security.md#history-encryption)).

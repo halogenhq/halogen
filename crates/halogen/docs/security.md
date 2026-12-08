@@ -84,6 +84,8 @@ Test authorization through the panel's own routes, once with a user of each role
 
 Every read of a resource's records stays within its [`query`](resources.md#scoping-the-records): the list and its exports, the bulk actions, the View and edit pages, the actions and the writes. A record outside it answers `404`, and so does a route key that doesn't parse as the model's key type.
 
+In a panel with [tenants](panel.md#tenancy), the request's tenant comes before the `query` hook. Each resource declares whose its records are, [owned by a tenant](resources.md#tenants) through a column of the tenant's key, a parent record or a join table, or shared with `without_tenant_scope`, and the panel doesn't boot while one of them declares neither. The generated queries put the tenant's condition on every read and write path of a tenant-owned resource, its global search, exports, relation managers and relationship options among them, so another tenant's record is a `404` like any record outside the scope, and a query where no tenant was identified reaches nothing. A create writes the tenant in whatever its input says, every save checks inside its transaction that the tenant owns what it wrote, a `unique` rule looks among the tenant's records alone, so it never tells one tenant what another stores, and a cached widget keeps each tenant's data apart. laravel-rust has no global scopes, so the application's own queries outside the panel narrow themselves, with `halogen::tenancy::key` or a resource's `scoped_query`.
+
 Where a relationship's related model has a resource, the relationship stays within that resource's scope:
 
 - A relationship select offers only the related records in the user's scope, and a create or update that submits a key outside it fails on the field, whether or not the user may list the related records.
@@ -341,6 +343,7 @@ As the application boots, the panel inspects its resources, pages, dashboards an
 - a login page's slug that is not exactly one path segment;
 - a label that is empty;
 - a relationship whose related model has no resource to scope and authorize its records, a dashboard's relationship filter among them, or a relationship select of a column that no relation of the model holds;
+- in a panel with tenants, a resource that declares no ownership, a tenant-owned resource of other tenants or in a panel without them, a field, column or filter that writes or filters what holds a record's tenant, and a resource owned through a parent whose model has no tenant-owned resource in the panel;
 - a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`;
 - a file field where no upload can reach it: in a bulk action's or the user menu's modal, in a builder's block, or in a `Repeater::has_many`'s item;
 - an import, a queued export or an XLSX export on a panel without `database_notifications`, which would leave its user with no word of how it went and no link to its file;
