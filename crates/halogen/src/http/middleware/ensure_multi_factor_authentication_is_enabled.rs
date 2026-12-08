@@ -1,8 +1,8 @@
 use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::http::PanelUser;
+use crate::{Admin, Panel, PanelId};
 
 /// The set-up page's path under the panel's.
 pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
@@ -14,9 +14,9 @@ pub(crate) const SET_UP_PATH: &str = "/multi-factor-authentication/set-up";
 ///
 /// A `GET` that isn't a prefetch is kept as the page to return to once a factor is on, and a request
 /// that expects JSON gets a `403`.
-pub struct EnsureMultiFactorAuthenticationIsEnabled<U>(pub Panel<U>);
+pub struct EnsureMultiFactorAuthenticationIsEnabled<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> Middleware for EnsureMultiFactorAuthenticationIsEnabled<U> {
+impl<U: PanelUser, P: PanelId> Middleware for EnsureMultiFactorAuthenticationIsEnabled<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(multi_factor_authentication) = &self.0.multi_factor_authentication else {
             return Ok(next.run(request).await);

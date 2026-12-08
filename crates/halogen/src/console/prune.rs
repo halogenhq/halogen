@@ -5,13 +5,15 @@ use laravel::prelude::*;
 use laravel::stream::TryStreamExt;
 use laravel::time::{Span, ZonedDateTime};
 
+use crate::Resource;
 use crate::activity_log::store::PruneActivity;
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
 use crate::export::DIRECTORY;
 use crate::form::{TEMPORARY_DIRECTORY, UPLOAD_LIFETIME_HOURS, disk, is_older_than};
+use crate::panel::AnyPanel;
+use crate::panel::Panels;
 use crate::resource::BoxFuture;
-use crate::{Panel, Resource};
 
 /// What `halogen:prune` cleans: the disks of a panel's files, where `None` is the default disk, and
 /// its activity log, when the panel keeps its entries for a while.
@@ -47,7 +49,7 @@ impl<U: 'static> PruneImportedRows for Arc<dyn Resource<U>> {
 }
 
 impl PanelFiles {
-    pub(crate) fn of<U: 'static>(panel: &Panel<U>) -> Self {
+    pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Self {
         let mut files = vec![panel.files_disk.clone()];
         for resource in &panel.resources {
             let named = [
@@ -109,7 +111,16 @@ impl Pruned {
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
-pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel::Result<u8> {
+pub async fn prune(panels: Inject<Panels>, console: &mut Console) -> laravel::Result<u8> {
+    let mut failed = false;
+    for files in panels.files() {
+        failed |= prune_panel(&files, console).await;
+    }
+    Ok(u8::from(failed))
+}
+
+/// Prunes one panel's files and old activity, and says whether a part of it failed.
+async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
     let mut pruned = Pruned::default();
     let upload_lifetime = UPLOAD_LIFETIME_HOURS * 3600;
     prune_directory(
@@ -179,7 +190,7 @@ pub async fn prune(files: Inject<PanelFiles>, console: &mut Console) -> laravel:
             }
         }
     }
-    Ok(u8::from(failed))
+    failed
 }
 
 /// The smallest id of an import that started `seconds` before the moment `now`, in milliseconds

@@ -5,6 +5,7 @@ use laravel::prelude::*;
 use serde_json::Value;
 
 use crate::Panel;
+use crate::PanelId;
 use crate::form::OPTIONS_LIMIT;
 use crate::http::PanelUser;
 use crate::resource::RecordOptions;
@@ -21,8 +22,8 @@ use crate::schema::SelectOption;
 /// The user must be allowed to `view_any` the resource's records, as on its list page, and the
 /// related model's records by its resource in the panel, whose query scope the options keep to.
 /// A filter that the table withholds from the user, or any other filter, is a `404`.
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, filter)): Params<(String, String)>,
     request: Request,

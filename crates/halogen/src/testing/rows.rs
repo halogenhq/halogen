@@ -10,7 +10,7 @@ use crate::export::{ExportFormat, ExportRequest};
 use crate::http::PanelUser;
 use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
-use crate::{ModelColumn, ModelResource, Panel, Resource};
+use crate::{ModelColumn, ModelResource, Resource};
 
 /// Which header of an import's file each of the import's columns reads, as the import dialog maps
 /// them, typed by the model's columns:
@@ -140,7 +140,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     where
         R: Resource<U> + ModelResource<User = U> + Default,
     {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = &**panel.find(R::default().slug())?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
@@ -226,7 +226,7 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         R: Resource<U> + ModelResource<User = U> + Default,
         T: TableOf<R::Model>,
     {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()?;
         let resource = panel.find(R::default().slug())?;
         if !resource.can(user, ResourceAbility::Export).await? {

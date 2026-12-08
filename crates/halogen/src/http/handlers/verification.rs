@@ -9,8 +9,10 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::session::Session;
 
+use crate::PanelId;
 use crate::http::handlers::dashboard;
 use crate::http::{PanelUser, throttle};
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 
@@ -30,13 +32,13 @@ pub(crate) struct Verification<U> {
 }
 
 impl<U> Verification<U> {
-    pub(crate) fn new() -> Self
+    pub(crate) fn new<I: PanelId>() -> Self
     where
         U: PanelUser + MustVerifyEmail,
         for<'a> &'a U: Into<Address>,
     {
         Self {
-            routes: routes::<U>,
+            routes: routes::<U, I>,
             is_verified: U::has_verified_email,
         }
     }
@@ -50,19 +52,19 @@ impl<U> Clone for Verification<U> {
 
 impl<U> Copy for Verification<U> {}
 
-fn routes<U>(route: &mut Router)
+fn routes<U, I: PanelId>(route: &mut Router)
 where
     U: PanelUser + MustVerifyEmail,
     for<'a> &'a U: Into<Address>,
 {
-    route.get("/verify-email", notice::<U>);
-    route.post("/verify-email", resend::<U>);
+    route.get("/verify-email", notice::<U, I>);
+    route.post("/verify-email", resend::<U, I>);
 }
 
 /// The prompt to verify the user's email address, `GET {panel}/verify-email`. A verified user goes on
 /// to the page they asked for. After a save of the profile, it sends a link first.
-pub async fn notice<U>(
-    panel: Inject<Panel<U>>,
+pub async fn notice<U, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     verification: EmailVerification<U>,
     session: Session,
@@ -72,7 +74,7 @@ where
     for<'a> &'a U: Into<Address>,
 {
     if user.has_verified_email() {
-        return Ok(Redirect::intended(dashboard::show::<U>, ()).into_response());
+        return Ok(Redirect::intended(dashboard::show::<U, I>, ()).into_response());
     }
     if session.pull::<bool>(SEND_LINK).unwrap_or_default() {
         verification.send_link(&user).await?;
@@ -89,8 +91,8 @@ where
 
 /// Sends the user a new link, `POST {panel}/verify-email`, twice a minute at most. A verified user
 /// goes on to the page they asked for.
-pub async fn resend<U>(
-    panel: Inject<Panel<U>>,
+pub async fn resend<U, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     verification: EmailVerification<U>,
 ) -> laravel::Result<Redirect>
@@ -99,7 +101,7 @@ where
     for<'a> &'a U: Into<Address>,
 {
     if user.has_verified_email() {
-        return Ok(Redirect::intended(dashboard::show::<U>, ()));
+        return Ok(Redirect::intended(dashboard::show::<U, I>, ()));
     }
     let id = serde_json::to_value(user.auth_id())?;
     throttle(
@@ -113,7 +115,7 @@ where
     Ok(Redirect::back())
 }
 
-fn sent<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<()> {
+fn sent<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<()> {
     Notification::new(panel.trans("auth.email_verification.sent", &[]))
         .status(Status::Success)
         .send()

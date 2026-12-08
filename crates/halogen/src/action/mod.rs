@@ -81,7 +81,7 @@ mod definition;
 mod force_delete;
 pub(crate) mod form_action;
 mod group;
-mod impersonate;
+pub(crate) mod impersonate;
 pub(crate) mod input;
 pub(crate) mod key_binding;
 mod modal;
@@ -134,11 +134,13 @@ pub(crate) use self::url::kebab_case;
 use self::url::{UrlFn, safe_url};
 pub(crate) use self::user_menu::MenuAction;
 pub use self::user_menu::UserMenuAction;
+use crate::PanelId;
 use crate::auth::confirmation;
 use crate::form::state::live_fields_problem;
 use crate::form::{FileRules, Form, Operation, StoredFiles, has_uploads, store_files, upload_rules};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
+use crate::panel::AnyPanel;
 pub use crate::relation_manager::{
     AssociateAction, AttachAction, CreateAction, DetachAction, DetachBulkAction, DissociateAction, DissociateBulkAction,
 };
@@ -660,9 +662,15 @@ pub(crate) trait Translate {
     fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String;
 }
 
-impl<U: PanelUser> Translate for Panel<U> {
+impl<U: PanelUser> Translate for AnyPanel<U> {
     fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String {
-        Panel::trans(self, key, replacements)
+        AnyPanel::trans(self, key, replacements)
+    }
+}
+
+impl<U: PanelUser, I: PanelId> Translate for Panel<U, I> {
+    fn trans(&self, key: &str, replacements: &[(&str, &dyn std::fmt::Display)]) -> String {
+        AnyPanel::trans(self, key, replacements)
     }
 }
 
@@ -1548,7 +1556,7 @@ impl<R: ModelResource<User: PanelUser>> RecordAction<R> {
         if current.is_some_and(|current| version_text(current) == sent) {
             return Ok(());
         }
-        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         Err(laravel::abort_with(
             409,
             panel.trans("actions.changed_since_opened", &[("label", &model_label)]),
@@ -1591,7 +1599,7 @@ async fn throttle<U: PanelUser>(rate_limit: Option<&RateLimit>, user: &U, scope:
     let (path, actor) = crate::macro_support::origin(user)?;
     let key = format!("halogen.action:{path}|{scope}|{actor}");
     let Some(notification) = &rate_limit.notification else {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         return crate::http::throttle(&panel, &key, rate_limit.limit).await;
     };
     let Err(too_many) = rate_limit::attempt(&key, rate_limit.limit).await? else {

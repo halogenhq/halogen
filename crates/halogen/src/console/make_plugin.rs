@@ -89,7 +89,11 @@ pub(crate) fn make(
         ),
         false => (renderer.path, vec!["AssetModule"]),
     };
-    halogen.extend(["Panel", "Plugin"]);
+    // A crate's plugin serves any panel, whatever its ID type.
+    match as_crate {
+        true => halogen.extend(["Panel", "PanelId", "Plugin"]),
+        false => halogen.extend(["Panel", "Plugin"]),
+    }
     let mut uses = vec![format!("use halogen::{{{}}};", halogen.join(", "))];
     match as_crate {
         false => uses.push("use laravel::config::Section;".into()),
@@ -427,7 +431,7 @@ mod tests {
             "{lib}"
         );
         assert!(
-            lib.contains("impl<U: Authenticatable + Serialize> Plugin<U> for LinkChecker {"),
+            lib.contains("impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for LinkChecker {"),
             "{lib}"
         );
         assert!(

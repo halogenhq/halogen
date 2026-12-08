@@ -7,7 +7,7 @@ use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
 use crate::http::PanelUser;
 use crate::resource::{RecordAbility, SoftDeletes};
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, Panel};
+use crate::{Color, Icon};
 
 /// Deletes a record in the trash from the database, after the user confirms, for the users whom the
 /// policy's `force_delete` allows, then goes to the list. It shows on the records in the trash alone,
@@ -47,7 +47,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for ForceDeleteAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::force_delete(user, record).await?;
-        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         Ok(ActionResult::success(panel.trans("resources.force_deleted", &[])).redirect(R::index_url()?))
     }
 }

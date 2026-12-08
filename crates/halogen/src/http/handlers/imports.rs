@@ -4,6 +4,7 @@ use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
@@ -38,8 +39,8 @@ pub struct StoreImport {
 /// The policy's `import`, or else its `create`, must let the user import, before anything else is
 /// read: each row is then authorized as the create or the update that it is. Each user starts at most
 /// five imports a minute.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params(slug): Params<String>,
     Valid(input): Valid<StoreImport>,
@@ -120,6 +121,7 @@ fn megabytes(bytes: u64) -> u64 {
 }
 
 pub mod example {
+    use crate::PanelId;
     use laravel::http::Download;
     use laravel::prelude::*;
 
@@ -132,8 +134,8 @@ pub mod example {
     /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/import/example`,
     /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
     /// as it does who may import.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params(slug): Params<String>,
     ) -> laravel::Result<Response> {
@@ -152,6 +154,7 @@ pub mod example {
 }
 
 pub mod failures {
+    use crate::PanelId;
     use laravel::prelude::*;
 
     use crate::Panel;
@@ -166,8 +169,8 @@ pub mod failures {
     /// sent. The file sits in the user's own directory for the resource, so that another user's is a
     /// `404`, as is one of a resource whose records the user may no longer import, even through the
     /// URL of a resource whose records they may.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, import)): Params<(String, String)>,
     ) -> laravel::Result<Response> {

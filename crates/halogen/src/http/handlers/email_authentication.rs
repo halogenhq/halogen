@@ -5,11 +5,13 @@
 
 use laravel::prelude::*;
 
+use crate::PanelId;
 use crate::auth::multi_factor_authentication::{self as mfa, EmailManagement};
 use crate::auth::{Challenge, MultiFactorAuthenticationProvider};
 use crate::http::PanelUser;
 use crate::http::handlers::app_authentication::invalid;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
+use crate::panel::AnyPanel;
 use crate::{Notification, Panel, Status};
 
 #[laravel::input]
@@ -21,8 +23,8 @@ pub struct EmailCode {
 
 /// Turns email authentication on, `POST {panel}/multi-factor-authentication/email`, with the code
 /// mailed last.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -45,8 +47,8 @@ pub async fn store<U: PanelUser>(
 
 /// Turns email authentication off, `DELETE {panel}/multi-factor-authentication/email`, with the code
 /// mailed last.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -66,7 +68,7 @@ pub async fn destroy<U: PanelUser>(
 
 /// The panel's email authentication, without which its routes answer `404`.
 pub(crate) fn email<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
 ) -> laravel::Result<(&dyn MultiFactorAuthenticationProvider<U>, &EmailManagement<U>)> {
     let mfa = multi_factor_authentication(panel)?;
     match (mfa.provider_by_id("email"), &mfa.email) {
@@ -77,7 +79,7 @@ pub(crate) fn email<U: PanelUser>(
 
 /// Checks `code` against the code mailed last, after counting it against the challenge's attempts.
 async fn verify<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     provider: &dyn MultiFactorAuthenticationProvider<U>,
     user: &U,
     session: &str,

@@ -16,13 +16,14 @@ use ts_rs::TS;
 
 use super::chart::{ChartFilter, filter_value};
 use super::table::{self, TableDefaults};
+use crate::Resource;
 use crate::action::Input;
 use crate::http::PanelUser;
 use crate::model_column::HasQuery;
+use crate::panel::AnyPanel;
 use crate::relation_manager::{ModelQuery, scoped_query};
 use crate::resource::{BoxAbility, BoxFuture, TableQuery};
 use crate::schema::{self, ColumnSpan, ContainerSize, Responsive};
-use crate::{Panel, Resource};
 
 /// A widget of the dashboard or of a resource's page: a stats overview, a chart, a table of a
 /// resource's records, or a component of the host's asset module, which its [`Content`](Self::Content)
@@ -227,7 +228,7 @@ impl WidgetPage {
 /// What a widget's [`content`](Widget::content) reads: the user, the dashboard's validated filters,
 /// and the page it shows on.
 pub struct Context<'a, W: Widget + ?Sized> {
-    panel: &'a Panel<W::User>,
+    panel: &'a AnyPanel<W::User>,
     user: &'a W::User,
     filters: &'a W::Filters,
     location: &'a Location,
@@ -248,6 +249,12 @@ impl<W: Widget + ?Sized> Context<'_, W> {
     /// The user the widget shows to.
     pub fn user(&self) -> &W::User {
         self.user
+    }
+
+    /// Whether the widget shows in the panel `P`, as in `ctx.is_panel::<Write>()`, for a widget that
+    /// several panels' dashboards show and that differs by panel.
+    pub fn is_panel<P: crate::PanelId>(&self) -> bool {
+        self.panel.id.is::<P>()
     }
 
     /// The dashboard's filters, validated by the fields of its filters form.
@@ -389,9 +396,9 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
     }
 }
 
-type ContentFn<U, F> = fn(Arc<Panel<U>>, U, Arc<F>, Location, String) -> BoxFuture<'static, Data>;
+type ContentFn<U, F> = fn(Arc<AnyPanel<U>>, U, Arc<F>, Location, String) -> BoxFuture<'static, Data>;
 
-type HeadingFn<U, F> = fn(&Panel<U>, &U, &F, &Location, &str) -> Option<String>;
+type HeadingFn<U, F> = fn(&AnyPanel<U>, &U, &F, &Location, &str) -> Option<String>;
 
 /// A widget as [`Widgets`] lists it, with its options and its type erased.
 pub struct WidgetConfiguration<U, F = ()> {
@@ -524,7 +531,7 @@ impl<U: PanelUser, F: Input + Sync> Default for Widgets<U, F> {
 }
 
 fn content<W: Widget>(
-    panel: Arc<Panel<W::User>>,
+    panel: Arc<AnyPanel<W::User>>,
     user: W::User,
     filters: Arc<W::Filters>,
     location: Location,
@@ -543,7 +550,7 @@ fn content<W: Widget>(
 }
 
 fn heading<W: Widget>(
-    panel: &Panel<W::User>,
+    panel: &AnyPanel<W::User>,
     user: &W::User,
     filters: &W::Filters,
     location: &Location,
@@ -589,7 +596,7 @@ impl<U, F> WidgetConfiguration<U, F> {
 impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     /// Whether `user` may see the widget: its `can_view` allows them, and a table's resource lets them
     /// list its records.
-    async fn can_view(&self, panel: &Panel<U>, user: &U) -> laravel::Result<bool> {
+    async fn can_view(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<bool> {
         if let Some(ability) = &self.options.can_view
             && !ability.check(user).await?.allowed()
         {
@@ -607,7 +614,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     /// The listeners that reload the widget's data in a panel that broadcasts: the channels of the
     /// resources of its table and of the models it is [live](WidgetOptions::live) on, among those
     /// whose records `user` may list.
-    async fn listeners(&self, panel: &Panel<U>, user: &U) -> laravel::Result<Vec<LiveListener>> {
+    async fn listeners(&self, panel: &AnyPanel<U>, user: &U) -> laravel::Result<Vec<LiveListener>> {
         let mut listeners = Vec::new();
         if !crate::broadcast::is_connected(panel) {
             return Ok(listeners);
@@ -624,7 +631,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
 
     fn schema(
         &self,
-        panel: &Panel<U>,
+        panel: &AnyPanel<U>,
         user: &U,
         filters: &F,
         location: &Location,
@@ -669,7 +676,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
     /// The widget's data for `user`, from the cache when the widget caches it.
     async fn data(
         &self,
-        panel: Arc<Panel<U>>,
+        panel: Arc<AnyPanel<U>>,
         user: U,
         filters: Arc<F>,
         location: Location,
@@ -700,7 +707,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
 async fn resolve<U: PanelUser, F>(
     content: ContentFn<U, F>,
     name: &str,
-    panel: Arc<Panel<U>>,
+    panel: Arc<AnyPanel<U>>,
     user: U,
     filters: Arc<F>,
     location: Location,
@@ -725,7 +732,7 @@ async fn resolve<U: PanelUser, F>(
 /// has neither, so that no reload can reach its content. A page checks again on every request,
 /// partial reloads included.
 pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     widgets: &[WidgetConfiguration<U, F>],
     filters: Arc<F>,
@@ -788,7 +795,7 @@ pub(crate) fn placement_problems<U>(
 /// The props of the widgets of `resource`'s page at `location`: `headerWidgets` and `footerWidgets`,
 /// the schemas of those that `user` may see, and their data (see [`props`]).
 pub(crate) async fn resource_props<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     location: Location,

@@ -6,14 +6,15 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::widget::{Data, DataKind, WidgetContent, sealed};
+use crate::ModelResource;
 use crate::http::PanelUser;
 use crate::model_column::{HasQuery, IntoModelColumns, ModelColumn};
+use crate::panel::AnyPanel;
 use crate::relation_manager::ModelQuery;
 use crate::resource::{IndexRecords, Narrowing, TableQuery};
 use crate::schema::props::SortLevel;
 use crate::schema::{self, ColumnSpan, Responsive};
 use crate::table::{FilterValue, SortDirection};
-use crate::{ModelResource, Panel};
 
 /// A widget of the records of the resource `R`, in `R`'s own table: its columns, search, sort,
 /// filters and pagination, and its records those of `R`'s query scope for the user, whom `R`'s policy
@@ -199,7 +200,7 @@ pub(crate) struct TablePage {
 /// for, from `defaults` where it sets nothing. A resource that doesn't let `user` list its records
 /// is a `403`.
 pub(crate) async fn page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     defaults: TableDefaults,
     query_string: &str,

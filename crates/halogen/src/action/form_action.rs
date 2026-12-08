@@ -440,7 +440,7 @@ impl<'a> FormActions<'a> {
         crate::auth::confirmation::require::<U>(action, None).await?;
         super::throttle(server.rate_limit.as_ref(), user, &format!("form:{scope}|{name}")).await?;
         let mut state = self.reach.state(input);
-        let panel = laravel::resolve::<crate::Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let (notification, redirect) = (server.handle)(&mut state, erased).await?.into_visit(&*panel)?;
         Ok(FormActionResult {
             patch: self.reach.patch(state),

@@ -1188,7 +1188,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         )),
         Some(hook) => {
             let name = &hook.sig.ident;
-            Ok(quote!(::core::option::Option::Some(#resource::#name(record).url::<#user>(&#labels.slug)?)))
+            Ok(
+                quote!(::core::option::Option::Some(::halogen::macro_support::current_url::<#user, _>(
+                #resource::#name(record),
+                &#labels.slug,
+                false,
+            )?)),
+            )
         }
         None => Ok(quote!(::core::option::Option::None)),
     };
@@ -5970,9 +5976,9 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
     } = *context;
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
         // A simple resource's list opens its create and edit modals.
-        let page_url = match args.simple {
-            true => quote!(simple_url),
-            false => quote!(url),
+        let (page_url, simple) = match args.simple {
+            true => (quote!(simple_url), quote!(true)),
+            false => (quote!(url), quote!(false)),
         };
         return Nesting {
             scope_items: quote! {
@@ -5996,10 +6002,18 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 }
             },
             urls: quote! {
-                /// The URL of one of the resource's pages, as in
+                /// The URL of one of the resource's pages in the panel `Admin`, as in
                 /// `PostResource::url(ResourcePage::Edit(&post.id))`.
                 pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
-                    page.#page_url::<#user>(&#labels.slug)
+                    Self::url_in::<::halogen::Admin>(page)
+                }
+
+                /// The URL of one of the resource's pages in the panel `W`, as in
+                /// `PostResource::url_in::<Write>(ResourcePage::Edit(&post.id))`.
+                pub fn url_in<W: ::halogen::PanelId>(
+                    page: ::halogen::ResourcePage<'_, RouteKey>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    page.#page_url::<#user, W>(&#labels.slug)
                 }
 
                 /// The URL of the create page, starting the fields that `fill` sets with its values, as in
@@ -6011,7 +6025,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                     let mut data = ::halogen::form::FormData::new();
                     fill(&mut data);
                     ::core::result::Result::Ok(::halogen::macro_support::fill_url(
-                        ::halogen::ResourcePage::<RouteKey>::Create.url::<#user>(&#labels.slug)?,
+                        ::halogen::ResourcePage::<RouteKey>::Create.url::<#user, ::halogen::Admin>(&#labels.slug)?,
                         data,
                     ))
                 }
@@ -6022,7 +6036,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 /// action without a modal, so that a link never runs one.
                 pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
                     ::core::result::Result::Ok(::halogen::macro_support::action_url(
-                        ::halogen::ResourcePage::<RouteKey>::Index.url::<#user>(&#labels.slug)?,
+                        ::halogen::ResourcePage::<RouteKey>::Index.url::<#user, ::halogen::Admin>(&#labels.slug)?,
                         A::NAME,
                         key,
                     ))
@@ -6030,7 +6044,11 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
             },
             record_urls: quote! {
                 fn index_url() -> ::laravel::Result<::std::string::String> {
-                    #resource::url(::halogen::ResourcePage::Index)
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(
+                        ::halogen::ResourcePage::Index,
+                        &#labels.slug,
+                        #simple,
+                    )
                 }
 
                 fn record_url(
@@ -6038,10 +6056,11 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                     page: ::halogen::macro_support::RecordPage,
                 ) -> ::laravel::Result<::std::string::String> {
                     let key = ::halogen::macro_support::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
-                    #resource::url(match page {
+                    let page = match page {
                         ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
                         ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(&key),
-                    })
+                    };
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(page, &#labels.slug, #simple)
                 }
             },
             resource_methods: TokenStream::new(),

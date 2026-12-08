@@ -15,12 +15,14 @@ use laravel::config::queue::ConnectionConfig;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
+use crate::panel::Panels;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
+use crate::{Panel, PanelId};
 
 /// How many rows a table holds before its list should page without counting them.
 pub(crate) const LARGE_TABLE: u64 = 100_000;
@@ -221,7 +223,7 @@ type BoxCheckup = Arc<dyn Fn() -> BoxFuture<'static, Report> + Send + Sync>;
 pub(crate) struct PanelDoctor(BoxCheckup);
 
 impl PanelDoctor {
-    pub(crate) fn of<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         let panel = panel.clone();
         Self(Arc::new(move || {
             let panel = panel.clone();
@@ -230,7 +232,7 @@ impl PanelDoctor {
     }
 }
 
-async fn checkup<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<Report> {
+async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
     let mut report = Report {
         panel: panel_findings(panel).await,
         resources: Vec::new(),
@@ -261,7 +263,7 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
 /// notifications and saved views that the database lacks, and the files disk that the panel can't
 /// write to.
-async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
+async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
@@ -354,43 +356,50 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
 }
 
-/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the checks find no problem,
-/// and `503` when they find one.
-pub(crate) async fn ready(doctor: Inject<PanelDoctor>) -> laravel::Result<StatusCode> {
-    Ok(match (doctor.0)().await?.count() {
+/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the panel's checks find no
+/// problem, and `503` when they find one.
+pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<StatusCode> {
+    Ok(match checkup(&panel).await?.count() {
         0 => StatusCode::NO_CONTENT,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     })
 }
 
-/// Check the panel: each resource against its model's table, with the policy method of each
+/// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development. It reports and
 /// fails only with `--strict`.
 #[command("halogen:doctor")]
 pub async fn doctor(
-    doctor: Inject<PanelDoctor>,
+    panels: Inject<Panels>,
     /// Exit with a failure when there is a problem.
     #[arg(long)]
     strict: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let report = (doctor.0)().await?;
-    console.info("Panel");
-    report_findings(console, &report.panel);
-    for resource in &report.resources {
+    let doctors = panels.doctors();
+    let mut count = 0;
+    for (id, doctor) in &doctors {
+        let report = (doctor.0)().await?;
+        match doctors.len() {
+            1 => console.info("Panel"),
+            _ => console.info(format!("Panel `{id}`")),
+        }
+        report_findings(console, &report.panel);
+        for resource in &report.resources {
+            console.new_line();
+            console.info(format!("Resource `{}`", resource.slug));
+            console.table(
+                ["Ability", "Policy method"],
+                resource
+                    .policy
+                    .iter()
+                    .map(|(ability, method)| [*ability, method.as_str()]),
+            );
+            report_findings(console, &resource.findings);
+        }
         console.new_line();
-        console.info(format!("Resource `{}`", resource.slug));
-        console.table(
-            ["Ability", "Policy method"],
-            resource
-                .policy
-                .iter()
-                .map(|(ability, method)| [*ability, method.as_str()]),
-        );
-        report_findings(console, &resource.findings);
+        count += report.count();
     }
-    console.new_line();
-    let count = report.count();
     if count == 0 {
         console.success("No problems found.");
         return Ok(0);

@@ -71,7 +71,9 @@ mod store;
 mod widgets;
 
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
+use serde::Serialize;
 
 pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
 pub use self::batches::BatchAssertions;
@@ -133,12 +135,13 @@ pub mod prelude {
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.
 pub trait InteractsWithHalogen {
-    /// The panel mounted at `/admin`. Call [`TestPanel::path`] for a panel mounted elsewhere.
-    fn halogen<U>(&self) -> TestPanel<'_, U>;
+    /// The panel [`Admin`](crate::Admin), at the path that it registered. Call
+    /// [`TestPanel::panel`] for another, as in `app.halogen().panel::<Write>()`.
+    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U>;
 }
 
 impl InteractsWithHalogen for Application {
-    fn halogen<U>(&self) -> TestPanel<'_, U> {
+    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U> {
         TestPanel::new(self)
     }
 }

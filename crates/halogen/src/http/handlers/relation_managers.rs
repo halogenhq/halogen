@@ -18,8 +18,10 @@ use serde_json::{Map, Value};
 use super::action_runs::sent_version;
 use super::bulk_action_runs::{BulkActionRun, bulk_response, refuses_all, selected_keys};
 use super::resources::{default_labels, form_schema, hide_fields, option_labels, respond, respond_with};
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
+use crate::panel::AnyPanel;
 use crate::relation_manager::{
     BoundRelation, LINKED, ManagerAction, RELATION, RelationManager, RelationManagerTab, prop_name, scoped_query,
 };
@@ -33,7 +35,7 @@ use crate::{Notification, Panel, Resource};
 /// edit page authorizes it. An unknown resource, record or relation is a `404`, and a user whom the
 /// owner's or the related resource's policy denies gets a `403`.
 async fn bind<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
     key: &str,
@@ -47,7 +49,7 @@ async fn bind<'a, U: PanelUser>(
 /// the owner's `view` alone, and the related policy authorizes each of its writes, as every
 /// manager's does.
 async fn bind_on<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
     key: &str,
@@ -76,7 +78,7 @@ async fn bind_on<'a, U: PanelUser>(
 
 /// The panel's resource of a manager's related model, which must let `user` list its records.
 pub(super) async fn related_resource<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     model: std::any::TypeId,
 ) -> laravel::Result<&'a dyn Resource<U>> {
@@ -99,7 +101,7 @@ pub(super) async fn related_resource<'a, U: PanelUser>(
 /// shows, so that counting doesn't hold up the visit; `relationManagersCombined` tells the page to
 /// show the form as the first of the tabs.
 pub(super) async fn manager_props<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -173,7 +175,7 @@ pub(super) async fn manager_props<U: PanelUser>(
 /// The badges of the tabs of `managers`, by relation, as each manager's `badge` counts them for the
 /// owner: none for a manager whose `badge` gives none.
 async fn badges<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     key: &str,
@@ -198,7 +200,7 @@ async fn badges<U: PanelUser>(
 /// gives it of a resource's own records. The manager is bound, and the record found and authorized,
 /// as for a run of the action. None without `relation`.
 pub(super) fn modal_prop<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,
@@ -255,7 +257,7 @@ pub(super) struct ManagerPage {
 
 /// `manager`'s table for `query_string`, its own query string.
 pub(super) async fn manager_page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     manager: &dyn BoundRelation<U>,
     query_string: &str,
@@ -334,8 +336,8 @@ pub(super) async fn manager_page<U: PanelUser>(
 /// Creates a related record from the manager's create modal, `POST .../relations/{relation}`, with the
 /// owner's key filled in, then goes back to the page. A Precognition request, such as a wizard step's,
 /// validates the input and writes nothing (D29).
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, relation)): Params<(String, String, String)>,
     Json(input): Json<Map<String, Value>>,
@@ -355,7 +357,7 @@ pub async fn store<U: PanelUser>(
 
 /// The toast of a record that a manager's modal saved: the one that the manager's hook gives, or
 /// else `message`.
-fn modal_toast<U: PanelUser>(panel: &Panel<U>, saved: &SavedRecord, message: &str) -> Option<Notification> {
+fn modal_toast<U: PanelUser>(panel: &AnyPanel<U>, saved: &SavedRecord, message: &str) -> Option<Notification> {
     saved
         .notification
         .clone()
@@ -378,8 +380,8 @@ fn offers(actions: &[schema::ActionItem], name: &str) -> bool {
 /// from the View page too, so it binds the manager as that page does. A record whose form the
 /// manager's `form_locked` locks comes with its `lockedForm`: every field read-only, under the
 /// reason, which the modal shows in place of the manager's form.
-pub async fn edit<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn edit<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
     request: Request,
@@ -423,8 +425,8 @@ pub async fn edit<U: PanelUser>(
 /// Updates a related record from the manager's edit modal, `PATCH .../relations/{relation}/{related}`,
 /// then goes back to the page. A save that another overtook goes back with the `conflict` to merge,
 /// as the edit page's does (D24). A Precognition request validates the input and writes nothing.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     Params((slug, key, relation, related_key)): Params<(String, String, String, String)>,
     Json(mut input): Json<Map<String, Value>>,
@@ -472,8 +474,8 @@ pub mod actions {
     /// action that the manager's rows don't have is a `404`. A Precognition request, such as a
     /// wizard step's, validates the input and runs nothing (D29). An error of the action's own
     /// `handle` shows its message as a danger toast, as a resource's action's does.
-    pub async fn store<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, relation, related_key, action)): Params<(String, String, String, String, String)>,
         request: Request,
@@ -541,8 +543,8 @@ pub mod bulk_actions {
     /// Each record is one of the owner's related records in the related resource's scope, and the
     /// action's own `authorize` and, for one that changes it, the related policy's `update` must
     /// allow it; the others are rejected.
-    pub async fn store<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, relation, action)): Params<(String, String, String, String)>,
         input: ValidRequest<BulkActionRun>,
@@ -611,8 +613,8 @@ pub mod links {
     /// `GET .../relations/{relation}/actions/{action}/fields/records/options?search=..`, as
     /// `[{ "value", "label" }]`: the records of the related resource's scope that the owner isn't
     /// related to yet, whose title contains the search. Any other field is a `404`.
-    pub async fn index<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn index<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, relation, action, field)): Params<(String, String, String, String, String)>,
         request: Request,
@@ -628,8 +630,8 @@ pub mod links {
     /// Runs a header action that links the records that its modal chose, `{ "records": [key, ..] }`,
     /// to the owner, `POST .../relations/{relation}/actions/{action}`, then goes back to the page. No
     /// record, or one that the action may not link, is a `422`.
-    pub async fn store<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn store<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, relation, action)): Params<(String, String, String, String)>,
         Json(input): Json<Map<String, Value>>,
@@ -665,8 +667,8 @@ fn query_value(request: &Request, name: &str) -> Option<String> {
 pub mod field_options {
     use super::*;
 
-    pub async fn index<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn index<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
         Params((slug, key, relation, field)): Params<(String, String, String, String)>,
         request: Request,

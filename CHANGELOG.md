@@ -77,9 +77,21 @@ All notable changes to this project are documented in this file. The format foll
   - An import runs on a durable workflow that goes on where it stopped, writes each row once, and keeps a failed run until `workflow:retry` resumes it or `halogen:prune` clears it.
   - A queued export freezes its records' keys at dispatch, so each record is in the file once, however the list's order moves while the jobs run.
 - **Activity log (P53):** `Panel::activity_log::<S>()` records every write, action and security event; a record's View page shows its timeline with the changes the viewer may see, and `activity_log_page(ability)` lists the panel's activity. `#[halogen::activity_log]`, `halogen:install --activity-log` and `activity_log_retention` for `halogen:prune`.
+- **Several panels (P16)**
+  - `halogen::PanelId` names a panel by a type: `Panel::new(access)` makes the panel `halogen::Admin`, and `.id::<Write>()` the panel `Write`, which the container holds as `Panel<User, Write>`, whose handlers are its own and which boots beside `/admin` with the same user type. The boot fails when two panels of one user type share an ID, or two panels a domain and a path, and when `.id` follows what is bound to the panel's ID, such as its pages.
+  - `Panel::domain("write.example.com")` mounts a panel on a host, and its URLs name it.
+  - `PostResource::url_in::<Write>(page)`, `SettingsPage::url_in::<Write>()` and `CalendarPage::url_in::<Write>()` link into another panel than `Admin`, and a run's redirect and a resource's `index_url` and `record_url` stay in the panel of the request.
+  - `Panel::page_with::<P>(|page| ..)` and `Panel::custom_page_with::<P>(|page| ..)` register one page type in several panels, each with its own slug, navigation label, group, sort and badge (`PageOptions`), under the page's one access check.
+  - `halogen::is_panel::<Write>()` tells an action's handler, a page's hook or a resource's query which panel serves the request, or the request that dispatched the job, and a widget's `Context::is_panel::<Write>()` which panel's dashboard shows it.
+  - `halogen:doctor` checks, and `halogen:prune` cleans, every panel of the application.
+  - `app.halogen().panel::<Write>()` sends the test kit's requests to another panel, at the path and on the domain that it registered.
 
 ### Changed
 
+- **Every handler, middleware and route function takes the panel's ID type,** as `Inject<Panel<User, Write>>`, and `ResourcePage::url::<U, P>(slug)` and `simple_url::<U, P>(slug)` name the panel. `Panel<User>` stays `Panel<User, Admin>`.
+- **A plugin is a plugin of a panel:** `Plugin<U, P: PanelId = Admin>` registers into `Panel<U, P>`, and a crate's plugin implements it for every `P`, as `make:halogen-plugin --crate` writes it.
+- **`halogen::store::url::<R, P>(page)` names the panel,** and `store::current_url::<R>(page)` links in the request's panel.
+- **`app.halogen()` finds the panel `Admin` at the path that it registered,** rather than at `/admin`.
 - **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
 - **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.
 - **A relation manager deletes its rows as the related resource does,** into the trash when that resource soft-deletes.
@@ -104,6 +116,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Removed
 
+- `TestPanel::path`, which `app.halogen().panel::<P>()` replaces.
 - `halogen::schema::Breakpoint` and `Breakpoints<T>`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace.
 - `useIsMobile` from `@halogenhq/react`, which `useIsBelow` replaces.
 - The `--input-border` token and its `border-input-border` utility.

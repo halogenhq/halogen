@@ -9,7 +9,9 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 
+use crate::PanelId;
 use crate::http::{PanelUser, throttle};
+use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::{Notification, Panel, Status};
 
@@ -28,8 +30,8 @@ pub struct UpdatePassword {
 
 /// Changes the user's password, `PUT {panel}/password`, after checking their current one. This
 /// device stays signed in, and the user's other sessions end.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     auth: Auth<U>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
@@ -92,7 +94,7 @@ impl<U> CurrentPasswordCheck<U> {
 }
 
 async fn is_current_password<U: PanelUser>(user: &U, password: &str) -> laravel::Result<bool> {
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     throttle_current_password(&panel, user).await?;
     Ok(match user.auth_password() {
         Some(hash) => laravel::hash::check(password, hash).await,
@@ -100,7 +102,7 @@ async fn is_current_password<U: PanelUser>(user: &U, password: &str) -> laravel:
     })
 }
 
-async fn throttle_current_password<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<()> {
+async fn throttle_current_password<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<()> {
     let id = serde_json::to_value(user.auth_id())?;
     throttle(
         panel,

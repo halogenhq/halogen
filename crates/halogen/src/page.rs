@@ -24,12 +24,13 @@ use crate::http::handlers::{form_action_runs, page_action_runs, pages};
 use crate::http::precognition::{HandlePrecognitiveRequests, Precognition};
 use crate::navigation::Badge;
 use crate::options::HasLabel;
+use crate::panel::AnyPanel;
 use crate::relation_manager::{ManagesRelation, OwnedBy, Owner, RelationManager, scoped_query};
 use crate::resource::{BoxFuture, Labels, TableQuery, key_segment};
 use crate::schema::{self, Icon, Version, Width};
 use crate::table::{Row, SourceQuery, Table, TableSource, source_problems};
 use crate::widgets::{TableDefaults, TableWidget, WidgetConfiguration, Widgets, table_page};
-use crate::{ModelResource, Panel, RecordAbility, Resource};
+use crate::{Admin, ModelResource, PanelId, RecordAbility, Resource};
 
 /// A schema page: a page of the panel besides the resources', such as its settings, built from the
 /// same fields, entries and layouts as a resource's form, which needs no Node in the host.
@@ -215,7 +216,20 @@ pub trait Page: PanelPage {
     where
         Self: Sized,
     {
-        laravel::url::route(pages::show::<Self>, ())
+        Self::url_in::<Admin>()
+    }
+
+    /// The page's absolute URL in the panel `W`, which registers it at a slug of its own with
+    /// [`Panel::page_with`](crate::Panel::page_with), as `CalendarPage::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        laravel::url::route(pages::show::<Self, W>, ())
     }
 }
 
@@ -300,7 +314,7 @@ impl<U: PanelUser> PageTable<U> {
     /// The table's data for `user` on the page at `slug`, from its own query in `query_string`.
     pub(crate) async fn data(
         self,
-        panel: &Panel<U>,
+        panel: &AnyPanel<U>,
         user: &U,
         slug: &str,
         query_string: &str,
@@ -462,10 +476,108 @@ pub(crate) struct Navigation {
     pub sort: Option<i32>,
 }
 
+/// The badge of a page's sidebar item for a user, which [`PageOptions::navigation_badge`] sets.
+pub(crate) type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync>;
+
+/// How one panel shows a page that several register, which [`Panel::page_with`] and
+/// [`Panel::custom_page_with`] configure: its slug, and its sidebar item's label, group, sort and
+/// badge, each the page's own unless set. The page's form, actions and access check are the same in
+/// every panel.
+///
+/// ```ignore
+/// Panel::new(PortalPolicy::view_portal)
+///     .id::<Write>()
+///     .custom_page_with::<CalendarPage>(|page| page.slug("meetups").navigation_label("Meetups").navigation_sort(2))
+/// ```
+///
+/// [`Panel::page_with`]: crate::Panel::page_with
+/// [`Panel::custom_page_with`]: crate::Panel::custom_page_with
+pub struct PageOptions<U> {
+    slug: Option<String>,
+    label: Option<&'static str>,
+    group: Option<&'static (dyn HasLabel + Sync)>,
+    sort: Option<i32>,
+    badge: Option<BoxBadge<U>>,
+}
+
+impl<U> PageOptions<U> {
+    pub(crate) fn new() -> Self {
+        Self {
+            slug: None,
+            label: None,
+            group: None,
+            sort: None,
+            badge: None,
+        }
+    }
+
+    /// The page's path segment in this panel, under its cluster's when it joins one.
+    pub fn slug(mut self, slug: impl Into<String>) -> Self {
+        self.slug = Some(slug.into());
+        self
+    }
+
+    /// The label of its sidebar item in this panel.
+    pub fn navigation_label(mut self, label: &'static str) -> Self {
+        self.label = Some(label);
+        self
+    }
+
+    /// The sidebar group of its item in this panel, such as `&Group::Events`.
+    pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
+        self.group = Some(group);
+        self
+    }
+
+    /// The place of its sidebar item in its group in this panel.
+    pub fn navigation_sort(mut self, sort: i32) -> Self {
+        self.sort = Some(sort);
+        self
+    }
+
+    /// The badge of its sidebar item in this panel, for each user, in place of the page's own:
+    ///
+    /// ```ignore
+    /// page.navigation_badge(|user: &User| Box::pin(async move { Ok(Some(Badge::new(open_meetups(user).await?))) }))
+    /// ```
+    pub fn navigation_badge<F>(mut self, badge: F) -> Self
+    where
+        F: for<'a> Fn(&'a U) -> BoxFuture<'a, Option<Badge>> + Send + Sync + 'static,
+    {
+        self.badge = Some(Arc::new(badge));
+        self
+    }
+
+    /// The page's path under the panel: the options' slug or else `slug`, under `cluster`'s path.
+    pub(crate) fn path(&self, slug: &str, cluster: Option<ClusterInfo>) -> String {
+        let slug = self.slug.as_deref().unwrap_or(slug);
+        cluster.map_or_else(|| slug.to_owned(), |cluster| cluster.path(slug))
+    }
+
+    /// `navigation`, with the options' label, group and sort in place of the page's.
+    pub(crate) fn navigation(&self, navigation: Navigation) -> Navigation {
+        Navigation {
+            label: self.label.unwrap_or(navigation.label),
+            icon: navigation.icon,
+            group: self.group.or(navigation.group),
+            sort: self.sort.or(navigation.sort),
+        }
+    }
+
+    /// The badge for `user` that the options set, if they set one.
+    pub(crate) fn badge<'a>(&'a self, user: &'a U) -> Option<BoxFuture<'a, Option<Badge>>> {
+        self.badge.as_ref().map(|badge| badge(user))
+    }
+}
+
 /// The page `P` with its form, its header actions and its widgets.
 pub(crate) struct Registered<P: Page> {
     /// The page's path under the panel.
     path: String,
+    /// How the panel shows it.
+    options: PageOptions<P::User>,
+    /// Adds its routes, as the panel's handlers that it was registered with.
+    routes: fn(&Self, &mut Router),
     form: Form<P::Data>,
     actions: PageActions<P>,
     header_widgets: Vec<WidgetConfiguration<P::User>>,
@@ -473,10 +585,12 @@ pub(crate) struct Registered<P: Page> {
 }
 
 impl<P: Page> Registered<P> {
-    /// Builds the page's form.
-    pub(crate) fn new() -> Self {
+    /// Builds the page's form for the panel `I`, which shows it as `options` say.
+    pub(crate) fn new<I: PanelId>(options: PageOptions<P::User>) -> Self {
         Self {
-            path: P::CLUSTER.map_or_else(|| P::SLUG.to_owned(), |cluster| cluster.path(P::SLUG)),
+            path: options.path(P::SLUG, P::CLUSTER),
+            options,
+            routes: Self::add_routes::<I>,
             form: P::components(Form::new()),
             actions: P::header_actions(PageActions::new()),
             header_widgets: P::header_widgets(Widgets::new()).into_vec(),
@@ -648,16 +762,20 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn navigation(&self) -> Option<Navigation> {
-        P::SHOULD_REGISTER_NAVIGATION.then_some(Navigation {
-            label: P::NAVIGATION_LABEL,
-            icon: P::NAVIGATION_ICON,
-            group: P::NAVIGATION_GROUP,
-            sort: P::NAVIGATION_SORT,
+        P::SHOULD_REGISTER_NAVIGATION.then(|| {
+            self.options.navigation(Navigation {
+                label: P::NAVIGATION_LABEL,
+                icon: P::NAVIGATION_ICON,
+                group: P::NAVIGATION_GROUP,
+                sort: P::NAVIGATION_SORT,
+            })
         })
     }
 
     fn navigation_badge<'a>(&'a self, user: &'a P::User) -> Option<BoxFuture<'a, Option<Badge>>> {
-        P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>)
+        self.options
+            .badge(user)
+            .or_else(|| P::navigation_badge(user).map(|badge| Box::pin(badge) as BoxFuture<'a, Option<Badge>>))
     }
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
@@ -706,24 +824,31 @@ impl<P: Page> AnyPage<P::User> for Registered<P> {
     }
 
     fn routes(&self, route: &mut Router) {
+        (self.routes)(self, route);
+    }
+}
+
+impl<P: Page> Registered<P> {
+    /// Adds the page's routes, to the handlers of the panel `I`.
+    fn add_routes<I: PanelId>(&self, route: &mut Router) {
         let path = format!("/{}", self.path);
-        route.get(&path, pages::show::<P>);
+        route.get(&path, pages::show::<P, I>);
         if P::HAS_SUBMIT {
             route
-                .patch(&path, pages::update::<P>)
+                .patch(&path, pages::update::<P, I>)
                 .middleware(HandlePrecognitiveRequests);
         }
         route
-            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P>)
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
             .middleware(HandlePrecognitiveRequests);
         if P::HAS_SUBMIT {
             route.post(
                 &format!("{path}/form-actions/{{action}}"),
-                form_action_runs::pages::store::<P>,
+                form_action_runs::pages::store::<P, I>,
             );
         }
         if P::HAS_DISCUSSIONS {
-            crate::http::handlers::discussions::page_routes::<P>(route, &path);
+            crate::http::handlers::discussions::page_routes::<P, I>(route, &path);
         }
     }
 }
@@ -921,7 +1046,7 @@ pub(crate) trait AnyRecordPage<U>: Send + Sync {
     /// `url`, the page.
     fn update<'a>(
         &'a self,
-        panel: &'a Panel<U>,
+        panel: &'a AnyPanel<U>,
         user: &'a U,
         resource: &'a dyn Resource<U>,
         key: &'a str,
@@ -1014,7 +1139,7 @@ where
 
     fn update<'a>(
         &'a self,
-        panel: &'a Panel<<P::Resource as ModelResource>::User>,
+        panel: &'a AnyPanel<<P::Resource as ModelResource>::User>,
         user: &'a <P::Resource as ModelResource>::User,
         resource: &'a dyn Resource<<P::Resource as ModelResource>::User>,
         key: &'a str,
@@ -1254,7 +1379,7 @@ pub(crate) enum ActivePage<'a> {
 /// The items of `resource`'s sub-navigation on `record`, whose route key is `key`, that `user` may
 /// open, with `active` marked.
 pub(crate) async fn sub_navigation<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     record: &(dyn Any + Send + Sync),
@@ -1331,7 +1456,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 /// The breadcrumbs of the page titled `page` of `record`, whose route key is `key`, under
 /// `resource`'s: its cluster's, when it joins one, its list, the record, then the page.
 pub(crate) fn record_breadcrumbs<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     resource: &dyn Resource<U>,
     record: &(dyn Any + Send + Sync),
     key: &str,

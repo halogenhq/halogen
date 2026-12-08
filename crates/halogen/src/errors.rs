@@ -7,7 +7,7 @@ use laravel::http::StatusCode;
 
 use crate::http::PanelUser;
 use crate::schema::{self, Status};
-use crate::{Notification, Panel};
+use crate::{Notification, Panel, PanelId};
 
 /// The panel's error notifications: on unless
 /// [`without_error_notifications`](Panel::without_error_notifications), with the wording that
@@ -85,7 +85,7 @@ pub(crate) fn debug_detail(error: &laravel::Error, debug: bool) -> Option<String
     })
 }
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Words the toast of a request that fails with `status`, in place of Halogen's own, as
     /// Filament's `registerErrorNotification` does:
     ///

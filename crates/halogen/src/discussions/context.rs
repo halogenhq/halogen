@@ -12,8 +12,9 @@ use super::DiscussionChanged;
 use super::store::ContextRef;
 use crate::http::PanelUser;
 use crate::page::AnyPage;
+use crate::panel::AnyPanel;
 use crate::resource::key_segment;
-use crate::{Panel, Resource, broadcast, schema};
+use crate::{Resource, broadcast, schema};
 
 /// How often an open sheet asks for new messages in a panel that doesn't broadcast, in seconds.
 const POLLING_INTERVAL: u32 = 10;
@@ -80,7 +81,7 @@ impl Context {
 /// The discussion of `resource`'s record whose key is `key`, when the resource has one and `user`
 /// may read it: the record is in their query scope and the policy lets them `view` or `update` it.
 pub(crate) async fn record<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: DiscussionKey<'_>,
@@ -111,7 +112,7 @@ pub(crate) async fn record<U: PanelUser>(
 
 /// The discussion of `page`, when it has one and `user` may open the page, which lets them post too.
 pub(crate) async fn page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     page: &dyn AnyPage<U>,
 ) -> laravel::Result<Option<Context>> {
@@ -136,7 +137,7 @@ pub(crate) async fn page<U: PanelUser>(
 /// The discussion that the table keys as `context_type` and `key`, as `user` may reach it now: the
 /// record's of the resource of that slug, or else the page's.
 pub(crate) async fn stored<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context_type: &str,
     key: &str,
@@ -153,7 +154,7 @@ pub(crate) async fn stored<U: PanelUser>(
 /// Adds the `discussion` prop of a record's View or edit page to `props`, for a user who may read
 /// the record's discussion.
 pub(crate) async fn record_props<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     route_key: &str,
@@ -172,7 +173,7 @@ pub(crate) async fn record_props<U: PanelUser>(
 
 /// Adds the `discussion` prop of the page of the type `page` to `props`, for a user who may open it.
 pub(crate) async fn page_props<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     page_type: TypeId,
     props: Props,
@@ -199,7 +200,7 @@ pub(crate) async fn page_props<U: PanelUser>(
 /// The prop of `context`'s discussion, as the button and the sheet read it: none once the user may
 /// no longer read it.
 async fn discussion<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     context: Option<Context>,
 ) -> laravel::Result<Option<schema::Discussion>> {
     let (Some(context), Some(discussions)) = (context, panel.discussions.as_ref()) else {
@@ -216,7 +217,7 @@ async fn discussion<U: PanelUser>(
 
 /// `prop`, live on the context's channel in a panel that broadcasts, where each message's
 /// [`DiscussionChanged`] reloads it.
-fn live<U>(panel: &Panel<U>, context: &Context, prop: inertia::Prop) -> inertia::Prop {
+fn live<U>(panel: &AnyPanel<U>, context: &Context, prop: inertia::Prop) -> inertia::Prop {
     match Channel::private(context.channel.clone()) {
         Ok(channel) if broadcast::is_connected(panel) => prop.live(inertia::on_channel::<DiscussionChanged>(channel)),
         _ => prop,

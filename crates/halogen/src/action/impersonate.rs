@@ -8,7 +8,7 @@ use super::{Action, ActionDefinition, ActionName, ActionResult};
 use crate::auth::{HasImpersonation, user_param};
 use crate::http::handlers::impersonations;
 use crate::resource::ModelResource;
-use crate::{Icon, Panel};
+use crate::{Icon, PanelId};
 
 /// How long the link that the run leads to works: the run itself sends the browser there.
 const LINK_SECONDS: i64 = 60;
@@ -47,7 +47,7 @@ where
     }
 
     async fn authorize(user: &U, record: &U) -> laravel::Result<Access> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let denied = |key| Ok(Access::deny(panel.trans(key, &[])));
         if !user.can_impersonate() {
             return denied("auth.impersonation.denied");
@@ -62,8 +62,15 @@ where
     }
 
     async fn handle(record: &mut U, _user: &U, _input: ()) -> laravel::Result<ActionResult> {
-        let link =
-            url::temporary_signed_route(impersonations::store::<U>, LINK_SECONDS.seconds(), user_param(record)?)?;
-        Ok(ActionResult::none().redirect_external(link))
+        let panel = crate::panel::current::<U>().await?;
+        let routes = panel
+            .impersonation
+            .ok_or_else(|| laravel::Error::msg("`ImpersonateAction` needs the panel's `impersonation()`"))?;
+        Ok(ActionResult::none().redirect_external((routes.link)(user_param(record)?)?))
     }
+}
+
+/// The signed link that starts impersonating the user `user` in the panel `I`, which the run leads to.
+pub(crate) fn link<U: HasImpersonation, I: PanelId>(user: String) -> laravel::Result<String> {
+    url::temporary_signed_route(impersonations::store::<U, I>, LINK_SECONDS.seconds(), user)
 }

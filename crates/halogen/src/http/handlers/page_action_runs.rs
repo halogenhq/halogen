@@ -1,8 +1,10 @@
 use laravel::prelude::*;
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::http::precognition::{self, Precognition};
 use crate::page::PanelPage;
+use crate::panel::AnyPanel;
 use crate::schema::Status;
 use crate::{ActionResult, Notification, Panel};
 
@@ -10,8 +12,8 @@ use crate::{ActionResult, Notification, Panel};
 /// with the modal's input as the JSON body, under the page's policy and the action's `authorize`,
 /// in the panel's database transaction when it has one (see [`PanelPage::transaction`]), then shows
 /// the action's toast and goes where it leads, or back (see [`respond`]).
-pub async fn store<P: PanelPage>(
-    panel: Inject<Panel<P::User>>,
+pub async fn store<P: PanelPage, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
     Params(action): Params<String>,
     Json(input): Json<Map<String, Value>>,
@@ -34,7 +36,7 @@ pub async fn store<P: PanelPage>(
 /// a `422` with the fields' errors, and a run over the action's rate limit a `429`. A Precognition
 /// request (D29) validates the input and runs nothing, answering `204` when it is valid.
 pub(super) fn respond<U: crate::http::PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     ran: laravel::Result<ActionResult>,
 ) -> laravel::Result<Response> {
     if Precognition::current().is_some() {
