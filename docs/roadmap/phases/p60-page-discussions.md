@@ -1,6 +1,6 @@
 # P60: Page discussions
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 8 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-09 and S-CA-10); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Page discussions); D55
 
@@ -47,11 +47,12 @@
 
 **T60.6 notes**
 - **Found by T60.3.** The goal's notifications go through P13's database notifications "with mail as the host configures it", and only the database delivers: `DiscussionChannel` stores each notification in the user's database notifications after its recheck, and nothing mails it. The host should choose, per panel, to mail a mention or a reply too, under the same recheck at delivery, with the same Open link. Demo: the editors of a post, who The Forge mails when a contributor asks them in a review thread.
+- **Built.** `Panel::discussion_mail([DiscussionReason::Mention | Reply])`. Once `DiscussionChannel` has stored a notification, it queues a `halogen::discussions::SendDiscussionEmail` (three attempts) that holds the user's key and the notification, not a rendered email: as the worker runs it, it loads the user again, checks the panel's access and the discussion's read access again, and only then sends the `DiscussionEmail` with the Open link of the page they reach then. A queued framework email would have kept the title and the excerpt past a revocation while it waited or retried. `DiscussionMailAssertions` reads the sent emails; `tests/posts/discussions.rs` checks the mail of a mention, a reviewer demoted before the delivery, and one demoted while his email waits (`queue::fake().only::<SendDiscussionEmail>()`).
 
 **Acceptance**
 - A contributor reads and posts in his own post's discussion and gets a `404` on another writer's (feature test).
 - A mention of a user who can't `view` the post sends no notification, and the author sees who wasn't notified (feature test).
-- A queued notification to a user who lost access before delivery is dropped (feature test with `queue::fake()`).
+- A queued notification to a user who lost access before delivery is dropped (feature test with `queue::fake()`), and so is a queued email to a user who lost access while it waited (feature test).
 - A second browser sees a new message without reloading, and the sheet announces it (E2E).
 - A message's body with `<script>` renders as text, and a `javascript:` link is dropped (Vitest and feature test).
 

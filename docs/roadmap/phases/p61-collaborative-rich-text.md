@@ -1,6 +1,6 @@
 # P61: Collaborative rich text
 
-- **Status:** in progress
+- **Status:** review
 - **Effort:** about 9 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
 

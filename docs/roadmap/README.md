@@ -179,9 +179,9 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P56](phases/p56-generative-ui-and-assistant.md) | Generative UI and the assistant: an in-panel agent chat on the host's provider (v1); MCP App views and model-composed screens (after v1) | M6 (T56.4, T56.5, T56.7–T56.11), after v1 (T56.1–T56.3, T56.6) | P55, P44, P11, P49, P42, P18, P34, P47; P60, P38 for the chat | todo |
 | [P57](phases/p57-dev-time-mcp.md) | Dev-time MCP: docs, resource inspection, page schemas and the doctor for coding agents, through Laravel Boost | After v1 | P41, P19 (T19.2), P18 (T18.1); U33, U39, U40 for T57.5 | todo |
 | [P59](phases/p59-http-api.md) | HTTP API and API-only panels: opt-in exposure, preconditions, problem details, OpenAPI 3.1 | M6 | P54, P55, P8, P16, P49, P50, P26, P12, P39, P46 | todo |
-| [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | in progress |
-| [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | in progress |
-| [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | in progress |
+| [P60](phases/p60-page-discussions.md) | Page discussions: threads on records and pages, mentions and notifications that disclose nothing | M6 | P13, P38, P22, P34, P53, P31 | review |
+| [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | review |
+| [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | review |
 | [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | todo |
 | P21 | Launch | Launch | gate | todo |
 
