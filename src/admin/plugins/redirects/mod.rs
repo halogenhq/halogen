@@ -49,7 +49,8 @@ pub struct Redirects;
 
 impl Plugin<User> for Redirects {
     const ID: &'static str = "redirects";
-    const SCHEMA: u32 = halogen::schema::VERSION;
+    // The schema version that the bundle in `dist` was built for, which its module lists too.
+    const SCHEMA: u32 = 1;
     type Config = RedirectsConfig;
 
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
@@ -86,7 +87,8 @@ impl Plugin<User> for Redirects {
             .asset_module(
                 AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")
                     .components([RedirectsNotice::COMPONENT, BrokenLinksNotice::COMPONENT])
-                    .stylesheets(["redirects.css"]),
+                    .stylesheets(["redirects.css"])
+                    .schema(1),
             )
     }
 
