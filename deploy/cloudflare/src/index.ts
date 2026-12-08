@@ -3,6 +3,8 @@ import { DurableObject } from "cloudflare:workers";
 const PORT = 8080;
 // The container sleeps after ten minutes without a request; the next one starts a fresh, freshly seeded demo.
 const INACTIVITY_TIMEOUT_MS = 10 * 60 * 1000;
+// A demo in steady use never sleeps, so it is also reset an hour after it starts, for the next visitors.
+const RESET_INTERVAL_MS = 60 * 60 * 1000;
 // Migrating and seeding run before the server listens, so readiness can take a while.
 const READY_ATTEMPTS = 300;
 const FORWARDED_HEADERS = ["forwarded", "x-forwarded-for", "x-forwarded-host", "x-forwarded-port", "x-forwarded-prefix", "x-forwarded-proto"];
@@ -20,7 +22,10 @@ export class Forge extends DurableObject<Env> {
 		super(ctx, env);
 		const container = ctx.container;
 		if (container?.running) {
-			void ctx.blockConcurrencyWhile(() => container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS));
+			void ctx.blockConcurrencyWhile(async () => {
+				await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
+				if ((await ctx.storage.getAlarm()) === null) await ctx.storage.setAlarm(Date.now() + RESET_INTERVAL_MS);
+			});
 			this.observeExit();
 		}
 	}
@@ -42,6 +47,12 @@ export class Forge extends DurableObject<Env> {
 		const visitor = request.headers.get("cf-connecting-ip");
 		if (visitor) forwarded.headers.set("x-forwarded-for", visitor);
 		return this.ctx.container!.getTcpPort(PORT).fetch(forwarded);
+	}
+
+	// The next request starts a fresh, freshly seeded demo.
+	async alarm(): Promise<void> {
+		const container = this.ctx.container!;
+		if (container.running) await container.destroy();
 	}
 
 	private async startAndWaitForPort(origin: string): Promise<void> {
@@ -66,6 +77,7 @@ export class Forge extends DurableObject<Env> {
 					DEMO_LOGIN_PASSWORD: "password",
 				},
 			});
+			await this.ctx.storage.setAlarm(Date.now() + RESET_INTERVAL_MS);
 		}
 		this.observeExit();
 		await container.setInactivityTimeout(INACTIVITY_TIMEOUT_MS);
