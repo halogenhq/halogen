@@ -177,6 +177,11 @@
                 "columnSpan": {
                   "default": "full"
                 },
+                "disabledWhen": {
+                  "op": "eq",
+                  "field": "stage",
+                  "value": "ready"
+                },
                 "nullable": true,
                 "toolbarButtons": [
                   [
