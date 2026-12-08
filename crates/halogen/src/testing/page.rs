@@ -13,10 +13,10 @@ use serde_json::{Map, Value};
 use super::WidgetData;
 use crate::action::{ActionName, UrlAction};
 use crate::schema::props::{
-    AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps, AuthRequestPasswordResetProps,
-    AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps, DashboardProps, ErrorProps,
-    PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps, ResourcesRelatedProps,
-    ResourcesViewProps, SavedView, SavedViews,
+    ActivityIndexProps, AuthEmailVerificationPromptProps, AuthLoginProps, AuthMultiFactorChallengeProps,
+    AuthRequestPasswordResetProps, AuthResetPasswordProps, AuthSetUpRequiredMultiFactorAuthenticationProps,
+    DashboardProps, ErrorProps, PagesShowProps, ResourcesCreateProps, ResourcesEditProps, ResourcesIndexProps,
+    ResourcesRelatedProps, ResourcesViewProps, SavedView, SavedViews,
 };
 use crate::schema::{self, Color, Expr, Operation, Outcome, PageComponent, Status};
 use crate::widgets::{self, Widget};
@@ -1141,6 +1141,7 @@ impl<R> AssertableHalogenPage<R> {
             PageComponent::ResourcesEdit => read_props::<ResourcesEditProps>(props),
             PageComponent::ResourcesView => read_props::<ResourcesViewProps>(props),
             PageComponent::ResourcesRelated => read_props::<ResourcesRelatedProps>(props),
+            PageComponent::ActivityIndex => read_props::<ActivityIndexProps>(props),
         };
         if let Err(message) = read {
             self.fail(message);

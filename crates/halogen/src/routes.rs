@@ -9,10 +9,11 @@ use laravel::session::StartSession;
 use crate::cluster::InCluster;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications,
-    email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
-    form_states, imports, manifest, multi_factor_challenge, multi_factor_set_up, passwords, recovery_codes,
-    relation_managers, relation_pages, resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
+    action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard,
+    database_notifications, email_authentication, email_authentication_codes, exports, field_options, filter_options,
+    form_action_runs, form_states, imports, manifest, multi_factor_challenge, multi_factor_set_up, passwords,
+    recovery_codes, relation_managers, relation_pages, resource_action_runs, resources, saved_views, undo, uploads,
+    user_menu_actions,
 };
 use crate::http::middleware::{
     Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
@@ -62,6 +63,7 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let has_saved_views = panel.saved_views.is_some();
+    let has_activity_page = panel.activity_log.as_ref().is_some_and(|log| log.page.is_some());
     let host_routes = panel.routes.clone();
     let authenticated_routes = panel.authenticated_routes.clone();
     let channels = panel.broadcasting.then(|| crate::broadcast::channels(panel));
@@ -168,6 +170,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     route.delete("/database-notifications", database_notifications::all::destroy::<U>);
                     route.patch("/database-notifications/{id}", database_notifications::update::<U>);
                     route.delete("/database-notifications/{id}", database_notifications::destroy::<U>);
+                }
+                if has_activity_page {
+                    route.get("/activity", activity::index::<U>);
                 }
                 // A page's fixed path beats the resources' `/{resource}`, whose slugs the panel keeps apart.
                 for page in &pages {

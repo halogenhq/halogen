@@ -296,6 +296,7 @@ pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> l
     let panel = laravel::resolve::<Panel<U>>().await?;
     panel.access.check(user).await?.authorize()?;
     laravel::context::add_hidden(RUNNING, true);
+    laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
     let resource = panel.find(&run.resource)?;
     let related = panel.related_resources(&**resource);
     let keys = &run.keys;

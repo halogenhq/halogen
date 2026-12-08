@@ -17,6 +17,7 @@ use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
 use crate::action::PageActions;
+use crate::activity_log::{ActivityLog, ActivityLogStore};
 use crate::auth::{
     AuthRoutes, AuthSlugs, Login, MultiFactorAuthentication, PanelLogin, PanelRequestPasswordReset, PanelResetPassword,
     RequestPasswordReset, ResetPassword,
@@ -147,6 +148,8 @@ pub struct Panel<U> {
     pub(crate) database_notifications_polling_interval: Option<Duration>,
     /// Where the bell sits, which [`database_notifications_position`](Self::database_notifications_position) sets.
     pub(crate) database_notifications_position: DatabaseNotificationsPosition,
+    /// The panel's activity log, which [`activity_log`](Self::activity_log) turns on.
+    pub(crate) activity_log: Option<ActivityLog<U>>,
     /// Where the toasts show, which [`notifications_position`](Self::notifications_position) sets.
     pub(crate) notifications_position: NotificationsPosition,
     /// The store of the users' saved views of the lists, which [`saved_views`](Self::saved_views) chose.
@@ -261,6 +264,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             database_notifications: None,
             database_notifications_polling_interval: Some(DATABASE_NOTIFICATIONS_POLLING_INTERVAL),
             database_notifications_position: DatabaseNotificationsPosition::Topbar,
+            activity_log: None,
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
             middleware: MiddlewareGroup::new(),
@@ -1032,6 +1036,47 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Keeps the panel's activity log in the table of the model `S`, which
+    /// `#[halogen::activity_log]` declares and `halogen:install --activity-log` writes: who created,
+    /// updated or deleted which record, or ran which action on it, with the fields that changed, and
+    /// who logged in or out, reset their password, was denied a page, or exported or imported records.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .activity_log::<ActivityEntry>()
+    ///     .activity_log_page(AdminPolicy::view_activity)
+    /// ```
+    ///
+    /// Each entry of a write is written in the write's transaction, and commits or rolls back with
+    /// it. A record's View page shows its timeline to the users whom its policy's `view_activity`, or
+    /// else its `view`, allows. A resource that `without_activity_log` leaves out records nothing.
+    pub fn activity_log<S: ActivityLogStore<U>>(mut self) -> Self {
+        self.activity_log = Some(ActivityLog {
+            store: crate::activity_log::store::of::<S, U>(),
+            page: self.activity_log.and_then(|log| log.page),
+        });
+        self
+    }
+
+    /// Lists the [`activity_log`](Self::activity_log)'s entries on the panel's Activity page, at
+    /// `{panel}/activity`, with an item in the navigation, for the users whom `ability`, a policy
+    /// method without a record such as `AdminPolicy::view_activity`, allows. The page leaves out the
+    /// entries of the records that the user may not `view`. The panel fails to boot when it keeps no
+    /// activity log.
+    pub fn activity_log_page<F, M>(mut self, ability: F) -> Self
+    where
+        F: Ability<U, (), M> + 'static,
+        M: 'static,
+    {
+        match &mut self.activity_log {
+            Some(log) => log.page = Some(BoxAbility::new(ability)),
+            None => self.checks.problem(
+                "the Activity page lists the panel's activity log: call `activity_log::<S>()` first".to_owned(),
+            ),
+        }
+        self
+    }
+
     /// Keeps each user's views of the resources' lists in the table of the model `S`, which
     /// `#[halogen::saved_view]` declares and `halogen:install --saved-views` writes, and gives every
     /// list a Views menu in its toolbar, unless its table is
@@ -1384,6 +1429,15 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if panel.broadcasting {
             crate::broadcast::listen(app, &panel.path);
         }
+        if let Some(log) = &panel.activity_log {
+            let without = panel
+                .resources
+                .iter()
+                .filter(|resource| !resource.has_activity_log())
+                .map(|resource| resource.slug().to_owned())
+                .collect();
+            crate::activity_log::listeners::listen(app, &panel.path, Arc::clone(&log.store), without);
+        }
 
         // A panel that can't boot registers no routes, which could collide, so that its boot reports
         // every problem at once.
@@ -1518,6 +1572,7 @@ impl<U> Clone for Panel<U> {
             database_notifications: self.database_notifications.clone(),
             database_notifications_polling_interval: self.database_notifications_polling_interval,
             database_notifications_position: self.database_notifications_position,
+            activity_log: self.activity_log.clone(),
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
             middleware: self.middleware.clone(),
