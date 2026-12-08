@@ -30,6 +30,9 @@ pub enum TenantOwnership {
     /// `without_tenant_scope`: every tenant shares the records, as Filament's
     /// `$isScopedToTenant = false`.
     Shared,
+    /// A resource over a [record store](crate::store::RecordStore), whose store keeps to the request's
+    /// tenant itself, reading it with [`key`](crate::tenancy::key).
+    Store,
     /// Each record belongs to a tenant of the type `tenant`, `by` a column, a parent or a join table.
     Owned {
         /// The tenants' model.
@@ -378,6 +381,7 @@ mod tests {
             &[
                 resource("posts", POST_ID, owned_by(OwnedBy::Column("publication_id"))),
                 resource("staff", TypeId::of::<Team>(), TenantOwnership::Shared),
+                resource("media", TypeId::of::<Team>(), TenantOwnership::Store),
                 resource("redirects", TypeId::of::<Comment>(), TenantOwnership::Undeclared),
             ],
         );

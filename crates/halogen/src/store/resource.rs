@@ -706,6 +706,10 @@ impl<R: StoreResource> Resource<R::User> for R {
         &self.parts().problems
     }
 
+    fn tenant_ownership(&self) -> crate::tenancy::TenantOwnership {
+        crate::tenancy::TenantOwnership::Store
+    }
+
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
         None
     }
