@@ -20,9 +20,10 @@ async function createPost(page: Page, name: string) {
     return `/admin/posts/${/\/admin\/posts\/(\d+)/.exec(page.url())![1]}/edit`;
 }
 
-/** Deletes the post whose edit page is open. */
+/** Deletes the post whose edit page is open, from the header's "More" menu, where destructive actions go apart. */
 async function deletePost(page: Page) {
-    await page.getByRole('main').getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('group', { name: 'Page actions' }).getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
     await page.getByRole('alertdialog').getByRole('button', { name: 'Delete post', exact: true }).click();
     await page.waitForURL('/admin/posts');
 }

@@ -197,7 +197,9 @@ impl PostResource {
             // naming someone else: a new post's author is the staff member who creates it. The edit
             // page shows whose post it is, and Change author hands it over.
             Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
-            Flex::new().from(ContainerSize::Xl4).schema((
+            // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
+            // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
+            Flex::new().from(ContainerSize::Xl3).schema((
                 Section::new("Content").schema((
                     Select::relationship(Post::user_id, User::name)
                         .label("Author")
@@ -504,7 +506,8 @@ impl PostResource {
                     .weight(FontWeight::SemiBold)
                     .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_title(),
                 TextColumn::new(Post::slug)
                     .font_family(FontFamily::Mono)
                     .size(TextSize::ExtraSmall)
@@ -513,11 +516,13 @@ impl PostResource {
                     .badge()
                     .labels(Stage::options())
                     .colors(Stage::colors())
-                    .toggleable(),
+                    .toggleable()
+                    .card_badge(),
                 TextColumn::relationship(Post::user, User::name)
                     .label("Author")
                     .sortable()
-                    .searchable(),
+                    .searchable()
+                    .card_meta(),
                 TextColumn::relationship(Post::category, Category::name)
                     .label("Category")
                     .placeholder("Uncategorized"),
@@ -529,7 +534,8 @@ impl PostResource {
                     TextColumn::new(Post::published_at)
                         .date_time()
                         .since_tooltip()
-                        .sortable(),
+                        .sortable()
+                        .card_meta(),
                     TextColumn::new(Post::expires_on).date().toggleable(),
                 ),
             ))
@@ -626,9 +632,11 @@ impl PostResource {
                 .collapsible()])
             .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
             .search_placeholder("Search text, author, slug or ID")
-            .filters_layout(FiltersLayout::AboveContent)
-            // The six choices on one row of a desk's wide screen, in two rows of three on a laptop's,
-            // under the search and Columns, and "Has comments" beside the reading time's two fields on a row below.
+            // Editors combine several of the eight filters at once, in a modal wide enough for them that
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and
+            // "Has comments" beside the reading time's two fields on a row below. A phone stacks them.
+            .filters_layout(FiltersLayout::Modal)
+            .filters_form_width(Width::FourExtraLarge)
             .filters_form_schema((
                 FiltersGrid::new(
                     Responsive::new(1)

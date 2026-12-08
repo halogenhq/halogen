@@ -1,60 +1,54 @@
 import { formatDate as e } from "@halogenhq/core";
-import { Badge as t, useTimeZone as n } from "@halogenhq/react";
-import { Link as r } from "@inertiajs/react";
-import { PlaceLink as i } from "./location.js";
-import { jsx as a, jsxs as o } from "react/jsx-runtime";
+import { DescriptionList as t, StatusBadge as n, useTimeZone as r } from "@halogenhq/react";
+import { Link as i } from "@inertiajs/react";
+import { PlaceLink as a } from "./location.js";
+import { jsx as o, jsxs as s } from "react/jsx-runtime";
 // resources/js/halogen/components/next-meetup.tsx
-function s({ data: e }) {
-	return e.title ? /* @__PURE__ */ o("div", {
-		className: "flex flex-col gap-2 text-sm",
+function c({ data: e }) {
+	return e.title ? /* @__PURE__ */ s("div", {
+		className: "flex flex-col gap-3 text-sm",
 		"data-next-meetup": "",
 		children: [
-			/* @__PURE__ */ o("div", {
+			/* @__PURE__ */ s("div", {
 				className: "flex items-start justify-between gap-2",
-				children: [/* @__PURE__ */ a("p", {
+				children: [/* @__PURE__ */ o("p", {
 					className: "font-medium",
 					children: e.title
-				}), /* @__PURE__ */ a(t, {
-					variant: "outline",
+				}), /* @__PURE__ */ o(n, {
+					color: e.venue ? "info" : "gray",
 					children: e.venue ? "In person" : "Online"
 				})]
 			}),
-			/* @__PURE__ */ o("dl", {
-				className: "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1",
-				children: [
-					/* @__PURE__ */ a("dt", {
-						className: "text-muted-foreground",
-						children: "When"
-					}),
-					/* @__PURE__ */ a("dd", { children: /* @__PURE__ */ a(c, { startsAt: e.startsAt }) }),
-					/* @__PURE__ */ a("dt", {
-						className: "text-muted-foreground",
-						children: "Where"
-					}),
-					/* @__PURE__ */ a("dd", { children: e.venue ?? "Online" })
-				]
-			}),
-			e.location && /* @__PURE__ */ a(i, {
+			/* @__PURE__ */ o(t, { items: [{
+				key: "when",
+				label: "When",
+				value: /* @__PURE__ */ o(l, { startsAt: e.startsAt })
+			}, {
+				key: "where",
+				label: "Where",
+				value: e.venue ?? "Online"
+			}] }),
+			e.location && /* @__PURE__ */ o(a, {
 				value: e.location,
 				zoom: 15
 			}),
-			e.calendarUrl && /* @__PURE__ */ a(r, {
+			e.calendarUrl && /* @__PURE__ */ o(i, {
 				href: e.calendarUrl,
 				className: "underline underline-offset-4",
 				children: "See the month on the Calendar"
 			})
 		]
-	}) : /* @__PURE__ */ a("p", {
+	}) : /* @__PURE__ */ o("p", {
 		className: "text-sm text-muted-foreground",
 		children: "No meetup is planned."
 	});
 }
-function c({ startsAt: t }) {
-	let r = n(), i = t ? e("dateTime", t, { timeZone: r }) : null;
-	return i ? /* @__PURE__ */ a("time", {
+function l({ startsAt: t }) {
+	let n = r(), i = t ? e("dateTime", t, { timeZone: n }) : null;
+	return i ? /* @__PURE__ */ o("time", {
 		dateTime: i.machine,
 		title: i.full,
 		children: i.text
 	}) : null;
 }
-export { s as default };
+export { c as default };

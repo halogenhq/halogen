@@ -3,8 +3,8 @@
 // held, the post filter that searches the server and shows a chip, and a poll that keeps the selection. The seed's
 // queue holds pending, approved and spam comments, each post's comments in one state. It files two comments from
 // readers named for the run as spam, then approves them, and saves a seeded comment unchanged. On a phone, the
-// selection bar sits over the queue's cards, ungrouped, at the bottom of the screen, where it stays as the queue
-// scrolls, and selecting a card moves no card.
+// selection bar takes the toolbar's row above the queue's cards, ungrouped, with the bulk actions, and selecting a card
+// moves no card.
 import type { Page } from '@playwright/test';
 
 import { cards, expect, logIn, navigation, records, test, toast } from './support';
@@ -101,17 +101,23 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
         'the Spam badge falls with them',
     ).toBeVisible();
 
-    // The post filter searches the posts on the server, and shows a chip.
+    // The post filter, in the Filters popover, searches the posts on the server, applies with the popover's Apply and
+    // shows a chip under the toolbar.
     await page.getByRole('button', { name: 'Reset' }).click();
     await page.waitForURL((url) => !url.search.includes('search='));
     await page.getByRole('tab', { name: /^Pending/ }).click();
     await page.waitForURL(/tab=pending/);
-    await page.getByRole('button', { name: 'Post All', exact: true }).click();
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const filters = page.getByRole('dialog', { name: 'Filters' });
+    await filters.getByRole('button', { name: 'Post All', exact: true }).click();
     // The search box is in the popup, which focuses it once it opens: keys typed before then are lost.
     await expect(page.getByRole('combobox', { name: 'Search Post', exact: true })).toBeFocused();
     await page.keyboard.type('Rust 1.92 in');
     await page.getByRole('option', { name: 'Rust 1.92 in practice', exact: true }).click();
+    // The popover waits for Apply, and closes once it applies the filters.
+    await filters.getByRole('button', { name: /^Apply/ }).click();
     await page.waitForURL(/filter%5Bpost%5D=\d+|filter\[post\]=\d+/);
+    await filters.waitFor({ state: 'detached' });
     await page.getByText('Post: Rust 1.92 in practice').first().waitFor();
     await expect(rows(page), 'the post filter keeps the five pending comments on the post').toHaveCount(5);
     const chip = page.getByRole('button', { name: 'Remove Post: Rust 1.92 in practice' });
@@ -137,7 +143,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     await expect(page.getByText('1 selected'), 'the selection still counts one row').toHaveCount(1);
 });
 
-test('on a phone, the selection bar stays in view as the queue scrolls, and selecting moves no card', async ({
+test("on a phone, the selection bar takes the toolbar's row, and selecting moves no card", async ({
     page,
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -152,9 +158,7 @@ test('on a phone, the selection bar stays in view as the queue scrolls, and sele
     await expect(bar.getByRole('status')).toHaveText('1 selected');
     expect(await queue.nth(2).boundingBox(), 'selecting a card moves no card').toEqual(before);
     await expect(bar.getByRole('button', { name: 'Approve' }), 'the bar shows the bulk actions').toBeVisible();
-
-    await queue.last().scrollIntoViewIfNeeded();
-    await expect(bar, 'the bar stays in view as the queue scrolls').toBeInViewport({ ratio: 1 });
     const box = (await bar.boundingBox())!;
-    expect(box.y + box.height, 'the bar sits at the bottom of the screen').toBeGreaterThan(844 - 120);
+    const first = (await queue.first().boundingBox())!;
+    expect(box.y + box.height, 'the bar sits above the cards').toBeLessThanOrEqual(first.y);
 });

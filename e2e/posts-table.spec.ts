@@ -1,6 +1,6 @@
 // The Posts table on the seeded newsroom: the first load's JavaScript budget, the persistent layout, number pages and
-// per-page switching, search, sort, the ternary and select filters, the cells, row actions and selection gated by the
-// policy, and bulk delete. It creates two drafts and deletes them.
+// per-page switching, search, sort, the ternary and select filters in the filters' modal, which applies them together,
+// the cells, row actions and selection gated by the policy, and bulk delete. It creates two drafts and deletes them.
 import { gzipSync } from 'node:zlib';
 
 import type { Locator, Page } from '@playwright/test';
@@ -60,6 +60,17 @@ async function choose(page: Page, label: string, option: string) {
     await page.getByRole('option', { name: option, exact: true }).click();
 }
 
+/** The posts' filters, in the modal that the Filters button opens. */
+const filtersModal = (page: Page) => page.getByRole('dialog', { name: 'Filters' });
+
+/** Opens the filters' modal, sets the filter labelled `label` to `option`, and applies the filters. */
+async function filter(page: Page, label: string, option: string) {
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await filtersModal(page).getByRole('combobox', { name: label }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+    await filtersModal(page).getByRole('button', { name: 'Apply' }).click();
+}
+
 async function createDraft(page: Page, title: string) {
     await page.goto('/admin/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
@@ -100,7 +111,8 @@ test('the posts table', async ({ page, browser, run }) => {
     await visit(page, /\/admin\/posts$/, () => page.getByRole('link', { name: 'Posts' }).first().click());
     await expect(sidebar, 'the persistent layout keeps the sidebar mounted').toHaveAttribute('data-e2e', 'kept');
 
-    // Number pages.
+    // Number pages, which a wide window has room for.
+    await page.setViewportSize({ width: 1920, height: 1080 });
     await expect(rows(page), 'a page holds 10 posts by default').toHaveCount(10);
     const previous = page.getByRole('button', { name: 'Previous' });
     await expect(previous, 'the first page has no previous page').toBeDisabled();
@@ -139,7 +151,7 @@ test('the posts table', async ({ page, browser, run }) => {
     expect(descending[0] > ascending[0], 'sorting by title again reverses them').toBe(true);
 
     // The ternary filter.
-    await visit(page, /filter\[published\]=1/, () => choose(page, 'Published', 'Yes'));
+    await visit(page, /filter\[published\]=1/, () => filter(page, 'Published', 'Yes'));
     const icons = await Promise.all(
         (await cells(page, 'Published')).map((cell) => cell.getByRole('img').getAttribute('aria-label')),
     );
@@ -152,24 +164,26 @@ test('the posts table', async ({ page, browser, run }) => {
             (await showsDateTime(await cell(page, publishedPost, 'Created'))),
         'the Published at and Created cells show a date and a time',
     ).toBe(true);
-    await visit(page, /filter\[published\]=0/, () => choose(page, 'Published', 'No'));
+    await visit(page, /filter\[published\]=0/, () => filter(page, 'Published', 'No'));
     const draft = rows(page).first();
     await expect(
         (await cell(page, draft, 'Published')).getByRole('img', { name: 'No', exact: true }),
         'a draft shows a cross',
     ).toHaveCount(1);
     await expect(await cell(page, draft, 'Published at'), 'a draft shows no publication date').toHaveText('—');
-    await visit(page, /\/admin\/posts\?(?!.*filter\[published\])/, () => choose(page, 'Published', 'All'));
+    await visit(page, /\/admin\/posts\?(?!.*filter\[published\])/, () => filter(page, 'Published', 'All'));
 
     // The select filter, with the staff as options.
     // The page carries the staff while they are few, and else the filter searches them as the user types.
-    await page.getByRole('group', { name: 'Filters' }).getByLabel(/^Author/).click();
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await filtersModal(page).getByLabel(/^Author/).click();
     await page.getByRole('option', { name: 'An Pham', exact: true }).waitFor();
     const authors = await page.getByRole('option').allInnerTexts();
     expect(authors, 'the author filter offers the staff').toEqual(
         expect.arrayContaining(['An Pham', 'Bao Le', 'Minh Nguyen', 'Linh Tran']),
     );
-    await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
+    await page.getByRole('option', { name: 'An Pham', exact: true }).click();
+    await visit(page, /filter\[user\]=\d+/, () => filtersModal(page).getByRole('button', { name: 'Apply' }).click());
     const authorCells = await Promise.all((await cells(page, 'Author')).map((cell) => cell.innerText()));
     expect(
         authorCells.length,
@@ -236,10 +250,11 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     // The height is read once the rows that the first render draws have settled.
     await expect.poll(rowHeight, 'the density gives the rows their height').not.toBe('');
     const defaultHeight = await rowHeight();
-    const manager = page.getByRole('dialog');
+    const manager = page.getByRole('dialog', { name: 'Columns' });
 
     // Hide the slug, pin the title, move the category ahead of the author, widen the stage and give the rows room, in
     // the manager's modal, which applies them together.
+    await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('checkbox', { name: 'Slug' }).click();
     await manager.getByRole('button', { name: 'Pin Title' }).click();
@@ -289,6 +304,7 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     await rows(page).first().waitFor();
     expect(await layout(), 'a removed column leaves the rest of the layout as it was').toEqual(chosen);
 
+    await page.getByRole('button', { name: 'View', exact: true }).click();
     await page.getByRole('button', { name: 'Columns' }).click();
     await manager.getByRole('button', { name: 'Reset layout' }).click();
     await manager.getByRole('button', { name: 'Apply', exact: true }).click();
@@ -303,28 +319,44 @@ test("the posts table keeps the viewer's column layout", async ({ page }) => {
     );
 });
 
-test('the posts toolbar keeps its search and Columns on its first row with every filter set', async ({ page }) => {
+test('the posts toolbar keeps one row, and its filters open in a wide modal of three columns', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await logIn(page);
+    await page.goto('/admin/posts');
+    const trigger = page.getByRole('button', { name: /^Filters/ });
+    // The toolbar measures its controls before it shows those that fit, and the Filters button comes with the
+    // filters' chunk after it, so the row is read once both show.
+    await expect(async () => {
+        const search = await page.getByRole('textbox', { name: 'Search' }).boundingBox();
+        const button = await trigger.boundingBox();
+        expect(Math.abs(search!.y - button!.y), 'the search and the Filters button share the first row').toBeLessThan(
+            search!.height,
+        );
+    }).toPass();
+    await expect(rows(page).first(), 'the list starts above the fold, with no filters above it').toBeInViewport();
+
     await page.goto(
         '/admin/posts?filter[published]=1&filter[cover]=1&filter[stage][]=pitch&filter[stage][]=ready' +
             '&filter[category]=__empty&filter[mine]=1',
     );
-    const filters = page.getByRole('group', { name: 'Filters' });
-    await filters.getByLabel(/^Author/).click();
-    await visit(page, /filter\[user\]=\d+/, () => page.getByRole('option', { name: 'An Pham', exact: true }).click());
-
+    await trigger.click();
+    const filters = filtersModal(page);
     await expect(filters.getByRole('combobox', { name: 'Stage' }), 'the stage filter counts its two stages').toHaveText(
         /2 selected/,
     );
-    const search = await page.getByLabel('Search').boundingBox();
-    const columns = await page.getByRole('button', { name: 'Columns' }).boundingBox();
-    const grid = await filters.boundingBox();
-    expect(Math.abs(search!.y - columns!.y), 'the search and Columns share the first row').toBeLessThan(search!.height);
-    expect(grid!.y, 'the filters lie below the first row').toBeGreaterThanOrEqual(search!.y + search!.height);
-    // Six filters to a row from 1280 px up, and three to a row below it.
-    const tops = await filters
-        .getByRole('combobox')
-        .evaluateAll((controls) => controls.map((control) => Math.round(control.getBoundingClientRect().top)));
-    expect(new Set(tops).size, 'the filters lie in two rows').toBeLessThanOrEqual(2);
+    // Measured once the modal has grown to its size.
+    await expect.poll(async () => (await filters.boundingBox())!.width, 'the modal is 4xl, 56 rem wide').toBe(896);
+    // Its first grid lays its filters out three to a row: Published, Cover and Stage, then Author under them.
+    // The author's select searches the staff as it is typed into, so its field is found by its label.
+    const top = async (field: Locator) => (await field.boundingBox())!.y;
+    const [published, cover, stage, author] = await Promise.all(
+        [
+            filters.getByRole('combobox', { name: 'Published' }),
+            filters.getByRole('combobox', { name: 'Cover' }),
+            filters.getByRole('combobox', { name: 'Stage' }),
+            filters.getByLabel(/^Author/),
+        ].map(top),
+    );
+    expect([cover, stage], 'the first three filters share a row').toEqual([published, published]);
+    expect(author, 'the fourth starts the next').toBeGreaterThan(published);
 });

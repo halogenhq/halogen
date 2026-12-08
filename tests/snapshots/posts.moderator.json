@@ -447,7 +447,7 @@
             "grow": false
           }
         ],
-        "from": "4xl"
+        "from": "3xl"
       }
     ]
   },
@@ -731,7 +731,6 @@
         "sortable": false,
         "searchable": false,
         "toggleable": true,
-        "card": "meta",
         "size": "xs",
         "fontFamily": "mono"
       },
@@ -816,6 +815,7 @@
         "sortable": true,
         "searchable": false,
         "toggleable": false,
+        "card": "meta",
         "format": "dateTime",
         "dateTooltip": "since"
       },
@@ -1282,14 +1282,14 @@
         "badgeCount": true
       }
     ],
-    "filtersLayout": "aboveContent",
+    "filtersLayout": "modal",
     "filtersFormColumns": {
       "default": 1,
       "md": 2,
       "2xl": 3,
       "4xl": 4
     },
-    "filtersFormWidth": "sm",
+    "filtersFormWidth": "4xl",
     "filtersFormSchema": [
       {
         "kind": "grid",
