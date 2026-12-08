@@ -30,7 +30,7 @@
 
 ## Introduction
 
-A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another, and on one host when `domain("write.example.com")` names one: its pages, its account pages and its renderer's bundle. A panel with [tenants](#tenancy) serves its pages under each tenant's own path within that one, as `/admin/forge`. The panel's routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
+A panel is a Laravel for Rust service provider. Everything it serves sits under one path, `/admin` unless `path("/backoffice")` gives another, and on one host when `domain("write.example.com")` names one: its pages, its account pages and its renderer's bundle. A panel with [tenants](#tenancy) serves its pages under each tenant's own path within that one, as `/admin/forge`, or on each tenant's own host, as `forge.example.com/admin`. The panel's routes stay out of the application's `web` routes. They pass through a middleware stack of the panel's own: encrypted cookies, the session, CSRF protection, the request's locale, Inertia, and a strict Content Security Policy.
 
 `halogen:install`, as [Installation](installation.md) runs it, writes three things. The panel goes into `src/admin/mod.rs`, its home page into `src/admin/dashboard.rs` as a [dashboard](#dashboards) with no widgets, and `src/app.rs` registers the panel with `providers.add(admin::panel())`.
 
@@ -178,9 +178,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A panel is one chain of builder calls. What the panel builds itself, it takes by type: its ID, its tenants, the renderer, the login page, the stores of its notifications, discussions, drafts, views and log, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path, the domain and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
+A panel is one chain of builder calls. What the panel builds itself, it takes by type: its ID, its tenants, the renderer, the login page, the stores of its notifications, discussions, drafts, views and log, the dashboards, the resources, the pages and the plugins, as in `.renderer::<React>()`, `.login::<StaffLogin>()` and `.resource::<PostResource>()`. What may change from one deployment to the next takes a `&'static str` or an owned `String`, so that the configuration or the environment can supply it. That covers the path, the domain, the tenant domain and the home URL, the brand name and the logos' URLs, the fonts, the theme and the asset modules, the locale and the time zone, the labels and URLs of the navigation and user menu items, and the sidebar's widths.
 
-The rest of this page follows the panel in the order a user meets it. It starts with the panels that an application may run beside each other, the tenants that a panel may serve, the renderer that draws each panel, and the account pages that open it: the login, the sign-up, the second factor, the confirmation that guards a sensitive action, an admin's acting as another user, and the guests whom a panel may let in. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, the views each user keeps of the lists, and the log, discussions and drafts that the staff share. [The reference](#reference) lists every option.
+The rest of this page follows the panel in the order a user meets it. It starts with the panels that an application may run beside each other, the tenants that a panel may serve and bill, the renderer that draws each panel, and the account pages that open it: the login, the sign-up, the second factor, the confirmation that guards a sensitive action, an admin's acting as another user, and the guests whom a panel may let in. Then come how the panel looks, how users find their way and work from the keyboard, what they see when something fails, how forms behave, the panel's languages and clock, its requests, and how it keeps the screens of users who work on the same records in step. It ends with what the pages hold: dashboards and their widgets, schema pages, the notifications that wait for each user, the views each user keeps of the lists, and the log, discussions and drafts that the staff share. [The reference](#reference) lists every option.
 
 ## Several panels
 
@@ -222,13 +222,13 @@ The ID type is what keeps two panels apart:
 - **The container** holds each panel under its own type, `Panel<User, Admin>` and `Panel<User, Write>`, and a handler or a service of the application injects the one it serves, as `Inject<Panel<User, Write>>`.
 - **The routes** of each panel are its own instantiations of Halogen's handlers, so a URL that a handler gives, such as the home page's, is the panel's own.
 - **The URLs** name the panel by its type: `PostResource::url(page)` links into `Admin`, and `PostResource::url_in::<Write>(page)` into `Write`, as `SettingsPage::url_in::<Write>()` and `CalendarPage::url_in::<Write>()` do for a page. A URL into a panel that doesn't exist fails to compile. A run's redirect, such as a delete's back to the list, and a save's next page stay in the panel that serves the request, under its tenant when it has one.
-- **The tests** reach each panel at the path it registered: `app.halogen()` the panel `Admin`, `app.halogen().panel::<Write>()` another, and `.tenant(&publication)` after either, one of its [tenants](#tenancy) (see [Visiting pages](testing.md#visiting-pages)).
+- **The tests** reach each panel at the path it registered: `app.halogen()` the panel `Admin`, `app.halogen().panel::<Write>()` another, and `.tenant(&publication)` after either, one of its [tenants](#tenancy) (see [Tenants](testing.md#tenants)).
 
 The application fails to boot when two panels of one user type share an ID, and when two panels share a domain and a path, whichever their user types, since their routes would answer for each other. [`halogen:doctor`](deployment.md#checking-a-release) checks every panel, and `halogen:prune` cleans the files and logs of each.
 
 ### Domains
 
-`domain("write.example.com")` mounts a panel on that host, at its path: its routes answer the requests for that host alone, and its URLs, its links and its redirects name it, as laravel-rust's domain routing does. Two panels on two hosts may share a path, such as `/` on `admin.example.com` and on `write.example.com`. A host other than `APP_URL`'s and its subdomains is one of the application's [trusted hosts](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-hosts), or the application refuses its requests. A domain that isn't a host, such as one with a scheme or a path, fails the boot.
+`domain("write.example.com")` mounts a panel on that host, at its path: its routes answer the requests for that host alone, and its URLs, its links and its redirects name it, as laravel-rust's domain routing does. Two panels on two hosts may share a path, such as `/` on `admin.example.com` and on `write.example.com`. A host other than `APP_URL`'s and its subdomains is one of the application's [trusted hosts](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-hosts), or the application refuses its requests. A domain that isn't a host, such as one with a scheme or a path, fails the boot. A panel with tenants may also answer each of them on a host of its own (see [Tenant domains](#tenant-domains)).
 
 ### Pages in several panels
 
@@ -275,7 +275,7 @@ A widget reads it from its context as `context.is_panel::<Write>()`. Outside a p
 
 ## Tenancy
 
-One panel may serve several tenants, as Filament's tenancy does: the titles of a publisher, each with its own posts, writers and readers, or the teams of a product. Each user belongs to some of the tenants and switches between them in the tenant menu at the top of the sidebar, and the panel's pages show the tenant whose path the URL names.
+One panel may serve several tenants, as Filament's tenancy does: the titles of a publisher, each with its own posts, writers and readers, or the teams of a product. Each user belongs to some of the tenants and switches between them in the tenant menu at the top of the sidebar, and the panel's pages show the tenant whose path or host the URL names.
 
 `tenant::<Publication>()` names the tenants' model. The model implements `halogen::Tenant`, which names a tenant in the menu, and the user model implements `HasTenants<Publication>`, which says which tenants a user belongs to:
 
@@ -340,16 +340,17 @@ pub fn panel() -> Panel<User> {
 
 ### Under a tenant
 
-The panel's pages answer under `{panel}/{tenant}`, as `/admin/forge/posts`: its dashboards, resources, schema and custom pages, clusters, uploads and global search, and the Activity page. The tenant's segment is its route key, as laravel-rust's route model binding finds a model. `tenant_slug_attribute(Publication::slug)` finds tenants by another column, as Filament's `slugAttribute`, through the route `{panel}/{tenant:slug}`, and `tenant_route_prefix("publication")` puts every tenant under one more segment, `/admin/publication/forge`, so that a tenant's slug never meets one of the panel's own paths.
+The panel's pages answer under `{panel}/{tenant}`, as `/admin/forge/posts`: its dashboards, resources, schema and custom pages, clusters, uploads and global search, and the Activity page. The tenant's segment is its route key, as laravel-rust's route model binding finds a model. `tenant_slug_attribute(Publication::slug)` finds tenants by another column, as Filament's `slugAttribute`, through the route `{panel}/{tenant:slug}`, and `tenant_route_prefix("publication")` puts every tenant under one more segment, `/admin/publication/forge`, so that a tenant's slug never meets one of the panel's own paths. With a [tenant domain](#tenant-domains), the same pages answer on the tenant's own host instead.
 
 Each request under a tenant goes through these steps once the user is logged in and has passed the panel's gates, their verified address and their second factor among them:
 
 - **The tenant is found.** A tenant that doesn't exist, and one that `can_access_tenant` denies the user, answer `404`, as Filament's `IdentifyTenant` does, so a URL never tells a user which tenants they don't belong to.
 - **The request's code reads it.** `halogen::tenancy::key::<Publication>()?` gives its key in a resource's hooks, an action's handler, a page's `mount` or a listener, and in the jobs that the request dispatches, which inherit it. It fails where no tenant was identified, such as in a console command. A handler of the application reads the tenant itself with `request.extension::<Publication>()`.
 - **`tenant_middleware(..)` runs**, the application's middleware for the routes under a tenant, after the panel found the tenant, as Filament's `tenantMiddleware`.
+- **The subscription is checked**, in a panel that [requires one](#billing), before the page or the write.
 - **The links stay in the tenant.** Every URL that the panel builds follows the request's tenant: the navigation, the breadcrumbs, a run's redirect, `PostResource::url(page)` and a page's `url()`. `halogen::tenancy::url(&publication)?` gives the home of any tenant in the request's panel.
 
-Each resource reads the records of the request's tenant as its own declaration says (see [Resources](resources.md)).
+Each resource reads the records of the request's tenant as its own declaration says (see [Resources](resources.md)), and the test kit's [`assert_tenant_isolation`](testing.md#tenants) checks that no request of the panel reaches another tenant's record.
 
 What belongs to the user rather than to a tenant stays under the panel's own path: the login pages, the email verification prompt, the second factor's challenge and set-up, the confirmation of a password, an email change's links, impersonation, the broadcasts' authorization, and the application's `routes` and `authenticated_routes`. The panel's own path, `GET {panel}`, leads to the user's default tenant, as the login does through it. A user who belongs to no tenant goes to the [page that registers one](#registering-a-tenant-and-its-profile), when the panel has it and its policy lets them in, and gets a `403` otherwise.
 
@@ -357,17 +358,30 @@ The browser keeps what it keeps per user per tenant as well: a list's last query
 
 A panel with tenants has no [guest access](#guest-access), since a guest belongs to no tenant: the boot fails with both, as it does when a tenant's setting comes without `tenant::<T>()`, or when the slug attribute is a column of another model than the tenants'.
 
+### Tenant domains
+
+`tenant_domain("{tenant}.example.com")` answers each tenant on a host of its own, as Filament's `tenantDomain`: The Forge's posts would be at `forge.example.com/admin/posts` rather than `/admin/forge/posts`. The routes under a tenant form a domain group of laravel-rust's routing, at the panel's path, and everything [Under a tenant](#under-a-tenant) says holds on the tenant's host:
+
+- **The host names the tenant.** Its `{tenant}` label is the tenant's route key. laravel-rust's domain parameters capture one label of the host and name no binding field, so the tenant model sets its route key, as `#[model(route_key = "slug")]` does, in place of the panel's `tenant_slug_attribute`. A tenant whose route key isn't one label of a host, of letters, digits, `-` and `_`, has no host, and the tenant menu leaves it out.
+- **It fails closed.** A host whose tenant doesn't exist, or that the user doesn't belong to, answers `404`, as a tenant's path does. A tenant's pages answer on its host alone, so `/admin/forge/posts` and `/admin/posts` on any other host answer `404` too.
+- **The panel's own pages stay on the panel's host**: the login pages, the page that registers a tenant and the user's account, on the panel's [domain](#domains) when it has one, and on `APP_URL`'s host otherwise. Every link to them from a tenant's host leads there, and the panel's own path leads to the default tenant's host.
+- **The session reaches every host** once `SESSION_DOMAIN` names their parent domain, as `.example.com`, so that the login on the panel's host holds on the tenants' hosts. In production, the tenants' hosts are among the application's [trusted hosts](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-hosts), as `trust_hosts(["example.com", "*.example.com"])`.
+- **The URLs name the host.** `halogen::tenancy::url(&publication)?`, the tenant menu's other tenants and every URL that the panel builds under a tenant lead to the tenant's host, with the scheme and the port of the panel's own URL. The renderer's `panel.path` stays the panel's path, which the tenant's host serves.
+
+The boot fails when the tenant domain isn't a host with one `{tenant}` label, such as one with a scheme, a port, a path or another parameter, when it comes with `tenant_slug_attribute` or `tenant_route_prefix`, which shape a path that the host has no use for, and without `tenant::<T>()`. A test reaches a tenant's host with `app.halogen().tenant(&forge)`, as it reaches a tenant's path.
+
 ### The tenant menu
 
 The tenant menu heads the sidebar, after shadcn's team switcher, or the bar above the page when the navigation is there. It shows the current tenant's avatar, or its initials, its label and its name, and opens on:
 
 - **the user's other tenants**, each leading to the page that the user is on, under that tenant: a list to its list, a page to its page, and a record's page, which the other tenant doesn't have, to its resource's list. The list loads as the menu opens, as the optional shared prop `tenants`, so no visit reads the user's memberships. From ten tenants on, a search field narrows them, as Filament's does;
 - **the items of `tenant_menu_items([..])`**: links, and typed [user menu actions](actions.md#user-menu-actions), as the user menu takes them, which run under the tenant at `{panel}/{tenant}/tenant-menu/actions/{name}`;
+- **the tenant's billing**, "Billing" in the panel's language, in a panel with a [billing provider](#billing);
 - **the tenant's profile** and **the page that registers a tenant**, each for the users whom its policy lets in.
 
 `without_tenant_switcher()` keeps the menu without the list of tenants, as Filament's `tenantSwitcher(false)`, and `without_tenant_menu()` leaves the menu out. The `TenantMenuBefore` and `TenantMenuAfter` [render hooks](plugins.md#render-hooks) surround it.
 
-Every page shares the current tenant as `panel.tenant`, with its `name`, its `avatarUrl`, its `label`, its `url`, which is its home, and its `menu`. A page under a tenant gives the renderer the tenant's path as `panel.path`, as `/admin/forge`, which its resources, uploads and menus are under.
+Every page shares the current tenant as `panel.tenant`, with its `name`, its `avatarUrl`, its `label`, its `url`, which is its home, and its `menu`. A page under a tenant gives the renderer the tenant's path as `panel.path`, as `/admin/forge`, which its resources, uploads and menus are under, or the panel's own path on a tenant's host.
 
 ### Registering a tenant and its profile
 
@@ -381,6 +395,95 @@ Every page shares the current tenant as `panel.tenant`, with its `name`, its `av
 4. leads to the new tenant's home, `halogen::tenancy::url(&tenant)?`.
 
 `laravel make:halogen-page EditPublicationProfile --tenant-profile` writes the second, whose `mount` reads the tenant with `halogen::tenancy::key` and whose `submit` updates it. Both pages take the tenant model's policy, `create` for the one and `update` for the other, and add their columns to the form, its data and the write.
+
+### Billing
+
+A product that sells its tenants a plan bills them, as Filament's billing providers do: each tenant has a billing page, and the panel may require a subscription before the tenant's pages. Halogen bundles no payment client. The application implements `halogen::BillingProvider<T>` over whatever records its subscriptions, usually a table that its payment service's webhooks keep, and the panel does the rest the same way for every provider:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::{BillingProvider, HasTenants, Panel, Tenant};
+use halogen_react::React;
+use laravel::http::{Redirect, Request, Response};
+use laravel::model::model;
+use laravel::prelude::IntoResponse;
+use laravel::time::Timestamp;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+/// A customer of the product, found by its slug in its URLs.
+#[model(route_key = "slug")]
+pub struct Team {
+    pub id: i64,
+    pub name: String,
+    pub slug: String,
+}
+
+halogen::columns!(Team);
+
+impl Tenant for Team {
+    fn name(&self) -> String {
+        self.name.clone()
+    }
+}
+
+impl HasTenants<Team> for User {
+    async fn tenants(&self) -> laravel::Result<Vec<Team>> {
+        Team::query().order_by(Team::name.asc()).get().await
+    }
+
+    async fn can_access_tenant(&self, _team: &Team) -> laravel::Result<bool> {
+        Ok(true)
+    }
+}
+
+/// A team's paid period, which the payment service's webhook writes.
+#[model]
+pub struct Subscription {
+    pub id: i64,
+    pub team_id: i64,
+    pub ends_at: Timestamp,
+}
+
+/// The product's billing: its own subscriptions, and the payment service's portal.
+pub struct Subscriptions;
+
+impl BillingProvider<Team> for Subscriptions {
+    async fn billing(&self, team: &Team, _request: &Request) -> laravel::Result<Response> {
+        Ok(Redirect::to(format!("https://billing.example.com/portal/{}", team.slug)).into_response())
+    }
+
+    async fn is_subscribed(&self, team: &Team) -> laravel::Result<bool> {
+        Subscription::query()
+            .filter(Subscription::team_id.eq(team.id))
+            .filter(Subscription::ends_at.gt(Timestamp::now()))
+            .exists()
+            .await
+    }
+}
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .tenant::<Team>()
+        .tenant_billing_provider(Subscriptions)
+        .requires_tenant_subscription()
+}
+# fn main() {}
+```
+
+`tenant_billing_provider(Subscriptions)` adds the tenant's billing page at `{panel}/{tenant}/billing`, or at another slug that `tenant_billing_route_slug("plan")` sets, and the Billing item of the [tenant menu](#the-tenant-menu). The page answers whatever the provider's `billing` returns for the tenant: a redirect to the payment service's portal, or a page of the application's own. An Inertia visit that the provider redirects follows with a full page load, through `inertia::location`, since a portal is no page of the panel.
+
+`requires_tenant_subscription()` asks the provider's `is_subscribed` before every page and write under a tenant, as Filament's `requiresTenantSubscription` does. Filament has its provider return a middleware of the application's own; Halogen owns the middleware, `RequireTenantSubscription`, and asks the provider a typed question, so the redirect, the routes that stay open and the handling of Inertia are the same for every provider. A tenant that isn't subscribed:
+
+- gets a `303` to its billing page from a visit or a form's write, with a warning toast that its subscription isn't active, in the words of the panel's `tenancy.billing.unsubscribed` message;
+- gets a `402` from a request that expects JSON, such as a field's options;
+- never reaches the page's or the write's handler, so a write writes nothing.
+
+The billing page, the logout, the user's account and profile, the tenant's profile and the tenant menu's actions stay open, so a tenant can always reach its billing and its users their own account. A resource or a page says otherwise for itself: `#[halogen::resource(.., requires_tenant_subscription = false)]` and `#[halogen::page(.., requires_tenant_subscription = false)]` keep it open under a panel that requires a subscription, as a product's help pages stay open, and `= true` requires one under a panel that doesn't. A custom page sets `const REQUIRES_TENANT_SUBSCRIPTION: Option<bool>`, and a [record page](resources.md#record-pages) needs what its resource needs.
+
+The boot fails when a billing provider comes without `tenant::<T>()`, when it bills another model than the panel's tenants, when the billing page's slug is a resource's or a page's, and when the panel, a resource or a page requires a subscription without a provider, which nothing could confirm. The Forge's publisher doesn't bill its own titles, so The Forge has no billing; Halogen's own tests hold the hooks to a provider fixture.
 
 ## The renderer
 
@@ -1128,7 +1231,7 @@ These options shape how the panel handles its requests, its writes and the files
 
 ### Middleware and security
 
-- `middleware(..)` adds the application's middleware to every route of the panel, the account pages included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users, which runs once the panel lets the user in, and on a panel with [guest access](#guest-access) for the guests of its lists and View pages as well. `tenant_middleware(..)` adds middleware to the routes under a [tenant](#tenancy), which runs once the panel found the tenant. The Forge uses the first two to have browsers revalidate every page of the panel and never store a logged-in user's page.
+- `middleware(..)` adds the application's middleware to every route of the panel, the account pages included. It runs after Halogen's own stack, so it can read the request's CSP nonce. `auth_middleware(..)` adds middleware to the routes of logged-in users, which runs once the panel lets the user in, and on a panel with [guest access](#guest-access) for the guests of its lists and View pages as well. `tenant_middleware(..)` adds middleware to the routes under a [tenant](#tenancy), which runs once the panel found the tenant, and before the [subscription](#billing) that the panel may require. The Forge uses the first two to have browsers revalidate every page of the panel and never store a logged-in user's page.
 - `content_security_policy(|csp| ..)` loosens or tunes the panel's strict Content Security Policy. `csp.add(Directive::ImgSrc, ["https://cdn.example.com"])` lets images load from a CDN of avatars, and `csp.report_to_panel()`, which The Forge calls, logs whatever the policy refuses (see [Security](security.md#content-security-policy)).
 - `without_history_encryption()` leaves the pages in the browser's history unencrypted, along with the forms' [drafts](#drafts-and-network-failures). A panel served over plain HTTP needs it (see [Security](security.md#history-encryption)).
 
@@ -1261,7 +1364,7 @@ A dashboard shows every widget it lists, so the boot fails when one of them is p
 
 ### The home page
 
-The panel's own path, `/admin`, opens its home page, the dashboard whose `SLUG` is empty. It heads the navigation as the "Dashboard" item, in the user's language and with the `DashboardNavigationItem` [icon](#icons). Its heading and browser tab read "Dashboard" unless `const TITLE` names it otherwise. The panel's logo leads to it, as does the link home on an error page. The Forge opens on the home dashboard shown above. In a panel with [tenants](#tenancy), the home page is each tenant's own path, as `/admin/forge`, and the panel's path leads there, to the user's default tenant.
+The panel's own path, `/admin`, opens its home page, the dashboard whose `SLUG` is empty. It heads the navigation as the "Dashboard" item, in the user's language and with the `DashboardNavigationItem` [icon](#icons). Its heading and browser tab read "Dashboard" unless `const TITLE` names it otherwise. The panel's logo leads to it, as does the link home on an error page. The Forge opens on the home dashboard shown above. In a panel with [tenants](#tenancy), the home page is each tenant's own path, as `/admin/forge`, or its host's, and the panel's path leads there, to the user's default tenant.
 
 Some panels' users start their day elsewhere, such as in a list. `home_url("/admin/posts")` sends the panel's path there in place of a home dashboard. The path then redirects to that URL, the logo and the error pages lead there, and the navigation has no Dashboard item. The URL may be any path or address, and like the panel's other paths it may come from the configuration. A panel has one or the other: the boot fails when two dashboards have an empty slug, and when a home dashboard and `home_url` both claim the path. At the path of a panel with neither, the user finds links to the pages they may open.
 
@@ -1805,7 +1908,8 @@ The macro requires `policy`, a policy method that reads the user and no record. 
 - `navigation_icon`, `navigation_group`, `navigation_sort`, and `navigation = false`, which leaves the page out of the navigation;
 - `max_content_width`, the page's content width (see [Layout](#layout));
 - `cluster`, the [cluster](#clusters) that the page joins;
-- `discussions`, which gives the page a [discussion](#working-together) of its own.
+- `discussions`, which gives the page a [discussion](#working-together) of its own;
+- `requires_tenant_subscription = true` or `= false`, which needs the tenant's subscription before the page opens, or keeps the page open under a panel that requires one (see [Billing](#billing)).
 
 A panel that registers the page with `page_with` gives it another slug, label, group, sort or badge in that panel alone, and its functions run the same in each, where `halogen::is_panel` tells them apart (see [Several panels](#several-panels)). With the panel's [`database_transactions()`](#writes), `submit` and the page's actions run in a database transaction, so an error in any of them rolls back every query that it ran.
 
@@ -1946,8 +2050,10 @@ The Forge keeps all three: a year of its newsroom's activity, the review threads
 | `path("/backoffice")` | Mounts the panel at another path than `/admin`. |
 | `domain("write.example.com")` | Mounts the panel on a host (see [Domains](#domains)). |
 | `tenant::<Publication>()`, `tenant_slug_attribute`, `tenant_route_prefix`, `tenant_middleware` | Serves the panel's pages under each of its [tenants](#tenancy), found by their route key or slug. |
+| `tenant_domain("{tenant}.example.com")` | Answers each tenant on a [host of its own](#tenant-domains). |
 | `tenant_menu_items`, `without_tenant_switcher`, `without_tenant_menu` | The [tenant menu](#the-tenant-menu). |
 | `tenant_registration::<RegisterPublicationPage>()`, `tenant_profile::<EditPublicationProfilePage>()` | The pages that [register a tenant and edit its profile](#registering-a-tenant-and-its-profile). |
+| `tenant_billing_provider(provider)`, `tenant_billing_route_slug`, `requires_tenant_subscription` | The tenants' [billing](#billing), and the subscription that their pages and writes need. |
 | `renderer::<React>()` | Chooses the [renderer](#the-renderer) that draws the panel, which every panel needs. |
 | `login`, `without_login`, `login_rate_limit`, `password_reset`, `password_reset_pages`, `email_verification`, `profile` | [Authentication pages](#authentication-pages). |
 | `registration::<Register>()` | Lets guests [sign up](#registration). |
@@ -1993,4 +2099,4 @@ The Forge keeps all three: a year of its newsroom's activity, the review threads
 
 Every panel has the command palette, the keyboard shortcuts, the drafts and the handling of network failures, which take no option.
 
-As the application boots, the panel checks its ID, its tenancy, its renderer, resources, pages, clusters, dashboards, account pages, navigation, theme, catalogs, key bindings, stores and plugins, and that no other panel of the application shares its ID or its domain and path. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).
+As the application boots, the panel checks its ID, its tenancy, its tenant domain and billing, its renderer, resources, pages, clusters, dashboards, account pages, navigation, theme, catalogs, key bindings, stores and plugins, and that no other panel of the application shares its ID or its domain and path. When any of them has a problem, the boot fails with a list of every problem, rather than serving a panel that would misbehave (see [the boot check](testing.md#the-boot-check)).

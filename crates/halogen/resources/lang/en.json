@@ -20,6 +20,8 @@
     "tenancy.menu.search.label": "Search tenants",
     "tenancy.menu.search.placeholder": "Search",
     "tenancy.menu.search.empty": "No tenant matches.",
+    "tenancy.menu.billing": "Billing",
+    "tenancy.billing.unsubscribed": ":tenant has no active subscription.",
     "network.offline": "You're offline. Nothing can be saved until the connection is back.",
     "network.visit_failed": "The page couldn't load. Check your connection and try again.",
     "network.write_failed": "The server couldn't be reached, so nothing was saved.",

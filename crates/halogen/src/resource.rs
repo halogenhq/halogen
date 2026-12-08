@@ -140,13 +140,6 @@ pub trait Resource<U>: Send + Sync {
         TenantOwnership::Undeclared
     }
 
-    /// Whether the resource's pages need the tenant's subscription, as
-    /// `requires_tenant_subscription = true` asks, or not even under the panel's requirement, as
-    /// `= false` does. None follows the panel's.
-    fn requires_tenant_subscription(&self) -> Option<bool> {
-        None
-    }
-
     /// What `halogen:doctor` checks of the resource: its model's table as the database has it, with
     /// how the resource pages, projects and authorizes. None for a relation manager's records, which
     /// their own resource covers.
@@ -634,6 +627,15 @@ pub trait Resource<U>: Send + Sync {
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &[]
+    }
+
+    /// Whether the resource's pages and writes need the tenant's subscription, as
+    /// `#[halogen::resource(.., requires_tenant_subscription = true)]` says, or `= false` as an
+    /// exception under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription). None follows the
+    /// panel.
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        None
     }
 
     /// Whether the panel's activity log records the resource's writes, as it does unless

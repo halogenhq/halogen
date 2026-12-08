@@ -7,7 +7,7 @@ use crate::PanelId;
 use crate::dashboard::{self, AnyDashboard, Dashboard};
 use crate::http::PanelUser;
 use crate::schema::{PageComponent, SelectOption};
-use crate::tenancy::{self, Segments};
+use crate::tenancy::Segments;
 
 /// The panel's own path, `GET {panel}`: its home page, or in a panel with
 /// [`tenant`](Panel::tenant)s, a redirect to the user's default tenant's home, as Filament's
@@ -21,9 +21,12 @@ pub async fn show<U: PanelUser, I: PanelId>(
     let Some(members) = panel.tenancy.members() else {
         return home_page(&panel, &user, &request).await;
     };
-    if let Some(segment) = members.default_segment(&user, panel.tenancy.attribute()).await? {
-        let path = tenancy::tenant_path(panel.tenancy.route_prefix.as_deref(), &segment);
-        return Ok(Redirect::to(panel.root_url(&path)).into_response());
+    if let Some(home) = members
+        .default_segment(&user, panel.tenancy.attribute())
+        .await?
+        .and_then(|segment| panel.tenant_url(&segment, ""))
+    {
+        return Ok(Redirect::to(home).into_response());
     }
     let registration = panel
         .tenancy

@@ -347,6 +347,11 @@ pub trait CustomPage: Send + Sync + 'static {
     /// [`max_content_width`](crate::Panel::max_content_width).
     const MAX_CONTENT_WIDTH: Option<Width> = None;
 
+    /// Whether the page needs the tenant's subscription, `Some(true)`, or stays open under the panel's
+    /// [`requires_tenant_subscription`](crate::Panel::requires_tenant_subscription), `Some(false)`.
+    /// None follows the panel.
+    const REQUIRES_TENANT_SUBSCRIPTION: Option<bool> = None;
+
     /// Whether `user` may open the page, usually through a policy method. A user it denies neither
     /// sees the page's item nor may open the page, which is a `403` with the denial's message.
     fn authorize(user: &Self::User) -> impl Future<Output = laravel::Result<Access>> + Send;
@@ -671,6 +676,10 @@ impl<P: CustomPage> AnyPage<P::User> for RegisteredPage<P> {
 
     fn can_access<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, bool> {
         Box::pin(async move { Ok(P::authorize(user).await?.allowed()) })
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        P::REQUIRES_TENANT_SUBSCRIPTION
     }
 
     fn authorize<'a>(&'a self, user: &'a P::User) -> BoxFuture<'a, Access> {

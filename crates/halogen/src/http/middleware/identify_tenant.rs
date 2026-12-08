@@ -4,9 +4,10 @@ use laravel::prelude::*;
 use crate::http::PanelUser;
 use crate::{Admin, Panel, PanelId};
 
-/// Finds the tenant of a panel with [`tenant`](Panel::tenant)s that the route's `{tenant}` names, as
-/// Filament's `IdentifyTenant`: a tenant that doesn't exist, or that the user may not open, is a
-/// `404`, as if it didn't exist. It keeps the tenant's key in the request's hidden context, which
+/// Finds the tenant of a panel with [`tenant`](Panel::tenant)s that the route's `{tenant}` names, in
+/// its path or, with a [tenant domain](Panel::tenant_domain), in its host, as Filament's
+/// `IdentifyTenant`: a tenant that doesn't exist, or that the user may not open, is a `404`, as if
+/// it didn't exist. It keeps the tenant's key in the request's hidden context, which
 /// [`halogen::tenancy::key`](crate::tenancy::key) reads and the jobs that the request dispatches
 /// inherit, and the tenant in the request's extensions, for `request.extension::<T>()`.
 ///
@@ -22,9 +23,7 @@ impl<U: PanelUser, P: PanelId> Middleware for IdentifyTenant<U, P> {
         let Some(members) = panel.tenancy.members() else {
             return Ok(next.run(request).await);
         };
-        if let Ok(root) = (panel.root)() {
-            panel.tenancy.share_routing(root);
-        }
+        panel.tenancy.share_routing(panel.root_url(""), &panel.path);
         let has_tenant = request
             .current_route()
             .is_some_and(|route| route.param("tenant").is_some());

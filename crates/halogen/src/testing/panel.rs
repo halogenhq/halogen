@@ -99,6 +99,22 @@ impl<'a, U: Authenticatable + Serialize, T> TestPanel<'a, U, T> {
     }
 }
 
+impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
+    /// Requests to the registered panel whose ID type's path is `panel`, at its `path`, after its
+    /// `domain`'s origin when it has one.
+    pub(super) fn at(app: &'a Application, panel: &'static str, path: &str, domain: Option<&str>) -> Self {
+        let path = path.trim_end_matches('/');
+        Self {
+            path: match domain {
+                Some(domain) => format!("http://{domain}{path}"),
+                None => path.to_owned(),
+            },
+            panel,
+            ..Self::new(app)
+        }
+    }
+}
+
 /// Where the panel `P` of the users `U` answers in `app`, by its home route: its path, after its
 /// domain's origin when it has one, or `/{id}` when it isn't registered, as a panel that fails to
 /// boot.

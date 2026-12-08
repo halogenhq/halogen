@@ -8,6 +8,7 @@
 - [Smoke tests](#smoke-tests)
 - [Schema snapshots](#schema-snapshots)
 - [Visiting pages](#visiting-pages)
+- [Tenants](#tenants)
 - [Asserting on pages](#asserting-on-pages)
 - [Groups, sorts, searches and counts](#groups-sorts-searches-and-counts)
 - [Global search](#global-search)
@@ -48,7 +49,7 @@ You test a panel as you test the rest of a Laravel for Rust application: a featu
 
 The module gives you:
 
-- request helpers that carry a resource's handler names, such as `app.halogen().edit::<PostResource>(post.id)`: they know the panel's URLs, in the panel `Admin` or in another that `panel::<Write>()` names, a simple resource's modals, a nested resource's parent record and a cluster's path, and set a table's search, sort and filters through the model's columns, and its groups, sort levels, column searches, custom filters and query builder through the query string;
+- request helpers that carry a resource's handler names, such as `app.halogen().edit::<PostResource>(post.id)`: they know the panel's URLs, in the panel `Admin` or in another that `panel::<Write>()` names, under one of its tenants that `tenant(&publication)` names, a simple resource's modals, a nested resource's parent record and a cluster's path, and set a table's search, sort and filters through the model's columns, and its groups, sort levels, column searches, custom filters and query builder through the query string;
 - `FormData`, typed input for whatever sends a form: a create or an update, a live field's change, the save of an option form, a record page or a schema page, the run of a form action;
 - `update_column`, the write of an editable cell, and the helpers of a record's other pages: its relation managers and relation pages, and its record pages;
 - `assert_halogen()`, which opens a Halogen page to assertions whose names are Filament's in snake case, such as `assert_can_see_table_records` and `assert_notified`, after it checks the page's props against the types its renderer is built from;
@@ -59,6 +60,7 @@ The module gives you:
 - `assert_activity_logged` and `assert_activity_not_logged`, which read the [activity log](activity-log.md#testing) of the panel that the requests go to;
 - `assert_panel_boots` and `assert_plugin_conforms`, the panel's boot checks in the form of tests, `assert_store_conforms`, which runs a record store through its contract, and `assert_renderer_conforms`, the test that a renderer's own crate runs against the renderer contract;
 - `assert_resource_smoke`, a single call that opens a resource's list and pages, makes its writes, and makes sure that whatever the policy denies, the panel refuses;
+- `assert_tenant_isolation` and `assert_tenant_owns`, which make sure that a tenant's requests reach nothing of another tenant's records, and that a tenant's creates belong to it;
 - `assert_schema_snapshot`, which keeps in a file what each role sees of a resource;
 - assertions that read the framework's fakes: its event fake for write and security events, its notification fake for database notifications, and its queue fake for exports and imports that go over the queue;
 - `import_row`, `export_rows` and `export_rows_with`, which skip the file and the queue: the first writes a single row of an import, and the others read what an export would hold.
@@ -277,6 +279,7 @@ During the application's boot, the panel goes over its renderer, resources, page
 - the renderer: there is none, it was built for another schema version, or its bundle lacks a file that every renderer builds (`app.js`, `app.css`, `fonts.css` and Vite's `manifest.json`) or the entry of a module that the page's import map shares;
 - one of the application's asset modules written for some renderer that isn't the panel's;
 - the panel's ID: an `.id::<W>()` that comes after pages, login pages, plugins or boot callbacks, which are bound to the panel they were added to, and a domain that isn't a host;
+- the panel's tenancy: a tenant's setting without `tenant::<T>()`, a slug attribute of another model, guest access, a tenant domain that isn't a host with one `{tenant}` label or that comes with a slug attribute or a route prefix, a billing provider of another model than the tenants or whose page's slug a resource or a page takes, and a subscription that the panel, a resource or a page requires without a billing provider;
 - two resources, pages, clusters or dashboards on one slug, or a slug that one of the panel's own routes takes, such as `login`; the home dashboard takes the panel's own path, and with it the slugs `actions` and `fields`, which its actions and options use;
 - a home dashboard together with a `home_url`, which both claim the panel's own path, and a dashboard at a slug of its own without the `TITLE` that its page and sidebar item show;
 - an empty label or title, among them those of a cluster, of a dashboard's filters and of its header actions, and a custom page whose `COMPONENT` is empty or lies in Halogen's own `Halogen/` namespace;
@@ -424,7 +427,7 @@ Before the comparison, the snapshot is redacted, so that it reads the same on ev
 
 ## Visiting pages
 
-`app.halogen()` returns a `TestPanel` for the panel `Admin`, at the path that it registered, `/admin` unless `Panel::path` gives another. `app.halogen().panel::<Write>()` turns it to the panel `Write` instead: its requests go to that panel's own path and, for a panel on a [domain](panel.md#domains), to its host, and the assertions that read a panel's [activity log](activity-log.md#testing) read that panel's. One test thus reaches each of the application's [panels](panel.md#several-panels) as their users do, and runs one action in each of them (see [In several panels](#in-several-panels)). Its helpers take the resource or the page as a type parameter, and return the framework's `TestRequest`, which you authenticate and send like any other request.
+`app.halogen()` returns a `TestPanel` for the panel `Admin`, at the path that it registered, `/admin` unless `Panel::path` gives another. `app.halogen().panel::<Write>()` turns it to the panel `Write` instead: its requests go to that panel's own path and, for a panel on a [domain](panel.md#domains), to its host, and the assertions that read a panel's [activity log](activity-log.md#testing) read that panel's. `tenant(&publication)` after either sends the requests under one of the panel's [tenants](#tenants). One test thus reaches each of the application's [panels](panel.md#several-panels) as their users do, and runs one action in each of them (see [In several panels](#in-several-panels)). Its helpers take the resource or the page as a type parameter, and return the framework's `TestRequest`, which you authenticate and send like any other request.
 
 Before sending the request, give the table the state that its controls would give it, as Filament's `searchTable`, `sortTable` and `filterTable` do:
 
@@ -553,6 +556,19 @@ async fn a_meetups_agenda_holds_its_own_slots(app: Application) -> laravel::Resu
     Ok(())
 }
 ```
+
+## Tenants
+
+`tenant(&publication)` sends the requests that follow under one of the tenants of a panel with [tenants](panel.md#tenancy), after `app.halogen()` or `panel::<Write>()`. The helpers then build each URL under the tenant, as the route of the tenant's home spells it: `/admin/forge`, `/admin/{slug}` with the panel's `tenant_slug_attribute`, or `/admin/publication/forge` with its `tenant_route_prefix`, and the panel's path on the tenant's own host, as `http://forge.example.com/admin`, with a [tenant domain](panel.md#tenant-domains). `app.halogen().tenant(&forge).index::<PostResource>()` lists The Forge's posts. A tenant that the user doesn't belong to answers `404` to every page and write, as one that doesn't exist does, and the panel's own path redirects to the user's default tenant.
+
+Two functions hold a tenant-owned resource to its tenant. Each finds the panel that registers the resource, and sends its requests as the user under their own tenant, past their multi-factor challenge:
+
+- `assert_tenant_isolation::<PostResource, _>(&app, &editor, &forge, &post)` takes `post`, a record of another tenant, and sends every request of the panel that could reach it: the list, and the list searched for the record's title, which must leave it out; its View and edit pages, which must answer `404`; its update with its own values changed and a Precognition request of it, `DeleteAction` and `DeleteBulkAction` on it, which must write nothing and answer no success; a create of each of the resource's relation managers under it, which must answer `404`; the options of every relationship field and filter of the panel's resources that relate to the record's model, which must leave it out, searched for its title or not; an upload to the resource's first file field for its edit page, which must be refused; an export of its key alone, which must export no row; and the global search for its title, which must find no link to it. Once every request is sent, the record must be as it was stored before them, and the model must hold as many records.
+- `assert_tenant_owns::<PostResource, _>(&app, &editor, &forge, forged, foreign)` creates records under the user's own tenant. `forged`, a create whose ownership column names another tenant, as `FormData::new().set(Post::title, "Ours").set(Post::publication_id, anvil.id)`, must save one record, which the list under the user's tenant counts, since the panel takes the column from the request's tenant. Each of `foreign`, a create with a relationship value of another tenant, as a category of The Anvil, must be refused with a validation error and save nothing.
+
+Both read the records as the database stores them, past every query scope and tenant, through the `StoredRecords` that the model's `halogen::columns!` line implements, so a request that wrote anything fails the assertion even when the panel no longer shows the record. A [store-backed resource](#record-stores)'s row type implements `StoredRecords` itself, from the store's own records. A failure names the request and what it reached, as "under another tenant, the `posts` record's edit page answered 200 OK".
+
+A panel that [requires a subscription](panel.md#billing) answers an unsubscribed tenant's visit and form's write with `303` to its billing page, which `assert_redirect_to` checks, and its request that expects JSON with `402`. The toast that says why shows on the next page that the session reaches, which a request with `with_cookies_from(&visit)` opens, and `assert_notified(Status::Warning, ..)` reads. The billing provider of a test is the application's own type, which answers `is_subscribed` from the test's data.
 
 ## Asserting on pages
 
@@ -1057,7 +1073,7 @@ async fn the_media_library_keeps_the_store_contract(app: Application) -> laravel
 }
 ```
 
-The resource's pages over the store are tested as any resource's, through `index`, `edit`, `update` and `call_action`. Its store reads for a user, so a guest of a panel with [guest access](#guest-access) reaches none of its records.
+The resource's pages over the store are tested as any resource's, through `index`, `edit`, `update` and `call_action`. Its store reads for a user, so a guest of a panel with [guest access](#guest-access) reaches none of its records. A store that serves a panel with tenants reads the request's tenant with `halogen::tenancy::key`, and [`assert_tenant_isolation`](#tenants) holds it to the tenant as it holds a model's resource.
 
 ## Form input
 
@@ -2813,7 +2829,7 @@ async fn rows_come_in_and_go_out(app: Application) -> laravel::Result<()> {
 
 ### Requests
 
-Each request helper of a `TestPanel`, with what it sends to the panel `Admin` at `/admin`; after `panel::<Write>()`, the same requests go under that panel's path. For a resource's pages and selects:
+Each request helper of a `TestPanel`, with what it sends to the panel `Admin` at `/admin`; after `panel::<Write>()`, the same requests go under that panel's path, and after `tenant(&publication)`, under that tenant. For a resource's pages and selects:
 
 | Helper | Sends |
 |---|---|
@@ -2885,7 +2901,7 @@ For a record's other pages, and for pages, schema, custom or dashboard:
 | `call_page_form_action::<SettingsPage, SendTestEmail>(input)` | A `TestFormAction` for `POST /admin/website/settings/form-actions/send-test-email`, with `input`, a `FormData` of the schema page's data |
 | `page_options::<AdminDashboard>(field)` | `GET /admin/fields/{field}/options`, the options of a relationship select among a dashboard's filters, under `/admin/{slug}` for a dashboard at a slug of its own |
 
-`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs and cell writes that follow it, `under::<MeetupResource>(key)` puts the resource requests that follow it under a parent record, for a nested resource, and `panel::<Write>()` sends them to another panel than `Admin`, at its path and on its domain, and points the activity log's assertions at that panel's log (see [Visiting pages](#visiting-pages)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
+`search`, `sort`, `sort_relationship`, `sort_computed`, `filter`, `filter_relationship`, `filter_named` and `query` add to the query string of the resource requests and the `page_options` that follow them, and an export and a saved view carry that query string in their bodies. A page's visit, save and actions go to the page's URL alone. `versions` gives the records' versions to the action runs and cell writes that follow it, `under::<MeetupResource>(key)` puts the resource requests that follow it under a parent record, for a nested resource, `panel::<Write>()` sends them to another panel than `Admin`, at its path and on its domain, and points the activity log's assertions at that panel's log (see [Visiting pages](#visiting-pages)), and `tenant(&publication)` sends them under one of the panel's tenants, at its path or on its host (see [Tenants](#tenants)). `index_url`, `create_url`, `show_url`, `edit_url` and `page_url` return the pages' URLs.
 
 ### Helpers without a request
 
@@ -2900,6 +2916,8 @@ For a record's other pages, and for pages, schema, custom or dashboard:
 | `assert_store_conforms::<S, U>(&app, fixtures).await` | Asserts that the record store `S` keeps the store contract for the fixtures' user (see [Record stores](#record-stores)). |
 | `assert_renderer_conforms::<R>()` | Asserts that the renderer `R` keeps the renderer contract (see [A renderer's contract](#a-renderers-contract)). |
 | `assert_resource_smoke::<R>(&app, &user, denied, factory).await` | Asserts that `R` works end to end and refuses what its policy denies (see [Smoke tests](#smoke-tests)). |
+| `assert_tenant_isolation::<R, _>(&app, &user, &own_tenant, &other_record).await` | Asserts that no request of the panel under `own_tenant` reaches `other_record`, a record of another tenant, or writes to it (see [Tenants](#tenants)). |
+| `assert_tenant_owns::<R, _>(&app, &user, &own_tenant, forged, foreign).await` | Asserts that a create with a forged ownership column saves under `own_tenant`, and that each create with another tenant's relationship values is refused (see [Tenants](#tenants)). |
 | `assert_schema_snapshot::<R>(&user, role).await` | Asserts that `role`'s view of `R` matches `tests/snapshots/<slug>.<role>.json` (see [Schema snapshots](#schema-snapshots)). |
 | `assert_write_event::<E>(&events, matches)` | Asserts that a matching write event `E` was dispatched (see [Write events](#write-events)). |
 | `assert_security_event::<E>(&events, matches)` | Asserts that a matching security event `E` was dispatched (see [Security events](#security-events)). |
@@ -2931,4 +2949,4 @@ Through `halogen::testing::prelude`, the framework's types gain Halogen's method
 | `AssertsGlobalSearch` | `TestResponse` | `response.assert_global_search()` |
 | `ActivityLogAssertions` | `TestPanel` | `assert_activity_logged::<R>(&key, matches)`, `assert_activity_not_logged::<R>(&key)`, on the log of the panel that the `TestPanel` names (see [Activity log](activity-log.md#testing)) |
 
-With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `SortDirection` and `Outcome`, and the functions `app_authentication_code`, `assert_panel_boots`, `assert_plugin_conforms`, `assert_store_conforms`, `assert_resource_smoke`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
+With them come the types `TestPanel`, `TestRelationManager`, `TestFormState`, `TestFormAction`, `FormStateResponse`, `AssertableHalogenPage`, `FormData`, `ExportChoice`, `ImportMapping`, `ImportOutcome`, `SavedViewChoice`, `MessageInput`, `StoreFixtures`, `SortDirection` and `Outcome`, and the functions `app_authentication_code`, `assert_panel_boots`, `assert_plugin_conforms`, `assert_store_conforms`, `assert_resource_smoke`, `assert_tenant_isolation`, `assert_tenant_owns`, `assert_schema_snapshot`, `assert_write_event` and `assert_security_event`. `assert_renderer_conforms` stays outside it, since only a renderer's crate calls it, as `halogen::testing::assert_renderer_conforms`. The rest of `halogen::testing` is `IntoInput`, the values that `FormData::set` takes for a field; `WidgetData`, which types `widget_data` by a widget's content; and `TableOf` and `Of`, which tie a `TestPanel` to the model whose table its query string names.
