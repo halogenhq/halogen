@@ -381,6 +381,14 @@ pub trait Resource<U>: Send + Sync {
         Box::pin(async { Err(laravel::abort(404)) })
     }
 
+    /// Deletes the record of the rows of every import whose id, which grows with time, is below
+    /// `before`: those of the runs that failed and were never retried, once their files are past the
+    /// panel's retention. Nothing for a resource without `import`.
+    fn prune_imported_rows<'a>(&'a self, before: &'a str) -> BoxFuture<'a, ()> {
+        let _ = before;
+        Box::pin(async { Ok(()) })
+    }
+
     /// Starts `import` as `user` on the resource's [`DurableImport`](crate::import::DurableImport)
     /// workflow, which writes its rows in queue batches and notifies `user`. Refuses the file while
     /// another import of `user`'s into the resource is running. A `404` for a resource without

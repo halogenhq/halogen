@@ -69,13 +69,18 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     )
                     .await?;
                 }
+                // The files stay until the user is told, so that a notification that fails sends
+                // again from them.
                 run.step("finish", async {
                     let notification = import.finish::<#user>().await?;
                     (&Notifies(&self.user)).send(notification).await
                 })
-                .await
+                .await?;
+                run.step("forget", import.discard::<#user>()).await
             }
 
+            // A failed run keeps its files and the record of its rows, which `workflow:retry`
+            // resumes it from, until `halogen:prune` deletes them past the retention.
             async fn failed(self, error: &::laravel::Error) -> ::laravel::Result<()> {
                 let _ = error;
                 let notification = self.import.fail::<#user>().await?;
@@ -238,6 +243,17 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
             })
         }
 
+        fn prune_imported_rows<'a>(&'a self, before: &'a str) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+            ::std::boxed::Box::pin(async move {
+                connection()?
+                    .table(::halogen::import::IMPORTED_ROWS_TABLE)
+                    .filter(::laravel::db::col("import_id").lt(before))
+                    .delete()
+                    .await?;
+                ::core::result::Result::Ok(())
+            })
+        }
+
         fn queue_import<'a>(
             &'a self,
             user: &'a #user,
@@ -248,9 +264,7 @@ pub(crate) fn import_code(resource: &Ident, user: &Path) -> ImportCode {
                     user: ::core::clone::Clone::clone(user),
                     import: ::core::clone::Clone::clone(&import),
                 };
-                let start = ::laravel::workflow::Workflow::start(workflow)
-                    .unique(import.unique_key())
-                    .purge_when_finished();
+                let start = ::laravel::workflow::Workflow::start(workflow).unique(import.unique_key());
                 let start = import.tokens().into_iter().fold(start, |start, token| start.claim(token));
                 if let ::laravel::workflow::Started::Existing(_) = start.await? {
                     import.discard::<#user>().await?;

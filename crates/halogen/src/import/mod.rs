@@ -610,8 +610,9 @@ impl QueuedImport {
             .await
     }
 
-    /// Writes the file of the rows that failed, deletes the jobs' rows, and returns the notification
-    /// that tells the user who asked for the import how it went.
+    /// Writes the file of the rows that failed, and returns the notification that tells the user who
+    /// asked for the import how it went. The jobs' rows stay until the run, once it has sent the
+    /// notification, [discards](Self::discard) them.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
         let disk = self.disk()?;
@@ -640,15 +641,14 @@ impl QueuedImport {
         } else {
             notification = notification.status(Status::Success);
         }
-        self.forget(&panel).await?;
         Ok(notification.body(body))
     }
 
-    /// Deletes the jobs' rows, and returns the notification that tells the user who asked for the
-    /// import that it stopped. The rows written before it stopped stay written.
+    /// The notification that tells the user who asked for the import that it stopped. The rows
+    /// written before it stopped stay written, and the import's files and the record of its rows
+    /// stay, so that `workflow:retry` resumes it, until `halogen:prune` deletes them.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
         let panel = laravel::resolve::<Panel<U>>().await?;
-        self.forget(&panel).await?;
         Ok(Notification::new(panel.trans("imports.failed.title", &[]))
             .body(panel.trans("imports.failed.body", &[]))
             .status(Status::Danger))
