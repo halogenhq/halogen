@@ -1,0 +1,249 @@
+use std::cell::RefCell;
+use std::fmt::Display;
+
+use laravel::auth::Authenticatable;
+use laravel::broadcast::{BroadcastFake, Broadcasted};
+use laravel::notification::{Channel, NotificationFake, NotifiedBy, Receives};
+use laravel::testing::{MakesHttpRequests, TestRequest};
+use serde::Serialize;
+use serde_json::{Value, json};
+
+use super::TestPanel;
+use crate::broadcast::{key_text, segment};
+use crate::discussions::{DiscussionChanged, DiscussionDelivery, DiscussionNotification};
+use crate::{DiscussionChannel, Resource, schema};
+
+/// A message that [`TestPanel::post_message`] posts, as the discussion's composer sends it:
+/// `MessageInput::new("Can we cut the intro?").mention(&reviewer)`.
+#[derive(Debug, Clone, Default)]
+pub struct MessageInput {
+    body: String,
+    parent_id: Option<String>,
+    mentions: Vec<Value>,
+}
+
+impl MessageInput {
+    /// A message whose body is the Markdown `body`.
+    pub fn new(body: impl Into<String>) -> Self {
+        Self {
+            body: body.into(),
+            ..Self::default()
+        }
+    }
+
+    /// Replies to the message whose ID is `id`.
+    pub fn reply_to(mut self, id: impl Into<String>) -> Self {
+        self.parent_id = Some(id.into());
+        self
+    }
+
+    /// Mentions `user`, as the picker does, by their key.
+    pub fn mention<N: Authenticatable>(mut self, user: &N) -> Self {
+        self.mentions
+            .push(serde_json::to_value(user.auth_id()).expect("the user's key serializes to JSON"));
+        self
+    }
+
+    /// Mentions the user whose key is `key`, as a forged request might, whether or not they exist.
+    pub fn mention_key(mut self, key: impl Serialize) -> Self {
+        self.mentions
+            .push(serde_json::to_value(key).expect("the key serializes to JSON"));
+        self
+    }
+
+    fn body(&self) -> Value {
+        json!({ "body": self.body, "parentId": self.parent_id, "mentions": self.mentions })
+    }
+}
+
+impl<'a, U, T> TestPanel<'a, U, T> {
+    /// Reads the newest page of the discussion of the record of `R` whose route key is `key`, as its
+    /// sheet does, which answers a [`DiscussionThread`](schema::DiscussionThread) as JSON.
+    #[track_caller]
+    pub fn discussion<R: Resource<U> + Default>(&self, key: impl Display) -> TestRequest {
+        self.app()
+            .get(self.record_url::<R>(key, "/discussion"))
+            .header("accept", "application/json")
+    }
+
+    /// Posts `message` in the discussion of the record of `R` whose route key is `key`, which answers
+    /// a [`DiscussionPosted`](schema::DiscussionPosted) as JSON, with the mentions that notified
+    /// nobody in its `unnotified`.
+    #[track_caller]
+    pub fn post_message<R: Resource<U> + Default>(&self, key: impl Display, message: MessageInput) -> TestRequest {
+        self.app()
+            .post(self.record_url::<R>(key, "/discussion"))
+            .header("accept", "application/json")
+            .json(message.body())
+    }
+
+    /// Asks the mention picker of the discussion of the record of `R` whose route key is `key` for the
+    /// users whose names contain `search`, which answers the
+    /// [`DiscussionUser`](schema::DiscussionUser)s that may read the record.
+    #[track_caller]
+    pub fn mention_candidates<R: Resource<U> + Default>(&self, key: impl Display, search: &str) -> TestRequest {
+        let search = form_urlencoded::byte_serialize(search.as_bytes()).collect::<String>();
+        self.app()
+            .get(self.record_url::<R>(key, &format!("/discussion/mentions?search={search}")))
+            .header("accept", "application/json")
+    }
+}
+
+/// Assertions on the notifications of the discussions' messages that laravel-rust's notification
+/// fake recorded, which the panel queues to each user that a message mentions and to a reply's
+/// thread:
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+/// use laravel::notification;
+///
+/// let notifications = notification::fake();
+/// app.halogen()
+///     .post_message::<PostResource>(post.id, MessageInput::new("Can we cut the intro?").mention(&minh))
+///     .acting_as(&bao)
+///     .await
+///     .assert_status(201);
+/// notifications.assert_discussion_notified(&minh).assert_not_notified(&an);
+/// ```
+///
+/// The fake records a notification as the message queues it. [`deliver_discussion_notification`]
+/// then delivers one that was queued to a user as the queue's worker does, after whatever the test
+/// changed meanwhile, such as the user's access to the record.
+///
+/// [`deliver_discussion_notification`]: DiscussionNotificationAssertions::deliver_discussion_notification
+pub trait DiscussionNotificationAssertions {
+    /// Assert that a message of a discussion notified `user`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none did, listing the notifications that the fake recorded.
+    fn assert_discussion_notified(&self, user: &impl NotifiedBy<DiscussionNotification>) -> &Self;
+
+    /// Assert that a message of a discussion notified `user` with a notification that `matches`, as
+    /// their notifications would store it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none did, listing the notifications that the fake recorded.
+    fn assert_discussion_notified_where(
+        &self,
+        user: &impl NotifiedBy<DiscussionNotification>,
+        matches: impl Fn(&schema::Notification) -> bool,
+    ) -> &Self;
+
+    /// Assert that no message of a discussion notified `user`.
+    ///
+    /// # Panics
+    ///
+    /// Panics when one did, listing the notifications that the fake recorded.
+    fn assert_not_notified(&self, user: &impl NotifiedBy<DiscussionNotification>) -> &Self;
+
+    /// Delivers the first discussion notification that was queued to `user`, as the queue's worker
+    /// does, which checks again that they may open the panel and read the discussion: it stores the
+    /// notification in their database notifications, or drops it when they have lost access since.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none was queued to `user`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the delivery does, as when the panel has no discussions.
+    fn deliver_discussion_notification<N>(&self, user: &N) -> impl Future<Output = laravel::Result<()>>
+    where
+        N: NotifiedBy<DiscussionNotification> + Receives<DiscussionChannel>;
+}
+
+impl DiscussionNotificationAssertions for NotificationFake {
+    #[track_caller]
+    fn assert_discussion_notified(&self, user: &impl NotifiedBy<DiscussionNotification>) -> &Self {
+        self.assert_sent_to::<DiscussionNotification>(user)
+    }
+
+    #[track_caller]
+    fn assert_discussion_notified_where(
+        &self,
+        user: &impl NotifiedBy<DiscussionNotification>,
+        matches: impl Fn(&schema::Notification) -> bool,
+    ) -> &Self {
+        self.assert_sent_to_where::<DiscussionNotification>(user, |sent| {
+            sent.message::<DiscussionChannel>()
+                .is_some_and(|delivery| matches(&delivery.notification))
+        })
+    }
+
+    #[track_caller]
+    fn assert_not_notified(&self, user: &impl NotifiedBy<DiscussionNotification>) -> &Self {
+        self.assert_not_sent_to::<DiscussionNotification>(user)
+    }
+
+    async fn deliver_discussion_notification<N>(&self, user: &N) -> laravel::Result<()>
+    where
+        N: NotifiedBy<DiscussionNotification> + Receives<DiscussionChannel>,
+    {
+        let queued: RefCell<Option<DiscussionDelivery>> = RefCell::default();
+        self.assert_sent_to_where::<DiscussionNotification>(user, |sent| {
+            *queued.borrow_mut() = sent.message::<DiscussionChannel>().cloned();
+            queued.borrow().is_some()
+        });
+        let (Some(delivery), Some(route)) = (queued.into_inner(), user.route()) else {
+            return Err(laravel::Error::msg(
+                "the user has no key that the discussions' channel reaches",
+            ));
+        };
+        <DiscussionChannel as Channel>::send(route, delivery).await
+    }
+}
+
+/// Assertions on the [`DiscussionChanged`] that a panel that
+/// [broadcasts](crate::Panel::broadcasting) sends on a record's channel as a message is posted,
+/// edited or deleted, which reloads the discussion in the other browsers on the record's pages:
+///
+/// ```ignore
+/// use halogen::testing::prelude::*;
+/// use laravel::broadcast;
+///
+/// let broadcasts = broadcast::fake();
+/// app.halogen().post_message::<PostResource>(post.id, MessageInput::new("Ready?")).acting_as(&bao).await;
+/// broadcasts.assert_discussion_broadcast::<PostResource, User>(post.id);
+/// ```
+pub trait DiscussionBroadcastAssertions {
+    /// Assert that a message of the discussion of the record of `R` whose primary key is `key`
+    /// changed, on the record's channel, `private-halogen.{panel}.{resource}.{key}`, with the
+    /// message's ID alone.
+    ///
+    /// # Panics
+    ///
+    /// Panics when none did, listing the discussions' broadcasts that the fake recorded.
+    fn assert_discussion_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self;
+}
+
+impl DiscussionBroadcastAssertions for BroadcastFake {
+    #[track_caller]
+    fn assert_discussion_broadcast<R: Resource<U> + Default, U>(&self, key: impl Serialize) -> &Self {
+        let key = serde_json::to_value(key).expect("the key serializes to JSON");
+        let suffix = format!(".{}.{}", segment(R::default().slug()), key_text(&key));
+        let is_record = |broadcast: &Broadcasted| {
+            broadcast
+                .channels
+                .iter()
+                .any(|channel| channel.starts_with("private-halogen.") && channel.ends_with(&suffix))
+                && broadcast
+                    .payload
+                    .as_object()
+                    .is_some_and(|payload| payload.len() == 1 && payload.get("message").is_some_and(Value::is_string))
+        };
+        let recorded = self.broadcasted::<DiscussionChanged>();
+        assert!(
+            recorded.iter().any(is_record),
+            "expected a `DiscussionChanged` on the channel of the `{}` record {}; recorded: {:#?}",
+            R::default().slug(),
+            key_text(&key),
+            recorded
+                .iter()
+                .map(|broadcast| (&broadcast.channels, &broadcast.payload))
+                .collect::<Vec<_>>(),
+        );
+        self
+    }
+}

@@ -191,6 +191,11 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         &self.query
     }
 
+    /// The application that the requests go to.
+    pub(super) fn app(&self) -> &'a Application {
+        self.app
+    }
+
     fn of<M>(self) -> TestPanel<'a, U, Of<M>> {
         TestPanel {
             app: self.app,
@@ -750,7 +755,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
         format!("{}/{}/saved-views{path}", self.path, R::default().slug())
     }
 
-    fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
+    pub(super) fn record_url<R: Resource<U> + Default>(&self, key: impl Display, path: &str) -> String {
         self.url::<R>(&format!("/{}{path}", key_segment(&key.to_string())))
     }
 

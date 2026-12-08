@@ -245,8 +245,8 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 }
 
 /// The items of a resource's expansion that answer `Resource::discussion`: the policy's `discuss`,
-/// or `view` that stands for a missing one, and its `moderate_discussion`, or the denial that
-/// stands for a missing one.
+/// or the read access, `view` or else `update`, that stands for a missing one, and its
+/// `moderate_discussion`, or the denial that stands for a missing one.
 pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
     quote! {
         mod discussion_policy {
@@ -316,20 +316,23 @@ pub fn resource_items(policy: &Path, user: &Path) -> TokenStream {
             }
         }
 
-        /// What `user` may do in the discussion of `record`, when the policy lets them view it: none
-        /// when it doesn't.
+        /// What `user` may do in the discussion of `record`, when the policy lets them read it, on its
+        /// View page or its edit page: none when it lets them do neither.
         async fn discussion_access(
             scope: Scope<'_>,
             user: &#user,
             record: &ResourceModel,
         ) -> ::laravel::Result<::core::option::Option<(bool, bool)>> {
             use discussion_policy::DiscussionDefaults as _;
-            let view = allows(scope, user, record, ::halogen::RecordAbility::View).await?;
-            if !view.allowed() {
+            let mut read = allows(scope, user, record, ::halogen::RecordAbility::View).await?;
+            if !read.allowed() {
+                read = allows(scope, user, record, ::halogen::RecordAbility::Update).await?;
+            }
+            if !read.allowed() {
                 return ::core::result::Result::Ok(::core::option::Option::None);
             }
-            let can_post = PickDiscussion::pick(#policy::discuss, user, record, view.clone()).await?.allowed();
-            let can_moderate = PickDiscussion::pick(#policy::moderate_discussion, user, record, view).await?.allowed();
+            let can_post = PickDiscussion::pick(#policy::discuss, user, record, read.clone()).await?.allowed();
+            let can_moderate = PickDiscussion::pick(#policy::moderate_discussion, user, record, read).await?.allowed();
             ::core::result::Result::Ok(::core::option::Option::Some((can_post, can_moderate)))
         }
     }

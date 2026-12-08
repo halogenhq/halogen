@@ -58,7 +58,7 @@ This page first covers what fields edit, from a line of text to a list of blocks
 | `Hidden` | Any column that a form writes | `default`, `default_with` |
 | `Hidden::fill_on_create(Post::user_id, \|user: &User\| user.id)` | Any column that a form writes | None: no page shows or sends it |
 | `FileUpload` | A path, a `String`, or a list of them, or an `Option` of one | `disk`, `directory`, `visibility`, `image`, `avatar`, `image_editor`, `image_editor_aspect_ratios`, `circle_cropper`, `automatically_crop_to`, `automatically_resize_to_width`, `accepted_file_types`, `min_size_kb`, `max_size_kb`, `image_dimensions`, `image_aspect_ratio`, `downloadable`, `openable`, `without_previews`, `without_deleting`, `without_pasting`, `panel_layout`, `max_parallel_uploads`, `store_file_names_in`, `file_name_using`; on a list, `min_files`, `max_files`, `reorderable`, `reorderable_with_buttons`, `append_files` |
-| `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `floating_toolbars`, `text_colors`, `without_sticky_toolbar`, `min_height`, `max_height`, `resizable_images`, `link_protocols`, `plugin`, `custom_block`, `mentions`, `merge_tags`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
+| `RichEditor` | HTML in a `String`, or TipTap JSON in a `Json<Value>`, or an `Option` of one | `toolbar_buttons`, `disable_toolbar_buttons`, `floating_toolbars`, `text_colors`, `without_sticky_toolbar`, `min_height`, `max_height`, `resizable_images`, `link_protocols`, `plugin`, `custom_block`, `mentions`, `merge_tags`, `collaborative`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_visibility`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb` |
 | `MarkdownEditor` | `String`, `Option<String>` | `toolbar_buttons`, `disable_toolbar_buttons`, `min_height`, `max_height`, `file_attachments_disk`, `file_attachments_directory`, `file_attachments_accepted_file_types`, `file_attachments_max_size_kb`, `default`, `default_with`, the text rules |
 | `CodeEditor` | `String`, `Json<Value>`, or an `Option` of one | `language`, `default` |
 | `TagsInput` | A list of text, or with `TagsInput::separated(column, ",")` a `String` | `suggestions`, `tag_prefix`, `tag_suffix`, `split_keys`, `color`, `min_items`, `max_items`, `tag_rules`, `reorderable`, `reorderable_with_buttons`, `max_items_for_processing`, `trim`, `without_trim`, `strip_characters` |
@@ -848,7 +848,7 @@ impl PostResource {
 
 ## Files and rich content
 
-Three fields deal with files and formatted text. A `FileUpload` is a drop zone for a column that holds the path of a file, or for a list column, such as `Json<Vec<String>>`, the paths of several. A [`RichEditor`](#the-rich-editor) edits rich content as HTML or as TipTap's JSON, with custom blocks, mentions and merge tags, and a [`MarkdownEditor`](#the-markdown-editor) edits Markdown. All three bring files to the server the same way: the images that an editor attaches upload as a file field's files do, through the same routes and under the same protection.
+Three fields deal with files and formatted text. A `FileUpload` is a drop zone for a column that holds the path of a file, or for a list column, such as `Json<Vec<String>>`, the paths of several. A [`RichEditor`](#the-rich-editor) edits rich content as HTML or as TipTap's JSON, with custom blocks, mentions and merge tags, which several people may [write together](#writing-together), and a [`MarkdownEditor`](#the-markdown-editor) edits Markdown. All three bring files to the server the same way: the images that an editor attaches upload as a file field's files do, through the same routes and under the same protection.
 
 ### Uploads
 
@@ -1296,6 +1296,54 @@ A plugin brings TipTap extensions to an editor, for a node or a mark that the ed
 - `NODES` and `MARKS`, the JSON nodes and marks that the extensions write, each with its attributes, whose values are strings, numbers or booleans.
 
 `plugin::<Callouts>()` adds the plugin to an editor, whose sanitizer then keeps what the plugin declares, and `rich_content::render(..).plugin::<Callouts>()` keeps the same when a page renders the content. The application's asset module registers the extensions with `registerHalogenEditorExtensions("callouts", () => import('./callouts'))` from `@halogenhq/core/registry`. The module's default export is the list of extensions, which import `@tiptap/core` as the panel's import map shares it, so that they run on the editor's own copy.
+
+### Writing together
+
+`collaborative()` lets the users who may edit a record write one editor's content together, each seeing the others' carets and selections with their names, as The Forge's writer and editor write a post's article during its review. The field becomes one shared document per record and field, a [Yjs](https://yjs.dev) document that TipTap edits, and the edits of each browser merge into it without overwriting anyone's.
+
+Syncing never saves. The shared document is a draft, which the panel keeps in a table of your application, and it is the field's value in each open form. The record changes only when someone saves, through the resource's update with its policy, its validation and its [version check](resources.md#stale-saves), like any other save, and the other open forms then show the saved record as [live record forms](panel.md#live-record-forms) do. A document with no draft starts from the field's saved value.
+
+A user joins the document only when the resource's policy lets them `update` the record and the field is theirs to write: not hidden from them by [`visible_to`](#who-sees-and-changes-a-field), and neither read-only for them nor disabled on the edit page. The check runs on every sync and on the subscription to the document's channel, so a user who may only read the record, or who doesn't reach it at all, never sees the draft. The carets carry each user's ID, name and avatar and nothing else.
+
+`laravel halogen:install --collaboration` writes the drafts' model, marked `#[halogen::collaboration_draft]`, and the migration of its table, `halogen_collaboration_drafts`: the record's panel, resource and key, the field, the document's state as bytes, its version, and its timestamps. `Panel::collaboration_drafts::<CollaborationDraft>()` keeps the drafts there, and the boot check names a panel with a collaborative field and no drafts. The edits travel between the browsers through Reverb, so the panel must [broadcast](panel.md#broadcasting). Without it, the field is a plain editor. The carets travel as Reverb's client events, and where the Reverb app refuses them, the editors still sync, without carets.
+
+```rust,standalone_crate
+# use app::*;
+use halogen::Panel;
+use halogen::form::{Form, RichEditor, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::{CollaborationDraft, Post, PostPolicy, User};
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
+        .broadcasting()
+        .collaboration_drafts::<CollaborationDraft>()
+}
+
+#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
+impl PostResource {
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            // The writer and the editor of a post in review write its article together.
+            RichEditor::new(Post::content).collaborative().column_span_full(),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table.columns((TextColumn::new(Post::title).sortable().searchable(),))
+    }
+}
+# fn main() {}
+```
+
+A browser sends each edit to `POST {panel}/{resource}/{key}/fields/{field}/collaboration`, which merges it into the draft and relays it to the other browsers on the document's private channel, `halogen-collaboration.{panel}.{resource}.{key}.{field}`. A browser that opens the form loads the draft from the same route with `GET`, and so does one that hears of an edit too large to relay, such as a long paste. Undo and Redo take back the user's own edits alone, never what the others wrote. An editor inside a repeater's or a builder's items stays a plain editor.
+
+`halogen:prune` deletes the drafts that no edit changed for 30 days, and the next user to open the form starts again from the saved value. `collaboration_draft_retention(7.days())` keeps them for another span.
+
+In a test, `app.halogen().start_draft::<R>(key, field, &update)` starts a record's draft from a Yjs update, as the first browser to open the form does, `sync_draft::<R>(..)` sends a later edit, and `collaboration_draft::<R>(key, field)` reads the draft. Under `laravel::broadcast::fake()`, `CollaborationAssertions::assert_draft_synced::<R, User>(key, field)` passes when an update reached the draft and was relayed on the document's channel while the record broadcast no change, and `assert_draft_not_synced` when nothing was relayed, as for a user who may not edit the record. `yrs`, the Rust port of Yjs, writes the updates that a test sends.
 
 ### Rendering rich content
 

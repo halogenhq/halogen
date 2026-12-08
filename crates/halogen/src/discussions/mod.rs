@@ -38,8 +38,9 @@
 //! # Access
 //!
 //! Reading a discussion takes what reading its context takes: the record in the user's query scope
-//! and the policy's `view`, or the page's access. Posting and replying take the policy's optional
-//! `discuss`, which defaults to `view`. A message is its author's to edit or delete, and a
+//! and the policy's `view`, or its `update` for a user who reaches the record through its edit page
+//! alone, or the page's access. Posting and replying take the policy's optional `discuss`, which
+//! defaults to that read access. A message is its author's to edit or delete, and a
 //! moderator's, whom the policy's optional `moderate_discussion` names, and nobody by default; a page's
 //! moderators are those whom its `moderate_discussion` names. Every request asks again, so a user who
 //! loses access to a record loses its discussion.
