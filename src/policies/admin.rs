@@ -24,6 +24,12 @@ impl AdminPolicy {
         user.role.can_edit()
     }
 
+    /// The Activity page, where the editor-in-chief and the publisher review the newsroom's changes,
+    /// and the board members and analysts read them, each without the records they may not see.
+    pub fn view_activity(user: &User) -> bool {
+        matches!(user.role, Role::Admin | Role::Viewer)
+    }
+
     /// The house style, which writers and their editors follow.
     pub fn view_style_guide(user: &User) -> bool {
         matches!(user.role, Role::Editor | Role::Author | Role::Contributor)

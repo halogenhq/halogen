@@ -1,0 +1,50 @@
+//! A moderator's sweep of the comment queue: each comment that a bulk approval reaches has its own
+//! entry, and the sweep's entries share one batch.
+
+use std::collections::BTreeSet;
+
+use app::admin::actions::ApproveSelected;
+use app::admin::resources::CommentResource;
+use app::models::{ActivityEntry, Post, Role};
+use halogen::testing::prelude::*;
+use laravel::testing::prelude::*;
+
+use crate::support::{ActingAsStaff, pending_comment, staff};
+
+#[laravel::test]
+async fn a_bulk_approve_of_twenty_comments_records_twenty_entries_with_one_batch(
+    app: Application,
+) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let post = Post::factory().create().await?;
+    let mut comments = Vec::new();
+    for _ in 0..20 {
+        comments.push(pending_comment(&post).await?.id);
+    }
+
+    app.halogen()
+        .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
+        .acting_as_staff(&moderator)
+        .from("/admin/comments")
+        .await
+        .assert_redirect_back();
+
+    for comment in &comments {
+        app.halogen()
+            .assert_activity_logged::<CommentResource>(comment, |entry| {
+                entry.event == ActivityEvent::bulk_action::<ApproveSelected>()
+                    && entry.actor.as_ref().is_some_and(|actor| actor.id == moderator.id)
+                    && entry.changed("status")
+            })
+            .await;
+    }
+    let entries = ActivityEntry::query()
+        .filter(ActivityEntry::event.eq("approve-selected"))
+        .get()
+        .await?;
+    assert_eq!(entries.len(), 20);
+    let batches: BTreeSet<_> = entries.iter().map(|entry| entry.batch.clone()).collect();
+    assert_eq!(batches.len(), 1, "the sweep's entries share one batch: {batches:?}");
+    assert!(batches.iter().all(Option::is_some));
+    Ok(())
+}
