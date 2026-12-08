@@ -14,7 +14,7 @@ use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Publishes a post, at once or at the time its modal sets, from the posts list and from a writer's
 /// posts on their staff record. When an editor publishes a contributor's post, its author finds it in
-/// their notifications. On the posts list, its modal offers to schedule the post instead
+/// their notifications, and sees it as a toast in the panel if they have it open. On the posts list, its modal offers to schedule the post instead
 /// ([`SchedulePost`]), which plans it into the editorial calendar without publishing it.
 ///
 /// An editor publishes the post they reviewed: the run carries the version of the post as the page
@@ -52,14 +52,15 @@ impl Publish {
             .published(true)
             .published_at(published_at)
             .await?;
-        // Stored in the action's transaction, so a publish that rolls back notifies nobody.
+        // Stored in the action's transaction, so a publish that rolls back notifies nobody, and shown at once
+        // as a toast in each page of the panel that the author has open.
         if post.user_id != user.id {
             let author = User::find_or_fail(post.user_id).await?;
-            PostResource::open_the_post(Notification::new("Published"), post, [])?
+            let published = PostResource::open_the_post(Notification::new("Published"), post, [])?
                 .status(Status::Success)
-                .icon(Icon::Send)
-                .send_to_database(&author)
-                .await?;
+                .icon(Icon::Send);
+            published.clone().send_to_database(&author).await?;
+            published.broadcast(&author).await?;
         }
         // The toast stays until the user closes it or follows its link.
         let url = PostResource::url(ResourcePage::View(&post.id))?;

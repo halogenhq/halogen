@@ -19,6 +19,7 @@ mod navigation;
 mod notification_store;
 mod notifications;
 mod plugins;
+mod realtime;
 mod routes;
 mod security_events;
 mod shell;
