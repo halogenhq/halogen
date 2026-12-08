@@ -228,6 +228,16 @@ describe('WizardLayout', () => {
         expect(screen.getByRole('textbox', { name: 'Post' })).not.toBeNull();
     });
 
+    it('keeps its row of steps in place when a step shows errors (B10)', async () => {
+        render(<Form schema={wizard} overrides={{ validate: vi.fn(), errors: { body: 'Required.' } }} />);
+        const steps = await screen.findByRole('navigation', { name: 'Steps' });
+        const row = steps.querySelector('ol')!;
+        expect(row.className).toContain('items-start');
+        expect(row.className).not.toContain('items-center');
+        // Each connector stays at the middle of the step marks, whatever a step shows under its label.
+        for (const connector of row.querySelectorAll('li[aria-hidden]')) expect(connector.className).toContain('mt-4');
+    });
+
     it("doesn't open a step that the user hasn't reached", async () => {
         render(<Form schema={wizard} overrides={{ validate: vi.fn() }} />);
         const steps = within(await screen.findByRole('navigation', { name: 'Steps' }));
