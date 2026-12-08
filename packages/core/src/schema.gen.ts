@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related";
 
 /**
  * The props that every page of the panel shares.
@@ -164,6 +164,184 @@ export type AuthEmailVerificationPromptProps = {
 email: string, };
 
 /**
+ * The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
+ * code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
+ * the challenge yet.
+ */
+export type AuthMultiFactorChallengeProps = {
+/**
+ * The providers that the user turned on, in the panel's order, which the page offers a choice
+ * between when there are several.
+ */
+providers: Array<MultiFactorChallengeProvider>,
+/**
+ * The provider that the challenge asks for, by its ID.
+ */
+provider: string,
+/**
+ * Where the answer posts, as `{ provider, code }` or `{ recovery_code }`.
+ */
+url: string,
+/**
+ * Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+ */
+resendUrl?: string | null,
+/**
+ * The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+ * when the provider is a passkey.
+ */
+passkeyOptions?: unknown,
+/**
+ * Whether the user may answer with one of their recovery codes instead.
+ */
+hasRecovery: boolean,
+/**
+ * Whether the user is logged in already, as after a login elsewhere in the application, so that
+ * the page offers to log out rather than to go back to the login page.
+ */
+isLoggedIn: boolean,
+/**
+ * The login page, which a user who isn't logged in yet may go back to.
+ */
+loginUrl: string, };
+
+/**
+ * A provider of a multi-factor challenge, as the page offers it.
+ */
+export type MultiFactorChallengeProvider = {
+/**
+ * The provider's ID, which the answer names.
+ */
+id: string,
+/**
+ * What the choice between providers calls it, such as "Authenticator app".
+ */
+label: string,
+/**
+ * What the user answers it with.
+ */
+input: MultiFactorChallengeInput, };
+
+/**
+ * What the user answers a provider's challenge with.
+ */
+export type MultiFactorChallengeInput = { "type": "code",
+/**
+ * How many digits the code has.
+ */
+length: number, } | { "type": "passkey" };
+
+/**
+ * The props of the page that a user whom the panel requires multi-factor authentication of sees
+ * until they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
+ */
+export type AuthSetUpRequiredMultiFactorAuthenticationProps = {
+/**
+ * Each provider's state for the user, with its buttons, as the profile shows them.
+ */
+multiFactorAuthentication: MultiFactorAuthenticationState,
+/**
+ * Where "Continue" leads once a provider is on: the page that the user asked for, or else the
+ * panel's home. None while the user has no provider on.
+ */
+continueUrl?: string | null, };
+
+/**
+ * The user's multi-factor authentication, by provider, which the profile's section and the set-up
+ * page show and change. A provider that the panel doesn't offer is left out.
+ */
+export type MultiFactorAuthenticationState = {
+/**
+ * Codes from an authenticator app.
+ */
+app?: AppAuthenticationState | null,
+/**
+ * Codes by email.
+ */
+email?: EmailAuthenticationState | null,
+/**
+ * The user's passkeys.
+ */
+passkeys?: Array<RegisteredPasskey> | null,
+/**
+ * Whether the panel requires the user to keep a provider on.
+ */
+isRequired: boolean, };
+
+/**
+ * The user's app authentication.
+ */
+export type AppAuthenticationState = {
+/**
+ * Whether the user set an authenticator app up.
+ */
+isEnabled: boolean,
+/**
+ * Whether the set-up gives recovery codes.
+ */
+isRecoverable: boolean,
+/**
+ * Whether the user may replace their recovery codes with new ones.
+ */
+canRegenerateRecoveryCodes: boolean,
+/**
+ * How many unused recovery codes the user has.
+ */
+recoveryCodesRemaining: number,
+/**
+ * How many digits the app's codes have.
+ */
+codeLength: number, };
+
+/**
+ * A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`
+ * answers, and which the set-up shows as a QR code of its URL until a code confirms it.
+ */
+export type AppAuthenticationSecret = {
+/**
+ * The secret, in base32, which the user may type into the app.
+ */
+secret: string,
+/**
+ * Its `otpauth://` URL, which the QR code holds.
+ */
+url: string, };
+
+/**
+ * The user's email authentication.
+ */
+export type EmailAuthenticationState = {
+/**
+ * Whether the user turned codes by email on.
+ */
+isEnabled: boolean,
+/**
+ * How many digits the mailed codes have.
+ */
+codeLength: number, };
+
+/**
+ * A passkey that the user registered.
+ */
+export type RegisteredPasskey = {
+/**
+ * The credential's ID, which removing it names.
+ */
+id: string,
+/**
+ * What the user called it.
+ */
+name: string,
+/**
+ * When the user registered it, as an RFC 3339 instant.
+ */
+createdAt: string,
+/**
+ * When it last passed a challenge.
+ */
+lastUsedAt?: string | null, };
+
+/**
  * The props of a dashboard's page, `Halogen/Dashboard`: the panel's home page without a dashboard
  * sends the shared ones alone.
  */
@@ -238,6 +416,10 @@ formActions: { [key in string]: RecordActionState },
  * follows.
  */
 isProfile: boolean,
+/**
+ * The profile's section of the user's multi-factor authentication, when the panel has it.
+ */
+multiFactorAuthentication?: MultiFactorAuthenticationState | null,
 /**
  * The labels of the records that the form's relationship selects hold, by field.
  */
@@ -1556,7 +1738,12 @@ bulkOutcome?: BulkOutcome | null,
  * The option of the related record that a select's option form created or edited, which the
  * select chooses or relabels.
  */
-option?: SelectOption | null, };
+option?: SelectOption | null,
+/**
+ * The recovery codes that setting app authentication up, or replacing the codes, just made,
+ * which the page shows this once.
+ */
+recoveryCodes?: Array<string> | null, };
 
 /**
  * A save that another user's save overtook: nothing was written, and the form merges the record's

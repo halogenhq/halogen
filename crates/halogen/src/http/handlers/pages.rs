@@ -105,6 +105,11 @@ pub async fn show<P: Page>(
         .with("isProfile", panel.is_profile(TypeId::of::<P>()))
         .with("headerWidgets", header)
         .with("footerWidgets", footer);
+    if let Some(mfa) = &panel.multi_factor_authentication
+        && panel.is_profile(TypeId::of::<P>())
+    {
+        props.insert("multiFactorAuthentication", mfa.state(&user).await?);
+    }
     if let Some((breadcrumbs, sub_navigation)) = cluster {
         props.insert("breadcrumbs", breadcrumbs);
         props.insert("subNavigation", sub_navigation);

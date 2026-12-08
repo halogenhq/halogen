@@ -70,7 +70,10 @@ use serde_json::{Map, Value};
 use ts_rs::TS;
 
 pub use auth::{
-    AuthEmailVerificationPromptProps, AuthLoginProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    AppAuthenticationSecret, AppAuthenticationState, AuthEmailVerificationPromptProps, AuthLoginProps,
+    AuthMultiFactorChallengeProps, AuthRequestPasswordResetProps, AuthResetPasswordProps,
+    AuthSetUpRequiredMultiFactorAuthenticationProps, EmailAuthenticationState, MultiFactorAuthenticationState,
+    MultiFactorChallengeInput, MultiFactorChallengeProvider, RegisteredPasskey,
 };
 pub use pages::{DashboardProps, ErrorProps, PageError, PagesShowProps};
 pub use resources::{

@@ -1,4 +1,4 @@
-//! The props of the login pages.
+//! The props of the login pages, the multi-factor challenge and the multi-factor set-up.
 
 use serde::{Deserialize, Serialize};
 #[cfg(test)]
@@ -91,4 +91,167 @@ pub struct AuthEmailVerificationPromptProps {
     /// The address that the verification link goes to.
     #[serde(default)]
     pub email: String,
+}
+
+/// The props of the second step of a login, `Halogen/Auth/MultiFactorChallenge`, which asks for a
+/// code or a passkey once the password passed, or of a session logged in elsewhere that hasn't met
+/// the challenge yet.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthMultiFactorChallengeProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// The providers that the user turned on, in the panel's order, which the page offers a choice
+    /// between when there are several.
+    #[serde(default)]
+    pub providers: Vec<MultiFactorChallengeProvider>,
+    /// The provider that the challenge asks for, by its ID.
+    #[serde(default)]
+    pub provider: String,
+    /// Where the answer posts, as `{ provider, code }` or `{ recovery_code }`.
+    #[serde(default)]
+    pub url: String,
+    /// Where "Send a new code" posts, when the provider sends its codes, as email authentication does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resend_url: Option<String>,
+    /// The options of the passkey ceremony, which the browser passes to `navigator.credentials.get`,
+    /// when the provider is a passkey.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(type = "unknown"))]
+    pub passkey_options: Option<serde_json::Value>,
+    /// Whether the user may answer with one of their recovery codes instead.
+    #[serde(default)]
+    pub has_recovery: bool,
+    /// Whether the user is logged in already, as after a login elsewhere in the application, so that
+    /// the page offers to log out rather than to go back to the login page.
+    #[serde(default)]
+    pub is_logged_in: bool,
+    /// The login page, which a user who isn't logged in yet may go back to.
+    #[serde(default)]
+    pub login_url: String,
+}
+
+/// A provider of a multi-factor challenge, as the page offers it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultiFactorChallengeProvider {
+    /// The provider's ID, which the answer names.
+    pub id: String,
+    /// What the choice between providers calls it, such as "Authenticator app".
+    pub label: String,
+    /// What the user answers it with.
+    pub input: MultiFactorChallengeInput,
+}
+
+/// What the user answers a provider's challenge with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(tag = "type", rename_all = "camelCase", deny_unknown_fields)]
+pub enum MultiFactorChallengeInput {
+    /// A code of `length` digits.
+    Code {
+        /// How many digits the code has.
+        length: u8,
+    },
+    /// An assertion of one of the user's passkeys.
+    Passkey,
+}
+
+/// The props of the page that a user whom the panel requires multi-factor authentication of sees
+/// until they turn a provider on, `Halogen/Auth/SetUpRequiredMultiFactorAuthentication`.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AuthSetUpRequiredMultiFactorAuthenticationProps {
+    /// The props that every page shares, which the TypeScript leaves to Inertia's `sharedPageProps`.
+    #[serde(flatten)]
+    #[cfg_attr(test, ts(skip))]
+    pub shared: SharedProps,
+    /// Each provider's state for the user, with its buttons, as the profile shows them.
+    #[serde(default)]
+    pub multi_factor_authentication: MultiFactorAuthenticationState,
+    /// Where "Continue" leads once a provider is on: the page that the user asked for, or else the
+    /// panel's home. None while the user has no provider on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub continue_url: Option<String>,
+}
+
+/// The user's multi-factor authentication, by provider, which the profile's section and the set-up
+/// page show and change. A provider that the panel doesn't offer is left out.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MultiFactorAuthenticationState {
+    /// Codes from an authenticator app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app: Option<AppAuthenticationState>,
+    /// Codes by email.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<EmailAuthenticationState>,
+    /// The user's passkeys.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub passkeys: Option<Vec<RegisteredPasskey>>,
+    /// Whether the panel requires the user to keep a provider on.
+    #[serde(default)]
+    pub is_required: bool,
+}
+
+/// The user's app authentication.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AppAuthenticationState {
+    /// Whether the user set an authenticator app up.
+    pub is_enabled: bool,
+    /// Whether the set-up gives recovery codes.
+    pub is_recoverable: bool,
+    /// Whether the user may replace their recovery codes with new ones.
+    pub can_regenerate_recovery_codes: bool,
+    /// How many unused recovery codes the user has.
+    pub recovery_codes_remaining: u32,
+    /// How many digits the app's codes have.
+    pub code_length: u8,
+}
+
+/// The user's email authentication.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EmailAuthenticationState {
+    /// Whether the user turned codes by email on.
+    pub is_enabled: bool,
+    /// How many digits the mailed codes have.
+    pub code_length: u8,
+}
+
+/// A new secret for the user's authenticator app, which `GET {panel}/multi-factor-authentication/app/create`
+/// answers, and which the set-up shows as a QR code of its URL until a code confirms it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct AppAuthenticationSecret {
+    /// The secret, in base32, which the user may type into the app.
+    pub secret: String,
+    /// Its `otpauth://` URL, which the QR code holds.
+    pub url: String,
+}
+
+/// A passkey that the user registered.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RegisteredPasskey {
+    /// The credential's ID, which removing it names.
+    pub id: String,
+    /// What the user called it.
+    pub name: String,
+    /// When the user registered it, as an RFC 3339 instant.
+    pub created_at: String,
+    /// When it last passed a challenge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
 }

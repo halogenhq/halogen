@@ -18,8 +18,8 @@ use serde::Serialize;
 
 use crate::action::PageActions;
 use crate::auth::{
-    AuthRoutes, AuthSlugs, Login, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
-    ResetPassword,
+    AuthRoutes, AuthSlugs, Login, MultiFactorAuthentication, PanelLogin, PanelRequestPasswordReset, PanelResetPassword,
+    RequestPasswordReset, ResetPassword,
 };
 use crate::boot::{BootChecks, short_name};
 use crate::branding::{Branding, Colors, HostTheme};
@@ -80,6 +80,9 @@ pub struct Panel<U> {
     pub(crate) revealable_passwords: bool,
     pub(crate) verification: Option<Verification<U>>,
     pub(crate) profile: Option<Profile>,
+    /// The second factors that the login asks for, which
+    /// [`multi_factor_authentication`](Self::multi_factor_authentication) adds.
+    pub(crate) multi_factor_authentication: Option<Arc<MultiFactorAuthentication<U>>>,
     pub(crate) encrypt_history: bool,
     pub(crate) database_transactions: bool,
     /// Where the create and edit pages go once they save, which
@@ -220,6 +223,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             revealable_passwords: true,
             verification: None,
             profile: None,
+            multi_factor_authentication: None,
             encrypt_history: true,
             database_transactions: false,
             create_page_redirect: RedirectPage::Edit,
@@ -468,6 +472,38 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         for<'a> &'a U: Into<Address>,
     {
         self.verification = Some(Verification::new());
+        self
+    }
+
+    /// Asks for a second factor after the password, from the providers that the user turned on, such as
+    /// codes from an authenticator app, codes by email or a passkey:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .profile::<EditProfile>()
+    ///     .multi_factor_authentication(
+    ///         MultiFactorAuthentication::new()
+    ///             .app(AppAuthentication::new().recoverable())
+    ///             .email(EmailAuthentication::new())
+    ///             .required_for(AdminPolicy::requires_multi_factor_authentication),
+    ///     )
+    /// ```
+    ///
+    /// The password step then logs nobody in who has a provider on: it leads to
+    /// `{panel}/multi-factor-authentication/challenge`, which logs the user in once a provider accepts
+    /// its answer, at most 5 attempts a minute per user. Every logged-in route asks for the challenge
+    /// too, of a session that logged in anywhere else in the application, and a user whom
+    /// [`required_for`](MultiFactorAuthentication::required_for) covers and who has no provider on
+    /// sees `{panel}/multi-factor-authentication/set-up` until they turn one on. Users turn providers
+    /// on and off on their [`profile`](Self::profile), which the panel fails to boot without.
+    pub fn multi_factor_authentication(mut self, multi_factor_authentication: MultiFactorAuthentication<U>) -> Self {
+        for id in multi_factor_authentication.duplicate_ids() {
+            self.checks.problem(format!(
+                "its multi-factor authentication has two providers with the ID `{id}`, which the challenge can't \
+                 tell apart: give each its own"
+            ));
+        }
+        self.multi_factor_authentication = Some(Arc::new(multi_factor_authentication));
         self
     }
 
@@ -1205,6 +1241,16 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         }
     }
 
+    /// What keeps the panel's multi-factor authentication from working: a panel without a
+    /// [`profile`](Self::profile) has nowhere to turn a provider on.
+    pub(crate) fn multi_factor_authentication_problem(&self) -> Option<String> {
+        (self.multi_factor_authentication.is_some() && self.profile.is_none()).then(|| {
+            "it has multi-factor authentication but no profile, where users turn it on and off: add one with \
+             `.profile::<EditProfile>()`"
+                .to_owned()
+        })
+    }
+
     /// Whether `page` is the user's [`profile`](Self::profile).
     pub(crate) fn is_profile(&self, page: TypeId) -> bool {
         self.profile.is_some_and(|profile| profile.page == page)
@@ -1434,6 +1480,7 @@ impl<U> Clone for Panel<U> {
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,
             profile: self.profile,
+            multi_factor_authentication: self.multi_factor_authentication.clone(),
             encrypt_history: self.encrypt_history,
             database_transactions: self.database_transactions,
             create_page_redirect: self.create_page_redirect,

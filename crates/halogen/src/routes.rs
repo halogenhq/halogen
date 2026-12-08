@@ -9,13 +9,15 @@ use laravel::session::StartSession;
 use crate::cluster::InCluster;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    action_runs, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications, exports,
-    field_options, filter_options, form_action_runs, form_states, imports, manifest, passwords, relation_managers,
-    relation_pages, resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
+    action_runs, app_authentication, assets, auth, bulk_action_runs, column_updates, dashboard, database_notifications,
+    email_authentication, email_authentication_codes, exports, field_options, filter_options, form_action_runs,
+    form_states, imports, manifest, multi_factor_challenge, multi_factor_set_up, passwords, recovery_codes,
+    relation_managers, relation_pages, resource_action_runs, resources, saved_views, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
-    Authenticate, COOKIE, HandleAppearance, HandleInertiaRequests, PageExpired, RedirectIfAuthenticated,
-    RequireVerifiedEmail, SCHEME_COOKIE, SetLocale, compression,
+    Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance, HandleInertiaRequests,
+    PageExpired, RedirectIfAuthenticated, RequireMultiFactorChallenge, RequireVerifiedEmail, SCHEME_COOKIE,
+    SET_UP_PATH, SetLocale, compression,
 };
 use crate::http::precognition::{self, HandlePrecognitiveRequests};
 use crate::import::{Importer, MAX_BYTES};
@@ -70,7 +72,22 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .collect();
     clusters.sort_unstable();
     clusters.dedup();
-    let verified = RequireVerifiedEmail(panel.clone());
+    // A session that logged in elsewhere meets the challenge before the panel's pages, and a user whom the panel
+    // requires a second factor of sets one up first. The challenge, the set-up and the logout are exempt from the
+    // gates that lead to them, so that no user is sent in a loop.
+    let challenged = authenticate
+        .clone()
+        .with(RequireVerifiedEmail(panel.clone()))
+        .with(RequireMultiFactorChallenge(panel.clone()));
+    let panel_routes = challenged
+        .clone()
+        .with(EnsureMultiFactorAuthenticationIsEnabled(panel.clone()));
+    let multi_factor_authentication = panel.multi_factor_authentication.as_ref().map(|mfa| MultiFactorRoutes {
+        app: mfa.app.is_some(),
+        email: mfa.email.is_some(),
+        #[cfg(feature = "passkeys")]
+        passkeys: mfa.passkeys.is_some(),
+    });
     // An import's form holds its file, the largest that an import of the panel reads, and a mapping.
     let largest_import = panel
         .resources
@@ -123,7 +140,14 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 }
             });
 
-            route.middleware(authenticate.with(verified)).group(|route| {
+            if let Some(multi_factor_authentication) = multi_factor_authentication {
+                multi_factor_challenge_routes::<U>(route);
+                route
+                    .middleware(challenged)
+                    .group(|route| multi_factor_authentication.routes::<U>(route));
+            }
+
+            route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U>);
                 route.post("/uploads", uploads::store::<U>);
                 route
@@ -160,6 +184,52 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                 route.fallback(async || laravel::abort(404));
             });
         });
+}
+
+/// The multi-factor challenge's routes, outside the guest and logged-in groups: the challenge serves
+/// a user whose password passed, whom nobody logged in yet, as well as a session that logged in
+/// elsewhere in the application.
+fn multi_factor_challenge_routes<U: PanelUser>(route: &mut Router) {
+    let path = multi_factor_challenge::PATH;
+    route.get(path, multi_factor_challenge::show::<U>);
+    route.post(path, multi_factor_challenge::store::<U>);
+    route.post(&format!("{path}/codes"), multi_factor_challenge::codes::store::<U>);
+}
+
+/// The providers of the panel's multi-factor authentication, whose management routes it registers.
+#[derive(Clone, Copy)]
+struct MultiFactorRoutes {
+    app: bool,
+    email: bool,
+    #[cfg(feature = "passkeys")]
+    passkeys: bool,
+}
+
+impl MultiFactorRoutes {
+    /// The set-up page's route and those of each provider's management, which the profile's section
+    /// and the set-up page post to.
+    fn routes<U: PanelUser>(self, route: &mut Router) {
+        route.get(SET_UP_PATH, multi_factor_set_up::show::<U>);
+        let base = "/multi-factor-authentication";
+        if self.app {
+            route.get(&format!("{base}/app/create"), app_authentication::create::<U>);
+            route.post(&format!("{base}/app"), app_authentication::store::<U>);
+            route.delete(&format!("{base}/app"), app_authentication::destroy::<U>);
+            route.post(&format!("{base}/app/recovery-codes"), recovery_codes::store::<U>);
+        }
+        if self.email {
+            route.post(&format!("{base}/email/codes"), email_authentication_codes::store::<U>);
+            route.post(&format!("{base}/email"), email_authentication::store::<U>);
+            route.delete(&format!("{base}/email"), email_authentication::destroy::<U>);
+        }
+        #[cfg(feature = "passkeys")]
+        if self.passkeys {
+            use crate::http::handlers::passkeys;
+            route.get(&format!("{base}/passkeys/create"), passkeys::create::<U>);
+            route.post(&format!("{base}/passkeys"), passkeys::store::<U>);
+            route.delete(&format!("{base}/passkeys/{{id}}"), passkeys::destroy::<U>);
+        }
+    }
 }
 
 /// The routes of the signed links to a resource's files, at `/{resource}` under the panel's path

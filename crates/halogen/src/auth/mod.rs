@@ -15,6 +15,7 @@ mod mfa {
     #[cfg(feature = "passkeys")]
     pub(super) mod passkey;
 }
+pub(crate) mod multi_factor_authentication;
 mod pages;
 
 pub use self::app_authentication::{AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery};
@@ -25,6 +26,7 @@ pub use self::mfa::provider::{
     BoxMultiFactorAuthenticationProvider, Challenge, ChallengeInput, MultiFactorAuthenticationProvider, Prepared,
     attempt_challenge,
 };
+pub use self::multi_factor_authentication::MultiFactorAuthentication;
 pub(crate) use self::pages::{AuthRoutes, AuthSlugs, validate};
 pub use self::pages::{
     Login, LoginFields, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, RequestPasswordReset,
