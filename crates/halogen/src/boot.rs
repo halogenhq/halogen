@@ -544,6 +544,22 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             }
         }
         for resource in &self.resources {
+            if self.collaboration_drafts.is_none()
+                && let Some(field) = resource.form_fields().into_iter().find(|field| {
+                    field
+                        .upload()
+                        .and_then(|upload| upload.content())
+                        .is_some_and(|content| content.is_collaborative())
+                })
+            {
+                problems.push(format!(
+                    "the `{}` resource's `{}` is collaborative, whose drafts the panel keeps: add \
+                     `collaboration_drafts::<S>()` to the panel, with the model that `halogen:install --collaboration` \
+                     writes",
+                    resource.slug(),
+                    field.name(),
+                ));
+            }
             for (field, model) in resource.relationships() {
                 if self.resource_of(model).is_none() {
                     problems.push(format!(

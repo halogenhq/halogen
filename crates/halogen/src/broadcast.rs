@@ -97,7 +97,7 @@ pub(crate) fn user_channel(key: &Value) -> String {
 
 /// The panel's segment of its channels: its path without its slashes, `admin` for `/admin`, and
 /// `root` for a panel at `/`.
-fn panel_segment(path: &str) -> String {
+pub(crate) fn panel_segment(path: &str) -> String {
     match segment(path) {
         segment if segment.is_empty() => "root".to_owned(),
         segment => segment,
@@ -106,7 +106,7 @@ fn panel_segment(path: &str) -> String {
 
 /// `text` as one segment of a channel's name, which dots separate: without its outer slashes, and
 /// with each inner one written `;`, which no slug holds.
-fn segment(text: &str) -> String {
+pub(crate) fn segment(text: &str) -> String {
     text.trim_matches('/').replace('/', ";")
 }
 
@@ -202,6 +202,10 @@ pub(crate) fn channels<U: PanelUser>(panel: &Panel<U>) -> Channels {
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U>);
     channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
+    channels.private(
+        &crate::collaboration::sync::channel(&panel.path, "{resource}", "{key}", "{field}"),
+        crate::collaboration::sync::channel_access::<U>,
+    );
     channels
 }
 

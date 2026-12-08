@@ -143,6 +143,7 @@ function DraftedForm({
               conflictOf: (id) =>
                   store.recordConflicts.some(({ field }) => field.name === id) ? { by: change?.by } : undefined,
               review: () => setReviewing(true),
+              record: { url: endpoint.url, presence: channel },
           }
         : null;
     const [offline, setOffline] = useState(false);

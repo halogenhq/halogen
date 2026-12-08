@@ -58,12 +58,14 @@ export function RecordPresence({ presence }: { presence: Presence }) {
 
 /**
  * What a live record form tells each field's heading: the others in the field whose control's id is `id`, and who saved
- * a value of it that conflicts with the user's, whose choice `review` opens.
+ * a value of it that conflicts with the user's, whose choice `review` opens; and its collaborative fields, the record's
+ * URL and presence channel, which their documents sync under.
  */
 export type LiveFields = {
     focusedOn: (id: string) => PresenceMember[];
     conflictOf: (id: string) => { by?: PresenceMember } | undefined;
     review: () => void;
+    record: { url: string; presence: string };
 };
 
 export const LiveFieldsContext = createContext<LiveFields | null>(null);

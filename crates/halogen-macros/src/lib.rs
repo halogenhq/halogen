@@ -8,6 +8,7 @@ mod args;
 mod blocks;
 mod catalog;
 mod cluster;
+mod collaboration_draft;
 mod columns;
 mod database_notification;
 mod discussion;
@@ -613,6 +614,37 @@ pub fn activity_log(args: TokenStream, item: TokenStream) -> TokenStream {
 #[proc_macro_attribute]
 pub fn discussion(args: TokenStream, item: TokenStream) -> TokenStream {
     discussion::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the collaborative fields' drafts, which `halogen:install
+/// --collaboration` writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "halogen_collaboration_drafts")]
+/// #[halogen::collaboration_draft]
+/// pub struct CollaborationDraft {
+///     pub id: Ulid,
+///     pub panel: String,
+///     pub resource: String,
+///     pub record_key: String,
+///     pub field: String,
+///     pub state: Vec<u8>,
+///     pub version: i64,
+///     pub created_at: Timestamp,
+///     pub updated_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).collaboration_drafts::<CollaborationDraft>()
+/// ```
+///
+/// The macro implements `halogen::collaboration::CollaborationDraftStore` for the model: one draft
+/// per document, a field of a record of a resource of a panel, whose state a write replaces only at
+/// the version it read, so that no update is lost.
+#[proc_macro_attribute]
+pub fn collaboration_draft(args: TokenStream, item: TokenStream) -> TokenStream {
+    collaboration_draft::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

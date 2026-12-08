@@ -26,6 +26,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { cn } from 'cn';
 import { lazy, Suspense, use, useEffect, useMemo, useRef, useState } from 'react';
 import { FieldHeading, FieldHelperText } from '@/components/fields/field-label';
+import { useLiveFields } from '@/components/presence-avatars';
 import { Field, FieldError } from '@/components/ui/field';
 import { useTranslator } from '@/lib/i18n';
 import { CustomBlock, type BlockEdit } from './custom-block';
@@ -38,6 +39,7 @@ import {
     type SuggestionBridge,
 } from './suggestions';
 import { FloatingToolbars, RichEditorToolbar, toolsOf, ToolsProvider } from './toolbar';
+import { useCollaboration, type CollaborationTarget } from './use-collaboration';
 
 /** A custom block's modal, which loads the form renderer, so it loads as it first opens. */
 const BlockDialog = lazy(() => import('./block-dialog'));
@@ -102,7 +104,9 @@ const NO_PLUGINS: AnyExtension[] = [];
  * unless `withoutStickyToolbar`. A floating toolbar shows beside the cursor in its node. Attaching an image uploads it
  * to `{panel}/uploads` as a file upload's file, then inserts it with its token in `data-id`; the form doesn't save
  * while it uploads. An image the record holds shows from its URL in `urls`. The editor suspends until the extensions of
- * its `plugins` load.
+ * its `plugins` load. A `collaborative` editor of a record's live form edits one document with the others there: it
+ * syncs with the record's draft of the field, shows their carets, and writes what the document holds into the form,
+ * which saving publishes. Elsewhere it is an editor like any other.
  */
 export function RichEditorField(props: Props) {
     const { plugins } = props.component;
@@ -127,8 +131,9 @@ function EditorField({
     plugins,
 }: Props & { plugins: AnyExtension[] }) {
     const { name, label, placeholder, readOnly, nullable, json, toolbarButtons } = component;
-    const { panel } = usePage().props;
+    const { panel, auth } = usePage().props;
     const t = useTranslator();
+    const live = useLiveFields();
     const locked = disabled || !!readOnly;
     // The value the editor wrote last, which a value from elsewhere, such as a reset, differs from.
     const written = useRef(value);
@@ -147,6 +152,12 @@ function EditorField({
         current: () => suggestionRef.current,
     }));
 
+    // Only a field of the form itself, not one inside a list's item, has a document of its own.
+    const shared: CollaborationTarget | null =
+        component.collaborative && live && panel.broadcasting && (path ?? name) === name
+            ? { record: live.record, name, broadcasting: panel.broadcasting, content: () => toContent(value, urls) }
+            : null;
+
     // Kept across renders while the settings hold: the editor compares its options on each render, and new extensions
     // would differ.
     const settings = JSON.stringify({
@@ -160,51 +171,79 @@ function EditorField({
         blocks: component.customBlocks ?? [],
         mentions: !!component.mentions,
         mergeTags: component.mergeTags ?? [],
+        collaborative: !!shared,
     } satisfies Settings);
-    const extensions = useMemo(
+    const ownExtensions = useMemo(
         () => editorExtensions(JSON.parse(settings) as Settings, plugins, bridge, setBlockEdit),
         [settings, plugins, bridge],
     );
-    const editor = useEditor({
-        extensions,
-        // TipTap's own stylesheet, which the panel's `style-src-elem` takes only with its nonce.
-        injectNonce: cspNonce,
-        content: toContent(value, urls),
-        editable: !locked,
-        editorProps: {
-            attributes: {
-                id,
-                role: 'textbox',
-                'aria-multiline': 'true',
-                'aria-label': label,
-                'aria-invalid': String(!!error),
-                ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
-                class: cn(
-                    proseClass,
-                    'px-3 py-2 outline-none max-md:text-base',
-                    editingClass,
-                    '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
-                ),
-                style: `min-height: ${component.minHeight ?? '10rem'};${component.maxHeight ? ` max-height: ${component.maxHeight}; overflow-y: auto;` : ''}`,
+    const collaborating = useCollaboration(shared, ownExtensions, auth.user);
+    const bound = collaborating?.extensions;
+    const extensions = useMemo(() => (bound ? [...ownExtensions, ...bound] : ownExtensions), [ownExtensions, bound]);
+    // A collaborative editor waits for its document, which holds the content.
+    const loading = !!collaborating && !collaborating.ready;
+    const editor = useEditor(
+        {
+            extensions,
+            // TipTap's own stylesheet, which the panel's `style-src-elem` takes only with its nonce.
+            injectNonce: cspNonce,
+            content: collaborating ? undefined : toContent(value, urls),
+            editable: !locked && !loading,
+            editorProps: {
+                attributes: {
+                    id,
+                    role: 'textbox',
+                    'aria-multiline': 'true',
+                    'aria-label': label,
+                    'aria-invalid': String(!!error),
+                    ...(ariaDescribedBy ? { 'aria-describedby': ariaDescribedBy } : {}),
+                    class: cn(
+                        proseClass,
+                        'px-3 py-2 outline-none max-md:text-base',
+                        editingClass,
+                        '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
+                    ),
+                    style: `min-height: ${component.minHeight ?? '10rem'};${component.maxHeight ? ` max-height: ${component.maxHeight}; overflow-y: auto;` : ''}`,
+                },
             },
+            onUpdate: ({ editor }) => {
+                if (loading) return;
+                const next = toValue(editor, !!json, !!nullable);
+                if (collaborating && isSame(next, written.current)) return;
+                written.current = next;
+                onChange(next);
+            },
+            onBlur: () => onBlur?.(),
+            // An editor takes extensions only when it starts, so a collaborative one starts again once they load,
+            // and with it, for what its attributes say. The document keeps the content.
         },
-        onUpdate: ({ editor }) => {
-            const next = toValue(editor, !!json, !!nullable);
-            written.current = next;
-            onChange(next);
-        },
-        onBlur: () => onBlur?.(),
-    });
+        collaborating ? [extensions, label, error, ariaDescribedBy] : [],
+    );
+    // And until the editor in hand is the one that started with the extensions that bind it, it has no toolbar.
+    const waiting = loading || (!!collaborating && editor?.options.extensions !== extensions);
 
+    // A collaborative editor's content is the document's, which a value from elsewhere doesn't replace for everyone.
     useEffect(() => {
-        if (!editor || isSame(value, written.current)) return;
+        if (!editor || collaborating || isSame(value, written.current)) return;
         written.current = value;
         editor.commands.setContent(toContent(value, urls), { emitUpdate: false });
-    }, [editor, value, urls]);
+    }, [editor, collaborating, value, urls]);
+
+    // Once the document holds the draft, the form takes what it holds, which others may have edited since the save. A
+    // document that started from the saved value leaves the form as it was.
+    const seeded = !!collaborating?.seeded;
+    const synced = !!collaborating && !waiting;
+    useEffect(() => {
+        if (!editor || !synced) return;
+        const next = toValue(editor, !!json, !!nullable);
+        written.current = next;
+        if (!seeded && !isSame(next, value)) onChange(next);
+        // Once per load of the document.
+    }, [editor, synced]);
 
     // Without the update that TipTap emits by default, which would write the editor's reading of the value back as an
     // edit and leave a form that the user never touched unsaved.
-    useEffect(() => editor?.setEditable(!locked, false), [editor, locked]);
+    useEffect(() => editor?.setEditable(!locked && !waiting, false), [editor, locked, waiting]);
 
     const attach = async (files: FileList | null) => {
         if (!editor || !target) return;
@@ -249,7 +288,7 @@ function EditorField({
                         locked && 'opacity-50',
                     )}
                 >
-                    {editor && !locked ? (
+                    {editor && !locked && !waiting ? (
                         <ToolsProvider
                             editor={editor}
                             tools={tools}
@@ -333,13 +372,16 @@ function EditorField({
 
 /**
  * The styles of what the editor draws beyond its content: a collapsible section's toggle beside its summary and
- * content, its content hidden while it is closed, and the dashed bounds of a grid's columns.
+ * content, its content hidden while it is closed, the dashed bounds of a grid's columns, and the others' carets with
+ * their names.
  */
 const editingClass = [
     '[&_[data-type=details]]:my-2 [&_[data-type=details]]:flex [&_[data-type=details]]:gap-1 [&_[data-type=details]]:rounded-md [&_[data-type=details]]:border [&_[data-type=details]]:p-2',
     "[&_[data-type=details]>button]:size-6 [&_[data-type=details]>button]:shrink-0 [&_[data-type=details]>button]:rounded [&_[data-type=details]>button]:text-muted-foreground [&_[data-type=details]>button]:before:content-['▸'] [&_[data-type=details].is-open>button]:rotate-90",
     '[&_[data-type=details]>div]:min-w-0 [&_[data-type=details]>div]:flex-1 [&_[data-type=details]_summary]:font-medium [&_[data-type=detailsContent][hidden]]:hidden',
     '[&_[data-type=gridColumn]]:min-w-0 [&_[data-type=gridColumn]]:rounded [&_[data-type=gridColumn]]:border [&_[data-type=gridColumn]]:border-dashed [&_[data-type=gridColumn]]:p-2',
+    '[&_.collaboration-caret]:pointer-events-none [&_.collaboration-caret]:relative [&_.collaboration-caret]:-mx-px [&_.collaboration-caret]:border-x [&_.collaboration-caret]:break-normal',
+    '[&_.collaboration-caret-label]:absolute [&_.collaboration-caret-label]:-top-5 [&_.collaboration-caret-label]:-left-px [&_.collaboration-caret-label]:rounded-sm [&_.collaboration-caret-label]:rounded-bl-none [&_.collaboration-caret-label]:px-1 [&_.collaboration-caret-label]:text-xs [&_.collaboration-caret-label]:font-medium [&_.collaboration-caret-label]:whitespace-nowrap [&_.collaboration-caret-label]:text-white',
 ].join(' ');
 
 /** What the editor's extensions take of the field's schema and of the page's messages. */
@@ -355,6 +397,8 @@ type Settings = {
     blocks: RichEditorBlock[];
     mentions: boolean;
     mergeTags: MergeTag[];
+    /** Whether the editor binds a shared document, whose own history replaces the editor's undo. */
+    collaborative: boolean;
 };
 
 /**
@@ -377,6 +421,7 @@ function editorExtensions(
         StarterKit.configure({
             heading: { levels: [1, 2, 3, 4, 5, 6] },
             link: { openOnClick: false, protocols: ['mailto', 'tel', ...settings.linkProtocols] },
+            ...(settings.collaborative ? { undoRedo: false as const } : {}),
         }),
         Subscript,
         Superscript,

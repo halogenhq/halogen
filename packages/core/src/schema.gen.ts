@@ -8604,6 +8604,17 @@ mentions?: boolean,
  */
 mergeTags?: Array<MergeTag>,
 /**
+ * Whether the users who may edit a record write the field together, as one Yjs document of
+ * TipTap's collaboration extension, in the field `default` of the document. On a record's edit
+ * page that has a presence channel, `halogen.{panel}.{resource}.{key}`, the editor syncs its
+ * document at `{record}/fields/{name}/collaboration` ([`CollaborationSync`],
+ * [`CollaborationUpdate`]) and hears the others' updates ([`CollaborationUpdated`]) on the
+ * private channel `halogen-collaboration.{panel}.{resource}.{key}.{name}`, where the carets
+ * travel as `client-awareness` events of Yjs's awareness protocol, in base64, whose state's
+ * `user` is the user's `PresenceMember`.
+ */
+collaborative?: boolean,
+/**
  * The column the field writes, which is also the input's key.
  */
 name: string,
@@ -8865,6 +8876,54 @@ config: Record<string, unknown>,
  * The block's preview, HTML that the application renders and trusts.
  */
 preview: string, };
+
+/**
+ * A collaborative document's draft, which `GET {record}/fields/{name}/collaboration` answers:
+ * with `?state_vector=`, a Yjs state vector in base64, what the draft holds beyond it, or else the
+ * whole draft.
+ */
+export type CollaborationSync = {
+/**
+ * The update, in Yjs's first encoding and base64, or `null` when the document has no draft yet.
+ */
+update: string | null, };
+
+/**
+ * An update of a collaborative document that a browser sends: `POST
+ * {record}/fields/{name}/collaboration`, which [`CollaborationAccepted`] answers.
+ */
+export type CollaborationUpdate = {
+/**
+ * The update, in Yjs's first encoding and base64.
+ */
+update: string,
+/**
+ * Whether the update is the document's first content, from the field's saved value, which
+ * starts its draft unless another browser started it first.
+ */
+initial?: boolean, };
+
+/**
+ * Whether the draft took an update. One that it didn't take, an initial update of a document that
+ * has a draft, or an update of a document whose draft is gone, tells the browser to sync again.
+ */
+export type CollaborationAccepted = {
+/**
+ * Whether the draft took the update.
+ */
+accepted: boolean, };
+
+/**
+ * What the others' browsers hear of an update that a browser sent, as the message
+ * `halogen.collaboration` on the document's channel: the update itself while it is small, or
+ * `null` for one too big for a broadcast, which each browser then fetches as [`CollaborationSync`]
+ * by its state vector.
+ */
+export type CollaborationUpdated = {
+/**
+ * The update, in Yjs's first encoding and base64.
+ */
+update: string | null, };
 
 /**
  * A merge tag, which the content stores by its name and the application replaces as it renders it.
