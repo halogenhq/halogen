@@ -70,7 +70,7 @@ Halogen's whole panel is one Inertia app, which its renderer draws: the list, cr
 
 ## Benchmark
 
-The benchmark, [`examples/demo/benches/panel`][bench], runs The Forge, Halogen's reference app, with 10,000 rows in each of its subscribers, posts and comments tables, and then 1,000,000. Every case sends the request that the panel's page sends:
+The benchmark, [`benches/panel`][bench] in the repository of The Forge, Halogen's reference app, runs The Forge with 10,000 rows in each of its subscribers, posts and comments tables, and then 1,000,000. Every case sends the request that the panel's page sends:
 
 - an Inertia visit to a list, plain, searched, sorted or filtered;
 - a save;
@@ -82,7 +82,7 @@ The community team's moderator visits the subscribers and the comments, and an a
 
 The [`bench` workflow][bench-workflow] runs the same cases on GitHub's runners, on every engine, for each change to the code, and keeps each run's report. A pull request fails wherever it does worse than main's latest report: one more query, a payload or a bundle over 5% larger, a heap over 25% larger, or a median over 30% slower. A change that is meant to cost more passes with the `accept-bench-regression` label.
 
-The figures below measure Halogen at commit `a6ce806` on 2026-12-04, on an Apple M4 with 16 GB of memory, under macOS 27, with Rust 1.100.1 and laravel-rust 0.2.0. PostgreSQL 18.7 ran on the same machine, MySQL 8.4.13 and MariaDB 11.8.10 in local containers, and SQLite from a file. Four of the costs that the figures show differ in this version of Halogen's code; [the list after the figures](#where-this-version-differs-from-the-measured-commit) names them, and the roadmap's [T38.5][bench-task] measures them again.
+The figures below measure Halogen at commit `a6ce806` on 2026-12-04, on an Apple M4 with 16 GB of memory, under macOS 27, with Rust 1.100.1 and laravel-rust 0.2.0. PostgreSQL 18.7 ran on the same machine, MySQL 8.4.13 and MariaDB 11.8.10 in local containers, and SQLite from a file. Several of the costs that the figures show differ in this version of Halogen's code; [the list after the figures](#where-this-version-differs-from-the-measured-commit) names them, and the roadmap's [T38.5][bench-task] measures them again.
 
 **Latency at 1,000,000 rows,** p50 / p99 in milliseconds:
 
@@ -166,10 +166,12 @@ What the figures show:
 - **A relationship filter's options are a prop of their own.** A full visit to the list reads them and a partial reload skips them, and a filter over more than 50 related records searches them rather than listing them all.
 - **A streamed export pages by keyset**, on the list's sort and the record's key, rather than by offset.
 - **The subscribers' Name column sorts by first name and then email address**, which every reader has, and the boot refuses a table that pages by cursor and sorts by a column that can be `NULL`.
+- **The subscribers list counts up to 10,000 readers** with `count_limit`, and numbers its pages up to there rather than paging by cursor, and its search matches through trigram indexes on PostgreSQL (`SearchMode::Trigram`).
+- **The posts search reads a full-text index** (`SearchMode::FullText`), on every engine, and lists the most relevant posts first until the user sorts.
 
 ### Running the benchmark
 
-The bench empties the database it runs on, so `DATABASE_URL` must name a database made for it, with `bench` in its name:
+The bench runs in a Halogen checkout with The Forge's submodule, at `examples/demo`. It empties the database it runs on, so `DATABASE_URL` must name a database made for it, with `bench` in its name:
 
 ```shell
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
@@ -180,15 +182,14 @@ Build it with `--no-default-features --features mysql` for MySQL and MariaDB, an
 
 ## What Halogen doesn't have yet
 
-Filament has years of features, plugins and users behind it. Halogen hasn't had a release yet, and until its first, any change may break your code. That release comes when the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md) is built, and the roadmap still holds, among other work:
+Filament has years of features, plugins and users behind it. Halogen's first release, 0.1.0, came out on 2026-12-08, and before 1.0 a minor release may break your code, as the [upgrade guide](upgrade.md) lists for each one. 1.0 comes when the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md) is built, and the roadmap still holds, among other work:
 
 - global search, multi-factor authentication, tenancy, and more than one panel in an application;
-- inline editing in tables, reordering of records, soft deletes, and undo;
+- reordering of a table's records;
 - realtime updates and an activity log of every write;
-- lists that count and search fast on every engine at a million rows, and a list's first load under 150 KB of JavaScript, both as the [benchmark](#benchmark) measures them;
-- the rest of Precision, Halogen's own design system.
+- a [benchmark](#benchmark) run of this version on every engine, which measures its search modes and capped counts at a million rows, and a list's first load under 150 KB of JavaScript.
 
-React is Halogen's only renderer. The renderer contract and its conformance suite let another frontend stack join as a crate and an npm package without any change to `halogen`, and the roadmap's backlog holds renderers for Vue and Svelte, for after the first release. A component that must run under every renderer is written as a custom element.
+React is Halogen's only renderer. The renderer contract and its conformance suite let another frontend stack join as a crate and an npm package without any change to `halogen`, and the roadmap's backlog holds renderers for Vue and Svelte, for after 1.0. A component that must run under every renderer is written as a custom element.
 
 ## Sources
 
@@ -198,7 +199,7 @@ Read on 2026-12-04.
 - Filament `6.x` at `b49192be4df782a596381f4437e0b711f5efc7f1`: [composer.json][f6-composer], [docs/01-introduction/01-overview.md][f6-intro], [docs/01-introduction/03-ai.md][f6-ai], [docs/03-resources/01-overview.md][f6-resources], [docs/05-panel-configuration.md][f6-panel], [docs/09-advanced/06-security.md][f6-security], [docs/10-testing/01-overview.md][f6-testing], [docs/13-deployment.md][f6-deploy], [docs/14-upgrade-guide.md][f6-upgrade], [packages/forms/docs/22-custom-fields.md][f6-custom], [packages/schemas/src/Components/Concerns/CanBeHidden.php][f6-hidden].
 - Filament `feat/inertia-pages` at `1efcefcb1c7506f42b09d37d3aae7df3e0f7b977`: [docs/06-navigation/02-custom-pages.md][fip-pages], [packages/panels/src/Pages/Concerns/InteractsWithInertia.php][fip-interacts]; [pull request #20504][fip-pr] and [discussion #20644][fip-discussion].
 - Inertia: [pull request #3259][inertia-pr].
-- Halogen's benchmark: [examples/demo/benches/panel][bench], [.github/workflows/bench.yml][bench-workflow] and [T38.5][bench-task].
+- Halogen's benchmark: [benches/panel][bench] in The Forge's repository, [.github/workflows/bench.yml][bench-workflow] and [T38.5][bench-task].
 
 [lra-readme]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/README.md
 [lra-cargo]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/Cargo.toml
@@ -220,6 +221,6 @@ Read on 2026-12-04.
 [fip-pr]: https://github.com/filamentphp/filament/pull/20504
 [fip-discussion]: https://github.com/filamentphp/filament/discussions/20644
 [inertia-pr]: https://github.com/inertiajs/inertia/pull/3259
-[bench]: https://github.com/halogenhq/halogen/blob/main/examples/demo/benches/panel/main.rs
+[bench]: https://github.com/halogenhq/demo/blob/main/benches/panel/main.rs
 [bench-workflow]: https://github.com/halogenhq/halogen/blob/main/.github/workflows/bench.yml
 [bench-task]: https://github.com/halogenhq/halogen/blob/main/docs/roadmap/phases/p38-realtime-and-performance.md
