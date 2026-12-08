@@ -280,6 +280,8 @@ pub struct Table<M> {
     empty_state: EmptyState,
     poll: Option<Duration>,
     poll_toggle: bool,
+    /// Whether a broadcast change refreshes the list at once, rather than offering a refresh.
+    live_auto: bool,
     selectable: bool,
     without_query_persistence: bool,
     pub(crate) without_saved_views: bool,
@@ -390,6 +392,7 @@ impl<M: 'static> Table<M> {
             empty_state: EmptyState::default(),
             poll: None,
             poll_toggle: false,
+            live_auto: false,
             selectable: false,
             without_query_persistence: false,
             without_saved_views: false,
@@ -813,6 +816,14 @@ impl<M: 'static> Table<M> {
     /// queue from moving under them. The panel refuses to boot when the table doesn't poll.
     pub fn with_polling_toggle(mut self) -> Self {
         self.poll_toggle = true;
+        self
+    }
+
+    /// Refreshes the list at once when its records change in another browser, rather than offering
+    /// a "N updated · Refresh" pill, as a moderation queue does whose moderators work it together. It
+    /// takes effect in a panel that [broadcasts](crate::Panel::broadcasting) its writes.
+    pub fn auto_refresh(mut self) -> Self {
+        self.live_auto = true;
         self
     }
 
@@ -1621,6 +1632,8 @@ impl<M: 'static> Table<M> {
                     None => infolist.to_schema(),
                 }),
                 expand_single: self.expand_single,
+                // A list page drops it in a panel that doesn't broadcast, and adds it in one that does.
+                live: self.live_auto.then_some(schema::Live { auto: true }),
                 ..schema::Table::default()
             };
         self.pagination_schema(&mut table);
@@ -1713,6 +1726,7 @@ impl<M> Clone for Table<M> {
             empty_state: self.empty_state.clone(),
             poll: self.poll,
             poll_toggle: self.poll_toggle,
+            live_auto: self.live_auto,
             selectable: self.selectable,
             without_query_persistence: self.without_query_persistence,
             without_saved_views: self.without_saved_views,

@@ -123,6 +123,7 @@ fn generate() -> String {
         Density,
         RenderHook,
         RenderHookComponent,
+        Broadcasting,
         Icon,
         IconAlias,
         Color,

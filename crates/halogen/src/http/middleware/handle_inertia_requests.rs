@@ -2,7 +2,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::Arc;
 
 use laravel::http::Request;
-use laravel::inertia::{self, Config, IntoProps, Props, RootPage, props};
+use laravel::inertia::{self, Config, IntoProps, LiveListener, Props, RootPage, props};
 use laravel::view::Html;
 use serde_json::{Value, json};
 
@@ -28,7 +28,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         page.view("halogen::app")
             .with_html("class", Html::raw(class))
             .with_html("fonts", url("fonts.css"))
-            .with_html("stylesheet", self.0.branding.stylesheet(&renderer))
+            .with_html("stylesheet", self.stylesheets(&renderer))
             .with_html("branding", self.0.branding.head(&self.0.path, is_dark()))
             .with_html("appearance", Html::raw(appearance()))
             .with_html(
@@ -41,7 +41,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     }
 
     /// The content hashes of the renderer's script and fonts, of the page's stylesheet, the
-    /// renderer's or the host's theme that replaces it, and of the asset modules, folded into one: a
+    /// renderer's or the host's theme that replaces it, of the asset modules and of the stylesheets
+    /// that the host and the plugins add, folded into one: a
     /// deploy that changes any of them reloads the pages that browsers have open. It holds no origin,
     /// so that every host name of the application agrees on it.
     fn version(&self) -> Option<String> {
@@ -52,7 +53,8 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         };
         let bundle = [renderer.hash("app.js"), renderer.hash("fonts.css"), stylesheet];
         let modules = self.0.loaded_modules().map(|module| module.versioned().version);
-        Some(version(bundle.into_iter().chain(modules)))
+        let stylesheets = self.0.stylesheets().into_iter().map(|stylesheet| stylesheet.version());
+        Some(version(bundle.into_iter().chain(modules).chain(stylesheets)))
     }
 
     /// The props of every page. Each prop that reads more than the panel and the user is a closure,
@@ -103,7 +105,12 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             has_navigation_badges: has_badges,
             icons: self.0.icons.clone(),
             asset_modules: self.versioned_modules().into_iter().map(|module| module.url).collect(),
-            render_hooks: render_hook::visible(&self.0.render_hooks, member.is_some()),
+            render_hooks: render_hook::visible(&self.0.render_hooks, &self.0.resource_slugs, member.as_ref()).await?,
+            // The browser connects for a user the panel lets in.
+            broadcasting: member
+                .as_ref()
+                .filter(|_| self.0.broadcasting)
+                .and_then(|_| crate::broadcast::connection(&laravel::config(), &self.0.path)),
             database_notifications: self
                 .0
                 .database_notifications
@@ -140,6 +147,21 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             .zip(attributes.as_ref())
             .map(|(user, attributes)| self.panel_user(user, attributes))
             .transpose()?;
+        // A hook's props for the user, which a page that shows one of those hooks asks for.
+        let hook_props = member
+            .clone()
+            .filter(|_| render_hook::has_lazy_props(&self.0.render_hooks))
+            .map(|user| {
+                let hooks = self.0.render_hooks.clone();
+                inertia::optional(async move || render_hook::props(&hooks, &user).await)
+            });
+        // A notification broadcast to the user reloads their unread count, and shows as a toast.
+        let live_count = match (&member, &panel_user) {
+            (Some(_), Some(user)) if crate::broadcast::is_connected(&self.0) => {
+                Some(crate::broadcast::notifications_listener(&user.id))
+            }
+            _ => None,
+        };
         let notifications = self.0.database_notifications.clone().zip(member);
         let mut props = props! {
             panel => panel,
@@ -149,8 +171,11 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         if let Some(badges) = badges {
             props = props.with("navigationBadges", badges);
         }
+        if let Some(hook_props) = hook_props {
+            props = props.with("renderHookProps", hook_props);
+        }
         if let Some((store, user)) = notifications {
-            props = database_notifications(props, store, user);
+            props = database_notifications(props, store, user, live_count);
         }
         Ok(props)
     }
@@ -165,6 +190,14 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
 }
 
 impl<U: PanelUser> HandleInertiaRequests<U> {
+    /// The page's stylesheets: the renderer's or the host's theme, and then those that the host and
+    /// the plugins add, whose rules then win at equal specificity.
+    fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
+        let mut links = self.0.branding.stylesheet(renderer).as_str().to_owned();
+        links.push_str(&crate::plugin::stylesheet_links(&self.0.stylesheets()));
+        Html::raw(links)
+    }
+
     /// The asset modules that the page loads, as it loads them.
     fn versioned_modules(&self) -> Vec<Versioned> {
         self.0.loaded_modules().map(AssetModule::versioned).collect()
@@ -259,22 +292,32 @@ const NOTIFICATIONS_PER_PAGE: u64 = 20;
 const NOTIFICATIONS_CURSOR: &str = "notifications";
 
 /// Adds the user's unread count, which every full visit carries and a partial reload only when it
-/// asks, and their notifications, which only the drawer asks for, a page at a time.
+/// asks, or a notification broadcast to the user on `live`, and their notifications, which only the
+/// drawer asks for, a page at a time.
 ///
 /// A store that fails to count, as when its table is gone, is reported, and its count is `null`,
 /// which hides the bell: every page carries the count, so its failure would otherwise fail them all.
-fn database_notifications<U: PanelUser>(props: Props, store: Arc<dyn UserNotifications<U>>, user: U) -> Props {
+fn database_notifications<U: PanelUser>(
+    props: Props,
+    store: Arc<dyn UserNotifications<U>>,
+    user: U,
+    live: Option<LiveListener>,
+) -> Props {
     let (count_store, count_user) = (Arc::clone(&store), user.clone());
+    let count = inertia::lazy(async move || {
+        count_store
+            .unread_count(&count_user)
+            .await
+            .map_err(laravel::report)
+            .ok()
+    });
     props
         .with(
             "unreadDatabaseNotificationsCount",
-            inertia::lazy(async move || {
-                count_store
-                    .unread_count(&count_user)
-                    .await
-                    .map_err(laravel::report)
-                    .ok()
-            }),
+            match live {
+                Some(listener) => count.live([listener]),
+                None => count,
+            },
         )
         .with(
             "databaseNotifications",

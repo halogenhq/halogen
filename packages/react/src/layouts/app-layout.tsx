@@ -7,7 +7,7 @@ import { AppSidebar, SidebarToggle } from '@/components/app-sidebar';
 import { AppSidebarHeader, PageBreadcrumbs } from '@/components/app-sidebar-header';
 import { NetworkStatus } from '@/components/network-status';
 import { PageHeader } from '@/components/patterns/page-header';
-import { RenderHook } from '@/components/render-hook';
+import { RenderHook, useRenderHook } from '@/components/render-hook';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { useKeyBindings } from '@/hooks/use-key-bindings';
 import { useRecentRecordTracking } from '@/hooks/use-recent-records';
@@ -70,8 +70,15 @@ export default function AppLayout({
     const [sheet, setSheet] = useState({ open: false, loaded: false });
     const openPalette = useCallback((open: boolean) => setPalette({ open, loaded: true }), []);
     const openSheet = useCallback((open: boolean) => setSheet({ open, loaded: true }), []);
+    const actionsBefore = useRenderHook('pageHeaderActionsBefore');
+    const actionsAfter = useRenderHook('pageHeaderActionsAfter');
     useRouteFocus(heading, pageTitle);
     useRecentRecordTracking();
+    // A panel that broadcasts connects once its first page has painted, and its live props refresh from then on.
+    useEffect(() => {
+        const { broadcasting } = panel;
+        if (broadcasting) void import('@/lib/realtime').then(({ connectRealtime }) => connectRealtime(broadcasting));
+    }, [panel.broadcasting]);
     // UI SDK's live regions, which `announce` and the toasts write to, exist before the first announcement, as some
     // screen readers need.
     useEffect(() => prepareAnnouncements(document), []);
@@ -134,7 +141,19 @@ export default function AppLayout({
                         }
                         title={headingText ?? title}
                         description={description}
-                        actions={actions}
+                        actions={
+                            actionsBefore.length || actionsAfter.length ? (
+                                <>
+                                    <RenderHook hook="pageHeaderActionsBefore" />
+                                    {actions}
+                                    <RenderHook hook="pageHeaderActionsAfter" />
+                                </>
+                            ) : (
+                                actions
+                            )
+                        }
+                        beforeHeading={<RenderHook hook="pageHeaderHeadingBefore" />}
+                        afterHeading={<RenderHook hook="pageHeaderHeadingAfter" />}
                         headingProps={{ id: CONTENT_ID, ref: heading, tabIndex: -1 }}
                     />
                     {children}

@@ -50,8 +50,8 @@ where
         );
     }
     for hook in &panel.render_hooks {
-        let owner = format!("the render hook of `{}`", hook.component);
-        reads_back::<schema::RenderHookComponent>(P::ID, &owner, hook);
+        let owner = format!("the render hook of `{}`", hook.item.component);
+        reads_back::<schema::RenderHookComponent>(P::ID, &owner, &hook.item);
     }
 }
 

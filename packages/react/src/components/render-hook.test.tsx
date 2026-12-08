@@ -10,11 +10,28 @@ const renderHooks: RenderHookComponent[] = [
     { hook: 'sidebarNavEnd', component: 'RenderHookNotice', props: { text: 'Old URLs redirect' } },
     { hook: 'contentBefore', component: 'RenderHookNotice', props: { text: 'Elsewhere' } },
     { hook: 'sidebarNavEnd', component: 'RenderHookMissing', props: null },
+    {
+        hook: 'pageHeaderHeadingAfter',
+        component: 'RenderHookNotice',
+        props: { text: 'On the edit page of posts' },
+        resources: ['posts'],
+        pages: ['Halogen/Resources/Edit'],
+    },
+    { hook: 'pageHeaderHeadingAfter', component: 'RenderHookNotice', props: { text: 'On tags' }, resources: ['tags'] },
+    {
+        hook: 'pageHeaderHeadingAfter',
+        component: 'RenderHookNotice',
+        props: { text: 'On lists' },
+        pages: ['Halogen/Resources/Index'],
+    },
 ];
 
 vi.mock('@inertiajs/react', async (original) => ({
     ...(await original<typeof import('@inertiajs/react')>()),
-    usePage: () => ({ props: { panel: { locale: 'en', renderHooks }, translations } }),
+    usePage: () => ({
+        component: 'Halogen/Resources/Edit',
+        props: { panel: { locale: 'en', renderHooks }, resource: { slug: 'posts' }, translations },
+    }),
 }));
 
 registerHalogenComponent('RenderHookNotice', () =>
@@ -29,6 +46,13 @@ describe('RenderHook', () => {
         expect(await screen.findByText('Old URLs redirect')).toBeTruthy();
         expect(screen.queryByText('Elsewhere')).toBeNull();
         expect(screen.getByRole('alert').textContent).toContain('RenderHookMissing');
+    });
+
+    it('renders a scoped component on the pages of its resources and of its page types alone', async () => {
+        render(<RenderHook hook="pageHeaderHeadingAfter" />);
+        expect(await screen.findByText('On the edit page of posts')).toBeTruthy();
+        expect(screen.queryByText('On tags')).toBeNull();
+        expect(screen.queryByText('On lists')).toBeNull();
     });
 
     it('renders nothing for a hook without components', () => {

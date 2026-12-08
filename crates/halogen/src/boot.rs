@@ -429,7 +429,18 @@ impl<U: Authenticatable + Serialize> Panel<U> {
                     .to_owned(),
             ),
         }
+        let stylesheets = self.stylesheets();
+        problems.extend(
+            stylesheets
+                .iter()
+                .filter_map(|stylesheet| stylesheet.problem(&self.content_security_policy)),
+        );
         if let Some(config) = config {
+            problems.extend(
+                stylesheets
+                    .iter()
+                    .filter_map(|stylesheet| stylesheet.file_problem(&config.app)),
+            );
             problems.extend(self.files_disk_problems(&config.filesystems));
             problems.extend(
                 self.loaded_modules()

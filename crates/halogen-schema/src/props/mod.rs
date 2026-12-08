@@ -110,6 +110,30 @@ pub struct SharedProps {
     /// scrolled through.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub database_notifications: Option<DatabaseNotificationPage>,
+    /// The props of the render hooks' components that each visit computes for the user, by their
+    /// `propsKey`, once a page that shows one of them asks for them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_hook_props: Option<BTreeMap<String, Value>>,
+}
+
+/// How the browser of a panel that broadcasts connects to its Reverb server, which speaks the Pusher
+/// protocol: the application's key, never its secret, the server's host and port, and the panel's
+/// route that authorizes the private channels.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Broadcasting {
+    /// The application's key, `REVERB_APP_KEY`.
+    pub key: String,
+    /// The server's host, such as `localhost`.
+    pub ws_host: String,
+    /// The server's port, such as `8080`.
+    pub ws_port: u16,
+    /// Whether the connection is encrypted, `wss`.
+    pub force_tls: bool,
+    /// The URL that authorizes a subscription to a private channel, the panel's
+    /// `{panel}/broadcasting/auth`.
+    pub auth_endpoint: String,
 }
 
 /// The logged-in user, as every page shares them.

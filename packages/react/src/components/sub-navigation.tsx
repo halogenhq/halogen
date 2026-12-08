@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import type { ReactNode } from 'react';
 import { Icon } from '@/components/icon';
+import { RenderHook } from '@/components/render-hook';
 import { useTranslator } from '@/lib/i18n';
 
 type Props = {
@@ -34,6 +35,7 @@ export function SubNavigation({ items, children }: Props) {
             )}
         >
             <nav aria-label={t('layout.sub_navigation')} className={cn('min-w-0', column && 'lg:w-56 lg:shrink-0')}>
+                <RenderHook hook="subNavigationBefore" />
                 <ul className={cn('flex gap-1 overflow-x-auto', column && 'lg:flex-col lg:overflow-visible')}>
                     {items.map((item) => (
                         <li key={item.url} className="shrink-0">
@@ -51,6 +53,7 @@ export function SubNavigation({ items, children }: Props) {
                         </li>
                     ))}
                 </ul>
+                <RenderHook hook="subNavigationAfter" />
             </nav>
             <div className="min-w-0 flex-1">{children}</div>
         </div>

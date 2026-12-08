@@ -12,6 +12,7 @@ use laravel::foundation::ServiceProvider;
 use laravel::http::{IntoMiddleware, MiddlewareGroup, Request};
 use laravel::mail::Address;
 use laravel::rate_limit::Limit;
+use laravel::routing::Router;
 use laravel::time::{Span, SpanTotal, Unit};
 use serde::Serialize;
 
@@ -25,7 +26,7 @@ use crate::branding::{Branding, Colors, HostTheme};
 use crate::cluster::{ClusterInfo, RegisteredCluster};
 use crate::console::doctor::is_any_user;
 use crate::console::{PanelDoctor, PanelFiles};
-use crate::csp::{ContentSecurityPolicy, SendContentSecurityPolicy};
+use crate::csp::{ContentSecurityPolicy, Directive, SendContentSecurityPolicy};
 #[cfg(feature = "custom-components")]
 use crate::custom::{CustomPage, RegisteredPage};
 use crate::dashboard::{AnyDashboard, Dashboard, RegisteredDashboard};
@@ -39,14 +40,15 @@ use crate::http::handlers::{auth as login, password_resets};
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
-use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source};
+use crate::plugin::{AnyPlugin, AssetModule, Plugin, Source, Stylesheet};
+use crate::render_hook::RegisteredHook;
 use crate::renderer::{PanelRenderer, Renderer};
-use crate::resource::{BoxAbility, Resource};
+use crate::resource::{BoxAbility, BoxFuture, Resource};
 use crate::resource_url::RedirectPage;
 use crate::saved_views::SavedViewStore;
 use crate::saved_views::store::{self as saved_view_store, UserSavedViews};
 use crate::schema::{
-    self, DatabaseNotificationsPosition, Density, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
+    DatabaseNotificationsPosition, Density, Icon, IconAlias, NotificationsPosition, SubNavigationPosition, Width,
 };
 
 /// Failed logins from one IP address, whatever the login. Filament throttles every attempt from an
@@ -98,7 +100,20 @@ pub struct Panel<U> {
     /// [`home_url`](Self::home_url) sets.
     pub(crate) home_url: Option<Cow<'static, str>>,
     pub(crate) asset_modules: Vec<AssetModule>,
-    pub(crate) render_hooks: Vec<schema::RenderHookComponent>,
+    pub(crate) render_hooks: Vec<RegisteredHook<U>>,
+    /// The stylesheets that the page links after Halogen's own, which [`stylesheet`](Self::stylesheet)
+    /// adds.
+    pub(crate) stylesheets: Vec<Stylesheet>,
+    /// Whether the panel broadcasts its writes, which [`broadcasting`](Self::broadcasting) turns on.
+    pub(crate) broadcasting: bool,
+    /// The host's routes under the panel's middleware, which [`routes`](Self::routes) adds, and those
+    /// of its logged-in users, which [`authenticated_routes`](Self::authenticated_routes) adds.
+    pub(crate) routes: Vec<BoxRoutes>,
+    pub(crate) authenticated_routes: Vec<BoxRoutes>,
+    /// What runs once the application boots, which [`boot_using`](Self::boot_using) adds.
+    pub(crate) boot_using: Vec<BoxBoot<U>>,
+    /// The plugins that the panel registered, which boot with it.
+    pub(crate) registered_plugins: Vec<Arc<dyn AnyPlugin<U>>>,
     /// The icons that replace the panel's own, which [`icons`](Self::icons) sets.
     pub(crate) icons: BTreeMap<IconAlias, Icon>,
     /// The plugins that the panel registers as it registers itself.
@@ -181,6 +196,10 @@ pub(crate) type BoxTimezoneResolver<U> = Arc<dyn Fn(&U) -> Option<String> + Send
 pub(crate) type BoxUserName<U> = Arc<dyn Fn(&U) -> String + Send + Sync>;
 /// The URL of a user's avatar, if they have one.
 pub(crate) type BoxUserAvatar<U> = Arc<dyn Fn(&U) -> Option<String> + Send + Sync>;
+/// Registers the host's routes inside the panel's route group.
+pub(crate) type BoxRoutes = Arc<dyn Fn(&mut Router) + Send + Sync>;
+/// Runs once the application boots, with the panel.
+pub(crate) type BoxBoot<U> = Arc<dyn for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync>;
 
 impl<U: Authenticatable + Serialize> Panel<U> {
     /// Creates a panel that lets in the users the `access` policy method allows, such as
@@ -214,6 +233,12 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             home_url: None,
             asset_modules: Vec::new(),
             render_hooks: Vec::new(),
+            stylesheets: Vec::new(),
+            broadcasting: false,
+            routes: Vec::new(),
+            authenticated_routes: Vec::new(),
+            boot_using: Vec::new(),
+            registered_plugins: Vec::new(),
             icons: BTreeMap::new(),
             plugins: Vec::new(),
             navigation_groups: Vec::new(),
@@ -265,7 +290,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// bundle's entries.
     ///
     /// The panel fails to boot without a renderer, when `R` was built for another
-    /// [`schema::VERSION`], and when its bundle lacks a file of the contract (`app.js`, `app.css`,
+    /// [`schema::VERSION`](crate::schema::VERSION), and when its bundle lacks a file of the contract (`app.js`, `app.css`,
     /// `fonts.css` and Vite's `manifest.json`) or the entry of a shared module.
     pub fn renderer<R: Renderer>(mut self) -> Self {
         self.renderer = Some(PanelRenderer::of::<R>());
@@ -744,12 +769,87 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         self
     }
 
+    /// Links the stylesheet at `url` from every page, after Halogen's own stylesheet, so that its
+    /// rules win over the panel's at equal specificity, as Filament's `Panel::assets` does with a
+    /// `Css` asset: a path of the public directory, such as `/build/print.css`, which the page loads
+    /// at its content hash, or a URL on another origin, such as a web font's, which the panel's
+    /// [`content_security_policy`](Self::content_security_policy) must allow in `style-src`. A
+    /// plugin's stylesheets come with its asset module ([`AssetModule::stylesheets`]).
+    ///
+    /// The panel fails to boot when the URL is neither, when the policy doesn't allow its origin,
+    /// and when the public directory doesn't have the file.
+    pub fn stylesheet(mut self, url: impl Into<Cow<'static, str>>) -> Self {
+        self.stylesheets.push(Stylesheet::new(url.into()));
+        self
+    }
+
+    /// Mounts the routes that `register` adds under the panel's path and its middleware, the
+    /// session, the locale, Inertia, the CSRF check and the Content Security Policy, for guests and
+    /// users alike, as Filament's `Panel::routes`:
+    ///
+    /// ```ignore
+    /// panel.routes(|route| {
+    ///     route.get("/status", status);
+    /// })
+    /// ```
+    ///
+    /// A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug.
+    pub fn routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.routes.push(Arc::new(register));
+        self
+    }
+
+    /// Mounts the routes that `register` adds under the panel's path for its logged-in users alone:
+    /// behind its middleware and its access rule, as its own pages are, with the host's
+    /// [`auth_middleware`](Self::auth_middleware), as Filament's `Panel::authenticatedRoutes`. A
+    /// guest is sent to the login page, and a user whom the panel denies gets a `403`.
+    pub fn authenticated_routes(mut self, register: impl Fn(&mut Router) + Send + Sync + 'static) -> Self {
+        self.authenticated_routes.push(Arc::new(register));
+        self
+    }
+
+    /// Runs `boot` once the application boots, after the panel's boot check passed and its plugins
+    /// booted, with the panel as its plugins made it, as Filament's `Panel::bootUsing`. An error stops
+    /// the application's startup:
+    ///
+    /// ```ignore
+    /// panel.boot_using(|panel| Box::pin(async move {
+    ///     tracing::info!(path = %panel.path(), "The panel is up");
+    ///     Ok(())
+    /// }))
+    /// ```
+    pub fn boot_using<F>(mut self, boot: F) -> Self
+    where
+        F: for<'a> Fn(&'a Panel<U>) -> BoxFuture<'a, ()> + Send + Sync + 'static,
+    {
+        self.boot_using.push(Arc::new(boot));
+        self
+    }
+
+    /// Broadcasts the panel's writes to the other browsers that show what they changed (D28): each
+    /// of a resource's lists refreshes as its records change, behind a "N updated · Refresh" pill
+    /// unless its table refreshes at once ([`Table::auto_refresh`](crate::table::Table::auto_refresh)),
+    /// and the user's notifications sent with
+    /// [`Notification::broadcast`](crate::Notification::broadcast) reach each panel they have open.
+    ///
+    /// The panel's listeners broadcast a [`RecordsChanged`](crate::broadcast::RecordsChanged) after
+    /// each write commits, to everyone but the tab that wrote it, through the application's default
+    /// broadcast connection, which is Reverb's in production. Each list reloads its records under
+    /// its user's own query scope and policy, so the broadcast carries IDs alone. The panel authorizes
+    /// its private channels at `POST {path}/broadcasting/auth`, behind its own middleware, and adds the
+    /// Reverb server's origin to its Content Security Policy's `connect-src`. Without a Reverb
+    /// connection, as with `BROADCAST_CONNECTION=log`, a list polls its records instead.
+    pub fn broadcasting(mut self) -> Self {
+        self.broadcasting = true;
+        self
+    }
+
     /// Adds the plugin `P`, as in `.plugin::<Redirects>()`, which registers its resources, pages,
     /// navigation items, render hooks and asset modules as the panel registers itself, with its
     /// section of the application's configuration.
     ///
     /// The panel fails to boot, naming the plugin, when another plugin has its ID, when it was built
-    /// for another [`schema::VERSION`], when its section isn't set, when a slug of its resources or
+    /// for another [`schema::VERSION`](crate::schema::VERSION), when its section isn't set, when a slug of its resources or
     /// pages is another's, when one of its asset modules doesn't list a component that it renders,
     /// and with any problem of what it adds.
     pub fn plugin<P: Plugin<U> + Default>(mut self) -> Self {
@@ -1079,6 +1179,15 @@ impl<U: Authenticatable + Serialize> Panel<U> {
         })
     }
 
+    /// The stylesheets that the page links after Halogen's own: the loaded asset modules', and then
+    /// the panel's, so that the host's rules win over its plugins'.
+    pub(crate) fn stylesheets(&self) -> Vec<Stylesheet> {
+        self.loaded_modules()
+            .flat_map(AssetModule::stylesheet_files)
+            .chain(self.stylesheets.iter().cloned())
+            .collect()
+    }
+
     pub(crate) fn brand(&self) -> &str {
         self.brand_name.as_deref().unwrap_or_default()
     }
@@ -1226,6 +1335,9 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         if let Some(store) = &panel.database_notifications {
             store.register(app);
         }
+        if panel.broadcasting {
+            crate::broadcast::listen(app, &panel.path);
+        }
 
         // A panel that can't boot registers no routes, which could collide, so that its boot reports
         // every problem at once.
@@ -1245,9 +1357,19 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         }
         // The policy's nonce comes first in the host's middleware, which may read it.
         let mut routed = panel.clone();
+        if let Some(connection) = panel
+            .broadcasting
+            .then(|| crate::broadcast::connection(app.config(), &panel.path))
+            .flatten()
+        {
+            let origin = crate::broadcast::websocket_origin(&connection);
+            routed.content_security_policy = Arc::new(
+                ContentSecurityPolicy::clone(&panel.content_security_policy).add(Directive::ConnectSrc, [origin]),
+            );
+        }
         routed.middleware = MiddlewareGroup::new()
             .with(SendContentSecurityPolicy(
-                Arc::clone(&panel.content_security_policy),
+                Arc::clone(&routed.content_security_policy),
                 panel.path.clone(),
             ))
             .with(panel.middleware.clone());
@@ -1261,7 +1383,14 @@ impl<U: Authenticatable + Serialize> ServiceProvider for Panel<U> {
         let panel = app.resolve::<Self>().await?;
         panel
             .check_with(Some(app.config()))
-            .map_err(|error| laravel::Error::msg(error.to_string()))
+            .map_err(|error| laravel::Error::msg(error.to_string()))?;
+        for plugin in &panel.registered_plugins {
+            plugin.boot(&panel, Some(app.config())).await?;
+        }
+        for boot in &panel.boot_using {
+            boot(&panel).await?;
+        }
+        Ok(())
     }
 }
 
@@ -1318,6 +1447,12 @@ impl<U> Clone for Panel<U> {
             home_url: self.home_url.clone(),
             asset_modules: self.asset_modules.clone(),
             render_hooks: self.render_hooks.clone(),
+            stylesheets: self.stylesheets.clone(),
+            broadcasting: self.broadcasting,
+            routes: self.routes.clone(),
+            authenticated_routes: self.authenticated_routes.clone(),
+            boot_using: self.boot_using.clone(),
+            registered_plugins: self.registered_plugins.clone(),
             icons: self.icons.clone(),
             plugins: self.plugins.clone(),
             navigation_groups: self.navigation_groups.clone(),

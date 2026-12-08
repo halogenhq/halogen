@@ -60,6 +60,9 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
     let has_saved_views = panel.saved_views.is_some();
+    let host_routes = panel.routes.clone();
+    let authenticated_routes = panel.authenticated_routes.clone();
+    let channels = panel.broadcasting.then(|| crate::broadcast::channels(panel));
     let mut clusters: Vec<&'static str> = panel
         .resources
         .iter()
@@ -102,6 +105,10 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
         .group(move |route| {
             // The browser fetches the manifest without the user's cookies.
             route.get("/manifest.webmanifest", manifest::show::<U>);
+            // The host's fixed paths beat the resources' `/{resource}`.
+            for register in &host_routes {
+                register(route);
+            }
             route.middleware(guest).group(|route| {
                 for routes in [login, password_reset].into_iter().flatten() {
                     routes(route, &slugs);
@@ -124,6 +131,12 @@ pub fn routes<U: PanelUser>(route: &mut Router, panel: &Panel<U>) {
                     .middleware(HandlePrecognitiveRequests);
                 if has_profile {
                     route.put("/password", passwords::update::<U>);
+                }
+                if let Some(channels) = channels {
+                    route.post("/broadcasting/auth", channels);
+                }
+                for register in &authenticated_routes {
+                    register(route);
                 }
                 if has_database_notifications {
                     route.patch("/database-notifications", database_notifications::all::update::<U>);
