@@ -317,10 +317,11 @@ const NO_QUERY_PROPS: string[] = [];
 const NO_ACTIONS: ActionItem[] = [];
 
 /**
- * The selection column's cells. A checkbox is smaller than WCAG's 24px target, so it keeps that much space clear of
- * the next cell, where a click follows the row's link.
+ * The selection column's cells, `SELECT_WIDTH` wide at least, which a squeezed table keeps. A checkbox is smaller than
+ * WCAG's 24px target, so the cell keeps that much space clear around it, up to the next cell, whose sort button reaches
+ * into the cell's own padding and where a click on a row follows its link.
  */
-const SELECT_CELL = 'w-10 [&:has([role=checkbox])]:pe-2';
+const SELECT_CELL = 'w-10 min-w-10';
 
 const ALIGNMENTS: Record<Alignment, string> = {
     start: 'text-start',

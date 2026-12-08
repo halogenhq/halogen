@@ -145,11 +145,11 @@ export function TextColumnCell({
     }
     if (tooltip) {
         // Inside the row's link, the value itself shows the tooltip, since a link holds no button. Its line is shorter
-        // than a target, which the button's hit area makes up.
+        // than a target, which core's hit area makes up: 24 px with a mouse, 44 px on a coarse pointer.
         content = (
             <Tooltip>
                 <TooltipTrigger
-                    className="relative cursor-default text-start after:absolute after:inset-x-0 after:-inset-y-0.5 pointer-coarse:after:-inset-y-3"
+                    className="relative hit-area cursor-default text-start"
                     render={link ? <span /> : undefined}
                 >
                     {content}
@@ -173,7 +173,7 @@ export function TextColumnCell({
                     <Button
                         variant="link"
                         size="xs"
-                        className="h-auto px-0"
+                        className="h-auto px-0 text-primary-text"
                         aria-expanded={expanded}
                         onClick={() => setExpanded(!expanded)}
                     >
