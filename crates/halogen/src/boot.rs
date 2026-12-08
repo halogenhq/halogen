@@ -1019,7 +1019,13 @@ mod tests {
         use std::time::Duration;
 
         let panel = || Panel::new(crate::any_user::<User>);
-        assert!(panel().global_search_debounce(Duration::from_secs(5)).checks.problems.is_empty());
+        assert!(
+            panel()
+                .global_search_debounce(Duration::from_secs(5))
+                .checks
+                .problems
+                .is_empty()
+        );
         assert_eq!(
             panel().global_search_debounce(Duration::from_secs(6)).checks.problems,
             ["the global search can't wait more than 5 seconds for the typing to stop"]
