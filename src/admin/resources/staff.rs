@@ -51,7 +51,8 @@ pub struct StaffInput {
     view = true,
     navigation_icon = Icon::Users,
     navigation_group = Desk::Administration,
-    record_title_attribute = User::name
+    record_title_attribute = User::name,
+    globally_searchable_attributes = [User::name, User::email]
 )]
 impl StaffResource {
     fn query(query: Builder<User>, user: &User) -> Builder<User> {

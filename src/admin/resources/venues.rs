@@ -27,7 +27,8 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
     navigation_icon = Icon::MapPin,
     navigation_group = Desk::Events,
     navigation_sort = 2,
-    record_title_attribute = Venue::name
+    record_title_attribute = Venue::name,
+    globally_searchable_attributes = [Venue::name, Venue::city]
 )]
 impl VenueResource {
     fn form(form: Form<Venue>) -> Form<Venue> {
