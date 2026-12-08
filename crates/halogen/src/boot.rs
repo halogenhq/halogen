@@ -38,8 +38,11 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 8] = [
+pub(crate) const RESERVED_SLUGS: [&str; 11] = [
     "logout",
+    "auth",
+    "email-change",
+    "impersonation",
     "uploads",
     "verify-email",
     "password",
@@ -506,12 +509,22 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .as_ref()
             .and_then(|log| log.page.as_ref())
             .map(|_| "activity");
-        let own: Vec<&str> = [&auth.login, &auth.request_password_reset, &auth.reset_password]
-            .into_iter()
-            .map(|slug| slug.as_ref())
-            .chain(activity)
-            .collect();
+        let own: Vec<&str> = [
+            &auth.login,
+            &auth.request_password_reset,
+            &auth.reset_password,
+            &auth.registration,
+        ]
+        .into_iter()
+        .map(|slug| slug.as_ref())
+        .chain(activity)
+        .collect();
         problems.extend(self.checks.slug_problems(&own));
+        if self.social_login.is_some() && self.login.is_none() {
+            problems.push(
+                "it has a social login and no login page, where its buttons show: drop `without_login()`".to_owned(),
+            );
+        }
         if self.dashboard.is_some() && self.home_url.is_some() {
             problems.push(
                 "it has a home dashboard and a `home_url`, which both claim the panel's own path: give the dashboard \

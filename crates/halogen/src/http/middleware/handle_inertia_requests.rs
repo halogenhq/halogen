@@ -4,7 +4,7 @@ use std::sync::Arc;
 use laravel::http::Request;
 use laravel::inertia::{self, Config, IntoProps, LiveListener, Props, RootPage, props};
 use laravel::view::Html;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
@@ -177,11 +177,18 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                 None => prop,
             }
         });
+        // The banner that stops another user's acting as this one.
+        let impersonation = (self.0.impersonation.is_some()
+            && member.is_some()
+            && crate::auth::impersonation::is_impersonating(request.session()?))
+        .then(|| schema::props::Impersonation {
+            stop_url: self.0.url("/impersonation"),
+        });
         let notifications = self.0.database_notifications.clone().zip(member);
         let mut props = props! {
             panel => panel,
             translations => inertia::lazy(async move || translator.catalog(&catalog_locale)).once_as(catalog_key),
-            auth => json!({ "user": panel_user }),
+            auth => schema::props::Auth { user: panel_user, impersonation },
         };
         if let Some(badges) = badges {
             props = props.with("navigationBadges", badges);

@@ -18,8 +18,12 @@ use serde::Serialize;
 
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
+use crate::auth::email_change::EmailChangeRoutes;
+use crate::auth::impersonation::ImpersonationRoutes;
+use crate::auth::social::{Provider, SocialLogin};
 use crate::auth::{
-    AuthRoutes, AuthSlugs, Login, MultiFactorAuthentication, PanelLogin, PanelRequestPasswordReset, PanelResetPassword,
+    AuthRoutes, AuthSlugs, HasEmailChangeVerification, HasImpersonation, HasSocialLogin, Login,
+    MultiFactorAuthentication, PanelLogin, PanelRequestPasswordReset, PanelResetPassword, Registration,
     RequestPasswordReset, ResetPassword,
 };
 use crate::boot::{BootChecks, short_name};
@@ -37,7 +41,9 @@ use crate::errors::ErrorNotifications;
 use crate::form::{FormDefaults, item_form_fields};
 use crate::http::handlers::passwords::CurrentPasswordCheck;
 use crate::http::handlers::verification::Verification;
-use crate::http::handlers::{auth as login, password_resets};
+use crate::http::handlers::{
+    auth as login, email_changes, impersonations, password_resets, registrations, social_logins,
+};
 use crate::i18n::{self, Translator};
 use crate::navigation::{BoxNavigationBuilder, MenuItem, NavigationGroup, NavigationItem, Shell};
 use crate::page::{AnyPage, Page, PanelPage, Registered};
@@ -80,6 +86,15 @@ pub struct Panel<U> {
     pub(crate) login: Option<AuthRoutes>,
     /// The guest routes of the password reset, which [`password_reset`](Self::password_reset) adds.
     pub(crate) password_reset: Option<AuthRoutes>,
+    /// The guest routes of the sign-up page, which [`registration`](Self::registration) adds.
+    pub(crate) registration: Option<AuthRoutes>,
+    /// The links of the email change verification, which
+    /// [`email_change_verification`](Self::email_change_verification) adds.
+    pub(crate) email_change: Option<EmailChangeRoutes>,
+    /// The providers of the social login, which [`social_login`](Self::social_login) adds.
+    pub(crate) social_login: Option<SocialLogin>,
+    /// The routes of the impersonation, which [`impersonation`](Self::impersonation) adds.
+    pub(crate) impersonation: Option<ImpersonationRoutes>,
     /// The path segments of the login pages.
     pub(crate) auth_slugs: AuthSlugs,
     /// Whether the password inputs of the panel's own forms show what was typed on demand.
@@ -247,6 +262,10 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             renderer: None,
             login: Some(login::routes::<PanelLogin<U>>),
             password_reset: None,
+            registration: None,
+            email_change: None,
+            social_login: None,
+            impersonation: None,
             auth_slugs: AuthSlugs::default(),
             revealable_passwords: true,
             verification: None,
@@ -467,6 +486,99 @@ impl<U: Authenticatable + Serialize> Panel<U> {
     /// opens `{panel}/{slug}/{token}`.
     pub fn reset_password_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
         self.auth_slugs.reset_password = self.auth_slug(slug.into());
+        self
+    }
+
+    /// Lets guests sign up at `{panel}/register` through the page `P` (see [`Registration`]), whose
+    /// `register` creates the user, as Filament's `registration()`, with a "Sign up" link on the
+    /// login page. The sign-up logs the new user in; with
+    /// [`email_verification`](Self::email_verification), it sends them a link and keeps them on the
+    /// prompt, so they open the panel only once their address is verified. Two sign-ups a minute from
+    /// one address, and two for one login, are allowed, and each dispatches
+    /// [`Registered`](crate::events::Registered).
+    pub fn registration<P: Registration<User = U>>(mut self) -> Self {
+        self.registration = Some(registrations::routes::<P>);
+        self
+    }
+
+    /// The path segment of the sign-up page, `register` unless set.
+    pub fn registration_route_slug(mut self, slug: impl Into<Cow<'static, str>>) -> Self {
+        self.auth_slugs.registration = self.auth_slug(slug.into());
+        self
+    }
+
+    /// Changes a user's email address only once the new one is verified, as Filament's
+    /// `emailChangeVerification()`: the profile's `submit` calls
+    /// [`request_email_change`](crate::auth::request_email_change) instead of writing the address,
+    /// which mails the new address a link that works for an hour, and the old one a notice with a link
+    /// that reverts the change for a day, even without a login. The user type implements
+    /// [`HasEmailChangeVerification`] and converts into a mail [`Address`]. Each link dispatches its
+    /// security event, [`EmailChanged`](crate::events::EmailChanged) or
+    /// [`EmailChangeReverted`](crate::events::EmailChangeReverted).
+    pub fn email_change_verification(mut self) -> Self
+    where
+        U: HasEmailChangeVerification,
+        for<'a> &'a U: Into<Address>,
+    {
+        self.email_change = Some(EmailChangeRoutes {
+            verify: email_changes::verify_routes::<U>,
+            revert: email_changes::revert_routes::<U>,
+        });
+        self
+    }
+
+    /// Offers the login page's guests to log in through `providers` (see [`Provider`]), on
+    /// `laravel::auth::social`, as Filament's social login plugin:
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel).social_login([Provider::github()])
+    /// ```
+    ///
+    /// Each provider's button shows once its client ID and secret are configured, and leads to
+    /// `{panel}/auth/{provider}/redirect`; the provider sends the user back to
+    /// `{panel}/auth/{provider}/callback`, which its `*_REDIRECT_URI` names. The user type's
+    /// [`HasSocialLogin`] links the provider's profile to a user, then the panel's access rule and the
+    /// user's second factor follow, as after a password, throttled as the login is.
+    ///
+    /// The panel fails to boot without providers, with two of one name, and without its login page.
+    pub fn social_login(mut self, providers: impl IntoIterator<Item = Provider>) -> Self
+    where
+        U: HasSocialLogin,
+    {
+        let providers: Arc<[Provider]> = providers.into_iter().collect();
+        if providers.is_empty() {
+            self.checks.problem(
+                "its social login has no providers: pass at least one, such as `Provider::github()`".to_owned(),
+            );
+        }
+        for (index, provider) in providers.iter().enumerate() {
+            if providers[..index].iter().any(|other| other.name() == provider.name()) {
+                self.checks.problem(format!(
+                    "its social login offers the provider `{}` twice: list each provider once",
+                    provider.name()
+                ));
+            }
+        }
+        self.social_login = Some(SocialLogin {
+            providers,
+            routes: social_logins::routes::<U>,
+        });
+        self
+    }
+
+    /// Lets the users whom [`HasImpersonation::can_impersonate`] allows act as others through
+    /// [`ImpersonateAction`](crate::action::ImpersonateAction), on a resource of the panel's users:
+    /// the session keeps the impersonator's key, every page shows a banner with "Stop impersonating",
+    /// and starting and stopping dispatch [`ImpersonationStarted`](crate::events::ImpersonationStarted)
+    /// and [`ImpersonationStopped`](crate::events::ImpersonationStopped).
+    pub fn impersonation(mut self) -> Self
+    where
+        U: HasImpersonation,
+    {
+        self.impersonation = Some(ImpersonationRoutes {
+            start: impersonations::start_routes::<U>,
+            stop: impersonations::stop_routes::<U>,
+        });
         self
     }
 
@@ -1632,6 +1744,10 @@ impl<U> Clone for Panel<U> {
             renderer: self.renderer,
             login: self.login,
             password_reset: self.password_reset,
+            registration: self.registration,
+            email_change: self.email_change,
+            social_login: self.social_login.clone(),
+            impersonation: self.impersonation,
             auth_slugs: self.auth_slugs.clone(),
             revealable_passwords: self.revealable_passwords,
             verification: self.verification,

@@ -14,3 +14,37 @@ pub struct EmailAuthenticationCode {
     /// The minutes until the code expires.
     pub expires_in_minutes: u32,
 }
+
+/// The link that makes a new email address the user's, which
+/// [`request_email_change`](crate::auth::request_email_change) queues to that address. Its view is
+/// `halogen::mail.email-change-verification`.
+#[derive(Mailable, Serialize)]
+#[mail(
+    subject = "Verify your new email address",
+    view = "halogen::mail.email-change-verification"
+)]
+pub struct EmailChangeVerification {
+    /// The signed link.
+    pub url: String,
+    /// The new address.
+    pub email: String,
+    /// The minutes until the link expires.
+    pub expires_in_minutes: i64,
+}
+
+/// The notice to the old address that a change of the user's email address was asked for, with the
+/// signed link that reverts it, which [`request_email_change`](crate::auth::request_email_change)
+/// queues. Its view is `halogen::mail.email-change-notice`.
+#[derive(Mailable, Serialize)]
+#[mail(
+    subject = "Your email address is changing",
+    view = "halogen::mail.email-change-notice"
+)]
+pub struct EmailChangeNotice {
+    /// The signed link that reverts the change.
+    pub url: String,
+    /// The new address.
+    pub email: String,
+    /// The hours until the link expires.
+    pub expires_in_hours: i64,
+}

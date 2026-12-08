@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
 
 /**
  * The props that every page of the panel shares.
@@ -64,7 +64,11 @@ export type Auth = {
 /**
  * The user, or none for a guest.
  */
-user: PanelUser | null, };
+user: PanelUser | null,
+/**
+ * The impersonation that the user is in, when another user acts as them.
+ */
+impersonation?: Impersonation | null, };
 
 /**
  * A page of the user's notifications, an infinite scroll prop whose cursors travel apart from it.
@@ -109,7 +113,16 @@ url: string,
 /**
  * The page that asks for a link to reset a forgotten password, when the panel has one.
  */
-requestPasswordResetUrl?: string | null, };
+requestPasswordResetUrl?: string | null,
+/**
+ * The sign-up page, when the panel has a registration.
+ */
+registrationUrl?: string | null,
+/**
+ * The buttons of the providers that the social login offers and the application configured, in
+ * order.
+ */
+socialProviders?: Array<SocialLoginProvider>, };
 
 /**
  * The props of the page that asks for the login of the account whose password to reset,
@@ -158,6 +171,54 @@ isExpired: boolean,
  * The page that asks for a new link, which an expired link's page offers.
  */
 requestPasswordResetUrl: string, };
+
+/**
+ * The props of the sign-up page, `Halogen/Auth/Register`.
+ */
+export type AuthRegisterProps = {
+/**
+ * The sign-up form: the name, the login, the password and its confirmation, unless the page sets
+ * others.
+ */
+form: Form,
+/**
+ * Where the form posts.
+ */
+url: string,
+/**
+ * The login page, which the page links to for those who have an account, when the panel has one.
+ */
+loginUrl?: string | null, };
+
+/**
+ * A provider that the login page offers a button for, as in "Continue with GitHub".
+ */
+export type SocialLoginProvider = {
+/**
+ * The provider's name, such as `github`.
+ */
+name: string,
+/**
+ * The provider's name on its button, such as `GitHub`.
+ */
+label: string,
+/**
+ * The button's icon.
+ */
+icon?: Icon | null,
+/**
+ * Where the button leads: the panel's redirect to the provider.
+ */
+url: string, };
+
+/**
+ * Another user's acting as the logged-in user, which every page's banner shows with a way to stop.
+ */
+export type Impersonation = {
+/**
+ * Where "Stop impersonating" sends its `DELETE`.
+ */
+stopUrl: string, };
 
 /**
  * The props of the prompt to verify the user's email address, `Halogen/Auth/EmailVerificationPrompt`.

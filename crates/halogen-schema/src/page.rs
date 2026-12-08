@@ -21,6 +21,9 @@ pub enum PageComponent {
     /// The form that sets a new password, which the reset link opens.
     #[serde(rename = "Halogen/Auth/ResetPassword")]
     AuthResetPassword,
+    /// The form where guests sign up.
+    #[serde(rename = "Halogen/Auth/Register")]
+    AuthRegister,
     /// The prompt to verify the user's email address.
     #[serde(rename = "Halogen/Auth/EmailVerificationPrompt")]
     AuthEmailVerificationPrompt,
@@ -66,6 +69,7 @@ impl PageComponent {
             Self::AuthLogin => "Halogen/Auth/Login",
             Self::AuthRequestPasswordReset => "Halogen/Auth/RequestPasswordReset",
             Self::AuthResetPassword => "Halogen/Auth/ResetPassword",
+            Self::AuthRegister => "Halogen/Auth/Register",
             Self::AuthEmailVerificationPrompt => "Halogen/Auth/EmailVerificationPrompt",
             Self::AuthMultiFactorChallenge => "Halogen/Auth/MultiFactorChallenge",
             Self::AuthSetUpRequiredMultiFactorAuthentication => "Halogen/Auth/SetUpRequiredMultiFactorAuthentication",
@@ -109,6 +113,7 @@ mod tests {
             PageComponent::AuthLogin,
             PageComponent::AuthRequestPasswordReset,
             PageComponent::AuthResetPassword,
+            PageComponent::AuthRegister,
             PageComponent::AuthEmailVerificationPrompt,
             PageComponent::AuthMultiFactorChallenge,
             PageComponent::AuthSetUpRequiredMultiFactorAuthentication,

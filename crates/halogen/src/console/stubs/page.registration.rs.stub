@@ -1,0 +1,31 @@
+use halogen::auth::{NewAccount, Registration};
+use halogen::json::{Map, Value};
+use laravel::http::Request;
+use laravel::prelude::*;
+use laravel::validation::{DatabaseRules, Rule, Rules};
+
+use crate::models::User;
+
+/// The panel's sign-up page, where guests create their account with their name, email and password.
+/// Lay the form out in `form`, or give it fields of its own through a `Data` struct that derives
+/// `halogen::Input`, such as a box that accepts the terms.
+pub struct {{ page }};
+
+impl Registration for {{ page }} {
+    type User = User;
+    type Data = ();
+
+    async fn register(account: NewAccount<()>, _request: &Request) -> laravel::Result<User> {
+        let input = Map::from_iter([("email".to_owned(), Value::from(account.login.as_str()))]);
+        Rules::new()
+            .field("email", [Rule::unique(User::email)])
+            .validate(&input)
+            .await?;
+        create!(User {
+            name: &account.name,
+            email: &account.login,
+            password: account.password.as_str(),
+        })
+        .await
+    }
+}
