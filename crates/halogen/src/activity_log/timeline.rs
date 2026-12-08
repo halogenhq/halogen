@@ -11,6 +11,7 @@ use serde_json::{Map, Value};
 
 use super::store::{ActivityRecord, StoredActivity};
 use crate::events::{FieldChange, MASKED};
+use crate::form::FieldAccess;
 use crate::http::PanelUser;
 use crate::http::middleware::panel_user;
 use crate::schema::{self, ActivityKind};
@@ -123,10 +124,11 @@ pub(crate) async fn record_props<U: PanelUser>(
 }
 
 /// What a viewer may see of one resource's entries: the fields of its form that they may see, in
-/// order, and its actions' labels.
+/// order, what they may see within those fields' items, and its actions' labels.
 pub(crate) struct Narrowing {
     model_label: String,
     fields: Vec<Shown>,
+    access: FieldAccess,
     actions: BTreeMap<String, String>,
 }
 
@@ -140,7 +142,7 @@ struct Shown {
 impl Narrowing {
     /// What `user` may see of `resource`'s entries now.
     pub(crate) async fn of<U: PanelUser>(resource: &dyn Resource<U>, user: &U) -> laravel::Result<Self> {
-        let (form, _) = resource.form_for(user).await?;
+        let (form, access) = resource.form_for(user).await?;
         let mut fields = Vec::new();
         for component in &form.components {
             shown_fields(component, &mut fields);
@@ -159,12 +161,14 @@ impl Narrowing {
         Ok(Self {
             model_label: schema.model_label,
             fields,
+            access,
             actions,
         })
     }
 
-    /// `changes`, narrowed to the fields that the viewer may see, in the form's order, a masked
-    /// value showing only that it changed.
+    /// `changes`, narrowed to the fields that the viewer may see, in the form's order, without the
+    /// values of the fields of a list's items that they may not see, a masked value showing only
+    /// that it changed.
     fn changes(&self, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
         self.fields
             .iter()
@@ -173,7 +177,10 @@ impl Narrowing {
                 let masked = [&change.old, &change.new]
                     .into_iter()
                     .any(|value| value.as_str() == Some(MASKED));
-                let value = |value: &Value| if masked { Value::Null } else { value.clone() };
+                let value = |value: &Value| match masked {
+                    true => Value::Null,
+                    false => self.access.shown_value(&shown.name, value.clone()),
+                };
                 Some(schema::ActivityChange {
                     field: shown.name.clone(),
                     label: shown.label.clone(),
@@ -306,6 +313,7 @@ mod tests {
         Narrowing {
             model_label: "post".into(),
             fields,
+            access: FieldAccess::default(),
             actions: BTreeMap::new(),
         }
     }
@@ -338,6 +346,54 @@ mod tests {
         assert!(changes[0].masked);
         assert_eq!((&changes[0].old, &changes[0].new), (&Value::Null, &Value::Null));
         assert!(changes[0].component.is_none());
+    }
+
+    #[test]
+    fn the_fields_of_list_items_that_the_viewer_may_not_see_leave_both_values() {
+        let form: schema::Component = serde_json::from_value(json!({
+            "component": "Section",
+            "children": [
+                { "component": "Repeater", "name": "members", "label": "Members" },
+                { "component": "Builder", "name": "sections", "label": "Sections" },
+            ],
+        }))
+        .unwrap();
+        let mut fields = Vec::new();
+        shown_fields(&form, &mut fields);
+        let narrowing = Narrowing {
+            model_label: "post".into(),
+            fields,
+            access: FieldAccess::hiding_item_fields(&["members", "sections.sponsor"], &["email", "fee"]),
+            actions: BTreeMap::new(),
+        };
+        let changes = narrowing.changes(&[
+            change(
+                "members",
+                json!([{ "name": "Ann", "email": "ann@example.com" }]),
+                json!([{ "name": "Ann", "email": "ann@example.org" }, { "name": "Bo", "email": "bo@example.com" }]),
+            ),
+            change(
+                "sections",
+                json!([{ "type": "sponsor", "data": { "name": "Acme", "fee": 900 } }]),
+                json!([
+                    { "type": "sponsor", "data": { "name": "Acme", "fee": 1200 } },
+                    { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
+                ]),
+            ),
+        ]);
+        assert_eq!(changes[0].old, json!([{ "name": "Ann" }]));
+        assert_eq!(changes[0].new, json!([{ "name": "Ann" }, { "name": "Bo" }]));
+        assert_eq!(
+            changes[1].old,
+            json!([{ "type": "sponsor", "data": { "name": "Acme" } }])
+        );
+        assert_eq!(
+            changes[1].new,
+            json!([
+                { "type": "sponsor", "data": { "name": "Acme" } },
+                { "type": "heading", "data": { "content": "News", "fee": "not a sponsor's" } },
+            ])
+        );
     }
 
     #[test]

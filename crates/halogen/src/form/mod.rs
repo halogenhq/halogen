@@ -500,6 +500,14 @@ impl FieldAccess {
         }
     }
 
+    /// `value`, a value of the field `field`, without the values of its items' fields that the user
+    /// may not see, or null when the field itself is hidden from them.
+    pub(crate) fn shown_value(&self, field: &str, value: Value) -> Value {
+        let mut record = Map::from_iter([(field.to_owned(), value)]);
+        self.hide_in(&mut record);
+        record.remove(field).unwrap_or_default()
+    }
+
     /// Removes the hidden fields' values from `record`, such as the record of an edit page.
     pub fn hide_in(&self, record: &mut Map<String, Value>) {
         for field in &self.hidden {
@@ -525,6 +533,22 @@ impl FieldAccess {
                     access.hide_in(values);
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+impl FieldAccess {
+    /// What a user may do who may not see `fields` within the items of each list of `items`, such
+    /// as `members`, or of a builder's blocks of one type, as `sections.sponsor`.
+    pub(crate) fn hiding_item_fields(items: &[&str], fields: &[&'static str]) -> Self {
+        let hidden = || Self {
+            hidden: fields.to_vec(),
+            ..Self::default()
+        };
+        Self {
+            items: items.iter().map(|items| ((*items).to_owned(), hidden())).collect(),
+            ..Self::default()
         }
     }
 }
