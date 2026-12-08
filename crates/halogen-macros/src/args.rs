@@ -68,6 +68,25 @@ pub struct Args {
     /// The panel's global search of the resource's records, which `globally_searchable_attributes`
     /// opts into.
     pub global_search: Option<GlobalSearchArgs>,
+    /// Whose the records are in a panel with tenants.
+    pub tenancy: TenancyArgs,
+}
+
+/// The tenancy arguments: `tenant` with `tenant_ownership_relationship`, or `without_tenant_scope`,
+/// and `requires_tenant_subscription`.
+#[derive(Default)]
+pub struct TenancyArgs {
+    /// The tenants' model, `Publication` in `tenant = Publication`.
+    pub tenant: Option<Path>,
+    /// What holds a record's tenant: `publication_id` in `tenant_ownership_relationship =
+    /// Post::publication_id`, a column of the tenant's key, a `#[belongs_to]` relation to a parent
+    /// that a tenant owns, or a `#[belongs_to_many]` relation to the tenants.
+    pub ownership: Option<Ident>,
+    /// Every tenant shares the records.
+    pub without_tenant_scope: bool,
+    /// Whether the resource's pages need the tenant's subscription, against the panel's
+    /// `requires_tenant_subscription()` when `false`.
+    pub requires_tenant_subscription: Option<bool>,
 }
 
 /// The global search arguments: `globally_searchable_attributes`, `global_search_results_limit`,
@@ -102,7 +121,8 @@ impl Args {
         let (mut autosave, mut soft_deletes): (Option<Expr>, Option<Expr>) = (None, None);
         let (mut without_projection, mut without_version_check) = (false, false);
         let (mut without_sticky_form_actions, mut without_activity_log) = (false, false);
-        let mut discussions = false;
+        let (mut discussions, mut without_tenant_scope) = (false, false);
+        let (mut tenant, mut tenant_ownership): (Option<Path>, Option<Expr>) = (None, None);
         let (mut navigation_icon, mut navigation_group, mut navigation_sort) = (None, None, None);
         let mut global_columns: Option<Expr> = None;
         let (mut global_results_limit, mut global_sort): (Option<LitInt>, Option<LitInt>) = (None, None);
@@ -112,11 +132,12 @@ impl Args {
             ("plural_model_label", None),
             ("navigation_label", None),
         ];
-        let mut bools: [(&str, Option<LitBool>); 4] = [
+        let mut bools: [(&str, Option<LitBool>); 5] = [
             ("view", None),
             ("database_transactions", None),
             ("navigation", None),
             ("split_global_search_terms", None),
+            ("requires_tenant_subscription", None),
         ];
 
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
@@ -180,6 +201,16 @@ impl Args {
             }
             if meta.path.is_ident("cluster") {
                 return set(&mut cluster, &meta);
+            }
+            if meta.path.is_ident("tenant") {
+                return set(&mut tenant, &meta);
+            }
+            if meta.path.is_ident("tenant_ownership_relationship") {
+                if tenant_ownership.is_some() {
+                    return Err(meta.error("duplicate argument"));
+                }
+                tenant_ownership = Some(meta.value()?.parse()?);
+                return Ok(());
             }
             if meta.path.is_ident("parent_relationship") {
                 if parent_relationship.is_some() {
@@ -250,6 +281,7 @@ impl Args {
                 ("without_activity_log", &mut without_activity_log),
                 ("discussions", &mut discussions),
                 ("simple", &mut simple),
+                ("without_tenant_scope", &mut without_tenant_scope),
             ] {
                 if meta.path.is_ident(name) {
                     if *flag {
@@ -291,7 +323,8 @@ impl Args {
                  `without_version_check`, `without_activity_log`, `discussions`, `max_content_width`, `without_sticky_form_actions`, \
                  `autosave`, `input`, \
                  `parent`, `parent_relationship`, `soft_deletes`, `simple`, `cluster`, `globally_searchable_attributes`, \
-                 `global_search_results_limit`, `global_search_sort` or `split_global_search_terms`",
+                 `global_search_results_limit`, `global_search_sort`, `split_global_search_terms`, `tenant`, \
+                 `tenant_ownership_relationship`, `without_tenant_scope` or `requires_tenant_subscription`",
             ))
         });
         parser.parse2(tokens)?;
@@ -305,8 +338,13 @@ impl Args {
 
         let missing = |name: &str| syn::Error::new(Span::call_site(), format!("missing `{name}`: {USAGE}"));
         let [slug, model_label, plural_model_label, navigation_label] = strings.map(|(_, value)| value);
-        let [view, database_transactions, navigation, split_global_search_terms] =
-            bools.map(|(_, value)| value.map(|value| value.value));
+        let [
+            view,
+            database_transactions,
+            navigation,
+            split_global_search_terms,
+            requires_tenant_subscription,
+        ] = bools.map(|(_, value)| value.map(|value| value.value));
         let model: Path = model.ok_or_else(|| missing("model"))?;
         let record_title_attribute = record_title_attribute
             .map(|column| title_column(column, &model))
@@ -364,6 +402,7 @@ impl Args {
                  doesn't search through yet: remove `globally_searchable_attributes`",
             ));
         }
+        let tenancy = tenancy(&model, tenant, tenant_ownership, without_tenant_scope)?;
         if let (Some(parent), true) = (&parent, simple) {
             return Err(syn::Error::new_spanned(
                 parent,
@@ -400,8 +439,65 @@ impl Args {
             simple,
             cluster,
             global_search,
+            tenancy: TenancyArgs {
+                requires_tenant_subscription,
+                ..tenancy
+            },
         })
     }
+}
+
+/// The ownership arguments: `tenant = Publication` with `tenant_ownership_relationship`, a path of
+/// `model`'s, or `without_tenant_scope` alone.
+fn tenancy(
+    model: &Path,
+    tenant: Option<Path>,
+    ownership: Option<Expr>,
+    without_tenant_scope: bool,
+) -> syn::Result<TenancyArgs> {
+    let model_name = &model.segments.last().expect("a path has a segment").ident;
+    let example = format!("`tenant = Publication, tenant_ownership_relationship = {model_name}::publication_id`");
+    let ownership = match (tenant, ownership) {
+        (Some(tenant), Some(path)) => {
+            let segment = owned_segment(&path, model).ok_or_else(|| {
+                syn::Error::new_spanned(
+                    &path,
+                    format!(
+                        "`tenant_ownership_relationship` is a column or a relation of `{model_name}`, such as \
+                         `{model_name}::publication_id`"
+                    ),
+                )
+            })?;
+            Some((tenant, segment))
+        }
+        (Some(tenant), None) => {
+            return Err(syn::Error::new_spanned(
+                tenant,
+                format!("a tenant-owned resource names what holds a record's tenant: {example}"),
+            ));
+        }
+        (None, Some(path)) => {
+            return Err(syn::Error::new_spanned(
+                path,
+                format!("`tenant_ownership_relationship` holds a tenant, which `tenant` names: {example}"),
+            ));
+        }
+        (None, None) => None,
+    };
+    if let (Some((tenant, _)), true) = (&ownership, without_tenant_scope) {
+        return Err(syn::Error::new_spanned(
+            tenant,
+            "`without_tenant_scope` shares the records between every tenant, which `tenant` gives each record one of: \
+             remove one of them",
+        ));
+    }
+    let (tenant, ownership) = ownership.unzip();
+    Ok(TenancyArgs {
+        tenant,
+        ownership,
+        without_tenant_scope,
+        requires_tenant_subscription: None,
+    })
 }
 
 /// The global search arguments, which `globally_searchable_attributes` opts into and the others

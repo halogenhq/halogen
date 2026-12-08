@@ -1,0 +1,31 @@
+error: a tenant-owned resource names what holds a record's tenant: `tenant = Publication, tenant_ownership_relationship = Post::publication_id`
+ --> tests/ui/tenant_arguments.rs:9:78
+  |
+9 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant = User)]
+  |                                                                              ^^^^
+
+error: `tenant_ownership_relationship` holds a tenant, which `tenant` names: `tenant = Publication, tenant_ownership_relationship = Post::publication_id`
+  --> tests/ui/tenant_arguments.rs:20:101
+   |
+20 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant_ownership_relationship = Post::user_id)]
+   |                                                                                                     ^^^^^^^^^^^^^
+
+error: `tenant_ownership_relationship` is a column or a relation of `Post`, such as `Post::publication_id`
+  --> tests/ui/tenant_arguments.rs:31:116
+   |
+31 | #[halogen::resource(model = Post, policy = PostPolicy, user = User, tenant = User, tenant_ownership_relationship = User::id)]
+   |                                                                                                                    ^^^^^^^^
+
+error: `without_tenant_scope` shares the records between every tenant, which `tenant` gives each record one of: remove one of them
+  --> tests/ui/tenant_arguments.rs:46:14
+   |
+46 |     tenant = User,
+   |              ^^^^
+
+warning: unused imports: `PostPolicy` and `User`
+ --> tests/ui/tenant_arguments.rs:5:21
+  |
+5 | use support::{Post, PostPolicy, User};
+  |                     ^^^^^^^^^^  ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
