@@ -1,5 +1,5 @@
+mod activity_entry;
 mod agenda_item;
-mod audit_entry;
 mod category;
 mod comment;
 mod database_notification;
@@ -14,8 +14,8 @@ mod tag;
 mod user;
 mod venue;
 
+pub use activity_entry::ActivityEntry;
 pub use agenda_item::{AgendaItem, AgendaItemFactory, AgendaItemPolicy};
-pub use audit_entry::AuditEntry;
 pub use category::{Category, CategoryFactory, CategoryPolicy};
 pub use comment::{Comment, CommentFactory, CommentPolicy, CommentStatus};
 pub use database_notification::DatabaseNotification;

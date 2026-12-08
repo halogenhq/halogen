@@ -11,8 +11,11 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
+use halogen::custom::{CustomColumn, CustomEntry, CustomField, CustomPage};
 use halogen::form::FormDefaults;
+use halogen::widgets::CustomWidget;
 use halogen::{
     AssetModule, Colors, HasLabel, Icon, IconAlias, MenuItem, NavigationGroup, NavigationItem, Panel, ResourcePage,
     ThemeColor,
@@ -24,9 +27,12 @@ use laravel::time::ToSpan;
 
 use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
+use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::Desk;
+use self::pages::CalendarPage;
 use self::resources::PostResource;
-use crate::models::{DatabaseNotification, PostPolicy, SavedView, User};
+use self::widgets::NextMeetupData;
+use crate::models::{ActivityEntry, DatabaseNotification, PostPolicy, SavedView, User};
 use crate::policies::AdminPolicy;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
@@ -54,6 +60,15 @@ pub fn panel() -> Panel<User> {
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
+        // Staff log in with a second factor that they set up on their profile: their authenticator app, with
+        // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one.
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new())
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
+        )
         .database_transactions()
         // The magazine's four desks. Every desk folds away: each role works at one or two of them.
         // Most staff work at the first desks, so Administration starts collapsed.
@@ -105,8 +120,18 @@ pub fn panel() -> Panel<User> {
             "Images must be under 16 MB: export a smaller one and try again.",
         )
         .database_notifications::<DatabaseNotification>()
+        // Editors and moderators work the same lists and posts: a post or a comment that one of them changes shows in
+        // the others' lists, badges and dashboards, two editors on one post see each other and each other's saves, and
+        // a writer whose post an editor publishes sees it as a toast.
+        .broadcasting()
         // Moderators keep their sweeps of the comments, and editors share their slices of the posts with the newsroom.
         .saved_views::<SavedView>()
+        // Every write, action and login lands in the newsroom's activity log, with the fields it changed: a post's
+        // View page shows its own history, and admins and the board review the day's changes on the Activity page.
+        // The magazine keeps a year of it, which the schedule's `halogen:prune` holds to.
+        .activity_log::<ActivityEntry>()
+        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_retention(1.year())
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())
@@ -140,8 +165,18 @@ pub fn panel() -> Panel<User> {
         .custom_page::<pages::CalendarPage>()
         .profile::<profile::ProfilePage>()
         // The demo's asset module, which Vite builds from `resources/js/halogen` with `vite.halogen.config.ts`, and the
-        // theme that Tailwind compiles from its components' utilities; the repository keeps both built.
-        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))
+        // theme that Tailwind compiles from its components' utilities; the repository keeps both built. The module lists
+        // what `resources/js/halogen-extensions.ts` registers, and the boot fails on a component that it leaves out.
+        .asset_module(
+            AssetModule::new::<React>("/build/halogen-extensions.js")
+                .components([
+                    MapPicker::COMPONENT,
+                    LocationColumn::COMPONENT,
+                    LocationEntry::COMPONENT,
+                    NextMeetupData::COMPONENT,
+                ])
+                .pages([CalendarPage::COMPONENT]),
+        )
         .theme("/build/halogen/theme.css")
         .plugin::<plugins::Redirects>()
         // A writer's covers and content images that wait for a save, so that abandoned drafts can't

@@ -15,6 +15,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 
 #[laravel::test]
 async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application) -> laravel::Result<()> {
@@ -30,7 +31,7 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
@@ -59,7 +60,7 @@ async fn the_view_page_shows_the_infolist_rather_than_the_form(app: Application)
     // The edit page still shows the form, with its version.
     app.halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .has("record.version")
@@ -79,7 +80,7 @@ async fn an_entry_links_only_to_an_allowed_scheme(app: Application) -> laravel::
 
     app.halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("record.canonical_url", "javascript:alert(1)")
@@ -109,7 +110,7 @@ async fn the_view_page_shows_the_author_stage_dates_and_tags(app: Application) -
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.component("Halogen/Resources/View")
@@ -170,7 +171,7 @@ async fn a_lazy_section_loads_the_comments_it_repeats(app: Application) -> larav
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.equals(
@@ -200,7 +201,7 @@ async fn a_licensed_cover_shows_by_a_signed_url(app: Application) -> laravel::Re
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.equals("resource.infolist.components.8.component", "ImageEntry")
@@ -226,7 +227,7 @@ async fn an_article_shows_its_markup_but_never_runs_a_script(app: Application) -
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.equals("resource.infolist.components.7.name", "content")
@@ -253,7 +254,7 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
 
     app.halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("resource.infolist.components.12.name", "fee")
@@ -263,7 +264,7 @@ async fn only_an_admin_receives_a_posts_fee(app: Application) -> laravel::Result
     let view = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     // Neither the entry nor its value reaches the editor, whose infolist goes on with Publishing.
@@ -302,7 +303,7 @@ async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
     let view = app
         .halogen()
         .show::<PostResource>(draft.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     view.equals(
@@ -329,7 +330,7 @@ async fn publish_and_the_original_follow_their_entries_as_the_post_offers_them(
     .await?;
     app.halogen()
         .show::<PostResource>(published.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .has("resource.infolist.components.11.suffixAction.action")
@@ -351,7 +352,7 @@ async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_th
     let reviewed = app
         .halogen()
         .show::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .prop("resource.infolist.components.12.children.0.suffixAction.state.version")
@@ -365,7 +366,7 @@ async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_th
             post.id,
             edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&app.halogen().edit_url::<PostResource>(post.id))
         .await
         .assert_redirect();
@@ -374,7 +375,7 @@ async fn publishing_from_the_view_page_writes_nothing_once_the_writer_changed_th
     app.halogen()
         .versions([(post.id, reviewed)])
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&app.halogen().show_url::<PostResource>(post.id))
         .follow_redirects()
         .await

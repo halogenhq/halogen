@@ -45,7 +45,8 @@ pub struct SubscriberInput {
     navigation_icon = Icon::Mail,
     navigation_group = Desk::Audience,
     navigation_sort = 1,
-    record_title_attribute = Subscriber::email
+    record_title_attribute = Subscriber::email,
+    globally_searchable_attributes = [Subscriber::email, Subscriber::first_name, Subscriber::last_name]
 )]
 impl SubscriberResource {
     fn form(form: Form<Subscriber>) -> Form<Subscriber> {

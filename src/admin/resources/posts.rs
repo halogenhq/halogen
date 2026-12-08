@@ -65,13 +65,28 @@ pub struct ReadingTime {
     navigation_sort = 1,
     record_title_attribute = Post::title,
     max_content_width = Width::Full,
-    autosave = Duration::from_secs(5)
+    autosave = Duration::from_secs(5),
+    globally_searchable_attributes = [Post::title, Post::excerpt]
 )]
 impl PostResource {
     /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
-    /// calendar keeps to it too.
+    /// calendar and the global search keep to it too.
     pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
         query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    /// The details of a post that the global search finds: who wrote it and where it runs, which tell
+    /// apart two drafts on the same subject.
+    fn modify_global_search_query(query: Builder<Post>, _search: &str) -> Builder<Post> {
+        query.with((Post::user, Post::category))
+    }
+
+    fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
+        let category = post
+            .category
+            .as_ref()
+            .map_or("Uncategorized", |category| category.name.as_str());
+        vec![("Author", post.user.name.clone()), ("Category", category.to_owned())]
     }
 
     /// The "My posts" toggle: the posts the user writes.
@@ -142,7 +157,7 @@ impl PostResource {
 
     /// The model's hooks derive the slug from the title as they write, so only the saved post tells
     /// whether it's taken. The panel's transaction rolls the write back when it is, and with it the
-    /// audit log's entry and the reindex that a save starts.
+    /// activity log's entry and the reindex that a save starts.
     async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
         unique_slug(post).await?;
         ReindexPost { post_id: post.id }.dispatch().await?;

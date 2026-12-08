@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::notification;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, pending_comment, staff};
 
 const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
@@ -22,14 +23,14 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
 
     app.halogen()
         .store::<CategoryResource>(section("Tin tức", "tin-tuc"))
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Đã tạo category");
     app.halogen()
         .update::<CategoryResource>("tin-tuc", section("Tin mới", "tin-tuc"))
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -38,7 +39,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
     // The staff member's language wins over the browser's.
     app.halogen()
         .store::<CategoryResource>(section("News", "news"))
-        .acting_as(&linh)
+        .acting_as_staff(&linh)
         .header("accept-language", VIETNAMESE)
         .follow_redirects()
         .await
@@ -54,7 +55,7 @@ async fn a_bulk_delete_reports_its_counts_in_the_language(app: Application) -> l
     let comments: Vec<Comment> = vec![pending_comment(&post).await?, pending_comment(&post).await?];
     app.halogen()
         .call_bulk_action::<CommentResource, DeleteBulkAction>(comments.iter().map(|comment| comment.id), ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -69,7 +70,7 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
     let page = app
         .halogen()
         .index::<StaffResource>()
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .await
         .assert_halogen();
     page.equals("panel.locale", "vi");
@@ -86,7 +87,7 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
     let linh = create!(User::factory().admin() { locale: "en" }).await?;
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&linh)
+        .acting_as_staff(&linh)
         .header("accept-language", VIETNAMESE)
         .await
         .assert_halogen()
@@ -128,7 +129,7 @@ async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) 
 
     app.halogen()
         .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .follow_redirects()
         .await
         .assert_halogen()

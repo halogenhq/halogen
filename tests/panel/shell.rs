@@ -11,6 +11,7 @@ use laravel::task;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, staff};
 
 /// The `class` of the page's `<html>` element.
@@ -25,7 +26,11 @@ fn html_class(response: &TestResponse) -> String {
 async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let dark = app.get("/admin").acting_as(&editor).cookie("appearance", "dark").await;
+    let dark = app
+        .get("/admin")
+        .acting_as_staff(&editor)
+        .cookie("appearance", "dark")
+        .await;
     dark.assert_ok()
         .assert_header_contains("accept-ch", "sec-ch-prefers-color-scheme")
         .assert_header_contains("vary", "sec-ch-prefers-color-scheme");
@@ -51,7 +56,7 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
     // The browser's own preference, through its client hint, unless the staff member chose a theme.
     let system = |request: laravel::testing::TestRequest| {
         request
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("sec-ch-prefers-color-scheme", "\"dark\"")
     };
     assert_eq!(html_class(&system(app.get("/admin")).await), "h-full dark");
@@ -63,7 +68,7 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
         html_class(&system(app.get("/admin")).cookie("appearance", "light").await),
         "h-full"
     );
-    assert_eq!(html_class(&app.get("/admin").acting_as(&editor).await), "h-full");
+    assert_eq!(html_class(&app.get("/admin").acting_as_staff(&editor).await), "h-full");
 
     // The login page, outside the panel's authenticated routes, paints it too.
     assert_eq!(
@@ -80,7 +85,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
     let edit = app.halogen().edit_url::<CategoryResource>("kept");
     let version = app
         .get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_inertia()
         .page()
@@ -94,7 +99,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
                     .set(Category::name, "Changed")
                     .set(Category::slug, "kept"),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from(&edit)
             .header("sec-fetch-site", "cross-site")
     };
@@ -127,7 +132,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
     let profile = json!({ "label": "Profile", "url": "/admin/profile", "icon": "circle-user" });
 
     app.get("/admin")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("panel.userMenu", json!({ "groups": [[profile]] }))
@@ -136,7 +141,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
         .equals("auth.user.avatarUrl", "/storage/avatars/linh-tran.png");
 
     // Writers follow the house style, and start their pitches over in a group of its own.
-    let page = app.get("/admin").acting_as(&author).await;
+    let page = app.get("/admin").acting_as_staff(&author).await;
     let page = page.assert_halogen();
     page.equals(
         "panel.userMenu.groups.0",
@@ -168,7 +173,7 @@ async fn the_panels_middleware_runs_on_its_routes(app: Application) -> laravel::
         .assert_ok()
         .assert_header("cache-control", "private, no-cache");
     app.get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .assert_header("cache-control", "private, no-store");
@@ -197,7 +202,7 @@ fn script_nonce(response: &TestResponse) -> String {
 async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let page = app.get("/admin").acting_as(&editor).await;
+    let page = app.get("/admin").acting_as_staff(&editor).await;
     page.assert_ok();
     let nonce = script_nonce(&page);
     let carried = format!("nonce=\"{nonce}\"");
@@ -217,7 +222,7 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
 
     // Each response has its own, the login page's and a missing page's too.
     assert_ne!(script_nonce(&app.get("/admin/login").await), nonce);
-    let missing = app.get("/admin/missing").acting_as(&editor).await;
+    let missing = app.get("/admin/missing").acting_as_staff(&editor).await;
     missing.assert_not_found();
     script_nonce(&missing);
     Ok(())
@@ -231,7 +236,11 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
 
     // A viewer reads posts but edits none: the edit page is the policy's 403, which the panel's layout
     // shows with the sidebar that the member's navigation fills.
-    let denied = app.halogen().edit::<PostResource>(post.id).acting_as(&viewer).await;
+    let denied = app
+        .halogen()
+        .edit::<PostResource>(post.id)
+        .acting_as_staff(&viewer)
+        .await;
     denied.assert_forbidden();
     denied
         .assert_halogen()
@@ -241,7 +250,11 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
         .missing("panel.loginUrl");
 
     // A record key that doesn't exist is the same page's 404.
-    let missing = app.halogen().edit::<PostResource>(424_242).acting_as(&viewer).await;
+    let missing = app
+        .halogen()
+        .edit::<PostResource>(424_242)
+        .acting_as_staff(&viewer)
+        .await;
     missing.assert_not_found();
     missing
         .assert_halogen()
@@ -262,7 +275,7 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
 async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
     app.get("/admin")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals(
@@ -288,12 +301,12 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
     let cleared = app
         .post("/admin/user-menu/actions/clear-my-drafts")
         .json(json!({}))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .submitted_from("/admin")
         .await;
     cleared.assert_redirect_to("/admin");
     app.get("/admin")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&cleared)
         .await
         .assert_halogen()
@@ -307,19 +320,19 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
     // An editor keeps no drafts of their own here, so the menu doesn't offer it, and a run is denied.
     let editor = staff(Role::Editor).await?;
     app.get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .missing("panel.userMenu.groups.1");
     app.post("/admin/user-menu/actions/clear-my-drafts")
         .json(json!({}))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from("/admin")
         .await
         .assert_forbidden();
     app.post("/admin/user-menu/actions/nope")
         .json(json!({}))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .submitted_from("/admin")
         .await
         .assert_not_found();
@@ -336,16 +349,16 @@ async fn a_draft_an_editor_publishes_or_hands_over_meanwhile_is_never_cleared(ap
     let (cleared, published, handed_over) = task::join!(
         app.post("/admin/user-menu/actions/clear-my-drafts")
             .json(json!({}))
-            .acting_as(&author)
+            .acting_as_staff(&author)
             .submitted_from("/admin")
             .into_future(),
         app.halogen()
             .call_action::<PostResource, Publish>(publishing.id, PublishInput { published_at: None })
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .into_future(),
         app.halogen()
             .call_action::<PostResource, ChangeAuthor>(handing_over.id, ChangeAuthorInput { user_id: colleague.id })
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .into_future(),
     );
     cleared.assert_redirect_to("/admin");
@@ -428,14 +441,14 @@ async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(ap
         ("/admin/meetups/create", "resource.maxContentWidth"),
         ("/admin/calendar", "maxContentWidth"),
     ] {
-        let page = app.get(url).acting_as(&editor).await.assert_ok().assert_halogen();
+        let page = app.get(url).acting_as_staff(&editor).await.assert_ok().assert_halogen();
         page.equals(width, "full").missing("panel.maxContentWidth");
     }
     for (url, width) in [
         ("/admin/categories", "resource.maxContentWidth"),
         ("/admin/profile", "page.maxContentWidth"),
     ] {
-        let page = app.get(url).acting_as(&editor).await.assert_ok().assert_halogen();
+        let page = app.get(url).acting_as_staff(&editor).await.assert_ok().assert_halogen();
         page.missing(width).missing("panel.maxContentWidth");
     }
     // The login pages keep the renderer's width, and the sidebar its breakpoint.

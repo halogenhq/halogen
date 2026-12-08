@@ -3,7 +3,6 @@ mod app;
 mod console;
 pub mod http;
 pub mod jobs;
-pub mod listeners;
 pub mod models;
 pub mod policies;
 pub mod routes;

@@ -1,6 +1,7 @@
 //! A Hanoi newsroom with staff away from it: the panel shows times in Hanoi's zone, or in the staff
 //! member's own (`src/admin/mod.rs`), and its pages share the zone that the renderer formats them in.
 
+use crate::support::ActingAsStaff;
 use app::admin::resources::StaffResource;
 use app::models::User;
 use halogen::testing::prelude::*;
@@ -18,7 +19,7 @@ async fn a_page_shares_the_newsrooms_zone_or_the_staff_members_own(app: Applicat
         let user = create!(User::factory().admin() { timezone: zone }).await?;
         app.halogen()
             .index::<StaffResource>()
-            .acting_as(&user)
+            .acting_as_staff(&user)
             .await
             .assert_halogen()
             .equals("panel.timezone", shared);

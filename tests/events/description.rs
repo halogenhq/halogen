@@ -14,13 +14,14 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{input, saved};
 
 /// Uploads `file` as an image of the meetup form's description, as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, file: Attachment) -> TestResponse {
     app.post("/admin/uploads")
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "meetups"), ("field", "description")])
         .attach("file", file)
@@ -70,7 +71,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
 
     app.halogen()
         .store_raw::<MeetupResource>(input("Rust night", json!({ "description": payload })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let saved = saved("Rust night").await?;
@@ -85,7 +86,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
     );
     app.halogen()
         .edit::<MeetupResource>(saved.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("record.description.content.0.content.0.text", "Welcome");
@@ -97,7 +98,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
     ] {
         app.halogen()
             .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": empty })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
         assert_eq!(Meetup::find_or_fail(saved.id).await?.description, None);
@@ -118,7 +119,7 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
     ]));
     app.halogen()
         .store_raw::<MeetupResource>(input("Rust night", json!({ "description": content })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -149,14 +150,14 @@ async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> lara
         let content = paragraph(json!([text("Mine"), image(json!({ "id": id }))]));
         app.halogen()
             .update_raw::<MeetupResource>(mine.id, input("Mine", json!({ "description": content })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
             .assert_invalid_messages(&[("description", "The selected description is invalid.")]);
         app.halogen()
             .store_raw::<MeetupResource>(input("New", json!({ "description": content })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable();
@@ -185,7 +186,7 @@ async fn an_image_the_content_drops_is_deleted(app: Application) -> laravel::Res
     let kept = paragraph(json!([text("Kept"), image(json!({ "id": "meetups/old.png" }))]));
     app.halogen()
         .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": kept })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
     public.assert_exists("meetups/old.png").await;
@@ -193,7 +194,7 @@ async fn an_image_the_content_drops_is_deleted(app: Application) -> laravel::Res
     let gone = paragraph(json!([text("Gone")]));
     app.halogen()
         .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": gone })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
     public.assert_missing("meetups/old.png").await;

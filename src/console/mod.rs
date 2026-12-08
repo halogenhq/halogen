@@ -5,6 +5,6 @@ use laravel::schedule::{self, Schedule};
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     // The covers that writers dropped and never saved, and the subscribers' workbooks, which hold
-    // readers' addresses, leave the disk once they are stale.
+    // readers' addresses, leave the disk once they are stale, and the activity log keeps a year.
     schedule.command("halogen:prune").hourly();
 }

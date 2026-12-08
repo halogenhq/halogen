@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::storage;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, staff};
 
 #[laravel::test]
@@ -21,7 +22,7 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
     let create = app
         .halogen()
         .create::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let field = create.form_field("body");
@@ -53,7 +54,7 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
     };
     app.halogen()
         .store_raw::<CommentResource>(input(body.to_owned()))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let saved = Comment::first_where(Comment::author_name.eq("Ada"))
@@ -63,7 +64,7 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
 
     app.halogen()
         .update_raw::<CommentResource>(saved.id, input("x".repeat(10_001)))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
@@ -80,7 +81,7 @@ async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> larav
     let edit = app
         .halogen()
         .edit::<CommentResource>(comment.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_form_field_read_only("ip_address")
@@ -101,14 +102,14 @@ async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> larav
     };
     app.halogen()
         .update_raw::<CommentResource>(comment.id, input("not-an-email"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
         .assert_invalid(&["author_email"]);
     app.halogen()
         .update_raw::<CommentResource>(comment.id, input("ada@example.com"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/comments/{}/edit", comment.id));
     let saved = Comment::find_or_fail(comment.id).await?;
@@ -127,7 +128,7 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
         url.ends_with(&format!("/admin/comments/create?fill%5Bpost_id%5D={}", post.id)),
         "{url}"
     );
-    let page = app.get(&url).acting_as(&moderator).await;
+    let page = app.get(&url).acting_as_staff(&moderator).await;
     let page = page.assert_halogen();
     assert_eq!(page.form_field("post_id")["default"], json!(post.id));
     page.equals("optionLabels.post_id", "Ownership in practice");
@@ -145,7 +146,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
 
     let upload = app
         .post("/admin/uploads")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .form([("resource", "comments"), ("field", "body")])
         .attach("file", Attachment::fake_image("error.png", 64, 48))
@@ -166,7 +167,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
         .store_raw::<CommentResource>(input(format!(
             "It fails here:\n\n![error.png]({token})\n\n![their logo](https://example.com/logo.png)"
         )))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&upload)
         .await
         .assert_redirect_contains("/edit");
@@ -197,7 +198,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
     for foreign in [format!("{base}comments/other.png"), format!("{}x", token)] {
         app.halogen()
             .update_raw::<CommentResource>(saved.id, input(format!("![error.png]({url}) ![x]({foreign})")))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -208,7 +209,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
     // An image the text no longer holds leaves the disk once the save commits.
     app.halogen()
         .update_raw::<CommentResource>(saved.id, input("Fixed it myself.".to_owned()))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     public.assert_missing(path).await;

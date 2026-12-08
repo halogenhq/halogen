@@ -1,8 +1,8 @@
-//! The write events of a post's saves, the audit log that commits with them, and the reindex that a
-//! save starts, which knows who saved.
+//! The write events of a post's saves, the activity log's entries that commit with them, and the
+//! reindex that a save starts, which knows who saved.
 
 use app::admin::resources::PostResource;
-use app::models::{AuditEntry, Post, Tag, User};
+use app::models::{Post, Tag, User};
 use halogen::action::DeleteAction;
 use halogen::events::{FieldChange, RecordCreated, RecordDeleted, RecordUpdated};
 use halogen::testing::prelude::*;
@@ -12,6 +12,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{draft, new_post};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
@@ -29,7 +30,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, "Hello"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Hello")).first_or_fail().await?;
@@ -48,7 +49,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
                 .set(Post::title, "Hello again")
                 .set(Post::reading_time, None),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {
@@ -57,7 +58,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordDeleted>(&events, |event| {
@@ -75,7 +76,7 @@ async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) ->
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Same"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     events.assert_not_dispatched::<RecordUpdated>();
@@ -83,36 +84,39 @@ async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) ->
 }
 
 #[laravel::test]
-async fn an_audit_entry_commits_and_rolls_back_with_the_write(app: Application) -> laravel::Result<()> {
+async fn a_save_leaves_its_entry_in_the_activity_log(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
-    draft(&editor, "Taken").await?;
     let post = draft(&editor, "Mine").await?;
-    let audited = || AuditEntry::query().filter(AuditEntry::record_key.eq(post.id.to_string()));
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
-    let entry = audited()
-        .filter(AuditEntry::event.eq("updated"))
-        .first_or_fail()
-        .await?;
-    assert_eq!(
-        (entry.panel.as_str(), entry.resource.as_str(), entry.actor),
-        ("/admin", "posts", Some(editor.id.to_string()))
-    );
-    assert_eq!(entry.changes.0, [change("title", json!("Mine"), json!("Fresh"))]);
+    app.halogen()
+        .assert_activity_logged::<PostResource>(&post.id, |entry| {
+            entry.event == ActivityEvent::Updated
+                && entry.actor.as_ref().is_some_and(|actor| actor.id == editor.id)
+                && entry.changes == [change("title", json!("Mine"), json!("Fresh"))]
+        })
+        .await;
+    Ok(())
+}
 
-    // `after_save` finds the slug taken, and the write, its audit entry and its reindex roll back.
-    let entries = audited().count().await?;
+#[laravel::test]
+async fn a_save_that_rolls_back_leaves_no_entry(app: Application) -> laravel::Result<()> {
+    let editor = User::factory().create().await?;
+    draft(&editor, "Taken").await?;
+    let post = draft(&editor, "Mine").await?;
+
+    // `after_save` finds the slug taken, and the write, its entry and its reindex roll back.
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
-    assert_eq!(Post::find_or_fail(post.id).await?.title, "Fresh");
-    assert_eq!(audited().count().await?, entries);
+    assert_eq!(Post::find_or_fail(post.id).await?.title, "Mine");
+    app.halogen().assert_activity_not_logged::<PostResource>(&post.id).await;
     Ok(())
 }
 
@@ -123,18 +127,16 @@ async fn the_reindex_that_a_save_starts_knows_who_saved(app: Application) -> lar
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
-    let reindexed = AuditEntry::query()
-        .filter(AuditEntry::event.eq("reindexed"))
-        .filter(AuditEntry::record_key.eq(post.id.to_string()))
-        .first_or_fail()
-        .await?;
-    assert_eq!(
-        (reindexed.panel.as_str(), reindexed.actor),
-        ("/admin", Some(editor.id.to_string()))
-    );
+    // The job writes its own entry, under its own name, as the staff member who saved.
+    app.halogen()
+        .assert_activity_logged::<PostResource>(&post.id, |entry| {
+            entry.event == ActivityEvent::Action("reindexed".into())
+                && entry.actor.as_ref().is_some_and(|actor| actor.id == editor.id)
+        })
+        .await;
     Ok(())
 }
 
@@ -155,7 +157,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Tagged")).first_or_fail().await?;
@@ -166,7 +168,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
     // An update that changes only the links is a change, with their keys before and after.
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {

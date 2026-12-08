@@ -7,6 +7,7 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -143,7 +144,7 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
 #[laravel::test]
 async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
-    let first = app.get("/admin").acting_as(&admin).await;
+    let first = app.get("/admin").acting_as_staff(&admin).await;
     let version = first.assert_inertia().page().version.clone();
     // The content hashes of Halogen's bundle and of the asset modules alone, with no origin, so that
     // every host name of the magazine agrees on it.
@@ -155,7 +156,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let visit = app
         .halogen()
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .await;
@@ -163,7 +164,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
         .resource::<StaffResource>()
-        .equals("panel.navigation.0.items.0.url", "/admin/posts")
+        .equals("panel.navigation.1.items.0.url", "/admin/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", admin.id)
@@ -174,7 +175,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     // A page opened before a deploy that changed a module's hash carries the earlier version, and
     // reloads in full.
     app.get("/admin")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .header("x-inertia", "true")
         .header("x-inertia-version", "0123456789abcdef")
         .await
@@ -186,7 +187,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
 #[laravel::test]
 async fn each_asset_module_loads_at_its_content_hash(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let page = app.get("/admin").acting_as(&editor).await;
+    let page = app.get("/admin").acting_as_staff(&editor).await;
     let modules = page
         .assert_halogen()
         .prop("panel.assetModules")
@@ -239,7 +240,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     }
 
     let admin = staff(Role::Admin).await?;
-    let dashboard = app.get("/admin").acting_as(&admin).await;
+    let dashboard = app.get("/admin").acting_as_staff(&admin).await;
     let page = dashboard.assert_inertia();
     let shared = &page.page().metadata.shared_props;
     assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
@@ -258,7 +259,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let index = app.halogen().index::<CategoryResource>().acting_as(&editor).await;
+    let index = app.halogen().index::<CategoryResource>().acting_as_staff(&editor).await;
     let page = index.assert_halogen();
     let once = &page.page().metadata.once_props;
     let (key, state) = once
@@ -270,7 +271,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
     let create = app
         .halogen()
         .create::<CategoryResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("x-inertia", "true")
         .header("x-inertia-version", &page.page().version)
         .header("x-inertia-except-once-props", key)
@@ -282,7 +283,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
 
     app.halogen()
         .create::<CategoryResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("x-inertia", "true")
         .header("x-inertia-version", &page.page().version)
         .header("x-inertia-except-once-props", "halogen.schema.categories.stale")
@@ -297,7 +298,7 @@ async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Resul
     let admin = staff(Role::Admin).await?;
     app.halogen()
         .store::<StaffResource>(FormData::new())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .header("sec-fetch-site", "cross-site")
         .await
         .assert_status(419);
@@ -307,13 +308,20 @@ async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()> {
     let admin = staff(Role::Admin).await?;
-    app.get("/admin/nope").acting_as(&admin).await.assert_status(404);
-    let missing = app.halogen().edit::<StaffResource>(424242).acting_as(&admin).await;
+    app.get("/admin/nope").acting_as_staff(&admin).await.assert_status(404);
+    let missing = app
+        .halogen()
+        .edit::<StaffResource>(424242)
+        .acting_as_staff(&admin)
+        .await;
     missing.assert_status(404);
     missing
         .assert_halogen()
         .component("Halogen/Error")
         .equals("error.status", 404);
-    app.get("/admin/a/b/c/d").acting_as(&admin).await.assert_status(404);
+    app.get("/admin/a/b/c/d")
+        .acting_as_staff(&admin)
+        .await
+        .assert_status(404);
     Ok(())
 }

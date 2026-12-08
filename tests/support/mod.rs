@@ -6,12 +6,54 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::models::{Comment, CommentStatus, Post, Role, User};
-use halogen::testing::FormData;
+use halogen::testing::{FormData, PassesMultiFactorChallenges, TestFormAction, TestFormState, app_authentication_code};
+use laravel::Application;
 use laravel::model::create;
+use laravel::testing::{MakesHttpRequests, TestRequest, TestResponse};
+use serde_json::json;
 
 /// A verified staff member with `role`.
 pub async fn staff(role: Role) -> laravel::Result<User> {
     User::factory().role(role).create().await
+}
+
+/// Sends a panel request as a staff member who logged in through the panel: the framework's
+/// `acting_as`, with a session that passed their multi-factor challenge, as the panel's login leaves
+/// it. The factory's staff have their authenticator app set up, which the panel asks for otherwise.
+pub trait ActingAsStaff {
+    fn acting_as_staff(self, member: &User) -> Self;
+}
+
+impl ActingAsStaff for TestRequest {
+    fn acting_as_staff(self, member: &User) -> Self {
+        self.acting_as(member).with_multi_factor_challenge_passed(member)
+    }
+}
+
+impl<M> ActingAsStaff for TestFormAction<M> {
+    fn acting_as_staff(self, member: &User) -> Self {
+        self.acting_as(member).with_multi_factor_challenge_passed(member)
+    }
+}
+
+impl<M> ActingAsStaff for TestFormState<M> {
+    fn acting_as_staff(self, member: &User) -> Self {
+        self.acting_as(member).with_multi_factor_challenge_passed(member)
+    }
+}
+
+/// The panel's multi-factor challenge, where its login leads a staff member with a second factor.
+pub const CHALLENGE: &str = "/admin/multi-factor-authentication/challenge";
+
+/// Answers the challenge that `login`, the password step's answer, leads to, with the code that
+/// `member`'s authenticator app shows now, as the browser does. The answer's cookies hold the
+/// logged-in session.
+pub async fn pass_challenge(app: &Application, login: &TestResponse, member: &User) -> TestResponse {
+    login.assert_redirect_to(CHALLENGE);
+    app.post(CHALLENGE)
+        .with_cookies_from(login)
+        .json(json!({ "provider": "app", "code": app_authentication_code(member) }))
+        .await
 }
 
 /// One staff member per role, for the tests that walk the role matrix.

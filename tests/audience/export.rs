@@ -15,6 +15,7 @@ use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 use laravel::{event, notification, queue, storage};
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -24,7 +25,7 @@ async fn the_mailing_list_is_exported_over_a_queue_batch(app: Application) -> la
 
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -49,7 +50,7 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
 
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
 
@@ -70,13 +71,16 @@ async fn only_the_member_who_exported_the_list_gets_its_workbook(app: Applicatio
         "{link}"
     );
 
-    let file = app.get(link.as_str()).acting_as(&moderator).await;
+    let file = app.get(link.as_str()).acting_as_staff(&moderator).await;
     file.assert_ok().assert_download("subscribers.xlsx").assert_header(
         "content-type",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
     assert!(file.text().starts_with("PK"), "a workbook is a zip archive");
-    app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
+    app.get(link.as_str())
+        .acting_as_staff(&colleague)
+        .await
+        .assert_not_found();
     assert_security_event::<ExportDownloaded>(&events, |event| {
         event.resource == "subscribers"
             && event.actor == json!(moderator.id)
@@ -96,7 +100,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
 
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -109,15 +113,18 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_workbook_through_anoth
     let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
     assert_ne!(link, through_posts);
     app.get(through_posts.as_str())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
 
     // Readers' addresses are private to the community team, which an author is no longer on.
     moderator.update().role(Role::Author).await?;
-    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
+    app.get(link.as_str())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
     app.get(through_posts.as_str())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
     Ok(())
@@ -132,7 +139,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
 
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -150,7 +157,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
 
     app.travel(1.day());
     app.command("halogen:prune").await.assert_successful();
-    app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
+    app.get(link.as_str()).acting_as_staff(&moderator).await.assert_ok();
 
     // Past its retention, the link says that the workbook expired, before the prune deletes it and after.
     app.travel(3.days());
@@ -158,7 +165,7 @@ async fn a_workbook_expires_and_leaves_the_private_disk_after_two_days(app: Appl
         "This file expired after 2 days and is no longer kept. Run the export or the import again for a new one.";
     for _ in 0..2 {
         app.get(link.as_str())
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_status(410)
             .assert_halogen()
@@ -179,7 +186,7 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
 
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -193,7 +200,7 @@ async fn a_workbook_too_large_to_read_at_once_streams_to_the_member(app: Applica
     let bytes = 9 * 1024 * 1024;
     local.put(&files[0], vec![b'P'; bytes]).await?;
 
-    let file = app.get(link.as_str()).acting_as(&moderator).await;
+    let file = app.get(link.as_str()).acting_as_staff(&moderator).await;
     file.assert_ok().assert_download("subscribers.xlsx");
     assert_eq!(file.text().len(), bytes);
     Ok(())
@@ -217,7 +224,7 @@ async fn a_sponsors_report_holds_the_readers_selected_for_it_alone(app: Applicat
     let queue = queue::fake();
     app.halogen()
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     queue.assert_export_queued::<SubscriberResource, _>(1);
@@ -234,7 +241,7 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
     // An editor helps the community team with the readers, whose list they open but don't export.
     app.halogen()
         .index::<SubscriberResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -243,20 +250,20 @@ async fn only_admins_and_moderators_export_the_mailing_list(app: Application) ->
         );
     app.halogen()
         .export_with::<SubscriberResource>(ExportChoice::new().keys([ann.id]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     queue.assert_nothing_batched();
 
     app.halogen()
         .index::<SubscriberResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals(&format!("bulkActions.{}.0", ann.id), "export");
     app.halogen()
         .export::<SubscriberResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect();
     queue.assert_export_queued::<SubscriberResource, _>(1);

@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, new_post};
 
 #[laravel::test]
@@ -22,14 +23,14 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
 
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id])
         .assert_can_not_see_table_records([bobs.id, bobs_published.id]);
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&bob)
+        .acting_as_staff(&bob)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, bobs_published.id]);
@@ -42,11 +43,11 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         panel.edit::<PostResource>(bobs.id),
         panel.call_action::<PostResource, DeleteAction>(bobs.id, ()),
     ] {
-        request.acting_as(&ann).await.assert_not_found();
+        request.acting_as_staff(&ann).await.assert_not_found();
     }
     panel
         .update::<PostResource>(bobs.id, edit_of(&bobs).set(Post::title, "Taken over"))
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -55,7 +56,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -67,7 +68,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     let ann_draft = draft(&ann, "Ann's next").await?;
     app.halogen()
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -88,7 +89,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
     let rows = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&masthead.viewer)
+        .acting_as_staff(&masthead.viewer)
         .await
         .assert_halogen();
     rows.assert_record_allowed(RecordAbility::View, post.id)
@@ -99,7 +100,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
         let creates = app
             .halogen()
             .store::<PostResource>(new_post(user, &format!("By the {role:?}")))
-            .acting_as(user)
+            .acting_as_staff(user)
             .from("/admin/posts/create")
             .await;
         match role {
@@ -107,7 +108,7 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
             Role::Moderator | Role::Viewer => creates.assert_redirect_to("/admin/posts/create"),
             _ => creates.assert_redirect_contains("/edit"),
         };
-        let edits = app.halogen().edit::<PostResource>(post.id).acting_as(user).await;
+        let edits = app.halogen().edit::<PostResource>(post.id).acting_as_staff(user).await;
         match role {
             Role::Admin | Role::Editor | Role::Author => edits.assert_ok(),
             // The post is outside a contributor's scope, and the others write no post.
@@ -128,7 +129,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
 
     app.halogen()
         .show::<PostResource>(published.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_ok()
         .assert_halogen()
@@ -140,7 +141,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
         .show::<PostResource>(published.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_header_action_visible::<EditAction>()
@@ -153,24 +154,24 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
     // licensed cover.
     app.halogen()
         .show::<PostResource>(own.id)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
         .edit::<PostResource>(published.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .show::<PostResource>("not-a-key")
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_not_found();
 
     // The list tells which rows open on the View page rather than the edit page.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_record_allowed(RecordAbility::View, published.id)
@@ -178,7 +179,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .equals(&format!("can.{}", own.id), ["view"]);
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_record_forbidden(RecordAbility::View, own.id)
@@ -197,7 +198,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     // finds taken: the update, slug and all, rolls back.
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -212,7 +213,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, "Taken"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts/create")
         .follow_redirects()
         .await
@@ -225,7 +226,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(&edit);
     assert_eq!(Post::find_or_fail(post.id).await?.slug, "fresh");
@@ -243,7 +244,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
         .await?;
     app.halogen()
         .store::<PostResource>(new_post(&author, "One too many"))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from("/admin/posts/create")
         .follow_redirects()
         .await
@@ -267,7 +268,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
                 .set(Post::title, "Edited")
                 .set(Post::excerpt, "Out now"),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&app.halogen().edit_url::<PostResource>(published.id))
         .follow_redirects()
         .await
@@ -281,7 +282,7 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
                 .set(Post::title, "Edited")
                 .set(Post::excerpt, "Out now"),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(app.halogen().edit_url::<PostResource>(published.id));
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Edited");
@@ -300,12 +301,12 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     // Contributors list no categories, so they see the category an editor chose and change none.
     app.halogen()
         .options::<PostResource>("category_id")
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
         .edit::<PostResource>(filed.id)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_form_field_read_only("category_id")
@@ -314,7 +315,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     for category in [json!(tutorials.id), json!(null)] {
         app.halogen()
             .update_raw::<PostResource>(filed.id, json!({ "title": "Edited", "category_id": category }))
-            .acting_as(&contributor)
+            .acting_as_staff(&contributor)
             .await
             .assert_redirect_to(&edit);
     }
@@ -325,7 +326,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     );
     app.halogen()
         .store::<PostResource>(new_post(&contributor, "Pitched").set(Post::category_id, news.id))
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_redirect_contains("/edit");
     let pitched = Post::first_where(Post::title.eq("Pitched")).await?.expect("created");
@@ -333,7 +334,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
 
     app.halogen()
         .update::<PostResource>(pitched.id, edit_of(&pitched).set(Post::category_id, tutorials.id))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(Post::find_or_fail(pitched.id).await?.category_id, Some(tutorials.id));
@@ -351,7 +352,7 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     // forged request writes neither, on create or on update.
     app.halogen()
         .edit::<PostResource>(pitched.id)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_form_field_read_only("published")
@@ -360,12 +361,12 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     create["user_id"] = json!(contributor.id);
     app.halogen()
         .store_raw::<PostResource>(create)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_redirect_contains("/edit");
     app.halogen()
         .update_raw::<PostResource>(pitched.id, forged("Forged on update"))
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -383,7 +384,7 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     let own = draft(&author, "Own").await?;
     app.halogen()
         .update::<PostResource>(own.id, edit_of(&own).set(Post::published, true))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_contains("/edit");
     assert!(Post::find_or_fail(own.id).await?.published);

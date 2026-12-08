@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, staff};
 
 const WEBSITE: &str = "http://localhost/admin/website";
@@ -21,7 +22,7 @@ async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Re
 
     for (path, title) in [("settings", "Settings"), ("check-link", "Check a link")] {
         app.get(format!("/admin/website/{path}"))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_ok()
             .assert_halogen()
@@ -32,7 +33,7 @@ async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Re
                 json!([{ "title": "Website", "url": WEBSITE }, { "title": title }]),
             );
         app.get(format!("/admin/{path}"))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_status(404);
     }
@@ -46,7 +47,7 @@ async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel
 
     app.halogen()
         .index::<RedirectResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
@@ -61,13 +62,16 @@ async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel
     );
     app.halogen()
         .edit::<RedirectResource>(old_feed.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
         .equals("record.from_path", "/rss")
         .equals("resource.breadcrumbs.0", json!({ "title": "Website", "url": WEBSITE }));
-    app.get("/admin/redirects").acting_as(&editor).await.assert_status(404);
+    app.get("/admin/redirects")
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(404);
     Ok(())
 }
 
@@ -79,7 +83,7 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
     // The resource before the pages.
     app.halogen()
         .page::<CheckLinkPage>()
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .await
         .assert_halogen()
         .equals(
@@ -98,7 +102,7 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
     // Authors read the settings, and leave the website's links to the editors.
     app.halogen()
         .page::<SettingsPage>()
-        .acting_as(&masthead.author)
+        .acting_as_staff(&masthead.author)
         .await
         .assert_halogen()
         .equals(
@@ -115,16 +119,16 @@ async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Appl
     let masthead = Masthead::hire().await?;
 
     app.get("/admin/website")
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .await
         .assert_redirect_to("/admin/website/redirects");
     app.get("/admin/website")
-        .acting_as(&masthead.author)
+        .acting_as_staff(&masthead.author)
         .await
         .assert_redirect_to("/admin/website/settings");
     // Moderators look after the comments, and none of the website's pages.
     app.get("/admin/website")
-        .acting_as(&masthead.moderator)
+        .acting_as_staff(&masthead.moderator)
         .await
         .assert_status(403);
     Ok(())

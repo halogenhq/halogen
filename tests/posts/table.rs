@@ -12,6 +12,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::pending_comment;
 
 /// The posts table's column named `name`, with its props.
@@ -47,7 +48,7 @@ fn titles(page: &AssertableHalogenPage) -> Vec<String> {
 async fn index(app: &Application, user: &User) -> AssertableHalogenPage {
     app.halogen()
         .index::<PostResource>()
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_halogen()
 }
@@ -147,7 +148,7 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
         .halogen()
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     index
@@ -188,7 +189,7 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
         .halogen()
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     let fee = column(&admins, "fee").expect("the fee column");
@@ -222,7 +223,12 @@ async fn a_search_finds_the_posts_whose_text_holds_each_of_its_words(app: Applic
     })
     .await?;
 
-    let found = |search: &'static str| app.halogen().search(search).index::<PostResource>().acting_as(&editor);
+    let found = |search: &'static str| {
+        app.halogen()
+            .search(search)
+            .index::<PostResource>()
+            .acting_as_staff(&editor)
+    };
     // The text is the title, the slug, the excerpt and the content.
     found("rust   release")
         .await
@@ -282,7 +288,7 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     let search = || app.halogen().search("borrow checker");
     let page = search()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(
@@ -292,7 +298,7 @@ async fn the_posts_that_a_search_finds_come_most_relevant_first_until_a_sort_is_
     let page = search()
         .sort(Post::title, SortDirection::Desc)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(
@@ -315,7 +321,7 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
     app.halogen()
         .search(&second.id.to_string())
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -323,7 +329,7 @@ async fn a_search_finds_a_post_by_its_id_or_its_address(app: Application) -> lar
     app.halogen()
         .search("first-post")
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -347,7 +353,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
         app.halogen()
             .sort_relationship(Post::user, User::name, direction)
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
     assert_eq!(
         titles(&page(SortDirection::Asc).await.assert_halogen()),
@@ -361,7 +367,7 @@ async fn the_search_and_the_sort_follow_the_authors_name(app: Application) -> la
         .halogen()
         .search("quillfeather")
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(titles(&found), ["By Carol"]);
@@ -425,7 +431,7 @@ async fn the_reading_time_filter_keeps_the_posts_read_in_its_minutes(app: Applic
         app.halogen()
             .filter_named("reading_time", value)
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     let index = index(&app, &editor).await;
@@ -475,7 +481,7 @@ async fn the_cover_filter_keeps_the_posts_with_or_without_one(app: Application) 
         app.halogen()
             .filter(Post::cover, value)
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen()
             .assert_can_see_table_records([shown])
@@ -495,7 +501,7 @@ async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel:
     app.halogen()
         .filter_named("mine", true)
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .equals("query.filters.mine", "true")
@@ -505,7 +511,7 @@ async fn the_mine_toggle_keeps_the_users_own_posts(app: Application) -> laravel:
     app.halogen()
         .filter_named("mine", false)
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id]);
@@ -526,7 +532,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
             ("filter[stage][]", "unknown"),
         ])
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("query.filters.stage", json!(["pitch", "ready"]))
@@ -535,7 +541,7 @@ async fn a_repeated_filter_key_keeps_the_posts_of_each_stage(app: Application) -
     app.halogen()
         .filter(Post::stage, Stage::InReview)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([review.id])
@@ -560,7 +566,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", bob.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen();
     page.assert_can_see_table_records([anns.id, bobs.id])
@@ -580,7 +586,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
             ("filter[user][]", cat.id.to_string()),
         ])
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([cats.id])
@@ -588,7 +594,7 @@ async fn the_author_filter_constrains_through_the_relation(app: Application) -> 
     app.halogen()
         .filter(Post::user_id, ann.id)
         .index::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .assert_can_see_table_records([anns.id, bobs.id, cats.id]);
@@ -621,7 +627,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
     app.halogen()
         .filter_relationship(Post::category, news.id)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([filed.id])
@@ -629,7 +635,7 @@ async fn the_category_filter_offers_the_sections_and_the_uncategorized(app: Appl
     app.halogen()
         .filter_relationship(Post::category, EMPTY_OPTION)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([loose.id])
@@ -697,7 +703,12 @@ async fn the_search_ignores_case_and_accents_in_vietnamese_titles_and_names(app:
     let da_nang = create!(Post::factory() { user: &huong, title: "Rust meetups in Đà Nẵng" }).await?;
     create!(Post::factory() { user: &editor, title: "Bún chả for the build team" }).await?;
 
-    let found = |search: &'static str| app.halogen().search(search).index::<PostResource>().acting_as(&editor);
+    let found = |search: &'static str| {
+        app.halogen()
+            .search(search)
+            .index::<PostResource>()
+            .acting_as_staff(&editor)
+    };
     for search in ["phở", "PHỞ", "pho ", "Pho"] {
         found(search)
             .await
@@ -737,7 +748,7 @@ async fn drafts_without_a_publication_date_come_last_either_way(app: Application
             &app.halogen()
                 .sort(Post::published_at, direction)
                 .index::<PostResource>()
-                .acting_as(&editor)
+                .acting_as_staff(&editor)
                 .await
                 .assert_halogen(),
         )
@@ -759,7 +770,7 @@ async fn titles_sort_alphabetically_whatever_their_case(app: Application) -> lar
             &app.halogen()
                 .sort(Post::title, direction)
                 .index::<PostResource>()
-                .acting_as(&editor)
+                .acting_as_staff(&editor)
                 .await
                 .assert_halogen(),
         )
@@ -790,7 +801,7 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
             ("filter[stage][]", "unknown"),
         ])
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -805,7 +816,7 @@ async fn the_query_says_what_the_list_applied_rather_than_what_was_asked(app: Ap
     app.halogen()
         .query([("sort", "-title"), ("per_page", "25"), ("search", "the")])
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("query.sort", json!([{ "name": "title", "descending": true }]))
@@ -836,7 +847,7 @@ async fn the_last_pages_come_in_the_lists_order_and_a_visit_that_carries_the_tot
             .query([("sort", "title"), ("per_page", "10")])
             .query(pairs.iter().copied())
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen()
     };
@@ -882,7 +893,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
         app.halogen()
             .query([("group", "stage"), ("sort", "title"), ("per_page", "5"), ("page", page)])
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     let page = grouped("1").await.assert_halogen();
@@ -917,7 +928,7 @@ async fn the_weekly_plan_groups_the_posts_by_stage_in_the_workflows_order(app: A
             .halogen()
             .query([("group", "-stage"), ("page", page)])
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen();
         for row in page
@@ -951,7 +962,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
     let page = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.equals(
@@ -965,7 +976,7 @@ async fn the_list_sorts_by_stage_then_date_and_by_each_level_it_is_asked_for(app
         .halogen()
         .query([("sort", "-password,-stage,title")])
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.equals(
@@ -995,7 +1006,7 @@ async fn the_editors_tabs_keep_the_posts_to_review_and_the_scheduled_ones(app: A
         app.halogen()
             .query([("tab", name)])
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
     tab("needs_review")
         .await
@@ -1029,7 +1040,7 @@ async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: A
         app.halogen()
             .query([("filter[has_comments]", value)])
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen()
             .assert_can_see_table_records([kept])
@@ -1037,7 +1048,7 @@ async fn has_comments_keeps_the_posts_that_readers_answered_or_the_others(app: A
     }
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(2);

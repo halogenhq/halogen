@@ -1,7 +1,7 @@
 //! The subscribers: a long list that pages by number with links to its ends, counts its first
 //! 10,000 readers, opens on the confirmed readers and unsubscribes every bounced reader but a few at
-//! once; the double opt-in that a new reader gets, the View page that support reads, and the list's
-//! charts.
+//! once, on the queue, a chunk at a time, which the editor can cancel; the double opt-in that a new
+//! reader gets, the View page that support reads, and the list's charts.
 
 use std::sync::{Arc, Mutex};
 
@@ -9,16 +9,17 @@ use app::admin::actions::{EmailSelectedSubscribers, EmailSubscribersInput, Unsub
 use app::admin::resources::{SubscriberInput, SubscriberResource};
 use app::models::{Role, Subscriber, SubscriberStatus, User};
 use halogen::testing::prelude::*;
-use halogen::{Notification, NotificationAction};
+use halogen::{Notification, NotificationAction, Status};
 use laravel::db::Json;
 use laravel::mail::{self, Message};
 use laravel::model::{create, row};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
-use laravel::url;
+use laravel::{notification, queue, url};
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 async fn reader(email: &str, status: SubscriberStatus) -> laravel::Result<Subscriber> {
@@ -41,7 +42,7 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
     let subscribers = || app.halogen().index::<SubscriberResource>();
 
     subscribers()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .assert_halogen()
@@ -58,7 +59,10 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
         .equals("resource.table.toolbarActions.1.name", "unsubscribe-selected")
         .equals("resource.table.toolbarActions.1.requiresConfirmation", true);
     for role in [Role::Author, Role::Contributor, Role::Viewer] {
-        subscribers().acting_as(&staff(role).await?).await.assert_forbidden();
+        subscribers()
+            .acting_as_staff(&staff(role).await?)
+            .await
+            .assert_forbidden();
     }
     Ok(())
 }
@@ -69,7 +73,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
 
     app.halogen()
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.withoutSavedViews", true)
@@ -77,7 +81,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
     app.halogen()
         .search("ada@example.com")
         .save_view::<SubscriberResource>(SavedViewChoice::new("Ada"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
     Ok(())
@@ -97,7 +101,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 
     app.halogen()
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("query.filters.status", "subscribed")
@@ -109,7 +113,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
     app.halogen()
         .filter(Subscriber::status, SubscriberStatus::Pending)
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([unconfirmed.id])
@@ -125,7 +129,7 @@ async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Ap
         app.halogen()
             .query([("per_page", "25"), ("page", page)])
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
 
     list("1")
@@ -175,7 +179,7 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
         app.halogen()
             .query(pairs)
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
 
     list(vec![("per_page", "50")])
@@ -229,7 +233,7 @@ async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) 
     app.halogen()
         .filter(Subscriber::status, SubscriberStatus::Bounced)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(kept, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let status =
@@ -262,7 +266,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         .halogen()
         .sort_computed("name", SortDirection::Asc)
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     page.equals("records.data.0.name", "An Le")
@@ -272,7 +276,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
     app.halogen()
         .search("binh")
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([binh.id])
@@ -284,7 +288,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
         app.halogen()
             .query([(format!("search_columns[{column}]"), search)])
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
     let page = search("name", "tran").await.assert_halogen();
     page.equals("query.searchColumns", json!({ "name": "tran" }))
@@ -315,7 +319,7 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
                     .set(Subscriber::email, email)
                     .set(Subscriber::first_name, first_name),
             )
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
 
     // The team adds one reader after another, so the create returns to the list. The address is
@@ -369,7 +373,7 @@ async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> l
                 .set(Subscriber::email, "mai@example.com")
                 .set(Subscriber::first_name, "Mai"),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let text = mail.queued::<Message>()[0].text().expect("a text body").to_owned();
@@ -418,7 +422,7 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
     let page = app
         .halogen()
         .create::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     assert_eq!(page.form_field("send_confirmation")["default"], json!(true));
@@ -429,7 +433,7 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
                 .set(Subscriber::first_name, "An")
                 .set(SubscriberInput::send_confirmation, false),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     mail.assert_nothing_sent();
@@ -451,7 +455,7 @@ async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::R
                 .set(Subscriber::status, SubscriberStatus::Subscribed)
                 .set(Subscriber::interests, Json(vec!["weekly".to_owned()])),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(app.halogen().index_url::<SubscriberResource>());
     mail.assert_nothing_sent();
@@ -469,7 +473,7 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
 
     app.halogen()
         .show::<SubscriberResource>(subscriber.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .assert_halogen()
@@ -484,7 +488,7 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
 
     app.halogen()
         .show::<SubscriberResource>(subscriber.id)
-        .acting_as(&staff(Role::Viewer).await?)
+        .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     Ok(())
@@ -499,7 +503,7 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
 
     app.halogen()
         .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([ann.id, bao.id], ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let status = async |subscriber: &Subscriber| -> laravel::Result<SubscriberStatus> {
@@ -512,7 +516,7 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
     // Writers have no list of readers to select from.
     app.halogen()
         .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([chi.id], ())
-        .acting_as(&staff(Role::Author).await?)
+        .acting_as_staff(&staff(Role::Author).await?)
         .await
         .assert_redirect();
     assert_eq!(status(&chi).await?, SubscriberStatus::Subscribed);
@@ -531,16 +535,22 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
         message: "The printer broke; the issue goes out on Monday.".into(),
     };
 
+    // The email runs on the queue, which the tests run at once, and tells the editor when it's out.
+    let notifications = notification::fake();
     let emailed = app
         .halogen()
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from(&app.halogen().index_url::<SubscriberResource>())
         .follow_redirects()
         .await;
-    emailed
-        .assert_halogen()
-        .assert_notification(Notification::new("Emailed 2 readers.").status(halogen::Status::Success));
+    emailed.assert_halogen().assert_notified(
+        Status::Info,
+        "Email the selected subscribers is running in the background.",
+    );
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Emailed 2 readers." && notification.status == Status::Success
+    });
     mail.assert_queued_times::<Message>(1);
     mail.assert_queued_where::<Message>(|queued| {
         queued.has_to(&moderator.email)
@@ -554,17 +564,144 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
     let writer = staff(Role::Author).await?;
     app.halogen()
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
-        .acting_as(&writer)
+        .acting_as_staff(&writer)
         .await
         .assert_redirect();
     mail.assert_queued_times::<Message>(1);
     Ok(())
 }
 
+/// `count` subscribed readers, `reader0@example.com` on.
+async fn readers(count: usize) -> laravel::Result<()> {
+    for index in 0..count {
+        reader(&format!("reader{index}@example.com"), SubscriberStatus::Subscribed).await?;
+    }
+    Ok(())
+}
+
+/// How many readers no longer receive the newsletter.
+async fn unsubscribed() -> laravel::Result<u64> {
+    Subscriber::query()
+        .filter(Subscriber::status.eq(SubscriberStatus::Unsubscribed))
+        .count()
+        .await
+}
+
+/// Unsubscribing a partner's closed list selects every reader on it, more than a request can write
+/// in time, so it runs on the queue: a job for each chunk of 100 readers, each of which checks the
+/// policy and the action again, and a notification that tells the editor what it did.
+#[laravel::test]
+async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    readers(250).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as_staff(&moderator)
+        .from(&app.halogen().index_url::<SubscriberResource>())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Info, "Unsubscribe is running in the background.")
+        .equals("queuedRuns.0.label", "Unsubscribe")
+        .equals("queuedRuns.0.records", 250)
+        .equals("queuedRuns.0.progress", 0)
+        .equals("queuedRuns.0.isFinished", false);
+    queue.assert_action_queued::<UnsubscribeSelected>().assert_bulk_batch(3);
+    assert_eq!(unsubscribed().await?, 0, "the request unsubscribes no one");
+
+    // Support unsubscribed one of them meanwhile, so the job that reaches them skips them.
+    let mut gone = Subscriber::query()
+        .filter(Subscriber::email.eq("reader120@example.com"))
+        .first()
+        .await?
+        .expect("the reader");
+    gone.update().status(SubscriberStatus::Unsubscribed).await?;
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished).total_jobs(3).finally().await?;
+
+    assert_eq!(unsubscribed().await?, 250);
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Unsubscribe: done for 249, skipped 1." && notification.status == Status::Warning
+    });
+    Ok(())
+}
+
+/// The editor cancels a run that went to the wrong list: the jobs that hadn't started never run, and
+/// the notification counts their readers as not attempted. Another member can't cancel it.
+#[laravel::test]
+async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application) -> laravel::Result<()> {
+    let moderator = staff(Role::Moderator).await?;
+    let colleague = staff(Role::Moderator).await?;
+    readers(250).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    let page = app
+        .halogen()
+        .index::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen();
+    let id = page
+        .prop("queuedRuns.0.id")
+        .and_then(Value::as_str)
+        .expect("the run's batch")
+        .to_owned();
+    let cancel = format!("/admin/queued-runs/{id}");
+    assert!(
+        page.prop("queuedRuns.0.cancelUrl")
+            .and_then(Value::as_str)
+            .is_some_and(|url| url.ends_with(&cancel))
+    );
+
+    app.delete(&cancel).acting_as_staff(&colleague).await.assert_not_found();
+    app.delete(&cancel).acting_as_staff(&moderator).await.assert_redirect();
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns.0.isCancelled", true);
+
+    // The first chunk ran before the cancel.
+    let (jobs, finished) = queue.queued_run::<SubscriberResource, _>();
+    app.job(jobs[0].clone()).await.assert_succeeded();
+    app.callback(finished).total_jobs(3).cancelled().finally().await?;
+    assert_eq!(unsubscribed().await?, 100);
+    notifications.assert_database_notification_sent::<Notification>(&moderator, |notification| {
+        notification.title == "Unsubscribe: done for 100, skipped 150."
+            && notification
+                .body
+                .as_deref()
+                .is_some_and(|body| body.contains("150 not attempted: the run was cancelled."))
+    });
+    // A cancelled run shows once more, then leaves the pages.
+    app.halogen()
+        .index::<SubscriberResource>()
+        .acting_as_staff(&moderator)
+        .await
+        .assert_halogen()
+        .equals("queuedRuns", json!([]));
+    Ok(())
+}
+
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
     app.get("/admin")
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_inertia()
         .page()
@@ -580,7 +717,7 @@ async fn reload(app: &Application, user: &User, props: &str) -> TestResponse {
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
         .header("x-inertia-partial-data", props)
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
 }
 
@@ -593,7 +730,7 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
 
     app.halogen()
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("headerWidgets.0.name", "audience-growth")
@@ -632,7 +769,7 @@ async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Applicati
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
         .header("x-inertia-partial-data", "widget:audience-growth")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
     };
@@ -681,7 +818,7 @@ async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Applica
         app.halogen()
             .search(search)
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
     for search in ["huong tran", "HƯƠNG", "Trần"] {
         found(search)
@@ -750,7 +887,7 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
             ])),
         )
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([pending.id, vietnamese.id])
@@ -763,7 +900,7 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
             segment(json!([{ "constraint": "first_name", "operator": "starts_with.inverse", "value": "an" }])),
         )
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([other.id])
@@ -782,7 +919,7 @@ async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Appli
         app.halogen()
             .filter_named("builder", segment(rules))
             .index::<SubscriberResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
     let rule = json!({ "constraint": "first_name", "operator": "contains", "value": "ann" });
 
@@ -809,7 +946,7 @@ async fn the_segments_sit_in_a_sidebar_that_waits_for_apply(app: Application) ->
     let page = app
         .halogen()
         .index::<SubscriberResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     page.equals("resource.table.filtersLayout", "beforeContentCollapsible")

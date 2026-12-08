@@ -11,15 +11,20 @@ use halogen::export::MAX_ROWS;
 use halogen::testing::prelude::*;
 use laravel::db::Json;
 use laravel::model::row;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 
-use crate::report::{Case, Failed, Scale, Skipped, thousands};
+use crate::report::{Case, Failed, Scale, thousands};
 use crate::{HEAP, QUERIES, Settings};
 
 /// The keys that one bulk delete selects: a page of the subscribers list, which selects the current page only.
 const BULK_KEYS: u64 = 50;
+
+/// The most heap that a queued export of the posts may take, whatever the list's size: its jobs read their ranges
+/// a page at a time, and they and the callback write the parts and the file as streams.
+const QUEUED_EXPORT_HEAP_KB: usize = 16 * 1024;
 
 pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds: f64) -> laravel::Result<Scale> {
     let admin = staff(Role::Admin).await?;
@@ -27,6 +32,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     let version = app
         .get("/admin")
         .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
         .await
         .assert_inertia()
         .page()
@@ -45,13 +51,17 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             seed_seconds,
             cases: Vec::new(),
             failed: Vec::new(),
-            skipped: Vec::new(),
         },
     };
 
     // The subscribers: the long list the community team works in, at its defaults, searched, sorted and filtered.
     run.measure("subscribers: list", async |_| {
-        Ok(visit(panel().index::<SubscriberResource>().acting_as(&moderator)))
+        Ok(visit(
+            panel()
+                .index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
     })
     .await;
     run.measure("subscribers: search", async |_| {
@@ -59,7 +69,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .search("pham")
                 .index::<SubscriberResource>()
-                .acting_as(&moderator),
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
         ))
     })
     .await;
@@ -68,7 +79,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .sort_computed("name", SortDirection::Asc)
                 .index::<SubscriberResource>()
-                .acting_as(&moderator),
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
         ))
     })
     .await;
@@ -76,7 +88,11 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         let list = panel()
             .filter(Subscriber::status, SubscriberStatus::Pending)
             .filter(Subscriber::confirmed_at, false);
-        Ok(visit(list.index::<SubscriberResource>().acting_as(&moderator)))
+        Ok(visit(
+            list.index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
     })
     .await;
     // A page deep in the list, turned from the one before it, which carries the total that the list counted.
@@ -86,7 +102,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .query([("page", (readers / 50 / 2).max(1)), ("total", readers)])
                 .index::<SubscriberResource>()
-                .acting_as(&moderator),
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
         ))
     })
     .await;
@@ -103,7 +120,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
                         .set(Subscriber::status, SubscriberStatus::Subscribed)
                         .set(Subscriber::interests, Json(vec!["events".to_owned()])),
                 )
-                .acting_as(&moderator))
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator))
         })
         .await
         .map(|case| case.samples as u64);
@@ -131,7 +149,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             .await?;
         Ok(panel()
             .call_bulk_action::<SubscriberResource, DeleteBulkAction>(keys, ())
-            .acting_as(&moderator))
+            .acting_as(&moderator)
+            .with_multi_factor_challenge_passed(&moderator))
     })
     .await;
     let left = Subscriber::query().filter(Subscriber::id.gt(last)).delete().await?;
@@ -144,18 +163,31 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
 
     // The posts: the editors' list, numbered and counted, searched, sorted and filtered, and the bell's reload.
     run.measure("posts: list", async |_| {
-        Ok(visit(panel().index::<PostResource>().acting_as(&admin)))
+        Ok(visit(
+            panel()
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
     })
     .await;
     run.measure("posts: search", async |_| {
         Ok(visit(
-            panel().search("kubernetes").index::<PostResource>().acting_as(&admin),
+            panel()
+                .search("kubernetes")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
         ))
     })
     .await;
     run.measure("posts: search an author", async |_| {
         Ok(visit(
-            panel().search("linh tran").index::<PostResource>().acting_as(&admin),
+            panel()
+                .search("linh tran")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
         ))
     })
     .await;
@@ -166,7 +198,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .query([("page", total.div_ceil(10).max(1)), ("total", total)])
                 .index::<PostResource>()
-                .acting_as(&admin),
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
         ))
     })
     .await;
@@ -175,7 +208,8 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .sort(Post::title, SortDirection::Asc)
                 .index::<PostResource>()
-                .acting_as(&admin),
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
         ))
     })
     .await;
@@ -184,56 +218,94 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             panel()
                 .filter(Post::published, true)
                 .index::<PostResource>()
-                .acting_as(&admin),
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
         ))
     })
     .await;
     run.measure("posts: bell reload", async |_| {
-        Ok(visit(panel().index::<PostResource>().acting_as(&admin))
-            .header("x-inertia-partial-component", "Halogen/Resources/Index")
-            .header("x-inertia-partial-data", "unreadDatabaseNotificationsCount"))
+        Ok(visit(
+            panel()
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        )
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "unreadDatabaseNotificationsCount"))
     })
     .await;
     let post: i64 = Post::query().max(Post::id).await?.unwrap_or_default();
     run.measure("posts: edit", async |_| {
-        Ok(visit(panel().edit::<PostResource>(post).acting_as(&admin)))
+        Ok(visit(
+            panel()
+                .edit::<PostResource>(post)
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
     })
     .await;
 
-    // The streamed CSV of the whole list, which the export queues instead above its row cap. A user may start ten
-    // exports a minute, so each sample starts a minute after the last.
+    // The CSV of the whole list: streamed up to the row cap, and above it queued, which the bench's `sync` queue
+    // runs during the request, its jobs one after the other and then the callback that writes the file. A user may
+    // start ten exports a minute, so each sample starts a minute after the last, once the last sample's file is
+    // gone from the files disk.
     let posts = Post::query().count().await?;
-    if posts <= MAX_ROWS {
-        let export = run
-            .measure("posts: export", async |_| {
-                app.travel(61.seconds());
-                Ok(panel().export::<PostResource>().acting_as(&admin).follow_redirects())
-            })
-            .await;
-        if let Some(export) = export {
-            export.rows = Some(posts);
-        }
-        app.travel_back();
+    let is_queued = posts > MAX_ROWS;
+    let name = if is_queued {
+        "posts: queued export"
     } else {
-        run.scale.skipped.push(Skipped {
-            name: "posts: export".to_owned(),
-            reason: format!(
-                "its {} posts are above the {} rows that an export streams, so it queues",
-                thousands(posts),
-                thousands(MAX_ROWS)
+        "posts: export"
+    };
+    let export = run
+        .measure(name, async |_| {
+            app.travel(61.seconds());
+            storage::disk("local")?.delete_directory("halogen-files").await?;
+            Ok(panel()
+                .export::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin)
+                .follow_redirects())
+        })
+        .await;
+    let heap_kb = export.map(|export| {
+        export.rows = Some(posts);
+        export.peak_heap_kb
+    });
+    app.travel_back();
+    if let Some(heap_kb) = heap_kb
+        && is_queued
+        && heap_kb > QUEUED_EXPORT_HEAP_KB
+    {
+        run.fail(
+            name,
+            format!(
+                "took {} KB of heap for {} posts, above the {QUEUED_EXPORT_HEAP_KB} KB that any list may take",
+                heap_kb,
+                thousands(posts)
             ),
-        });
+        );
     }
 
     // The moderation queue, whose Post filter and tab badges read the posts and the comments.
     run.measure("comments: list", async |_| {
-        Ok(visit(panel().index::<CommentResource>().acting_as(&moderator)))
+        Ok(visit(
+            panel()
+                .index::<CommentResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
     })
     .await;
 
     // The dashboard, whose widgets aggregate the posts, the comments and the subscribers.
-    run.measure("dashboard", async |_| Ok(visit(app.get("/admin").acting_as(&admin))))
-        .await;
+    run.measure("dashboard", async |_| {
+        Ok(visit(
+            app.get("/admin")
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
 
     Ok(run.scale)
 }

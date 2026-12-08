@@ -12,6 +12,7 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, pending_comment, staff};
 
 /// The labels of the items of a page's sub-navigation, and the one that is active.
@@ -48,7 +49,7 @@ async fn each_member_sees_the_post_pages_they_may_open(app: Application) -> lara
             Role::Contributor => app.halogen().edit::<PostResource>(post.id),
             _ => app.halogen().record_page::<SeoPreviewPage>(post.id),
         }
-        .acting_as(member)
+        .acting_as_staff(member)
         .await
         .assert_halogen();
         let (labels, active) = pages(&page);
@@ -69,12 +70,12 @@ async fn a_page_the_member_may_not_open_is_refused(app: Application) -> laravel:
 
     for page in ["comments", "tags", "seo-preview"] {
         app.get(format!("/admin/posts/{}/{page}", post.id))
-            .acting_as(&contributor)
+            .acting_as_staff(&contributor)
             .await
             .assert_forbidden();
     }
     app.get(format!("/admin/posts/{}/nothing-here", post.id))
-        .acting_as(&staff(Role::Editor).await?)
+        .acting_as_staff(&staff(Role::Editor).await?)
         .await
         .assert_not_found();
     Ok(())
@@ -87,7 +88,7 @@ async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) 
 
     app.halogen()
         .record_page::<SeoPreviewPage>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Pages/Show")
@@ -98,7 +99,7 @@ async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) 
         .equals("breadcrumbs.2", serde_json::json!({ "title": "SEO preview" }));
     app.patch(format!("/admin/posts/{}/seo-preview", post.id))
         .json(serde_json::json!({ "title": "Rewritten" }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     assert_eq!(Post::find_or_fail(post.id).await?.seo_title, post.seo_title);
@@ -117,7 +118,7 @@ async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application
         .relation_manager::<PostResource, CommentsRelationManager>(post.id);
     assert_eq!(comments.page_url(), format!("/admin/posts/{}/comments", post.id));
 
-    let page = comments.page().acting_as(&moderator).await.assert_halogen();
+    let page = comments.page().acting_as_staff(&moderator).await.assert_halogen();
     page.component("Halogen/Resources/Related")
         .equals("relation.name", "comments")
         .has(&format!("{}.recordActions.{}.approve", comments.prop(), comment.id));
@@ -136,17 +137,17 @@ async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application
 
     comments
         .call_action::<Approve>(comment.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     comments
         .call_action::<MarkAsSpam>(spam.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     comments
         .call_action::<Approve>(elsewhere.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
@@ -160,7 +161,7 @@ async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application
     let viewer = staff(Role::Viewer).await?;
     comments
         .call_action::<Approve>(spam.id, ())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(spam.id).await?.status, CommentStatus::Spam);

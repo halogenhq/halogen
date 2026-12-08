@@ -27,13 +27,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 
 #[laravel::test]
 async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
@@ -56,7 +57,7 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
 
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -97,7 +98,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
     let list = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let reviewed = list
@@ -112,7 +113,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
             post.id,
             edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from(&app.halogen().edit_url::<PostResource>(post.id))
         .await
         .assert_redirect();
@@ -121,7 +122,7 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
         app.halogen()
             .versions([(post.id, version)])
             .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from("/admin/posts")
             .follow_redirects()
     };
@@ -156,7 +157,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
     for published_at in ["next week", "2018-12-31T10:00:00Z"] {
         app.post(&url)
             .json(json!({ "published_at": published_at }))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_unprocessable()
             .assert_invalid(&["published_at"]);
@@ -166,7 +167,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
     let at: Timestamp = "2026-12-02T10:30:00Z".parse().unwrap();
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: Some(at) })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.published_at, Some(at));
@@ -185,7 +186,7 @@ async fn a_record_that_does_not_offer_the_action_forbids_it(app: Application) ->
     for (user, key) in [(&contributor, pitched.id), (&editor, published.id)] {
         app.halogen()
             .call_action::<PostResource, Publish>(key, PublishInput { published_at: None })
-            .acting_as(user)
+            .acting_as_staff(user)
             .await
             .assert_forbidden();
     }
@@ -203,12 +204,12 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 
     app.post(format!("/admin/posts/{}/actions/unpublish", mine.id))
         .json(json!({}))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_not_found();
     app.halogen()
         .call_action::<PostResource, Publish>(theirs.id, PublishInput { published_at: None })
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -222,7 +223,7 @@ async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Applic
     let open_original = "resource.table.recordActions.1.group.1";
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.0.name", "publish")
@@ -259,7 +260,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
     // An editor publishes and hands over any post; the original opens only where there is one.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_record_action_enabled::<Publish>(syndicated.id)
@@ -272,14 +273,14 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
     // An author publishes their own post and hands it to nobody; a contributor waits for an editor.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .assert_record_action_visible::<Publish>(syndicated.id)
         .assert_record_action_hidden::<ChangeAuthor>(syndicated.id);
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<Publish>(pitched.id)
@@ -297,7 +298,7 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
     // The trigger reads, draws and colors itself by the post, and a draft has nothing to feature.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_action_has_label::<Feature>("Feature")
@@ -317,7 +318,7 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
     ] {
         app.halogen()
             .call_action::<PostResource, Feature>(post.id, ())
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from("/admin/posts")
             .follow_redirects()
             .await
@@ -336,7 +337,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
     // The policy's `false` has no words of its own, so the action's fallback tells the writer.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals(
@@ -345,7 +346,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
         );
     app.halogen()
         .call_action::<PostResource, Feature>(post.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     assert!(!Post::find_or_fail(post.id).await?.featured);
@@ -361,7 +362,7 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
 
     app.halogen()
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -390,7 +391,7 @@ async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> lara
 
     app.halogen()
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -409,7 +410,7 @@ async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Re
 
     app.post(format!("/admin/posts/{}/actions/change-author", post.id))
         .json(json!({ "user_id": author.id.to_string() }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.user_id, author.id);
@@ -425,13 +426,13 @@ async fn the_new_author_is_one_the_post_forms_author_select_offers(app: Applicat
 
     app.post(&url)
         .json(json!({ "user_id": i64::MAX }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("user_id", "The selected new author is invalid.")]);
     app.post(&url)
         .json(json!({}))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid(&["user_id"]);
@@ -448,7 +449,7 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
 
     app.halogen()
         .call_action::<PostResource, ChangeAuthor>(mine.id, ChangeAuthorInput { user_id: editor.id })
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     assert_eq!(Post::find_or_fail(mine.id).await?.user_id, author.id);
@@ -471,7 +472,7 @@ fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, 
         url.push_str(&format!("&input={encoded}"));
     }
     app.get(url)
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
@@ -524,7 +525,7 @@ async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Applic
     let precognition = |input: Value| {
         app.post(format!("/admin/posts/{}/actions/change-author", post.id))
             .json(input)
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
             .header("precognition", "true")
             .header("precognition-validate-only", "user_id")
@@ -552,7 +553,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
 
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -593,13 +594,13 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     let url = format!("/admin/posts/{}/actions/publish.schedule-post", post.id);
     app.post(&url)
         .json(json!({ "publish_on": Timestamp::now() }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_invalid_messages(&[("publish_on", "The publish on field must be a date after now.")]);
     app.post(&url)
         .json(json!({ "publish_on": next_year }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -619,7 +620,7 @@ async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
 
     app.post(format!("/admin/posts/{}/actions/open-original", post.id))
         .json(json!({}))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     Ok(())
@@ -628,7 +629,7 @@ async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
 /// The request as the panel's page sends it: an Inertia visit from the list.
 fn visit(request: TestRequest, user: &User, version: &str) -> TestRequest {
     request
-        .acting_as(user)
+        .acting_as_staff(user)
         .from("/admin/posts")
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
@@ -637,7 +638,7 @@ fn visit(request: TestRequest, user: &User, version: &str) -> TestRequest {
 
 /// The panel's asset version, which an Inertia visit sends.
 async fn version(app: &Application, user: &User) -> String {
-    let page = app.get("/admin").acting_as(user).await;
+    let page = app.get("/admin").acting_as_staff(user).await;
     page.assert_inertia().page().version.clone()
 }
 
@@ -967,7 +968,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
     // The list offers it with the field that the selection fills, and selection without a bulk action.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .equals("resource.table.selectable", true)
@@ -988,7 +989,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
                 posts: vec![mine.id, theirs.id],
             },
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -1006,7 +1007,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
                 posts: vec![mine.id; 1001],
             },
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_status(422);
     Ok(())

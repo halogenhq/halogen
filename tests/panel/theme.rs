@@ -8,13 +8,14 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
 async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let html = app.get("/admin").acting_as(&editor).await.text();
+    let html = app.get("/admin").acting_as_staff(&editor).await.text();
     let fonts = html
         .find("/vendor/halogen-react/fonts.css?id=")
         .expect("the page loads Halogen's fonts");
@@ -35,7 +36,7 @@ async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application)
     let editor = staff(Role::Editor).await?;
 
     app.get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("panel.icons", json!({ "dashboardNavigationItem": "anvil" }));

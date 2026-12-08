@@ -6,7 +6,9 @@ use super::at;
 use crate::models::{Role, User};
 
 /// A staff member of the seed: one per role, who all log in with the password `password`, and an
-/// invitee who hasn't verified their email yet.
+/// invitee who hasn't verified their email yet. The admin and the editor, of whom the panel requires a
+/// second factor, set their authenticator apps up with the fixed demo secrets below, from which the
+/// E2E's login computes their codes.
 struct Member {
     name: &'static str,
     email: &'static str,
@@ -17,6 +19,8 @@ struct Member {
     bio: Option<&'static str>,
     avatar: Option<(&'static str, &'static [u8])>,
     verified: bool,
+    /// The secret of their authenticator app, in base32, when they set one up.
+    app_authentication_secret: Option<&'static str>,
 }
 
 const STAFF: [Member; 7] = [
@@ -29,6 +33,7 @@ const STAFF: [Member; 7] = [
         bio: Some("Editor-in-chief of The Forge, and its first writer."),
         avatar: Some(("avatars/linh-tran.png", include_bytes!("media/avatars/linh-tran.png"))),
         verified: true,
+        app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO"),
     },
     Member {
         name: "Minh Nguyen",
@@ -42,6 +47,7 @@ const STAFF: [Member; 7] = [
             include_bytes!("media/avatars/minh-nguyen.png"),
         )),
         verified: true,
+        app_authentication_secret: Some("KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO"),
     },
     Member {
         name: "An Pham",
@@ -52,6 +58,7 @@ const STAFF: [Member; 7] = [
         bio: Some("Staff writer on databases and the web."),
         avatar: Some(("avatars/an-pham.png", include_bytes!("media/avatars/an-pham.png"))),
         verified: true,
+        app_authentication_secret: None,
     },
     Member {
         name: "Bao Le",
@@ -62,6 +69,7 @@ const STAFF: [Member; 7] = [
         bio: Some("Freelance writer in Da Nang, on Rust and WebAssembly."),
         avatar: Some(("avatars/bao-le.png", include_bytes!("media/avatars/bao-le.png"))),
         verified: true,
+        app_authentication_secret: None,
     },
     Member {
         name: "Chi Vo",
@@ -72,6 +80,7 @@ const STAFF: [Member; 7] = [
         bio: Some("Runs the comments, the meetups and the newsletter's audience."),
         avatar: Some(("avatars/chi-vo.png", include_bytes!("media/avatars/chi-vo.png"))),
         verified: true,
+        app_authentication_secret: None,
     },
     Member {
         name: "Dung Hoang",
@@ -83,6 +92,7 @@ const STAFF: [Member; 7] = [
         bio: None,
         avatar: Some(("avatars/dung-hoang.png", include_bytes!("media/avatars/dung-hoang.png"))),
         verified: true,
+        app_authentication_secret: None,
     },
     Member {
         name: "Hai Do",
@@ -93,6 +103,7 @@ const STAFF: [Member; 7] = [
         bio: None,
         avatar: None,
         verified: false,
+        app_authentication_secret: None,
     },
 ];
 
@@ -115,6 +126,7 @@ pub async fn staff() -> laravel::Result<()> {
             timezone: member.timezone,
             bio: member.bio,
             avatar: member.avatar.map(|(path, _)| path),
+            app_authentication_secret: member.app_authentication_secret,
             created_at: joined,
         })
         .await?;

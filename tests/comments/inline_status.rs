@@ -11,13 +11,14 @@ use laravel::event;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, pending_comment, staff};
 
 /// The comment's version as its row in the queue carries it, which the status's write sends.
 async fn row_version(app: &Application, moderator: &app::models::User, comment: &Comment) -> Value {
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(moderator)
+        .acting_as_staff(moderator)
         .await
         .assert_halogen()
         .prop(&format!("recordVersions.{}", comment.id))
@@ -33,7 +34,7 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.columns.2.component", "SelectColumn")
@@ -52,7 +53,7 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
     app.halogen()
         .versions([(comment.id, version)])
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -80,19 +81,19 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
     // The cell rolls back on the refusal, which the page shows as a toast.
     app.halogen()
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as(&writer)
+        .acting_as_staff(&writer)
         .await
         .assert_forbidden();
     app.halogen()
         .update_column::<CommentResource, _>(comment.id, Comment::status, "deleted")
-        .acting_as(&staff(Role::Moderator).await?)
+        .acting_as_staff(&staff(Role::Moderator).await?)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
         .assert_invalid(&["status"]);
     app.halogen()
         .update_column::<CommentResource, _>(comment.id, Comment::author_name, "Spammer")
-        .acting_as(&staff(Role::Moderator).await?)
+        .acting_as_staff(&staff(Role::Moderator).await?)
         .await
         .assert_not_found();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
@@ -109,14 +110,14 @@ async fn a_status_changed_since_the_queue_loaded_is_kept(app: Application) -> la
 
     app.halogen()
         .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_redirect();
 
     app.halogen()
         .versions([(comment.id, version)])
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await

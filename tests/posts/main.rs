@@ -19,6 +19,7 @@ mod option_forms;
 mod page_actions;
 mod query_counts;
 mod read_only;
+mod realtime;
 mod redirects;
 mod relation_managers;
 mod rich_content;

@@ -11,6 +11,7 @@ use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 fn contact(email: &str, timezone: Option<&str>) -> FormData<Contact> {
@@ -27,7 +28,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
     let shown = app
         .halogen()
         .record_page::<ContactDetailsPage>(author.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     shown
@@ -46,7 +47,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
 
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(author.id, contact("desk@theforge.dev", Some("Asia/Tokyo")))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -67,14 +68,14 @@ async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()
 
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(author.id, contact(&colleague.email, None))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&format!("/admin/staff/{}/contact-details", author.id))
         .await
         .assert_redirect_back_with_errors(&["email"]);
     // Their own address, unchanged, is no colleague's.
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(author.id, contact(&author.email, None))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(User::find_or_fail(author.id).await?.email, author.email);
@@ -88,7 +89,7 @@ async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Applic
 
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(author.id, contact("me@theforge.dev", Some("Europe/Berlin")))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect();
     assert_eq!(User::find_or_fail(author.id).await?.email, "me@theforge.dev");
@@ -96,12 +97,12 @@ async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Applic
     // A colleague's record is outside a writer's staff list, so it isn't there to open.
     app.halogen()
         .record_page::<ContactDetailsPage>(colleague.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_not_found();
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(colleague.id, contact("taken@theforge.dev", None))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_not_found();
     assert_eq!(User::find_or_fail(colleague.id).await?.email, colleague.email);
@@ -116,21 +117,21 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
     let viewer = staff(Role::Viewer).await?;
     app.halogen()
         .record_page::<ContactDetailsPage>(author.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .missing("page.hasSubmit")
         .equals("page.submitDenial", "You can't edit staff.");
     app.halogen()
         .submit_record_page::<ContactDetailsPage>(author.id, contact("viewer@theforge.dev", None))
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
 
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
         .record_page::<ContactDetailsPage>(author.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     assert_eq!(User::find_or_fail(author.id).await?.email, author.email);
@@ -139,7 +140,7 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
 
 /// The version of the record that `page` shows `user`: the form's `record.version`.
 async fn version_on(user: &User, page: TestRequest) -> Value {
-    page.acting_as(user)
+    page.acting_as_staff(user)
         .await
         .assert_halogen()
         .prop("record.version")
@@ -169,7 +170,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
                 .set(User::role, Role::Author)
                 .version(profile),
         )
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_redirect();
 
@@ -180,7 +181,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
             author.id,
             contact("desk@theforge.dev", Some("Asia/Tokyo")).version(opened),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&page)
         .follow_redirects()
         .await
@@ -201,7 +202,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
             author.id,
             contact("moved@theforge.dev", Some("Asia/Tokyo")).version(current.clone()),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(
@@ -217,7 +218,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
                 .set(User::role, Role::Author)
                 .version(current),
         )
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .from(&app.halogen().edit_url::<StaffResource>(author.id))
         .follow_redirects()
         .await

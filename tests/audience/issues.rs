@@ -2,7 +2,7 @@
 //! resource's own `store` and `update` routes (D29), a builder of heading, story and sponsor blocks,
 //! whose stories pick the magazine's posts and whose one sponsor at most uploads its logo, the
 //! editor's note, which greets each reader through its merge tags, the test send, and the send from
-//! the View page.
+//! the View page, which runs on the queue.
 
 use app::admin::actions::{SendIssue, SendTestIssue};
 use app::admin::resources::IssueResource;
@@ -12,7 +12,7 @@ use app::models::{
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
-use halogen::{Resource, Status};
+use halogen::{Notification, Resource, Status};
 use laravel::db::Json;
 use laravel::http::client::Attachment;
 use laravel::mail::{self, Message};
@@ -21,8 +21,10 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::{Timestamp, ToSpan};
+use laravel::{notification, queue};
 use serde_json::{Map, Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, staff};
 
 fn heading(content: &str) -> IssueSection {
@@ -48,7 +50,7 @@ fn issue(number: i32, sections: Value) -> Value {
 /// A wizard step's request: a Precognition request that validates only `fields`.
 fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
     request
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .header("precognition", "true")
         .header("precognition-validate-only", fields)
@@ -87,7 +89,7 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
     let create = app
         .halogen()
         .create::<IssueResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     create
@@ -121,7 +123,7 @@ async fn an_issue_is_composed_in_three_steps(app: Application) -> laravel::Resul
     let saved = create!(Issue::factory() { number: 7 }).await?;
     app.halogen()
         .edit::<IssueResource>(saved.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_form_field_disabled("number");
@@ -183,7 +185,7 @@ async fn a_step_is_validated_alone_and_writes_nothing(app: Application) -> larav
 
     // The last step submits as any save.
     store(issue(1, json!([])))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&app.halogen().create_url::<IssueResource>())
         .await
         .assert_redirect_contains("/edit");
@@ -235,7 +237,7 @@ async fn steps_are_throttled_but_saves_are_not(app: Application) -> laravel::Res
         .assert_header("precognition", "true")
         .assert_header_present("retry-after");
     store()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&app.halogen().create_url::<IssueResource>())
         .await
         .assert_redirect_back_with_errors(&["number", "subject"]);
@@ -248,7 +250,7 @@ async fn the_builder_describes_each_block_to_the_page(app: Application) -> larav
     let create = app
         .halogen()
         .create::<IssueResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let sections = create.form_field("sections");
@@ -316,7 +318,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
                 .set(Issue::subject, "Rust 1.92 lands")
                 .set(Issue::sections, Json(vec![heading("This week"), story("Rust 1.92")])),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = Issue::first_where(Issue::number.eq(12)).await?.expect("created");
@@ -324,7 +326,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
 
     app.halogen()
         .edit::<IssueResource>(saved.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("record.sections.0.type", "heading")
@@ -347,7 +349,7 @@ async fn the_builder_writes_its_blocks_in_order_and_the_edit_page_shows_them(app
                 { "type": "heading", "data": { "content": "This week" } },
             ] }),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(app.halogen().edit_url::<IssueResource>(saved.id));
     assert_eq!(
@@ -370,7 +372,7 @@ async fn each_block_is_validated_with_its_type_form_and_its_errors_name_it(app: 
                 { "type": "poll", "data": {} },
             ]),
         ))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(
@@ -396,7 +398,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
         .halogen()
         .search("Ownership")
         .options::<IssueResource>("sections.story.post_id")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .json();
@@ -416,7 +418,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
                 .set(Issue::subject, "Ownership")
                 .set(Issue::sections, Json(vec![chosen.clone(), story("Rust 1.92")])),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = Issue::first_where(Issue::number.eq(14)).await?.expect("created");
@@ -425,7 +427,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
     // The edit page labels the posts that the stories chose, under the same path.
     app.halogen()
         .edit::<IssueResource>(saved.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals(
@@ -448,7 +450,7 @@ async fn a_story_is_one_of_the_magazines_posts(app: Application) -> laravel::Res
                 } },
             ]),
         ))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&invalid), ["sections.1.data.post_id"]);
@@ -471,7 +473,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
     let twice = app
         .halogen()
         .store_raw::<IssueResource>(issue(16, json!([sponsor(Value::Null), sponsor(Value::Null)])))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&twice), ["sections"]);
@@ -482,7 +484,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
 
     let uploaded = app
         .post("/admin/uploads")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .form([("resource", "issues"), ("field", "sections.sponsor.logo")])
         .attach("file", Attachment::fake_image("ferris.png", 120, 40))
@@ -494,7 +496,7 @@ async fn an_issue_carries_one_sponsor_at_most_with_its_logo(app: Application) ->
         .to_owned();
     app.halogen()
         .store_raw::<IssueResource>(issue(16, json!([heading("This week"), sponsor(json!(logo))])))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -520,7 +522,7 @@ async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Applica
     let create = app
         .halogen()
         .create::<IssueResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let field = create.form_field("intro");
@@ -543,7 +545,7 @@ async fn the_editors_note_greets_each_reader_through_its_merge_tags(app: Applica
                 greeting("first_name", "First name")
             ),
         }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     let saved = Issue::first_where(Issue::number.eq(5)).await?.expect("created");
@@ -563,7 +565,7 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
     let store = |number: i32| {
         app.halogen()
             .store::<IssueResource>(FormData::new().set(Issue::number, number).set(Issue::subject, "Rust"))
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     let response = store(1).await;
@@ -584,7 +586,7 @@ async fn a_create_lands_on_the_issues_edit_page_and_a_save_stays_there(app: Appl
                 .set(Issue::status, IssueStatus::Draft)
                 .set(Issue::track_opens, false),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -604,7 +606,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     let page = app
         .halogen()
         .edit::<IssueResource>(sent.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.equals("resource.form.components.0.component", "Callout")
@@ -633,7 +635,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
                 .set(Issue::status, IssueStatus::Draft)
                 .set(Issue::track_opens, false),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -645,7 +647,7 @@ async fn a_sent_issue_no_longer_changes(app: Application) -> laravel::Result<()>
     let draft = create!(Issue::factory() { status: IssueStatus::Draft }).await?;
     app.halogen()
         .edit::<IssueResource>(draft.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("resource.form.components.0.component", "Wizard")
@@ -663,7 +665,7 @@ async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Resu
     let page = app
         .halogen()
         .edit::<IssueResource>(draft.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let status = page.form_field("status");
@@ -687,7 +689,7 @@ async fn only_the_mailing_marks_an_issue_sent(app: Application) -> laravel::Resu
                 .set(Issue::status, IssueStatus::Sent)
                 .set(Issue::track_opens, false),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .submitted_from(&edit)
         .await
         .assert_redirect_back_with_errors(&["status"]);
@@ -700,7 +702,7 @@ async fn a_new_issue_is_scheduled_for_next_monday_morning_in_hanoi(app: Applicat
     let editor = staff(Role::Editor).await?;
     let page = |at: &str| {
         app.travel_to(at.parse::<Timestamp>().expect("an instant"));
-        app.halogen().create::<IssueResource>().acting_as(&editor)
+        app.halogen().create::<IssueResource>().acting_as_staff(&editor)
     };
 
     // A Friday in Hanoi, and a Monday, whose issue has gone out by then.
@@ -751,7 +753,7 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     let list = app
         .halogen()
         .index::<IssueResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     list.assert_record_action_visible::<SendTestIssue>(ready.id)
@@ -763,14 +765,14 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     // An issue without a section has nothing to send.
     app.halogen()
         .call_action::<IssueResource, SendTestIssue>(empty.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     mail.assert_nothing_sent();
 
     app.halogen()
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -791,13 +793,13 @@ async fn a_test_send_mails_the_issue_to_the_editor(app: Application) -> laravel:
     let author = staff(Role::Author).await?;
     app.halogen()
         .index::<IssueResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<SendTestIssue>(ready.id);
     app.halogen()
         .call_action::<IssueResource, SendTestIssue>(ready.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     Ok(())
@@ -825,7 +827,7 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
 
     app.halogen()
         .show::<IssueResource>(ready.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "send-test-issue")
@@ -836,18 +838,23 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     // An issue without a section has nothing to send.
     app.halogen()
         .show::<IssueResource>(empty.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("actionStates.send-issue.disabled", true);
 
+    // The send runs on the queue, which the tests run at once, and tells the editor when it's done.
+    let notifications = notification::fake();
     app.halogen()
         .call_action::<IssueResource, SendIssue>(ready.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
-        .assert_notified(Status::Success, "Sent to 2 readers.");
+        .assert_notified(Status::Info, "Send is running in the background.");
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Sent to 2 readers." && notification.status == Status::Success
+    });
     mail.assert_queued_times::<Message>(2);
     // Each reader's note greets them by their own name.
     for (email, first_name) in [("ada@example.com", "Ada"), ("grace@example.com", "Grace")] {
@@ -866,16 +873,50 @@ async fn the_view_page_sends_the_issue_to_the_subscribed_readers_once(app: Appli
     // A sent issue goes out once.
     app.halogen()
         .show::<IssueResource>(ready.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<SendIssue>();
     app.halogen()
         .call_action::<IssueResource, SendIssue>(ready.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     mail.assert_queued_times::<Message>(2);
+    Ok(())
+}
+
+/// Sending reaches every reader on the list, so it runs off the request: the editor's page answers
+/// before a single email is queued, and the job sends the issue as the editor.
+#[laravel::test]
+async fn an_issue_is_sent_on_the_queue_off_the_editors_request(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    create!(Subscriber::factory() { email: "ada@example.com", status: SubscriberStatus::Subscribed }).await?;
+    let ready = create!(Issue::factory() { sections: Json(vec![heading("This week")]) }).await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .call_action::<IssueResource, SendIssue>(ready.id, ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect();
+    queue.assert_action_queued::<SendIssue>().assert_bulk_batch(1);
+    assert_eq!(
+        Issue::find_or_fail(ready.id).await?.status,
+        IssueStatus::Draft,
+        "the job sends it"
+    );
+
+    let (jobs, finished) = queue.queued_run::<IssueResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    let notifications = notification::fake();
+    app.callback(finished).finally().await?;
+    assert_eq!(Issue::find_or_fail(ready.id).await?.status, IssueStatus::Sent);
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        notification.title == "Sent to 1 reader."
+    });
     Ok(())
 }
 
@@ -887,7 +928,7 @@ async fn only_the_editors_send_an_issue(app: Application) -> laravel::Result<()>
 
     app.halogen()
         .call_action::<IssueResource, SendIssue>(ready.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     assert_eq!(Issue::find_or_fail(ready.id).await?.status, IssueStatus::Draft);
@@ -907,7 +948,7 @@ async fn the_issues_that_no_one_scheduled_come_first_either_way(app: Application
             .halogen()
             .sort(Issue::send_at, direction)
             .index::<IssueResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen();
         page.prop("records.data")

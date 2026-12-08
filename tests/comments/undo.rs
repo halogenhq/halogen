@@ -11,6 +11,7 @@ use halogen::{Notification, Status};
 use laravel::event;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{draft, pending_comment, staff};
 
 /// Approves `comments` from the queue's selection as `moderator`, and returns the URL of the undo
@@ -18,7 +19,7 @@ use crate::support::{draft, pending_comment, staff};
 async fn approve_selected(app: &Application, moderator: &User, comments: &[i64]) -> String {
     app.halogen()
         .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
-        .acting_as(moderator)
+        .acting_as_staff(moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -41,13 +42,13 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
     // A colleague hides one of them as spam before the moderator undoes the approval.
     app.halogen()
         .call_action::<CommentResource, MarkAsSpam>(comments[0], ())
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_redirect();
 
     let events = event::fake();
     app.post(&undo)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -80,7 +81,7 @@ async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Applicati
     let undo = app
         .halogen()
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -90,7 +91,7 @@ async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Applicati
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
 
     app.post(&undo)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/comments")
         .follow_redirects()
         .await
@@ -112,25 +113,25 @@ async fn an_undo_works_once_for_whom_ran_it_until_its_toast_closes_or_it_expires
     let third = pending_comment(&post).await?.id;
     let undo = approve_selected(&app, &moderator, &[first]).await;
 
-    app.post(&undo).acting_as(&colleague).await.assert_not_found();
+    app.post(&undo).acting_as_staff(&colleague).await.assert_not_found();
     app.post(undo.replace("/comments/", "/posts/"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
-    app.post(&undo).acting_as(&moderator).await.assert_redirect();
-    app.post(&undo).acting_as(&moderator).await.assert_not_found();
+    app.post(&undo).acting_as_staff(&moderator).await.assert_redirect();
+    app.post(&undo).acting_as_staff(&moderator).await.assert_not_found();
     assert_eq!(Comment::find_or_fail(first).await?.status, CommentStatus::Pending);
 
     // A toast that closes without its Undo forgets it.
     let closed = approve_selected(&app, &moderator, &[third]).await;
-    app.delete(&closed).acting_as(&colleague).await.assert_not_found();
-    app.delete(&closed).acting_as(&moderator).await.assert_status(204);
-    app.post(&closed).acting_as(&moderator).await.assert_not_found();
+    app.delete(&closed).acting_as_staff(&colleague).await.assert_not_found();
+    app.delete(&closed).acting_as_staff(&moderator).await.assert_status(204);
+    app.post(&closed).acting_as_staff(&moderator).await.assert_not_found();
     assert_eq!(Comment::find_or_fail(third).await?.status, CommentStatus::Approved);
 
     let expired = approve_selected(&app, &moderator, &[second]).await;
     app.travel(11.minutes());
-    app.post(&expired).acting_as(&moderator).await.assert_not_found();
+    app.post(&expired).acting_as_staff(&moderator).await.assert_not_found();
     assert_eq!(Comment::find_or_fail(second).await?.status, CommentStatus::Approved);
     Ok(())
 }

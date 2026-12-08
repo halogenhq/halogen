@@ -7,6 +7,7 @@ use halogen::form::{
     FileVisibility, Form, FormState, Group, Hidden, Repeater, RichEditor, RichEditorTool, Select, SplitKey, TagsInput,
     TextInput, TimePicker, Toggle, ToggleButtons, field,
 };
+use halogen::i18n::timezone;
 use halogen::table::{
     Alignment, DateStyle, FilterValue, FontWeight, IconColumn, IconSize, QueryFilter, Sort, SortDirection, Table,
     TextColumn, TextSize,
@@ -44,9 +45,25 @@ const LANGUAGES: [(&str, &str); 6] = [
     navigation_group = Desk::Events,
     navigation_sort = 1,
     record_title_attribute = Meetup::title,
-    max_content_width = Width::Full
+    max_content_width = Width::Full,
+    globally_searchable_attributes = [Meetup::title]
 )]
 impl MeetupResource {
+    /// The details of a meetup that the global search finds: where and when, which tell this month's
+    /// meetup from last month's of the same title.
+    fn modify_global_search_query(query: Builder<Meetup>, _search: &str) -> Builder<Meetup> {
+        query.with(Meetup::venue)
+    }
+
+    fn global_search_result_details(meetup: &Meetup) -> Vec<(&'static str, String)> {
+        let venue = meetup.venue.as_ref().map_or("Online", |venue| venue.name.as_str());
+        let date = meetup
+            .starts_at
+            .to_zoned_datetime(timezone())
+            .strftime("%-d %b %Y, %H:%M");
+        vec![("Venue", venue.to_owned()), ("Date", date.to_string())]
+    }
+
     fn form(form: Form<Meetup>) -> Form<Meetup> {
         form.columns(2)
             .components((

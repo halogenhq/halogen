@@ -7,12 +7,13 @@ use app::models::{Post, Role, Stage, Tag, User};
 use halogen::events::ExportDownloaded;
 use halogen::testing::Of;
 use halogen::testing::prelude::*;
-use halogen::{Panel, any_user};
+use halogen::{Notification, Panel, any_user};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan};
-use laravel::{event, queue, task};
+use laravel::{event, notification, queue, task};
 
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft, names, pending_comment, staff};
 
 /// The rows of a CSV file, each a list of its cells, after the byte order mark.
@@ -80,7 +81,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
     let export = app
         .halogen()
         .export::<PostResource>()
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .follow_redirects()
         .await;
     export
@@ -98,7 +99,7 @@ async fn ten_thousand_posts_stream_in_the_scope_search_and_filters_of_the_list(
             .search("zyzzyva")
             .sort(Post::stage, SortDirection::Asc)
             .export::<PostResource>()
-            .acting_as(&ann)
+            .acting_as_staff(&ann)
             .follow_redirects()
             .await
             .assert_ok()
@@ -192,7 +193,7 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     let editors = rows(
         &app.halogen()
             .export::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .follow_redirects()
             .await
             .assert_ok()
@@ -237,7 +238,7 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
     let admins = rows(
         &app.halogen()
             .export::<PostResource>()
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
             .follow_redirects()
             .await
             .assert_ok()
@@ -272,7 +273,7 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
     let file = rows(
         &app.halogen()
             .export_with::<PostResource>(choice)
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .follow_redirects()
             .await
             .assert_ok()
@@ -290,14 +291,14 @@ async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comm
     let unknown = ExportChoice::new().columns(["title", "secret"]);
     app.halogen()
         .export_with::<PostResource>(unknown)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_json_path("errors.columns.0", "The export has no column secret.");
     let none = ExportChoice::new().columns([]);
     app.halogen()
         .export_with::<PostResource>(none)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_unprocessable()
         .assert_json_path("errors.columns.0", "Choose at least one column to export.");
@@ -318,7 +319,7 @@ async fn an_export_writes_times_in_the_exporters_zone(app: Application) -> larav
         let export = app
             .halogen()
             .export::<PostResource>()
-            .acting_as(editor)
+            .acting_as_staff(editor)
             .follow_redirects()
             .await
             .assert_ok()
@@ -337,7 +338,7 @@ async fn a_cell_that_a_spreadsheet_would_run_is_escaped(app: Application) -> lar
     let export = rows(
         &app.halogen()
             .export::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .follow_redirects()
             .await
             .assert_ok()
@@ -359,20 +360,112 @@ async fn a_list_above_the_row_cap_is_exported_over_a_queue_batch(app: Applicatio
     app.halogen()
         .sort(Post::id, SortDirection::Desc)
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to("/admin/posts?sort=-id");
     app.halogen()
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
         .flash("toasts.0.title", "Export started")
         .flash("toasts.0.status", "info");
-    // A job for each 500 posts.
-    queue.assert_export_queued::<PostResource, _>(101);
+    // A job for each 10,000 posts of the list's order.
+    queue.assert_export_queued::<PostResource, _>(6);
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_drafted_while_the_workers_write_the_file_push_no_other_post_out_of_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 50_001).await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .sort(Post::id, SortDirection::Desc)
+        .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect_to("/admin/posts?sort=-id");
+    let (jobs, finished) = queue.queued_export::<PostResource, _>();
+    let mut jobs = jobs.into_iter();
+    app.job(jobs.next().expect("the newest posts' job"))
+        .await
+        .assert_succeeded();
+    // Newest first, the posts drafted now sort where the first job has read already: they wait for the
+    // next export, and the jobs after it read the posts that the list held when the export started.
+    let late = [draft(&ann, "Late one").await?.id, draft(&ann, "Late two").await?.id];
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished.clone()).then().await?;
+    app.callback(finished).finally().await?;
+
+    let link = std::sync::Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("50001 rows exported.")
+    });
+    let link = link.into_inner().unwrap();
+    let file = app.get(link.as_str()).acting_as_staff(&editor).await;
+    let ids = column(&rows(&file.assert_ok().text()), "ID");
+    assert_eq!(ids.len(), 50_001);
+    let unique: std::collections::HashSet<&String> = ids.iter().collect();
+    assert_eq!(unique.len(), 50_001, "no post is written twice");
+    assert!(late.iter().all(|id| !unique.contains(&id.to_string())));
+    Ok(())
+}
+
+#[laravel::test]
+async fn posts_retitled_while_the_workers_write_the_file_are_in_it_once(app: Application) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let ann = staff(Role::Author).await?;
+    many_posts(&ann, 49_999).await?;
+    let mut first = draft(&ann, "0000, the first post").await?;
+    let mut last = draft(&ann, "Zzzz, the last post").await?;
+    let queue = queue::fake();
+    let notifications = notification::fake();
+
+    app.halogen()
+        .sort(Post::title, SortDirection::Asc)
+        .export_with::<PostResource>(ExportChoice::new().columns(["id"]))
+        .acting_as_staff(&editor)
+        .await
+        .assert_redirect_to("/admin/posts?sort=title");
+    let (jobs, finished) = queue.queued_export::<PostResource, _>();
+    assert_eq!(jobs.len(), 6, "a job for each 10,000 posts");
+    let mut jobs = jobs.into_iter();
+    app.job(jobs.next().expect("the first titles' job"))
+        .await
+        .assert_succeeded();
+    // An editor retitles the first post to the end of the list, past the job that wrote it, and the
+    // last post to its top, where that job has already been.
+    first.update().title("Zzzzz, the first post retitled").await?;
+    last.update().title("0001, the last post retitled").await?;
+    for job in jobs {
+        app.job(job).await.assert_succeeded();
+    }
+    app.callback(finished.clone()).then().await?;
+    app.callback(finished).finally().await?;
+
+    let link = std::sync::Mutex::new(String::new());
+    notifications.assert_database_notification_sent::<Notification>(&editor, |notification| {
+        *link.lock().unwrap() = notification.actions[0].url.clone().unwrap_or_default();
+        notification.body.as_deref() == Some("50001 rows exported.")
+    });
+    let link = link.into_inner().unwrap();
+    let file = app.get(link.as_str()).acting_as_staff(&editor).await;
+    let ids = column(&rows(&file.assert_ok().text()), "ID");
+    let unique: std::collections::HashSet<&String> = ids.iter().collect();
+    assert_eq!((ids.len(), unique.len()), (50_001, 50_001), "each post is written once");
+    assert_eq!(ids.first(), Some(&first.id.to_string()), "where the list held it");
+    assert_eq!(ids.last(), Some(&last.id.to_string()));
     Ok(())
 }
 
@@ -388,7 +481,7 @@ async fn without_database_notifications_a_list_above_the_row_cap_opens_again_wit
 
     app.halogen()
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -418,7 +511,7 @@ async fn a_staff_member_who_loses_panel_access_gets_403_before_any_byte(app: App
     let export = app
         .halogen()
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await;
     export.assert_forbidden().assert_header_missing("content-disposition");
@@ -436,13 +529,13 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
 
     // A cross-site page can't start an export: a `GET` reaches no route, and a `POST` needs the token.
     app.get("/admin/posts/exports")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("sec-fetch-site", "cross-site")
         .await
         .assert_header_missing("content-disposition");
     app.halogen()
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("sec-fetch-site", "cross-site")
         .await
         .assert_status(419);
@@ -453,7 +546,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
         .halogen()
         .search(&plan.id.to_string())
         .export::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("x-inertia", "true")
         .await;
     started.assert_status(409);
@@ -463,13 +556,19 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
         "{link}"
     );
 
-    app.get(link.as_str()).acting_as(&colleague).await.assert_not_found();
+    app.get(link.as_str())
+        .acting_as_staff(&colleague)
+        .await
+        .assert_not_found();
     let tampered = link.replace("signature=", "signature=0");
-    app.get(tampered.as_str()).acting_as(&editor).await.assert_forbidden();
+    app.get(tampered.as_str())
+        .acting_as_staff(&editor)
+        .await
+        .assert_forbidden();
     // Two visits at once, as a double click sends them: one downloads, the other finds the link used.
     let visit = || {
         app.get(link.as_str())
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept-encoding", "br, gzip")
             .into_future()
     };
@@ -484,7 +583,7 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
         .assert_header_missing("content-encoding");
     used.assert_not_found();
     assert_eq!(column(&rows(&file.text()), "Title"), ["Weekly plan"]);
-    app.get(link.as_str()).acting_as(&editor).await.assert_not_found();
+    app.get(link.as_str()).acting_as_staff(&editor).await.assert_not_found();
     assert_security_event::<ExportDownloaded>(&events, |event| {
         event.resource == "posts" && event.actor == json!(editor.id) && event.file.is_none()
     });
@@ -497,7 +596,7 @@ async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> lara
     let editor = staff(Role::Editor).await?;
     let version = app
         .get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_inertia()
         .page()
@@ -506,7 +605,7 @@ async fn an_editor_starts_at_most_ten_exports_a_minute(app: Application) -> lara
     let export = || {
         app.halogen()
             .export::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from("/admin/posts")
             .header("x-inertia", "true")
             .header("x-inertia-version", &version)

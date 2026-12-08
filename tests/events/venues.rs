@@ -24,6 +24,7 @@ use laravel::url;
 use serde_json::{Value, json};
 
 use crate::error_names;
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
@@ -53,7 +54,7 @@ async fn a_host_field_receives_its_typed_props(app: Application) -> laravel::Res
     let create = app
         .halogen()
         .create::<VenueResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let picker = create.form_field("location");
@@ -78,7 +79,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
     let create = app
         .halogen()
         .create::<VenueResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     // The postcode and the city read as one control on the envelope.
@@ -96,7 +97,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
     );
     app.halogen()
         .call_form_action::<VenueResource, LocateOnMap>(address())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_set(Venue::location, Some(Json(json!({ "lat": 21.0245, "lng": 105.8532 }))));
     http.assert_sent(|request| {
@@ -123,21 +124,21 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
     app.halogen()
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .record(venue.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_set(Venue::location)
         .assert_json_path("notification.status", "warning");
 
     app.halogen()
         .call_form_action::<VenueResource, LocateOnMap>(FormData::new().set(Venue::city, "Hanoi"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_status(422);
     http.assert_sent_count(1);
 
     app.halogen()
         .call_form_action::<VenueResource, LocateOnMap>(address())
-        .acting_as(&staff(Role::Viewer).await?)
+        .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_forbidden();
     http.assert_sent_count(1);
@@ -159,7 +160,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
                 .set(Venue::capacity, 150)
                 .set(Venue::location, Some(Json(location.clone()))),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let hall = saved("Saigon Assembly Hall").await?;
@@ -167,7 +168,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
 
     app.halogen()
         .edit::<VenueResource>(hall.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("record.location", &location);
@@ -178,7 +179,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
             hall.id,
             venue_input("Saigon Assembly Hall", json!({ "location": null })),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/venues/{}/edit", hall.id));
     assert_eq!(Venue::find_or_fail(hall.id).await?.location, None);
@@ -194,7 +195,7 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
     let index = app
         .halogen()
         .index::<VenueResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen();
     index
@@ -211,7 +212,7 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
     let show = app
         .halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen();
     show.equals("record.location", &location);
@@ -238,7 +239,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
                 "details": { "Wi-Fi": "Forge-Guest", "Door code": "2468#" },
             }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let loft = saved("The Forge Loft").await?;
@@ -266,7 +267,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
     for (fields, name) in invalid {
         app.halogen()
             .update_raw::<VenueResource>(loft.id, venue_input("The Forge Loft", fields))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .submitted_from(&edit)
             .await
             .assert_redirect_back_with_errors(&[name]);
@@ -281,7 +282,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
     let create = app
         .halogen()
         .create::<VenueResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
 
@@ -304,7 +305,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
     // The suggestions only help: a city the list doesn't hold is saved as typed.
     app.halogen()
         .store_raw::<VenueResource>(venue_input("Hue Hall", json!({ "city": "Huế" })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("Hue Hall").await?.city, "Huế");
@@ -325,7 +326,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     let show = app
         .halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     show.equals("resource.infolist.columns", json!({ "default": 1, "md": 2 }))
@@ -358,7 +359,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
     // The door code and the Wi-Fi stay with the community team: a board member reads the rest.
     app.halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&staff(Role::Viewer).await?)
+        .acting_as_staff(&staff(Role::Viewer).await?)
         .await
         .assert_halogen()
         .missing("record.details")
@@ -382,7 +383,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
 
     app.halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_header_action_visible::<ScheduleMeetup>()
@@ -398,7 +399,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
             loft.id,
             night("Async Rust workshop", "2027-03-04T12:00:00Z", "2027-03-04T11:00:00Z"),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&refused), ["ends_at"]);
@@ -410,7 +411,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
             loft.id,
             night("Async Rust workshop", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await;
     let meetup = Meetup::first_where(Meetup::title.eq("Async Rust workshop"))
         .await?
@@ -423,7 +424,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
     assert_eq!(meetup.starts_at, "2027-03-04T11:00:00Z".parse::<Timestamp>()?);
     app.halogen()
         .edit::<MeetupResource>(meetup.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&scheduled)
         .await
         .assert_halogen()
@@ -437,7 +438,7 @@ async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     app.halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<ScheduleMeetup>();
@@ -446,7 +447,7 @@ async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel
             loft.id,
             night("Rust night", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
         )
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_eq!(Meetup::query().count().await?, 0);
@@ -456,7 +457,7 @@ async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel
 /// The Inertia version of the panel's pages.
 async fn version(app: &Application, user: &User) -> String {
     app.get("/admin")
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_halogen()
         .page()
@@ -473,7 +474,7 @@ async fn reload_view(app: &Application, user: &User, venue: &Venue, props: &str)
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/View")
         .header("x-inertia-partial-data", props)
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
 }
 
@@ -490,7 +491,7 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
 
     app.halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .equals("footerWidgets.0.name", "venue-activity")
@@ -498,13 +499,13 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
     // The venue's activity is about the venue, under its View page alone.
     app.halogen()
         .index::<VenueResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .equals("footerWidgets", json!([]));
     app.halogen()
         .edit::<VenueResource>(loft.id)
-        .acting_as(&staff(Role::Moderator).await?)
+        .acting_as_staff(&staff(Role::Moderator).await?)
         .await
         .assert_halogen()
         .equals("footerWidgets", json!([]));
@@ -558,7 +559,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
     let show = app
         .halogen()
         .show::<VenueResource>(loft.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     show.equals("relationManagers.0.name", "meetups")
@@ -580,7 +581,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
     let edit = app
         .halogen()
         .edit::<VenueResource>(loft.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     edit.has("relationManager:meetups.records")
@@ -597,7 +598,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
                 .set(Meetup::kind, MeetupKind::Talk)
                 .set(Meetup::starts_at, laravel::now().plus(1.week()).timestamp()),
         )
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let booked = Meetup::first_where(Meetup::title.eq("Postgres night"))
@@ -625,7 +626,7 @@ async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app:
         .relation_manager::<VenueResource, MeetupsRelationManager>(loft.id);
 
     // The row's Cancel meetup opens a slide-over, on the meetups that haven't started.
-    let page = meetups.page().acting_as(&moderator).await.assert_halogen();
+    let page = meetups.page().acting_as_staff(&moderator).await.assert_halogen();
     let cancel = page
         .prop(&format!("{}.resource.table.recordActions.1", meetups.prop()))
         .expect("the row's Cancel meetup");
@@ -644,25 +645,25 @@ async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app:
     };
     meetups
         .call_action::<CancelMeetup>(coming.id, CancelMeetupInput { reason: String::new() })
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_status(422);
     // Only the community team organises meetups, and it doesn't cancel one that has happened.
     meetups
         .call_action::<CancelMeetup>(coming.id, reason())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_status(403);
     meetups
         .call_action::<CancelMeetup>(held.id, reason())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_status(403);
     assert!(Meetup::find_or_fail(held.id).await?.cancelled_at.is_none());
 
     meetups
         .call_action::<CancelMeetup>(coming.id, reason())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from(&meetups.page_url())
         .follow_redirects()
         .await

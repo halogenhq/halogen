@@ -9,6 +9,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Dates, ToSpan, civil};
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -36,7 +37,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
     let index = app
         .halogen()
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen();
     index
@@ -69,7 +70,7 @@ async fn the_list_shows_upcoming_meetups_by_start(app: Application) -> laravel::
     app.halogen()
         .filter_named("upcoming", false)
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_count_table_records(3)
@@ -89,7 +90,7 @@ async fn the_list_finds_a_meetup_by_its_title_or_venue(app: Application) -> lara
         app.halogen()
             .search(search)
             .index::<MeetupResource>()
-            .acting_as(&viewer)
+            .acting_as_staff(&viewer)
             .await
             .assert_halogen()
             .assert_can_see_table_records([at_the_loft.id])

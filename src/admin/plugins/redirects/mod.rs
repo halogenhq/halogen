@@ -1,13 +1,16 @@
 //! The Redirects plugin: renamed posts keep their old links. A post's slug follows its headline, so
 //! each rename moves the post to a new link, and the plugin keeps the old one as a `Redirect` to the
 //! new, which the website answers with. Editors manage the redirects, add their own and check where a
-//! reader's link leads, and every staff member reads, at the end of the sidebar's navigation, that a
-//! rename keeps the old link working.
+//! reader's link leads. A writer reads, under the heading of the post they edit, that a rename keeps
+//! the old link working, and an editor reads at the end of the sidebar's navigation how many
+//! redirects lead to a post that no longer exists, with the list of them to download.
 
+mod broken_links;
 mod page;
 mod resource;
 
 use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::schema::PageComponent;
 use halogen::{AssetModule, CustomElements, HookComponent, Icon, NavigationItem, Panel, Plugin, RenderHook};
 use laravel::config::Section;
 use laravel::embed::Embedded;
@@ -16,9 +19,11 @@ use laravel::model::{create, update};
 use laravel::str::Str;
 use serde::Serialize;
 
+pub use self::broken_links::{BrokenLinksNotice, BrokenLinksNoticeProps, broken_links};
 pub use self::page::{CheckLink, CheckLinkInput, CheckLinkPage};
 pub use self::resource::RedirectResource;
 use crate::admin::navigation::Desk;
+use crate::admin::resources::PostResource;
 use crate::models::{Redirect, RedirectPolicy, RedirectStatus, User};
 
 /// The plugin's settings, which the deploy sets.
@@ -44,7 +49,8 @@ pub struct Redirects;
 
 impl Plugin<User> for Redirects {
     const ID: &'static str = "redirects";
-    const SCHEMA: u32 = halogen::schema::VERSION;
+    // The schema version that the bundle in `dist` was built for, which its module lists too.
+    const SCHEMA: u32 = 1;
     type Config = RedirectsConfig;
 
     fn register(&self, panel: Panel<User>, config: &RedirectsConfig) -> Panel<User> {
@@ -64,16 +70,38 @@ impl Plugin<User> for Redirects {
                     .group(Desk::Administration)
                     .visible(RedirectPolicy::create),
             )
-            .render_hook::<RedirectsNotice>(
-                RenderHook::SidebarNavEnd,
-                RedirectsNoticeProps {
+            .render_hook_using::<RedirectsNotice>(RenderHook::PageHeaderHeadingAfter, |hook| {
+                hook.props(RedirectsNoticeProps {
                     post_path: config.post_path.clone(),
-                },
-            )
+                })
+                .resource::<PostResource>()
+                .pages([PageComponent::ResourcesEdit])
+            })
+            .render_hook_using::<BrokenLinksNotice>(RenderHook::SidebarNavEnd, |hook| {
+                hook.props_using(|_editor| broken_links::notice())
+                    .visible(RedirectPolicy::create)
+            })
+            .authenticated_routes(|route| {
+                route.get("/redirects/broken-links", broken_links::download);
+            })
             .asset_module(
                 AssetModule::embedded::<CustomElements>("redirects", BUNDLE, "redirects.js")
-                    .components([RedirectsNotice::COMPONENT]),
+                    .components([RedirectsNotice::COMPONENT, BrokenLinksNotice::COMPONENT])
+                    .stylesheets(["redirects.css"])
+                    .schema(1),
             )
+    }
+
+    /// Refuses to start with a post path that the website can't serve a post under, which would keep
+    /// every rename's old link as a redirect that leads nowhere.
+    async fn boot(&self, _panel: &Panel<User>, config: &RedirectsConfig) -> laravel::Result<()> {
+        let path = &config.post_path;
+        match path.starts_with('/') && path.ends_with('/') && !path.contains(['?', '#']) {
+            true => Ok(()),
+            false => Err(laravel::Error::msg(format!(
+                "REDIRECTS_POST_PATH `{path}` isn't a path that ends before a post's slug, such as `/posts/`"
+            ))),
+        }
     }
 }
 
@@ -91,7 +119,7 @@ pub struct RedirectsNoticeProps {
     pub post_path: String,
 }
 
-/// The notice at the end of the sidebar's navigation that a renamed post keeps its old link, which
+/// The banner under the heading of a post's edit page that a renamed post keeps its old link, which
 /// tells a writer that a better headline breaks no link.
 pub struct RedirectsNotice;
 

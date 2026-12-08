@@ -13,9 +13,21 @@ impl AdminPolicy {
         true
     }
 
+    /// Admins and editors, who publish, change settings and manage staff, log in with a second factor:
+    /// the panel sends one without it to set one up before anything else.
+    pub fn requires_multi_factor_authentication(user: &User) -> bool {
+        user.role.can_edit()
+    }
+
     /// The traffic, in the external analytics tool that editors and admins read.
     pub fn view_analytics(user: &User) -> bool {
         user.role.can_edit()
+    }
+
+    /// The Activity page, where the editor-in-chief and the publisher review the newsroom's changes,
+    /// and the board members and analysts read them, each without the records they may not see.
+    pub fn view_activity(user: &User) -> bool {
+        matches!(user.role, Role::Admin | Role::Viewer)
     }
 
     /// The house style, which writers and their editors follow.
