@@ -2536,6 +2536,16 @@ impl Panels {
 
     /// The panel of the users `U` whose ID type's path is `name`, or without one, the first that
     /// booted.
+    /// The panels of the users `U`, in the order they booted.
+    pub(crate) fn all<U: Send + Sync + 'static>(&self) -> Vec<Arc<AnyPanel<U>>> {
+        let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
+        panels
+            .iter()
+            .filter(|panel| panel.user == TypeId::of::<U>())
+            .filter_map(|panel| Arc::clone(&panel.panel).downcast().ok())
+            .collect()
+    }
+
     pub(crate) fn find<U: Send + Sync + 'static>(&self, name: Option<&str>) -> Option<Arc<AnyPanel<U>>> {
         let panels = self.0.read().unwrap_or_else(PoisonError::into_inner);
         panels
