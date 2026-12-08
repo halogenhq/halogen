@@ -28,10 +28,10 @@ pub async fn index<U: PanelUser>(
     request: Request,
 ) -> laravel::Result<Json<Vec<SelectOption>>> {
     let resource = panel.find(&slug)?;
-    if !resource.can_view_any(&user).await? {
+    if !resource.can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
-    let schema = resource.index_schema(&user, &[]).await?;
+    let schema = resource.index_schema(Some(&user), &[]).await?;
     let relationship = schema
         .table
         .filters

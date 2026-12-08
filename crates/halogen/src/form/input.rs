@@ -668,7 +668,7 @@ impl FormInput {
             let allowed = match value {
                 Value::Array(_) => match attached(value, stored) {
                     Some(keys) if keys.is_empty() => true,
-                    Some(keys) if resource.can_view_any(user).await? => {
+                    Some(keys) if resource.can_view_any(Some(user)).await? => {
                         resource.can_choose(user, &options, &keys).await?
                     }
                     _ => false,
@@ -676,7 +676,7 @@ impl FormInput {
                 value => {
                     let current = stored.and_then(option_text);
                     current.is_some_and(|current| option_text(value) == Some(current))
-                        || (resource.can_view_any(user).await?
+                        || (resource.can_view_any(Some(user)).await?
                             && resource
                                 .record_options_for(user, &options, std::slice::from_ref(value))
                                 .await?
@@ -714,7 +714,7 @@ impl FormInput {
                 .find(|resource| options.model() == Some(resource.model()));
             let allowed = match resource {
                 Some(resource) => {
-                    resource.can_view_any(user).await?
+                    resource.can_view_any(Some(user)).await?
                         && resource
                             .record_options_for(user, options, std::slice::from_ref(value))
                             .await?

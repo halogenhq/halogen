@@ -132,7 +132,7 @@ pub(crate) async fn table<U: PanelUser>(
 async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
     let mut listed = Vec::new();
     for resource in &panel.resources {
-        if resource.has_activity_log() && resource.can_view_any(user).await? {
+        if resource.has_activity_log() && resource.can_view_any(Some(user)).await? {
             listed.push(resource);
         }
     }

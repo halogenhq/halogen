@@ -203,12 +203,23 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
     }
     let filter_names: Vec<&LitStr> = filter_methods.iter().map(|method| &method.name).collect();
-    let filter_calls = filter_methods.iter().map(|FilterMethod { name, method }| {
-        quote_spanned!(method.span()=> #name => match ::halogen::macro_support::filter_argument(value) {
-            ::core::option::Option::Some(argument) => #resource::#method(builder, user, &argument),
+    let filter_calls = filter_methods.iter().map(
+        |FilterMethod {
+             name,
+             method,
+             takes_guests,
+         }| {
+            let call = hook_call(
+                *takes_guests,
+                quote!(builder),
+                quote_spanned!(method.span()=> #resource::#method(builder, user, &argument)),
+            );
+            quote_spanned!(method.span()=> #name => match ::halogen::macro_support::filter_argument(value) {
+            ::core::option::Option::Some(argument) => #call,
             ::core::option::Option::None => builder,
         },)
-    });
+        },
+    );
     let method_names = |methods: &[FilterMethod]| methods.iter().map(|method| method.name.clone()).collect::<Vec<_>>();
     let (search_names, sort_names, tab_names, ternary_names) = (
         method_names(&search_methods),
@@ -216,18 +227,51 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         method_names(&tab_methods),
         method_names(&ternary_methods),
     );
-    let search_calls = search_methods.iter().map(|FilterMethod { name, method }| {
-        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, search),)
-    });
-    let sort_calls = sort_methods.iter().map(|FilterMethod { name, method }| {
+    let search_calls = search_methods.iter().map(
+        |FilterMethod {
+             name,
+             method,
+             takes_guests,
+         }| {
+            let call = hook_call(
+                *takes_guests,
+                quote!(builder),
+                quote_spanned!(method.span()=> #resource::#method(builder, user, search)),
+            );
+            quote_spanned!(method.span()=> #name => #call,)
+        },
+    );
+    let sort_calls = sort_methods.iter().map(|FilterMethod { name, method, .. }| {
         quote_spanned!(method.span()=> #name => #resource::#method(builder, direction),)
     });
     let tab_calls = tab_methods.iter().map(
-        |FilterMethod { name, method }| quote_spanned!(method.span()=> #name => #resource::#method(builder, user),),
+        |FilterMethod {
+             name,
+             method,
+             takes_guests,
+         }| {
+            let call = hook_call(
+                *takes_guests,
+                quote!(builder),
+                quote_spanned!(method.span()=> #resource::#method(builder, user)),
+            );
+            quote_spanned!(method.span()=> #name => #call,)
+        },
     );
-    let ternary_calls = ternary_methods.iter().map(|FilterMethod { name, method }| {
-        quote_spanned!(method.span()=> #name => #resource::#method(builder, user, value),)
-    });
+    let ternary_calls = ternary_methods.iter().map(
+        |FilterMethod {
+             name,
+             method,
+             takes_guests,
+         }| {
+            let call = hook_call(
+                *takes_guests,
+                quote!(builder),
+                quote_spanned!(method.span()=> #resource::#method(builder, user, value)),
+            );
+            quote_spanned!(method.span()=> #name => #call,)
+        },
+    );
     // `rules` returns `halogen::form::Rules`, typed by its model's columns, which the panel checks
     // at boot against the form's fields.
     let (rules, rule_columns) = match function("rules") {
@@ -265,9 +309,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ),
             ));
         }
-        Some(query) => {
-            let name = &query.sig.ident;
-            quote!(#resource::#name(query, user))
+        Some(function) => {
+            let name = &function.sig.ident;
+            hook_call(
+                takes_guests(function),
+                quote!(query),
+                quote!(#resource::#name(query, user)),
+            )
         }
         None => quote!({
             let _ = user;
@@ -1006,7 +1054,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             {
                 let key = #name;
                 let mut options = ::std::vec::Vec::new();
-                if table.loads_relationship_options(key)
+                // A guest's list offers no related records.
+                if let ::core::option::Option::Some(user) = user
+                    && table.loads_relationship_options(key)
                     && let ::core::option::Option::Some((_, resource)) = related.iter().find(|(name, _)| *name == key)
                 {
                     options = ::halogen::Resource::<#user>::record_options(
@@ -1809,7 +1859,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     export: ::halogen::export::QueuedExport,
                 ) -> ::laravel::Result<::halogen::export::QueuedExport> {
                     let scope = self.current_scope();
-                    let table = self.table.visible_to(user).await?;
+                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
                     let mut request = ::core::clone::Clone::clone(export.request());
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
                     let sort = Sort::of(&table, &request.query)?;
@@ -1841,7 +1891,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.visible_to(user).await?;
+                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
                     let sheet = export.sheet(action.sheet(&table))?;
                     let shown: ::std::vec::Vec<::std::string::String> =
                         sheet.names().into_iter().map(::std::string::String::from).collect();
@@ -1905,7 +1955,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         .authorize(resource_access(user, ::halogen::ResourceAbility::Export, false))
                         .await?
                         .authorize()?;
-                    let table = self.table.visible_to(user).await?;
+                    let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
                     let (sheet, format) = action.choose::<#user>(&table, &request).await?;
                     let mut request = request;
                     request.query = ::halogen::macro_support::validate_filters(&table, request.query).await?;
@@ -2253,7 +2303,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     })
                 }
 
-                fn can_view_any<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
+                fn can_view_any<'a>(
+                    &'a self,
+                    user: ::core::option::Option<&'a #user>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
                         let scope = self.current_scope();
                         #can_view_any
@@ -2269,7 +2322,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn index<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     query: ::halogen::macro_support::TableQuery,
                     narrowing: ::halogen::macro_support::Narrowing,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::IndexRecords> {
@@ -2284,12 +2337,16 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn index_schema<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::schema::Resource> {
                     ::std::boxed::Box::pin(async move {
                         let table = self.table.visible_to(user).await?;
-                        let actions = ::halogen::Resource::<#user>::table_actions_for(self, user).await?;
+                        // A guest runs no action.
+                        let actions = match user {
+                            ::core::option::Option::Some(user) => ::halogen::Resource::<#user>::table_actions_for(self, user).await?,
+                            ::core::option::Option::None => ::core::default::Default::default(),
+                        };
                         let mut schema = ::halogen::Resource::<#user>::schema(self);
                         schema.table = ::halogen::schema::Table {
                             record_actions: actions.record_actions,
@@ -2308,7 +2365,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn count<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     query: ::halogen::macro_support::TableQuery,
                 ) -> ::halogen::macro_support::BoxFuture<'a, u64> {
                     ::std::boxed::Box::pin(async move {
@@ -2334,7 +2391,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "index");
                         #authorize_view_any
                         let meta = <ResourceModel as ::laravel::model::Model>::META;
-                        let table = self.table.visible_to(user).await?;
+                        let table = self.table.visible_to(::core::option::Option::Some(user)).await?;
                         let query = ::halogen::macro_support::validate_filters(&table, query).await?;
                         let query = client_query(&table, query);
                         let (matching, _) = filtered(&table, &query, user, scope).await?;
@@ -2386,11 +2443,15 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn view_record<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     key: &'a str,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::FormRecord> {
                     ::std::boxed::Box::pin(async move {
+                        // A guest's View page shows the infolist, whose entries say what a guest may see.
+                        if user.is_none() && self.infolist.is_none() {
+                            return ::core::result::Result::Err(::laravel::abort(403));
+                        }
                         let scope = self.current_scope();
                         let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), "view");
                         let mut model = trace.query(find(user, key, scope)).await?;
@@ -2398,13 +2459,18 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                         if let ::core::option::Option::Some(infolist) = &self.infolist {
                             load_entry_relations(&mut model, infolist, ::core::option::Option::None, user, related).await?;
                         }
-                        form_record(self, user, &model, ::halogen::form::Operation::View, true).await
+                        match user {
+                            ::core::option::Option::Some(user) => {
+                                form_record(self, user, &model, ::halogen::form::Operation::View, true).await
+                            }
+                            ::core::option::Option::None => guest_record(self, &model).await,
+                        }
                     })
                 }
 
                 fn expansion<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     key: &'a str,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::core::option::Option<::halogen::schema::EntryStates>> {
                     ::std::boxed::Box::pin(async move {
@@ -2423,13 +2489,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn is_table_read_only<'a>(&'a self, user: &'a #user) -> ::halogen::macro_support::BoxFuture<'a, bool> {
                     ::std::boxed::Box::pin(async move {
-                        ::core::result::Result::Ok(self.table.visible_to(user).await?.is_read_only())
+                        ::core::result::Result::Ok(self.table.visible_to(::core::option::Option::Some(user)).await?.is_read_only())
                     })
                 }
 
                 fn lazy_entries<'a>(
                     &'a self,
-                    user: &'a #user,
+                    user: ::core::option::Option<&'a #user>,
                     key: &'a str,
                     section: &'a str,
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
@@ -2547,7 +2613,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 fn scope(
                     &self,
-                    user: &#user,
+                    user: ::core::option::Option<&#user>,
                     query: ::halogen::relation_manager::ModelQuery,
                 ) -> ::halogen::relation_manager::ModelQuery {
                     let scope = self.current_scope();
@@ -3069,13 +3135,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// table's search mode matches them, and whether a search engine found more records than
             /// it reads. The table is the one the user sees, whose search and filters leave out the
             /// columns withheld from them.
-            async fn filtered(
+            async fn filtered<'u>(
                 table: &::halogen::table::Table<ResourceModel>,
                 query: &::halogen::macro_support::TableQuery,
-                user: &#user,
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<(::laravel::db::Builder<ResourceModel>, bool)> {
                 use ::halogen::table::SearchMode;
+                let user = user.into();
                 let mut builder = scoped(user, scope);
                 let mut capped = false;
                 if let ::core::option::Option::Some(search) = &query.search {
@@ -3291,7 +3358,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn search_method(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 name: &str,
-                user: &#user,
+                user: ::core::option::Option<&#user>,
                 search: &str,
             ) -> ::laravel::db::Builder<ResourceModel> {
                 match name {
@@ -3322,7 +3389,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn tab_method(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 name: &str,
-                user: &#user,
+                user: ::core::option::Option<&#user>,
             ) -> ::laravel::db::Builder<ResourceModel> {
                 match name {
                     #(#tab_calls)*
@@ -3337,7 +3404,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             fn ternary_method(
                 builder: ::laravel::db::Builder<ResourceModel>,
                 name: &str,
-                user: &#user,
+                user: ::core::option::Option<&#user>,
                 value: ::core::option::Option<bool>,
             ) -> ::laravel::db::Builder<ResourceModel> {
                 match name {
@@ -3354,7 +3421,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 builder: ::laravel::db::Builder<ResourceModel>,
                 name: &str,
                 value: &::halogen::table::FilterValue,
-                user: &#user,
+                user: ::core::option::Option<&#user>,
             ) -> ::laravel::db::Builder<ResourceModel> {
                 match name {
                     #(#filter_calls)*
@@ -3368,13 +3435,14 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// The page of records that the table's search, filters, sort and page select, within
             /// `narrowing`. A page past the last one, which a bulk delete can leave behind, shows the
             /// last page, and a narrowing's limit reads the first page alone.
-            async fn paginate(
+            async fn paginate<'u>(
                 resource: &#resource,
                 query: ::halogen::macro_support::TableQuery,
                 narrowing: &::halogen::macro_support::Narrowing,
-                user: &#user,
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::IndexRecords> {
+                let user = user.into();
                 let table = &resource.table.visible_to(user).await?;
                 let query = client_query(table, query);
                 let shown: ::std::vec::Vec<&str> = table.iter_columns().map(::halogen::table::Column::name).collect();
@@ -4004,7 +4072,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// the user may do to each, where the rows that the table gives a URL of their own lead,
             /// what each record action is on each, and which bulk actions each allows, by route key.
             async fn rows(
-                user: &#user,
+                user: ::core::option::Option<&#user>,
                 table: &::halogen::table::Table<ResourceModel>,
                 resource: &#resource,
                 records: &[ResourceModel],
@@ -4045,7 +4113,10 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             urls.insert(key.clone(), ::core::option::Option::None);
                         }
                     }
-                    #row_states
+                    // A guest runs no action.
+                    if let ::core::option::Option::Some(user) = user {
+                        #row_states
+                    }
                     // A row that a bulk action requiring versions may select, or whose cells write it,
                     // carries its version.
                     if (bulk.contains_key(&key) && resource.toolbar_actions.requires_version())
@@ -4063,7 +4134,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             /// What the user may do to the record: `view`, `update` and `delete`, as the policy allows.
             async fn abilities(
-                user: &#user,
+                user: ::core::option::Option<&#user>,
                 record: &ResourceModel,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::halogen::macro_support::Abilities> {
@@ -4099,7 +4170,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 ::core::result::Result::Ok(::halogen::macro_support::SavedRecord {
                     key: route_key(&attributes)?,
                     model_key: attributes[<ResourceModel as ::laravel::model::Model>::META.key.name()].clone(),
-                    can: abilities(user, record, scope).await?,
+                    can: abilities(::core::option::Option::Some(user), record, scope).await?,
                     title: title.and_then(|title| ::halogen::macro_support::option_text(&attributes[title.as_str()])),
                     redirect,
                     notification,
@@ -4408,6 +4479,42 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 #form_record_actions
             }
 
+            /// The record of a guest's View page: its route key, its title and the states of the
+            /// infolist's entries outside lazy sections, with the infolist as a guest may see it on
+            /// the record, and no action, since a guest runs none.
+            async fn guest_record(
+                resource: &#resource,
+                model: &ResourceModel,
+            ) -> ::laravel::Result<::halogen::macro_support::FormRecord> {
+                let infolist = resource.infolist.as_ref().ok_or_else(|| ::laravel::abort(403))?;
+                let attributes = match to_json(model)? {
+                    Value::Object(attributes) => attributes,
+                    _ => Map::new(),
+                };
+                let access = infolist.access_to(::core::option::Option::None::<&#user>, model).await?;
+                let title: ::core::option::Option<::std::string::String> = #record_title_attribute;
+                let keys = ::core::iter::once(<ResourceModel as ::laravel::model::Model>::META.route_key)
+                    .chain(title.as_deref());
+                let mut record: Map<::std::string::String, Value> = keys
+                    .filter_map(|key| ::core::option::Option::Some((key.into(), attributes.get(key)?.clone())))
+                    .collect();
+                let entries = infolist.entry_states(model, &attributes, &access).await?;
+                record.extend(entries.values);
+                ::core::result::Result::Ok(::halogen::macro_support::FormRecord {
+                    key: attributes
+                        .get(<ResourceModel as ::laravel::model::Model>::META.key.name())
+                        .cloned()
+                        .unwrap_or_default(),
+                    record: Value::Object(record),
+                    entry_urls: entries.urls,
+                    header_actions: ::std::vec::Vec::new(),
+                    action_states: ::std::collections::BTreeMap::new(),
+                    can_view: true,
+                    locked_form: ::core::option::Option::None,
+                    infolist: ::core::option::Option::Some(infolist.to_schema_for(&access)),
+                })
+            }
+
             /// Why the record's form is locked, which the resource's `form_locked` says, if it is.
             async fn form_locked(
                 record: &ResourceModel,
@@ -4454,7 +4561,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// The record that a URL names by its route key, which the schema advertises as
             /// `recordRouteKeyName`. A key that doesn't parse, or that no record of the user's
             /// scope has, is a `404`.
-            async fn find(user: &#user, key: &str, scope: Scope<'_>) -> ::laravel::Result<ResourceModel> {
+            async fn find<'u>(
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                key: &str,
+                scope: Scope<'_>,
+            ) -> ::laravel::Result<ResourceModel> {
                 let key = ::halogen::macro_support::parse_key::<RouteKey>(key)?;
                 find_by_route_key(user, key, scope).await?.ok_or_else(|| ::laravel::abort(404))
             }
@@ -4509,8 +4620,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     .collect()
             }
 
-            async fn find_by_route_key(
-                user: &#user,
+            async fn find_by_route_key<'u>(
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
                 key: RouteKey,
                 scope: Scope<'_>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
@@ -4518,7 +4629,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The record of the user's scope whose route key is `key`.
-            fn by_route_key(user: &#user, key: RouteKey, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+            fn by_route_key<'u>(
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                key: RouteKey,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
                 let route_key = <ResourceModel as ::laravel::model::Model>::META.route_key;
                 scoped(user, scope).filter(column(route_key).eq(key))
             }
@@ -4527,6 +4642,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 query: ::laravel::db::Builder<ResourceModel>,
             ) -> ::laravel::Result<::core::option::Option<ResourceModel>> {
                 query.first().await
+            }
+
+            /// `builder` matching no record: what a guest reaches through a hook that takes `&User`,
+            /// and a nested resource that no parent record binds.
+            #[allow(dead_code)]
+            fn reaches_nothing(builder: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                builder.filter(
+                    <ResourceModel as ::laravel::model::Model>::META
+                        .key
+                        .is_in(::std::vec::Vec::<<ResourceModel as ::laravel::model::Model>::Key>::new()),
+                )
             }
 
             /// Whether `query` finds a record for each of `keys`, its model's keys as text, which one
@@ -5466,31 +5592,33 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         // The policy checks return a named type, so that a missing policy method is one error
         // rather than one more for each use of its result.
 
-        /// Runs a policy method that takes no record, such as `create`.
+        /// Runs a policy method that takes no record, such as `create`, for a user or, with `None`, a
+        /// guest, whom a method that takes `&User` denies without running.
         fn check<'a, A: ::laravel::auth::Ability<#user, (), M> + 'a, M: 'a>(
             ability: A,
-            user: &'a #user,
+            user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), ()))
+            ::std::boxed::Box::pin(ability.check(user.into(), ()))
         }
 
-        /// Runs a policy method that takes the record, such as `update`.
+        /// Runs a policy method that takes the record, such as `update`, for a user or a guest.
         fn check_record<'a, A: ::laravel::auth::Ability<#user, &'a ResourceModel, M> + 'a, M: 'a>(
             ability: A,
-            user: &'a #user,
+            user: impl ::core::convert::Into<::core::option::Option<&'a #user>>,
             record: &'a ResourceModel,
         ) -> ::halogen::macro_support::BoxFuture<'a, ::laravel::auth::Access> {
-            ::std::boxed::Box::pin(ability.check(::core::option::Option::Some(user), record))
+            ::std::boxed::Box::pin(ability.check(user.into(), record))
         }
 
-        /// What the policy says of `ability` on `record`.
-        async fn allows(
+        /// What the policy says of `ability` on `record`, for a user or a guest.
+        async fn allows<'u>(
             scope: Scope<'_>,
-            user: &#user,
+            user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
             record: &ResourceModel,
             ability: ::halogen::RecordAbility,
         ) -> ::laravel::Result<::laravel::auth::Access> {
             let _ = scope;
+            let user = user.into();
             match ability {
                 ::halogen::RecordAbility::View => #view_ability.await,
                 ::halogen::RecordAbility::Update => #update_ability.await,
@@ -5501,11 +5629,11 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
         #scope_items
 
-        /// `query`, narrowed to the records that the user may reach through the resource: those of
-        /// its `query`.
+        /// `query`, narrowed to the records that the user, or a guest with `None`, may reach through
+        /// the resource: those of its `query`.
         fn narrow(
             query: ::laravel::db::Builder<ResourceModel>,
-            user: &#user,
+            user: ::core::option::Option<&#user>,
         ) -> ::laravel::db::Builder<ResourceModel> {
             #narrow
         }
@@ -5858,10 +5986,13 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                     }
                 }
 
-                /// The records that the user may reach through the resource.
-                fn scoped(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
+                /// The records that the user, or a guest with `None`, may reach through the resource.
+                fn scoped<'u>(
+                    user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                    scope: Scope<'_>,
+                ) -> ::laravel::db::Builder<ResourceModel> {
                     let _ = scope;
-                    narrow(ResourceModel::query(), user)
+                    narrow(ResourceModel::query(), user.into())
                 }
             },
             urls: quote! {
@@ -5967,9 +6098,13 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 }
             }
 
-            /// The records that the user may reach through the resource, under its parent record.
-            fn scoped(user: &#user, scope: Scope<'_>) -> ::laravel::db::Builder<ResourceModel> {
-                let query = narrow(ResourceModel::query(), user);
+            /// The records that the user, or a guest with `None`, may reach through the resource, under
+            /// its parent record.
+            fn scoped<'u>(
+                user: impl ::core::convert::Into<::core::option::Option<&'u #user>>,
+                scope: Scope<'_>,
+            ) -> ::laravel::db::Builder<ResourceModel> {
+                let query = narrow(ResourceModel::query(), user.into());
                 match scope.0 {
                     ::core::option::Option::Some(parent) => {
                         let key = <ParentModel as ::laravel::model::Model>::META.key;
@@ -5978,11 +6113,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                             key.eq(::core::clone::Clone::clone(key.get(parent))),
                         ))
                     }
-                    ::core::option::Option::None => query.filter(
-                        <ResourceModel as ::laravel::model::Model>::META
-                            .key
-                            .is_in(::std::vec::Vec::<<ResourceModel as ::laravel::model::Model>::Key>::new()),
-                    ),
+                    ::core::option::Option::None => reaches_nothing(query),
                 }
             }
         },
@@ -6614,7 +6745,7 @@ fn load_entry_relations(user: &syn::Path, entries: &[EntryRelation]) -> TokenStr
             model: &mut ResourceModel,
             infolist: &::halogen::entries::Infolist<ResourceModel>,
             section: ::core::option::Option<&str>,
-            user: &#user,
+            user: ::core::option::Option<&#user>,
             related: &[(&str, &dyn ::halogen::Resource<#user>)],
         ) -> ::laravel::Result<()> {
             let _ = (&model, infolist, section, user, related);
@@ -7581,10 +7712,10 @@ fn global_search(args: &Args, resource: &Ident, items: &[ImplItem], is_manager: 
                 let global = #resource::global_search_of();
                 let slug = ::halogen::Resource::<#user>::slug(self);
                 let trace = ::halogen::macro_support::Trace::new(slug, "global_search");
-                if !::halogen::Resource::<#user>::can_view_any(self, user).await? {
+                if !::halogen::Resource::<#user>::can_view_any(self, ::core::option::Option::Some(user)).await? {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
-                let table = global.table(self.table.visible_to(user).await?);
+                let table = global.table(self.table.visible_to(::core::option::Option::Some(user)).await?);
                 let columns = global.columns_for(&table);
                 if columns.is_empty() || table.search_terms(search).is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -7706,6 +7837,8 @@ fn ruled_columns(model: &syn::Path, rules: &syn::ImplItemFn) -> Vec<Ident> {
 struct FilterMethod {
     name: LitStr,
     method: Ident,
+    /// Whether the method takes `Option<&User>`, which a guest's list runs it with.
+    takes_guests: bool,
 }
 
 /// The methods that `#[filter("name")]` marks (see [`named_methods`]).
@@ -7791,9 +7924,36 @@ fn named_methods(items: &mut [ImplItem], marked: Marked, signature: &str) -> syn
         methods.push(FilterMethod {
             name,
             method: ident.clone(),
+            takes_guests: takes_guests(function),
         });
     }
     Ok(methods)
+}
+
+/// Whether `function`'s second parameter, the user of a hook such as `query` or a `#[filter]`
+/// method, is an `Option`, as in `user: Option<&User>`, so that a guest's list runs it with `None`.
+/// A hook that takes `&User` reaches no record for a guest, as a policy method that takes `&User`
+/// denies one.
+fn takes_guests(function: &syn::ImplItemFn) -> bool {
+    let Some(syn::FnArg::Typed(user)) = function.sig.inputs.iter().nth(1) else {
+        return false;
+    };
+    matches!(&*user.ty, Type::Path(path) if path.path.segments.last().is_some_and(|segment| segment.ident == "Option"))
+}
+
+/// `call`, a hook's call with `user`, for a user or a guest: a hook that `takes_guests` runs with
+/// `user` as it is, and one that takes `&User` runs for a user, while a guest reaches no record of
+/// `builder`.
+fn hook_call(takes_guests: bool, builder: TokenStream, call: TokenStream) -> TokenStream {
+    match takes_guests {
+        true => call,
+        false => quote! {
+            match user {
+                ::core::option::Option::Some(user) => #call,
+                ::core::option::Option::None => reaches_nothing(#builder),
+            }
+        },
+    }
 }
 
 /// The names of the `QueryFilter::new("name")` calls in `table()`.
@@ -8760,6 +8920,21 @@ fn column_name(column: &Ident) -> TokenStream {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_hook_runs_for_guests_when_its_user_is_an_option() {
+        let hook = |function: &str| takes_guests(&syn::parse_str::<syn::ImplItemFn>(function).unwrap());
+        assert!(hook(
+            "fn query(query: Builder<Post>, _user: Option<&User>) -> Builder<Post> { query }"
+        ));
+        assert!(hook(
+            "fn mine(query: Builder<Post>, user: core::option::Option<&User>, _: &FilterValue) -> Builder<Post> { query }"
+        ));
+        assert!(!hook(
+            "fn query(query: Builder<Post>, user: &User) -> Builder<Post> { query }"
+        ));
+        assert!(!hook("fn sort(query: Builder<Post>) -> Builder<Post> { query }"));
+    }
 
     #[test]
     fn edits_count_each_insertion_deletion_substitution_and_swap() {

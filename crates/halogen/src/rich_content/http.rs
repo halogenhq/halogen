@@ -18,7 +18,7 @@ async fn editor<U: PanelUser>(panel: &Panel<U>, user: &U, slug: &str, field: &st
     if access.is_hidden(field) {
         return Err(laravel::abort(403));
     }
-    if !resource.can_view_any(user).await? && !resource.can_create(user).await? {
+    if !resource.can_view_any(Some(user)).await? && !resource.can_create(user).await? {
         return Err(laravel::abort(403));
     }
     resource
@@ -42,7 +42,7 @@ pub(crate) async fn mentions<U: PanelUser>(
     let content = editor(&panel, &user, &slug, &field).await?;
     let search = content.mention_search().ok_or_else(|| laravel::abort(404))?;
     let related = panel.resource_of(search.model).ok_or_else(|| laravel::abort(403))?;
-    if !related.can_view_any(&user).await? {
+    if !related.can_view_any(Some(&user)).await? {
         return Err(laravel::abort(403));
     }
     let term = form_urlencoded::parse(request.uri().query().unwrap_or_default().as_bytes())

@@ -186,10 +186,10 @@ async fn list<'a, U: PanelUser>(
 ) -> laravel::Result<(&'a dyn UserSavedViews<U>, &'a Arc<dyn Resource<U>>, schema::Table)> {
     let store = panel.saved_views.as_deref().ok_or_else(|| laravel::abort(404))?;
     let resource = panel.find(slug)?;
-    if !resource.can_view_any(user).await? {
+    if !resource.can_view_any(Some(user)).await? {
         return Err(laravel::abort(403));
     }
-    let table = resource.index_schema(user, &[]).await?.table;
+    let table = resource.index_schema(Some(user), &[]).await?.table;
     if table.without_saved_views {
         return Err(laravel::abort(404));
     }

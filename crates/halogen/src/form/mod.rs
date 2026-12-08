@@ -313,7 +313,7 @@ impl<M: 'static> Form<M> {
     pub(crate) async fn access_of(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<FieldAccess> {
         let mut access = FieldAccess::default();
         for restriction in self.components.iter().flat_map(|component| component.restrictions()) {
-            if restriction.ability.allows(user).await? {
+            if restriction.ability.allows(Some(user)).await? {
                 continue;
             }
             access.denied.push(restriction.ability.clone());

@@ -1041,11 +1041,12 @@ impl fmt::Debug for UserDefault {
     }
 }
 
-type CheckFn = dyn for<'a> Fn(&'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Access> + Send + Sync;
+type CheckFn = dyn for<'a> Fn(Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, Access> + Send + Sync;
 
 /// A `#[policy]` method without a record, such as `PostPolicy::publish`, that decides whether a
 /// user may see or change a field. A form doesn't name the panel's user type, so the method is
-/// boxed over any user: a user of another type than the one it checks is a server error.
+/// boxed over any user: a user of another type than the one it checks is a server error. A guest,
+/// `None`, is checked as the method takes one: denied by a method that takes `&User`.
 #[derive(Clone)]
 pub(crate) struct FieldAbility(Arc<CheckFn>);
 
@@ -1057,6 +1058,9 @@ impl FieldAbility {
     {
         Self(Arc::new(move |user| {
             Box::pin(async move {
+                let Some(user) = user else {
+                    return ability.check(None, ()).await;
+                };
                 let Some(user) = user.downcast_ref::<U>() else {
                     return Err(laravel::abort_with(
                         500,
@@ -1071,9 +1075,9 @@ impl FieldAbility {
         }))
     }
 
-    /// Whether the ability allows `user`.
-    pub(crate) async fn allows(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
-        allows(Some(self), user).await
+    /// Whether the ability allows `user`, or a guest when `user` is `None`.
+    pub(crate) async fn allows(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
+        Ok((self.0)(user).await?.allowed())
     }
 }
 
@@ -1096,7 +1100,7 @@ impl fmt::Debug for FieldAbility {
 /// Whether `ability` allows `user`, or there is none.
 async fn allows(ability: Option<&FieldAbility>, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
     match ability {
-        Some(ability) => Ok((ability.0)(user).await?.allowed()),
+        Some(ability) => ability.allows(Some(user)).await,
         None => Ok(true),
     }
 }

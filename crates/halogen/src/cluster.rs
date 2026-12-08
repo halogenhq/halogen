@@ -260,7 +260,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
     for member in resources.chain(pages) {
         let item = match member {
             Member::Resource(resource) => {
-                if !resource.should_register_navigation() || !resource.can_view_any(user).await? {
+                if !resource.should_register_navigation() || !resource.can_view_any(Some(user)).await? {
                     continue;
                 }
                 let path = resource.slug();

@@ -248,7 +248,7 @@ impl Column {
     /// # Panics
     ///
     /// When `visible_when` checks another user type than `U`, the panel's.
-    pub(crate) async fn is_visible_to<U: Send + Sync + 'static>(&self, user: &U) -> laravel::Result<bool> {
+    pub(crate) async fn is_visible_to<U: Send + Sync + 'static>(&self, user: Option<&U>) -> laravel::Result<bool> {
         let Some(ability) = &self.visible_when else {
             return Ok(true);
         };
@@ -259,7 +259,7 @@ impl Column {
                 std::any::type_name::<U>()
             )
         });
-        Ok(ability.check(user).await?.allowed())
+        Ok(ability.check_viewer(user).await?.allowed())
     }
 
     /// A value of this column as the record carries it, which a color or an icon is keyed by.

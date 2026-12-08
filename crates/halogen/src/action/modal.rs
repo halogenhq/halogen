@@ -81,7 +81,7 @@ impl<M: 'static> RecordModal<M> {
         modal.description = self.description.as_ref().map(|description| description(record));
         modal.content = match &self.content {
             Some(content) => {
-                let access = content.access_to(user, record).await?;
+                let access = content.access_to(Some(user), record).await?;
                 Some(content.entry_states(record, attributes, &access).await?)
             }
             None => None,

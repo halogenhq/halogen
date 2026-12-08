@@ -47,9 +47,9 @@ pub trait Entry<M>: Send + Sync {
     /// Whether the entry is hidden on `operation`'s page, which then receives no value of it.
     fn is_hidden_on(&self, operation: Operation) -> bool;
 
-    /// Whether `user` may see the entry, by the policy method of its `visible_to`. A user it denies
-    /// receives neither the entry nor its value.
-    fn is_visible_to<'a>(&'a self, user: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, bool> {
+    /// Whether `user`, or a guest when `user` is `None`, may see the entry, by the policy method of its
+    /// `visible_to`. A user it denies receives neither the entry nor its value.
+    fn is_visible_to<'a>(&'a self, user: Option<&'a (dyn Any + Send + Sync)>) -> BoxFuture<'a, bool> {
         let _ = user;
         Box::pin(async { Ok(true) })
     }
@@ -316,7 +316,7 @@ impl<M> EntryBase<M> {
         hide_within(&mut self.hidden_on, &mut None, &mut None, layout);
     }
 
-    pub(crate) async fn is_visible_to(&self, user: &(dyn Any + Send + Sync)) -> laravel::Result<bool> {
+    pub(crate) async fn is_visible_to(&self, user: Option<&(dyn Any + Send + Sync)>) -> laravel::Result<bool> {
         match &self.visible_to {
             Some(ability) => ability.allows(user).await,
             None => Ok(true),
@@ -595,7 +595,7 @@ macro_rules! entry_component {
 
             fn is_visible_to<'a>(
                 &'a self,
-                user: &'a (dyn ::std::any::Any + Send + Sync),
+                user: ::core::option::Option<&'a (dyn ::std::any::Any + Send + Sync)>,
             ) -> $crate::macro_support::BoxFuture<'a, bool> {
                 ::std::boxed::Box::pin($crate::entries::EntryKind::base(self).is_visible_to(user))
             }

@@ -280,7 +280,7 @@ mod tests {
             TextColumn::new(Post::BODY).visible_when(view_body),
         ));
         let names = |viewer: Viewer| -> Vec<&str> {
-            let table = ready(table.visible_to(&viewer)).unwrap();
+            let table = ready(table.visible_to(Some(&viewer))).unwrap();
             search()
                 .columns_for(&table)
                 .iter()

@@ -98,6 +98,9 @@ pub struct Panel<U> {
     pub(crate) social_login: Option<SocialLogin>,
     /// The routes of the impersonation, which [`impersonation`](Self::impersonation) adds.
     pub(crate) impersonation: Option<ImpersonationRoutes>,
+    /// Whether guests open the resources' lists and View pages, which
+    /// [`guest_access`](Self::guest_access) sets.
+    pub(crate) guest_access: bool,
     /// How many seconds a user's confirmation that it's them lasts, which
     /// [`password_confirmation`](Self::password_confirmation) sets.
     pub(crate) password_confirmation_timeout: i64,
@@ -273,6 +276,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             login: Some(login::routes::<PanelLogin<U>>),
             password_reset: None,
             registration: None,
+            guest_access: false,
             email_change: None,
             social_login: None,
             impersonation: None,
@@ -592,6 +596,25 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             start: impersonations::start_routes::<U>,
             stop: impersonations::stop_routes::<U>,
         });
+        self
+    }
+
+    /// Lets guests, visitors who haven't logged in, open the lists and the View pages of the
+    /// resources whose policy lets a guest in: a `view_any` that takes `Option<&User>` for the list,
+    /// and with `view = true`, a `view` that takes `Option<&User>` for the View page, as Laravel's
+    /// policies let guests in with `?User`. A policy method that takes `&User` denies a guest without
+    /// running, so the panel's other resources and pages stay for its users.
+    ///
+    /// A guest sees what a policy method or a `visible_to` that takes `Option<&User>` allows them,
+    /// the records of a resource's `query` or `#[filter]`, `#[search]`, `#[tab]` or `#[ternary]`
+    /// method that takes `Option<&User>` too, and none through one that takes `&User`. A guest's
+    /// sidebar lists the resources they may list and the links whose `visible` allows them. Their
+    /// list offers no action, selection, saved view, widget or relationship filter's records, and
+    /// their View page shows the resource's infolist, which a resource needs for guests to view a
+    /// record. A store-backed resource reads its store for a user, so it shows a guest nothing.
+    /// Every other page, the dashboard included, sends a guest to the login page.
+    pub fn guest_access(mut self) -> Self {
+        self.guest_access = true;
         self
     }
 
@@ -1694,7 +1717,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             .into_iter()
             .find(|(name, _)| *name == field);
         match related {
-            Some((_, related)) if related.can_view_any(user).await? => Ok(Some(related)),
+            Some((_, related)) if related.can_view_any(Some(user)).await? => Ok(Some(related)),
             _ => Ok(None),
         }
     }
@@ -1825,6 +1848,7 @@ impl<U> Clone for Panel<U> {
             login: self.login,
             password_reset: self.password_reset,
             registration: self.registration,
+            guest_access: self.guest_access,
             email_change: self.email_change,
             social_login: self.social_login.clone(),
             impersonation: self.impersonation,

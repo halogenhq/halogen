@@ -548,12 +548,13 @@ impl<U: PanelUser> NavigationItem<U> {
         !matches!(self.target, Target::None)
     }
 
-    /// The item's URL for `user`.
-    fn url_for(&self, panel: &Panel<U>, user: &U) -> laravel::Result<String> {
+    /// The item's URL for `user`, or for a guest when `user` is `None`, whom a URL built for a user
+    /// gives none.
+    fn url_for(&self, panel: &Panel<U>, user: Option<&U>) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
             Target::Url(url) => Ok(url.to_string()),
-            Target::Using(url) => url(user),
+            Target::Using(url) => user.map_or_else(|| Ok(String::new()), |user| url(user)),
             Target::Registered(registered) => Ok(match find(panel, registered.id) {
                 Some(Found::Resource(resource)) => resource_url(panel, resource),
                 Some(Found::Page(page)) => page_url(panel, page),
@@ -754,7 +755,7 @@ impl<U: PanelUser> MenuItem<U> {
 
     /// The item as `user` sees it, or `None` when it is hidden from them.
     async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::MenuItem>> {
-        if !is_visible(self.visible.as_ref(), user).await? {
+        if !is_visible(self.visible.as_ref(), Some(user)).await? {
             return Ok(None);
         }
         let item = schema::MenuItem {
@@ -901,10 +902,11 @@ pub(crate) fn key<U>(panel: &Panel<U>, attributes: &Value, locale: &str) -> Stri
     format!("{:016x}", hasher.finish())
 }
 
-/// Whether `ability`, an item's visibility, allows `user`: an item without one shows to everyone.
-async fn is_visible<U: PanelUser>(ability: Option<&BoxAbility<U>>, user: &U) -> laravel::Result<bool> {
+/// Whether `ability`, an item's visibility, allows `user`, or a guest when `user` is `None`: an item
+/// without one shows to everyone.
+async fn is_visible<U: PanelUser>(ability: Option<&BoxAbility<U>>, user: Option<&U>) -> laravel::Result<bool> {
     Ok(match ability {
-        Some(ability) => ability.check(user).await?.allowed(),
+        Some(ability) => ability.check_viewer(user).await?.allowed(),
         None => true,
     })
 }
@@ -958,11 +960,11 @@ fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<Type
         .map(|(id, _)| *id)
 }
 
-/// The item of `resource`, whose type is `id`, as `user` sees it: `None` when its policy's
+/// The item of `resource`, whose type is `id`, as `user` or a guest sees it: `None` when its policy's
 /// `view_any` hides it from them.
 async fn resource_entry<U: PanelUser>(
     panel: &Panel<U>,
-    user: &U,
+    user: Option<&U>,
     resource: &dyn Resource<U>,
     id: Option<TypeId>,
 ) -> laravel::Result<Option<Entry>> {
@@ -986,8 +988,16 @@ async fn resource_entry<U: PanelUser>(
 }
 
 /// The item of `page` as `user` sees it: `None` when the page has no item, or its policy hides it
-/// from them. The profile has none, since it leads the user menu instead.
-async fn page_entry<U: PanelUser>(panel: &Panel<U>, user: &U, page: &dyn AnyPage<U>) -> laravel::Result<Option<Entry>> {
+/// from them, and for a guest, whom pages are closed to. The profile has none, since it leads the
+/// user menu instead.
+async fn page_entry<U: PanelUser>(
+    panel: &Panel<U>,
+    user: Option<&U>,
+    page: &dyn AnyPage<U>,
+) -> laravel::Result<Option<Entry>> {
+    let Some(user) = user else {
+        return Ok(None);
+    };
     let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
         return Ok(None);
     };
@@ -1020,14 +1030,15 @@ async fn page_entry<U: PanelUser>(panel: &Panel<U>, user: &U, page: &dyn AnyPage
     }))
 }
 
-/// `item` as `user` sees it, over the item of the resource or the page that it stands for: `None`
-/// when its `visible`, or the policy of its resource or page, hides it from them.
+/// `item` as `user` or a guest sees it, over the item of the resource or the page that it stands
+/// for: `None` when its `visible`, or the policy of its resource or page, hides it from them, and
+/// for a guest when its URL is built for a user.
 async fn item_entry<U: PanelUser>(
     panel: &Panel<U>,
-    user: &U,
+    user: Option<&U>,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<Entry>> {
-    if !is_visible(item.visible.as_ref(), user).await? {
+    if (user.is_none() && matches!(item.target, Target::Using(_))) || !is_visible(item.visible.as_ref(), user).await? {
         return Ok(None);
     }
     let entry = match item.registered() {
@@ -1068,8 +1079,9 @@ async fn item_entry<U: PanelUser>(
     }))
 }
 
-/// The navigation as `user` may see it, empty in a panel `without_navigation`: the one that the
-/// panel's [`navigation_using`](Panel::navigation_using) builds for them, or else the panel's own,
+/// The navigation as `user` may see it, or a guest when `user` is `None`, empty in a panel
+/// `without_navigation`: the one that the panel's [`navigation_using`](Panel::navigation_using)
+/// builds for a user, or else, and for a guest, the panel's own,
 /// where the items of the resources and pages come in the panel's order, each in place of the item
 /// that the panel adds for it, then the panel's other items. The items without a group lead, in a
 /// group without a label, then the declared groups in their order, then any other group in the order
@@ -1078,16 +1090,16 @@ async fn item_entry<U: PanelUser>(
 /// may see is left out.
 pub(crate) async fn navigation<U: PanelUser>(
     panel: &Panel<U>,
-    user: &U,
+    user: Option<&U>,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
     if panel.shell.without_navigation {
         return Ok(Vec::new());
     }
-    if let Some(build) = &panel.navigation_using {
+    if let (Some(build), Some(user)) = (&panel.navigation_using, user) {
         let builder = build(NavigationBuilder::new(), user);
         let mut entries = Vec::new();
         for (group, item) in &builder.items {
-            if let Some(mut entry) = item_entry(panel, user, item).await? {
+            if let Some(mut entry) = item_entry(panel, Some(user), item).await? {
                 entry.group = group.clone();
                 entries.push(entry);
             }
@@ -1120,8 +1132,8 @@ pub(crate) async fn navigation<U: PanelUser>(
 }
 
 /// The item of the panel's Activity page, for the users whom its ability allows.
-async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<Entry>> {
-    let Some(ability) = panel.activity_log.as_ref().and_then(|log| log.page.as_ref()) else {
+async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
+    let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
         return Ok(None);
     };
     if !ability.check(user).await?.allowed() {
@@ -1201,7 +1213,7 @@ async fn item_badge<U: PanelUser>(
     user: &U,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
-    if !is_visible(item.visible.as_ref(), user).await? {
+    if !is_visible(item.visible.as_ref(), Some(user)).await? {
         return Ok(None);
     }
     let badge = match (
@@ -1213,7 +1225,7 @@ async fn item_badge<U: PanelUser>(
             let Some(badge) = resource.navigation_badge(user) else {
                 return Ok(None);
             };
-            if !resource.can_view_any(user).await? {
+            if !resource.can_view_any(Some(user)).await? {
                 return Ok(None);
             }
             badge.await?
@@ -1230,7 +1242,7 @@ async fn item_badge<U: PanelUser>(
         (None, None) => None,
     };
     match badge {
-        Some(Badge(badge)) => Ok(Some((item.url_for(panel, user)?, badge))),
+        Some(Badge(badge)) => Ok(Some((item.url_for(panel, Some(user))?, badge))),
         None => Ok(None),
     }
 }
@@ -1262,7 +1274,7 @@ pub(crate) async fn badges<U: PanelUser>(
         let Some(badge) = resource.navigation_badge(user) else {
             continue;
         };
-        if resource.can_view_any(user).await?
+        if resource.can_view_any(Some(user)).await?
             && let Some(Badge(badge)) = badge.await?
         {
             badges.insert(resource_url(panel, &**resource), badge);
@@ -1300,7 +1312,7 @@ pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> larav
         for resource in &panel.resources {
             if resource.should_register_navigation()
                 && resource.navigation_badge(&user).is_some()
-                && resource.can_view_any(&user).await?
+                && resource.can_view_any(Some(&user)).await?
             {
                 listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
             }

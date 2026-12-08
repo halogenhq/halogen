@@ -274,7 +274,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
             ) else {
                 continue;
             };
-            if !related.can_view_any(user).await? {
+            if !related.can_view_any(Some(user)).await? {
                 continue;
             }
             let label = match value {
@@ -366,7 +366,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
                 let Some((_, related)) = self.related(panel).into_iter().find(|(name, _)| *name == field) else {
                     return Err(laravel::abort(404));
                 };
-                if !related.can_view_any(user).await? {
+                if !related.can_view_any(Some(user)).await? {
                     return Err(laravel::abort(403));
                 }
                 let mut options: RecordOptions = options.clone();
