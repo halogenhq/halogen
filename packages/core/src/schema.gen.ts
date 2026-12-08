@@ -451,7 +451,11 @@ breadcrumbs?: Array<Breadcrumb>,
  * A record page's sub-navigation, the pages of its record that the user may open, or a cluster's
  * page's, the cluster's members that the user may open.
  */
-subNavigation?: Array<SubNavigationItem>, } & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * The page's discussion, when it has one.
+ */
+discussion?: Discussion | null, } & WidgetData;
 
 /**
  * The props of a resource's list, `Halogen/Resources/Index`.
@@ -683,7 +687,11 @@ subNavigation?: Array<SubNavigationItem>,
  * The name of the record's presence channel without its `presence-` prefix, in a panel that
  * broadcasts: the form shows who else has the record open, and the field each of them is in.
  */
-presence?: string | null, } & RelationManagerTables & WidgetData;
+presence?: string | null,
+/**
+ * The record's discussion, for a user who may read it, when the resource has one.
+ */
+discussion?: Discussion | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -776,7 +784,11 @@ activity?: ActivityPage | null,
 /**
  * The panel's Activity page filtered by the record, when the user may open it.
  */
-activityUrl?: string | null, } & RelationManagerTables & WidgetData;
+activityUrl?: string | null,
+/**
+ * The record's discussion, for a user who may read it, when the resource has one.
+ */
+discussion?: Discussion | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's page of its related records, `Halogen/Resources/Related`: one relation
@@ -939,6 +951,137 @@ masked?: boolean,
  * The form's field, which formats both values as the record's View page would.
  */
 component?: Component | null, };
+
+/**
+ * What a record's View and edit pages, and a page with a discussion, tell its Discussion button: where
+ * the discussion answers, and the newest message, which a new message changes. In a panel that
+ * broadcasts, the prop is live on the context's channel, which carries the IDs of the messages alone.
+ */
+export type Discussion = {
+/**
+ * The discussion's URL: `{panel}/{resource}/{key}/discussion`, or `{panel}/{page}/discussion`.
+ */
+url: string,
+/**
+ * The ID of the newest message that the user may read, a ULID, which orders the messages: none
+ * before the first message.
+ */
+latest?: string | null,
+/**
+ * Whether the user may post and reply: the policy's `discuss`, which defaults to `view`.
+ */
+canPost?: boolean,
+/**
+ * How often the open sheet asks for new messages, in seconds, in a panel that doesn't broadcast:
+ * none when the prop is live.
+ */
+pollingInterval?: number | null, };
+
+/**
+ * A user as a discussion shows them, its messages' authors and the people that the mention picker
+ * offers: what the panel shows of them, never their email address.
+ */
+export type DiscussionUser = {
+/**
+ * The ID that the session stores.
+ */
+id: number | string,
+/**
+ * The user's name.
+ */
+name: string,
+/**
+ * The URL of the user's avatar, when they have one.
+ */
+avatarUrl?: string | null, };
+
+/**
+ * A message of a discussion, as a reader sees it.
+ */
+export type DiscussionMessage = {
+/**
+ * The message's ID, a ULID.
+ */
+id: string,
+/**
+ * The message that this one replies to, which is never a reply itself.
+ */
+parentId?: string | null,
+/**
+ * Who wrote it: none once their account is gone.
+ */
+author?: DiscussionUser | null,
+/**
+ * Whether the reader wrote it.
+ */
+isOwn?: boolean,
+/**
+ * The Markdown as written, which only a reader who may edit the message receives, for its editor.
+ */
+body?: string | null,
+/**
+ * The Markdown rendered on the server and sanitized with the rich editor's allow-list, without raw
+ * HTML: empty once the message is deleted.
+ */
+bodyHtml: string,
+/**
+ * When it was posted, in RFC 3339.
+ */
+createdAt: string,
+/**
+ * When its author last edited it, in RFC 3339.
+ */
+editedAt?: string | null,
+/**
+ * Whether it was deleted, which leaves its place among its replies.
+ */
+deleted?: boolean,
+/**
+ * Whether the reader may edit it: its author.
+ */
+canEdit?: boolean,
+/**
+ * Whether the reader may delete it: its author, or a moderator.
+ */
+canDelete?: boolean, };
+
+/**
+ * A page of a discussion, which `GET {context}/discussion` answers: its messages, oldest first, up to
+ * the newest, or up to the message before which the request asked.
+ */
+export type DiscussionThread = {
+/**
+ * The page's messages, oldest first.
+ */
+messages: Array<DiscussionMessage>,
+/**
+ * The cursor of the page of older messages, the ID of the oldest of this one: none when there are
+ * no older messages.
+ */
+before?: string | null,
+/**
+ * How many messages of the others came after the one that the request said the reader saw last.
+ */
+unread: number,
+/**
+ * Whether the reader may post and reply.
+ */
+canPost?: boolean, };
+
+/**
+ * What a post or an edit answers: the message as its author sees it, and the users whom it
+ * mentioned and who weren't notified, since they may not read the discussion, or don't exist, by the
+ * IDs that the request sent.
+ */
+export type DiscussionPosted = {
+/**
+ * The message.
+ */
+message: DiscussionMessage,
+/**
+ * The mentioned users who weren't notified.
+ */
+unnotified: Array<number | string>, };
 
 /**
  * The data of a page's widgets, each under its prop, which loads apart from the page.

@@ -116,6 +116,9 @@ pub struct PagesShowProps {
     /// page's, the cluster's members that the user may open.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sub_navigation: Vec<SubNavigationItem>,
+    /// The page's discussion, when it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub discussion: Option<crate::Discussion>,
     /// The data of each widget, under its prop; a prop of any other name is refused.
     #[serde(flatten)]
     pub widgets: WidgetData,

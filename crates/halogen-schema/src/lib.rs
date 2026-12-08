@@ -39,6 +39,7 @@ mod color;
 mod components;
 #[cfg(test)]
 mod corpus;
+mod discussion;
 mod expr;
 mod flash;
 mod form_state;
@@ -60,6 +61,7 @@ pub use action::{
 pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityPage};
 pub use color::Color;
 pub use components::*;
+pub use discussion::{Discussion, DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser};
 pub use expr::{Expr, Operand};
 pub use flash::{Conflict, Flash};
 pub use form_state::{FieldPatch, FormActionResult, FormStatePatch};
