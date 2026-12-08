@@ -123,6 +123,26 @@ pub struct SharedProps {
     /// since the last visit, once: only a user who ran one has them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub queued_runs: Option<Vec<QueuedRun>>,
+    /// The user's other tenants, once the tenant menu asks for them as it opens, so that a visit never
+    /// reads the user's memberships: only a panel with a tenant switcher has them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenants: Option<Vec<TenantItem>>,
+}
+
+/// One of the user's tenants in the tenant menu, which leads to the page that the user is on, under that
+/// tenant.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct TenantItem {
+    /// The tenant's name.
+    pub name: String,
+    /// The tenant's avatar, or none for its initials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// The page that the user is on, under this tenant, or the tenant's home where that page has no
+    /// counterpart, as for a record of the current tenant.
+    pub url: String,
 }
 
 /// A run of a queued action that the user started, as the pages show its progress.
