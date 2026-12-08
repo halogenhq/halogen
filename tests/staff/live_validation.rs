@@ -6,6 +6,7 @@ use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -17,7 +18,7 @@ async fn a_taken_email_shows_its_error_before_the_save(app: Application) -> lara
     let validate = |email: &str| {
         app.halogen()
             .store::<StaffResource>(FormData::new().set(User::name, "").set(User::email, email))
-            .acting_as(&admin)
+            .acting_as_staff(&admin)
             .header("accept", "application/json")
             .header("precognition", "true")
             .header("precognition-validate-only", "email")

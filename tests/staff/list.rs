@@ -10,6 +10,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, Queries, names, staff};
 
 /// The names of the list's columns, as `user` receives them.
@@ -50,7 +51,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .sort(User::name, SortDirection::Desc)
         .query([("page", "1")])
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .resource::<StaffResource>()
@@ -72,7 +73,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
         .search("ann")
         .filter_named("verified", false)
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -82,7 +83,7 @@ async fn staff_are_listed_with_search_sort_filter_and_pages(app: Application) ->
     app.halogen()
         .sort(User::password, SortDirection::Asc)
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("records.data.0.name", "Zelda");
@@ -103,7 +104,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
     app.halogen()
         .query([("page", 999)])
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("records.current_page", 2)
@@ -130,7 +131,7 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
         .halogen()
         .search("Freelancer")
         .index::<StaffResource>()
-        .acting_as(&masthead.admin)
+        .acting_as_staff(&masthead.admin)
         .await
         .assert_halogen();
     let shown = columns(&page);
@@ -164,7 +165,7 @@ async fn only_admins_see_what_the_magazine_paid_each_writer(app: Application) ->
             .halogen()
             .search("Freelancer")
             .index::<StaffResource>()
-            .acting_as(member)
+            .acting_as_staff(member)
             .await
             .assert_halogen();
         assert!(!columns(&page).contains(&"posts_sum_fee".to_owned()));
@@ -181,7 +182,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
 
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(editor)
+        .acting_as_staff(editor)
         .await
         .assert_halogen()
         .equals("canCreate", false)
@@ -190,7 +191,7 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
         .equals(&format!("can.{}", admin.id), ["view"]);
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(admin)
+        .acting_as_staff(admin)
         .await
         .assert_halogen()
         .equals("canCreate", true)
@@ -204,19 +205,19 @@ async fn the_list_tells_what_each_role_may_do_to_each_member(app: Application) -
     let author = &masthead.author;
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(author)
+        .acting_as_staff(author)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
         .assert_can_see_table_records([author.id]);
     app.halogen()
         .show::<StaffResource>(editor.id)
-        .acting_as(author)
+        .acting_as_staff(author)
         .await
         .assert_not_found();
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&masthead.moderator)
+        .acting_as_staff(&masthead.moderator)
         .await
         .assert_forbidden();
     Ok(())
@@ -231,7 +232,7 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
     // The policy denies it, so the row doesn't offer it: a forced request is forbidden.
     app.halogen()
         .call_action::<StaffResource, DeleteAction>(admin.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .from("/admin/staff")
         .await
         .assert_forbidden();
@@ -240,12 +241,12 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
     let deleted = app
         .halogen()
         .call_action::<StaffResource, DeleteAction>(leaving.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await;
     deleted.assert_redirect_to("/admin/staff");
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .with_cookies_from(&deleted)
         .await
         .assert_halogen()
@@ -254,13 +255,13 @@ async fn staff_are_deleted_one_by_one_or_from_the_selection(app: Application) ->
     app.assert_database_missing("users", json!({ "id": leaving.id })).await;
     app.halogen()
         .call_action::<StaffResource, DeleteAction>(424242, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_not_found();
 
     app.halogen()
         .call_bulk_action::<StaffResource, DeleteBulkAction>([departed.id, admin.id], ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .from("/admin/staff")
         .follow_redirects()
         .await
@@ -281,7 +282,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     // `before_delete` halts the delete that would take their post with them.
     app.halogen()
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .from("/admin/staff")
         .follow_redirects()
         .await
@@ -296,7 +297,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     // A bulk delete skips them, and deletes the others.
     app.halogen()
         .call_bulk_action::<StaffResource, DeleteBulkAction>([writer.id, departed.id], ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .from("/admin/staff")
         .follow_redirects()
         .await
@@ -308,7 +309,7 @@ async fn a_writer_with_posts_is_deleted_once_they_are_handed_over(app: Applicati
     Post::find_or_fail(post.id).await?.update().user_id(admin.id).await?;
     app.halogen()
         .call_action::<StaffResource, DeleteAction>(writer.id, ())
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_redirect_to("/admin/staff");
     app.assert_database_missing("users", json!({ "id": writer.id })).await;
@@ -324,7 +325,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
         .halogen()
         .search("tess@example.com")
         .index::<StaffResource>()
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     index
@@ -350,7 +351,7 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
     let edit = app
         .halogen()
         .edit::<StaffResource>(tess.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen();
     edit.equals("record.name", "Tess")
@@ -364,17 +365,18 @@ async fn pages_receive_only_the_attributes_they_show(app: Application) -> larave
             "categories",
             "email",
             "id",
+            "multi_factor_authentication",
             "name",
             "role",
             "timezone",
             "version"
         ],
-        "the form's fields, without the passwords, and the record's version"
+        "the form's fields and entries, without the passwords, and the record's version"
     );
 
     app.halogen()
         .edit::<StaffResource>(tess.id)
-        .acting_as(&staff(Role::Editor).await?)
+        .acting_as_staff(&staff(Role::Editor).await?)
         .await
         .assert_halogen()
         .equals("record.name", "Tess")

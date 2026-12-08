@@ -4,7 +4,7 @@
 // usual.
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './support';
+import { expect, passChallenge, test } from './support';
 
 /** Submits the login form with `password`, and waits for the panel's answer. */
 async function attempt(page: Page, password: string) {
@@ -41,5 +41,6 @@ test('the sixth failed login keeps the form and names the wait', async ({ page }
     const seconds = Number((await wait.textContent())?.match(/\d+/)?.[0]);
     await page.waitForTimeout((seconds + 1) * 1000);
     await attempt(page, 'password');
+    await passChallenge(page);
     await page.waitForURL('/admin');
 });

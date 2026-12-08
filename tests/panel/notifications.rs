@@ -7,6 +7,7 @@ use halogen::Notification;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, names};
 
 async fn notify(user: &User, title: &str) -> laravel::Result<()> {
@@ -15,7 +16,7 @@ async fn notify(user: &User, title: &str) -> laravel::Result<()> {
 
 /// The ID of the user's notification with `title`, as the drawer reads it.
 async fn id_of(app: &Application, user: &User, title: &str) -> String {
-    let page = app.get("/admin").acting_as(user).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(user).await.assert_halogen();
     let drawer = page.reload_only(&["databaseNotifications"]).await;
     let notifications = drawer
         .prop("databaseNotifications.data")
@@ -31,7 +32,7 @@ async fn id_of(app: &Application, user: &User, title: &str) -> String {
 
 /// The user's unread count, as the bell shows it.
 async fn unread(app: &Application, user: &User) -> u64 {
-    let page = app.get("/admin").acting_as(user).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(user).await.assert_halogen();
     page.prop("unreadDatabaseNotificationsCount")
         .and_then(|count| count.as_u64())
         .expect("the page has the unread count")
@@ -47,7 +48,7 @@ async fn the_bell_counts_the_unread_and_the_drawer_pages_through_the_users_own(
     notify(&ann, "Second").await?;
     notify(&bob, "Bob's").await?;
 
-    let page = app.get("/admin").acting_as(&ann).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&ann).await.assert_halogen();
     page.equals("panel.databaseNotifications", json!({ "pollingInterval": 30_000 }))
         .equals("unreadDatabaseNotificationsCount", 2)
         .missing("databaseNotifications");
@@ -64,7 +65,7 @@ async fn the_bell_counts_the_unread_and_the_drawer_pages_through_the_users_own(
     assert_eq!(scroll.metadata.page_name, "notifications");
     assert_eq!(scroll.metadata.next_page, None);
 
-    let bobs = app.get("/admin").acting_as(&bob).await.assert_halogen();
+    let bobs = app.get("/admin").acting_as_staff(&bob).await.assert_halogen();
     bobs.equals("unreadDatabaseNotificationsCount", 1)
         .reload_only(&["databaseNotifications"])
         .await
@@ -80,7 +81,7 @@ async fn the_drawer_pages_by_cursor(app: Application) -> laravel::Result<()> {
         notify(&ann, &format!("Notification {index}")).await?;
     }
 
-    let page = app.get("/admin").acting_as(&ann).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&ann).await.assert_halogen();
     let drawer = page.reload_only(&["databaseNotifications"]).await;
     drawer.has_count("databaseNotifications.data", 20);
     let next = drawer.page().metadata.scroll_props["databaseNotifications"]
@@ -91,7 +92,7 @@ async fn the_drawer_pages_by_cursor(app: Application) -> laravel::Result<()> {
 
     let url = format!("/admin?notifications={}", next.as_str().unwrap_or_default());
     app.get(&url)
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_halogen()
         .reload_only(&["databaseNotifications"])
@@ -116,7 +117,7 @@ async fn an_unverified_staff_member_gets_no_notifications(app: Application) -> l
     // The prompt, which an unverified user may reach, gives neither prop, even when a partial reload asks.
     let forced = app
         .get("/admin/verify-email")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .header("x-inertia-partial-component", "Halogen/Auth/EmailVerificationPrompt")
@@ -133,7 +134,7 @@ async fn an_unverified_staff_member_gets_no_notifications(app: Application) -> l
         .missing("unreadDatabaseNotificationsCount")
         .missing("navigationBadges");
     app.get("/admin/verify-email")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .await
         .assert_halogen()
         .equals("panel.navigation", json!([]))
@@ -152,7 +153,7 @@ async fn a_user_marks_removes_and_clears_their_notifications(app: Application) -
 
     app.patch(&url)
         .json(json!({ "read": true }))
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .submitted_from("/admin/posts")
         .await
         .assert_redirect_to("/admin/posts");
@@ -160,28 +161,28 @@ async fn a_user_marks_removes_and_clears_their_notifications(app: Application) -
 
     app.patch(&url)
         .json(json!({ "read": false }))
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .submitted_from("/admin")
         .await
         .assert_redirect_to("/admin");
     assert_eq!(unread(&app, &ann).await, 2);
 
     app.delete(&url)
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .submitted_from("/admin")
         .await
         .assert_redirect_to("/admin");
     assert_eq!(DatabaseNotification::query().count().await?, 1);
 
     app.patch("/admin/database-notifications")
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .submitted_from("/admin")
         .await
         .assert_redirect_to("/admin");
     assert_eq!(unread(&app, &ann).await, 0);
 
     app.delete("/admin/database-notifications")
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .submitted_from("/admin")
         .await
         .assert_redirect_to("/admin");
@@ -199,22 +200,22 @@ async fn another_users_notification_is_missing_and_left_as_it_is(app: Applicatio
 
     app.patch(&url)
         .json(json!({ "read": true }))
-        .acting_as(&bob)
+        .acting_as_staff(&bob)
         .await
         .assert_not_found();
-    app.delete(&url).acting_as(&bob).await.assert_not_found();
+    app.delete(&url).acting_as_staff(&bob).await.assert_not_found();
     app.patch("/admin/database-notifications/not-a-ulid")
         .json(json!({ "read": true }))
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_not_found();
     // Marking or clearing all of Bob's leaves Ann's.
     app.patch("/admin/database-notifications")
-        .acting_as(&bob)
+        .acting_as_staff(&bob)
         .await
         .assert_redirect();
     app.delete("/admin/database-notifications")
-        .acting_as(&bob)
+        .acting_as_staff(&bob)
         .await
         .assert_redirect();
 
@@ -231,7 +232,7 @@ async fn a_change_without_read_is_invalid_and_a_guest_is_sent_to_log_in(app: App
 
     app.patch(&url)
         .json(json!({}))
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .await
         .assert_unprocessable()
         .assert_invalid(&["read"]);

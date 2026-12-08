@@ -9,7 +9,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::staff;
+use crate::support::ActingAsStaff;
+use crate::support::{pass_challenge, staff};
 
 #[laravel::test]
 async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()> {
@@ -18,7 +19,7 @@ async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()
 
     app.halogen()
         .index::<StaffResource>()
-        .acting_as(&tess)
+        .acting_as_staff(&tess)
         .await
         .assert_halogen()
         .equals(
@@ -37,12 +38,12 @@ async fn panel_pages_are_encrypted_in_the_history(app: Application) -> laravel::
     let admin = staff(Role::Admin).await?;
     let colleague = staff(Role::Editor).await?;
 
-    let index = app.halogen().index::<StaffResource>().acting_as(&admin).await;
+    let index = app.halogen().index::<StaffResource>().acting_as_staff(&admin).await;
     assert!(index.assert_inertia().page().encrypt_history);
     let edit = app
         .halogen()
         .edit::<StaffResource>(colleague.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await;
     assert!(edit.assert_inertia().page().encrypt_history);
     assert!(app.get("/admin/login").await.assert_inertia().page().encrypt_history);
@@ -56,11 +57,12 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
         .post("/admin/login")
         .json(json!({ "email": editor.email, "password": "password" }))
         .await;
-    login.assert_redirect_to("/admin");
-    let dashboard = app.get("/admin").with_cookies_from(&login).await;
+    let session = pass_challenge(&app, &login, &editor).await;
+    session.assert_redirect_to("/admin");
+    let dashboard = app.get("/admin").with_cookies_from(&session).await;
     assert!(!dashboard.assert_inertia().page().clear_history);
 
-    let logout = app.post("/admin/logout").with_cookies_from(&login).await;
+    let logout = app.post("/admin/logout").with_cookies_from(&session).await;
     logout.assert_redirect_to("/admin/login");
     let page = app.get("/admin/login").with_cookies_from(&logout).await;
     assert!(page.assert_inertia().page().clear_history);
@@ -78,7 +80,7 @@ async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -
 
     app.halogen()
         .edit::<StaffResource>(colleague.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("headerActions.0.name", "view")
@@ -87,7 +89,7 @@ async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -
     // Nobody deletes themselves.
     app.halogen()
         .edit::<StaffResource>(admin.id)
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .assert_record_action_hidden::<DeleteAction>(admin.id);

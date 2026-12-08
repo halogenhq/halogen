@@ -1,4 +1,9 @@
+use halogen::auth::{
+    AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication, HasPasskeys, Passkey,
+};
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
+use laravel::crypt::Encrypted;
+use laravel::db::Json;
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
@@ -46,9 +51,18 @@ impl Role {
     }
 }
 
-/// A member of the magazine's staff, who logs in to the panel.
+/// A member of the magazine's staff, who logs in to the panel with their password and a second factor:
+/// a code from their authenticator app, with recovery codes for a lost phone, a code by email, or a
+/// passkey.
 #[model]
-#[derive(Authenticatable, MustVerifyEmail)]
+#[derive(
+    Authenticatable,
+    MustVerifyEmail,
+    HasAppAuthentication,
+    HasAppAuthenticationRecovery,
+    HasEmailAuthentication,
+    HasPasskeys,
+)]
 pub struct User {
     pub id: i64,
     pub name: String,
@@ -71,6 +85,21 @@ pub struct User {
     pub timezone: Option<String>,
     /// The token of the magazine's own API, which only admins see and rotate in the panel.
     pub api_token: Option<String>,
+    /// The secret of the staff member's authenticator app, encrypted, while app authentication is on.
+    #[serde(skip)]
+    pub app_authentication_secret: Option<Encrypted<String>>,
+    /// The last time step whose code passed, so that a code passes once.
+    #[serde(skip)]
+    pub app_authentication_last_step: Option<i64>,
+    /// The hashes of the unused recovery codes, encrypted.
+    #[serde(skip)]
+    pub app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>,
+    /// Whether the panel mails the staff member a code as they log in.
+    #[default]
+    pub has_email_authentication: bool,
+    /// The passkeys that the staff member registered on their profile.
+    #[serde(skip)]
+    pub passkeys: Option<Json<Vec<Passkey>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
@@ -106,6 +135,12 @@ impl User {
 
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
+    }
+
+    /// Whether the staff member turned a second factor on, which the Staff form's Security tab shows
+    /// their colleagues.
+    pub fn has_multi_factor_authentication(&self) -> bool {
+        self.app_authentication_secret().is_some() || self.has_email_authentication() || !self.passkeys().is_empty()
     }
 
     /// The URL of the staff member's portrait, which the `public` disk serves under `/storage`.
@@ -165,6 +200,18 @@ impl UserPolicy {
         user.is_admin()
     }
 
+    /// Turns a colleague's second factors off, for someone who lost their phone and their recovery
+    /// codes. Staff manage their own on their profile.
+    pub fn reset_multi_factor_authentication(user: &User, member: &User) -> Access {
+        if user.id == member.id {
+            Access::deny("Manage your own on your profile.")
+        } else if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins reset multi-factor authentication.")
+        }
+    }
+
     /// Sees and rotates the staff's API tokens, such as a departing writer's.
     pub fn manage_api_tokens(user: &User) -> Access {
         match user.is_admin() {
@@ -177,7 +224,7 @@ impl UserPolicy {
 #[factory(User)]
 pub struct UserFactory;
 
-/// A verified editor, unless a state says otherwise.
+/// A verified editor who set up their authenticator app, unless a state says otherwise.
 impl UserFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
         create!(User {
@@ -186,11 +233,17 @@ impl UserFactory {
             email_verified_at: laravel::now(),
             password: "password",
             role: Role::Editor,
+            app_authentication_secret: AppAuthentication::<User>::generate_secret(),
         })
     }
 
     pub fn unverified(self) -> Self {
         self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    }
+
+    /// A staff member who hasn't set a second factor up yet, as a new hire.
+    pub fn without_multi_factor_authentication(self) -> Self {
+        self.state(|user, _| user.app_authentication_secret(None::<String>))
     }
 
     pub fn role(self, role: Role) -> Self {

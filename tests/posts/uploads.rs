@@ -15,12 +15,13 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
     app.post("/admin/uploads")
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", field)])
         .attach("file", file)
@@ -54,7 +55,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
     let page = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen();
     let field = page.form_field("cover");
@@ -80,7 +81,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -104,7 +105,7 @@ async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<
     // `after_delete` takes the cover off the private disk, and the post's alone.
     app.halogen()
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to("/admin/posts");
     local.assert_missing("covers/gone.png").await;
@@ -128,7 +129,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
                 .set(Post::title, "Still covered")
                 .set(Post::cover, "covers/old.png"),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     local.assert_exists("covers/old.png").await;
@@ -137,7 +138,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
     let cover = token(&uploaded);
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
@@ -148,7 +149,7 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, None))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
@@ -175,7 +176,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
                 post.id,
                 json!({ "title": post.title, "cover": cover, "cover_licensed": true }),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -184,7 +185,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
             .store_raw::<PostResource>(
                 json!({ "user_id": editor.id, "title": "New", "cover": cover, "cover_licensed": true }),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
             .await
             .assert_unprocessable();
@@ -207,7 +208,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     // Another session, such as another user's, can't submit it.
     app.halogen()
         .update::<PostResource>(post.id, with_cover(&cover))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .header("accept", "application/json")
         .await
         .assert_unprocessable();
@@ -215,7 +216,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
     app.travel(25.hours());
     app.halogen()
         .update::<PostResource>(post.id, with_cover(&cover))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -245,7 +246,7 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
                     .set(Post::cover, &cover)
                     .set(Post::cover_licensed, true),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .with_cookies_from(&uploaded)
             .into_future()
     };
@@ -342,7 +343,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -363,7 +364,7 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     let edit = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     // The path holds a dot, so it is read by key rather than through a dotted path.
@@ -378,7 +379,7 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
     let index = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let listed = index
@@ -402,7 +403,7 @@ async fn a_contributor_gets_no_preview_of_a_licensed_cover(app: Application) -> 
 
     app.halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .equals("record.cover", "covers/private.png")
@@ -426,7 +427,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     let page = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen();
     let content = page.form_field("content");
@@ -442,7 +443,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
             "title": "Illustrated",
             "content": format!(r#"<p onclick="steal()">See:<script>alert(1)</script></p><img src="blob:preview" alt="Diagram" data-id="{image}">"#),
         }))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_contains("/edit");
@@ -464,7 +465,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     let edit = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen();
     let url = edit
@@ -482,7 +483,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
                 other.id,
                 json!({ "title": other.title, "content": format!(r#"<img data-id="{id}">"#) }),
             )
-            .acting_as(&author)
+            .acting_as_staff(&author)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -490,7 +491,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     }
     app.halogen()
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "content": "<p>Gone</p>" }))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     local.assert_missing(path).await;
@@ -501,7 +502,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 async fn upload_for(app: &Application, user: &User, field: &str, record: i64, file: Attachment) -> TestResponse {
     let record = record.to_string();
     app.post("/admin/uploads")
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", field), ("record", &record)])
         .attach("file", file)
@@ -581,7 +582,7 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
                 .set(Post::cover, &cover)
                 .set(Post::cover_licensed, true),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .with_cookies_from(&first)
         .await
         .assert_redirect_contains("/edit");

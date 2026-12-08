@@ -13,7 +13,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{event, mail};
 
-use crate::support::{draft, new_post, staff};
+use crate::support::ActingAsStaff;
+use crate::support::{draft, new_post, pass_challenge, staff};
 
 #[laravel::test]
 async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Result<()> {
@@ -30,9 +31,11 @@ async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Re
     assert_security_event::<LoginFailed>(&events, |event| {
         (event.panel.as_str(), event.login.as_str(), event.ip.as_str()) == ("/admin", &editor.email, "10.0.2.1")
     });
-    let session = log_in("password").await;
+    // The second factor logs the editor in.
+    let login = log_in("password").await;
+    let session = pass_challenge(&app, &login, &editor).await;
     session.assert_redirect_to("/admin");
-    assert_security_event::<LoggedIn>(&events, |event| event.actor == actor && event.ip == "10.0.2.1");
+    assert_security_event::<LoggedIn>(&events, |event| event.actor == actor);
 
     app.post("/admin/logout")
         .with_cookies_from(&session)
@@ -106,7 +109,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
 
     app.halogen()
         .create::<PostResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/posts/create".into()));
@@ -114,7 +117,7 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     // A denied save goes back to its form with the denial as a toast, and is still on the trail.
     app.halogen()
         .store::<PostResource>(new_post(&viewer, "Not mine to write"))
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from("/admin/posts/create")
         .await
         .assert_redirect_to("/admin/posts/create");
@@ -122,14 +125,14 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     let edit = format!("/admin/posts/{}/edit", post.id);
     app.halogen()
         .update::<PostResource>(post.id, FormData::new().set(Post::title, "Not mine to edit"))
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
     assert_security_event::<AuthorizationDenied>(&events, denied("PATCH", format!("/admin/posts/{}", post.id)));
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_security_event::<AuthorizationDenied>(

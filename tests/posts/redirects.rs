@@ -12,6 +12,7 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{Masthead, draft, new_post, staff};
 
 /// Retitles `post` from the post form, as `editor`.
@@ -19,7 +20,7 @@ async fn retitle(app: &Application, editor: &app::models::User, post: &Post, tit
     let post = Post::find_or_fail(post.id).await?;
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title))
-        .acting_as(editor)
+        .acting_as_staff(editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -127,7 +128,7 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
         let edit = app.halogen().edit_url::<PostResource>(mine.id);
         app.halogen()
             .update::<PostResource>(mine.id, edit_of(&mine).set(Post::title, title))
-            .acting_as(&masthead.contributor)
+            .acting_as_staff(&masthead.contributor)
             .from(&edit)
             .follow_redirects()
             .await
@@ -135,7 +136,7 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
             .assert_notified(Status::Danger, &refusal);
         app.halogen()
             .store::<PostResource>(new_post(&masthead.contributor, title))
-            .acting_as(&masthead.contributor)
+            .acting_as_staff(&masthead.contributor)
             .from("/admin/posts/create")
             .follow_redirects()
             .await
@@ -155,7 +156,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
 
     for (role, user) in masthead.members() {
-        let list = app.halogen().index::<RedirectResource>().acting_as(user).await;
+        let list = app.halogen().index::<RedirectResource>().acting_as_staff(user).await;
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
@@ -176,7 +177,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::to_path, "/about")
                 .set(Redirect::status, RedirectStatus::PermanentRedirect),
         )
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -192,7 +193,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
             link: "/about-us/".to_owned(),
         })
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -205,7 +206,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                     .set(Redirect::from_path, from)
                     .set(Redirect::to_path, "/about"),
             )
-            .acting_as(&masthead.editor)
+            .acting_as_staff(&masthead.editor)
             .header("accept", "application/json")
             .await;
         refused.assert_status(422);
@@ -217,7 +218,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
                 .set(Redirect::from_path, "/sponsors")
                 .set(Redirect::to_path, "/about"),
         )
-        .acting_as(&masthead.viewer)
+        .acting_as_staff(&masthead.viewer)
         .from("/admin/website/redirects")
         .follow_redirects()
         .await
@@ -235,7 +236,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     let check = |link: &str, user| {
         app.halogen()
             .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
-            .acting_as(user)
+            .acting_as_staff(user)
     };
 
     check(
@@ -260,7 +261,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
 
     app.halogen()
         .page::<CheckLinkPage>()
-        .acting_as(&masthead.editor)
+        .acting_as_staff(&masthead.editor)
         .await
         .assert_halogen()
         .equals("record.post_links", "/posts/{slug}")
@@ -268,7 +269,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
     for user in [&masthead.author, &masthead.moderator] {
         app.halogen()
             .page::<CheckLinkPage>()
-            .acting_as(user)
+            .acting_as_staff(user)
             .await
             .assert_forbidden();
         check("/posts/rust-in-2026", user).await.assert_forbidden();
@@ -286,7 +287,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
         app.halogen()
             .search(search)
             .index::<RedirectResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
 
     found("/posts/pho")
@@ -316,7 +317,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
         .halogen()
         .sort(Redirect::from_path, SortDirection::Asc)
         .index::<RedirectResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let paths: Vec<&str> = sorted

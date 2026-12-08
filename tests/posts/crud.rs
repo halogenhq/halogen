@@ -11,6 +11,7 @@ use laravel::testing::prelude::*;
 use serde_json::Map;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft};
 
 #[laravel::test]
@@ -25,7 +26,7 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .search("quill")
         .sort(Post::title, SortDirection::Desc)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Index")
@@ -46,7 +47,7 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
     app.halogen()
         .filter(Post::published, true)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(1)
@@ -56,7 +57,7 @@ async fn posts_are_listed_with_search_sort_and_filters(app: Application) -> lara
         .filter(Post::stage, Stage::Draft)
         .sort(Post::title, SortDirection::Asc)
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_count_table_records(2)
@@ -71,7 +72,7 @@ async fn the_newsroom_lists_posts_first(app: Application) -> laravel::Result<()>
     let page = app
         .halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let navigation = page.prop("panel.navigation").and_then(|groups| groups.as_array());
@@ -118,7 +119,7 @@ async fn posts_are_created_through_the_model_hooks_and_events(app: Application) 
             "published_at": "2026-12-02T10:00:00Z",
             "lock_version": 99,
         }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -144,20 +145,20 @@ async fn posts_are_validated_before_anything_is_written(app: Application) -> lar
 
     app.halogen()
         .store::<PostResource>(FormData::new().set(Post::excerpt, "No title"))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .submitted_from("/admin/posts/create")
         .await
         .assert_redirect_back_with_errors(&["title"]);
 
     app.halogen()
         .store_raw::<PostResource>(json!({ "title": "Typed", "reading_time": "nope" }))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_unprocessable()
         .assert_invalid(&["reading_time"]);
     app.halogen()
         .store_raw::<PostResource>(json!({ "title": "Typed", "published": "yes" }))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_unprocessable()
         .assert_invalid(&["published"]);
@@ -178,7 +179,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 
     app.halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen()
         .component("Halogen/Resources/Edit")
@@ -194,7 +195,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
                 .set(Post::slug, "ignored")
                 .set(Post::published_at, None),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -210,7 +211,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&updated).set(Post::excerpt, None))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     assert_eq!(
@@ -222,19 +223,19 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
     // Moderators read the posts but write none.
     app.halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     let denied = app
         .halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Hijacked"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/posts")
         .await;
     denied.assert_redirect_to("/admin/posts");
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&denied)
         .await
         .assert_halogen()
@@ -243,7 +244,7 @@ async fn posts_are_updated_through_the_model_hooks_under_policy(app: Application
         .await;
     app.halogen()
         .edit::<PostResource>("not-a-key")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_not_found();
     Ok(())
@@ -260,7 +261,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(published.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .await
         .assert_forbidden()
@@ -268,7 +269,7 @@ async fn a_published_post_is_unpublished_before_it_is_deleted(app: Application) 
     app.assert_database_has("posts", json!({ "id": published.id })).await;
     app.halogen()
         .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to("/admin/posts");
     app.assert_database_missing("posts", json!({ "id": draft.id })).await;
@@ -303,7 +304,7 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from("/admin/posts")
         .await
         .assert_forbidden();
@@ -314,7 +315,11 @@ async fn viewers_delete_no_post(app: Application) -> laravel::Result<()> {
         panel.call_bulk_action::<PostResource, DeleteBulkAction>([draft.id], ()),
         panel.call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(()),
     ] {
-        request.acting_as(&viewer).from("/admin/posts").await.assert_forbidden();
+        request
+            .acting_as_staff(&viewer)
+            .from("/admin/posts")
+            .await
+            .assert_forbidden();
     }
     app.assert_database_has("posts", json!({ "id": draft.id })).await;
     Ok(())
@@ -329,14 +334,14 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
     let page = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen();
     assert_eq!(page.form_field("user_id")["hiddenOn"], json!(["create"]));
     for (user_id, title) in [(editor.id, "Impersonated"), (424242, "Orphan")] {
         app.halogen()
             .store::<PostResource>(FormData::new().set(Post::user_id, user_id).set(Post::title, title))
-            .acting_as(&author)
+            .acting_as_staff(&author)
             .await
             .assert_redirect_contains("/edit");
         let post = Post::first_where(Post::title.eq(title)).await?.expect("created");
@@ -351,7 +356,7 @@ async fn a_new_post_belongs_to_the_staff_member_who_writes_it(app: Application) 
                 .set(Post::user_id, editor.id)
                 .set(Post::title, "Reassigned"),
         )
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
     let post = Post::find_or_fail(post.id).await?;
@@ -367,7 +372,7 @@ async fn the_create_form_carries_its_defaults_and_client_hints(app: Application)
     let page = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.component("Halogen/Resources/Create").resource::<PostResource>();
@@ -385,7 +390,7 @@ async fn the_create_form_carries_its_defaults_and_client_hints(app: Application)
             "published": false,
             "published_at": null,
         }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_contains("/edit");
     app.assert_database_has("posts", json!({ "title": "From the form", "published": false }))
@@ -399,7 +404,7 @@ async fn create_another_returns_to_a_blank_create_form(app: Application) -> lara
 
     app.post("/admin/posts?_another=1")
         .json(json!({ "user_id": editor.id, "title": "One of many" }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -422,13 +427,13 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
             [published.id, drafts[0].id, drafts[1].id, drafts[1].id, 424242],
             (),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts?page=2")
         .await;
     response.assert_redirect_to("/admin/posts?page=2");
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .with_cookies_from(&response)
         .await
         .assert_halogen()
@@ -444,14 +449,14 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
     let laravel = create!(Post::factory() { user: &editor, title: "Laravel" }).await?;
     let response = app
         .post(format!("/admin/posts/bulk-actions/delete?search={}&sort=-title&page=3", rust.id).as_str())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .json(json!({ "all": true, "keys": [laravel.id.to_string()] }))
         .await;
     response.assert_redirect_to("/admin/posts");
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .with_cookies_from(&response)
         .await
         .assert_halogen()
@@ -461,7 +466,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>([published.id], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -472,7 +477,7 @@ async fn posts_are_bulk_deleted_under_policy(app: Application) -> laravel::Resul
         "/admin/posts/bulk-actions/archive",
     ] {
         app.post(url)
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .json(json!({ "keys": [] }))
             .await
             .assert_not_found();
@@ -488,7 +493,7 @@ async fn all_matching_posts_are_bulk_deleted_across_pages(app: Application) -> l
 
     app.halogen()
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -509,7 +514,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
     app.halogen()
         .filter_relationship(Post::user, bob.id)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as(&bob)
+        .acting_as_staff(&bob)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -522,7 +527,7 @@ async fn bulk_deletions_are_scoped_by_filters_and_skip_bad_keys(app: Application
             ["abc".to_owned(), "4.2".to_owned(), anns[0].id.to_string()],
             (),
         )
-        .acting_as(&ann)
+        .acting_as_staff(&ann)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -542,7 +547,7 @@ async fn bulk_deletions_are_capped(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>((1_000_001..=1_001_000).chain([post.id]), ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -561,7 +566,7 @@ async fn a_delete_from_the_list_keeps_its_search_filters_and_page(app: Applicati
     let delete = |post: &Post, from: &str| {
         app.halogen()
             .call_action::<PostResource, DeleteAction>(post.id, ())
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .from(from)
     };
     delete(&posts[0], list).await.assert_redirect_to(list);
@@ -597,14 +602,14 @@ async fn pages_hold_ten_posts_unless_asked_for_an_offered_size(app: Application)
         app.halogen()
             .query(asked.map(|asked| ("per_page", asked)))
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen()
             .equals("records.per_page", per_page);
     }
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.paginationPageOptions", json!([10, 25, 50, 100]))
@@ -629,7 +634,7 @@ async fn a_page_past_the_last_shows_the_last_page_and_counts_once(app: Applicati
     app.halogen()
         .query([("page", 999)])
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("records.current_page", 2)
@@ -659,7 +664,7 @@ async fn posts_that_sort_alike_appear_on_exactly_one_page(app: Application) -> l
             .sort(Post::published_at, SortDirection::Asc)
             .query([("page", page)])
             .index::<PostResource>()
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .await
             .assert_halogen();
         let records = page.prop("records.data").and_then(|records| records.as_array());

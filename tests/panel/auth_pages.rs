@@ -1,6 +1,7 @@
 //! The panel's auth pages (P14): the password reset, the email verification prompt, the profile and
 //! its password update, over laravel-rust's `Passwords`, `EmailVerification` and `Auth`.
 
+use crate::support::ActingAsStaff;
 use app::admin::profile::{Profile, ProfilePage};
 use app::models::User;
 use halogen::Status;
@@ -215,7 +216,7 @@ async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Applic
 #[laravel::test]
 async fn a_reset_leads_to_the_login_page_and_ends_the_users_sessions(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
-    create!(User::factory() { email: "ada@example.test" }).await?;
+    create!(User::factory().author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
     let session = log_in(&app, "ada@example.test", "password").await;
     app.get("/admin").with_cookies_from(&session).await.assert_ok();
     let version = version(&app).await;
@@ -294,13 +295,13 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         "/admin/calendar",
     ] {
         app.get(url)
-            .acting_as(&uma)
+            .acting_as_staff(&uma)
             .await
             .assert_redirect_to("/admin/verify-email");
     }
     // A forced partial reload of the list, and a request that expects JSON.
     app.get("/admin/posts")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
@@ -308,26 +309,26 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .await
         .assert_redirect_to("/admin/verify-email");
     app.get("/admin/posts")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .header("accept", "application/json")
         .await
         .assert_forbidden();
 
     app.get("/admin/verify-email")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .await
         .assert_halogen()
         .component("Halogen/Auth/EmailVerificationPrompt")
         .equals("email", "uma@example.test");
     app.post("/admin/logout")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .await
         .assert_redirect_to("/admin/login");
 
     // A verified user goes on from the prompt.
     let ada = User::factory().create().await?;
     app.get("/admin/verify-email")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await
         .assert_redirect_to("/admin");
     Ok(())
@@ -338,17 +339,17 @@ async fn the_link_brings_the_user_back_to_the_page_they_asked_for(app: Applicati
     let mail = mail::fake();
     let uma = User::factory().unverified().create().await?;
 
-    let asked = app.get("/admin/posts?page=2").acting_as(&uma).await;
+    let asked = app.get("/admin/posts?page=2").acting_as_staff(&uma).await;
     asked.assert_redirect_to("/admin/verify-email");
     let resent = app
         .post("/admin/verify-email")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .with_cookies_from(&asked)
         .from("/admin/verify-email")
         .await;
     resent.assert_redirect_to("/admin/verify-email");
     app.get("/admin/verify-email")
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .with_cookies_from(&resent)
         .await
         .assert_halogen()
@@ -358,13 +359,13 @@ async fn the_link_brings_the_user_back_to_the_page_they_asked_for(app: Applicati
     assert_eq!(emails.len(), 1);
     assert!(emails[0].has_to(&uma.email));
     app.get(&emails[0].mailable().url)
-        .acting_as(&uma)
+        .acting_as_staff(&uma)
         .with_cookies_from(&resent)
         .await
         .assert_redirect_to("/admin/posts?page=2");
     let uma = User::find_or_fail(uma.id).await?;
     assert!(uma.email_verified_at.is_some());
-    app.get("/admin/posts").acting_as(&uma).await.assert_ok();
+    app.get("/admin/posts").acting_as_staff(&uma).await.assert_ok();
     Ok(())
 }
 
@@ -373,7 +374,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
     let mail = mail::fake();
     let uma = User::factory().unverified().create().await?;
     let version = version(&app).await;
-    let resend = || visit(app.post("/admin/verify-email"), "/admin/verify-email", &version).acting_as(&uma);
+    let resend = || visit(app.post("/admin/verify-email"), "/admin/verify-email", &version).acting_as_staff(&uma);
 
     for _ in 0..2 {
         resend().await.assert_redirect_to("/admin/verify-email");
@@ -384,7 +385,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
     // A verified user goes on to the page they asked for, and gets no link.
     let ada = User::factory().create().await?;
     app.post("/admin/verify-email")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await
         .assert_redirect_to("/admin");
     mail.assert_queued_times::<VerificationEmail>(2);
@@ -395,7 +396,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
 async fn a_wrong_current_password_is_rejected_and_attempts_are_throttled(app: Application) -> laravel::Result<()> {
     let ada = User::factory().create().await?;
     let update = |current: &str, confirmation: &str| {
-        app.put("/admin/password").acting_as(&ada).json(json!({
+        app.put("/admin/password").acting_as_staff(&ada).json(json!({
             "current_password": current,
             "password": "new-password",
             "password_confirmation": confirmation,
@@ -427,10 +428,10 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
             .set(Profile::name, "Ada")
             .set(Profile::email, "new@example.test")
             .set(Profile::current_password, Some(current.to_owned()));
-        visit(app.halogen().submit::<ProfilePage>(input), "/admin/profile", &version).acting_as(&ada)
+        visit(app.halogen().submit::<ProfilePage>(input), "/admin/profile", &version).acting_as_staff(&ada)
     };
     let update_password = |current: &str| {
-        app.put("/admin/password").acting_as(&ada).json(json!({
+        app.put("/admin/password").acting_as_staff(&ada).json(json!({
             "current_password": current,
             "password": "new-password",
             "password_confirmation": "new-password",
@@ -458,7 +459,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
                 .set(Profile::name, "Ada Lovelace")
                 .set(Profile::email, "ada@example.test"),
         )
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await
         .assert_redirect_to("/admin/profile");
     app.travel(1.minutes());
@@ -470,7 +471,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
 
 #[laravel::test]
 async fn a_password_update_keeps_this_session_and_ends_the_others(app: Application) -> laravel::Result<()> {
-    create!(User::factory() { email: "ada@example.test" }).await?;
+    create!(User::factory().author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
     let this = log_in(&app, "ada@example.test", "password").await;
     let other = log_in(&app, "ada@example.test", "password").await;
 
@@ -509,7 +510,7 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
             .set(Profile::name, "Ada")
             .set(Profile::email, email)
             .set(Profile::current_password, current.map(str::to_owned));
-        app.halogen().submit::<ProfilePage>(input).acting_as(&ada)
+        app.halogen().submit::<ProfilePage>(input).acting_as_staff(&ada)
     };
 
     submit("new@example.test", None)
@@ -534,19 +535,19 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
     // The profile leads to the prompt, which sends the new address a link as it shows.
     let profile = app
         .get("/admin/profile")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .with_cookies_from(&saved)
         .await;
     profile.assert_redirect_to("/admin/verify-email");
     let prompt = app
         .get("/admin/verify-email")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .with_cookies_from(&profile)
         .await;
     prompt.assert_redirect_to("/admin/verify-email");
     mail.assert_queued_where::<VerificationEmail>(|email| email.has_to("new@example.test"));
     app.get("/admin/verify-email")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .with_cookies_from(&prompt)
         .await
         .assert_halogen()
@@ -568,13 +569,13 @@ async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel:
                 .set(Profile::name, "Ada Lovelace")
                 .set(Profile::email, "ada@example.test"),
         )
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await;
     saved.assert_redirect_to("/admin/profile");
     let ada = User::find_or_fail(ada.id).await?;
     assert!(ada.email_verified_at.is_some());
     app.get("/admin/profile")
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .with_cookies_from(&saved)
         .await
         .assert_ok();
@@ -586,7 +587,7 @@ async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel:
 async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> laravel::Result<()> {
     let minh = create!(User::factory() { name: "Minh", email: "minh@example.test" }).await?;
 
-    let page = app.get("/admin/profile").acting_as(&minh).await.assert_halogen();
+    let page = app.get("/admin/profile").acting_as_staff(&minh).await.assert_halogen();
     page.equals("isProfile", true)
         .equals("record.locale", "en")
         .equals("record.bio", serde_json::Value::Null);
@@ -608,12 +609,12 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
     };
     app.halogen()
         .submit::<ProfilePage>(submit("fr"))
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .await
         .assert_invalid(&["locale"]);
     app.halogen()
         .submit::<ProfilePage>(submit("vi"))
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .await
         .assert_redirect_to("/admin/profile");
     let minh = User::find_or_fail(minh.id).await?;
@@ -624,7 +625,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 
     // The panel speaks Vietnamese to them from then on, whatever their browser says.
     app.get("/admin")
-        .acting_as(&minh)
+        .acting_as_staff(&minh)
         .header("accept-language", "en-US")
         .await
         .assert_halogen()
@@ -635,7 +636,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 /// Uploads `file` for the profile's portrait, as `user`, in a session of its own.
 async fn upload_portrait(app: &Application, user: &User, file: Attachment) -> TestResponse {
     app.post("/admin/uploads")
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("page", "profile"), ("field", "avatar")])
         .attach("file", file)
@@ -648,7 +649,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
     let ada = create!(User::factory() { email: "ada@example.test" }).await?;
     app.halogen()
         .page::<ProfilePage>()
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await
         .assert_halogen()
         .equals("page.form.components.1.children.0.avatar", true)
@@ -675,7 +676,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
                 .set(Profile::email, "ada@example.test")
                 .set(Profile::avatar, Some(token)),
         )
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect_to("/admin/profile");
@@ -686,7 +687,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
     public.assert_exists(&path).await;
     app.halogen()
         .page::<ProfilePage>()
-        .acting_as(&ada)
+        .acting_as_staff(&ada)
         .await
         .assert_halogen()
         .equals("record.avatar", &path)

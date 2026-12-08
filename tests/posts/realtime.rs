@@ -16,6 +16,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// The application as it runs with Reverb.
@@ -40,7 +41,7 @@ async fn join(app: &Application, user: &User, post: &Post) -> TestResponse {
             "socket_id": "1234.5678",
             "channel_name": format!("presence-halogen.admin.posts.{}", post.id),
         }))
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
 }
 
@@ -56,7 +57,7 @@ async fn a_save_tells_the_other_browsers_by_the_ids_of_the_post_and_its_editor(
     renamed.title = "Hello, world".into();
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&renamed))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
@@ -85,7 +86,7 @@ async fn a_delete_tells_the_open_forms_that_the_post_is_gone(app: Application) -
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
@@ -107,7 +108,7 @@ async fn the_post_form_reloads_the_post_on_its_channel_and_names_its_presence(ap
     let page = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     let channel = format!("halogen.admin.posts.{}", post.id);
@@ -129,7 +130,7 @@ async fn without_reverb_the_post_form_is_neither_live_nor_present(app: Applicati
     let page = app
         .halogen()
         .edit::<PostResource>(post.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.missing("presence");
@@ -176,7 +177,7 @@ async fn publishing_a_contributors_post_shows_its_author_a_toast(app: Applicatio
 
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 

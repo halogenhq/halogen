@@ -12,6 +12,7 @@ use laravel::notification;
 use laravel::testing::prelude::*;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::new_post;
 
 /// Whether `notification` is about `post` and opens its edit page, marking itself as read.
@@ -35,7 +36,7 @@ async fn publishing_a_contributors_post_notifies_its_author(app: Application) ->
 
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
@@ -55,7 +56,7 @@ async fn publishing_your_own_post_notifies_nobody(app: Application) -> laravel::
 
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect();
     notifications.assert_database_notification_not_sent::<Notification>(&author);
@@ -70,11 +71,11 @@ async fn the_authors_drawer_shows_the_published_post(app: Application) -> larave
 
     app.halogen()
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
-    let page = app.get("/admin").acting_as(&contributor).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&contributor).await.assert_halogen();
     page.equals("unreadDatabaseNotificationsCount", 1)
         .reload_only(&["databaseNotifications"])
         .await
@@ -85,7 +86,7 @@ async fn the_authors_drawer_shows_the_published_post(app: Application) -> larave
             "Open the post",
         );
     app.get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("unreadDatabaseNotificationsCount", 0);
@@ -101,7 +102,7 @@ async fn handing_a_post_over_notifies_its_new_author(app: Application) -> larave
 
     app.halogen()
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     notifications
@@ -124,7 +125,7 @@ async fn the_reviewer_that_a_new_post_names_is_notified(app: Application) -> lar
                 .set(Post::stage, Stage::InReview)
                 .set(Post::reviewer_id, reviewer.id),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let post = Post::query()
@@ -151,14 +152,14 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     // Choosing oneself tells nobody.
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, editor.id))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_not_sent::<Notification>(&editor);
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_sent::<Notification>(&reviewer, |notification| {
@@ -169,7 +170,7 @@ async fn the_reviewer_an_edit_chooses_is_notified_unless_they_chose_themselves(
     let again = notification::fake();
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Retitled"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     again.assert_database_notification_not_sent::<Notification>(&reviewer);
@@ -197,7 +198,7 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::reviewer_id, reviewer.id))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     notifications.assert_database_notification_sent::<Notification>(&reviewer, |notification| {
@@ -208,14 +209,14 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
     // and refuses it to the contributor, whose posts an editor publishes.
     let modal = |user: &User| {
         app.get(format!("/admin/posts?action=publish&record={}", post.id))
-            .acting_as(user)
+            .acting_as_staff(user)
             .header("x-inertia", "true")
             .header("x-inertia-partial-component", "Halogen/Resources/Index")
             .header("x-inertia-partial-data", "actionModal")
     };
     let version = app
         .get("/admin")
-        .acting_as(&reviewer)
+        .acting_as_staff(&reviewer)
         .await
         .assert_inertia()
         .page()
@@ -228,7 +229,7 @@ async fn review_now_opens_publish_on_the_post_once_the_list_authorizes_it(app: A
     );
     let version = app
         .get("/admin")
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_inertia()
         .page()

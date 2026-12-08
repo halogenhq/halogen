@@ -11,6 +11,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
 use halogen::form::FormDefaults;
 use halogen::{
@@ -54,6 +55,15 @@ pub fn panel() -> Panel<User> {
         .login::<StaffLogin>()
         .password_reset()
         .email_verification()
+        // Staff log in with a second factor that they set up on their profile: their authenticator app, with
+        // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one.
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new())
+                .required_for(AdminPolicy::requires_multi_factor_authentication),
+        )
         .database_transactions()
         // The magazine's four desks. Every desk folds away: each role works at one or two of them.
         // Most staff work at the first desks, so Administration starts collapsed.

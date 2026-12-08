@@ -12,6 +12,7 @@ use laravel::time::civil;
 use serde_json::{Value, json};
 
 use crate::meetup;
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 /// A meetup called `title` with a slot of its agenda for each of `slots`, in order.
@@ -58,7 +59,7 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         .halogen()
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     page.component("Halogen/Resources/Index")
@@ -93,7 +94,7 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
     app.halogen()
         .under::<MeetupResource>(saigon.id)
         .index::<AgendaItemResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_can_see_table_records([others[0].id])
@@ -111,24 +112,24 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     let under_saigon = || app.halogen().under::<MeetupResource>(saigon.id);
     under_saigon()
         .show::<AgendaItemResource>(doors)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     under_saigon()
         .edit::<AgendaItemResource>(doors)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     under_saigon()
         .call_action::<AgendaItemResource, DeleteAction>(doors, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_not_found();
     // A save goes back to the page it came from, with the toast of a record that is not there.
     let agenda = format!("/admin/meetups/{}/agenda-items", saigon.id);
     under_saigon()
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Moved", "starts_at": "19:00" }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&agenda)
         .follow_redirects()
         .await
@@ -140,13 +141,13 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     let under_hanoi = || app.halogen().under::<MeetupResource>(hanoi.id);
     under_hanoi()
         .show::<AgendaItemResource>(doors)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .component("Halogen/Resources/View");
     under_hanoi()
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Doors", "starts_at": "18:30" }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/agenda-items/{doors}/edit", hanoi.id));
     assert_eq!(AgendaItem::find_or_fail(doors).await?.title, "Doors");
@@ -161,7 +162,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
     app.halogen()
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Lightning talks", "starts_at": "19:00", "minutes": 30 }))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let created = hanoi.agenda_items().get().await?;
@@ -175,14 +176,14 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
     app.halogen()
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records(created.iter().map(|slot| slot.id));
     app.halogen()
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Social", "starts_at": "21:00" }))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     assert_eq!(hanoi.agenda_items().count().await?, 1);

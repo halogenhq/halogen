@@ -17,6 +17,7 @@ use laravel::testing::prelude::*;
 use laravel::{notification, queue, workflow};
 use rust_xlsxwriter::Workbook;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 async fn by_email(email: &str) -> laravel::Result<Option<Subscriber>> {
@@ -41,7 +42,7 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
 
     app.halogen()
         .import::<SubscriberResource>(sheet, ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
 
@@ -85,7 +86,7 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
     let response = app
         .halogen()
         .import::<SubscriberResource>(&sheet, ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     response.assert_unprocessable();
@@ -116,7 +117,7 @@ async fn a_sheet_that_excel_saved_with_semicolons_reads_as_the_organizers_typed_
 
     app.halogen()
         .import::<SubscriberResource>(sheet, ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
 
@@ -156,7 +157,7 @@ async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application
 
     app.halogen()
         .import::<SubscriberResource>(workbook.save_to_buffer()?, ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
 
@@ -175,7 +176,7 @@ async fn a_sixteen_megabyte_line_of_commas_is_refused_at_its_columns(app: Applic
     let response = app
         .halogen()
         .import::<SubscriberResource>(",".repeat(16 << 20), ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     response.assert_unprocessable();
@@ -192,7 +193,10 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
 
-    let file = app.get("/admin/subscribers/import/example").acting_as(&moderator).await;
+    let file = app
+        .get("/admin/subscribers/import/example")
+        .acting_as_staff(&moderator)
+        .await;
     file.assert_ok()
         .assert_download("subscribers-example.csv")
         .assert_header("content-type", "text/csv; charset=utf-8");
@@ -203,7 +207,7 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
     );
     // Readers' addresses are private to the community team, as their import is.
     app.get("/admin/subscribers/import/example")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     Ok(())
@@ -225,7 +229,7 @@ async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> larav
 
     app.halogen()
         .import::<SubscriberResource>(&readers(250), ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     workflows.assert_started_times::<<SubscriberResource as DurableImport>::Workflow>(1);
@@ -242,7 +246,7 @@ async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application
     let import = async |user: &User| {
         app.halogen()
             .import::<SubscriberResource>(&readers(3), ImportMapping::new())
-            .acting_as(user)
+            .acting_as_staff(user)
             .header("accept", "application/json")
             .await
     };
@@ -349,7 +353,7 @@ async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) 
 
     app.halogen()
         .import::<SubscriberResource>("Email,First name\r\nann@example.com,Ann\r\n", ImportMapping::new())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     assert_eq!(Subscriber::query().count().await?, 0);
@@ -365,7 +369,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_an
 
     app.halogen()
         .import::<SubscriberResource>("Email,First name\r\nnot an address,Carl\r\n", ImportMapping::new())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect();
     let link = Mutex::new(String::new());
@@ -374,20 +378,23 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_an
         true
     });
     let link = link.into_inner().unwrap();
-    app.get(link.as_str()).acting_as(&moderator).await.assert_ok();
+    app.get(link.as_str()).acting_as_staff(&moderator).await.assert_ok();
     // The posts list, which every member of the team may open and import into, under the import's id.
     let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
     assert_ne!(link, through_posts);
     app.get(through_posts.as_str())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
 
     // Readers' addresses are private to the community team, which an author is no longer on.
     moderator.update().role(Role::Author).await?;
-    app.get(link.as_str()).acting_as(&moderator).await.assert_not_found();
+    app.get(link.as_str())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_not_found();
     app.get(through_posts.as_str())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_not_found();
     Ok(())

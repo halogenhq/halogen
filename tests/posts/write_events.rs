@@ -12,6 +12,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
+use crate::support::ActingAsStaff;
 use crate::support::{draft, new_post};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
@@ -29,7 +30,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, "Hello"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Hello")).first_or_fail().await?;
@@ -48,7 +49,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
                 .set(Post::title, "Hello again")
                 .set(Post::reading_time, None),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {
@@ -57,7 +58,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(post.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordDeleted>(&events, |event| {
@@ -75,7 +76,7 @@ async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) ->
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Same"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     events.assert_not_dispatched::<RecordUpdated>();
@@ -91,7 +92,7 @@ async fn an_audit_entry_commits_and_rolls_back_with_the_write(app: Application) 
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let entry = audited()
@@ -108,7 +109,7 @@ async fn an_audit_entry_commits_and_rolls_back_with_the_write(app: Application) 
     let entries = audited().count().await?;
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Fresh");
@@ -123,7 +124,7 @@ async fn the_reindex_that_a_save_starts_knows_who_saved(app: Application) -> lar
 
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let reindexed = AuditEntry::query()
@@ -155,7 +156,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
 
     app.halogen()
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let post = Post::query().filter(Post::title.eq("Tagged")).first_or_fail().await?;
@@ -166,7 +167,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
     // An update that changes only the links is a change, with their keys before and after.
     app.halogen()
         .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_write_event::<RecordUpdated>(&events, |event| {

@@ -13,6 +13,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{event, notification};
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 async fn syndicated(url: &str) -> laravel::Result<Vec<Post>> {
@@ -40,7 +41,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
                 .column(Post::excerpt, "Teaser")
                 .column(Post::category_id, "Section"),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .follow_redirects()
         .await
         .assert_halogen()
@@ -74,7 +75,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
     let feed = "Title,Original URL\r\nAsync traits are stable,https://partner.example/async-traits\r\n";
     app.halogen()
         .import::<PostResource>(feed, ImportMapping::new())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
     let updated = syndicated("https://partner.example/async-traits").await?;
@@ -100,7 +101,7 @@ async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news
 
     app.halogen()
         .import::<PostResource>(feed, ImportMapping::new())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
@@ -133,7 +134,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
 
     app.halogen()
         .import::<PostResource>(feed, ImportMapping::new())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect();
 
@@ -153,7 +154,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     let url = failures.into_inner().unwrap();
     assert!(url.contains("/admin/posts/imports/"), "{url}");
 
-    let file = app.get(url.as_str()).acting_as(&editor).await;
+    let file = app.get(url.as_str()).acting_as_staff(&editor).await;
     file.assert_ok()
         .assert_download("posts-failures.csv")
         .assert_header("content-type", "text/csv; charset=utf-8");
@@ -174,7 +175,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     assert_eq!(lines.len(), 3);
 
     // The file is the importer's alone.
-    app.get(url.as_str()).acting_as(&other).await.assert_not_found();
+    app.get(url.as_str()).acting_as_staff(&other).await.assert_not_found();
     Ok(())
 }
 
@@ -188,7 +189,7 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
             "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
             ImportMapping::new(),
         )
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await;
     response.assert_unprocessable();
@@ -210,7 +211,7 @@ async fn a_viewer_who_writes_no_post_imports_none(app: Application) -> laravel::
             "Title,Original URL\r\nOrphan,https://partner.example/orphan\r\n",
             ImportMapping::new().column(Post::title, "Title"),
         )
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .header("accept", "application/json")
         .await
         .assert_forbidden();
@@ -228,7 +229,7 @@ async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> lar
                 "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
                 ImportMapping::new(),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
             .header("accept", "application/json")
     };
     for _ in 0..5 {

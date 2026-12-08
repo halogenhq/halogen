@@ -15,6 +15,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{input, meetup};
 
@@ -36,7 +37,7 @@ async fn upload_for(
 ) -> TestResponse {
     let record = meetup.id.to_string();
     app.post("/admin/uploads")
-        .acting_as(user)
+        .acting_as_staff(user)
         .header("accept", "application/json")
         .form([
             ("resource", "meetups"),
@@ -80,7 +81,7 @@ async fn uploaded_slides_join_the_meetups_under_their_own_names(app: Application
     let slides = token(&uploaded);
     app.halogen()
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&slides]))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
         .await
         .assert_redirect();
@@ -113,7 +114,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     // The meetup's own form, whose slides field takes the same files, refuses the action's token.
     app.halogen()
         .update_raw::<MeetupResource>(rust.id, input("Rust night", json!({ "slides": [&slides] })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
         .header("accept", "application/json")
         .await
@@ -125,7 +126,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     let record = rust.id.to_string();
     let for_form = app
         .post("/admin/uploads")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .form([
             ("resource", "meetups"),
@@ -137,7 +138,7 @@ async fn an_actions_upload_serves_that_action_alone(app: Application) -> laravel
     let form_slides = token(&for_form);
     app.halogen()
         .call_action::<MeetupResource, UploadSlides>(rust.id, uploading(&[&form_slides]))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .with_cookies_from(&for_form)
         .header("accept", "application/json")
         .await
@@ -184,7 +185,7 @@ async fn the_form_offers_each_deck_under_its_name(app: Application) -> laravel::
     let page = app
         .halogen()
         .edit::<MeetupResource>(rust.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let slides = page.form_field("slides");

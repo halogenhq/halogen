@@ -13,6 +13,12 @@ impl AdminPolicy {
         true
     }
 
+    /// Admins and editors, who publish, change settings and manage staff, log in with a second factor:
+    /// the panel sends one without it to set one up before anything else.
+    pub fn requires_multi_factor_authentication(user: &User) -> bool {
+        user.role.can_edit()
+    }
+
     /// The traffic, in the external analytics tool that editors and admins read.
     pub fn view_analytics(user: &User) -> bool {
         user.role.can_edit()

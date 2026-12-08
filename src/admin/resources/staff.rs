@@ -9,11 +9,11 @@ use halogen::form::{
 };
 use halogen::relation_manager::RelationManagers;
 use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
-use halogen::{HasOptions, Icon, SubNavigation};
+use halogen::{Color, HasOptions, Icon, SubNavigation};
 use laravel::db::Builder;
 use serde::{Deserialize, Serialize};
 
-use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken};
+use crate::admin::actions::{DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
 use crate::admin::navigation::Desk;
 use crate::admin::pages::ContactDetailsPage;
 use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
@@ -156,6 +156,21 @@ impl StaffResource {
                             .helper_text("A regenerated token takes effect once saved.")
                             .suffix_action::<RegenerateApiToken>()
                             .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
+                    // Each staff member sets their second factors up on their profile, and a colleague reads
+                    // here whether they have. An admin resets them for someone who lost their phone, from the
+                    // record's actions.
+                    Section::new("Multi-factor authentication")
+                        .description("Set up on their own profile.")
+                        .icon(Icon::ShieldCheck)
+                        .hidden_on(Operation::Create)
+                        .schema((TextEntry::state(
+                            "multi_factor_authentication",
+                            User::has_multi_factor_authentication,
+                        )
+                        .label("Second factor")
+                        .badge()
+                        .labels([(true, "Set up"), (false, "Not set up")])
+                        .colors([(true, Color::Success), (false, Color::Warning)]),)),
                 )),
             )
             .tab(
@@ -212,6 +227,7 @@ impl StaffResource {
                 .add::<ViewAction>()
                 .add::<EditAction>()
                 .add::<DownloadFeeStatement>()
+                .add::<ResetMultiFactorAuthentication>()
                 .add::<DeleteAction>(),
         )
     }

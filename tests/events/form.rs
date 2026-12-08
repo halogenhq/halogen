@@ -14,6 +14,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{STARTS_AT, error_names, input, meetup, saved};
 
@@ -23,7 +24,7 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
 
@@ -165,7 +166,7 @@ async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Applicat
     for status in ["success", "warning"] {
         app.halogen()
             .call_form_action::<MeetupResource, TestStream>(stream())
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_json_path("notification.status", status);
     }
@@ -173,7 +174,7 @@ async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Applicat
 
     app.halogen()
         .call_form_action::<MeetupResource, TestStream>(FormData::new().set(Meetup::online, true))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_status(422);
     http.assert_sent_count(2);
@@ -185,7 +186,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
         .store_raw::<MeetupResource>(input("Defaults", json!({})))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let defaults = saved("Defaults").await?;
@@ -211,7 +212,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
                 "registration_closes_at": "2027-03-03T17:00:00Z",
             }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let written = saved("RustConf Hanoi").await?;
@@ -227,7 +228,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
 
     app.halogen()
         .edit::<MeetupResource>(written.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("record.kind", "workshop")
@@ -238,7 +239,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
 
     app.halogen()
         .update_raw::<MeetupResource>(written.id, input("RustConf Hanoi", json!({ "keywords": [] })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_to(format!("/admin/meetups/{}/edit", written.id));
     let cleared = Meetup::find_or_fail(written.id).await?;
@@ -283,13 +284,13 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         let rejected = app
             .halogen()
             .update_raw::<MeetupResource>(saved.id, body)
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .submitted_from(&edit)
             .await;
         rejected.assert_redirect_back_with_errors(&[name]);
         app.halogen()
             .edit::<MeetupResource>(saved.id)
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .with_cookies_from(&rejected)
             .await
             .assert_halogen()
@@ -301,7 +302,7 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
 
     app.halogen()
         .store::<MeetupResource>(FormData::new().set(Meetup::title, "No time"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_unprocessable()
         .assert_invalid(&["starts_at"]);
@@ -316,7 +317,7 @@ async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel
     let update = |topics: serde_json::Value| {
         app.halogen()
             .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi", json!({ "topics": topics })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .submitted_from(&edit)
     };
 
@@ -341,7 +342,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
             "In person",
             json!({ "online": false, "stream_url": "not a url", "stream_key": "live_123" }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let in_person = saved("In person").await?;
@@ -355,7 +356,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
     for stream_url in [json!(null), json!("http://example.com/live")] {
         app.halogen()
             .store_raw::<MeetupResource>(input("Online", json!({ "online": true, "stream_url": stream_url })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -367,7 +368,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
             "Online",
             json!({ "online": true, "stream_url": "http://example.com/live" }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     let message = insecure.json()["errors"]["stream_url"][0]
@@ -381,7 +382,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
             "Online",
             json!({ "online": true, "stream_url": "https://live.theforge.example/rust", "stream_key": "live_123" }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let online = saved("Online").await?;
@@ -396,7 +397,7 @@ async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> 
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     app.halogen()
         .store_raw::<MeetupResource>(input("At the loft", json!({ "venue_id": loft.id })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("At the loft").await?.venue_id, Some(loft.id));
@@ -406,7 +407,7 @@ async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> 
             "On air",
             json!({ "online": true, "stream_url": "https://live.theforge.example/air", "venue_id": loft.id }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("On air").await?.venue_id, None, "the hidden venue isn't written");
@@ -423,7 +424,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
     ] {
         app.halogen()
             .store_raw::<MeetupResource>(input("Workshop", json!({ "paid": true, "price": price })))
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .header("accept", "application/json")
             .await
             .assert_unprocessable()
@@ -431,7 +432,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
     }
     app.halogen()
         .store_raw::<MeetupResource>(input("Workshop", json!({ "paid": true, "price": 150_000 })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("Workshop").await?.price, Some(150_000));
@@ -439,7 +440,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
     // Free entry disables the price, which then sends nothing and writes nothing.
     app.halogen()
         .store_raw::<MeetupResource>(input("Social", json!({ "paid": false, "price": 150_000 })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("Social").await?.price, None);
@@ -451,14 +452,14 @@ async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
         .store_raw::<MeetupResource>(input("Crowded", json!({ "capacity": 40, "reserved_seats": 41 })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await
         .assert_unprocessable()
         .assert_invalid(&["reserved_seats"]);
     app.halogen()
         .store_raw::<MeetupResource>(input("Sponsored", json!({ "capacity": 40, "reserved_seats": 10 })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let sponsored = saved("Sponsored").await?;
@@ -467,7 +468,7 @@ async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
     // An unlimited meetup keeps no seats, so the field is hidden and not compared.
     app.halogen()
         .store_raw::<MeetupResource>(input("Open doors", json!({ "capacity": null, "reserved_seats": 10 })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let open = saved("Open doors").await?;
@@ -489,7 +490,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
     let edit = app
         .halogen()
         .edit::<MeetupResource>(live.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     assert_eq!(edit.form_field("stream_key")["type"], "password");
@@ -505,7 +506,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
                     json!({ "online": true, "stream_url": "https://live.theforge.example/live", "stream_key": stream_key }),
                 ),
             )
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
     };
     update("")
         .await
@@ -542,30 +543,30 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
     for reader in [&viewer, &author] {
         app.halogen()
             .index::<MeetupResource>()
-            .acting_as(reader)
+            .acting_as_staff(reader)
             .await
             .assert_halogen()
             .assert_can_see_table_records([saved.id]);
         app.halogen()
             .create::<MeetupResource>()
-            .acting_as(reader)
+            .acting_as_staff(reader)
             .await
             .assert_forbidden();
         app.halogen()
             .edit::<MeetupResource>(saved.id)
-            .acting_as(reader)
+            .acting_as_staff(reader)
             .await
             .assert_forbidden();
         let refused = app
             .halogen()
             .update_raw::<MeetupResource>(saved.id, input("Theirs", json!({})))
-            .acting_as(reader)
+            .acting_as_staff(reader)
             .from(&index)
             .await;
         refused.assert_redirect_to(&index);
         app.halogen()
             .index::<MeetupResource>()
-            .acting_as(reader)
+            .acting_as_staff(reader)
             .with_cookies_from(&refused)
             .await
             .assert_halogen()
@@ -581,7 +582,7 @@ async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Applica
     let off_step = app
         .halogen()
         .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "starts_at": "2027-03-04T11:20:00Z" })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&off_step), ["starts_at"]);
@@ -596,7 +597,7 @@ async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Applica
             "Rust Hanoi",
             json!({ "starts_at": "2027-03-04T18:45:00+07:00", "ends_at": "2027-03-04T11:45:00Z" }),
         ))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     let written = saved("Rust Hanoi").await?;
@@ -605,7 +606,7 @@ async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Applica
     let before = app
         .halogen()
         .store_raw::<MeetupResource>(input("Go Saigon", json!({ "ends_at": "2027-03-04T10:45:00Z" })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .await;
     assert_eq!(error_names(&before), ["ends_at"]);

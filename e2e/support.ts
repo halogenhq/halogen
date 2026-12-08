@@ -1,7 +1,9 @@
 // What every scenario shares: the browser's errors, a name unique to the test, the renderer of its project, the seeded
-// staff's login, the parts of the panel that the scenarios find by role, and axe.
+// staff's login with its second factor, the parts of the panel that the scenarios find by role, and axe.
+import { createHmac } from 'node:crypto';
+
 import AxeBuilder from '@axe-core/playwright';
-import { test as base, expect, type BrowserContext, type Locator, type Page } from '@playwright/test';
+import { test as base, expect, type BrowserContext, type Cookie, type Locator, type Page } from '@playwright/test';
 
 export { expect };
 
@@ -78,16 +80,90 @@ export const test = base.extend<{ errors: BrowserErrors; tiles: void; run: strin
     renderer: async ({}, use, testInfo) => use(testInfo.project.name),
 });
 
+/** The panel's second step of a login, for staff with a second factor. */
+export const CHALLENGE = '/admin/multi-factor-authentication/challenge';
+
+/** The authenticator apps' secrets of the seeded admin and editor, which the seed fixes, in base32. */
+const SECRETS: Record<string, string> = {
+    'test@example.com': 'KRUGKICGN5ZGOZJ2EBGGS3TIEBKHEYLO',
+    'editor@example.com': 'KRUGKICGN5ZGOZJ2EBGWS3TIEBHGO6LO',
+};
+
+/** The bytes that the base32 text `secret` (RFC 4648, without padding) spells. */
+function base32(secret: string) {
+    const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+    const bits = [...secret.replace(/=+$/, '').toUpperCase()]
+        .map((char) => alphabet.indexOf(char).toString(2).padStart(5, '0'))
+        .join('');
+    return Buffer.from(bits.match(/.{8}/g)!.map((byte) => parseInt(byte, 2)));
+}
+
+/** The 30-second period that `time` falls in, which counts an authenticator app's codes. */
+export const period = (time = Date.now()) => Math.floor(time / 30_000);
+
+/** The six-digit code that an authenticator app with `secret` shows in `step` (RFC 6238: SHA-1, 30 seconds). */
+export function authenticationCode(secret: string, step = period()) {
+    const counter = Buffer.alloc(8);
+    counter.writeBigUInt64BE(BigInt(step));
+    const hash = createHmac('sha1', base32(secret)).update(counter).digest();
+    const offset = hash[hash.length - 1] & 0xf;
+    return ((hash.readUInt32BE(offset) & 0x7fffffff) % 1_000_000).toString().padStart(6, '0');
+}
+
+/**
+ * The last period whose code each secret spent: the panel takes a code once, so a second login in the same period
+ * waits for the next one.
+ */
+const spent = new Map<string, number>();
+
+/** The code of `secret` in a period that none of the run's logins spent yet, waiting for one if need be. */
+export async function freshCode(page: Page, secret: string) {
+    const last = spent.get(secret) ?? -1;
+    if (period() <= last) await page.waitForTimeout((last + 1) * 30_000 - Date.now() + 250);
+    const step = period();
+    spent.set(secret, step);
+    return authenticationCode(secret, step);
+}
+
+/**
+ * Answers the challenge that the browser is on with a code of `email`'s authenticator app, as the seeded admin and
+ * editor do, which the field sends as its last digit is in.
+ */
+export async function passChallenge(page: Page, email = 'test@example.com') {
+    const secret = SECRETS[email];
+    if (!secret) throw new Error(`${email} has no authenticator app in the seed`);
+    await page.waitForURL(CHALLENGE);
+    await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
+    await page.waitForURL((url) => url.pathname !== CHALLENGE);
+}
+
+/**
+ * The cookies of each seeded staff member's session that the run logged in, which a later scenario reuses: the admin
+ * logs in to most of them, and a code passes once in its 30 seconds. A scenario that logs out ends it, and the next
+ * login starts another.
+ */
+const sessions = new Map<string, Cookie[]>();
+
 /**
  * Logs in as the seeded staff member whose email is `email`: `test@example.com` is the admin, and `editor@`,
- * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`.
+ * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`, and the
+ * admin and the editor answer the challenge with their authenticator app.
  */
 export async function logIn(page: Page, email = 'test@example.com') {
+    const cookies = sessions.get(email);
+    if (cookies) {
+        await page.context().addCookies(cookies);
+        await page.goto('/admin');
+        if (new URL(page.url()).pathname === '/admin') return;
+        await page.context().clearCookies();
+    }
     await page.goto('/admin/login');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
+    if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin');
+    sessions.set(email, await page.context().cookies());
 }
 
 /** The sidebar's navigation, in the panel's language. */

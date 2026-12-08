@@ -20,6 +20,7 @@ use laravel::testing::prelude::*;
 use laravel::time::{Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, names, staff};
 
 const WIDGETS: [&str; 6] = [
@@ -34,7 +35,7 @@ const WIDGETS: [&str; 6] = [
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
     app.get("/admin")
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_inertia()
         .page()
@@ -51,7 +52,7 @@ async fn reload(app: &Application, user: &User, query: &str, props: &str) -> Tes
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Dashboard")
         .header("x-inertia-partial-data", props)
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
 }
 
@@ -84,7 +85,7 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
     let admin = staff(Role::Admin).await?;
     Subscriber::factory().create().await?;
 
-    let response = app.get("/admin").acting_as(&admin).await;
+    let response = app.get("/admin").acting_as_staff(&admin).await;
     let page = response.assert_ok().assert_halogen();
     page.component("Halogen/Dashboard")
         .equals("dashboard.title", "Dashboard")
@@ -136,7 +137,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
     let queries = fee_queries();
 
     // Writers see no pay and no readers.
-    let page = app.get("/admin").acting_as(&author).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&author).await.assert_halogen();
     page.assert_widget_hidden::<WriterFees>()
         .assert_widget_hidden::<NewSubscribers>()
         .assert_widget_visible::<PostsByCategory>();
@@ -164,7 +165,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
 
     let fees = app
         .get("/admin")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .widget_data::<WriterFees>()
@@ -522,7 +523,7 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
     Meetup::factory().create().await?;
     create!(Meetup::factory() { starts_at: Timestamp::now() - (24).hours() }).await?;
 
-    let page = app.get("/admin").acting_as(&editor).await.assert_halogen();
+    let page = app.get("/admin").acting_as_staff(&editor).await.assert_halogen();
     page.equals("widget:audience-overview.stats.0.value", 1)
         .has_count("widget:audience-overview.stats.0.chart", 30)
         .equals("widget:audience-overview.stats.1.value", 1)
@@ -550,7 +551,7 @@ async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Appli
     }
 
     app.get("/admin")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("widget:audience-overview.stats.0.label", "New subscribers")
@@ -586,14 +587,14 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
     // It runs through the queue's own action, under the action's authorization.
     app.halogen()
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from("/admin")
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     app.halogen()
         .call_action::<CommentResource, Approve>(comment.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin")
         .follow_redirects()
         .await
@@ -652,7 +653,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
     // The page names the chosen section, whose label the select shows before its options load.
     app.get(format!("/admin?filters[category_id]={}", news.id))
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_halogen()
         .equals("optionLabels.category_id", "News");
@@ -669,7 +670,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .halogen()
         .search("Rev")
         .page_options::<AdminDashboard>("category_id")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_ok()
         .json();
@@ -679,7 +680,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     );
     app.halogen()
         .page_options::<AdminDashboard>("category_id")
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     // An editor files a contributor's posts, so the filter isn't theirs, and its value is ignored.
@@ -690,7 +691,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .missing("filters.category_id");
     app.halogen()
         .page_options::<AdminDashboard>("title")
-        .acting_as(&admin)
+        .acting_as_staff(&admin)
         .await
         .assert_not_found();
     Ok(())
@@ -707,7 +708,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     let page = app
         .halogen()
         .page::<AudienceDashboard>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .assert_halogen();
@@ -728,10 +729,10 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     // Readers' addresses are private: a writer neither opens the dashboard nor finds it in the sidebar.
     app.halogen()
         .page::<AudienceDashboard>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
-    let sidebar = app.get("/admin").acting_as(&author).await.assert_halogen();
+    let sidebar = app.get("/admin").acting_as_staff(&author).await.assert_halogen();
     assert!(
         !sidebar
             .prop("panel.navigation")
@@ -741,14 +742,14 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
     );
     app.halogen()
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
 
     // The header's action clears the bounced readers out of the mailing list.
     app.halogen()
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/audience")
         .follow_redirects()
         .await

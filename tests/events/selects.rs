@@ -12,6 +12,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 use crate::{input, saved};
 
@@ -31,7 +32,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let field = create.form_field("venue_id");
@@ -43,7 +44,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     // The new venue saves through the venue resource and comes back labelled as the select labels it.
     app.halogen()
         .create_option::<MeetupResource, Venue>("venue_id", venue("Toong Hoàn Kiếm", "Hà Nội"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/meetups/create")
         .follow_redirects()
         .await
@@ -57,7 +58,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     let modal = app
         .halogen()
         .edit_option_form::<MeetupResource>("venue_id", booked.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .json();
@@ -65,7 +66,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     assert_eq!(modal["record"]["name"], "Toong Hoàn Kiếm");
     app.halogen()
         .update_option::<MeetupResource, Venue>("venue_id", booked.id, venue("Toong Hoàn Kiếm", "Hanoi"))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .from("/admin/meetups/create")
         .follow_redirects()
         .await
@@ -91,7 +92,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     let modal = app
         .halogen()
         .edit_option_form::<MeetupResource>("venue_id", loft.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .json();
@@ -111,7 +112,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     let modal = app
         .halogen()
         .edit_option_form::<MeetupResource>("venue_id", loft.id)
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .json();
@@ -125,18 +126,18 @@ async fn a_viewer_books_no_venue_from_the_meetup(app: Application) -> laravel::R
     let place = create!(Venue::factory() { name: "Dreamplex" }).await?;
     app.halogen()
         .create_option::<MeetupResource, Venue>("venue_id", venue("Elsewhere", "Huế"))
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     // The edit modal opens under the venue policy's `update`, and its save goes back with the denial.
     app.halogen()
         .edit_option_form::<MeetupResource>("venue_id", place.id)
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
         .update_option::<MeetupResource, Venue>("venue_id", place.id, venue("Elsewhere", "Huế"))
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .from("/admin/meetups")
         .await
         .assert_redirect_to("/admin/meetups");
@@ -150,14 +151,14 @@ async fn the_languages_keep_the_order_the_meetup_speaks_them_in(app: Application
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     assert_eq!(create.form_field("languages")["reorderable"], true);
 
     app.halogen()
         .store_raw::<MeetupResource>(input("Bilingual", json!({ "languages": ["en", "vi"] })))
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_redirect_contains("/edit");
     assert_eq!(saved("Bilingual").await?.languages.0, ["en", "vi"]);

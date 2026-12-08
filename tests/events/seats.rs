@@ -12,6 +12,7 @@ use laravel::time::{Dates, ToSpan};
 use serde_json::json;
 
 use crate::input;
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -20,13 +21,13 @@ async fn a_capacity_asks_how_many_of_its_seats_the_sponsors_hold(app: Applicatio
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_halogen();
     assert_eq!(create.form_field("reserved_seats")["required"], json!(true));
     app.halogen()
         .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "capacity": 40, "reserved_seats": null })))
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_unprocessable()
         .assert_invalid(&["reserved_seats"]);
@@ -39,7 +40,7 @@ async fn a_callout_warns_once_the_reserved_seats_reach_the_capacity(app: Applica
     let create = app
         .halogen()
         .create::<MeetupResource>()
-        .acting_as(&organiser)
+        .acting_as_staff(&organiser)
         .await
         .assert_halogen();
     let components = create.prop("resource.form.components").expect("the form's components");
@@ -77,7 +78,7 @@ async fn the_list_colors_a_meetups_capacity_as_the_sponsors_take_its_seats(app: 
     app.halogen()
         .sort(Meetup::title, SortDirection::Asc)
         .index::<MeetupResource>()
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .equals(

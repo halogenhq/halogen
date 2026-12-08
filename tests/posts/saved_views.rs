@@ -11,12 +11,13 @@ use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 async fn views(app: &Application, user: &User) -> AssertableHalogenPage {
     app.halogen()
         .index::<PostResource>()
-        .acting_as(user)
+        .acting_as_staff(user)
         .await
         .assert_halogen()
 }
@@ -33,7 +34,7 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
         .filter_relationship(Post::category, tutorials.id)
         .query([("group", "stage")])
         .save_view::<PostResource>(SavedViewChoice::new("This week's tutorials").shared())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_back();
 
@@ -51,7 +52,7 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
         .filter_relationship(Post::category, tutorials.id)
         .query([("group", "stage")])
         .save_view::<PostResource>(SavedViewChoice::new("My tutorials"))
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_redirect_back();
     let copy = views(&app, &colleague).await.saved_view("My tutorials");
@@ -64,12 +65,12 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
     };
     app.halogen()
         .update_view::<PostResource>(&shared.id, rename)
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_status(404);
     app.halogen()
         .delete_view::<PostResource>(&shared.id)
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_status(404);
     views(&app, &editor).await.saved_view("This week's tutorials");
@@ -84,7 +85,7 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
     app.halogen()
         .filter(Post::stage, [Stage::Draft])
         .save_view::<PostResource>(SavedViewChoice::new("My drafts"))
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_back();
     let mine = views(&app, &editor).await.saved_view("My drafts");
@@ -96,25 +97,25 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
     };
     app.halogen()
         .update_view::<PostResource>(&mine.id, share.clone())
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_status(404);
     app.halogen()
         .delete_view::<PostResource>(&mine.id)
-        .acting_as(&colleague)
+        .acting_as_staff(&colleague)
         .await
         .assert_status(404);
 
     // Its owner renames it, shares it and deletes it.
     app.halogen()
         .update_view::<PostResource>(&mine.id, share)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_back();
     assert!(views(&app, &colleague).await.saved_view("My drafts").shared);
     app.halogen()
         .delete_view::<PostResource>(&mine.id)
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_back();
     views(&app, &editor).await.assert_saved_view_missing("My drafts");
@@ -128,12 +129,12 @@ async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::
     assert!(!views(&app, &author).await.saved_views().can_share);
     app.halogen()
         .save_view::<PostResource>(SavedViewChoice::new("Mine").shared())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_status(403);
     app.halogen()
         .save_view::<PostResource>(SavedViewChoice::new("Mine"))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_redirect_back();
     let mine = views(&app, &author).await.saved_view("Mine");
@@ -143,7 +144,7 @@ async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::
     };
     app.halogen()
         .update_view::<PostResource>(&mine.id, share)
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_status(403);
     Ok(())

@@ -9,6 +9,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
+use crate::support::ActingAsStaff;
 use crate::support::staff;
 
 #[laravel::test]
@@ -17,7 +18,7 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     let create = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(create.form_field("tags")["createOptionForm"], true);
@@ -27,7 +28,7 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     let modal = app
         .halogen()
         .option_form::<PostResource>("tags")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .json();
@@ -48,7 +49,7 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
                 "tags",
                 FormData::new().set(Tag::name, "Kotlin").set(Tag::handle, "kotlin"),
             )
-            .acting_as(&editor)
+            .acting_as_staff(&editor)
     };
     let back = kotlin().from("/admin/posts/create").follow_redirects().await;
     let tag = Tag::first_where(Tag::name.eq("Kotlin"))
@@ -76,19 +77,19 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
     let create = app
         .halogen()
         .create::<PostResource>()
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_halogen();
     assert!(create.form_field("tags").get("createOptionForm").is_none());
 
     app.halogen()
         .option_form::<PostResource>("tags")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
         .create_option::<PostResource, Tag>("tags", FormData::new().set(Tag::name, "Go").set(Tag::handle, "go"))
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .assert_forbidden();
     assert!(Tag::first_where(Tag::name.eq("Go")).await?.is_none());
@@ -97,7 +98,7 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
     let editor = staff(Role::Editor).await?;
     app.halogen()
         .option_form::<PostResource>("category_id")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     Ok(())
@@ -111,7 +112,7 @@ async fn the_reviewers_show_with_their_portraits(app: Application) -> laravel::R
         .halogen()
         .search("eve@")
         .options::<PostResource>("reviewer_id")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_ok()
         .json();

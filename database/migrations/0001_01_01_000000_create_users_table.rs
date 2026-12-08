@@ -15,6 +15,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("locale").length(5).default("en");
             table.string("timezone").nullable();
             table.string("api_token").nullable();
+            // The second factors: the authenticator app's encrypted secret, the last step it accepted and the
+            // recovery codes' encrypted hashes, the email codes' switch, and the passkeys.
+            table.text("app_authentication_secret").nullable();
+            table.big_integer("app_authentication_last_step").nullable();
+            table.text("app_authentication_recovery_codes").nullable();
+            table.boolean("has_email_authentication").default(false);
+            table.json("passkeys").nullable();
             table.timestamps();
 
             // The Staff list's sort and its Verified filter.

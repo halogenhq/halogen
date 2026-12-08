@@ -14,6 +14,7 @@ use laravel::time::Timestamp;
 use laravel::time::tz::TimeZone;
 use serde_json::Value;
 
+use crate::support::ActingAsStaff;
 use crate::support::{Queries, draft, names, pending_comment, staff};
 
 #[laravel::test]
@@ -25,7 +26,11 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
     let approved = create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
     let spam = create!(Comment::factory() { post: &post, status: CommentStatus::Spam }).await?;
 
-    let index = app.halogen().index::<CommentResource>().acting_as(&moderator).await;
+    let index = app
+        .halogen()
+        .index::<CommentResource>()
+        .acting_as_staff(&moderator)
+        .await;
     let page = index
         .assert_halogen()
         .equals(
@@ -60,7 +65,7 @@ async fn the_queue_opens_on_the_pending_comments_newest_first(app: Application) 
         app.halogen()
             .query([("tab", tab)])
             .index::<CommentResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_halogen()
             .equals("query.filters.tab", tab)
@@ -80,7 +85,7 @@ async fn moderators_search_for_an_exact_phrase(app: Application) -> laravel::Res
     app.halogen()
         .search("cheap watches")
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_can_see_table_records([phrase.id])
@@ -99,7 +104,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     // The page carries no options: the filter loads them as the moderator types.
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("filters.0.name", "post")
@@ -114,7 +119,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .halogen()
         .search("Rust")
         .filter_options::<CommentResource>("post")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_ok()
         .json();
@@ -124,7 +129,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
         .halogen()
         .query([("values[]", go.id.to_string()), ("values[]", "0".to_owned())])
         .filter_options::<CommentResource>("post")
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .json();
     assert_eq!(chosen, json!([{ "value": go.id.to_string(), "label": "Go news" }]));
@@ -132,7 +137,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     app.halogen()
         .filter_relationship(Comment::post, go.id)
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_count_table_records(0);
@@ -141,7 +146,7 @@ async fn the_post_filter_searches_the_posts(app: Application) -> laravel::Result
     let own = app
         .halogen()
         .filter_options::<CommentResource>("post")
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .await
         .json();
     assert_eq!(own, json!([{ "value": rust.id.to_string(), "label": "Rust news" }]));
@@ -164,7 +169,7 @@ async fn the_date_filter_keeps_the_comments_of_a_range_of_days(app: Application)
         app.halogen()
             .filter(Comment::created_at, &range)
             .index::<CommentResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_halogen()
             .assert_count_table_records(count);
@@ -190,7 +195,7 @@ async fn the_date_filters_days_are_those_of_the_moderators_zone(app: Application
         app.halogen()
             .filter(Comment::created_at, format!("{day}..{day}"))
             .index::<CommentResource>()
-            .acting_as(moderator)
+            .acting_as_staff(moderator)
             .await
             .assert_halogen()
             .assert_count_table_records(count);
@@ -216,7 +221,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&hanoi)
+        .acting_as_staff(&hanoi)
         .await
         .assert_halogen()
         .equals("query.group", json!({ "name": "created_at", "descending": true }))
@@ -231,7 +236,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
         );
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&berlin)
+        .acting_as_staff(&berlin)
         .await
         .assert_halogen()
         .equals(
@@ -247,7 +252,7 @@ async fn the_queue_groups_its_comments_by_the_day_they_arrived_in_the_moderators
         app.halogen()
             .query([("group", group)])
             .index::<CommentResource>()
-            .acting_as(&hanoi)
+            .acting_as_staff(&hanoi)
             .await
             .assert_halogen()
             .equals("query.group", Value::Null)
@@ -272,7 +277,7 @@ async fn the_queue_loads_the_older_comments_as_it_scrolls(app: Application) -> l
             None => list,
         }
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
     };
 
     let first = list(None).await.assert_halogen();
@@ -305,7 +310,7 @@ async fn an_empty_queue_says_so_and_the_list_polls(app: Application) -> laravel:
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.emptyStateHeading", "No comments yet")
@@ -328,7 +333,7 @@ async fn rows_link_nowhere_since_moderation_happens_in_their_actions(app: Applic
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals(&format!("recordUrls.{}", comment.id), serde_json::Value::Null)
@@ -352,7 +357,7 @@ async fn a_comment_reads_as_its_reader_formatted_it_and_its_scripts_never_reach_
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals(
@@ -374,7 +379,7 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
     let pending = [pending_comment(&post).await?, pending_comment(&post).await?];
     create!(Comment::factory() { post: &post, status: CommentStatus::Approved }).await?;
 
-    let dashboard = app.get("/admin").acting_as(&viewer).await;
+    let dashboard = app.get("/admin").acting_as_staff(&viewer).await;
     dashboard
         .assert_halogen()
         .missing("navigationBadges")
@@ -391,7 +396,7 @@ async fn the_sidebar_counts_the_pending_comments(app: Application) -> laravel::R
         comment.update().status(CommentStatus::Approved).await?;
     }
     app.get("/admin")
-        .acting_as(&viewer)
+        .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .reload_only(&["navigationBadges"])
@@ -410,7 +415,7 @@ async fn the_tab_badges_count_the_comments_without_listing_them(app: Application
     let page = app
         .halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .clone();
@@ -436,7 +441,7 @@ async fn a_row_selects_on_a_click_and_expands_to_the_whole_comment(app: Applicat
         .halogen()
         .query([("expand", comment.id)])
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("resource.table.recordClick", "select")
@@ -461,7 +466,7 @@ async fn a_comments_status_and_time_sit_level_with_its_text_and_its_card_reads_a
     let index = app
         .halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     let columns = index
@@ -501,7 +506,7 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
 
     app.halogen()
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .assert_record_action_visible::<Approve>(pending.id)
@@ -510,7 +515,7 @@ async fn spam_is_tinted(app: Application) -> laravel::Result<()> {
     app.halogen()
         .query([("tab", "spam")])
         .index::<CommentResource>()
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_halogen()
         .equals("records.data.0.id", spam.id)
@@ -535,7 +540,7 @@ async fn the_received_filter_narrows_to_the_minute_of_the_moderators_zone(app: A
         app.halogen()
             .filter(Comment::created_at, range)
             .index::<CommentResource>()
-            .acting_as(&moderator)
+            .acting_as_staff(&moderator)
             .await
             .assert_halogen()
             .equals("resource.table.filters.1.hasTime", true)

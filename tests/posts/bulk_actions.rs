@@ -1,6 +1,7 @@
 //! The posts' bulk actions and built-in actions: "Publish selected" on the selected posts, Delete on
 //! the selection, in the rows and on the edit page, and Edit, with their write events.
 
+use crate::support::ActingAsStaff;
 use app::admin::actions::PublishSelected;
 use app::admin::resources::PostResource;
 use app::models::{Post, Stage, User};
@@ -22,7 +23,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
     // A published post is neither published again nor deleted.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .assert_bulk_action_visible::<PublishSelected>()
@@ -40,7 +41,7 @@ async fn the_list_offers_the_bulk_actions_on_the_records_that_allow_them(app: Ap
     // A contributor deletes their draft but waits for an editor to publish it.
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .await
         .assert_halogen()
         .assert_bulk_action_hidden::<PublishSelected>()
@@ -65,7 +66,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
     // it by.
     app.halogen()
         .call_bulk_action::<PostResource, PublishSelected>([ready.id, draft.id, published.id, theirs.id], ())
-        .acting_as(&author)
+        .acting_as_staff(&author)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -109,7 +110,7 @@ async fn publish_selected_reports_each_selected_post(app: Application) -> larave
     let pitched = create!(Post::factory().stage(Stage::Ready) { user: &contributor }).await?;
     app.halogen()
         .call_bulk_action::<PostResource, PublishSelected>([pitched.id], ())
-        .acting_as(&contributor)
+        .acting_as_staff(&contributor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -131,7 +132,7 @@ async fn publish_selected_rejects_a_post_changed_since_the_editor_selected_it(ap
     app.halogen()
         .versions(selected)
         .call_bulk_action::<PostResource, PublishSelected>([kept.id, rewritten.id], ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -157,7 +158,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
     app.halogen()
         .search(&rust.id.to_string())
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -170,7 +171,7 @@ async fn a_bulk_action_on_every_matching_record_follows_the_search(app: Applicat
     app.halogen()
         .search("laravel")
         .call_bulk_action_on_matching::<PostResource, PublishSelected>(())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -191,7 +192,7 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
 
     app.halogen()
         .call_bulk_action::<PostResource, DeleteBulkAction>(drafts.iter().map(|post| post.id), ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from("/admin/posts")
         .follow_redirects()
         .await
@@ -211,7 +212,7 @@ async fn the_bulk_delete_deletes_each_record_and_dispatches_its_events(app: Appl
 async fn an_unknown_bulk_action_is_missing(app: Application) -> laravel::Result<()> {
     let editor = User::factory().create().await?;
     app.post("/admin/posts/bulk-actions/publish")
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .json(json!({ "keys": [] }))
         .await
         .assert_not_found();
@@ -227,7 +228,7 @@ async fn the_rows_offer_edit_and_delete_where_the_policy_allows(app: Application
 
     app.halogen()
         .index::<PostResource>()
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .equals("resource.table.recordActions.1.group.2.name", "edit")
@@ -254,7 +255,7 @@ async fn the_edit_page_deletes_the_record_and_goes_to_the_list(app: Application)
 
     app.halogen()
         .call_action::<PostResource, DeleteAction>(draft.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .from(&edit)
         .follow_redirects()
         .await
@@ -279,13 +280,13 @@ async fn edit_leads_to_the_edit_page_of_the_records_the_policy_lets_the_user_upd
 
     app.halogen()
         .call_action::<PostResource, EditAction>(post.id, ())
-        .acting_as(&editor)
+        .acting_as_staff(&editor)
         .await
         .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
     // A moderator reads the posts and edits none.
     app.halogen()
         .call_action::<PostResource, EditAction>(post.id, ())
-        .acting_as(&moderator)
+        .acting_as_staff(&moderator)
         .await
         .assert_forbidden();
     Ok(())
