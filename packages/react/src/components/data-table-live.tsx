@@ -1,9 +1,13 @@
+import { isWriting } from '@halogenhq/core';
 import { router } from '@inertiajs/react';
 import { RefreshCwIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { useTranslator } from '@/lib/i18n';
 import { RECORDS_CHANGED, type RecordsChanged } from '@/lib/realtime';
+
+/** How long the page's other props that a change feeds wait between two reloads, as the server throttles them. */
+const THROTTLE = 2000;
 
 type Props = {
     /** The slug of the list's resource, whose changes it counts. */
@@ -21,19 +25,44 @@ type Props = {
  * counts the records changed, "3 updated · Refresh". A list that scrolls infinitely, whose rows Inertia can't reload
  * live since it merges them, reloads them from its first page, at once for a table that refreshes on its own. A visit
  * that reloads the records, the pill's or the user's own, shows every change so far.
+ *
+ * Holding back a change holds back the whole reload, so the list reloads the page's other props that the change feeds
+ * itself, throttled, such as the navigation's badges and the list's widgets, which follow the change at once. A save in
+ * flight, whose toast the reload would race for, skips them, since the page that the save lands on loads them again.
  */
 export function DataTableLive({ resource, auto, only, reset }: Props) {
     const t = useTranslator();
     const [changed, setChanged] = useState<ReadonlySet<string>>(() => new Set());
     useEffect(() => {
         if (auto && !reset) return;
-        return router.on('live', ({ detail }) => {
+        let last = 0;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const others = new Set<string>();
+        const off = router.on('live', ({ detail }) => {
             const change = detail.payload as Partial<RecordsChanged>;
             if (detail.event !== RECORDS_CHANGED || change.resource !== resource) return;
             if (auto) router.reload({ only, reset });
             else setChanged((current) => new Set(current).add(String(change.key)));
+            for (const prop of detail.props) if (!only.includes(prop)) others.add(prop);
+            if (others.size > 0 && !timer) {
+                timer = setTimeout(
+                    () => {
+                        timer = undefined;
+                        const props = [...others];
+                        others.clear();
+                        if (isWriting()) return;
+                        last = Date.now();
+                        router.reload({ only: props, preserveErrors: true });
+                    },
+                    Math.max(0, last + THROTTLE - Date.now()),
+                );
+            }
             return false;
         });
+        return () => {
+            off();
+            clearTimeout(timer);
+        };
     }, [auto, resource, reset]);
     useEffect(
         () =>

@@ -10,6 +10,7 @@ import {
     keepLater,
     mergeConflict,
     mergePatches,
+    mergeSaved,
     resolveForm,
     runTransform,
     shownFields,
@@ -97,6 +98,10 @@ export function useFormStore(
     const base = useRef<FormStoreValues>(initial);
     const version = useRef(record?.version as Conflict['version'] | undefined);
     const [conflicts, setConflicts] = useState<FieldConflict[]>([]);
+    // The conflicts with a save that another user made while the form was open, and that save's version, which the
+    // form takes once the user has chosen.
+    const [recordConflicts, setRecordConflicts] = useState<FieldConflict[]>([]);
+    const savedVersion = useRef<Conflict['version'] | undefined>(undefined);
     // A save that waits: for the save it merged to finish and the form to show the merged values, or for the live
     // changes before it to be answered.
     const [resubmit, setResubmit] = useState<Submission | null>(null);
@@ -278,6 +283,7 @@ export function useFormStore(
                 if (conflict) {
                     const merge = mergeConflict(fields, base.current, keep ? current.current : mine, conflict.theirs);
                     version.current = conflict.version;
+                    setRecordConflicts([]);
                     startFrom(merge.base, merge.values);
                     if (merge.conflicts.length > 0) {
                         setConflicts(merge.conflicts);
@@ -294,14 +300,15 @@ export function useFormStore(
                 }
                 // A save that lands back on this form keeps its state, so the form starts over from the record as
                 // saved. Its passwords, which no record carries, start empty again instead of being resent.
-                const saved = (page.props as { record?: ResourceRecord }).record;
-                if (saved) {
-                    const values = initialValues(fields, saved);
-                    version.current = saved.version as Conflict['version'] | undefined;
+                const landed = (page.props as { record?: ResourceRecord }).record;
+                if (landed) {
+                    const values = initialValues(fields, landed);
+                    version.current = landed.version as Conflict['version'] | undefined;
+                    setRecordConflicts([]);
                     startFrom(
                         values,
                         only
-                            ? keepEdits(fields, base.current, mine, current.current, saved, values, only)
+                            ? keepEdits(fields, base.current, mine, current.current, landed, values, only)
                             : keep
                               ? keepLater(fields, mine, current.current, values)
                               : values,
@@ -403,6 +410,32 @@ export function useFormStore(
             setResubmit(last.current);
         },
         dismissConflicts: () => setConflicts([]),
+        mergeRecord:
+            endpoint && operation === 'edit'
+                ? (record, snapshot) => {
+                      const merge = mergeSaved(fields, base.current, snapshot, current.current, record);
+                      const next = record.version as Conflict['version'] | undefined;
+                      if (merge.conflicts.length === 0) {
+                          version.current = next;
+                      } else {
+                          savedVersion.current = next;
+                      }
+                      setRecordConflicts(merge.conflicts);
+                      startFrom(merge.base, merge.values);
+                  }
+                : undefined,
+        recordConflicts,
+        resolveRecordConflicts: (theirs) => {
+            // Every conflicting field's base becomes their value, so that the fields that keep this form's value show as
+            // changed from the record as saved.
+            const saved = Object.fromEntries(recordConflicts.map(({ field, theirs }) => [field.name, theirs]));
+            const taken = Object.fromEntries(Object.entries(saved).filter(([name]) => theirs.includes(name)));
+            base.current = { ...base.current, ...saved };
+            form.setDefaults(base.current);
+            setData((current: FormStoreValues) => ({ ...current, ...taken }));
+            version.current = savedVersion.current;
+            setRecordConflicts([]);
+        },
         validate:
             precognitive &&
             ((only, onValid) => {

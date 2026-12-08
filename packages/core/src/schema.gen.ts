@@ -678,7 +678,12 @@ heading?: PageHeading,
  * The record's sub-navigation, the pages of the record that the user may open, or else the
  * sub-navigation of the cluster that the resource joins.
  */
-subNavigation?: Array<SubNavigationItem>, } & RelationManagerTables & WidgetData;
+subNavigation?: Array<SubNavigationItem>,
+/**
+ * The name of the record's presence channel without its `presence-` prefix, in a panel that
+ * broadcasts: the form shows who else has the record open, and the field each of them is in.
+ */
+presence?: string | null, } & RelationManagerTables & WidgetData;
 
 /**
  * The props of a record's View page, `Halogen/Resources/View`: the record's
@@ -1638,6 +1643,34 @@ isCancelled: boolean,
  * The URL that cancels it, with a `DELETE`.
  */
 cancelUrl: string, };
+
+/**
+ * A user on a record's presence channel, as the others who have the record open see them: what the
+ * panel shows of them, never their email address.
+ */
+export type PresenceMember = {
+/**
+ * The ID that the session stores.
+ */
+id: number | string,
+/**
+ * The user's name.
+ */
+name: string,
+/**
+ * The URL of the user's avatar, when they have one.
+ */
+avatarUrl: string | null, };
+
+/**
+ * What a form tells the others on its record's presence channel as the user moves between its
+ * fields: the path of the field they are in, or none once they leave it, and never its value.
+ */
+export type FieldFocus = {
+/**
+ * The field's path, such as `title`.
+ */
+path: string | null, };
 
 /**
  * A lucide icon, by its kebab-case name, or one that the host's asset module registers, as `custom:<name>`.
@@ -2666,6 +2699,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -3246,6 +3284,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -3473,6 +3516,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -3645,6 +3693,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -3930,6 +3983,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -4217,6 +4275,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -4401,6 +4464,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -4636,6 +4704,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -4799,6 +4872,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -4994,6 +5072,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -5155,6 +5238,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -6329,6 +6417,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6531,6 +6624,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6728,6 +6826,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -6905,6 +7008,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -7093,6 +7201,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -7295,6 +7408,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -7956,6 +8074,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -8230,6 +8353,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -8541,6 +8669,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -8805,6 +8938,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -9081,6 +9219,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -9378,6 +9521,11 @@ columnOrder?: Responsive<number>,
  */
 default?: JsonValue | null,
 /**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
+/**
  * Shows the field only while the condition holds.
  */
 visibleWhen?: Expr | null,
@@ -9546,6 +9694,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */
@@ -10007,6 +10160,11 @@ columnOrder?: Responsive<number>,
  * The value the create page starts with.
  */
 default?: JsonValue | null,
+/**
+ * Whether a policy decides who sees the field (`visible_to`): the page then tells no other user
+ * about it, such as by the focus that a user shows on it.
+ */
+visibleTo?: boolean,
 /**
  * Shows the field only while the condition holds.
  */

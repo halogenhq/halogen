@@ -3,7 +3,7 @@ use laravel::broadcast::{BroadcastFake, Broadcasted};
 use serde::Serialize;
 
 use crate::Resource;
-use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, user_channel};
+use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_channel, user_channel};
 
 /// Assertions on what a panel that [broadcasts](crate::Panel::broadcasting) sent, as the framework's
 /// broadcast fake recorded it:
@@ -17,8 +17,9 @@ use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, user_channe
 /// broadcasts.assert_record_broadcast::<PostResource, User>(post.id);
 /// ```
 pub trait BroadcastAssertions {
-    /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`,
-    /// on `R`'s channel and on the record's.
+    /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`
+    /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, which its open edit forms
+    /// follow, as well as on `R`'s.
     ///
     /// # Panics
     ///
@@ -42,12 +43,11 @@ impl BroadcastAssertions for BroadcastFake {
             serde_json::to_value(key).expect("the key serializes to JSON"),
         );
         let is_record = |broadcast: &Broadcasted| {
+            let panel = broadcast.payload["panel"].as_str().unwrap_or_default();
+            let channel = format!("private-{}", record_channel(panel, resource.slug(), &key));
             broadcast.payload["resource"] == resource.slug()
                 && key_text(&broadcast.payload["key"]) == key_text(&key)
-                && broadcast
-                    .channels
-                    .iter()
-                    .any(|channel| channel.ends_with(&format!(".{}", key_text(&key))))
+                && broadcast.channels.contains(&channel)
         };
         let recorded = self.broadcasted::<RecordsChanged>();
         assert!(

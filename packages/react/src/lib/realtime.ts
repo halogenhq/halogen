@@ -6,6 +6,7 @@ import type { Broadcasting, Notification } from '@halogenhq/core';
 import { configureLive, http } from '@inertiajs/core';
 import { pusher } from '@inertiajs/core/pusher';
 import { router } from '@inertiajs/react';
+import type Pusher from 'pusher-js';
 import { toast } from '@/lib/toast';
 
 /** The event of a write of a resource's records, `halogen::broadcast::RecordsChanged`. */
@@ -14,17 +15,26 @@ export const RECORDS_CHANGED = 'RecordsChanged';
 /** The event of a notification sent to the user with `Notification::broadcast`, on their own channel. */
 const NOTIFICATION = 'halogen.notification';
 
-/** What a `RecordsChanged` carries: the record's IDs alone, which the reload reads under the user's policy. */
-export type RecordsChanged = { panel: string; resource: string; key: string | number };
+/**
+ * What a `RecordsChanged` carries: the IDs of the record and of the user who wrote it alone, which the reload reads
+ * under the user's policy, and whether the write deleted the record.
+ */
+export type RecordsChanged = {
+    panel: string;
+    resource: string;
+    key: string | number;
+    actor: string | number;
+    deleted: boolean;
+};
 
-let connected: Promise<void> | undefined;
+let connected: Promise<Pusher> | undefined;
 
 /**
  * Connects the page to the panel's Reverb server and hands Inertia the client as its live transport, once: a later
- * call returns the first connection. Each private channel is authorized by the panel's own route, through Inertia's
+ * call returns the first connection, whose client a form also subscribes to its record's presence channel with. Each private channel is authorized by the panel's own route, through Inertia's
  * client, which sends the XSRF token. A notification broadcast to the user shows as a toast.
  */
-export function connectRealtime(broadcasting: Broadcasting): Promise<void> {
+export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
     connected ??= import('pusher-js').then(({ default: Pusher }) => {
         const client = new Pusher(broadcasting.key, {
             cluster: '',
@@ -53,6 +63,7 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<void> {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
         });
         configureLive(pusher({ client }));
+        return client;
     });
     return connected;
 }

@@ -17,20 +17,25 @@ import { useTranslator } from '@/lib/i18n';
 
 type Props = {
     conflicts: FieldConflict[];
-    /** Saves with their values of the fields that `theirs` names, and this form's of the others. */
+    /**
+     * Takes their values of the fields that `theirs` names, and this form's of the others, and saves unless the
+     * conflicts are with a save that another user made while the form was open (`saves`).
+     */
     onResolve: (theirs: string[]) => void;
     /** Keeps this form's values, without saving. */
     onDismiss: () => void;
+    /** Whether choosing saves the form, as it does after a save that another overtook, or only applies the choice. */
+    saves?: boolean;
 };
 
 type Choice = 'mine' | 'theirs';
 
 /**
- * Asks, for each field that both this form and a save that overtook it changed, whether to keep this form's value
- * or take theirs, and then saves. Render it only while there are conflicts, so that each set of them starts with
- * this form's values chosen.
+ * Asks, for each field that both this form and another user's save changed, whether to keep this form's value or take
+ * theirs, and then saves, or for a save that the form only heard of, applies the choice, which the user saves later.
+ * Render it only while there are conflicts, so that each set of them starts with this form's values chosen.
  */
-export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
+export function ConflictDialog({ conflicts, onResolve, onDismiss, saves = true }: Props) {
     const t = useTranslator();
     const [choices, setChoices] = useState<Record<string, Choice>>({});
     const choice = (name: string) => choices[name] ?? 'mine';
@@ -90,7 +95,7 @@ export function ConflictDialog({ conflicts, onResolve, onDismiss }: Props) {
                             )
                         }
                     >
-                        {t('actions.save')}
+                        {t(saves ? 'actions.save' : 'realtime.apply')}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

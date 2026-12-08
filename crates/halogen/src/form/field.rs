@@ -496,6 +496,7 @@ impl Field {
             required_when: self.required_when.clone(),
             disabled_when: self.disabled_when.clone(),
             derive_from: self.derive_from.clone(),
+            visible_to: self.visible_to.is_some(),
             // Only a hook makes a request worth sending.
             live: self
                 .after_state_updated

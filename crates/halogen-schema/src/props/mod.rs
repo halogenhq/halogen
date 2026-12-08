@@ -164,6 +164,31 @@ pub struct Broadcasting {
     pub auth_endpoint: String,
 }
 
+/// A user on a record's presence channel, as the others who have the record open see them: what the
+/// panel shows of them, never their email address.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PresenceMember {
+    /// The ID that the session stores.
+    #[cfg_attr(test, ts(type = "number | string"))]
+    pub id: Value,
+    /// The user's name.
+    pub name: String,
+    /// The URL of the user's avatar, when they have one.
+    pub avatar_url: Option<String>,
+}
+
+/// What a form tells the others on its record's presence channel as the user moves between its
+/// fields: the path of the field they are in, or none once they leave it, and never its value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(deny_unknown_fields)]
+pub struct FieldFocus {
+    /// The field's path, such as `title`.
+    pub path: Option<String>,
+}
+
 /// The logged-in user, as every page shares them.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(TS))]
@@ -262,6 +287,17 @@ mod tests {
 
     use super::*;
     use crate::tests::round_trip;
+
+    #[test]
+    fn a_focus_carries_the_fields_path_and_never_its_value() {
+        let focus = FieldFocus {
+            path: Some("title".into()),
+        };
+        assert_eq!(round_trip(focus), json!({ "path": "title" }));
+        assert_eq!(round_trip(FieldFocus::default()), json!({ "path": null }));
+        let error = serde_json::from_value::<FieldFocus>(json!({ "path": "title", "value": "Hello" })).unwrap_err();
+        assert!(error.to_string().starts_with("unknown field `value`"), "{error}");
+    }
 
     #[test]
     fn a_keyed_prop_is_named_by_its_prefix() {

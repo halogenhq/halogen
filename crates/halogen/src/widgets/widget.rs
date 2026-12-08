@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use laravel::auth::Ability;
-use laravel::inertia::{self, Props};
+use laravel::inertia::{self, LiveListener, Props};
 use laravel::str::Str;
 use laravel::time::Span;
 use serde::Serialize;
@@ -291,6 +291,7 @@ impl<W: Widget + ?Sized> Context<'_, W> {
 pub struct WidgetOptions<U> {
     can_view: Option<BoxAbility<U>>,
     poll: Option<Duration>,
+    live: Vec<TypeId>,
     cache: Option<(Span, Span)>,
     eager: bool,
     column_span: Responsive<ColumnSpan>,
@@ -338,9 +339,25 @@ impl<U: Send + Sync + 'static> WidgetOptions<U> {
         self
     }
 
-    /// Reloads the widget's data every `interval` while the page is open.
+    /// Reloads the widget's data every `interval` while the page is open. A widget that reloads
+    /// [`live`](Self::live) polls only where the panel reaches no Reverb server.
     pub fn poll(mut self, interval: Duration) -> Self {
         self.poll = Some(interval);
+        self
+    }
+
+    /// Reloads the widget's data whenever another browser writes a record of the model `M`'s
+    /// resource, in a panel that [broadcasts](crate::Panel::broadcasting), such as a stat that
+    /// counts the comments waiting for a moderator: `widget.live::<Comment>()`. The reload is a
+    /// partial reload of the widget's prop alone, throttled, which keeps the page's filters and
+    /// input, and runs the widget's content for the user again. A [`TableWidget`](super::TableWidget)
+    /// reloads on its own resource's writes without it, and [`poll`](Self::poll) stays for data that
+    /// doesn't come from a resource.
+    pub fn live<M: 'static>(mut self) -> Self {
+        let model = TypeId::of::<M>();
+        if !self.live.contains(&model) {
+            self.live.push(model);
+        }
         self
     }
 
@@ -412,6 +429,7 @@ impl<U> Clone for WidgetOptions<U> {
         Self {
             can_view: self.can_view.clone(),
             poll: self.poll,
+            live: self.live.clone(),
             cache: self.cache,
             eager: self.eager,
             column_span: self.column_span,
@@ -470,6 +488,7 @@ impl<U: PanelUser, F: Input + Sync> Widgets<U, F> {
         let options = configure(WidgetOptions {
             can_view: None,
             poll: None,
+            live: Vec::new(),
             cache: None,
             eager: false,
             column_span: W::Content::column_span(),
@@ -585,6 +604,24 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         }
     }
 
+    /// The listeners that reload the widget's data in a panel that broadcasts: the channels of the
+    /// resources of its table and of the models it is [live](WidgetOptions::live) on, among those
+    /// whose records `user` may list.
+    async fn listeners(&self, panel: &Panel<U>, user: &U) -> laravel::Result<Vec<LiveListener>> {
+        let mut listeners = Vec::new();
+        if !crate::broadcast::is_connected(panel) {
+            return Ok(listeners);
+        }
+        for model in self.model.iter().chain(&self.options.live) {
+            if let Some(resource) = panel.resource_of(*model)
+                && resource.can_view_any(user).await?
+            {
+                listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
+            }
+        }
+        Ok(listeners)
+    }
+
     fn schema(
         &self,
         panel: &Panel<U>,
@@ -592,6 +629,7 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
         filters: &F,
         location: &Location,
         query_string: &str,
+        live: bool,
     ) -> schema::Widget {
         let query = scoped_query(query_string, &self.name);
         schema::Widget {
@@ -600,7 +638,12 @@ impl<U: PanelUser, F: Input + Sync> WidgetConfiguration<U, F> {
             heading: (self.heading)(panel, user, filters, location, &query),
             description: self.description.map(Into::into),
             column_span: self.options.column_span,
-            polling_interval: self.options.poll.map(|interval| interval.as_millis() as u64),
+            // A live widget reloads on the writes it follows rather than on an interval.
+            polling_interval: self
+                .options
+                .poll
+                .filter(|_| !live)
+                .map(|interval| interval.as_millis() as u64),
             eager: self.options.eager,
             when_visible: self.loads_when_visible(),
             visible_from: self.options.visible_from,
@@ -699,7 +742,8 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
         if !widget.shows_on(&location) || !widget.can_view(panel, user).await? {
             continue;
         }
-        schemas.push(widget.schema(panel, user, &filters, &location, query_string));
+        let listeners = widget.listeners(panel, user).await?;
+        schemas.push(widget.schema(panel, user, &filters, &location, query_string, !listeners.is_empty()));
         let (widget_, panel, user) = (widget.clone(), Arc::clone(&shared), user.clone());
         let (filters, location, query_string) = (Arc::clone(&filters), location.clone(), query_string.to_owned());
         let prop = inertia::lazy(async move || widget_.data(panel, user, filters, location, query_string).await);
@@ -707,6 +751,10 @@ pub(crate) async fn props<U: PanelUser, F: Input + Sync>(
             (true, _) => prop,
             (false, true) => prop.optional(),
             (false, false) => prop.group(widget.name.clone()),
+        };
+        let prop = match listeners.is_empty() {
+            true => prop,
+            false => crate::broadcast::live(prop, &listeners),
         };
         props.insert(prop_name(&widget.name), prop.rescue());
     }
