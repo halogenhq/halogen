@@ -283,7 +283,7 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
     let token = import.batch_token(0);
 
     let run = app
-        .workflow(SubscriberResource::workflow(moderator.clone(), import.clone()))
+        .run_import_workflow::<SubscriberResource>(moderator.clone(), import.clone())
         .claim(&token)
         .with_step("dispatch batch 0", ())
         .await;

@@ -8,8 +8,9 @@ use crate::admin::resources::SubscriberResource;
 use crate::models::{Subscriber, SubscriberPolicy, User};
 
 /// Writes to the selected readers in one email, such as those a support thread is about: the editor
-/// receives it, and the readers are blind copies, so that no reader sees another's address. The
-/// email waits in the queue.
+/// receives it, and the readers are blind copies, so that no reader sees another's address. It runs on
+/// the queue, over every selected reader whom the policy still lets the editor write to, and the email
+/// waits in the queue in turn.
 #[derive(Action)]
 pub struct EmailSelectedSubscribers;
 
@@ -35,6 +36,7 @@ impl BulkCollectionAction<SubscriberResource> for EmailSelectedSubscribers {
                 Textarea::new(EmailSubscribersInput::message).required().rows(6),
             ))
             .modal_submit_action_label("Send")
+            .queued()
     }
 
     async fn authorize(user: &User, subscriber: &Subscriber) -> laravel::Result<Access> {
