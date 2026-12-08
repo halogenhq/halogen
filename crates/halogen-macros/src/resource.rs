@@ -2383,7 +2383,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
-                    ::std::boxed::Box::pin(self.store_input(user, input, related, database_transactions, ::core::option::Option::None))
+                    self.store_input(user, input, related, database_transactions, ::core::option::Option::None)
                 }
 
                 fn update<'a>(
@@ -2394,7 +2394,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
                 ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
-                    ::std::boxed::Box::pin(self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None))
+                    self.update_input(user, key, input, related, database_transactions, ::core::option::Option::None)
                 }
 
                 fn transaction<'a>(
@@ -2483,121 +2483,53 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 /// Creates a record from `input`, as the create page writes it, or an import's row with
                 /// its columns, `imported`. The form writes an import's columns even when it shows them
                 /// disabled or read-only.
-                async fn store_input(
-                    &self,
-                    user: &#user,
+                ///
+                /// Boxed, as is `update_input`: on the `sync` queue an import's whole run nests inside the
+                /// request that starts it, and each caller's stack would otherwise hold the write's future.
+                fn store_input<'a>(
+                    &'a self,
+                    user: &'a #user,
                     input: Map<String, Value>,
-                    related: &[(&str, &dyn ::halogen::Resource<#user>)],
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
                     database_transactions: bool,
-                    imported: ::core::option::Option<&[&str]>,
-                ) -> ::laravel::Result<::halogen::macro_support::SavedRecord> {
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "store" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    #authorize_create
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let saved = transaction(#store_transactions, async || {
-                        let mut form = trace
-                            .validate(validate(
-                                &self.form,
-                                ::halogen::form::Operation::Create,
-                                user,
-                                ::core::option::Option::None,
-                                input,
-                                related,
-                                imported,
-                            ))
-                            .await?;
-                        #take_extra_input
-                        files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
-                            .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_create
-                        #before_create
-                        let record = trace.write(create_record(form, scope)).await?;
-                        #sync_create
-                        #write_create_children
-                        let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        let (panel, actor) = ::halogen::macro_support::origin(user)?;
-                        ::laravel::event::dispatch(::halogen::events::RecordCreated {
-                            panel,
-                            resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
-                            key: key_value(&record)?,
-                            actor,
-                            changes,
-                        })
-                        .await?;
-                        #after_create
-                        saved(user, &record, scope, true).await
-                    })
-                    .await;
-                    settle(files, saved.is_ok()).await?;
-                    saved
-                }
-
-                /// Updates the record whose route key is `key` from `input`, as `store_input` creates one.
-                async fn update_input(
-                    &self,
-                    user: &#user,
-                    key: &str,
-                    input: Map<String, Value>,
-                    related: &[(&str, &dyn ::halogen::Resource<#user>)],
-                    database_transactions: bool,
-                    imported: ::core::option::Option<&[&str]>,
-                ) -> ::laravel::Result<::halogen::macro_support::Update> {
-                    #take_version
-                    let scope = self.current_scope();
-                    let action = if imported.is_some() { "import" } else { "update" };
-                    let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
-                    let imported = imported.unwrap_or_default();
-                    let mut record = trace.query(find(user, key, scope)).await?;
-                    trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
-                    if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
-                        return ::core::result::Result::Err(::laravel::abort_with(409, reason));
-                    }
-                    let mut files = ::halogen::form::StoredFiles::default();
-                    #child_keys
-                    let updated = transaction(#update_transactions, async || {
-                        #check_form_locked
-                        #declare_checked
-                        #check_version
-                        let mut form = trace
-                            .validate(validate(
-                                &self.form,
-                                ::halogen::form::Operation::Edit,
-                                user,
-                                ::core::option::Option::Some(&record),
-                                input,
-                                related,
-                                imported,
-                            ))
-                            .await?;
-                        #take_extra_input
-                        let stored = to_json(&record)?;
-                        files = form
-                            .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
-                            .await?;
-                        #take_links
-                        #take_children
-                        #mutate_before_save
-                        #before_save
-                        // Called as a function, so that a struct that isn't a model stays one error.
-                        let before = ::core::clone::Clone::clone(&record);
-                        trace.write(update_record(&mut record, form)).await?;
-                        #sync_update
-                        #write_update_children
-                        let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
-                        #add_changes
-                        #add_child_changes
-                        if !changes.is_empty() {
+                    imported: ::core::option::Option<&'a [&'a str]>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::SavedRecord> {
+                    ::std::boxed::Box::pin(async move {
+                        let scope = self.current_scope();
+                        let action = if imported.is_some() { "import" } else { "store" };
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                        let imported = imported.unwrap_or_default();
+                        #authorize_create
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
+                        let saved = transaction(#store_transactions, async || {
+                            let mut form = trace
+                                .validate(validate(
+                                    &self.form,
+                                    ::halogen::form::Operation::Create,
+                                    user,
+                                    ::core::option::Option::None,
+                                    input,
+                                    related,
+                                    imported,
+                                ))
+                                .await?;
+                            #take_extra_input
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::None)
+                                .await?;
+                            #take_links
+                            #take_children
+                            #mutate_before_create
+                            #before_create
+                            let record = trace.write(create_record(form, scope)).await?;
+                            #sync_create
+                            #write_create_children
+                            let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
+                            #add_changes
+                            #add_child_changes
                             let (panel, actor) = ::halogen::macro_support::origin(user)?;
-                            ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                            ::laravel::event::dispatch(::halogen::events::RecordCreated {
                                 panel,
                                 resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
                                 key: key_value(&record)?,
@@ -2605,13 +2537,88 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 changes,
                             })
                             .await?;
-                        }
-                        #after_save
-                        ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
+                            #after_create
+                            saved(user, &record, scope, true).await
+                        })
+                        .await;
+                        settle(files, saved.is_ok()).await?;
+                        saved
                     })
-                    .await;
-                    settle(files, updated.is_ok()).await?;
-                    updated
+                }
+
+                /// Updates the record whose route key is `key` from `input`, as `store_input` creates one.
+                fn update_input<'a>(
+                    &'a self,
+                    user: &'a #user,
+                    key: &'a str,
+                    input: Map<String, Value>,
+                    related: &'a [(&'a str, &'a dyn ::halogen::Resource<#user>)],
+                    database_transactions: bool,
+                    imported: ::core::option::Option<&'a [&'a str]>,
+                ) -> ::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Update> {
+                    ::std::boxed::Box::pin(async move {
+                        #take_version
+                        let scope = self.current_scope();
+                        let action = if imported.is_some() { "import" } else { "update" };
+                        let trace = ::halogen::macro_support::Trace::new(::halogen::Resource::<#user>::slug(self), action);
+                        let imported = imported.unwrap_or_default();
+                        let mut record = trace.query(find(user, key, scope)).await?;
+                        trace.authorize(allows(scope, user, &record, ::halogen::RecordAbility::Update)).await?.authorize()?;
+                        if let ::core::option::Option::Some(reason) = form_locked(&record, user).await {
+                            return ::core::result::Result::Err(::laravel::abort_with(409, reason));
+                        }
+                        let mut files = ::halogen::form::StoredFiles::default();
+                        #child_keys
+                        let updated = transaction(#update_transactions, async || {
+                            #check_form_locked
+                            #declare_checked
+                            #check_version
+                            let mut form = trace
+                                .validate(validate(
+                                    &self.form,
+                                    ::halogen::form::Operation::Edit,
+                                    user,
+                                    ::core::option::Option::Some(&record),
+                                    input,
+                                    related,
+                                    imported,
+                                ))
+                                .await?;
+                            #take_extra_input
+                            let stored = to_json(&record)?;
+                            files = form
+                                .store_files(&self.form, ::halogen::Resource::<#user>::slug(self), ::core::option::Option::Some(&stored))
+                                .await?;
+                            #take_links
+                            #take_children
+                            #mutate_before_save
+                            #before_save
+                            // Called as a function, so that a struct that isn't a model stays one error.
+                            let before = ::core::clone::Clone::clone(&record);
+                            trace.write(update_record(&mut record, form)).await?;
+                            #sync_update
+                            #write_update_children
+                            let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
+                            #add_changes
+                            #add_child_changes
+                            if !changes.is_empty() {
+                                let (panel, actor) = ::halogen::macro_support::origin(user)?;
+                                ::laravel::event::dispatch(::halogen::events::RecordUpdated {
+                                    panel,
+                                    resource: ::std::string::String::from(::halogen::Resource::<#user>::slug(self)),
+                                    key: key_value(&record)?,
+                                    actor,
+                                    changes,
+                                })
+                                .await?;
+                            }
+                            #after_save
+                            ::core::result::Result::Ok(::halogen::macro_support::Update::Saved(saved(user, &record, scope, false).await?))
+                        })
+                        .await;
+                        settle(files, updated.is_ok()).await?;
+                        updated
+                    })
                 }
             }
         }
@@ -4176,17 +4183,21 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             /// since: SQLite refuses it as busy. On SQLite, the transaction first takes the write
             /// lock with a write that changes no row, waiting for the other writers, as
             /// `BEGIN IMMEDIATE` would (U24), so that a check and its write see the same row.
+            ///
+            /// The write is boxed, so that the transaction's own futures hold it by pointer: on the
+            /// `sync` queue an import's whole run nests inside the request that starts it.
             async fn transaction<T>(
                 enabled: bool,
                 write: impl AsyncFnOnce() -> ::laravel::Result<T>,
             ) -> ::laravel::Result<T> {
+                let write = ::std::boxed::Box::pin(write());
                 if !enabled {
-                    return write().await;
+                    return write.await;
                 }
                 let connection = connection()?;
                 let sqlite = connection.driver() == ::laravel::db::Driver::Sqlite;
                 connection
-                    .transaction(async |_| {
+                    .transaction(async move |_| {
                         if sqlite {
                             let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
                             ResourceModel::query()
@@ -4194,7 +4205,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                                 .update_values(::laravel::db::Values::new().set(key, ::laravel::db::col(key)))
                                 .await?;
                         }
-                        write().await
+                        write.await
                     })
                     .await
             }
