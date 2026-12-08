@@ -80,6 +80,7 @@ pub(crate) mod key_binding;
 mod key_value;
 mod key_value_entry;
 mod markdown_editor;
+mod one_time_code_input;
 mod panel_user;
 mod radio;
 mod repeatable_entry;
@@ -142,6 +143,7 @@ pub use key_binding::{Key, KeyBinding, KeyBindingError};
 pub use key_value::KeyValue;
 pub use key_value_entry::KeyValueEntry;
 pub use markdown_editor::{MarkdownEditor, MarkdownEditorTool};
+pub use one_time_code_input::OneTimeCodeInput;
 pub use panel_user::PanelUser;
 pub use radio::Radio;
 pub use repeatable_entry::{RepeatableEntry, RepeatableEntryColumn};
@@ -287,6 +289,8 @@ pub enum BuiltinComponent {
     ColorEntry(ColorEntry),
     /// A [`CodeEntry`].
     CodeEntry(CodeEntry),
+    /// A [`OneTimeCodeInput`].
+    OneTimeCodeInput(OneTimeCodeInput),
 }
 
 impl From<BuiltinComponent> for Component {

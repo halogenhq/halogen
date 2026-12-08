@@ -2248,7 +2248,7 @@ export type Operation = "create" | "edit" | "view";
  * A component that Halogen ships, with typed props. It converts into the open [`Component`] that a
  * [`Form`] carries, and the renderer tells built-ins apart by their `component`.
  */
-export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry;
+export type BuiltinComponent = { "component": "TextInput" } & TextInput | { "component": "Textarea" } & Textarea | { "component": "Select" } & Select | { "component": "Toggle" } & Toggle | { "component": "DateTimePicker" } & DateTimePicker | { "component": "Checkbox" } & Checkbox | { "component": "Radio" } & Radio | { "component": "Hidden" } & Hidden | { "component": "TextEntry" } & TextEntry | { "component": "Section" } & Section | { "component": "Grid" } & Grid | { "component": "ToggleButtons" } & ToggleButtons | { "component": "TagsInput" } & TagsInput | { "component": "KeyValue" } & KeyValue | { "component": "ColorPicker" } & ColorPicker | { "component": "TimePicker" } & TimePicker | { "component": "CheckboxList" } & CheckboxList | { "component": "Fieldset" } & Fieldset | { "component": "Group" } & Group | { "component": "Callout" } & Callout | { "component": "Tabs" } & Tabs | { "component": "Tab" } & Tab | { "component": "Wizard" } & Wizard | { "component": "Step" } & Step | { "component": "FileUpload" } & FileUpload | { "component": "IconEntry" } & IconEntry | { "component": "KeyValueEntry" } & KeyValueEntry | { "component": "ImageEntry" } & ImageEntry | { "component": "RepeatableEntry" } & RepeatableEntry | { "component": "RichEditor" } & RichEditor | { "component": "MarkdownEditor" } & MarkdownEditor | { "component": "Repeater" } & Repeater | { "component": "Builder" } & Builder | { "component": "Actions" } & Actions | { "component": "DateRangePicker" } & DateRangePicker | { "component": "Slider" } & Slider | { "component": "CodeEditor" } & CodeEditor | { "component": "Flex" } & Flex | { "component": "FusedGroup" } & FusedGroup | { "component": "EmptyState" } & EmptyState | { "component": "Text" } & TextPrime | { "component": "Icon" } & IconPrime | { "component": "Image" } & ImagePrime | { "component": "UnorderedList" } & UnorderedList | { "component": "TreeSelect" } & TreeSelect | { "component": "ColorEntry" } & ColorEntry | { "component": "CodeEntry" } & CodeEntry | { "component": "OneTimeCodeInput" } & OneTimeCodeInput;
 
 /**
  * The props every built-in field has.
@@ -3061,6 +3061,179 @@ cols?: number | null,
  * Whether the input asks Grammarly's extension to leave it alone, as for code or a log.
  */
 disableGrammarly?: boolean,
+/**
+ * The column the field writes, which is also the input's key.
+ */
+name: string,
+/**
+ * The label of the input.
+ */
+label: string,
+/**
+ * Whether both the create and the edit page require a value.
+ */
+required: boolean,
+/**
+ * Whether the label leaves out the mark that a required field shows.
+ */
+withoutRequiredMark?: boolean,
+/**
+ * The one page that requires a value, when only one does, such as a password required on create.
+ */
+requiredOn?: Array<Operation>,
+/**
+ * The pages that leave the field out.
+ */
+hiddenOn?: Array<Operation>,
+/**
+ * Whether the field keeps its value while a condition hides it: the form submits it, and the
+ * server validates and writes it, as it does a shown field's.
+ */
+dehydratedWhenHidden?: boolean,
+/**
+ * Whether every page shows the field disabled. A disabled field submits nothing, and the server
+ * neither validates nor writes it.
+ */
+disabled?: boolean,
+/**
+ * The pages that show the field disabled, when not all of them do.
+ */
+disabledOn?: Array<Operation>,
+/**
+ * Whether the field shows its value without letting the user change it. Like a disabled field,
+ * it submits nothing.
+ */
+readOnly?: boolean,
+/**
+ * Text shown in the empty input.
+ */
+placeholder?: string | null,
+/**
+ * Text shown under the input.
+ */
+helperText?: string | null,
+/**
+ * HTML shown under the input in place of `helperText`, which the server rendered from Markdown
+ * and sanitized.
+ */
+helperTextHtml?: string | null,
+/**
+ * A short note beside the label.
+ */
+hint?: string | null,
+/**
+ * HTML beside the label in place of `hint`, which the server rendered from Markdown and
+ * sanitized.
+ */
+hintHtml?: string | null,
+/**
+ * The color of the hint and its icon.
+ */
+hintColor?: Color | null,
+/**
+ * The icon beside the hint.
+ */
+hintIcon?: Icon | null,
+/**
+ * The tooltip of the hint's icon, which then shows as a button that the keyboard reaches.
+ */
+hintIconTooltip?: string | null,
+/**
+ * Whether the label is only read out to screen readers.
+ */
+hiddenLabel?: boolean,
+/**
+ * Whether the label sits beside the input rather than above it, from the `sm` container size up.
+ */
+inlineLabel?: boolean,
+/**
+ * What the label's row shows after the label, before the hint.
+ */
+afterLabel?: Array<FieldSlot>,
+/**
+ * What shows under the input, after the helper text.
+ */
+belowContent?: Array<FieldSlot>,
+/**
+ * Whether the page focuses the field when it opens.
+ */
+autofocus?: boolean,
+/**
+ * How many of its grid's columns the component spans, which defaults to what its grid sets.
+ */
+columnSpan?: Responsive<ColumnSpan>,
+/**
+ * The column of its grid that the component starts at.
+ */
+columnStart?: Responsive<number>,
+/**
+ * Where the component sits in its grid's order: before the others below zero, after them above it.
+ */
+columnOrder?: Responsive<number>,
+/**
+ * The value the create page starts with.
+ */
+default?: JsonValue | null,
+/**
+ * Shows the field only while the condition holds.
+ */
+visibleWhen?: Expr | null,
+/**
+ * Hides the field while the condition holds.
+ */
+hiddenWhen?: Expr | null,
+/**
+ * Requires a value while the condition holds, on top of `required` and `requiredOn`.
+ */
+requiredWhen?: Expr | null,
+/**
+ * Disables the field while the condition holds. A disabled field submits nothing.
+ */
+disabledWhen?: Expr | null,
+/**
+ * Fills the field from another field's value as the user types it, until the user edits this one.
+ */
+deriveFrom?: DeriveFrom | null,
+/**
+ * Sends the form's state to the server when the field changes, whose `after_state_updated`
+ * answers with what it changed in the form.
+ */
+live?: LiveField | null,
+/**
+ * Whether the server validates the field once the user leaves it after changing it, through a
+ * Precognition request that names it alone, so its error shows before the form is submitted.
+ */
+liveValidation?: boolean,
+/**
+ * The actions beside the hint, at the end of the label's row.
+ */
+hintActions?: Array<FormAction>,
+/**
+ * The actions before the input, inside its box.
+ */
+prefixActions?: Array<FormAction>,
+/**
+ * The actions after the input, inside its box.
+ */
+suffixActions?: Array<FormAction>, };
+
+/**
+ * A one-time code of digits, one box per digit, which takes a pasted or autofilled code whole: a
+ * sign-in code from an authenticator app or an email.
+ */
+export type OneTimeCodeInput = {
+/**
+ * Whether the column takes `null`, which the renderer sends for an empty input.
+ */
+nullable?: boolean,
+/**
+ * How many digits the code has, one box each.
+ */
+length: number,
+/**
+ * Whether the form submits once every digit is in, as a sign-in challenge does.
+ */
+submitOnCompletion?: boolean,
 /**
  * The column the field writes, which is also the input's key.
  */

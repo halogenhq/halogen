@@ -32,9 +32,9 @@ use halogen::form::{
 use halogen::form::{
     Builder, Callout, Checkbox, CheckboxList, CodeEditor, ColorPicker, DatePicker, DateRangePicker, DateTimePicker,
     Derive, EmptyState, FileUpload, Flex, Form, FusedGroup, Grid, Group, Hidden, KeyValue, Language, MarkdownEditor,
-    MarkdownEditorTool, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool, Section, Select,
-    Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle, ToggleButtons,
-    ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
+    MarkdownEditorTool, OneTimeCodeInput, Operation, Radio, Repeater, RichEditor, RichEditorNode, RichEditorTool,
+    Section, Select, Slider, Slot, Step, Tab, Tabs, TagsInput, Text, TextInput, Textarea, TimePicker, Toggle,
+    ToggleButtons, ToolbarButtonGroup, ToolbarItem, Wizard, field, prime,
 };
 use halogen::import::{ImportAction, ImportColumn};
 use halogen::macro_support::RecordPage;
@@ -677,6 +677,19 @@ fn textarea() -> Vec<Value> {
         )),
         json!({}),
         vec![role("textbox", "Excerpt"), role("textbox", "Keywords")],
+    )]
+}
+
+fn one_time_code_input() -> Vec<Value> {
+    vec![form(
+        "a six-digit code that submits once full, and a four-digit one",
+        Operation::Create,
+        Form::<Post>::new().components((
+            OneTimeCodeInput::new(Post::slug).submit_on_completion().required(),
+            OneTimeCodeInput::new(Post::keywords).length(4),
+        )),
+        json!({}),
+        vec![role("textbox", "Slug"), role("textbox", "Keywords")],
     )]
 }
 
@@ -4333,6 +4346,11 @@ fn corpus() -> Vec<(&'static str, &'static str, Vec<Value>)> {
             "editable-columns",
             "ToggleColumn, CheckboxColumn, SelectColumn and TextInputColumn.",
             editable_columns(),
+        ),
+        (
+            "one-time-code-input",
+            "OneTimeCodeInput: a code's length and a submit once every digit is in.",
+            one_time_code_input(),
         ),
         (
             "soft-deletes",

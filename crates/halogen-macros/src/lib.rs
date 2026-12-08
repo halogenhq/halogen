@@ -10,6 +10,7 @@ mod cluster;
 mod columns;
 mod database_notification;
 mod input;
+mod multi_factor_authentication;
 mod options;
 mod page;
 mod relation_manager;
@@ -564,6 +565,49 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
 #[proc_macro_attribute]
 pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
     saved_view::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasAppAuthentication` on a `#[model]` user, whose authenticator app
+/// a panel's app authentication checks codes against. The model needs
+/// `app_authentication_secret: Option<Encrypted<String>>` and `app_authentication_last_step:
+/// Option<i64>`, both `#[serde(skip)]`, and an `email`, which names the account in the app.
+#[proc_macro_derive(HasAppAuthentication)]
+pub fn has_app_authentication(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_app)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasAppAuthenticationRecovery` on a `#[model]` user, whose recovery
+/// codes stand in for the authenticator app once each. The model needs
+/// `app_authentication_recovery_codes: Option<Encrypted<Vec<String>>>`, `#[serde(skip)]`.
+#[proc_macro_derive(HasAppAuthenticationRecovery)]
+pub fn has_app_authentication_recovery(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_recovery)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasEmailAuthentication` on a `#[model]` user, who receives codes by
+/// email. The model needs `has_email_authentication: bool`.
+#[proc_macro_derive(HasEmailAuthentication)]
+pub fn has_email_authentication(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_email)
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Implements `halogen::auth::HasPasskeys` on a `#[model]` user, who passes the second factor with
+/// a passkey. The model needs `passkeys: Option<Json<Vec<halogen::auth::Passkey>>>`, `#[serde(skip)]`.
+#[proc_macro_derive(HasPasskeys)]
+pub fn has_passkeys(item: TokenStream) -> TokenStream {
+    syn::parse(item)
+        .and_then(multi_factor_authentication::expand_passkeys)
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

@@ -16,6 +16,7 @@ import type {
     FieldPatch,
     FormAction,
     FormTransform,
+    OneTimeCodeInput,
     Operation,
     OptionLabel,
     RecordActionState,
@@ -432,6 +433,7 @@ export function initialValue(component: FormField, value: unknown): FormDataConv
         case 'TimePicker':
             return typeof value === 'string' && value !== '' ? value : null;
         case 'ColorPicker':
+        case 'OneTimeCodeInput':
             return textValue(component, value == null ? '' : String(value));
         case 'TagsInput':
         case 'CheckboxList':
@@ -484,7 +486,7 @@ function isObject(value: unknown): value is Record<string, FormDataConvertible> 
 }
 
 /** The value of a text: `null` for an empty text of a nullable column, so that clearing it stores no value. */
-export function textValue(component: TextInput | Textarea | ColorPicker, text: string) {
+export function textValue(component: TextInput | Textarea | ColorPicker | OneTimeCodeInput, text: string) {
     return component.nullable && text === '' ? null : text;
 }
 

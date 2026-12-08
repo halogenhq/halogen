@@ -12,13 +12,15 @@ categories.workspace = true
 include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
 
 [features]
-default = ["xlsx", "custom-components", "generators"]
+default = ["xlsx", "custom-components", "generators", "passkeys"]
 # Excel workbooks: queued exports' `ExportFormat::Xlsx`, and imports of `.xlsx` files.
 xlsx = ["dep:rust_xlsxwriter", "dep:calamine", "dep:zip"]
 # Fields, columns, entries, pages, widgets and render hooks that the host's own components render.
 custom-components = ["dep:ts-rs"]
 # `halogen:install`, `halogen:stubs` and the `make:halogen-*` commands.
 generators = ["dep:syn"]
+# Passkeys as a second factor (`halogen::auth::PasskeyAuthentication`), on WebAuthn.
+passkeys = ["dep:webauthn-rs", "dep:uuid"]
 # `SearchMode::Engine`, which searches the model's search engine: the host enables laravel-rust's `search` feature
 # and makes the model `#[model(searchable)]`.
 search = ["halogen-macros/search"]
@@ -64,6 +66,16 @@ palette = { version = "0.7.7", default-features = false, features = ["std"] }
 csscolorparser = "0.9.2"
 # Reads an uploaded image's width and height from its header, for `image_dimensions` and `image_aspect_ratio`.
 imagesize = { version = "0.15.0", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
+# App authentication's TOTP codes (RFC 6238), its secrets and their `otpauth://` URLs.
+totp-rs = { version = "6.0.0", default-features = false, features = ["std", "otpauth", "gen_secret"] }
+# Email authentication's codes, from the OS's secure random source.
+getrandom = "0.4.4"
+# Hashes the session's ID into the cache keys of a challenge's state, so the cache never holds it.
+sha2 = "0.11.3"
+# Passkeys (WebAuthn): the ceremonies' state lives in the cache between their two requests.
+webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
+# A passkey's user handle, which the authenticator keeps for the user.
+uuid = { version = "1.29.3", features = ["v5"], optional = true }
 
 [dev-dependencies]
 trybuild = "1"

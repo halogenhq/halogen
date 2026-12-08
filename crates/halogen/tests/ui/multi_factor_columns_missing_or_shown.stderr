@@ -1,0 +1,23 @@
+error: `HasAppAuthentication` needs the column `app_authentication_secret`: add `app_authentication_secret: Option<Encrypted<String>>`, marked `#[serde(skip)]`
+ --> tests/ui/multi_factor_columns_missing_or_shown.rs:6:8
+  |
+6 | struct WithoutSecret {
+  |        ^^^^^^^^^^^^^
+
+error: `app_authentication_secret` stays on the server, so a page never receives it: mark the field `#[serde(skip)]`
+  --> tests/ui/multi_factor_columns_missing_or_shown.rs:16:5
+   |
+16 |     app_authentication_secret: Option<String>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `app_authentication_recovery_codes` stays on the server, so a page never receives it: mark the field `#[serde(skip)]`
+  --> tests/ui/multi_factor_columns_missing_or_shown.rs:25:5
+   |
+25 |     app_authentication_recovery_codes: Option<Vec<String>>,
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error: `HasEmailAuthentication` needs the column `has_email_authentication`: add `has_email_authentication: bool`
+  --> tests/ui/multi_factor_columns_missing_or_shown.rs:30:8
+   |
+30 | struct WithoutSwitch {
+   |        ^^^^^^^^^^^^^

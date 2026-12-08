@@ -27,6 +27,7 @@ mod http;
 pub mod i18n;
 pub mod import;
 pub mod macro_support;
+pub mod mail;
 mod model_column;
 mod navigation;
 mod notification;
