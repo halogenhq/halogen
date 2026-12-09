@@ -8,7 +8,7 @@ use halogen::form::FormDefaults;
 use halogen::{Colors, Icon, NavigationGroup, Panel};
 use halogen_react::React;
 
-use crate::models::User;
+use crate::models::{DatabaseNotification, User};
 use crate::policies::AdminPolicy;
 
 /// A group of the sidebar, which each resource joins by value.
@@ -33,6 +33,8 @@ pub fn panel() -> Panel<User> {
         ])
         // Orders are placed and shipped to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
+        // The bell keeps what waits for each member of the team, such as a product that runs low.
+        .database_notifications::<DatabaseNotification>()
         .dashboard::<dashboard::ShopDashboard>()
         .resource::<resources::OrderResource>()
         .resource::<resources::CustomerResource>()
