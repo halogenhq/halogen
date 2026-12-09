@@ -1,7 +1,10 @@
+mod activity_entry;
 mod category;
 mod coupon;
 mod customer;
 mod database_notification;
+mod collaboration_draft;
+mod discussion_message;
 mod order;
 mod product;
 mod tag;
@@ -15,6 +18,9 @@ pub use category::{BannerBlock, Category, CategoryFactory, CategoryPolicy, PageB
 pub use customer::{Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter};
 pub use order::{Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy, OrderStatus, ShippingMethod};
 pub use database_notification::DatabaseNotification;
+pub use activity_entry::ActivityEntry;
+pub use collaboration_draft::CollaborationDraft;
+pub use discussion_message::DiscussionMessage;
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
 pub use tag::{Tag, TagFactory, TagPolicy};
 pub use setting::Setting;
