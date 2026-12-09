@@ -10,12 +10,13 @@ use crate::branding::attribute;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
 use crate::http::middleware::{appearance, is_dark, panel_access};
+use crate::panel::AnyPanel;
 use crate::plugin::Versioned;
-use crate::{AssetModule, Panel, i18n, navigation, render_hook, schema};
+use crate::{Admin, AssetModule, Panel, PanelId, i18n, navigation, render_hook, schema};
 
-pub struct HandleInertiaRequests<U>(pub Panel<U>);
+pub struct HandleInertiaRequests<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
+impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, P> {
     fn root_view(&self, page: &RootPage<'_>) -> laravel::Result<Html> {
         // A panel without a renderer fails its boot and registers no routes.
         let renderer = self
@@ -73,9 +74,25 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         // The browser keeps the catalog until the locale or a message changes.
         let catalog_key = format!("halogen.translations.{locale}.{:016x}", self.0.translator.version());
         let (translator, catalog_locale) = (Arc::clone(&self.0.translator), locale.clone());
+        // The tenant that the route names, which `IdentifyTenant` identifies after this runs: the lazy
+        // props below read the identified one.
+        let route = request.current_route();
+        let tenant_segment = route
+            .and_then(|route| route.param("tenant"))
+            .filter(|_| self.0.tenancy.is_enabled());
+        let outside_tenant = self.0.tenancy.is_enabled() && tenant_segment.is_none();
+        // A tenant's channels are authorized under the tenant's path, or on its host past the panel's.
+        let channels_path = match (tenant_segment, &self.0.tenancy.domain) {
+            (Some(segment), None) => format!(
+                "{}{}",
+                self.0.path,
+                crate::tenancy::tenant_path(self.0.tenancy.route_prefix.as_deref(), segment)
+            ),
+            _ => self.0.path.to_string(),
+        };
         let has_badges = member
             .as_ref()
-            .is_some_and(|user| navigation::has_badges(&self.0, user));
+            .is_some_and(|user| navigation::has_badges(&self.0, user, !outside_tenant));
         let panel = schema::Panel {
             path: self.0.path.to_string(),
             brand_name: self.0.brand().into(),
@@ -110,7 +127,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             broadcasting: member
                 .as_ref()
                 .filter(|_| self.0.broadcasting)
-                .and_then(|_| crate::broadcast::connection(&laravel::config(), &self.0.path)),
+                .and_then(|_| crate::broadcast::connection(&laravel::config(), &channels_path)),
             database_notifications: self
                 .0
                 .database_notifications
@@ -122,10 +139,14 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
                         .map(|interval| u64::try_from(interval.as_millis()).unwrap_or(u64::MAX)),
                     position: self.0.shell.bell_position(self.0.database_notifications_position),
                 }),
-            // The palette searches the records of a user the panel lets in.
-            global_search: member.as_ref().and_then(|_| self.0.global_search_schema()),
+            // The palette searches the records of a user the panel lets in, under a tenant in a panel
+            // with tenants.
+            global_search: member
+                .as_ref()
+                .filter(|_| !outside_tenant)
+                .and_then(|_| self.0.global_search_schema()),
             login_url: user.is_none().then(|| self.0.login_url()),
-            home_url: self.0.home_url.as_deref().map(Into::into),
+            home_url: None,
             without_breadcrumbs: self.0.shell.without_breadcrumbs,
             max_content_width: self.0.max_content_width,
             simple_page_max_content_width: self.0.simple_page_max_content_width,
@@ -133,19 +154,49 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             without_error_notifications: !self.0.error_notifications.is_enabled(),
             notifications_position: self.0.notifications_position,
             without_revealable_passwords: !self.0.revealable_passwords,
+            tenant: None,
         };
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
         let badges = match member.clone().filter(|_| has_badges) {
-            Some(user) => Some(navigation::badges_prop(self.0.clone(), user).await?),
+            Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,
         };
         let mut panel = panel.into_props()?;
         if let (Some(user), Some(attributes)) = (&member, &attributes) {
-            panel = self.with_navigation(panel, user, attributes, &locale);
+            panel = self.with_navigation(panel, user, attributes, tenant_segment, &locale);
         } else if user.is_none() && self.0.guest_access {
             panel = self.with_guest_navigation(panel, &locale);
         }
+        if self.0.home_url.is_some() {
+            // The home follows the tenant, which `IdentifyTenant` identifies after this runs.
+            let (shell, member) = (self.0.clone(), member.clone());
+            panel = panel.with(
+                "homeUrl",
+                inertia::lazy(async move || shell.home_url_for(member.as_ref())),
+            );
+        }
+        if self.0.tenancy.is_enabled() {
+            panel = self.with_tenant(panel, member.clone());
+        }
+        // The user's other tenants, which the tenant menu asks for as it opens.
+        let tenants = member
+            .clone()
+            .filter(|_| tenant_segment.is_some() && self.0.tenancy.has_menu && self.0.tenancy.has_switcher)
+            .map(|user| {
+                let (shell, switch_path) = (
+                    self.0.clone(),
+                    match route {
+                        Some(route) => crate::tenancy::switch_path(
+                            route.uri(),
+                            request.uri().path(),
+                            self.0.tenancy.domain.as_ref().map(|_| self.0.path.as_ref()),
+                        ),
+                        None => String::new(),
+                    },
+                );
+                inertia::optional(async move || navigation::tenants(&shell, &user, &switch_path).await)
+            });
         let panel_user = user
             .as_ref()
             .zip(attributes.as_ref())
@@ -184,7 +235,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
             && member.is_some()
             && crate::auth::impersonation::is_impersonating(request.session()?))
         .then(|| schema::props::Impersonation {
-            stop_url: self.0.url("/impersonation"),
+            stop_url: self.0.root_url("/impersonation"),
         });
         let notifications = self.0.database_notifications.clone().zip(member);
         let mut props = props! {
@@ -201,6 +252,9 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
         if let Some(queued_runs) = queued_runs {
             props = props.with("queuedRuns", queued_runs);
         }
+        if let Some(tenants) = tenants {
+            props = props.with("tenants", tenants);
+        }
         if let Some((store, user)) = notifications {
             props = database_notifications(props, store, user, live_count);
         }
@@ -216,7 +270,7 @@ impl<U: PanelUser> inertia::Middleware for HandleInertiaRequests<U> {
     }
 }
 
-impl<U: PanelUser> HandleInertiaRequests<U> {
+impl<U: PanelUser, P: PanelId> HandleInertiaRequests<U, P> {
     /// The page's stylesheets: the renderer's or the host's theme, and then those that the host and
     /// the plugins add, whose rules then win at equal specificity.
     fn stylesheets(&self, renderer: &crate::renderer::PanelRenderer) -> Html {
@@ -249,7 +303,7 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
     /// [`guest_access`](Panel::guest_access), as a `once` prop that every guest shares, and no user
     /// menu.
     fn with_guest_navigation(&self, panel: Props, locale: &str) -> Props {
-        let key = navigation::key(&self.0, &Value::Null, locale);
+        let key = navigation::key(&self.0, &Value::Null, None, locale);
         let shell = self.0.clone();
         panel.with(
             "navigation",
@@ -258,11 +312,25 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
         )
     }
 
-    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see, as
-    /// `once` props under [`navigation::key`]: the browser keeps them from page to page, and a visit
-    /// from a page that has them computes neither.
-    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, locale: &str) -> Props {
-        let key = navigation::key(&self.0, attributes, locale);
+    /// `panel` with the path that the page's routes answer under, the tenant's once `IdentifyTenant`
+    /// found it, and the tenant that heads the tenant menu, as `member`, a user the panel lets in,
+    /// sees it, or none.
+    fn with_tenant(&self, panel: Props, member: Option<U>) -> Props {
+        let (shell, tenant_shell) = (self.0.clone(), self.0.clone());
+        panel.with("path", inertia::lazy(async move || shell.base_path())).with(
+            "tenant",
+            inertia::lazy(async move || match &member {
+                Some(user) => navigation::tenant(&tenant_shell, user).await,
+                None => Ok(None),
+            }),
+        )
+    }
+
+    /// `panel` with the sidebar and the user menu that `user`, a user the panel lets in, may see under
+    /// the tenant whose segment the URL names, as `once` props under [`navigation::key`]: the browser
+    /// keeps them from page to page, and a visit from a page that has them computes neither.
+    fn with_navigation(&self, panel: Props, user: &U, attributes: &Value, tenant: Option<&str>, locale: &str) -> Props {
+        let key = navigation::key(&self.0, attributes, tenant, locale);
         let (shell, member) = (self.0.clone(), user.clone());
         let panel = panel.with(
             "navigation",
@@ -285,7 +353,7 @@ impl<U: PanelUser> HandleInertiaRequests<U> {
 /// their `name` attribute, or else their login, and their `avatar_url` attribute; and their
 /// `email` attribute when the model has one. `attributes` is the user as JSON.
 pub(crate) fn panel_user<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     attributes: &Value,
 ) -> laravel::Result<schema::PanelUser> {

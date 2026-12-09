@@ -122,6 +122,9 @@ pub struct StoreDeclaration<R: StoreResource> {
     pub version_check: bool,
     /// Whether the panel's activity log records the resource's writes.
     pub activity_log: bool,
+    /// Whether the resource needs the tenant's subscription, `requires_tenant_subscription = ..`, or
+    /// else what the panel says.
+    pub requires_tenant_subscription: Option<bool>,
     /// The cluster that the resource joins.
     pub cluster: Option<ClusterInfo>,
     /// The pages that the resource has besides its list.
@@ -704,6 +707,14 @@ impl<R: StoreResource> Resource<R::User> for R {
 
     fn problems(&self) -> &[String] {
         &self.parts().problems
+    }
+
+    fn tenant_ownership(&self) -> crate::tenancy::TenantOwnership {
+        crate::tenancy::TenantOwnership::Store
+    }
+
+    fn requires_tenant_subscription(&self) -> Option<bool> {
+        self.parts().declaration.requires_tenant_subscription
     }
 
     fn doctor<'a>(&'a self) -> Option<BoxFuture<'a, crate::macro_support::Inspection>> {
@@ -1570,15 +1581,21 @@ pub async fn delete_record<R: StoreResource>(
     .await
 }
 
-/// The URL of `page` of the store-backed resource `R`, whose records' keys are text.
-pub fn url<R: StoreResource>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
-    page.url::<R::User>(&R::labels().slug)
+/// The URL of `page` of the store-backed resource `R`, whose records' keys are text, in the panel `P`.
+pub fn url<R: StoreResource, P: crate::PanelId>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
+    page.url::<R::User, P>(&R::labels().slug)
 }
 
-/// The URL of `page` of `record`, a record of the store-backed resource `R`.
+/// The URL of `page` of the store-backed resource `R` in the request's panel, or else in the panel
+/// [`Admin`](crate::Admin), which a run's redirect follows.
+pub fn current_url<R: StoreResource>(page: ResourcePage<'_, str>) -> laravel::Result<String> {
+    crate::resource_url::current_url::<R::User, str>(page, &R::labels().slug, false)
+}
+
+/// The URL of `page` of `record`, a record of the store-backed resource `R`, in the request's panel.
 pub fn record_url<R: StoreResource>(record: &R::Model, page: RecordPage) -> laravel::Result<String> {
     let key = record_key(record)?;
-    url::<R>(match page {
+    current_url::<R>(match page {
         RecordPage::Edit => ResourcePage::Edit(&key),
         RecordPage::View => ResourcePage::View(&key),
     })

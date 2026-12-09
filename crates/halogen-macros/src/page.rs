@@ -37,6 +37,8 @@ struct Args {
     cluster: Option<Path>,
     /// Whether the page has a discussion.
     discussions: bool,
+    /// Whether the page needs the tenant's subscription, or stays open under the panel's requirement.
+    requires_tenant_subscription: Option<LitBool>,
 }
 
 impl Args {
@@ -45,6 +47,7 @@ impl Args {
             (None, None, None, None, None, None);
         let (mut max_content_width, mut resource, mut record, mut cluster) = (None, None, false, None);
         let mut discussions = false;
+        let mut requires_tenant_subscription = None;
         let mut strings: [(&str, Option<LitStr>); 3] = [("slug", None), ("title", None), ("navigation_label", None)];
         let parser = syn::meta::parser(|meta: ParseNestedMeta| {
             fn set<T: syn::parse::Parse>(slot: &mut Option<T>, meta: &ParseNestedMeta) -> syn::Result<()> {
@@ -99,6 +102,10 @@ impl Args {
             if meta.path.is_ident("max_content_width") {
                 return set::<Expr>(&mut max_content_width, &meta);
             }
+            if meta.path.is_ident("requires_tenant_subscription") {
+                return set::<LitBool>(&mut requires_tenant_subscription, &meta)
+                    .map_err(|_| meta.error("`requires_tenant_subscription` takes `true` or `false`"));
+            }
             if meta.path.is_ident("navigation") {
                 return set::<LitBool>(&mut navigation, &meta)
                     .map_err(|_| meta.error("`navigation` takes `true` or `false`"));
@@ -111,7 +118,7 @@ impl Args {
             Err(meta.error(
                 "unknown argument; expected `policy`, `user`, `resource`, `record`, `slug`, `title`, \
                  `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, \
-                 `max_content_width`, `cluster` or `discussions`",
+                 `max_content_width`, `cluster`, `discussions` or `requires_tenant_subscription`",
             ))
         });
         parser.parse2(tokens)?;
@@ -122,6 +129,13 @@ impl Args {
                     Span::call_site(),
                     "a record page takes no `discussions`: its record's discussion is the resource's, which \
                      `#[halogen::resource(.., discussions)]` gives",
+                ));
+            }
+            (Some(_), true) if requires_tenant_subscription.is_some() => {
+                return Err(syn::Error::new(
+                    Span::call_site(),
+                    "a record page needs the subscription that its resource needs, which \
+                     `#[halogen::resource(.., requires_tenant_subscription = ..)]` sets",
                 ));
             }
             (Some(_), true) => {
@@ -168,6 +182,7 @@ impl Args {
             max_content_width,
             cluster,
             discussions,
+            requires_tenant_subscription,
         })
     }
 }
@@ -232,6 +247,11 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
     let max_content_width = args.max_content_width.as_ref().map(|width| {
         quote_spanned!(width.span()=>
             const MAX_CONTENT_WIDTH: ::core::option::Option<::halogen::Width> = ::core::option::Option::Some(#width);
+        )
+    });
+    let requires_tenant_subscription = args.requires_tenant_subscription.as_ref().map(|required| {
+        quote_spanned!(required.span()=>
+            const REQUIRES_TENANT_SUBSCRIPTION: ::core::option::Option<bool> = ::core::option::Option::Some(#required);
         )
     });
     let transaction = quote! {
@@ -506,6 +526,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             #navigation_group
             #navigation_sort
             #max_content_width
+            #requires_tenant_subscription
 
             #authorize
 
@@ -682,6 +703,36 @@ mod tests {
         .to_string();
         assert!(tokens.contains("const MAX_CONTENT_WIDTH"), "{tokens}");
         assert!(tokens.contains("Some (Width :: Full)"), "{tokens}");
+    }
+
+    #[test]
+    fn a_page_says_whether_it_needs_the_tenants_subscription() {
+        let page = quote!(
+            impl StyleGuidePage {
+                fn components(form: Form<()>) -> Form<()> {
+                    form
+                }
+            }
+        );
+        let tokens = expand(
+            quote!(policy = StylePolicy::view, requires_tenant_subscription = false),
+            page.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            tokens.contains("const REQUIRES_TENANT_SUBSCRIPTION : :: core :: option :: Option < bool > = :: core :: option :: Option :: Some (false)"),
+            "{tokens}"
+        );
+        let unset = expand(quote!(policy = StylePolicy::view), page).unwrap().to_string();
+        assert!(!unset.contains("REQUIRES_TENANT_SUBSCRIPTION"), "{unset}");
+        let record = expand(
+            quote!(resource = PostResource, record, requires_tenant_subscription = true),
+            quote!(impl SeoPreviewPage { fn components(form: Form<SearchListing>) -> Form<SearchListing> { form } }),
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(record.contains("the subscription that its resource needs"), "{record}");
     }
 
     #[test]

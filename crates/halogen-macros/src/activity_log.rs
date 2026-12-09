@@ -5,7 +5,7 @@ use syn::parse::Parser;
 use syn::{Fields, GenericArgument, ItemStruct, Path, PathArguments, Type};
 
 /// The columns of the activity log's table, as `halogen:install --activity-log` writes its model.
-const COLUMNS: [&str; 9] = [
+const COLUMNS: [&str; 10] = [
     "id",
     "user_id",
     "panel",
@@ -13,14 +13,15 @@ const COLUMNS: [&str; 9] = [
     "record_key",
     "event",
     "batch",
+    "tenant",
     "changes",
     "created_at",
 ];
 
 const FIELDS: &str = "`id: Ulid`, `user_id: Option<..>` of the user's key type, `panel: String`, \
                       `resource: Option<String>`, `record_key: Option<String>`, `event: String`, \
-                      `batch: Option<String>`, `changes: Json<Vec<halogen::events::FieldChange>>` and \
-                      `created_at: Timestamp`";
+                      `batch: Option<String>`, `tenant: Option<String>`, \
+                      `changes: Json<Vec<halogen::events::FieldChange>>` and `created_at: Timestamp`";
 
 /// `#[halogen::activity_log(user = User)]` on the model of the activity log's table.
 pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -37,10 +38,10 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
 
         impl #store::ActivityLogStore<#user> for #ident {
             async fn record(activity: #store::NewActivity) -> ::laravel::Result<()> {
-                let #store::NewActivity { user, panel, resource, record_key, event, batch, changes } = activity;
+                let #store::NewActivity { user, panel, resource, record_key, event, batch, tenant, changes } = activity;
                 let user_id: ::core::option::Option<#user_key> = ::halogen::json::from_value(user)?;
                 let changes = ::laravel::db::Json(changes);
-                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, changes }).await?;
+                ::laravel::model::create!(#ident { user_id, panel, resource, record_key, event, batch, tenant, changes }).await?;
                 ::core::result::Result::Ok(())
             }
 
@@ -160,6 +161,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         record_key: entry.record_key,
                         event: entry.event,
                         batch: entry.batch,
+                        tenant: entry.tenant,
                         changes: entry.changes.0,
                         created_at: ::std::string::ToString::to_string(&entry.created_at),
                     })
@@ -394,6 +396,7 @@ mod tests {
                 pub record_key: Option<String>,
                 pub event: String,
                 pub batch: Option<String>,
+                pub tenant: Option<String>,
                 pub changes: Json<Vec<halogen::events::FieldChange>>,
                 pub created_at: Timestamp,
             }

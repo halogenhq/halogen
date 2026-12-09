@@ -14,9 +14,9 @@ use laravel::session::Session;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
+use crate::panel::AnyPanel;
 use crate::schema;
 
 /// The confirm page's path under the panel's.
@@ -94,10 +94,10 @@ pub(crate) async fn require<U: PanelUser>(
     if context::Context::current().is_none() || context::get_hidden::<bool>(RECENT) == Some(true) {
         return Ok(());
     }
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     if let Some((slug, key)) = record {
         let resume = Resume {
-            list: format!("{}/{slug}", panel.path),
+            list: format!("{}/{slug}", panel.base_path()),
             action: action.name.clone(),
             record: key.to_owned(),
         };
@@ -112,7 +112,7 @@ pub(crate) async fn require<U: PanelUser>(
 /// The page that the confirm page returns to once it passes, after a run from `referer` that needed
 /// a confirmation: the page itself, when it is one of the panel's, with the modal of a record action
 /// run from its resource's list open again on its record, or else the panel's home.
-pub(crate) fn return_to<U: PanelUser>(panel: &Panel<U>, referer: Option<&str>) -> String {
+pub(crate) fn return_to<U: PanelUser>(panel: &AnyPanel<U>, referer: Option<&str>) -> String {
     let Some(page) = referer.map(path_and_query).filter(|page| is_under(page, &panel.path)) else {
         return panel.url("");
     };

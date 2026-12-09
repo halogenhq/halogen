@@ -1,9 +1,9 @@
 use laravel::http::{Method, Middleware, Next};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::http::PanelUser;
 use crate::http::handlers::verification::SEND_LINK;
+use crate::{Admin, Panel, PanelId};
 
 /// Keeps a user who hasn't verified their email address on the panel's prompt, when the panel has
 /// [`email_verification`](Panel::email_verification). It runs after [`Authenticate`](super::Authenticate).
@@ -11,9 +11,9 @@ use crate::http::handlers::verification::SEND_LINK;
 /// laravel-rust's `RequireVerifiedEmail` would send the user to the application's notice page instead.
 /// A `GET` that isn't a prefetch is kept as the page to return to once the address is verified, and a
 /// request that expects JSON gets a `403`.
-pub struct RequireVerifiedEmail<U>(pub Panel<U>);
+pub struct RequireVerifiedEmail<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> Middleware for RequireVerifiedEmail<U> {
+impl<U: PanelUser, P: PanelId> Middleware for RequireVerifiedEmail<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let Some(verification) = self.0.verification else {
             return Ok(next.run(request).await);

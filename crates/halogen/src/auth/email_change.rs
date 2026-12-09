@@ -22,7 +22,7 @@ use crate::events::{EmailChangeRequested, dispatch_security};
 use crate::http::handlers::email_changes;
 use crate::http::{PanelUser, throttle};
 use crate::mail::{EmailChangeNotice, EmailChangeVerification};
-use crate::{Notification, Panel, Status};
+use crate::{Notification, PanelId, Status};
 
 /// How long the link to the new address works.
 pub(crate) const VERIFICATION_MINUTES: i64 = 60;
@@ -92,12 +92,12 @@ where
     U: PanelUser + HasEmailChangeVerification,
     for<'a> &'a U: Into<Address>,
 {
-    let panel = laravel::resolve::<Panel<U>>().await?;
-    if panel.email_change.is_none() {
+    let panel = crate::panel::current::<U>().await?;
+    let Some(routes) = panel.email_change else {
         return Err(laravel::Error::msg(
             "`request_email_change` needs the panel's `email_change_verification()`",
         ));
-    }
+    };
     let id = user_param(user)?;
     throttle(
         &panel,
@@ -106,19 +106,14 @@ where
     )
     .await?;
     let old = user.email_for_verification().to_owned();
-    let link = |to: &str, from: &str| {
+    let link = |to: &str, from: &str| -> Link {
         [
             ("user", id.clone()),
             ("email", to.to_owned()),
             ("from", from.to_owned()),
         ]
     };
-    let verification = url::temporary_signed_route(
-        email_changes::verify::<U>,
-        VERIFICATION_MINUTES.minutes(),
-        link(email, &old),
-    )?;
-    let revert = url::temporary_signed_route(email_changes::revert::<U>, REVERT_HOURS.hours(), link(&old, email))?;
+    let (verification, revert) = (routes.links)(link(email, &old), link(&old, email))?;
     mail::to(Address::new(email))
         .queue(EmailChangeVerification {
             url: verification,
@@ -169,4 +164,23 @@ pub(crate) struct EmailChangeRoutes {
     pub(crate) verify: fn(&mut Router),
     /// The old address's link, which works without a login.
     pub(crate) revert: fn(&mut Router),
+    /// The signed links of a change, the new address's and the old one's, in the panel that
+    /// registered the routes.
+    pub(crate) links: fn(Link, Link) -> laravel::Result<(String, String)>,
+}
+
+/// The parameters of a change's link: its user, the address it sets and the one it replaces.
+pub(crate) type Link = [(&'static str, String); 3];
+
+/// The signed links of a change in the panel `I`: `verify`'s for the new address, which works for 60
+/// minutes, and `revert`'s for the old one, which works for a day.
+pub(crate) fn links<U, I: PanelId>(verify: Link, revert: Link) -> laravel::Result<(String, String)>
+where
+    U: PanelUser + HasEmailChangeVerification,
+    for<'a> &'a U: Into<Address>,
+{
+    Ok((
+        url::temporary_signed_route(email_changes::verify::<U, I>, VERIFICATION_MINUTES.minutes(), verify)?,
+        url::temporary_signed_route(email_changes::revert::<U, I>, REVERT_HOURS.hours(), revert)?,
+    ))
 }

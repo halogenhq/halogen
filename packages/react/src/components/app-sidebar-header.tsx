@@ -3,7 +3,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { useShortcutHint } from '@ui-sdk/react/shortcuts';
 import { ArrowLeftIcon, SearchIcon } from 'lucide-react';
 import { Fragment, lazy, Suspense } from 'react';
-import { SidebarToggle } from '@/components/app-sidebar';
+import { SidebarToggle, TenantMenu } from '@/components/app-sidebar';
 import { BrandLogo, BrandMonogram } from '@/components/brand-logo';
 import { DatabaseNotificationsTrigger } from '@/components/database-notifications-trigger';
 import { NavUser } from '@/components/nav-user';
@@ -30,10 +30,10 @@ const TopNavigation = lazy(() =>
 /**
  * The bar above a page, as high as the `--topbar-height` token, which sticks to the top of the window as the page
  * scrolls (U9). With the navigation in the sidebar, it holds the sidebar's toggle and the page's breadcrumbs; with the
- * navigation in the topbar, the brand and the navigation in their place, and below the sidebar's breakpoint the toggle
- * of the sidebar that opens over the page; without navigation, the brand and the breadcrumbs. Its end holds the search
- * field, which opens the command palette as ⌘K does, then the bell and the user menu as the user's avatar, unless the
- * panel places those at the sidebar's foot.
+ * navigation in the topbar, the brand, the tenant menu and the navigation in their place, and below the sidebar's
+ * breakpoint the toggle of the sidebar that opens over the page, which then holds the tenant menu; without navigation,
+ * the brand, the tenant menu and the breadcrumbs. Its end holds the search field, which opens the command palette as
+ * ⌘K does, then the bell and the user menu as the user's avatar, unless the panel places those at the sidebar's foot.
  */
 export function AppSidebarHeader({
     title,
@@ -73,6 +73,11 @@ export function AppSidebarHeader({
                         </>
                     )}
                 </Link>
+            )}
+            {panel.tenant?.menu && place !== 'sidebar' && !(place === 'topbar' && overPage) && (
+                <Suspense>
+                    <TenantMenu placement="topbar" />
+                </Suspense>
             )}
             {place === 'topbar' ? (
                 !overPage && (

@@ -111,7 +111,9 @@ impl<'de> Deserialize<'de> for Version {
 #[cfg_attr(test, derive(TS))]
 #[serde(rename_all = "camelCase")]
 pub struct Panel {
-    /// The URL path the panel serves under, such as `/admin`.
+    /// The URL path that the page's panel routes answer under, which the renderer builds the URLs of
+    /// the resources, the uploads and the user's menu on: the panel's, such as `/admin`, or in a panel
+    /// with tenants, the current tenant's, such as `/admin/forge`.
     pub path: String,
     /// The panel's name, which the sidebar and the page titles show.
     pub brand_name: String,
@@ -232,6 +234,56 @@ pub struct Panel {
     /// user typed.
     #[serde(default, skip_serializing_if = "components::is_false")]
     pub without_revealable_passwords: bool,
+    /// The tenant whose records the page shows, in a panel with tenants, which keys what the browser
+    /// keeps per user and heads the sidebar's tenant menu.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tenant: Option<PanelTenant>,
+}
+
+/// The current tenant of a panel with tenants, such as the publication whose posts the page lists.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct PanelTenant {
+    /// The tenant's name, such as "The Forge".
+    pub name: String,
+    /// The tenant's avatar, or none for its initials.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_url: Option<String>,
+    /// The line above the name, such as "Current publication".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    /// The tenant's home in the panel, which tells it apart from the user's other tenants.
+    pub url: String,
+    /// The tenant menu, at the top of the sidebar, or none in a panel without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub menu: Option<TenantMenu>,
+}
+
+/// The tenant menu: the user's other tenants, which the optional shared prop `tenants` holds once the
+/// menu opens, then the host's items and the links to the tenant's profile, its billing and the
+/// registration of a new tenant, each when the panel has it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase")]
+pub struct TenantMenu {
+    /// Whether the menu leaves out the list of the user's tenants, so that it never asks for
+    /// `tenants`.
+    #[serde(default, skip_serializing_if = "components::is_false")]
+    pub without_switcher: bool,
+    /// The host's items that the user may see: links, and actions that post to
+    /// `{tenant}/tenant-menu/actions/{name}`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub items: Vec<MenuItem>,
+    /// The link to the tenant's profile page, for a user who may edit the tenant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<MenuItem>,
+    /// The link to the tenant's billing, in a panel with a billing provider.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub billing: Option<MenuItem>,
+    /// The link to the page that registers a new tenant, for a user who may create one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub registration: Option<MenuItem>,
 }
 
 /// A map by status, whose JSON keys are strings, which serde reads as numbers only from the JSON

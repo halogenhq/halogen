@@ -11,6 +11,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::auth::{
     AuthSlugs, RequestPasswordReset, RequestPasswordResetFields, ResetPassword, ResetPasswordFields, validate,
 };
@@ -18,6 +19,7 @@ use crate::events::{PasswordReset, PasswordResetRequested, dispatch_security};
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::http::handlers::auth::throttled;
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Notification, Panel, Status};
 
@@ -28,7 +30,7 @@ const REQUEST_LIMIT: Limit = Limit::per_minute(2);
 const RESET_LIMIT: Limit = Limit::per_minute(2);
 
 /// Adds the guest routes of the password reset's pages `Q` and `R`, at the panel's slugs.
-pub(crate) fn routes<Q, R>(route: &mut Router, slugs: &AuthSlugs)
+pub(crate) fn routes<Q, R, I: PanelId>(route: &mut Router, slugs: &AuthSlugs)
 where
     Q: RequestPasswordReset,
     R: ResetPassword<User = Q::User>,
@@ -36,10 +38,10 @@ where
 {
     let request = format!("/{}", slugs.request_password_reset);
     let reset = format!("/{}", slugs.reset_password);
-    route.get(&request, show_forgot_password::<Q>);
-    route.post(&request, send_reset_link::<Q>);
-    route.get(&format!("{reset}/{{token}}"), show_reset_password::<R>);
-    route.post(&reset, reset_password::<R>);
+    route.get(&request, show_forgot_password::<Q, I>);
+    route.post(&request, send_reset_link::<Q, I>);
+    route.get(&format!("{reset}/{{token}}"), show_reset_password::<R, I>);
+    route.post(&reset, reset_password::<R, I>);
 }
 
 #[laravel::input]
@@ -52,7 +54,7 @@ pub struct NewPassword {
 }
 
 /// The form that asks for the login of the account to reset, `GET {panel}/forgot-password`.
-pub async fn show_forgot_password<Q: RequestPasswordReset>(panel: Inject<Panel<Q::User>>) -> Page {
+pub async fn show_forgot_password<Q: RequestPasswordReset, I: PanelId>(panel: Inject<Panel<Q::User, I>>) -> Page {
     inertia::render(
         PageComponent::AuthRequestPasswordReset,
         props! {
@@ -69,8 +71,8 @@ pub async fn show_forgot_password<Q: RequestPasswordReset>(panel: Inject<Panel<Q
 /// the panel denies, a second request within a minute of a link and an email that fails to queue get
 /// the same answer as a link sent, as Filament folds `RESET_THROTTLED` into `RESET_LINK_SENT`; the
 /// failure is reported. Over the address's limit, the login field names the seconds to wait.
-pub async fn send_reset_link<Q>(
-    panel: Inject<Panel<Q::User>>,
+pub async fn send_reset_link<Q, I: PanelId>(
+    panel: Inject<Panel<Q::User, I>>,
     passwords: Passwords<Q::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect>
@@ -117,8 +119,8 @@ where
 /// The form that sets a new password, `GET {panel}/reset-password/{token}`, which the link in the
 /// email opens with the login in its query string. A link that was used, replaced, sent for another
 /// login or is older than 60 minutes, or whose user the panel denies, shows as expired.
-pub async fn show_reset_password<R: ResetPassword>(
-    panel: Inject<Panel<R::User>>,
+pub async fn show_reset_password<R: ResetPassword, I: PanelId>(
+    panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
     Params(token): Params<String>,
     request: Request,
@@ -151,8 +153,8 @@ pub async fn show_reset_password<R: ResetPassword>(
 /// once, and the reset logs the user out of their other sessions. A token that doesn't work, or
 /// whose user the panel denies, is an error on the login field, and the password stays. Over the
 /// limit of the address or of the login, the login field names the seconds to wait.
-pub async fn reset_password<R: ResetPassword>(
-    panel: Inject<Panel<R::User>>,
+pub async fn reset_password<R: ResetPassword, I: PanelId>(
+    panel: Inject<Panel<R::User, I>>,
     passwords: Passwords<R::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -198,17 +200,17 @@ pub async fn reset_password<R: ResetPassword>(
 }
 
 /// The form of the page `Q` that asks for a link, in the request's locale.
-fn request_form<Q: RequestPasswordReset>(panel: &Panel<Q::User>) -> Form<Q::Data> {
+fn request_form<Q: RequestPasswordReset>(panel: &AnyPanel<Q::User>) -> Form<Q::Data> {
     Q::form(Form::new().columns(1), RequestPasswordResetFields::new(panel))
 }
 
 /// The form of the page `R` that sets a new password, in the request's locale.
-fn reset_form<R: ResetPassword>(panel: &Panel<R::User>) -> Form<R::Data> {
+fn reset_form<R: ResetPassword>(panel: &AnyPanel<R::User>) -> Form<R::Data> {
     R::form(Form::new().columns(1), ResetPasswordFields::new(panel))
 }
 
 /// The page that asks for a link.
-fn request_url<U: PanelUser>(panel: &Panel<U>) -> String {
+fn request_url<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.url(&format!("/{}", panel.auth_slugs.request_password_reset))
 }
 
@@ -223,7 +225,7 @@ async fn validated_login<U: PanelUser>(input: &Map<String, Value>) -> laravel::R
 
 /// The panel's reset page for `token`, with `login` in its query string exactly as the token was
 /// made for it.
-fn reset_url<U: PanelUser>(panel: &Panel<U>, token: &str, login: &str) -> String {
+fn reset_url<U: PanelUser>(panel: &AnyPanel<U>, token: &str, login: &str) -> String {
     let query = form_urlencoded::Serializer::new(String::new())
         .append_pair(U::LOGIN_FIELD, login)
         .finish();

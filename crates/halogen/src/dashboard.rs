@@ -9,7 +9,7 @@ use laravel::inertia::Props;
 use laravel::routing::Router;
 use serde_json::Value;
 
-use crate::Panel;
+use crate::PanelId;
 use crate::action::form_action::form_actions_problem;
 use crate::action::{Input, PageActions};
 use crate::form::state::live_fields_problem;
@@ -19,6 +19,7 @@ use crate::http::precognition::HandlePrecognitiveRequests;
 use crate::navigation::Badge;
 use crate::options::HasLabel;
 use crate::page::{AnyPage, Navigation, PanelPage};
+use crate::panel::AnyPanel;
 use crate::resource::{BoxFuture, RecordOptions, Resource};
 use crate::schema::props::{OptionLabel, OptionLabels};
 use crate::schema::{self, Columns, Icon, SelectOption, Version};
@@ -148,13 +149,13 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 
     /// The props of the dashboard for `user` at `query_string`: its schema, its filters' values,
     /// errors and chosen records' labels, and its widgets' data.
-    fn props<'a>(&'a self, panel: &'a Panel<U>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
+    fn props<'a>(&'a self, panel: &'a AnyPanel<U>, user: &'a U, query_string: &'a str) -> BoxFuture<'a, Props>;
 
     /// The options of the filter `field` for `user`: a relationship select's records that `search`
     /// finds, or the options of a select that follows another filter for `parent`.
     fn options<'a>(
         &'a self,
-        panel: &'a Panel<U>,
+        panel: &'a AnyPanel<U>,
         user: &'a U,
         field: &'a str,
         search: Option<&'a str>,
@@ -163,15 +164,18 @@ pub(crate) trait AnyDashboard<U>: Send + Sync + 'static {
 }
 
 pub(crate) struct RegisteredDashboard<D: Dashboard> {
+    /// Adds its routes, as the panel's handlers that it was registered with.
+    routes: fn(&mut Router),
     filters: Form<D::Filters>,
     widgets: Vec<WidgetConfiguration<D::User, D::Filters>>,
     actions: PageActions<D>,
 }
 
 impl<D: Dashboard> RegisteredDashboard<D> {
-    /// Builds the dashboard's filters form, its widgets and its header actions.
-    pub(crate) fn new() -> Self {
+    /// Builds the dashboard's filters form, its widgets and its header actions, for the panel `I`.
+    pub(crate) fn new<I: PanelId>() -> Self {
         Self {
+            routes: Self::add_routes::<I>,
             filters: D::filters(Form::new()),
             widgets: D::widgets(Widgets::new()).into_vec(),
             actions: D::header_actions(PageActions::new()),
@@ -245,7 +249,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     }
 
     /// The panel's resources of the related models of the filters' relationship selects, by field.
-    fn related<'a>(&self, panel: &'a Panel<D::User>) -> Vec<(&'static str, &'a dyn Resource<D::User>)> {
+    fn related<'a>(&self, panel: &'a AnyPanel<D::User>) -> Vec<(&'static str, &'a dyn Resource<D::User>)> {
         self.filters
             .fields()
             .filter_map(|field| {
@@ -259,7 +263,7 @@ impl<D: Dashboard> RegisteredDashboard<D> {
     /// that each offers `user`.
     async fn option_labels(
         &self,
-        panel: &Panel<D::User>,
+        panel: &AnyPanel<D::User>,
         user: &D::User,
         values: &serde_json::Map<String, Value>,
     ) -> laravel::Result<OptionLabels> {
@@ -310,7 +314,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
 
     fn props<'a>(
         &'a self,
-        panel: &'a Panel<D::User>,
+        panel: &'a AnyPanel<D::User>,
         user: &'a D::User,
         query_string: &'a str,
     ) -> BoxFuture<'a, Props> {
@@ -327,7 +331,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
             )
             .await?;
             let mut schema = self.schema();
-            schema.url = format!("{}{}", panel.path, page_path(D::SLUG));
+            schema.url = format!("{}{}", panel.base_path(), page_path(D::SLUG));
             if schema.title.is_empty() {
                 schema.title = panel.trans("pages.dashboard.title", &[]);
             }
@@ -346,7 +350,7 @@ impl<D: Dashboard> AnyDashboard<D::User> for RegisteredDashboard<D> {
 
     fn options<'a>(
         &'a self,
-        panel: &'a Panel<D::User>,
+        panel: &'a AnyPanel<D::User>,
         user: &'a D::User,
         field: &'a str,
         search: Option<&'a str>,
@@ -443,14 +447,21 @@ impl<D: Dashboard> AnyPage<D::User> for RegisteredDashboard<D> {
     }
 
     fn routes(&self, route: &mut Router) {
+        (self.routes)(route);
+    }
+}
+
+impl<D: Dashboard> RegisteredDashboard<D> {
+    /// Adds the dashboard's routes, to the handlers of the panel `I`.
+    fn add_routes<I: PanelId>(route: &mut Router) {
         let path = page_path(D::SLUG);
         // The panel routes its own path to the home dashboard, which `Redirect::intended` names.
         if !Self::is_home() {
-            route.get(&path, handlers::page::<D>);
+            route.get(&path, handlers::page::<D, I>);
         }
-        route.get(&format!("{path}/fields/{{field}}/options"), handlers::options::<D>);
+        route.get(&format!("{path}/fields/{{field}}/options"), handlers::options::<D, I>);
         route
-            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D>)
+            .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<D, I>)
             .middleware(HandlePrecognitiveRequests);
     }
 }
@@ -464,7 +475,7 @@ fn page_path(slug: &str) -> String {
 }
 
 /// The panel's registered dashboard `D`.
-pub(crate) fn find<D: Dashboard>(panel: &Panel<D::User>) -> laravel::Result<&RegisteredDashboard<D>> {
+pub(crate) fn find<D: Dashboard>(panel: &AnyPanel<D::User>) -> laravel::Result<&RegisteredDashboard<D>> {
     panel
         .pages
         .iter()

@@ -15,12 +15,14 @@ use laravel::config::queue::ConnectionConfig;
 use laravel::console::{Console, command};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::form::{Field, TEMPORARY_DIRECTORY, disk};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
+use crate::panel::Panels;
 use crate::resource::{BoxFuture, Resource};
 use crate::schema;
 use crate::table::PaginationMode;
+use crate::{Panel, PanelId};
 
 /// How many rows a table holds before its list should page without counting them.
 pub(crate) const LARGE_TABLE: u64 = 100_000;
@@ -38,6 +40,10 @@ pub struct Inspection {
     /// A nested resource's column that holds its parent record's key, which every query of its list
     /// filters by, so an index serves its sorts after that column.
     pub parent_key: Option<&'static str>,
+    /// A tenant-owned resource's column that holds the record's tenant, which every query of its list
+    /// and every check of its `unique()` fields filters by, so an index serves its sorts after that
+    /// column and a unique index on the column with it enforces each `unique()`.
+    pub tenant_key: Option<&'static str>,
     /// The table's columns, none when the table doesn't exist.
     pub columns: Vec<DatabaseColumn>,
     /// The table's indexes, with its primary key.
@@ -83,6 +89,40 @@ impl Inspection {
         self.indexes.iter().any(|index| index.columns.starts_with(columns))
     }
 
+    /// The columns that every query of the list filters by equality: the parent's key and the
+    /// tenant's.
+    fn scope(&self) -> Vec<&str> {
+        self.parent_key.into_iter().chain(self.tenant_key).collect()
+    }
+
+    /// Whether an index starts with the columns of the list's [`scope`](Self::scope), in any order,
+    /// then `column`, so that a sort of the list by `column` reads it in order.
+    fn sorts_by_an_index(&self, column: &str) -> bool {
+        let scope = self.scope();
+        self.indexes.iter().any(|index| {
+            index.columns.len() > scope.len()
+                && scope
+                    .iter()
+                    .all(|key| index.columns[..scope.len()].iter().any(|indexed| indexed == key))
+                && index.columns[scope.len()] == column
+        })
+    }
+
+    /// Whether a unique index holds `column` alone, or with the tenant's column, which the tenant's
+    /// `unique()` checks it with.
+    fn has_unique_index(&self, column: &str) -> bool {
+        self.indexes.iter().any(|index| {
+            index.unique
+                && match (self.tenant_key, index.columns.as_slice()) {
+                    (_, [only]) => only == column,
+                    (Some(tenant), [first, second]) => {
+                        (first == tenant && second == column) || (first == column && second == tenant)
+                    }
+                    _ => false,
+                }
+        })
+    }
+
     /// The problems of the resource whose form has `fields` and whose list is `table`.
     pub(crate) fn findings(&self, fields: &[&Field], table: &schema::Table) -> Vec<String> {
         let name = self.table;
@@ -107,18 +147,18 @@ impl Inspection {
                 )),
                 _ => {}
             }
-            // A composite unique index, such as one on `(tenant_id, slug)`, allows the same value
-            // twice, so only an index on the column alone enforces an unscoped `.unique()`.
-            if field.is_unique()
-                && !field.is_unique_where()
-                && !self
-                    .indexes
-                    .iter()
-                    .any(|index| index.unique && index.columns == [column])
-            {
-                findings.push(format!(
-                    "`{name}.{column}` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check."
-                ));
+            // A composite unique index, such as one on `(user_id, slug)`, allows the same value twice,
+            // so only an index on the column alone, or with the tenant's column that a tenant-owned
+            // resource's check adds, enforces a `.unique()`.
+            if field.is_unique() && !field.is_unique_where() && !self.has_unique_index(column) {
+                findings.push(match self.tenant_key {
+                    Some(tenant) => format!(
+                        "`{name}.{column}` is `.unique()` with no unique index on it alone or on `({tenant}, {column})`, so two saves at once can both pass the check."
+                    ),
+                    None => format!(
+                        "`{name}.{column}` is `.unique()` with no unique index on it alone, so two saves at once can both pass the check."
+                    ),
+                });
             }
         }
         let mut keys: Vec<Vec<String>> = self.foreign_keys.clone();
@@ -146,18 +186,19 @@ impl Inspection {
         {
             sorts.push(&sort.column);
         }
-        let sorted_by = |column: &str| match self.parent_key {
-            Some(parent) => vec![parent.to_owned(), column.to_owned()],
-            None => vec![column.to_owned()],
-        };
+        let scope = self.scope();
         for column in sorts
             .into_iter()
             .filter(own)
-            .filter(|column| !self.leads_an_index(&sorted_by(column)))
+            .filter(|column| !self.sorts_by_an_index(column))
         {
-            findings.push(format!(
-                "`{name}.{column}` sorts the list with no index, so each sort reads the whole table."
-            ));
+            findings.push(match scope.as_slice() {
+                [] => format!("`{name}.{column}` sorts the list with no index, so each sort reads the whole table."),
+                scope => format!(
+                    "`{name}.{column}` sorts the list with no index on it after `{}`, so each sort reads the whole table.",
+                    scope.join("`, `")
+                ),
+            });
         }
         // A search for a part of a value reads every row whatever the column's B-tree index, which
         // matters only once the table is large.
@@ -221,7 +262,7 @@ type BoxCheckup = Arc<dyn Fn() -> BoxFuture<'static, Report> + Send + Sync>;
 pub(crate) struct PanelDoctor(BoxCheckup);
 
 impl PanelDoctor {
-    pub(crate) fn of<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn of<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         let panel = panel.clone();
         Self(Arc::new(move || {
             let panel = panel.clone();
@@ -230,7 +271,7 @@ impl PanelDoctor {
     }
 }
 
-async fn checkup<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<Report> {
+async fn checkup<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<Report> {
     let mut report = Report {
         panel: panel_findings(panel).await,
         resources: Vec::new(),
@@ -261,7 +302,7 @@ async fn resource_report<U>(resource: &dyn Resource<U>) -> laravel::Result<Resou
 /// The panel's defaults that are unsafe outside development, `local` and `testing`, the tables of
 /// notifications and saved views that the database lacks, and the files disk that the panel can't
 /// write to.
-async fn panel_findings<U: PanelUser>(panel: &Panel<U>) -> Vec<String> {
+async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
     let config = laravel::config();
     let mut findings = Vec::new();
     let is_development = matches!(config.app.env, Environment::Local | Environment::Testing);
@@ -354,43 +395,50 @@ pub(crate) fn is_any_user<U: 'static, F: 'static>() -> bool {
     TypeId::of::<F>() == type_of(crate::any_user::<U>)
 }
 
-/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the checks find no problem,
-/// and `503` when they find one.
-pub(crate) async fn ready(doctor: Inject<PanelDoctor>) -> laravel::Result<StatusCode> {
-    Ok(match (doctor.0)().await?.count() {
+/// `GET {panel}/ready`, which [`Panel::readiness_route`] adds: `204` when the panel's checks find no
+/// problem, and `503` when they find one.
+pub(crate) async fn ready<U: PanelUser, I: PanelId>(panel: Inject<Panel<U, I>>) -> laravel::Result<StatusCode> {
+    Ok(match checkup(&panel).await?.count() {
         0 => StatusCode::NO_CONTENT,
         _ => StatusCode::SERVICE_UNAVAILABLE,
     })
 }
 
-/// Check the panel: each resource against its model's table, with the policy method of each
+/// Check each panel: each resource against its model's table, with the policy method of each
 /// ability, and the panel's defaults that are unsafe outside local development. It reports and
 /// fails only with `--strict`.
 #[command("halogen:doctor")]
 pub async fn doctor(
-    doctor: Inject<PanelDoctor>,
+    panels: Inject<Panels>,
     /// Exit with a failure when there is a problem.
     #[arg(long)]
     strict: bool,
     console: &mut Console,
 ) -> laravel::Result<u8> {
-    let report = (doctor.0)().await?;
-    console.info("Panel");
-    report_findings(console, &report.panel);
-    for resource in &report.resources {
+    let doctors = panels.doctors();
+    let mut count = 0;
+    for (id, doctor) in &doctors {
+        let report = (doctor.0)().await?;
+        match doctors.len() {
+            1 => console.info("Panel"),
+            _ => console.info(format!("Panel `{id}`")),
+        }
+        report_findings(console, &report.panel);
+        for resource in &report.resources {
+            console.new_line();
+            console.info(format!("Resource `{}`", resource.slug));
+            console.table(
+                ["Ability", "Policy method"],
+                resource
+                    .policy
+                    .iter()
+                    .map(|(ability, method)| [*ability, method.as_str()]),
+            );
+            report_findings(console, &resource.findings);
+        }
         console.new_line();
-        console.info(format!("Resource `{}`", resource.slug));
-        console.table(
-            ["Ability", "Policy method"],
-            resource
-                .policy
-                .iter()
-                .map(|(ability, method)| [*ability, method.as_str()]),
-        );
-        report_findings(console, &resource.findings);
+        count += report.count();
     }
-    console.new_line();
-    let count = report.count();
     if count == 0 {
         console.success("No problems found.");
         return Ok(0);
@@ -429,6 +477,7 @@ mod tests {
             model_columns: vec!["id", "user_id", "title", "body"],
             relation_keys: vec!["user_id"],
             parent_key: None,
+            tenant_key: None,
             columns: vec![
                 column("id", false),
                 column("user_id", false),
@@ -531,6 +580,46 @@ mod tests {
         let found = findings(&nested, Vec::new(), sorted());
         assert_eq!(found.len(), 1, "{found:#?}");
         assert!(found[0].starts_with("`posts.title` sorts the list with no index"));
+    }
+
+    #[test]
+    fn a_tenant_owned_resource_sorts_and_checks_unique_values_after_its_tenant_column() {
+        let index = |columns: &[&str], unique| DatabaseIndex {
+            columns: columns.iter().map(|column| (*column).to_owned()).collect(),
+            unique,
+        };
+        let unique_title = || {
+            FormComponent::<Post>::fields(&TextInput::new(Post::TITLE).unique())
+                .into_iter()
+                .cloned()
+                .collect()
+        };
+        let sorted = || Table::<Post>::new().columns([TextColumn::new(Post::TITLE).sortable()]);
+        let mut owned = inspection();
+        owned.tenant_key = Some("user_id");
+        owned.indexes = vec![index(&["id"], true), index(&["user_id", "title"], true)];
+        assert_eq!(findings(&owned, unique_title(), sorted()), Vec::<String>::new());
+
+        // The title's own index serves neither the tenant's sort nor its check.
+        owned.indexes = vec![
+            index(&["id"], true),
+            index(&["user_id"], false),
+            index(&["title"], false),
+        ];
+        let found = findings(&owned, unique_title(), sorted());
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(
+            found[0]
+                .starts_with("`posts.title` is `.unique()` with no unique index on it alone or on `(user_id, title)`")
+        );
+        assert!(found[1].starts_with("`posts.title` sorts the list with no index on it after `user_id`"));
+
+        // A nested resource that a tenant owns sorts after both columns, in either order.
+        owned.parent_key = Some("body");
+        owned.indexes = vec![index(&["id"], true), index(&["user_id", "body", "title"], false)];
+        assert_eq!(findings(&owned, Vec::new(), sorted()), Vec::<String>::new());
+        owned.indexes = vec![index(&["id"], true), index(&["user_id", "title"], false)];
+        assert!(findings(&owned, Vec::new(), sorted())[0].contains("after `body`, `user_id`"));
     }
 
     #[test]

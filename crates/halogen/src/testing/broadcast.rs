@@ -18,8 +18,8 @@ use crate::broadcast::{NOTIFICATION_EVENT, RecordsChanged, key_text, record_chan
 /// ```
 pub trait BroadcastAssertions {
     /// Assert that the panel broadcast a [`RecordsChanged`] for the record of `R` whose key is `key`
-    /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, which its open edit forms
-    /// follow, as well as on `R`'s.
+    /// on the record's channel, `private-halogen.{panel}.{resource}.{key}`, under the write's tenant in a
+    /// panel with tenants, which its open edit forms follow, as well as on `R`'s.
     ///
     /// # Panics
     ///
@@ -44,9 +44,10 @@ impl BroadcastAssertions for BroadcastFake {
         );
         let is_record = |broadcast: &Broadcasted| {
             let panel = broadcast.payload["panel"].as_str().unwrap_or_default();
+            let tenant = broadcast.payload["tenant"].as_str();
             // A record without a channel of its own is told on its resource's alone.
-            let channel = record_channel(panel, resource.slug(), &key)
-                .unwrap_or_else(|| resource_channel(panel, resource.slug()));
+            let channel = record_channel(panel, tenant, resource.slug(), &key)
+                .unwrap_or_else(|| resource_channel(panel, tenant, resource.slug()));
             let channel = format!("private-{channel}");
             broadcast.payload["resource"] == resource.slug()
                 && key_text(&broadcast.payload["key"]) == key_text(&key)

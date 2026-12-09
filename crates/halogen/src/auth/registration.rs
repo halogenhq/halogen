@@ -8,10 +8,10 @@ use laravel::hash::Password;
 use laravel::http::Request;
 
 use super::pages::{login_input, password_input};
-use crate::Panel;
 use crate::action::{Input, InputField};
 use crate::form::{Autocomplete, Form, FormComponent, IntoComponents, Masked, TextInput};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 
 /// The panel's registration page, `{panel}/register`, which
 /// [`Panel::registration`](crate::Panel::registration) adds, as Filament's `registration(Register::class)`.
@@ -90,7 +90,7 @@ pub struct RegistrationFields<D> {
 }
 
 impl<D: 'static> RegistrationFields<D> {
-    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         let password =
             |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete(Autocomplete::NewPassword);
         Self {

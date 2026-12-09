@@ -14,11 +14,13 @@ use laravel::auth::Ability;
 use laravel::inertia;
 use serde_json::Value;
 
+use crate::PanelId;
 use crate::action::{MenuAction, UserMenuAction};
 use crate::boot::short_name;
 use crate::branding::css_length;
 use crate::http::PanelUser;
 use crate::page::{AnyPage, PanelPage};
+use crate::panel::AnyPanel;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema::{
     self, Color, DatabaseNotificationsPosition, Icon, ScreenSize, SidebarCollapsible, SubNavigationPosition,
@@ -94,7 +96,7 @@ impl Shell {
 /// The navigation that [`Panel::navigation_using`] builds for a user.
 pub(crate) type BoxNavigationBuilder<U> = Arc<dyn Fn(NavigationBuilder<U>, &U) -> NavigationBuilder<U> + Send + Sync>;
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Leaves out the breadcrumbs above the pages' headings, as Filament's `breadcrumbs(false)` does.
     pub fn without_breadcrumbs(mut self) -> Self {
         self.shell.without_breadcrumbs = true;
@@ -342,8 +344,8 @@ impl NavigationGroup {
     }
 }
 
-/// The URL of a [`NavigationItem`] for a user.
-type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
+/// A URL for a user, such as a [`NavigationItem`]'s or the panel's home.
+pub(crate) type BoxUrl<U> = Arc<dyn Fn(&U) -> laravel::Result<String> + Send + Sync>;
 
 /// A resource or a page by its type, which a [`NavigationItem`] stands for or nests under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -550,7 +552,7 @@ impl<U: PanelUser> NavigationItem<U> {
 
     /// The item's URL for `user`, or for a guest when `user` is `None`, whom a URL built for a user
     /// gives none.
-    fn url_for(&self, panel: &Panel<U>, user: Option<&U>) -> laravel::Result<String> {
+    fn url_for(&self, panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<String> {
         match &self.target {
             Target::None => Ok(String::new()),
             Target::Url(url) => Ok(url.to_string()),
@@ -754,7 +756,7 @@ impl<U: PanelUser> MenuItem<U> {
     }
 
     /// The item as `user` sees it, or `None` when it is hidden from them.
-    async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::MenuItem>> {
+    pub(crate) async fn to_schema_for(&self, user: &U) -> laravel::Result<Option<schema::MenuItem>> {
         if !is_visible(self.visible.as_ref(), Some(user)).await? {
             return Ok(None);
         }
@@ -794,7 +796,7 @@ impl<U> Clone for MenuItem<U> {
     }
 }
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Adds a group of items to the user menu, above its theme choice and logout: each call is a group
     /// of its own, which a divider parts from the others. The panel fails to boot when a link has no
     /// [`url`](MenuItem::url), or two actions share a name.
@@ -834,7 +836,9 @@ impl<U: PanelUser> Panel<U> {
         self.shell.without_user_menu = true;
         self
     }
+}
 
+impl<U: PanelUser> AnyPanel<U> {
     /// The user menu's action named `name`.
     pub(crate) fn user_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
         self.user_menu_groups
@@ -843,11 +847,23 @@ impl<U: PanelUser> Panel<U> {
             .filter_map(MenuItem::menu_action)
             .find(|action| action.name() == name)
     }
+
+    /// The tenant menu's action named `name`.
+    pub(crate) fn tenant_menu_action(&self, name: &str) -> Option<&MenuAction<U>> {
+        self.tenancy
+            .menu_items
+            .iter()
+            .filter_map(MenuItem::menu_action)
+            .find(|action| action.name() == name)
+    }
 }
 
 /// The user menu as `user` may see it: the user's [`profile`](Panel::profile) leads the first group,
 /// then the panel's items, in their groups. A group without an item the user may see is left out.
-pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> laravel::Result<Option<schema::UserMenu>> {
+pub(crate) async fn user_menu<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Option<schema::UserMenu>> {
     if panel.shell.without_user_menu {
         return Ok(None);
     }
@@ -860,12 +876,13 @@ pub(crate) async fn user_menu<U: PanelUser>(panel: &Panel<U>, user: &U) -> larav
         groups.push(group);
     }
     if let Some(profile) = panel.profile
+        && !panel.is_outside_tenant()
         && let Some(page) = panel.pages.iter().find(|page| page.page_type() == profile.page)
         && page.can_access(user).await?
     {
         let item = schema::MenuItem {
             label: profile.label.to_owned(),
-            url: Some(format!("{}/{}", panel.path, page.slug())),
+            url: Some(format!("{}/{}", panel.base_path(), page.slug())),
             icon: Some(profile.icon),
             ..schema::MenuItem::default()
         };
@@ -888,12 +905,14 @@ static RUN: LazyLock<u64> = LazyLock::new(|| RandomState::new().hash_one("haloge
 /// The key under which the browser keeps the sidebar and the user menu of the user whose
 /// `attributes` these are, as `once` props, so that a visit from a page that has them computes
 /// neither. It changes with the user and any of their attributes, such as their role, with the
-/// locale, the panel's messages and the application's run, and the browser then asks for both again.
-pub(crate) fn key<U>(panel: &Panel<U>, attributes: &Value, locale: &str) -> String {
+/// tenant whose segment the URL names, whose pages the items lead to, with the locale, the panel's
+/// messages and the application's run, and the browser then asks for both again.
+pub(crate) fn key<U>(panel: &AnyPanel<U>, attributes: &Value, tenant: Option<&str>, locale: &str) -> String {
     let mut hasher = DefaultHasher::new();
     (
-        &panel.path,
+        panel.channel_path(),
         attributes.to_string(),
+        tenant,
         locale,
         panel.translator.version(),
         *RUN,
@@ -927,7 +946,7 @@ enum Found<'a, U> {
 }
 
 /// The resource or the page of the type `id`, when the panel registers it.
-fn find<U: 'static>(panel: &Panel<U>, id: TypeId) -> Option<Found<'_, U>> {
+fn find<U: 'static>(panel: &AnyPanel<U>, id: TypeId) -> Option<Found<'_, U>> {
     if let Some(slug) = panel.resource_slugs.get(&id) {
         return panel
             .resources
@@ -944,7 +963,7 @@ fn find<U: 'static>(panel: &Panel<U>, id: TypeId) -> Option<Found<'_, U>> {
 
 /// The panel's item that stands for the resource or the page of the type `id`, in place of the one
 /// that it adds itself.
-fn own_item<U>(panel: &Panel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
+fn own_item<U>(panel: &AnyPanel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
     panel
         .navigation_items
         .iter()
@@ -952,7 +971,7 @@ fn own_item<U>(panel: &Panel<U>, id: TypeId) -> Option<&NavigationItem<U>> {
 }
 
 /// The type of the resource `resource`.
-fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
+fn resource_type<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> Option<TypeId> {
     panel
         .resource_slugs
         .iter()
@@ -963,7 +982,7 @@ fn resource_type<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> Option<Type
 /// The item of `resource`, whose type is `id`, as `user` or a guest sees it: `None` when its policy's
 /// `view_any` hides it from them.
 async fn resource_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     resource: &dyn Resource<U>,
     id: Option<TypeId>,
@@ -989,16 +1008,18 @@ async fn resource_entry<U: PanelUser>(
 
 /// The item of `page` as `user` sees it: `None` when the page has no item, or its policy hides it
 /// from them, and for a guest, whom pages are closed to. The profile has none, since it leads the
-/// user menu instead.
+/// user menu instead, and neither have the tenant's profile and the page that registers a tenant,
+/// which the tenant menu links to.
 async fn page_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     page: &dyn AnyPage<U>,
 ) -> laravel::Result<Option<Entry>> {
     let Some(user) = user else {
         return Ok(None);
     };
-    let Some(navigation) = page.navigation().filter(|_| !panel.is_profile(page.page_type())) else {
+    let shown = !panel.is_profile(page.page_type()) && !panel.tenancy.is_tenant_page(page.page_type());
+    let Some(navigation) = page.navigation().filter(|_| shown) else {
         return Ok(None);
     };
     // A cluster shows to whoever may open one of its members, and is active on each of their pages.
@@ -1034,7 +1055,7 @@ async fn page_entry<U: PanelUser>(
 /// for: `None` when its `visible`, or the policy of its resource or page, hides it from them, and
 /// for a guest when its URL is built for a user.
 async fn item_entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<Entry>> {
@@ -1080,7 +1101,8 @@ async fn item_entry<U: PanelUser>(
 }
 
 /// The navigation as `user` may see it, or a guest when `user` is `None`, empty in a panel
-/// `without_navigation`: the one that the panel's [`navigation_using`](Panel::navigation_using)
+/// `without_navigation`, and in a panel with tenants on a page outside any tenant, whose items would
+/// lead into none: the one that the panel's [`navigation_using`](Panel::navigation_using)
 /// builds for a user, or else, and for a guest, the panel's own,
 /// where the items of the resources and pages come in the panel's order, each in place of the item
 /// that the panel adds for it, then the panel's other items. The items without a group lead, in a
@@ -1089,10 +1111,10 @@ async fn item_entry<U: PanelUser>(
 /// others in that order, and each child follows under its parent. A group without an item the user
 /// may see is left out.
 pub(crate) async fn navigation<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: Option<&U>,
 ) -> laravel::Result<Vec<schema::NavigationGroup>> {
-    if panel.shell.without_navigation {
+    if panel.shell.without_navigation || panel.is_outside_tenant() {
         return Ok(Vec::new());
     }
     if let (Some(build), Some(user)) = (&panel.navigation_using, user) {
@@ -1132,7 +1154,7 @@ pub(crate) async fn navigation<U: PanelUser>(
 }
 
 /// The item of the panel's Activity page, for the users whom its ability allows.
-async fn activity_entry<U: PanelUser>(panel: &Panel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
+async fn activity_entry<U: PanelUser>(panel: &AnyPanel<U>, user: Option<&U>) -> laravel::Result<Option<Entry>> {
     let (Some(ability), Some(user)) = (panel.activity_log.as_ref().and_then(|log| log.page.as_ref()), user) else {
         return Ok(None);
     };
@@ -1209,7 +1231,7 @@ fn nest(entries: Vec<Entry>) -> Vec<Entry> {
 /// The badge of `item` for `user`, by the item's URL: its own, or else that of the resource or the
 /// page that it stands for. An item hidden from the user has none.
 async fn item_badge<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     item: &NavigationItem<U>,
 ) -> laravel::Result<Option<(String, schema::NavigationBadge)>> {
@@ -1250,7 +1272,7 @@ async fn item_badge<U: PanelUser>(
 /// The badges of the items that `user` may see, by the items' URLs: the resources', the pages' and
 /// the panel's own, or those of the items that [`navigation_using`](Panel::navigation_using) builds.
 pub(crate) async fn badges<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
 ) -> laravel::Result<BTreeMap<String, schema::NavigationBadge>> {
     let mut badges = BTreeMap::new();
@@ -1305,8 +1327,14 @@ pub(crate) async fn badges<U: PanelUser>(
 
 /// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
 /// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
-/// whose badge the user may see reloads them, throttled, in place of the next page's reload.
-pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> laravel::Result<inertia::Prop> {
+/// whose badge the user may see reloads them, throttled, in place of the next page's reload. The page's
+/// channels are those of the tenant whose segment is `tenant`, which the route names before
+/// `IdentifyTenant` runs.
+pub(crate) async fn badges_prop<U: PanelUser>(
+    panel: Arc<AnyPanel<U>>,
+    user: U,
+    tenant: Option<&str>,
+) -> laravel::Result<inertia::Prop> {
     let mut listeners = Vec::new();
     if crate::broadcast::is_connected(&panel) {
         for resource in &panel.resources {
@@ -1314,7 +1342,11 @@ pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> larav
                 && resource.navigation_badge(&user).is_some()
                 && resource.can_view_any(Some(&user)).await?
             {
-                listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
+                listeners.extend(crate::broadcast::records_listeners(
+                    &panel.channel_path(),
+                    tenant,
+                    resource.slug(),
+                )?);
             }
         }
     }
@@ -1325,9 +1357,10 @@ pub(crate) async fn badges_prop<U: PanelUser>(panel: Panel<U>, user: U) -> larav
     })
 }
 
-/// Whether an item that `user` may be shown has a badge, which the pages then load.
-pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
-    if panel.shell.without_navigation {
+/// Whether an item that `user` may be shown has a badge, which the pages then load: none in a panel
+/// with tenants on a page outside any tenant, `in_tenant` false, whose navigation is empty.
+pub(crate) fn has_badges<U: PanelUser>(panel: &AnyPanel<U>, user: &U, in_tenant: bool) -> bool {
+    if panel.shell.without_navigation || (panel.tenancy.is_enabled() && !in_tenant) {
         return false;
     }
     let has_badge = |item: &NavigationItem<U>| {
@@ -1352,6 +1385,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
         page.navigation().is_some()
             && page.cluster().is_none()
             && !panel.is_profile(page.page_type())
+            && !panel.tenancy.is_tenant_page(page.page_type())
             && page.navigation_badge(user).is_some()
     }) || panel.navigation_items.iter().any(has_badge)
 }
@@ -1360,7 +1394,7 @@ pub(crate) fn has_badges<U: PanelUser>(panel: &Panel<U>, user: &U) -> bool {
 /// room, and an item that names a resource or a page that the panel doesn't register, or one that
 /// another item names, or a parent that isn't an item of the panel in the item's group, or that is
 /// itself under another (see [`Panel::navigation_item`]).
-pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = panel.shell.problems();
     let items = &panel.navigation_items;
     for (index, item) in items.iter().enumerate() {
@@ -1414,7 +1448,7 @@ pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
 }
 
 /// The group of `item`, its own or else that of the resource or the page that it stands for.
-fn group_of<U: 'static>(panel: &Panel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
+fn group_of<U: 'static>(panel: &AnyPanel<U>, item: Option<&NavigationItem<U>>) -> Option<String> {
     let item = item?;
     item.group.clone().or_else(|| {
         let registered = item.registered()?;
@@ -1430,12 +1464,104 @@ fn found_group<U: 'static>(found: &Found<'_, U>) -> Option<String> {
     }
 }
 
-fn resource_url<U>(panel: &Panel<U>, resource: &dyn Resource<U>) -> String {
-    format!("{}/{}", panel.path, resource.slug())
+fn resource_url<U: PanelUser>(panel: &AnyPanel<U>, resource: &dyn Resource<U>) -> String {
+    format!("{}/{}", panel.base_path(), resource.slug())
 }
 
-fn page_url<U: 'static>(panel: &Panel<U>, page: &dyn AnyPage<U>) -> String {
-    format!("{}/{}", panel.path, page.slug())
+fn page_url<U: PanelUser>(panel: &AnyPanel<U>, page: &dyn AnyPage<U>) -> String {
+    format!("{}/{}", panel.base_path(), page.slug())
+}
+
+/// The request's tenant as `user` sees it, heading the tenant menu: its name, avatar, label and home,
+/// and unless the panel is `without_tenant_menu`, the menu's items that `user` may see, the link to
+/// the tenant's billing when the panel has a billing provider, and the links to the tenant's profile
+/// and to the page that registers a tenant when its policy lets `user` open it. None outside a
+/// tenant.
+pub(crate) async fn tenant<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+) -> laravel::Result<Option<schema::PanelTenant>> {
+    let Some(current) = crate::tenancy::current().filter(|_| !panel.is_outside_tenant()) else {
+        return Ok(None);
+    };
+    let menu = match panel.tenancy.has_menu {
+        true => Some(tenant_menu(panel, user).await?),
+        false => None,
+    };
+    Ok(Some(schema::PanelTenant {
+        name: current.name,
+        avatar_url: current.avatar_url,
+        label: current.label,
+        url: panel.url(""),
+        menu,
+    }))
+}
+
+/// The tenant menu as `user` sees it, under the request's tenant.
+async fn tenant_menu<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> laravel::Result<schema::TenantMenu> {
+    let mut items = Vec::new();
+    for item in &panel.tenancy.menu_items {
+        items.extend(item.to_schema_for(user).await?);
+    }
+    // The page that registers a tenant answers outside any tenant, and the tenant's profile under it.
+    let link = async |tenant_page: Option<crate::tenancy::TenantPage>, outside_tenant: bool| {
+        let Some(tenant_page) = tenant_page else {
+            return Ok(None);
+        };
+        let Some(page) = panel.pages.iter().find(|page| page.page_type() == tenant_page.page) else {
+            return Ok(None);
+        };
+        if !page.can_access(user).await? {
+            return Ok(None);
+        }
+        Ok::<_, laravel::Error>(Some(schema::MenuItem {
+            label: tenant_page.label.to_owned(),
+            url: Some(match outside_tenant {
+                true => panel.root_url(&format!("/{}", page.slug())),
+                false => panel.url(&format!("/{}", page.slug())),
+            }),
+            icon: tenant_page.icon,
+            ..schema::MenuItem::default()
+        }))
+    };
+    Ok(schema::TenantMenu {
+        without_switcher: !panel.tenancy.has_switcher,
+        items,
+        profile: link(panel.tenancy.profile, false).await?,
+        billing: panel.tenancy.billing_path().map(|path| schema::MenuItem {
+            label: panel.trans("tenancy.menu.billing", &[]),
+            url: Some(panel.url(&path)),
+            icon: Some(Icon::CreditCard),
+            ..schema::MenuItem::default()
+        }),
+        registration: link(panel.tenancy.registration, true).await?,
+    })
+}
+
+/// The user's tenants other than the request's, as the tenant menu lists them once it opens, each
+/// leading to `switch_path` under it: the page that the user is on, without its record.
+pub(crate) async fn tenants<U: PanelUser>(
+    panel: &AnyPanel<U>,
+    user: &U,
+    switch_path: &str,
+) -> laravel::Result<Vec<schema::props::TenantItem>> {
+    let Some(members) = panel.tenancy.members() else {
+        return Ok(Vec::new());
+    };
+    let current = crate::tenancy::current().map(|current| current.segment);
+    Ok(members
+        .memberships(user, panel.tenancy.attribute())
+        .await?
+        .into_iter()
+        .filter(|membership| current.as_ref() != Some(&membership.segment))
+        .filter_map(|membership| {
+            Some(schema::props::TenantItem {
+                url: panel.tenant_url(&membership.segment, switch_path)?,
+                name: membership.name,
+                avatar_url: membership.avatar_url,
+            })
+        })
+        .collect())
 }
 
 #[cfg(test)]

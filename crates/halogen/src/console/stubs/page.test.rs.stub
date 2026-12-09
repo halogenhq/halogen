@@ -1,7 +1,6 @@
 //! `{{ page }}` opens for the panel's users.
 
-use app::admin::pages::{{ page }};
-use app::models::User;
+{{ imports }}
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
@@ -9,7 +8,7 @@ use laravel::testing::prelude::*;
 async fn the_{{ snake }}_page_opens(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.halogen()
+    app.halogen(){{ in_panel }}
         .page::<{{ page }}>()
         .acting_as(&user)
         .await

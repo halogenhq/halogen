@@ -68,10 +68,13 @@ mod saved_views;
 mod smoke;
 mod snapshot;
 mod store;
+mod tenancy;
 mod widgets;
 
 use laravel::Application;
+use laravel::auth::Authenticatable;
 use laravel::testing::{TestRequest, TestResponse};
+use serde::Serialize;
 
 pub use self::activity_log::{ActivityEvent, ActivityLogAssertions, LoggedActivity};
 pub use self::batches::BatchAssertions;
@@ -103,6 +106,7 @@ pub use self::saved_views::SavedViewChoice;
 pub use self::smoke::assert_resource_smoke;
 pub use self::snapshot::assert_schema_snapshot;
 pub use self::store::{StoreFixtures, assert_store_conforms};
+pub use self::tenancy::{assert_tenant_isolation, assert_tenant_owns};
 pub use self::widgets::WidgetData;
 
 /// The traits that give an `Application`, a `TestRequest`, a `TestResponse`, the notification, mail
@@ -119,7 +123,7 @@ pub mod prelude {
         ImportMapping, ImportOutcome, InteractsWithHalogen, PassesMultiFactorChallenges, SavedViewChoice,
         SubmitsHalogenForms, TestFormAction, TestFormState, TestPanel, TestRelationManager, app_authentication_code,
         assert_panel_boots, assert_plugin_conforms, assert_resource_smoke, assert_schema_snapshot,
-        assert_security_event, assert_store_conforms, assert_write_event,
+        assert_security_event, assert_store_conforms, assert_tenant_isolation, assert_tenant_owns, assert_write_event,
     };
     pub use super::{AssertsImpersonation, EmailChangeLinks, ImpersonatesUsers};
     pub use super::{
@@ -133,12 +137,13 @@ pub mod prelude {
 
 /// Sends requests to a panel: `app.halogen().index::<PostResource>()`.
 pub trait InteractsWithHalogen {
-    /// The panel mounted at `/admin`. Call [`TestPanel::path`] for a panel mounted elsewhere.
-    fn halogen<U>(&self) -> TestPanel<'_, U>;
+    /// The panel [`Admin`](crate::Admin), at the path that it registered. Call
+    /// [`TestPanel::panel`] for another, as in `app.halogen().panel::<Write>()`.
+    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U>;
 }
 
 impl InteractsWithHalogen for Application {
-    fn halogen<U>(&self) -> TestPanel<'_, U> {
+    fn halogen<U: Authenticatable + Serialize>(&self) -> TestPanel<'_, U> {
         TestPanel::new(self)
     }
 }

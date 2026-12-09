@@ -50,12 +50,12 @@ use laravel::embed::Embedded;
 use laravel::view::Html;
 use serde_json::{Value, json};
 
-use crate::Panel;
 use crate::boot::short_name;
 use crate::branding::attribute;
 use crate::csp::{ContentSecurityPolicy, Directive};
 use crate::renderer::PanelRenderer;
 use crate::resource::BoxFuture;
+use crate::{Admin, Panel, PanelId};
 
 /// A plugin of panels whose users are `U`: what it adds to a panel, under its own ID. The panel
 /// builds it with `Default` as it adds it, with `.plugin::<Redirects>()`, and configures it through
@@ -67,10 +67,11 @@ use crate::resource::BoxFuture;
 /// `config.discover(env!("CARGO_CRATE_NAME"), env)`. A panel whose plugin's section isn't set fails
 /// to boot, unless the plugin has no settings: `type Config = ()` needs no section.
 #[diagnostic::on_unimplemented(
-    message = "`{Self}` isn't a plugin of panels whose users are `{U}`",
-    label = "no `impl halogen::Plugin<{U}>` for this type"
+    message = "`{Self}` isn't a plugin of the panel `{P}` whose users are `{U}`",
+    label = "no `impl halogen::Plugin<{U}, {P}>` for this type",
+    note = "a plugin of every panel implements `Plugin<{U}, P>` for each `P: PanelId`"
 )]
-pub trait Plugin<U>: Send + Sync + 'static {
+pub trait Plugin<U, P: PanelId = Admin>: Send + Sync + 'static {
     /// The plugin's ID, unique among the panel's plugins, such as `redirects`.
     const ID: &'static str;
 
@@ -86,12 +87,12 @@ pub trait Plugin<U>: Send + Sync + 'static {
 
     /// Adds the plugin's resources, pages, navigation items, render hooks and asset modules to
     /// `panel`, with the panel's own builder methods.
-    fn register(&self, panel: Panel<U>, config: &Self::Config) -> Panel<U>;
+    fn register(&self, panel: Panel<U, P>, config: &Self::Config) -> Panel<U, P>;
 
     /// Runs once the application boots, after the panel's boot check passed, with the panel as its
     /// plugins made it, as Filament's `Plugin::boot`: such as warming a cache that the plugin's
     /// pages read. An error stops the application's startup. Nothing by default.
-    fn boot(&self, panel: &Panel<U>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
+    fn boot(&self, panel: &Panel<U, P>, config: &Self::Config) -> impl Future<Output = laravel::Result<()>> + Send {
         let _ = (panel, config);
         async { Ok(()) }
     }
@@ -640,20 +641,20 @@ pub(crate) fn stylesheet_links(stylesheets: &[Stylesheet]) -> String {
 }
 
 /// A plugin that [`Panel::plugin`] added, erased of its type.
-pub(crate) trait AnyPlugin<U>: Send + Sync {
+pub(crate) trait AnyPlugin<U, I: PanelId>: Send + Sync {
     /// Registers the plugin with `panel`, with its section of `config`, or its default section
     /// without one, as in a test.
-    fn register(&self, panel: Panel<U>, config: Option<&Config>) -> Panel<U>;
+    fn register(&self, panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I>;
 
     /// Boots the plugin with `panel`, with its section of `config`, or its default section without
     /// one.
-    fn boot<'a>(&'a self, panel: &'a Panel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
+    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()>;
 }
 
 pub(crate) struct Registered<P>(pub(crate) P);
 
-impl<U, P: Plugin<U>> AnyPlugin<U> for Registered<P> {
-    fn register(&self, mut panel: Panel<U>, config: Option<&Config>) -> Panel<U> {
+impl<U, I: PanelId, P: Plugin<U, I>> AnyPlugin<U, I> for Registered<P> {
+    fn register(&self, mut panel: Panel<U, I>, config: Option<&Config>) -> Panel<U, I> {
         let name = short_name::<P>();
         if !panel.checks.start_plugin(P::ID, name, P::SCHEMA) {
             return panel;
@@ -676,16 +677,18 @@ impl<U, P: Plugin<U>> AnyPlugin<U> for Registered<P> {
                          it from the plugin crate's service provider",
                     short_name::<P::Config>(),
                 ));
-                panel.checks.end_plugin(panel.renderer.as_ref());
+                let renderer = panel.renderer;
+                panel.checks.end_plugin(renderer.as_ref());
                 return panel;
             }
         };
         panel = self.0.register(panel, section);
-        panel.checks.end_plugin(panel.renderer.as_ref());
+        let renderer = panel.renderer;
+        panel.checks.end_plugin(renderer.as_ref());
         panel
     }
 
-    fn boot<'a>(&'a self, panel: &'a Panel<U>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
+    fn boot<'a>(&'a self, panel: &'a Panel<U, I>, config: Option<&'a Config>) -> BoxFuture<'a, ()> {
         Box::pin(async move {
             match config.and_then(Config::get::<P::Config>) {
                 Some(section) => self.0.boot(panel, section).await,
@@ -695,7 +698,7 @@ impl<U, P: Plugin<U>> AnyPlugin<U> for Registered<P> {
     }
 }
 
-impl<U> Panel<U> {
+impl<U, I: PanelId> Panel<U, I> {
     /// The panel with its plugins registered, in the order they were added, with their sections of
     /// `config`, or their default sections without one. A plugin may add another, which registers
     /// after it.

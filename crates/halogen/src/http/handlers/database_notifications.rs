@@ -4,8 +4,11 @@
 use laravel::prelude::*;
 
 use crate::Panel;
+use crate::PanelId;
 use crate::database_notifications::store::UserNotifications;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
+use crate::tenancy::Segments;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -16,10 +19,10 @@ pub struct UpdateNotification {
 
 /// Marks one of the user's notifications as read or unread: `PATCH {panel}/database-notifications/{id}`
 /// with `{ read }`.
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
     Valid(input): Valid<UpdateNotification>,
 ) -> laravel::Result<Redirect> {
     let store = store(&panel)?;
@@ -31,10 +34,10 @@ pub async fn update<U: PanelUser>(
 }
 
 /// Removes one of the user's notifications: `DELETE {panel}/database-notifications/{id}`.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(id): Params<String>,
+    Params(Segments(id)): Params<Segments<String>>,
 ) -> laravel::Result<Redirect> {
     store(&panel)?.remove(&user, &id).await?;
     Ok(Redirect::back())
@@ -42,6 +45,7 @@ pub async fn destroy<U: PanelUser>(
 
 /// All the user's notifications at once.
 pub mod all {
+    use crate::PanelId;
     use laravel::prelude::*;
 
     use super::store;
@@ -49,8 +53,8 @@ pub mod all {
     use crate::http::PanelUser;
 
     /// Marks all the user's notifications as read: `PATCH {panel}/database-notifications`.
-    pub async fn update<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn update<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
     ) -> laravel::Result<Redirect> {
         store(&panel)?.mark_all_as_read(&user).await?;
@@ -58,8 +62,8 @@ pub mod all {
     }
 
     /// Removes all the user's notifications: `DELETE {panel}/database-notifications`.
-    pub async fn destroy<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn destroy<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
     ) -> laravel::Result<Redirect> {
         store(&panel)?.clear(&user).await?;
@@ -68,7 +72,7 @@ pub mod all {
 }
 
 /// The panel's store, whose routes only a panel with database notifications has.
-fn store<U>(panel: &Panel<U>) -> laravel::Result<&dyn UserNotifications<U>> {
+fn store<U>(panel: &AnyPanel<U>) -> laravel::Result<&dyn UserNotifications<U>> {
     panel
         .database_notifications
         .as_deref()

@@ -6,14 +6,17 @@ use laravel::validation::{ValidRequest, Validate};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::action::{
     BulkOutcome, BulkReason, MAX_QUEUED_RECORDS, Outcome, QueuedRun, RecordOutcome, Selection, undo, version_text,
 };
 use crate::http::PanelUser;
 use crate::http::precognition::{self, Precognition};
 use crate::i18n::Label;
+use crate::panel::AnyPanel;
 use crate::resource::TableQuery;
 use crate::schema::{ActionItem, BuiltinActionName, Status};
+use crate::tenancy::Segments;
 use crate::{ActionResult, Notification, NotificationAction, Panel, Resource};
 
 /// A run of a bulk action: on the route keys in `keys`, or with `all`, on every record that the
@@ -59,7 +62,7 @@ impl BulkActionRun {
 /// them with the table's search, filters and tab in `query`. None when they are more than the
 /// table's `max_selectable_records`, which a danger toast then tells (D12).
 pub(super) async fn selected_keys<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     run: &BulkActionRun,
@@ -72,7 +75,7 @@ pub(super) async fn selected_keys<U: PanelUser>(
 /// The route keys of the records of `resource` that `run` selects, as [`selected_keys`] finds them,
 /// but under `max`: [`MAX_QUEUED_RECORDS`] for a queued action's run.
 async fn selected_up_to<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &dyn Resource<U>,
     (run, max): (&BulkActionRun, u64),
@@ -106,10 +109,10 @@ async fn selected_up_to<U: PanelUser>(
 ///
 /// A Precognition request (D29), from a wizard's "Next", validates the input once, whatever the
 /// selection, and runs nothing: it answers `204` when the input is valid.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, action)): Params<(String, String)>,
+    Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     input: ValidRequest<BulkActionRun>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;
@@ -215,7 +218,7 @@ pub async fn store<U: PanelUser>(
 /// Goes back from a request that queued the action labelled `label`, with a toast that says it runs
 /// in the background and that a notification follows. The pages show its progress from then on.
 pub(super) fn queued_response<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     label: &str,
     referer: Option<&str>,
 ) -> laravel::Result<Response> {
@@ -230,7 +233,7 @@ pub(super) fn queued_response<U: PanelUser>(
 /// Refuses a run with `all` of an action that requires the rows' versions, `definition`, with a
 /// danger toast: the records that the selection matches beyond the page carry none.
 pub(super) fn refuses_all<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     run: &BulkActionRun,
     definition: &crate::schema::Action,
 ) -> laravel::Result<bool> {
@@ -247,7 +250,7 @@ pub(super) fn refuses_all<U: PanelUser>(
 /// action's own result or else the summary of `outcome`, with `undo` under it, which keeps the toast
 /// until the user closes it when it says so, and `outcome` itself in the flash.
 pub(super) fn bulk_response<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     action: &str,
     label: &str,
     mut outcome: BulkOutcome,
@@ -277,7 +280,7 @@ const NAMED_RECORDS: usize = 3;
 /// didn't attempt in its body, grouped by reason and named by their titles. It is a success when it
 /// ran on every record, a warning when it ran on some, and a danger when it ran on none.
 pub(crate) fn summary<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     action: &str,
     label: &str,
     outcome: &BulkOutcome,
@@ -331,7 +334,7 @@ pub(crate) fn summary<U: PanelUser>(
 
 /// The records of `group`, as its line of the toast names them: their titles, up to
 /// [`NAMED_RECORDS`] and how many more, or their count when the run didn't find each one's title.
-fn records<U: PanelUser>(panel: &Panel<U>, group: &BulkReason) -> String {
+fn records<U: PanelUser>(panel: &AnyPanel<U>, group: &BulkReason) -> String {
     if group.titles.len() as u64 != group.count {
         return group.count.to_string();
     }

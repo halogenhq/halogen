@@ -7,14 +7,15 @@ use laravel::prelude::*;
 use laravel::session::Session;
 
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::multi_factor_authentication;
 use crate::schema::PageComponent;
 
 /// The page, with the profile's multi-factor section alone. Once the user has a provider on, it
 /// offers to continue to the page they asked for, or else the panel's home.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,
 ) -> laravel::Result<Page> {

@@ -31,7 +31,8 @@
 //!
 //! `#[halogen::resource(.., discussions)]` gives each record a discussion on its View and edit
 //! pages, keyed by the resource's slug and the record's primary key, and `#[halogen::page(..,
-//! discussions)]` gives a page one, keyed by its slug. The routes are `GET` and `POST
+//! discussions)]` gives a page one, keyed by its slug and, in a panel with tenancy, by the current
+//! tenant's key, so that each tenant has its own thread. The routes are `GET` and `POST
 //! {panel}/{resource}/{key}/discussion`, `PATCH` and `DELETE` on `…/discussion/{message}`, and the
 //! mention picker's `GET …/discussion/mentions`, and a page's at `{panel}/{page}/discussion`.
 //!
@@ -55,7 +56,8 @@
 //! to a user who has lost access since, and whose [`SendDiscussionEmail`] checks once more as it
 //! sends the email of a notification that the panel mails. A notification names the context by its
 //! record's title and links each user to the page they reach it through: the record's View page, or
-//! else its edit page.
+//! else its edit page. Each panel delivers the notifications of its own discussions, so that in an
+//! application of several panels each checks its own access rule and links into itself.
 //!
 //! # Live
 //!
@@ -76,7 +78,6 @@ pub(crate) mod store;
 use std::sync::Arc;
 
 use laravel::broadcast::{self, Broadcast, Channel};
-use laravel::container::Registrar;
 use laravel::mail::Address;
 use laravel::notification::Receives;
 use serde::{Deserialize, Serialize};
@@ -88,7 +89,9 @@ pub use self::notifications::{
 use self::store::UserDiscussions;
 pub use self::store::{ContextRef, DiscussionStore, NewMessage, StoredMessage};
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 
 /// The panel's discussions: their store, how a message notifies its users, which the panel's user
 /// type knows how to receive, and which of its notifications go by email too.
@@ -124,7 +127,7 @@ impl<U> Clone for DiscussionMail<U> {
     }
 }
 
-impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
+impl<U: PanelUser + Receives<DiscussionChannel>, I: PanelId> Panel<U, I> {
     /// Keeps the discussions of the resources and pages that ask for one, `#[halogen::resource(..,
     /// discussions)]` and `#[halogen::page(.., discussions)]`, in the table of the model `S`, which
     /// `#[halogen::discussion]` declares and `halogen:install --discussions` writes:
@@ -190,14 +193,6 @@ impl<U: PanelUser + Receives<DiscussionChannel>> Panel<U> {
     }
 }
 
-/// Registers what delivers the panel's discussion notifications, which checks each recipient's
-/// access again as it delivers.
-pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &Panel<U>) {
-    if let Some(discussions) = &panel.discussions {
-        notifications::register(app, panel, Arc::clone(&discussions.store));
-    }
-}
-
 /// A message of a discussion was posted, edited or deleted. It carries IDs alone, since everyone on
 /// the context's channel receives it, and each page that shows the discussion reloads it under its
 /// user's access.
@@ -220,7 +215,7 @@ impl Broadcast for DiscussionChanged {
 /// Tells the other browsers on the context's channel that `message` changed, in a panel that
 /// broadcasts, unless the context has no channel. A broadcast that fails is reported, and the write,
 /// which committed, stands.
-pub(crate) async fn announce<U>(panel: &Panel<U>, channel: Option<&str>, message: &str) {
+pub(crate) async fn announce<U>(panel: &AnyPanel<U>, channel: Option<&str>, message: &str) {
     let Some(channel) = channel.filter(|_| panel.broadcasting) else {
         return;
     };
@@ -258,7 +253,7 @@ const PRUNE_CHUNK: usize = 500;
 
 impl PruneDiscussions {
     /// The panel's discussions, when it has them.
-    pub(crate) fn of<U: 'static>(panel: &Panel<U>) -> Option<Self> {
+    pub(crate) fn of<U: 'static>(panel: &AnyPanel<U>) -> Option<Self> {
         let discussions = panel.discussions.as_ref()?;
         let store: Arc<dyn store::KeepDiscussions> = discussions.store.clone();
         let resources = panel

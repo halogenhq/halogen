@@ -9,12 +9,12 @@ help: the trait `MustVerifyEmail` is not implemented for `User`
    |
  8 | struct User {
    | ^^^^^^^^^^^
-note: required by a bound in `halogen::Panel::<U>::email_verification`
+note: required by a bound in `halogen::Panel::<U, I>::email_verification`
   --> src/panel.rs
    |
-   | impl<U: Authenticatable + Serialize> Panel<U> {
+   | impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
 ...
    |     pub fn email_verification(mut self) -> Self
    |     where
    |         U: MustVerifyEmail,
-   |            ^^^^^^^^^^^^^^^ required by this bound in `Panel::<U>::email_verification`
+   |            ^^^^^^^^^^^^^^^ required by this bound in `Panel::<U, I>::email_verification`

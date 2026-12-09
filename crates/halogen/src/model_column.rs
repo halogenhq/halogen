@@ -15,6 +15,9 @@ use laravel::hash::PasswordHash;
 use laravel::numeric::Decimal;
 use laravel::time::{Timestamp, civil};
 use laravel::validation::Rule;
+use serde_json::Value;
+
+use crate::resource::BoxFuture;
 
 /// A typed column of the model `M`, such as `Post::title`.
 #[diagnostic::on_unimplemented(
@@ -125,6 +128,24 @@ macro_rules! columns {
 
             impl $crate::macro_support::HasKey for $model {
                 type Key = <$model as ::laravel::model::Model>::Key;
+
+                const KEY_COLUMN: &'static str = ::laravel::model::Column::name(&<$model as ::laravel::model::Model>::META.key);
+            }
+
+            impl $crate::macro_support::StoredRecords for $model {
+                fn stored(
+                    key: $crate::json::Value,
+                ) -> $crate::macro_support::BoxFuture<'static, ::core::option::Option<$crate::json::Value>> {
+                    ::std::boxed::Box::pin(async move {
+                        let key: <$model as ::laravel::model::Model>::Key = $crate::json::from_value(key)?;
+                        let record = <$model>::query().find(key).await?;
+                        ::core::result::Result::Ok(record.map($crate::json::to_value).transpose()?)
+                    })
+                }
+
+                fn stored_count() -> $crate::macro_support::BoxFuture<'static, u64> {
+                    ::std::boxed::Box::pin(async move { <$model>::query().count().await })
+                }
             }
 
             impl $crate::widgets::Aggregates for $model {
@@ -440,6 +461,21 @@ pub trait HasExistsRule<M> {
 pub trait HasKey: 'static {
     /// `<Self as laravel::model::Model>::Key`.
     type Key;
+
+    /// The name of the key's column, such as `id`, under which a record's JSON holds its key.
+    const KEY_COLUMN: &'static str;
+}
+
+/// A model whose records a test reads as they are stored, past every query scope and tenant:
+/// [`assert_tenant_isolation`](crate::testing::assert_tenant_isolation) checks with it that the
+/// requests under another tenant wrote nothing. [`columns!`](crate::columns) implements it for each
+/// model.
+pub trait StoredRecords: HasKey {
+    /// The record whose primary key is `key`, as it serializes, or none when no record has it.
+    fn stored(key: Value) -> BoxFuture<'static, Option<Value>>;
+
+    /// How many records the model's table holds.
+    fn stored_count() -> BoxFuture<'static, u64>;
 }
 
 /// A column's value that holds a key of type `K`, or with an `Option`, may hold none: the foreign key
@@ -1090,10 +1126,14 @@ pub(crate) mod fixtures {
 
     impl HasKey for User {
         type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
     }
 
     impl HasKey for Post {
         type Key = i64;
+
+        const KEY_COLUMN: &'static str = "id";
     }
 
     impl Tag {

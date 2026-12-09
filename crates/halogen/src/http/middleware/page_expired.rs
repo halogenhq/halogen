@@ -2,8 +2,8 @@ use laravel::http::middleware::{PreventRequestForgery, TokenMismatch};
 use laravel::http::{Middleware, Next};
 use laravel::prelude::*;
 
-use crate::Panel;
 use crate::http::PanelUser;
+use crate::{Admin, Panel, PanelId};
 
 /// Runs `PreventRequestForgery`, and turns its [`TokenMismatch`] for an Inertia visit, such as a
 /// save after the session expired, into a redirect back with a toast, so that the page and its form
@@ -12,9 +12,9 @@ use crate::http::PanelUser;
 /// on as it is. A JSON or Precognition request keeps the framework's `403` with its
 /// `X-CSRF-Error: token-mismatch` header, and so does every request of a panel
 /// [`without_error_notifications`](Panel::without_error_notifications).
-pub struct PageExpired<U>(pub Panel<U>);
+pub struct PageExpired<U, P: PanelId = Admin>(pub Panel<U, P>);
 
-impl<U: PanelUser> Middleware for PageExpired<U> {
+impl<U: PanelUser, P: PanelId> Middleware for PageExpired<U, P> {
     async fn handle(&self, request: Request, next: Next) -> laravel::Result<Response> {
         let visit = request.header("x-inertia").is_some() && request.header("precognition").is_none();
         match PreventRequestForgery::new().handle(request, next).await {

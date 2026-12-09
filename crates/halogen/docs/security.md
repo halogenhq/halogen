@@ -4,6 +4,12 @@
 - [Panel access](#panel-access)
 - [Authorization](#authorization)
 - [Scoping queries](#scoping-queries)
+- [Tenants](#tenants)
+  - [Finding the tenant](#finding-the-tenant)
+  - [Every query of a resource](#every-query-of-a-resource)
+  - [What the panel keeps beside the records](#what-the-panel-keeps-beside-the-records)
+  - [Code outside the panel](#code-outside-the-panel)
+  - [Testing isolation](#testing-isolation)
 - [Model attribute exposure](#model-attribute-exposure)
 - [Validating user input](#validating-user-input)
 - [HTML sanitization](#html-sanitization)
@@ -23,13 +29,13 @@
 
 This page follows a request through the panel, from the login page to the browser's history. At each step, it says what Halogen guards on its own, what it leaves to the application, and which page documents the feature in full.
 
-Halogen's defaults are strict, and its typed builders hold many of its rules, so a mistake tends to fail the build or the boot before it can reach a user. Whatever the application hands a builder is trusted configuration: a URL action's closure, a custom component's props, a custom block's HTML, a brand color, a font. When any part of such a value comes from a user, validate it before the builder sees it.
+Halogen's defaults are strict, and its typed builders hold many of its rules, so a mistake tends to fail the build or the boot before it can reach a user. Where a rule can only be checked as the request runs, as with the tenant a request is under, it fails closed: a request that can't be placed reaches nothing rather than everything. Whatever the application hands a builder is trusted configuration: a URL action's closure, a custom component's props, a custom block's HTML, a brand color, a font. When any part of such a value comes from a user, validate it before the builder sees it.
 
 ## Panel access
 
 **Who may enter.** `Panel::new` takes the policy method that decides who may use the panel. The `AdminPolicy::view_panel` that `halogen:install` writes admits users whose email address is verified, and only while `APP_ENV` is `local` or `testing`. Tests can reach the panel that way, while a fresh install stays closed in production until the application writes a rule of its own (see [Installation](installation.md#who-may-enter-the-panel)). `any_user` admits everyone who is logged in, and is for development alone.
 
-The panel uses the application's session and guard, so logging in to the panel logs the user in to the application too.
+The panel uses the application's session and guard, so logging in to the panel logs the user in to the application too. In a panel with [tenants](#tenants), the user's membership of the tenant that the URL names is checked after the access rule, on every request under the tenant.
 
 **Logging in.** The login form validates its fields with their own rules before it looks any account up. A user whom the access rule turns away then gets the same answer as a wrong password, so the login page never tells who has an account. Failed attempts are throttled in two buckets:
 
@@ -57,7 +63,7 @@ A [login page of the application's own](panel.md#login-pages-of-your-own) can ch
 - `update` of the record before its View page, or `view` when the resource sets `view = true`;
 - `view`, `update` and `delete` of each row of the list, to decide which links the row offers.
 
-The policy sees the record as it was before the write, so a rule about what the user writes, such as who may become a post's owner, belongs in the resource's [`rules`](resources.md#rules-that-need-the-user).
+The policy sees the record as it was before the write, so a rule about what the user writes, such as who may become a post's owner, belongs in the resource's [`rules`](resources.md#rules-that-need-the-user). It sees only the records that reach it through the [query scope](#scoping-queries), and in a panel with tenants through the [tenant's](#tenants) condition first, so a policy never has to ask which tenant a record belongs to.
 
 **Exports and imports have abilities of their own.** A policy may have `export` and `import` methods. The resource finds them when they exist and puts a default in their place when they don't, so a policy without them still builds. The panel asks them as `ResourceAbility::Export` and `ResourceAbility::Import`:
 
@@ -66,7 +72,7 @@ The policy sees the record as it was before the write, so a rule about what the 
 
 A user whom the ability refuses sees no Export or Import button, and no export bulk action. The panel asks the ability again on every request that starts, downloads or runs the work, and in every job, as [Exports and imports](#exports-and-imports) describes.
 
-**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out at their next click. Every page, endpoint and action also repeats its own check on each request:
+**Every request is checked afresh.** The access rule runs on each request of a logged-in user, so a user whose access is revoked is out at their next click, and so does the membership of a request's tenant, so a user taken off a tenant is out of it at their next click. Every page, endpoint and action also repeats its own check on each request:
 
 - a schema page asks its `policy`, and a custom page and a [dashboard](panel.md#more-dashboards) their `authorize`;
 - a dashboard that refuses a user answers `403` alike on its page, on its filters' options and on its header actions;
@@ -82,7 +88,7 @@ Test authorization through the panel's own routes, once with a user of each role
 
 ## Scoping queries
 
-Every read of a resource's records stays within its [`query`](resources.md#scoping-the-records): the list and its exports, the bulk actions, the View and edit pages, the actions and the writes. A record outside it answers `404`, and so does a route key that doesn't parse as the model's key type.
+Every read of a resource's records stays within its [`query`](resources.md#scoping-the-records): the list and its exports, the bulk actions, the View and edit pages, the actions and the writes. A record outside it answers `404`, and so does a route key that doesn't parse as the model's key type. In a panel with [tenants](#tenants), the tenant's condition comes before the `query` hook, which narrows the tenant's records and can never widen them.
 
 Where a relationship's related model has a resource, the relationship stays within that resource's scope:
 
@@ -92,7 +98,66 @@ Where a relationship's related model has a resource, the relationship stays with
 - A relation manager follows the related resource's scope and policy, and so do an import's updates and the related records that an import's relationship columns look up.
 - A rich editor's mentions search only the mentioned model's records within its resource's scope, and only for a user whom that resource's policy allows `view_any`, so the editor never offers someone the user couldn't list. On a panel without a resource of the mentioned model, the search answers `403`.
 
+A relationship whose related model has no resource in the panel would check a submitted key with a bare `exists`, which accepts any row of the table, so the panel doesn't boot with one (see [The boot check](#the-boot-check)).
+
 No column name goes from the query string to the database: a list sorts, searches and filters only by the columns that its table declares for each.
+
+## Tenants
+
+A panel with [tenants](panel.md#tenancy) serves several tenants from one database, such as the two titles of The Forge's publisher, and keeps each tenant's records from the others' members. It fails closed at every step: a request that names no tenant it may open answers `404`, a resource that doesn't say whose its records are keeps the panel from booting, and a query that runs where no tenant was identified reaches no record. A mistake therefore shows as a refusal or a failed boot, never as one tenant's records on another's pages.
+
+### Finding the tenant
+
+The panel's pages answer under `{panel}/{tenant}`, or on the tenant's own host with a [tenant domain](panel.md#tenant-domains). Once the user is logged in and has passed the panel's access rule and its gates, the panel finds the tenant that the path or the host names:
+
+- **A tenant that doesn't exist and one that the user doesn't belong to both answer `404`**, as Filament's `IdentifyTenant` does, so a URL never tells a user which tenants exist beyond their own. `HasTenants::can_access_tenant` decides membership, on every request under the tenant.
+- **The tenant's key goes into the request's hidden context**, where the resources' queries and `halogen::tenancy::key` read it, and which the request's queued jobs inherit. Nothing in the request's input can change it.
+- **A tenant's pages answer on its host alone** with a tenant domain, so a tenant's path on another host answers `404` too. The login on the panel's host holds on the tenants' hosts once `SESSION_DOMAIN` names their parent domain, and in production the tenants' hosts are among the application's [trusted hosts](https://github.com/laravel/rust-framework/blob/0.x/docs/middleware.md#trusting-hosts).
+- **The subscription is checked before the handler**, in a panel that [requires one](panel.md#billing): an unsubscribed tenant's visit or write gets a `303` to its billing page, and a request that expects JSON a `402`, so a write never reaches its handler and writes nothing.
+
+What belongs to the user rather than to a tenant stays under the panel's own path, outside any tenant: the login pages, the second factor, the confirmation of a password, the user's own broadcast channel and the application's `routes` and `authenticated_routes`. A panel with tenants has no guest access, since a guest belongs to no tenant, and the boot fails with both.
+
+### Every query of a resource
+
+Each resource of a panel with tenants declares whose its records are: [owned by a tenant](resources.md#tenants) through a column of the tenant's key, a parent record that a tenant owns or a join table to the tenants, or shared between every tenant with `without_tenant_scope`. The panel doesn't boot while one of its resources declares neither, so a resource added to the panel never leaks by omission. A resource over a record store passes the check, and its store keeps to the tenant itself.
+
+laravel-rust has no global scopes, so the resource's generated code puts the tenant's condition into each of its queries, before the resource's `query` hook. It holds on every read and write path: the list with its search, filters, tabs, counts and selections, the record's pages, the actions and bulk actions, the editable columns, the exports and imports, the global search, the relation managers, every relationship select's and filter's options with the `exists` check of a write, the uploads to a record's form and a widget's `Context::scope`. Another tenant's record answers `404`, as a record outside the query scope does. Where no tenant was identified, as in a console command, the condition matches no record rather than every record.
+
+The writes hold to the tenant as the reads do:
+
+- **The panel sets the owner.** A create writes the request's tenant into the record, or links it to the tenant through the join table, whatever its input says. The boot fails for a form field, a column or a filter that would write or filter what holds the tenant, so no request can choose it.
+- **Every create and save checks what it wrote.** Inside its transaction, once it has written, the write checks that the request's tenant owns the record. A replaced write that ignored the tenant, or a parent of another tenant that reached the form, fails with a `403`, and the transaction rolls it back.
+- **A refusal tells nothing of another tenant.** A `unique` rule looks for the value among the tenant's records alone, so the answer "already taken" never reveals what another tenant stores. A resource owned through its parent can't declare `unique()`, since its table holds no tenant to scope the check by, and the boot says so.
+- **A relationship can only reach records through a resource.** The boot fails for a relationship select, a filter or a relation manager whose related model has no resource in the panel, since a bare `exists` check would accept another tenant's key.
+
+The panel's own queued work carries the panel and the tenant of the request that started it: a queued export's jobs and its callback, an import's workflow, a queued action's runs and a discussion's deliveries. laravel-rust's queue hands a job the hidden context of the code that dispatched it, and Halogen's work carries its origin besides, so it reads the same tenant however it runs. A discussion's delivery checks again that its user still belongs to the tenant before it reaches them.
+
+### What the panel keeps beside the records
+
+What the panel stores or sends beside a resource's records is kept to the tenant as well:
+
+- **Realtime.** The channels of a panel with tenants carry the tenant's segment, as `halogen.admin.forge.posts`, and each page authorizes them at its tenant's own endpoint, `{panel}/{tenant}/broadcasting/auth`, which checks the user's membership as every request under the tenant does. A write of one tenant reaches the pages of that tenant alone (see [Broadcasting](panel.md#broadcasting)).
+- **The activity log.** Each entry records the tenant that its write ran under, and the Activity page keeps the entries of a deleted record to that tenant, since no scope can place a deleted record (see [Activity log](activity-log.md#tenants)).
+- **Discussions.** A record's discussion is its tenant's, a page's discussion is held per tenant, and the mention picker offers only the tenant's members (see [Discussions](discussions.md#several-panels-and-tenants)).
+- **Saved views, the browser's lists and widgets.** A list's [saved views](panel.md#saved-views) are kept per tenant, the query and column layout that the browser remembers per user and per tenant, and a cached widget's data per tenant.
+
+### Code outside the panel
+
+The tenant's condition lives in the panel's generated queries, and nowhere else. A query of the application's own reaches every tenant's rows until it narrows itself, and so does a model's finder, such as `Post::find`. [laravel/rust-framework#451](https://github.com/laravel/rust-framework/issues/451) asks for global scopes, which would let an application make the condition hold for every query of a model. Until then, the application's code outside the panel does its own part:
+
+- **A query in a hook, an action's handler, a page's `mount`, a listener or a job** narrows itself with `halogen::tenancy::key::<Publication>()?`, the key of the request's tenant, or of the request that dispatched the job, or starts from a resource's `PostResource::scoped_query(&user)?`, which gives what the resource's list starts from. Both fail where no tenant was identified, so code that forgets its tenant errors rather than reading every tenant's rows.
+- **A console command or a scheduled job** runs under no tenant. It decides which tenant it works for, and reads that tenant's records with a condition of its own.
+- **A handler of the application's own routes** answers outside any tenant. When its input names a tenant, the handler checks the user's membership with `HasTenants::can_access_tenant` before it reads or writes anything of the tenant's. A custom page's handler under a tenant reads the panel's tenant with `request.extension::<Publication>()`.
+- **A write of the application's own** writes the tenant's key itself, as The Forge's posts' Tags manager does when it [reuses a title's tag](resources.md#one-actions-write).
+
+### Testing isolation
+
+Two functions of `halogen::testing` hold a tenant-owned resource to its tenant through the panel's own routes (see [Testing](testing.md#tenants)):
+
+- `assert_tenant_isolation::<PostResource, _>(&app, &editor, &forge, &post)` sends, under the user's own tenant, every request of the panel that could reach `post`, a record of another tenant: the list and its search, the record's pages, its update and its Precognition, its delete and bulk delete, the creates of its relation managers, every relationship field's and filter's options that relate to its model, an upload for its edit page, an export of its key and the global search. Each must leave the record out or refuse, and the record and its table must be as they were stored before.
+- `assert_tenant_owns::<PostResource, _>(&app, &editor, &forge, forged, foreign)` creates records under the user's tenant: a create whose ownership column names another tenant must save one record under the user's tenant, and each create with a relationship value of another tenant must be refused with a validation error and save nothing.
+
+Both read the records as the database stores them, past every scope and tenant, so a request that wrote anything fails the assertion even when the panel then hides the record. Run them for each tenant-owned resource, and test the application's own routes, jobs and commands that read tenants' records with tests of their own.
 
 ## Model attribute exposure
 
@@ -148,12 +213,12 @@ The edit and View pages carry each record's version. An update that finds the re
 
 ## File uploads and rich editor attachments
 
-A file field, and a rich or Markdown editor that attaches images, sends each file to `{panel}/uploads` before the form is submitted. The request names what the upload is for, its target, and the field's path within that target, such as `cover` or a repeater item's `speakers.photo`. The endpoint checks that the user may write to the target before it looks at the file:
+A file field, and a rich or Markdown editor that attaches images, sends each file to `{panel}/uploads` before the form is submitted, under `{panel}/{tenant}/uploads` in a panel with tenants. The request names what the upload is for, its target, and the field's path within that target, such as `cover` or a repeater item's `speakers.photo`. The endpoint checks that the user may write to the target before it looks at the file:
 
 | The upload is for | The user must |
 |---|---|
 | A resource's create page | Pass the policy's `create` |
-| A resource's edit page, which names its record | Find the record within their query scope, a `404` otherwise, and pass the policy's `update` of it |
+| A resource's edit page, which names its record | Find the record within their query scope and the request's tenant, a `404` otherwise, and pass the policy's `update` of it |
 | The modal of a record action or a resource action | Be offered the action by its record, within their query scope, or for an action on no record, be allowed to run it, and pass its `authorize`, as a run does |
 | A schema page's form, or the modal of one of its header actions | Pass the page's policy, and the action's `authorize` |
 
@@ -179,10 +244,10 @@ A file field may submit only its tokens, `null` and the paths that the record al
 
 **Formula injection.** A spreadsheet treats a cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return as a formula. A CSV export, the file of an import's failed rows and an import's example file put a single quote in front of every such cell, except a signed number such as `-5`. An XLSX export writes text and numbers, never a formula. `ExportColumn::without_formula_injection_protection()` exempts a column whose values are all trusted.
 
-**Exports** start with a `POST` to `{panel}/{resource}/exports`. Its body carries the list's query string, the columns and the kind of file that the dialog chose, and for an export of a selection, the keys of the selected records. The export picks its records as the list does: within the resource's scope, under the export ability, and by the search, filters and sort that the table declares. A column that the export doesn't offer, or a kind of file that it doesn't write, is a `422`. The keys of a selection only narrow the list's records, so a key outside the user's scope exports nothing.
+**Exports** start with a `POST` to `{panel}/{resource}/exports`. Its body carries the list's query string, the columns and the kind of file that the dialog chose, and for an export of a selection, the keys of the selected records. The export picks its records as the list does: within the resource's scope and the request's tenant, under the export ability, and by the search, filters and sort that the table declares. A column that the export doesn't offer, or a kind of file that it doesn't write, is a `422`. The keys of a selection only narrow the list's records, so a key outside the user's scope or tenant exports nothing.
 
 - A streamed export answers with a signed link to `{panel}/{resource}/exports/streams/{token}`. The link works once, for five minutes, and only for the user who started the export, even when two requests for it race. The download reads the records afresh, and checks the panel's access rule and the export ability again before it sends anything.
-- A queued export checks the access rule and the export ability in each of its jobs. It keeps the columns that its user chose, and a job refuses them with `403` once the export stops offering one of them. Its file lands in its user's own directory for its resource, which only that user's download through that resource reaches, and only while the export ability still lets them export the records. Only the notification sent to that user links to it.
+- A queued export checks the access rule and the export ability in each of its jobs, which run under the tenant of the request that started it. It keeps the columns that its user chose, and a job refuses them with `403` once the export stops offering one of them. Its file lands in its user's own directory for its resource, which only that user's download through that resource reaches, and only while the export ability still lets them export the records. Only the notification sent to that user links to it.
 
 **Retention.** The files of queued exports and the rows that imports failed on stay for the panel's [`exports_retention`](panel.md#requests-and-writes), a week unless set. Past it, a download of one answers `410` with a page that says the file expired, whether or not `halogen:prune` has deleted it yet, so a link in an old notification never hands out records that the application meant to let go. The file's name carries its date, so the check reads neither the disk nor the database.
 
@@ -195,7 +260,7 @@ A file field may submit only its tokens, `null` and the paths that the record al
 
 A file over a cap, a file that is neither CSV nor an Excel workbook, and a file without rows answer `422` on the file, and no row is written. A 16 MB line of commas is refused at its two hundred and first cell, without more than that line held in memory, and a small workbook whose strings would unpack to gigabytes is refused before any of them is read.
 
-Each row then goes through the resource's form, as the create and edit pages write it: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope bounds the records that it may update, and the hooks and write events run. An import that only updates records looks each one up by the value that its column's field writes, and a row that finds no record creates none. A row that fails any of these steps goes to the file of failures with its reason, and the other rows are written. Each job checks the panel's access rule and the import ability again before it writes, and runs at most once, so no row is written twice. The file of failures leaves out the cells of an [`ImportColumn::sensitive`](resources.md#exports-and-imports) column, and is kept as a queued export's file is: within the retention, and only while the import ability still lets its user import. The example file at `{panel}/{resource}/import/example` is under the import ability too.
+Each row then goes through the resource's form, as the create and edit pages write it: the form's rules validate it, the policy's `create` or `update` authorizes it, the query scope and the tenant bound the records that it may update, a create writes the tenant in, and the hooks and write events run. An import that only updates records looks each one up by the value that its column's field writes, and a row that finds no record creates none. A row that fails any of these steps goes to the file of failures with its reason, and the other rows are written. Each job runs under the tenant of the request that started the import, checks the panel's access rule and the import ability again before it writes, and runs at most once, so no row is written twice. The file of failures leaves out the cells of an [`ImportColumn::sensitive`](resources.md#exports-and-imports) column, and is kept as a queued export's file is: within the retention, and only while the import ability still lets its user import. The example file at `{panel}/{resource}/import/example` is under the import ability too.
 
 **Private files.** The uploads that wait for a save, the files of queued exports, and the rows and failures of imports live on the panel's files disk, [`Panel::files_disk("local")`](panel.md#requests-and-writes), which is the application's default disk unless set, or on the disk that an export's or import's `file_disk(..)` names. The panel hands them out only through its own authorized downloads, so it refuses to boot when one of those disks is unconfigured or public: the `public` disk, a local disk marked `public()`, a public Laravel Cloud bucket, or a read-through disk over any of them. `Panel::allow_public_files_disk()` lifts the check. Who reaches an S3 bucket's files is up to the bucket's policy, which the panel can't see, so keep such a bucket private.
 
@@ -331,7 +396,7 @@ For each moment that belongs in a security trail, the panel dispatches an event 
 | `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | The resource, the user's key, and a queued export's file name | `info` |
 | `ImportStarted` | An import queued | The resource, the user's key, and the file's row count | `info` |
 
-A `#[listener]` hears these as it hears any event, to keep an audit trail or to raise an alert on a burst of `LoginFailed`. A listener that fails is reported, and the request carries on. [`assert_security_event`](testing.md#security-events) asserts them in tests. Laravel for Rust 0.2 dispatches no authentication events of its own ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411) tracks them), so the panel dispatches these from its own handlers.
+A `#[listener]` hears these as it hears any event, to keep an audit trail or to raise an alert on a burst of `LoginFailed`. A listener that fails is reported, and the request carries on. [`assert_security_event`](testing.md#security-events) asserts them in tests. Laravel for Rust 0.2 dispatches no authentication events of its own ([laravel/rust-framework#411](https://github.com/laravel/rust-framework/issues/411) tracks them), so the panel dispatches these from its own handlers. The [activity log](activity-log.md) records them beside the writes.
 
 ## The boot check
 
@@ -341,6 +406,8 @@ As the application boots, the panel inspects its resources, pages, dashboards an
 - a login page's slug that is not exactly one path segment;
 - a label that is empty;
 - a relationship whose related model has no resource to scope and authorize its records, a dashboard's relationship filter among them, or a relationship select of a column that no relation of the model holds;
+- in a panel with tenants, a resource that declares no ownership; a tenant-owned resource in a panel without tenants or with tenants of another model; a field, column or filter that writes or filters what holds a record's tenant; a resource owned through a parent whose model has no tenant-owned resource in the panel, or through a relation that no foreign key holds; a `unique()` field on a resource owned through its parent; and two resources that own one model in different ways (see [What the boot checks](resources.md#what-the-boot-checks));
+- a panel with tenants and guest access, a tenant domain that isn't one host with one `{tenant}` label, a billing provider without tenants or for another model than the tenants', and a required subscription without a billing provider;
 - a form field that its resource can't save, a create that could leave a required column out, or an invalid `regex`;
 - a file field where no upload can reach it: in a bulk action's or the user menu's modal, in a builder's block, or in a `Repeater::has_many`'s item;
 - an import, a queued export or an XLSX export on a panel without `database_notifications`, which would leave its user with no word of how it went and no link to its file;
@@ -348,7 +415,7 @@ As the application boots, the panel inspects its resources, pages, dashboards an
 
 Under `cargo test`, the `panel_boots` test that `halogen:install` writes runs the same checks (see [Testing](testing.md#the-boot-check)).
 
-The boot check reads the code, and [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration. Among its findings, the doctor reports a `.unique()` field whose column has no unique index of its own, which two saves at the same moment could both pass, `any_user` outside `local` and `testing`, `without_history_encryption` and `allow_public_files_disk`.
+The boot check reads the code, and [`halogen:doctor`](deployment.md#checking-a-release) reads the database and the configuration. Among its findings, the doctor reports a `.unique()` field whose column has no unique index of its own, or, on a column-owned resource, none on the tenant's column with it, which two saves at the same moment could both pass; `any_user` outside `local` and `testing`; `without_history_encryption`; and `allow_public_files_disk`.
 
 ## Reporting a vulnerability
 

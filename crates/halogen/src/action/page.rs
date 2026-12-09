@@ -8,12 +8,16 @@ use serde_json::{Map, Value};
 
 use super::record_less::{RecordLessAction, Runner};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
-use super::{ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin};
-use crate::Width;
+use super::{
+    ActionDefinition, ActionName, ActionResult, Input, Relationships, assert_not_builtin, assert_same_panel, overlaps,
+    shows_in,
+};
 use crate::form::{FileRules, Form};
 use crate::page::PanelPage;
+use crate::panel_id::PanelKey;
 use crate::resource::BoxFuture;
 use crate::schema::{self, DropdownPlacement};
+use crate::{PanelId, Width};
 
 /// An action in the header of the page `P`, a schema [`Page`](crate::Page) or a
 /// [`CustomPage`](crate::custom::CustomPage), such as sending a test email from a settings page. It
@@ -67,9 +71,9 @@ pub trait PageAction<P: PanelPage>: ActionName + Send + Sync + 'static {
 }
 
 /// The actions in the header of the page `P`, schema or custom, in their order, each on its own or in
-/// a [`PageActionGroup`]'s menu.
+/// a [`PageActionGroup`]'s menu. Those that [`in_panel`](Self::in_panel) adds show in one panel only.
 pub struct PageActions<P: PanelPage> {
-    entries: Vec<Entry<P>>,
+    entries: Vec<(Option<PanelKey>, Entry<P>)>,
 }
 
 impl<P: PanelPage> PageActions<P> {
@@ -85,10 +89,23 @@ impl<P: PanelPage> PageActions<P> {
     /// When the page has an action of the same name, when `A` takes the name of a built-in action, or
     /// when the action's modal can't be submitted: its fields' conditions read one another in a
     /// cycle, or a field is `unique`, or a relationship select, which needs a resource of its records.
-    pub fn add<A: PageAction<P>>(mut self) -> Self {
-        let action = typed::<A, P>();
-        assert_new(self.actions(), action.name());
-        self.entries.push(Entry::Action(Box::new(action)));
+    pub fn add<A: PageAction<P>>(self) -> Self {
+        self.add_with::<A>(|definition| definition)
+    }
+
+    /// Adds the action `A`, with its definition as `configure` changes it, such as its label or its
+    /// icon on this page: `actions.add_with::<PitchTalk>(|action| action.label("Pitch a talk"))`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does.
+    pub fn add_with<A: PageAction<P>>(
+        mut self,
+        configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
+    ) -> Self {
+        let action = typed::<A, P>(configure);
+        assert_new(self.actions_in(None), action.name());
+        self.entries.push((None, Entry::Action(Box::new(action))));
         self
     }
 
@@ -99,26 +116,59 @@ impl<P: PanelPage> PageActions<P> {
     /// When the page has an action of the same name as one of the group's.
     pub fn group(mut self, group: PageActionGroup<P>) -> Self {
         for action in group.actions() {
-            assert_new(self.actions(), action.name());
+            assert_new(self.actions_in(None), action.name());
         }
-        self.entries.push(Entry::Group(group));
+        self.entries.push((None, Entry::Group(group)));
         self
     }
 
-    /// Every action, in a group or not, in order.
-    fn actions(&self) -> Vec<&RecordLessAction<P::User>> {
-        self.entries.iter().flat_map(Entry::actions).collect()
+    /// Adds the actions that `actions` adds, to show and run in the panel `P2` alone, for a page that
+    /// several panels register, as [`Actions::in_panel`](super::Actions::in_panel) does for a
+    /// resource's: another panel neither shows them nor runs them, and a run posted there is a `404`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, when an action of the same name shows in `P2` already, and when
+    /// `actions` adds an action for another panel with a nested `in_panel`.
+    pub fn in_panel<P2: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
+        let panel = PanelKey::of::<P2>();
+        for (inner, entry) in actions(Self::new()).entries {
+            assert_same_panel(inner, panel);
+            for action in entry.actions() {
+                assert_new(self.actions_in(Some(panel)), action.name());
+            }
+            self.entries.push((Some(panel), entry));
+        }
+        self
+    }
+
+    /// The actions that show in `panel` too, or every action without one.
+    fn actions_in(&self, panel: Option<PanelKey>) -> Vec<&RecordLessAction<P::User>> {
+        self.entries
+            .iter()
+            .filter(|(other, _)| overlaps(*other, panel))
+            .flat_map(|(_, entry)| entry.actions())
+            .collect()
+    }
+
+    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
+    fn shown(&self) -> Vec<&Entry<P>> {
+        self.entries
+            .iter()
+            .filter(|(panel, _)| shows_in(*panel))
+            .map(|(_, entry)| entry)
+            .collect()
     }
 
     /// The actions as the schema has them, with every field of their modals.
     pub(crate) fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.entries.iter().map(Entry::to_schema).collect()
+        self.shown().into_iter().map(Entry::to_schema).collect()
     }
 
     /// The actions that the page shows `user`, as the page receives them, with their modals as `user`
     /// may see them, and the groups that keep one of them at least.
     pub(crate) async fn to_schema_for(&self, user: &P::User) -> laravel::Result<Vec<schema::ActionItem>> {
-        items_for(&self.entries, user).await
+        items_for(self.shown(), user).await
     }
 
     /// Runs the action named `name` for `user` with the modal's `input` on the page at `path`, once it
@@ -146,8 +196,9 @@ impl<P: PanelPage> PageActions<P> {
     }
 
     fn find(&self, name: &str) -> laravel::Result<&RecordLessAction<P::User>> {
-        self.actions()
+        self.shown()
             .into_iter()
+            .flat_map(Entry::actions)
             .find(|action| action.name() == name)
             .ok_or_else(|| laravel::abort(404))
     }
@@ -203,8 +254,20 @@ impl<P: PanelPage> PageActionGroup<P> {
     /// # Panics
     ///
     /// As [`PageActions::add`] does.
-    pub fn add<A: PageAction<P>>(mut self) -> Self {
-        let action = typed::<A, P>();
+    pub fn add<A: PageAction<P>>(self) -> Self {
+        self.add_with::<A>(|definition| definition)
+    }
+
+    /// Adds the action `A` to the menu, with its definition as `configure` changes it.
+    ///
+    /// # Panics
+    ///
+    /// As [`PageActions::add`] does.
+    pub fn add_with<A: PageAction<P>>(
+        mut self,
+        configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
+    ) -> Self {
+        let action = typed::<A, P>(configure);
         assert_new(self.actions(), action.name());
         self.entries.push(Entry::Action(Box::new(action)));
         self
@@ -282,7 +345,10 @@ impl<P: PanelPage> Entry<P> {
 
 /// The items of `entries` that `user` sees: the actions the page shows them, and the groups that keep
 /// one of them at least.
-fn items_for<'a, P: PanelPage>(entries: &'a [Entry<P>], user: &'a P::User) -> BoxFuture<'a, Vec<schema::ActionItem>> {
+fn items_for<'a, P: PanelPage>(
+    entries: Vec<&'a Entry<P>>,
+    user: &'a P::User,
+) -> BoxFuture<'a, Vec<schema::ActionItem>> {
     Box::pin(async move {
         let mut items = Vec::new();
         for entry in entries {
@@ -293,7 +359,7 @@ fn items_for<'a, P: PanelPage>(entries: &'a [Entry<P>], user: &'a P::User) -> Bo
                     }
                 }
                 Entry::Group(group) => {
-                    let section = items_for(&group.entries, user).await?;
+                    let section = items_for(group.entries.iter().collect(), user).await?;
                     if !section.is_empty() {
                         items.push(schema::ActionItem::Group(group.to_schema(section)));
                     }
@@ -318,9 +384,11 @@ fn assert_new<U: Send + Sync + 'static>(actions: Vec<&RecordLessAction<U>>, name
 ///
 /// As [`PageActions::add`] does.
 #[track_caller]
-fn typed<A: PageAction<P>, P: PanelPage>() -> RecordLessAction<P::User> {
+fn typed<A: PageAction<P>, P: PanelPage>(
+    configure: impl FnOnce(ActionDefinition<(), A::Input>) -> ActionDefinition<(), A::Input>,
+) -> RecordLessAction<P::User> {
     assert_not_builtin::<A>(A::NAME);
-    let (action, form) = RecordLessAction::defined(A::NAME, A::definition(ActionDefinition::new()));
+    let (action, form) = RecordLessAction::defined(A::NAME, configure(A::definition(ActionDefinition::new())));
     if let Some(field) = form
         .iter()
         .flat_map(Form::fields)

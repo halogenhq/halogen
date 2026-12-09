@@ -19,31 +19,39 @@ use crate::events::{
     ActionRan, AuthorizationDenied, BulkActionRan, ExportDownloaded, FieldChange, ImportStarted, LoggedIn, LoggedOut,
     PasswordReset, RecordCreated, RecordDeleted, RecordUpdated,
 };
+use crate::panel::AnyPanel;
 
-/// What a listener needs of its panel: the panel's path, which its events carry, its store, and
-/// the resources that `without_activity_log` leaves out, by slug.
+/// What a listener needs of its panel: the panel's path, which its events carry, its name, which the
+/// context of the request or the job that dispatched them holds, its store, and the resources that
+/// `without_activity_log` leaves out, by slug.
 struct Log<U> {
     path: String,
+    name: String,
     store: Arc<dyn UserActivity<U>>,
     without: BTreeSet<String>,
 }
 
 impl<U> Log<U> {
+    /// Whether the panel's log records an event of the panel at `panel`, about `resource` if any:
+    /// one that the panel itself dispatched, rather than another panel at the same path on another
+    /// host, and of a resource that the log doesn't leave out.
     fn records(&self, panel: &str, resource: Option<&str>) -> bool {
-        panel == self.path && resource.is_none_or(|resource| !self.without.contains(resource))
+        panel == self.path
+            && crate::panel::current_name().is_some_and(|current| current == self.name)
+            && resource.is_none_or(|resource| !self.without.contains(resource))
     }
 }
 
-/// Registers the listeners of the panel at `path` that write to `store`, but for the resources in
-/// `without`.
+/// Registers the listeners of `panel` that write to `store`, but for the resources in `without`.
 pub(crate) fn listen<U: 'static>(
     app: &mut Registrar,
-    path: &str,
+    panel: &AnyPanel<U>,
     store: Arc<dyn UserActivity<U>>,
     without: BTreeSet<String>,
 ) {
     let log = Arc::new(Log {
-        path: path.to_owned(),
+        path: panel.path.to_string(),
+        name: panel.name(),
         store,
         without,
     });
@@ -66,6 +74,7 @@ pub(crate) fn listen<U: 'static>(
                             record_key: Some(key_text(&$e.key)),
                             event: $name,
                             batch: $batch,
+                            tenant: crate::tenancy::current_key(),
                             changes: $e.changes.clone(),
                         };
                         log.store.record(activity).await
@@ -100,6 +109,7 @@ pub(crate) fn listen<U: 'static>(
                             record_key: None,
                             event: $name.to_owned(),
                             batch: None,
+                            tenant: crate::tenancy::current_key(),
                             changes: vec![$($detail),*],
                         };
                         log.store.record(activity).await

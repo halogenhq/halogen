@@ -85,4 +85,7 @@ pub(crate) struct ImpersonationRoutes {
     pub(crate) start: fn(&mut Router),
     /// "Stop impersonating", which needs only a login.
     pub(crate) stop: fn(&mut Router),
+    /// The signed link that starts impersonating the user whose route parameter it takes, for a
+    /// minute, in the panel that registered the routes.
+    pub(crate) link: fn(String) -> laravel::Result<String>,
 }

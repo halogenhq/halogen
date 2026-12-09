@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 
 use self::palette::{Palette, Shades};
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::renderer::PanelRenderer;
 use crate::schema::ThemeMode;
@@ -123,7 +124,7 @@ pub(crate) struct Fonts {
     serif: Option<Font>,
 }
 
-impl<U: PanelUser> Panel<U> {
+impl<U: PanelUser, I: PanelId> Panel<U, I> {
     /// Shows the logo at `url`, such as a square mark, in the sidebar collapsed to its icons, where the
     /// [`brand_logo`](Self::brand_logo) has no room.
     pub fn brand_logo_collapsed(mut self, url: impl Into<Cow<'static, str>>) -> Self {

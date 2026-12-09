@@ -7,6 +7,7 @@ use laravel::prelude::*;
 use serde_json::{Value, json};
 
 use crate::Panel;
+use crate::PanelId;
 use crate::activity_log::page::{ActivitySource, table};
 use crate::http::PanelUser;
 use crate::resource::TableQuery;
@@ -17,8 +18,8 @@ use crate::table::{SourceQuery, TableSource};
 /// [`Panel::activity_log_page`] gives, in a table that filters them, searches them by record key,
 /// and expands each to its changes. Each row leads to its record's View page, or nowhere when the
 /// record is gone. The page counts no entries, and offers the next page while this one is full.
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Page> {
@@ -31,7 +32,7 @@ pub async fn index<U: PanelUser>(
     let query = TableQuery::parse(query_string).with_defaults(&schema_table, query_string);
     let asked = SourceQuery::new(&table, &query);
     let source = ActivitySource {
-        panel: (*panel).clone(),
+        panel: panel.erased(),
         store: log.store.clone(),
     };
     let page = source.records(&asked, &user).await?;

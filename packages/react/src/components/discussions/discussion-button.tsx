@@ -19,8 +19,8 @@ const DiscussionSheet = lazy(() =>
  */
 export function DiscussionButton({ discussion }: { discussion: Discussion }) {
     const t = useTranslator();
-    const { auth } = usePage<SharedProps>().props;
-    const seenKey = lastSeenKey(auth.user?.id, discussion.url);
+    const { props } = usePage<SharedProps>();
+    const seenKey = lastSeenKey(props, discussion.url);
     const [open, setOpen] = useState(false);
     const [unread, setUnread] = useState(0);
 

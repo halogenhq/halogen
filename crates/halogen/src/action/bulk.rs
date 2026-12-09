@@ -7,20 +7,22 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::RecordFn;
+use super::definition::{self, RecordFn};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
 use super::{
     ActionDefinition, ActionName, ActionResult, Input, RateLimit, Relationships, assert_new, assert_no_uploads,
-    check_modal, find_record_less, modal_for, record_less_states, throttle, validate, version_text,
+    assert_same_panel, check_modal, find_record_less, modal_for, overlaps, record_less_states, shows_in, throttle,
+    validate, version_text,
 };
-use crate::Resource;
 use crate::form::Form;
 use crate::http::PanelUser;
 use crate::i18n::Label;
+use crate::panel_id::PanelKey;
 use crate::resource::{BoxFuture, ModelResource, TableQuery};
 use crate::schema::{self, BuiltinActionName};
+use crate::{PanelId, Resource};
 
 /// How many selected records a bulk action loads at once.
 pub const BULK_CHUNK: usize = 100;
@@ -508,15 +510,35 @@ fn reason_of(error: &laravel::Error) -> Option<String> {
 
 /// The actions of the resource `R` in its table's toolbar, in the order the toolbar shows them: bulk
 /// actions, which run on the selected records and stay disabled until some are, groups of them in a
-/// dropdown menu, and actions that run on no record.
+/// dropdown menu, and actions that run on no record. Those that [`in_panel`](Self::in_panel) adds
+/// show in one panel only.
 pub struct BulkActions<R: ModelResource> {
-    entries: Vec<BulkEntry<R>>,
+    entries: Vec<(Option<PanelKey>, BulkEntry<R>)>,
 }
 
 enum BulkEntry<R: ModelResource> {
     Action(Box<BulkRecordAction<R>>),
     Group(BulkActionGroup<R>),
     RecordLess(Box<RecordLessAction<R::User>>),
+}
+
+impl<R: ModelResource> BulkEntry<R> {
+    /// The entry's bulk actions: itself, or every action of the group.
+    fn actions(&self) -> &[BulkRecordAction<R>] {
+        match self {
+            Self::Action(action) => std::slice::from_ref(&**action),
+            Self::Group(group) => &group.actions[..],
+            Self::RecordLess(_) => &[],
+        }
+    }
+
+    /// The name of each of the entry's actions.
+    fn names(&self) -> Vec<&str> {
+        match self {
+            Self::RecordLess(action) => vec![action.name()],
+            entry => entry.actions().iter().map(BulkRecordAction::name).collect(),
+        }
+    }
 }
 
 impl<R: ModelResource> BulkActions<R> {
@@ -532,9 +554,9 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name, and when the action's modal can't be
     /// submitted, as [`Actions::add`](super::Actions::add) checks.
     pub fn add<A: BulkAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.names(), A::NAME);
+        assert_new_bulk(self.names_in(None), A::NAME);
         self.entries
-            .push(BulkEntry::Action(Box::new(BulkRecordAction::new::<A>())));
+            .push((None, BulkEntry::Action(Box::new(BulkRecordAction::new::<A>()))));
         self
     }
 
@@ -545,9 +567,11 @@ impl<R: ModelResource> BulkActions<R> {
     ///
     /// As [`add`](Self::add) does.
     pub fn add_collection<A: BulkCollectionAction<R>>(mut self) -> Self {
-        assert_new_bulk(self.names(), A::NAME);
-        self.entries
-            .push(BulkEntry::Action(Box::new(BulkRecordAction::new_collection::<A>())));
+        assert_new_bulk(self.names_in(None), A::NAME);
+        self.entries.push((
+            None,
+            BulkEntry::Action(Box::new(BulkRecordAction::new_collection::<A>())),
+        ));
         self
     }
 
@@ -581,8 +605,8 @@ impl<R: ModelResource> BulkActions<R> {
     }
 
     fn add_record_less(mut self, action: RecordLessAction<R::User>) -> Self {
-        assert_new(self.names(), action.name());
-        self.entries.push(BulkEntry::RecordLess(Box::new(action)));
+        assert_new(self.names_in(None), action.name());
+        self.entries.push((None, BulkEntry::RecordLess(Box::new(action))));
         self
     }
 
@@ -593,20 +617,55 @@ impl<R: ModelResource> BulkActions<R> {
     /// When the resource has a bulk action of the same name as one of the group's.
     pub fn group(mut self, group: BulkActionGroup<R>) -> Self {
         for action in &group.actions {
-            assert_new_bulk(self.names(), action.name());
+            assert_new_bulk(self.names_in(None), action.name());
         }
-        self.entries.push(BulkEntry::Group(group));
+        self.entries.push((None, BulkEntry::Group(group)));
         self
+    }
+
+    /// Adds the actions that `actions` adds, to show and run in the panel `P` alone, as
+    /// [`Actions::in_panel`](super::Actions::in_panel) does for a record's: another panel neither
+    /// shows them nor runs them, and a run posted there is a `404`.
+    ///
+    /// # Panics
+    ///
+    /// As [`add`](Self::add) does, when an action of the same name shows in `P` already, and when
+    /// `actions` adds an action for another panel with a nested `in_panel`.
+    pub fn in_panel<P: PanelId>(mut self, actions: impl FnOnce(Self) -> Self) -> Self {
+        let panel = PanelKey::of::<P>();
+        for (inner, entry) in actions(Self::new()).entries {
+            assert_same_panel(inner, panel);
+            for name in entry.names() {
+                assert_new_bulk(self.names_in(Some(panel)), name);
+            }
+            self.entries.push((Some(panel), entry));
+        }
+        self
+    }
+
+    /// The names of the actions that show in `panel` too, or of every action without one.
+    fn names_in(&self, panel: Option<PanelKey>) -> impl Iterator<Item = &str> {
+        self.entries
+            .iter()
+            .filter(move |(other, _)| overlaps(*other, panel))
+            .flat_map(|(_, entry)| entry.names())
+    }
+
+    /// The entries that the panel serving the request shows, or every entry outside a panel's request.
+    fn shown(&self) -> impl Iterator<Item = &BulkEntry<R>> {
+        self.entries
+            .iter()
+            .filter(|(panel, _)| shows_in(*panel))
+            .map(|(_, entry)| entry)
     }
 
     /// The actions as the table's `toolbarActions`, with every field of their modals.
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
-        self.entries
-            .iter()
+        self.shown()
             .map(|entry| match entry {
-                BulkEntry::Action(action) => action.schema.clone().into(),
+                BulkEntry::Action(action) => action.localized_schema().into(),
                 BulkEntry::Group(group) => schema::ActionItem::Group(group.to_schema()),
-                BulkEntry::RecordLess(action) => action.schema.clone().into(),
+                BulkEntry::RecordLess(action) => action.localized_schema().into(),
             })
             .collect()
     }
@@ -615,7 +674,7 @@ impl<R: ModelResource> BulkActions<R> {
     /// tells.
     pub async fn to_schema_for(&self, user: &R::User) -> laravel::Result<Vec<schema::ActionItem>> {
         let mut items = Vec::with_capacity(self.entries.len());
-        for entry in &self.entries {
+        for entry in self.shown() {
             items.push(match entry {
                 BulkEntry::Action(action) => action.schema_for(user).await?.into(),
                 BulkEntry::Group(group) => {
@@ -672,31 +731,22 @@ impl<R: ModelResource> BulkActions<R> {
 
     /// Whether the toolbar shows the built-in action `name`, such as the export.
     pub fn has_builtin(&self, name: BuiltinActionName) -> bool {
-        self.names().any(|action| action == name.as_str())
+        self.shown()
+            .flat_map(BulkEntry::names)
+            .any(|action| action == name.as_str())
     }
 
     /// Every bulk action, in groups or not.
     fn actions(&self) -> impl Iterator<Item = &BulkRecordAction<R>> {
-        self.entries.iter().flat_map(|entry| match entry {
-            BulkEntry::Action(action) => std::slice::from_ref(&**action),
-            BulkEntry::Group(group) => &group.actions[..],
-            BulkEntry::RecordLess(_) => &[],
-        })
+        self.shown().flat_map(BulkEntry::actions)
     }
 
     /// Every action that runs on no record.
     fn record_less(&self) -> impl Iterator<Item = &RecordLessAction<R::User>> {
-        self.entries.iter().filter_map(|entry| match entry {
+        self.shown().filter_map(|entry| match entry {
             BulkEntry::RecordLess(action) => Some(&**action),
             _ => None,
         })
-    }
-
-    /// The name of every action.
-    fn names(&self) -> impl Iterator<Item = &str> {
-        self.actions()
-            .map(BulkRecordAction::name)
-            .chain(self.record_less().map(RecordLessAction::name))
     }
 }
 
@@ -757,7 +807,11 @@ impl<R: ModelResource> BulkActionGroup<R> {
 
     fn to_schema(&self) -> schema::ActionGroup {
         schema::ActionGroup {
-            group: self.actions.iter().map(|action| action.schema.clone().into()).collect(),
+            group: self
+                .actions
+                .iter()
+                .map(|action| action.localized_schema().into())
+                .collect(),
             ..self.trigger.to_group()
         }
     }
@@ -779,6 +833,8 @@ impl<R: ModelResource> Default for BulkActions<R> {
 /// type erased.
 pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
+    /// The trigger's label, which each request words in its locale.
+    label: Option<Label>,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     rate_limit: Option<RateLimit>,
@@ -834,6 +890,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         assert_queueable(&schema.name, &definition);
         Self {
             schema,
+            label: definition.trigger_label(),
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
@@ -851,9 +908,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
         &self.schema.name
     }
 
+    /// The action's schema with its label in the request's locale.
+    fn localized_schema(&self) -> schema::Action {
+        definition::localized(self.schema.clone(), self.label.as_ref())
+    }
+
     /// The action's schema, with its modal as `user` may see it.
     async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
-        let mut schema = self.schema.clone();
+        let mut schema = self.localized_schema();
         schema.schema = self.runner.modal_for(user).await?;
         Ok(schema)
     }
@@ -950,7 +1012,7 @@ impl<R: ModelResource<User: PanelUser>> BulkRun<'_, R> {
         if !self.is_stale(key, current) {
             return Ok(());
         }
-        let panel = laravel::resolve::<crate::Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         Err(Skip(panel.trans("bulk_actions.changed_since_selected", &[])).into())
     }
 }

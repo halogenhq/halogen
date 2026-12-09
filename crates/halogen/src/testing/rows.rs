@@ -10,7 +10,7 @@ use crate::export::{ExportFormat, ExportRequest};
 use crate::http::PanelUser;
 use crate::import::{self, Caps, Row, csv};
 use crate::resource::{ResourceAbility, TableQuery};
-use crate::{ModelColumn, ModelResource, Panel, Resource};
+use crate::{ModelColumn, ModelResource, Resource};
 
 /// Which header of an import's file each of the import's columns reads, as the import dialog maps
 /// them, typed by the model's columns:
@@ -114,7 +114,8 @@ pub enum ImportOutcome {
 
 impl<U: PanelUser, T> TestPanel<'_, U, T> {
     /// Writes one row of an import into `R`'s records as `user`, as a job of the import's queue batch
-    /// writes it, without a file, a queue or a notification: `cells` are the file's headers with the
+    /// writes it, without a file, a queue or a notification, in the panel and under the
+    /// [`tenant`](Self::tenant) that the requests go to: `cells` are the file's headers with the
     /// row's cells, and `mapping` the headers that the import's columns read.
     ///
     /// ```ignore
@@ -140,54 +141,58 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
     where
         R: Resource<U> + ModelResource<User = U> + Default,
     {
-        let panel = laravel::resolve::<Panel<U>>().await?;
-        panel.access.check(user).await?.authorize()?;
-        let resource = &**panel.find(R::default().slug())?;
-        let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
-        if !resource.can(user, ResourceAbility::Import).await? {
-            return Err(laravel::abort(403));
-        }
-        let (headers, cells): (Vec<String>, Vec<String>) = cells
-            .into_iter()
-            .map(|(header, cell)| (header.to_owned(), cell.to_owned()))
-            .unzip();
-        let mapping: Map<String, Value> = mapping
-            .into_pairs()
-            .map(|(column, header)| (column.to_owned(), Value::String(header)))
-            .collect();
-        let schema = resource.schema().table.importer.unwrap_or_default();
-        let mapping = importer.map(&headers, &mapping, &schema).map_err(|missing| {
-            let mut errors = InvalidInput::new();
-            for name in missing {
-                let label = schema
-                    .columns
-                    .iter()
-                    .find(|column| column.name == name)
-                    .map_or(name, |column| &column.label);
-                errors.add(
-                    format!("mapping.{name}"),
-                    panel.trans("imports.mapping.required", &[("column", &label)]),
-                );
+        self.scope(async move || {
+            let panel = crate::panel::current::<U>().await?;
+            panel.access.check(user).await?.authorize()?;
+            let resource = &**panel.find(R::default().slug())?;
+            let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
+            if !resource.can(user, ResourceAbility::Import).await? {
+                return Err(laravel::abort(403));
             }
-            laravel::Error::from(errors)
-        })?;
-        let related = panel.related_resources(resource);
-        let row = Row {
-            headers: &headers,
-            mapping: &mapping,
-            cells: &cells,
-        };
-        match import::write_row(&panel, resource, importer, &related, user, &row, None).await {
-            Ok(()) => Ok(ImportOutcome::Imported),
-            Err(error) if error.status().is_server_error() && error.downcast_ref::<InvalidInput>().is_none() => {
-                Err(error)
+            let (headers, cells): (Vec<String>, Vec<String>) = cells
+                .into_iter()
+                .map(|(header, cell)| (header.to_owned(), cell.to_owned()))
+                .unzip();
+            let mapping: Map<String, Value> = mapping
+                .into_pairs()
+                .map(|(column, header)| (column.to_owned(), Value::String(header)))
+                .collect();
+            let schema = resource.schema().table.importer.unwrap_or_default();
+            let mapping = importer.map(&headers, &mapping, &schema).map_err(|missing| {
+                let mut errors = InvalidInput::new();
+                for name in missing {
+                    let label = schema
+                        .columns
+                        .iter()
+                        .find(|column| column.name == name)
+                        .map_or(name, |column| &column.label);
+                    errors.add(
+                        format!("mapping.{name}"),
+                        panel.trans("imports.mapping.required", &[("column", &label)]),
+                    );
+                }
+                laravel::Error::from(errors)
+            })?;
+            let related = panel.related_resources(resource);
+            let row = Row {
+                headers: &headers,
+                mapping: &mapping,
+                cells: &cells,
+            };
+            match import::write_row(&panel, resource, importer, &related, user, &row, None).await {
+                Ok(()) => Ok(ImportOutcome::Imported),
+                Err(error) if error.status().is_server_error() && error.downcast_ref::<InvalidInput>().is_none() => {
+                    Err(error)
+                }
+                Err(error) => Ok(ImportOutcome::Failed(import::reason(&panel, &error))),
             }
-            Err(error) => Ok(ImportOutcome::Failed(import::reason(&panel, &error))),
-        }
+        })
+        .await
     }
 
-    /// The rows of `R`'s CSV export as `user`, as its download streams them, of the records that the
-    /// panel's [`search`](Self::search), [`sort`](Self::sort) and [`filter`](Self::filter)s select,
+    /// The rows of `R`'s CSV export as `user`, as its download streams them, in the panel and under the
+    /// [`tenant`](Self::tenant) that the requests go to, of the records that the panel's
+    /// [`search`](Self::search), [`sort`](Self::sort) and [`filter`](Self::filter)s select,
     /// with the table's defaults, up to the export's row cap. The header row comes first, and each
     /// row is a list of its cells, as a spreadsheet reads them, so that a cell kept from running as a
     /// formula starts with its `'`.
@@ -226,25 +231,28 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
         R: Resource<U> + ModelResource<User = U> + Default,
         T: TableOf<R::Model>,
     {
-        let panel = laravel::resolve::<Panel<U>>().await?;
-        panel.access.check(user).await?.authorize()?;
-        let resource = panel.find(R::default().slug())?;
-        if !resource.can(user, ResourceAbility::Export).await? {
-            return Err(laravel::abort(403));
-        }
-        let query_string = self.query_string();
-        let request = ExportRequest {
-            query: TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string),
-            columns: choice.columns,
-            format: Some(ExportFormat::Csv),
-            keys: choice.keys,
-            ..ExportRequest::default()
-        };
-        let export = resource
-            .export(user, request)
-            .await?
-            .ok_or_else(|| laravel::abort(404))?;
-        let text: Vec<String> = export.into_body().try_collect().await?;
-        csv::read(text.concat().as_bytes(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
+        self.scope(async move || {
+            let panel = crate::panel::current::<U>().await?;
+            panel.access.check(user).await?.authorize()?;
+            let resource = panel.find(R::default().slug())?;
+            if !resource.can(user, ResourceAbility::Export).await? {
+                return Err(laravel::abort(403));
+            }
+            let query_string = self.query_string();
+            let request = ExportRequest {
+                query: TableQuery::parse(query_string).with_defaults(&resource.schema().table, query_string),
+                columns: choice.columns,
+                format: Some(ExportFormat::Csv),
+                keys: choice.keys,
+                ..ExportRequest::default()
+            };
+            let export = resource
+                .export(user, request)
+                .await?
+                .ok_or_else(|| laravel::abort(404))?;
+            let text: Vec<String> = export.into_body().try_collect().await?;
+            csv::read(text.concat().as_bytes(), 0, Caps::NONE).map_err(|_| laravel::Error::msg("the export isn't CSV"))
+        })
+        .await
     }
 }

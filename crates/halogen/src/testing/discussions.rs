@@ -13,7 +13,7 @@ use super::TestPanel;
 use crate::broadcast::{key_text, segment};
 use crate::discussions::{DiscussionChanged, DiscussionDelivery, DiscussionNotification};
 use crate::mail::DiscussionEmail;
-use crate::{DiscussionChannel, Resource, schema};
+use crate::{DiscussionChannel, PanelPage, Resource, schema};
 
 /// A message that [`TestPanel::post_message`] posts, as the discussion's composer sends it:
 /// `MessageInput::new("Can we cut the intro?").mention(&reviewer)`.
@@ -75,6 +75,25 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     pub fn post_message<R: Resource<U> + Default>(&self, key: impl Display, message: MessageInput) -> TestRequest {
         self.app()
             .post(self.record_url::<R>(key, "/discussion"))
+            .header("accept", "application/json")
+            .json(message.body())
+    }
+
+    /// Reads the newest page of the discussion of the page `P`, as its sheet does, which answers a
+    /// [`DiscussionThread`](schema::DiscussionThread) as JSON.
+    #[track_caller]
+    pub fn page_discussion<P: PanelPage<User = U>>(&self) -> TestRequest {
+        self.app()
+            .get(format!("{}/discussion", self.page_url::<P>()))
+            .header("accept", "application/json")
+    }
+
+    /// Posts `message` in the discussion of the page `P`, which answers a
+    /// [`DiscussionPosted`](schema::DiscussionPosted) as JSON.
+    #[track_caller]
+    pub fn post_page_message<P: PanelPage<User = U>>(&self, message: MessageInput) -> TestRequest {
+        self.app()
+            .post(format!("{}/discussion", self.page_url::<P>()))
             .header("accept", "application/json")
             .json(message.body())
     }

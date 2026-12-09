@@ -1,0 +1,39 @@
+use halogen::form::{Form, TextInput};
+use halogen::{ActionResult, Input};
+use serde::{Deserialize, Serialize};
+
+use crate::models::{User, {{ tenant }}};
+use crate::policies::{{ tenant }}Policy;
+
+/// What the profile edits of the current {{ tenant_title }}.
+#[derive(Input, Serialize, Deserialize)]
+pub struct {{ tenant }}Profile {
+    pub name: String,
+}
+
+/// The current {{ tenant_title }}'s profile, at `{tenant}/{{ tenant_slug }}` beside the user's own profile,
+/// which the tenant menu links to for a user whom the policy's `update` lets edit it. Add the
+/// {{ tenant_title }}'s other columns to `{{ tenant }}Profile`, the form, `mount` and the update.
+#[halogen::page(slug = "{{ tenant_slug }}", title = "{{ tenant_headline }} profile", policy = {{ tenant }}Policy::update)]
+impl {{ page }} {
+    fn components(form: Form<{{ tenant }}Profile>) -> Form<{{ tenant }}Profile> {
+        form.components((TextInput::new({{ tenant }}Profile::name).required().max_length(255),))
+    }
+
+    async fn mount(_user: &User) -> laravel::Result<{{ tenant }}Profile> {
+        let tenant = current().await?;
+        Ok({{ tenant }}Profile { name: tenant.name })
+    }
+
+    async fn submit(_user: &User, profile: {{ tenant }}Profile) -> laravel::Result<ActionResult> {
+        let mut tenant = current().await?;
+        tenant.update().name(profile.name).await?;
+        Ok(ActionResult::success("Saved."))
+    }
+}
+
+/// The {{ tenant_title }} that the request's URL names, which the panel checked the user belongs to.
+async fn current() -> laravel::Result<{{ tenant }}> {
+    let key = halogen::tenancy::key::<{{ tenant }}>()?;
+    {{ tenant }}::find(key).await?.ok_or_else(|| laravel::abort(404))
+}

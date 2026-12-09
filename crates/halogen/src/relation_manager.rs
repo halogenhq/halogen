@@ -47,7 +47,7 @@ use crate::http::PanelUser;
 use crate::model_column::{HasQuery, ModelColumn, Searchable};
 use crate::resource::{BoxFuture, ModelResource, RecordOptions, Resource};
 use crate::schema::{self, ActionItem, BuiltinActionName, Icon, SelectOption};
-use crate::{Badge, Panel, Width};
+use crate::{Badge, Width};
 
 /// The query string key that names the open manager tab, such as `?relation=posts`.
 pub const RELATION: &str = "relation";
@@ -827,7 +827,7 @@ impl<M> fmt::Debug for HeaderActions<M> {
 /// rows and toolbar, such as `EditAction`'s, reach it here. A model without a resource in the panel
 /// is a `404`, as the manager's tab is then absent.
 pub async fn related_resource<U: PanelUser>(model: TypeId) -> laravel::Result<Arc<dyn Resource<U>>> {
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     panel.resource_of(model).cloned().ok_or_else(|| laravel::abort(404))
 }
 

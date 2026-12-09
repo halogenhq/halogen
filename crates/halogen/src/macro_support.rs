@@ -18,30 +18,32 @@ pub use crate::form::fields::relation::{RelatedKeys, invalid_choice};
 pub use crate::form::input::{FormInput, to_wire};
 pub use crate::form::state::live_fields_problem;
 pub use crate::http::handlers::resources::replicated;
-pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf};
+pub use crate::model_column::{HasExistsRule, HasKey, HasQuery, HasUniqueRule, KeyOf, StoredRecords};
 pub use crate::page::nested_problems;
 pub use crate::resource::{
     Abilities, BoxFuture, FormRecord, IndexRecords, Labels, Narrowing, PageHeader, PageHeaders, RecordLessPage,
     RecordOptions, RecordPage, ResourcePolicy, SavedRecord, TableActions, TableQuery, Update, decode_key,
     edit_attributes, index_attributes, nested_parent, parse_key, version_token,
 };
+pub use crate::resource_url::current_url;
 pub use crate::table::columns::image_column::resolve_image_urls;
 pub use crate::table::filters::select_filter::option_text;
 pub use crate::table::search::{
     contains_pattern, fts_table, fts5_query, mysql_full_text_query, postgres_full_text_query, quote_identifier,
 };
+pub use crate::tenancy::ownership::{ModelOwner, owner_of, register_owner, tenant_problems};
 pub use crate::trace::Trace;
 
 use laravel::auth::Authenticatable;
 use serde_json::{Map, Value};
 
+use crate::Resource;
 use crate::events::PANEL;
 use crate::form::{FieldAccess, Form, FormData, FormValue, Operation, OptionFormGrant};
 use crate::http::PanelUser;
 use crate::http::precognition::Precognition;
 use crate::model_column::ModelColumn;
 use crate::schema;
-use crate::{Panel, Resource};
 
 /// The panel and the actor of a write by `user`, which the write events that the generated code
 /// dispatches carry.
@@ -175,7 +177,7 @@ async fn grant_option_forms<M: 'static, U: PanelUser>(
     if fields.is_empty() {
         return Ok(());
     }
-    let panel = laravel::resolve::<Panel<U>>().await?;
+    let panel = crate::panel::current::<U>().await?;
     for (field, options) in fields {
         let Some(related) = panel.related(user, resource, field).await? else {
             continue;

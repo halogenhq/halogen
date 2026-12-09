@@ -1,4 +1,4 @@
-import { recordKey, recordTitle, type Resource, type ResourceRecord } from '@halogenhq/core';
+import { recordKey, recordTitle, type Resource, type ResourceRecord, storageOwnerKey } from '@halogenhq/core';
 import { usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
@@ -14,8 +14,8 @@ export type RecentRecord = {
     edit: boolean;
 };
 
-/** The records that the user opened last, newest first, with the user they belong to. */
-type Stored = { user: string; records: RecentRecord[] };
+/** The records that the user opened last, newest first, with the user and the tenant they belong to (`storageOwnerKey`). */
+type Stored = { owner: string; records: RecentRecord[] };
 
 const STORAGE = 'halogen:recent-records';
 const LIMIT = 5;
@@ -29,10 +29,13 @@ function read(): Stored | null {
     }
 }
 
-/** The records that `user` opened last, newest first: none when the browser's last user was another. */
-export function recentRecords(user: string | undefined): RecentRecord[] {
+/**
+ * The records that `owner` opened last, newest first: none when the browser's last user was another, or the same user
+ * under another tenant, whose records the panel's URLs don't reach.
+ */
+export function recentRecords(owner: string | undefined): RecentRecord[] {
     const stored = read();
-    return stored && user !== undefined && stored.user === user ? stored.records : [];
+    return stored && owner !== undefined && stored.owner === owner ? stored.records : [];
 }
 
 /** The URL of a recent record's page under the panel's `path`. */
@@ -45,10 +48,10 @@ export function useRecentRecordTracking() {
     const page = usePage<{ resource?: Resource; record?: ResourceRecord }>();
     const { component, url } = page;
     useEffect(() => {
-        const { resource, record, auth } = page.props;
+        const { resource, record } = page.props;
         const edit = component === 'Halogen/Resources/Edit';
-        if ((!edit && component !== 'Halogen/Resources/View') || !resource || !record || !auth.user) return;
-        const user = String(auth.user.id);
+        const owner = storageOwnerKey(page.props);
+        if ((!edit && component !== 'Halogen/Resources/View') || !resource || !record || !owner) return;
         const opened: RecentRecord = {
             slug: resource.slug,
             label: resource.modelLabel,
@@ -56,11 +59,11 @@ export function useRecentRecordTracking() {
             title: recordTitle(resource, record),
             edit,
         };
-        const others = recentRecords(user).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
+        const others = recentRecords(owner).filter((other) => other.slug !== opened.slug || other.key !== opened.key);
         try {
             window.localStorage.setItem(
                 STORAGE,
-                JSON.stringify({ user, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored),
+                JSON.stringify({ owner, records: [opened, ...others].slice(0, LIMIT) } satisfies Stored),
             );
         } catch {
             return;

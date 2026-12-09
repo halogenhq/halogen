@@ -10,11 +10,14 @@ use serde_json::{Map, Value};
 
 use super::relation_managers::{self, manager_page, related_resource};
 use super::resources::{self, page_schema};
+use crate::PanelId;
 use crate::http::PanelUser;
 use crate::page::{ActivePage, RecordFrame, SubPage, record_breadcrumbs, relation_slug, sub_navigation};
+use crate::panel::AnyPanel;
 use crate::relation_manager::{RelationManager, RelationManagerTab, prop_name, scoped_query};
 use crate::resource::{RecordPage, key_segment};
 use crate::schema::PageComponent;
+use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
 /// A page of the record of `resource` whose route key is `key`, `GET {panel}/{resource}/{key}/{page}`:
@@ -22,10 +25,10 @@ use crate::{Panel, Resource};
 /// list of the resource of that slug nested under the record. The record is one of the user's query
 /// scope that the policy lets them view, and its pages' items in the sub-navigation are those that
 /// the user may open. Any other slug is a `404`.
-pub async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, page)): Params<(String, String, String)>,
+    Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
@@ -68,10 +71,10 @@ pub async fn show<U: PanelUser>(
 /// Submits the form of the record page `page` of the record of `resource` whose route key is `key`,
 /// `PATCH {panel}/{resource}/{key}/{page}`, as [`show`] finds them, on the record read again inside
 /// the save's transaction. A Precognition request validates the input and submits nothing (D29).
-pub async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, key, page)): Params<(String, String, String)>,
+    Params(Segments((slug, key, page))): Params<Segments<(String, String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = Arc::clone(panel.find(&slug)?);
@@ -93,7 +96,7 @@ pub async fn update<U: PanelUser>(
 /// actions show as the related policy allows them, which authorizes each of their runs, so a user who
 /// may only view the owner still works with its related records as their own policy lets them.
 async fn relation_page<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     key: &str,

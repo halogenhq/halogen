@@ -27,7 +27,7 @@ Nothing in the Rust half names a UI framework. The component is one of two kinds
 
 Which of the two it is depends only on the asset module that registers it. A component can switch between them with no change in Rust, and a plugin whose components are custom elements runs whatever renderer draws the panel.
 
-A component can fill four kinds of piece: a [custom field, column, entry or widget](#custom-fields-columns-and-entries), a [custom page](#custom-pages), or a place in one of the layout's [render hooks](#render-hooks). A [plugin](#writing-a-plugin) gathers resources, pages, navigation items, render hooks, asset modules with their stylesheets, and routes under one ID, for one application or for many, and the panel [checks it](#what-the-boot-checks) when it boots.
+A component can fill four kinds of piece: a [custom field, column, entry or widget](#custom-fields-columns-and-entries), a [custom page](#custom-pages), or a place in one of the layout's [render hooks](#render-hooks). A [plugin](#writing-a-plugin) gathers resources, pages, navigation items, render hooks, asset modules with their stylesheets, and routes under one ID, for one panel of one application or for any panel of any application, and the panel [checks it](#what-the-boot-checks) when it boots.
 
 All of this needs the crate's `custom-components` feature, which is on by default and also provides `halogen::TS` (see [Cargo features](installation.md#cargo-features)).
 
@@ -69,6 +69,8 @@ The same module registers the anvil from the magazine's logo, as [Icons](panel.m
 - `AssetModule::new::<CustomElements>("/halogen/elements.js")` targets `halogen::CustomElements`, so its components are custom elements, and the panel loads it whatever renderer draws the panel.
 
 A panel loads every custom-element module and the modules of its own renderer. An application's module written for another renderer fails the boot, since none of its components could render. A [plugin](#writing-a-plugin) may bring a module for each renderer it supports. The panel skips the plugin's modules for other renderers, and checks that the modules it does load cover everything that the plugin renders.
+
+Each panel lists its own modules. An application with [several panels](panel.md#several-panels) adds the module to each panel that shows one of its components, and `.components([..])` and `.pages([..])` list, for that panel, what the module registers: The Forge's contributors' portal loads the same module as the staff's panel, listed with `.pages([CalendarPage::COMPONENT])`, since the Calendar is the one piece of it that the portal shows.
 
 ### Loading and deploys
 
@@ -167,6 +169,7 @@ Some pages are neither a form nor a table, such as The Forge's calendar of the m
 | `COMPONENT`, `SLUG`, `TITLE` | The name that the module registers the component under, the page's path segment, and its heading and tab title. |
 | `NAVIGATION_LABEL`, `NAVIGATION_ICON`, `NAVIGATION_GROUP`, `NAVIGATION_SORT`, `SHOULD_REGISTER_NAVIGATION` | Its item in the navigation, as a schema page's arguments set it. |
 | `MAX_CONTENT_WIDTH` | How wide its content grows, or the panel's [content width](panel.md#layout) when unset. |
+| `REQUIRES_TENANT_SUBSCRIPTION` | Whether the page needs the tenant's subscription, `Some(true)`, or stays open under a panel that [requires one](panel.md#billing), `Some(false)`. It follows the panel when unset. |
 | `authorize(user)` | Who may open it. Required. |
 | `Query` and `props(user, query)` | The parameters of its URL, and what the component receives for them, a struct that ts-rs exports. Required (see [Parameters and partial reloads](#parameters-and-partial-reloads)). |
 | `navigation_badge(user)` | Its item's badge. |
@@ -225,15 +228,15 @@ impl CustomPage for CalendarPage {
     const SLUG: &'static str = "calendar";
     const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Events);
     const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
     fn authorize(user: &User) -> impl Future<Output = laravel::Result<Access>> + Send {
         Ability::check(AdminPolicy::view_panel, Some(user), ())
     }
 
-    /// The posts are those the user reaches on the posts list, so a writer sees only their own, and
-    /// the month is one of the panel's time zone.
+    /// The posts are those the user reaches on the posts list of the request's publication, so a
+    /// writer sees only their own, and the month is one of the panel's time zone.
     async fn props(user: &User, Query(query): Query<CalendarQuery>) -> laravel::Result<CalendarProps> {
         let zone = timezone();
         let first = query
@@ -244,7 +247,7 @@ impl CustomPage for CalendarPage {
             Ok(day.to_zoned_datetime(zone.clone())?.start_of_day()?.timestamp())
         };
         let (from, to) = (start(first)?, start(first.plus(1.month()))?);
-        let posts = PostResource::query(Post::query(), user)
+        let posts = PostResource::scoped_query(user)?
             .filter(Post::published.eq(true))
             .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
             .get()
@@ -325,15 +328,15 @@ impl PageHandler<CalendarPage> for MoveMeetup {
 # fn main() {}
 ```
 
-`.custom_page::<CalendarPage>()` adds the page to the panel, at `{panel}/{SLUG}`. `CalendarPage::url()` is its URL, which a navigation item's `url_using` or a widget's link takes, as The Forge's next meetup links to its month with `format!("{}?month={month}", CalendarPage::url()?)`. `props` runs on each visit, for the user who opens the page. That is why the calendar reads its posts through `PostResource::query`: it shows only the posts that the same user reaches on the posts list.
+`.custom_page::<CalendarPage>()` adds the page to the panel, at `{panel}/{SLUG}`, or under the request's tenant in a panel with [tenants](panel.md#tenancy), as `/admin/forge/calendar`. `CalendarPage::url()` is its URL in the panel `Admin`, under the request's tenant, which a navigation item's `url_using` or a widget's link takes, as The Forge's next meetup links to its month with `format!("{}?month={month}", CalendarPage::url()?)`. `props` runs on each visit, for the user who opens the page. That is why the calendar reads its posts through `PostResource::scoped_query`: the posts of the request's publication that the same user reaches on the posts list, through the resource's tenant scope and its `query` hook.
 
-The constants give the page's navigation item its icon and its [navigation group](panel.md#navigation), here The Forge's `Desk::Newsroom`. `navigation_badge(user)` returns a badge that loads after the page. On The Forge's calendar, it counts the meetups of the coming week. A user whom `authorize` refuses sees no item, and opening the URL gives them a `403` with the refusal's message. A custom page joins no [cluster](panel.md#clusters).
+The constants give the page's navigation item its icon and its [navigation group](panel.md#navigation), here The Forge's `Desk::Events`. `navigation_badge(user)` returns a badge that loads after the page. On The Forge's calendar, it counts the meetups of the coming week. A user whom `authorize` refuses sees no item, and opening the URL gives them a `403` with the refusal's message. A custom page joins no [cluster](panel.md#clusters).
 
 The panel's layout draws the page's header, with the `TITLE` as its heading and the header actions beside it. Below that, the component draws the content. It receives the `props`, the page's `title`, the width of its content and the header actions, typed as `CustomPageProps<CalendarProps>`. The content is as wide as `MAX_CONTENT_WIDTH` allows, and The Forge's month grid spans the whole window. Moving to or from the page replaces only the content, and the sidebar stays mounted. A page whose component is named in Halogen's `Halogen/` namespace fails the boot.
 
 ### Parameters and partial reloads
 
-`Query` is `()` for a page without parameters, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, which the page's URL fills: `/admin/calendar?month=2027-01` shows January. A field with a fallback, such as an `Option`, falls back to it when the query string leaves it out or holds what it can't read, so a stale bookmark still opens the page.
+`Query` is `()` for a page without parameters, or `laravel::http::Query<T>` of a `#[laravel::query]` struct, which the page's URL fills: `/admin/forge/calendar?month=2027-01` shows January. A field with a fallback, such as an `Option`, falls back to it when the query string leaves it out or holds what it can't read, so a stale bookmark still opens the page.
 
 The page's `props` are an Inertia prop of their own, computed only when the response carries them. A visit that reloads only them runs `props` again with the new parameters, and leaves the rest of the page, its layout and its header as they are. Inertia's `<Link href="?month=2027-01" only={['props']}>` and `router.reload({ only: ['props'] })` make such visits, and the Calendar's links to the months around it work this way.
 
@@ -341,17 +344,17 @@ The page's `props` are an Inertia prop of their own, computed only when the resp
 
 A handler is a typed request that the page's component sends beside the page's visits, such as the Calendar's move of a meetup. It implements `PageHandler<CalendarPage>`:
 
-- `NAME`, in kebab case, places it at `POST {panel}/{SLUG}/{NAME}`. `PageHandlers::add` panics on a name that isn't one kebab-case segment, on a second handler of the same name, and on `actions`, which the header's actions use.
+- `NAME`, in kebab case, places it at `POST {panel}/{SLUG}/{NAME}`, as `/admin/forge/calendar/move-meetup` under a tenant. `PageHandlers::add` panics on a name that isn't one kebab-case segment, on a second handler of the same name, and on `actions`, which the header's actions use.
 - `Input` is a `#[laravel::input]` struct, which its rules validate. Invalid input answers `422` with the fields' errors.
 - `Output` is what `handle` answers, as JSON. ts-rs exports both types for the component.
 - `authorize` decides who may send it, after the page's own `authorize`, and a refusal answers `403` with its message. Without it, everyone who may open the page may send it.
 - `handle` does the work.
 
-`MoveMeetup::url()` is the handler's URL. The page passes it to its component in its props, and only to the users who may send it. The component sends the input through Inertia's client, as `useHttp` does, so the request carries the session's XSRF token and waits its turn among the panel's own requests. It shows the answer with `toast()` from `@halogenhq/react`. In tests, `app.post(MoveMeetup::url()?)` with the input as JSON sends it (see [Testing](testing.md#custom-pages)).
+Each panel that registers the page routes its handlers under the page's path in that panel, and a request for a name that the page lists no handler of answers `404`. `MoveMeetup::url()` is the handler's URL in the panel `Admin`, under the request's tenant, and `MoveMeetup::url_in::<Write>()` its URL in the panel `Write` (see [In several panels](#in-several-panels)). The page passes the URL to its component in its props, and only to the users who may send it. The component sends the input through Inertia's client, as `useHttp` does, so the request carries the session's XSRF token and waits its turn among the panel's own requests. It shows the answer with `toast()` from `@halogenhq/react`. In tests, `app.post("/admin/forge/calendar/move-meetup")` with the input as JSON sends it (see [Testing](testing.md#custom-pages)).
 
 ### Writes in a transaction
 
-A custom page's writes need the database, which Halogen's crate leaves to the application, so `transaction` is the page's own. Its default runs the write as it is. The Forge's runs it in `laravel::db::transaction`, as above. The panel calls it for each handler and each header action, with `enabled` set from the panel's [`database_transactions`](panel.md#writes).
+A custom page's writes need the database, which Halogen's crate leaves to the application, so `transaction` is the page's own. Its default runs the write as it is. The Forge's runs it in `laravel::db::transaction`, as above. The panel calls it for each handler and each header action, with `enabled` set from the [`database_transactions`](panel.md#writes) of the panel that serves the request.
 
 ### Header actions
 
@@ -361,8 +364,46 @@ A custom page's header takes the same typed [page actions](actions.md#page-actio
 - `PageActionGroup` gathers several into one menu, with a label, an icon and the trigger's look, as the Settings page groups its tools.
 - The page's props carry the actions that the user may see, after each action's `authorize`, visibility and disabled state. A group that has none of them left goes away.
 - An action runs at `POST {panel}/{SLUG}/actions/{action}`, under both the page's `authorize` and its own, inside the page's `transaction`. A request for an action that is hidden, disabled or refused gets a `403`, and one for an unknown action a `404`.
+- A page that several panels register lists the actions of one panel alone with `in_panel::<P>(|actions| ..)` (see [A resource or a page that several panels share](actions.md#a-resource-or-a-page-that-several-panels-share)).
 
 The renderer draws the actions in the layout's header with its own action components, whether the page's content is a component of the renderer or a custom element, so every custom page gets the header of a schema page. `laravel make:halogen-action Share --page CalendarPage` writes an action for a custom page, authorized by the page's own `authorize`, along with its test. In tests, `call_page_action::<CalendarPage, Share>(..)` runs it as it runs a schema page's action (see [Testing](testing.md#custom-pages)). The Forge's Calendar has no action of its own, so its header holds only the title.
+
+### In several panels
+
+A custom page is a type, so one page serves every panel that registers it, with its props, handlers, actions and access check written once. `custom_page_with::<CalendarPage>(|page| ..)` adds it to a panel as `custom_page` does, and says how that panel shows it, with a `PageOptions`: `slug`, `navigation_label`, `navigation_group`, `navigation_sort` and `navigation_badge`, or `without_navigation_group()`, which leaves the page's item among the items that lead the navigation in a panel that has no such group. Whatever the options leave out is the page's own.
+
+The Forge's contributors' portal shows the staff's Calendar in its top bar, where writers plan their talks and write-ups around the month's meetups:
+
+```rust,standalone_crate
+# use app::*;
+use halogen::custom::CustomPage;
+use halogen::{AssetModule, Panel};
+use halogen_react::React;
+
+use crate::admin::pages::CalendarPage;
+use crate::models::{Publication, User};
+use crate::policies::PortalPolicy;
+use crate::write::{DraftResource, Write};
+
+pub fn portal() -> Panel<User, Write> {
+    Panel::new(PortalPolicy::view_portal)
+        .id::<Write>()
+        .path("/write")
+        .renderer::<React>()
+        .tenant::<Publication>()
+        .resource::<DraftResource>()
+        // The staff file the Calendar under their Events desk, which the portal doesn't have.
+        .custom_page_with::<CalendarPage>(|page| page.navigation_label("Meetups").without_navigation_group())
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
+}
+# fn main() {}
+```
+
+Each panel routes the page on its own: its `GET`, its header actions and its handlers, under its own path and tenant, so `CalendarPage::url_in::<Write>()` leads to `/write/forge/calendar` under The Forge, and `MoveMeetup::url_in::<Write>()` to the move's handler there. The page's `authorize` and each handler's `authorize` run in every panel that shows the page, and each handler writes in the transaction of the panel that serves the request.
+
+What the page does may differ by panel. `halogen::is_panel::<Write>()` says whether the panel `Write` serves the request (see [The panel in context](panel.md#the-panel-in-context)), so The Forge's `props` give the portal the month's meetups alone, with no posts and no `move_url`: the posts that are out and the meetups' own pages are the staff's, in `/admin`. A URL that the page builds names its panel, as `MoveMeetup::url()` names `Admin`: a page that offers a handler in another panel passes that panel's `url_in::<W>()`.
+
+`laravel make:halogen-page Calendar --custom --panel Write` writes a custom page for the panel `Write` (see [Generating the pieces](#generating-the-pieces)).
 
 ## Render hooks
 
@@ -395,7 +436,7 @@ The component's type implements `HookComponent`, naming its `COMPONENT` and its 
 `Panel::render_hook_using::<C>(hook, |hook| ..)` says more about where and for whom the component renders:
 
 - `props(..)` sets its props once, as `render_hook` takes them.
-- `props_using(|user| async move { .. })` computes them for the logged-in user on each visit, such as a count of the user's records. The page asks for them in a deferred request once it shows the component, so the computation never slows the page down, and guests never see such a component.
+- `props_using(|user| async move { .. })` computes them for the logged-in user on each visit, such as a count of the user's records. The page asks for them in a deferred request once it shows the component, so the computation never slows the page down, and guests never see such a component. In a panel with tenants, the computation runs under the request's tenant, as the page does.
 - `visible(ability)` shows it only to the users whom a policy method without a record allows, such as `RedirectPolicy::create`.
 - `resource::<R>()` renders it only on the pages of the resource `R`: its list, create, edit, View and related pages. Called again, it adds another resource. A plugin may name a host's resource, and on a panel without that resource, the component renders nowhere.
 - `pages([..])` renders it only on those pages, such as `[PageComponent::ResourcesEdit]`.
@@ -443,7 +484,7 @@ class RedirectsNotice extends HTMLElement {
 customElements.define('redirects-notice', RedirectsNotice);
 ```
 
-The plugin's module targets `CustomElements`, so the panel loads it on any renderer, and the plugin's resource, page, navigation item and notice all work wherever the plugin is installed. The magazine's own components, the map picker, the location column and entry, the next meetup and the Calendar, are [React components](#react-components), written for the renderer that The Forge's panel chooses.
+The plugin's module targets `CustomElements`, so the panel loads it on any renderer, and the plugin's resource, page, navigation item and notice all work wherever the plugin is installed. The magazine's own components, the map picker, the location column and entry, the next meetup and the Calendar, are [React components](#react-components), written for the renderer that The Forge's panels choose.
 
 ### The element contract
 
@@ -530,13 +571,13 @@ laravel make:halogen-page Calendar --custom
 ```
 
 - `make:halogen-component MapPicker` writes a custom field's type in `src/admin/components/map_picker.rs`, its React component in `resources/js/halogen/components/map-picker.tsx`, and its registration, `registerHalogenComponent('MapPicker', () => import('./halogen/components/map-picker'))`, in `resources/js/halogen-extensions.ts`. `--column` and `--entry` make it a column or an entry.
-- `make:halogen-page Calendar --custom` writes a custom page in `src/admin/pages/calendar.rs`, adds it to the panel, and writes its component in `resources/js/halogen/pages/calendar.tsx`, registered with `registerHalogenPage`.
+- `make:halogen-page Calendar --custom` writes a custom page in `src/admin/pages/calendar.rs`, adds it to the admin panel, and writes its component in `resources/js/halogen/pages/calendar.tsx`, registered with `registerHalogenPage`. `--panel Write` writes it for the panel `Write` instead: in `src/write/pages/calendar.rs`, added to that panel after its `.id::<Write>()`, which loads the asset module, with a test that opens it through `app.halogen().panel::<Write>()`.
 
 If the asset module doesn't exist yet, either command creates it with the pipeline that builds and loads it:
 
 - `vite.halogen.config.ts` from the renderer's template, with the externals of the panel's import map, unless the project has one;
 - the `build:halogen` and `watch:halogen` scripts in `package.json`, which it creates when the project has none, and otherwise edits in place, keeping its keys, its order and its indentation;
-- `.asset_module(halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions.js"))` in the panel, in `src/admin/mod.rs`, unless the panel loads that URL already.
+- `.asset_module(halogen::AssetModule::new::<halogen_react::React>("/build/halogen-extensions.js"))` in the panel, unless the panel loads that URL already.
 
 It then prints the line that installs the renderer's package, `@halogenhq/react`, and the packages that the configuration imports: `npm install --save-dev @halogenhq/react @vitejs/plugin-react vite`, which records each at the version that npm resolves. `npm run build:halogen` then builds the module.
 
@@ -551,7 +592,7 @@ The element module needs no build. If it doesn't exist yet, the command creates 
 
 ## Writing a plugin
 
-A plugin is a type that implements `Default` and `Plugin<User>`. `Plugin` declares:
+A plugin is a type that implements `Default` and `Plugin<User, P>`, for the panels `P` that it installs in, whose users are `User`. `P` is `halogen::Admin` unless the plugin names another [panel](panel.md#several-panels), so `Plugin<User>` is a plugin of the admin panel. `Plugin` declares:
 
 - `ID`, which no other plugin of the panel may have;
 - `SCHEMA`, the schema version that the plugin's prebuilt bundle was built for, as a literal such as `1`: the version of the `@halogenhq/core` that built it;
@@ -681,13 +722,13 @@ impl Plugin<User> for Redirects {
 # fn main() {}
 ```
 
-`Panel::new(..).plugin::<Redirects>()` installs the plugin. Once the application's configuration is final, the panel registers its plugins in the order they were added, handing each `register` its section. A plugin may add another plugin, which registers after it.
+`Panel::new(..).plugin::<Redirects>()` installs the plugin. Once the application's configuration is final, the panel registers its plugins in the order they were added, handing each `register` its section. A plugin may add another plugin, which registers after it. A plugin is bound to the panel that it is added to, so `.plugin` comes after the panel's `.id::<W>()`, and the panel fails to boot otherwise.
 
 What a plugin adds is the panel's like anything else. Its resources and pages may join a [cluster](panel.md#clusters): the Redirects plugin lives inside The Forge, so its resource and its link checker join the application's Website cluster, beside the Settings page.
 
 ### Configuration
 
-The config section is a struct that derives `laravel::config::Section`, with fields that read the environment, as `REDIRECTS_POST_PATH` does. An application discovers the sections of the plugins in its own crate along with its own sections. A plugin crate discovers its section in its service provider's `config`, through `config.discover(env!("CARGO_CRATE_NAME"), env)`, and the application adds that provider. If a plugin's section isn't set, the panel refuses to boot. A plugin without settings needs no section.
+The config section is a struct that derives `laravel::config::Section`, with fields that read the environment, as `REDIRECTS_POST_PATH` does. An application discovers the sections of the plugins in its own crate along with its own sections. A plugin crate discovers its section in its service provider's `config`, through `config.discover(env!("CARGO_CRATE_NAME"), env)`, and the application adds that provider. If a plugin's section isn't set, the panel refuses to boot. A plugin without settings needs no section, with `type Config = ()`.
 
 ### Routes
 
@@ -696,7 +737,7 @@ A plugin's or an application's own endpoints mount under the panel's path, behin
 - `routes(|route| ..)` mounts them for guests and users alike.
 - `authenticated_routes(|route| ..)` mounts them for the panel's logged-in users alone, behind its access rule as its own pages are. A guest is sent to the login page, and a user whom the panel refuses gets a `403`. The Redirects plugin's CSV download is one, and the handler checks the editor's policy itself.
 
-A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug.
+A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a slug. In a panel with [tenants](panel.md#tenancy), both stay at the panel's own path, outside every tenant, as the Redirects plugin's `/admin/redirects/broken-links` does: they belong to the user rather than to a tenant, so no tenant is identified there, `halogen::tenancy::key` fails, and a tenant-owned resource reaches none of its records. What reads a tenant's records is a page of the panel, which answers under the tenant.
 
 ### Stylesheets
 
@@ -721,6 +762,42 @@ Beyond the panel's builder, a plugin can listen to the panel's [write events](re
 - on `RecordUpdated`, it records a retitled post's old link, so that the retitling and its redirect commit or roll back together;
 - on `RecordCreated`, it refuses a new post a link that is another post's old link or an editor's redirect, since its readers would land on the wrong post.
 
+An `at_dispatch` listener runs inside the request that wrote, so in a panel with tenants it reads the request's tenant with `halogen::tenancy::key`.
+
+### A plugin of any panel
+
+`Plugin<User>` installs in the admin panel alone. A plugin that installs in another panel implements `Plugin<User, Write>`, and one that installs in any panel implements it for every `P: PanelId`, and for every user type when it ships as a crate for other applications:
+
+```rust,standalone_crate
+use halogen::{Icon, NavigationItem, Panel, PanelId, Plugin};
+use laravel::auth::Authenticatable;
+use serde::Serialize;
+
+/// Links each panel that installs it to the report of the links that its checker found broken.
+#[derive(Default)]
+pub struct LinkChecker;
+
+impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for LinkChecker {
+    const ID: &'static str = "link-checker";
+    const SCHEMA: u32 = 1;
+    type Config = ();
+
+    fn register(&self, panel: Panel<U, P>, _config: &()) -> Panel<U, P> {
+        panel.navigation_item(
+            NavigationItem::new("Link report")
+                .url("https://links.example/report")
+                .icon(Icon::Link)
+                .open_url_in_new_tab(),
+        )
+    }
+}
+# fn main() {}
+```
+
+Each panel that adds the plugin with `.plugin::<LinkChecker>()` registers it on its own, with its section, its routes and its boot. A plugin that differs by panel reads which one it registers in from its type parameter, or from the request with `halogen::is_panel::<Write>()` (see [The panel in context](panel.md#the-panel-in-context)).
+
+In a panel with [tenants](panel.md#tenancy), each resource that a plugin adds says whose its records are, as the application's own resources do (see [Resources](resources.md#tenants)): `tenant = Publication, tenant_ownership_relationship = ..` for the records of one tenant, or `without_tenant_scope` for records that every tenant shares, as the Redirects plugin's resource does, since the magazine's website keeps one set of old links for both titles. A resource that declares neither fails the panel's boot, naming it. A plugin crate that can't know an application's tenants shares its records with `without_tenant_scope`, or keeps them in a [record store](resources.md#records-from-a-store) that reads the request's tenant itself.
+
 ### Starting a plugin
 
 ```shell
@@ -728,7 +805,7 @@ laravel make:halogen-plugin Redirects
 laravel make:halogen-plugin LinkChecker --crate --element
 ```
 
-`make:halogen-plugin Redirects` starts a plugin inside the application, in `src/admin/plugins/redirects.rs`, with an empty config section, and adds it to the panel. `--crate` starts a plugin crate under `packages/` instead, for other applications to install: a plugin for panels of any user type, with the service provider that discovers its section. The command then prints the steps that install the crate in the application: `cargo add --path`, its provider in `src/app.rs`, and `.plugin::<..>()` on the panel.
+`make:halogen-plugin Redirects` starts a plugin of the admin panel inside the application, in `src/admin/plugins/redirects.rs`, with an empty config section, and adds it to the panel. `--crate` starts a plugin crate under `packages/` instead, for other applications to install: a plugin for every panel `P` of any user type, with the service provider that discovers its section. The command then prints the steps that install the crate in the application: `cargo add --path`, its provider in `src/app.rs`, and `.plugin::<..>()` on the panel.
 
 In both cases, the plugin embeds a `dist` directory beside its code, which holds its asset module, and its `SCHEMA` is this Halogen's schema version as a literal, which its module lists too:
 
@@ -744,11 +821,13 @@ A plugin is code that the application didn't write, so the panel checks it while
 - the plugin's `SCHEMA` isn't this Halogen's schema version, or one of its asset modules lists another version or none;
 - another plugin has the same ID, or the panel adds the plugin twice;
 - the application hasn't set the plugin's config section;
+- the panel's `.id::<W>()` follows the plugin, which is bound to the panel that it was added to;
 - an embedded asset module's namespace isn't a plain name such as `redirects`, or is one that the panel reserves, `halogen` or a renderer's `halogen-{id}`, or the bundle doesn't contain the module's file or one of its stylesheets;
 - a slug of one of the plugin's resources or pages already belongs to another resource or page;
 - a render hook, a custom field, column, entry or widget, or a custom page of the plugin names a component that no module the panel loads lists, whether a module of the panel's renderer or one of custom elements;
+- in a panel with tenants, one of the plugin's resources says nothing of whose its records are, or names tenants of another type;
 - something that the plugin adds fails its own check, as it would in the application's code.
 
 A plugin without components of its own, built only from resources, schema pages, navigation items and render hooks of the schema, passes on every renderer. Its `boot` runs after these checks pass, and its error stops the startup too.
 
-In a test, `halogen::testing::assert_plugin_conforms::<User, Redirects, React>()` runs these checks on a panel of its own, drawn by the renderer that it names. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from (see [Testing](testing.md#the-boot-check)). The schema's version, and what it promises a plugin from one release to the next, are in [Version support](version-support.md#the-schema).
+In a test, `halogen::testing::assert_plugin_conforms::<User, Redirects, React>()` runs these checks on a panel `Admin` of its own, without tenants, drawn by the renderer that it names. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from (see [Testing](testing.md#the-boot-check)). A plugin of another panel, or one whose resources a tenant owns, is checked by the boot of the application's own panel, which the `panel_boots` test that `halogen:install` writes runs. The schema's version, and what it promises a plugin from one release to the next, are in [Version support](version-support.md#the-schema).

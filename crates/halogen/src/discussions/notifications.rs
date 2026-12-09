@@ -5,7 +5,6 @@
 
 use std::sync::Arc;
 
-use laravel::container::{Inject, Registrar};
 use laravel::notification::{self, Receives, ToChannel};
 use laravel::queue::{Queueable, job};
 use serde::{Deserialize, Serialize};
@@ -16,8 +15,10 @@ use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
+use crate::origin::Origin;
+use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
-use crate::{Panel, schema};
+use crate::schema;
 
 /// The channel of the discussions' notifications. It stores each in the user's database
 /// notifications, as [`Database`](crate::Database) does, once it has checked, as the queue
@@ -32,7 +33,7 @@ pub struct DiscussionChannel;
 #[notification::channel(name = "halogen.discussion")]
 impl DiscussionChannel {
     async fn send(user: NotifiableKey, delivery: DiscussionDelivery) -> laravel::Result<()> {
-        deliverer().await?.deliver(user, delivery).await
+        deliverer(&delivery.panel).await?.deliver(user, delivery).await
     }
 
     fn check(delivery: &DiscussionDelivery) -> laravel::Result<()> {
@@ -40,23 +41,28 @@ impl DiscussionChannel {
     }
 }
 
-/// A discussion's notification to one user, which the queue keeps until it is delivered: the
-/// discussion as the table keys it, why the message notifies the user, and the notification itself,
-/// whose Open action the delivery points at the page that the user reaches the record through, its
-/// View page or else its edit page.
+/// A discussion's notification to one user, which the queue keeps until it is delivered: the panel
+/// that delivers it, the discussion as the table keys it, why the message notifies the user, and the
+/// notification itself, whose Open action the delivery points at the page that the user reaches the
+/// record through, its View page or else its edit page.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DiscussionDelivery {
+    /// The panel that the message was posted in, which delivers it, by its user type and its ID type.
+    pub panel: String,
     /// The resource's slug, or the page's.
     pub context_type: String,
-    /// The record's primary key, as text, or empty for a page.
+    /// The record's primary key, as text, or for a page the key of its tenant, empty without one.
     pub context_key: String,
+    /// The key of the tenant that the message was posted under, as text, in a panel with tenants:
+    /// the delivery reaches a user who still belongs to that tenant alone, and links under it.
+    pub tenant: Option<String>,
     /// Why the message notifies the user.
     pub reason: DiscussionReason,
     /// The notification that the user's notifications store.
     pub notification: schema::Notification,
 }
 
-/// Why a message notifies a user, which [`Panel::discussion_mail`] mails for those it names.
+/// Why a message notifies a user, which [`Panel::discussion_mail`](crate::Panel::discussion_mail) mails for those it names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DiscussionReason {
@@ -98,7 +104,10 @@ pub struct SendDiscussionEmail {
 #[job(name = "halogen.discussion-email", tries = 3, backoff = [10.seconds(), 1.minutes()])]
 impl SendDiscussionEmail {
     async fn handle(self) -> laravel::Result<()> {
-        deliverer().await?.mail(self.user, self.delivery).await
+        deliverer(&self.delivery.panel)
+            .await?
+            .mail(self.user, self.delivery)
+            .await
     }
 }
 
@@ -109,14 +118,49 @@ trait Deliver: Send + Sync {
     fn mail(&self, user: NotifiableKey, delivery: DiscussionDelivery) -> BoxFuture<'static, ()>;
 }
 
-async fn deliverer() -> laravel::Result<Inject<dyn Deliver>> {
-    laravel::resolve::<dyn Deliver>().await.map_err(|_| {
-        laravel::Error::msg("the panel has no discussions: add `.discussions::<DiscussionMessage>()` to the panel")
-    })
+/// What delivers the notifications of one panel's discussions, which the application keeps for each
+/// panel that has them, so that in an application of several panels each delivers its own.
+#[derive(Clone)]
+pub(crate) struct PanelDiscussions {
+    /// The panel, as a delivery names it.
+    name: String,
+    deliver: Arc<dyn Deliver>,
+}
+
+impl PanelDiscussions {
+    /// What delivers `panel`'s discussions' notifications, when it has discussions.
+    pub(crate) fn of<U: PanelUser>(panel: &Arc<AnyPanel<U>>) -> Option<Self> {
+        let discussions = panel.discussions.as_ref()?;
+        Some(Self {
+            name: panel.name(),
+            deliver: Arc::new(PanelDelivery {
+                panel: Arc::clone(panel),
+                store: Arc::clone(&discussions.store),
+            }),
+        })
+    }
+
+    /// Whether it delivers the notifications of the panel that a delivery names `name`.
+    pub(crate) fn is(&self, name: &str) -> bool {
+        self.name == name
+    }
+}
+
+/// What delivers the notifications of the panel named `name`.
+async fn deliverer(name: &str) -> laravel::Result<Arc<dyn Deliver>> {
+    laravel::resolve::<Panels>()
+        .await?
+        .discussions(name)
+        .map(|discussions| discussions.deliver)
+        .ok_or_else(|| {
+            laravel::Error::msg(format!(
+                "the panel `{name}` has no discussions: add `.discussions::<DiscussionMessage>()` to the panel"
+            ))
+        })
 }
 
 struct PanelDelivery<U> {
-    panel: Panel<U>,
+    panel: Arc<AnyPanel<U>>,
     store: Arc<dyn UserDiscussions<U>>,
 }
 
@@ -153,7 +197,7 @@ impl<U: PanelUser> Deliver for PanelDelivery<U> {
 }
 
 /// How the panel mails the notifications of `reason`, when it does.
-fn mailed<U>(panel: &Panel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
+fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::DiscussionMail<U>> {
     panel
         .discussions
         .as_ref()
@@ -162,10 +206,10 @@ fn mailed<U>(panel: &Panel<U>, reason: DiscussionReason) -> Option<&super::Discu
 }
 
 /// The user of `key`, and the notification of `delivery` as they receive it now, with its actions
-/// leading to the page they reach the discussion through, when the user still exists and may open
-/// the panel and read the discussion.
+/// leading to the page they reach the discussion through, under the delivery's tenant, when the user
+/// still exists, may open the panel, still belongs to the tenant and may read the discussion.
 async fn reached<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     store: &dyn UserDiscussions<U>,
     key: &NotifiableKey,
     delivery: &DiscussionDelivery,
@@ -174,13 +218,25 @@ async fn reached<U: PanelUser>(
     let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
         return Ok(None);
     };
-    let Some(context) = reachable(panel, &recipient, &delivery.context_type, &delivery.context_key).await? else {
+    let reach = reachable(
+        panel,
+        &recipient,
+        &delivery.context_type,
+        &delivery.context_key,
+        delivery.tenant.as_deref(),
+    )
+    .await?;
+    let Some((context, segment)) = reach else {
         return Ok(None);
     };
+    // The queue may run the delivery outside the request's tenant, whose segment the membership gave.
+    let link = segment
+        .and_then(|segment| panel.tenant_url(&segment, &context.path))
+        .unwrap_or_else(|| context.link(panel));
     // The author reaches the record through their page, and the recipient perhaps through another.
     let mut notification = delivery.notification.clone();
     for action in &mut notification.actions {
-        action.url = Some(context.link.clone());
+        action.url = Some(link.clone());
     }
     Ok(Some((recipient, notification)))
 }
@@ -196,41 +252,64 @@ fn email(notification: &schema::Notification) -> DiscussionEmail {
     }
 }
 
-/// Whether `user` may open the panel and read the discussion that the table keys as
-/// `context_type` and `key`, which a mention and a reply ask.
+/// Whether `user` may open the panel, belongs to the discussion's tenant and may read `context`,
+/// which a mention and a reply ask.
 pub(crate) async fn may_read<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
-    context_type: &str,
-    key: &str,
+    context: &context::Context,
 ) -> laravel::Result<bool> {
-    Ok(reachable(panel, user, context_type, key).await?.is_some())
+    let reach = reachable(
+        panel,
+        user,
+        &context.context_type,
+        &context.key,
+        context.tenant.as_deref(),
+    )
+    .await?;
+    Ok(reach.is_some())
 }
 
-/// The discussion that the table keys as `context_type` and `key`, as `user` reaches it now, when
-/// they may open the panel and read it, which a delivery asks.
+/// The discussion that the table keys as `context_type` and `key` under the tenant whose key is
+/// `tenant`, as `user` reaches it now, and the tenant's segment, when they may open the panel, belong
+/// to the tenant in a panel with tenants, and may read the discussion. A panel with tenants reaches
+/// nobody with a discussion under no tenant.
 async fn reachable<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     context_type: &str,
     key: &str,
-) -> laravel::Result<Option<context::Context>> {
+    tenant: Option<&str>,
+) -> laravel::Result<Option<(context::Context, Option<String>)>> {
     if !panel.access.check(user).await?.allowed() {
         return Ok(None);
     }
-    context::stored(panel, user, context_type, key).await
-}
-
-/// Makes the panel the one that the channel delivers through.
-pub(crate) fn register<U: PanelUser>(app: &mut Registrar, panel: &Panel<U>, store: Arc<dyn UserDiscussions<U>>) {
-    app.instance_as::<dyn Deliver>(Arc::new(PanelDelivery {
-        panel: panel.clone(),
-        store,
-    }));
+    let tenant = match panel.tenancy.members() {
+        Some(members) => {
+            let Some(tenant) = tenant else {
+                return Ok(None);
+            };
+            let Some(tenant) = members.membership(user, tenant, panel.tenancy.attribute()).await? else {
+                return Ok(None);
+            };
+            Some(tenant)
+        }
+        None => None,
+    };
+    let segment = tenant.as_ref().map(|tenant| tenant.current.segment.clone());
+    // The queue may run the delivery outside the request's tenant, whose records its resources then
+    // wouldn't reach: the discussion is read under the tenant that the user belongs to.
+    let stored = context::stored(panel, user, context_type, key);
+    let context = match tenant {
+        Some(tenant) => Origin::of(panel, Some(tenant)).scope(stored).await?,
+        None => stored.await?,
+    };
+    Ok(context.map(|context| (context, segment)))
 }
 
 #[cfg(test)]
 mod tests {
+    use crate::Panel;
     use serde_json::json;
 
     use super::*;
@@ -238,8 +317,10 @@ mod tests {
 
     fn delivery(url: &str) -> DiscussionDelivery {
         DiscussionDelivery {
+            panel: "admin@app::User".into(),
             context_type: "posts".into(),
             context_key: "1".into(),
+            tenant: None,
             reason: DiscussionReason::Mention,
             notification: Notification::new("Ann mentioned you")
                 .actions([NotificationAction::new("Open").url(url)])
@@ -368,7 +449,10 @@ mod tests {
     fn deliver(key: i64) -> laravel::Result<()> {
         let panel = Panel::new(is_staff);
         let store = crate::discussions::store::of::<Members, Member>();
-        let delivery = PanelDelivery { panel, store };
+        let delivery = PanelDelivery {
+            panel: panel.erased(),
+            store,
+        };
         block_on(delivery.deliver(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 
@@ -407,7 +491,10 @@ mod tests {
             .discussions::<Members>()
             .discussion_mail([DiscussionReason::Mention]);
         let store = crate::discussions::store::of::<Members, Member>();
-        let delivery = PanelDelivery { panel, store };
+        let delivery = PanelDelivery {
+            panel: panel.erased(),
+            store,
+        };
         block_on(delivery.mail(NotifiableKey::new(key), super::tests::delivery("/admin/posts/1")))
     }
 
@@ -440,7 +527,15 @@ mod tests {
     #[test]
     fn nobody_reads_a_context_that_the_panel_lacks_nor_a_user_who_lost_the_panel() {
         let panel = Panel::new(is_staff);
-        assert!(!block_on(may_read(&panel, &Member(2), "posts", "1")).unwrap());
-        assert!(!block_on(may_read(&panel, &Member(1), "posts", "1")).unwrap());
+        assert!(
+            block_on(reachable(&panel, &Member(2), "posts", "1", None))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            block_on(reachable(&panel, &Member(1), "posts", "1", None))
+                .unwrap()
+                .is_none()
+        );
     }
 }

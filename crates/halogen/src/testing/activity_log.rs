@@ -3,11 +3,12 @@ use std::future::Future;
 use serde::Serialize;
 
 use super::TestPanel;
+use crate::Resource;
 use crate::action::ActionName;
 use crate::activity_log::{ActivityQuery, StoredActivity, key_text};
 use crate::events::FieldChange;
 use crate::http::PanelUser;
-use crate::{Panel, Resource};
+use crate::panel::Panels;
 
 /// How many entries an assertion reads from the store at a time.
 const CHUNK: u64 = 100;
@@ -57,7 +58,7 @@ impl<U: PanelUser, T> ActivityLogAssertions<U> for TestPanel<'_, U, T> {
         key: impl Serialize,
         matches: impl Fn(&LoggedActivity<U>) -> bool,
     ) {
-        let (record, entries) = logged::<U, R>(key).await;
+        let (record, entries) = logged::<U, R>(self.panel_name(), key).await;
         assert!(
             entries.iter().any(matches),
             "expected an entry of {record} in the activity log matching the predicate; it holds {}: {:#?}",
@@ -67,7 +68,7 @@ impl<U: PanelUser, T> ActivityLogAssertions<U> for TestPanel<'_, U, T> {
     }
 
     async fn assert_activity_not_logged<R: Resource<U> + Default>(&self, key: impl Serialize) {
-        let (record, entries) = logged::<U, R>(key).await;
+        let (record, entries) = logged::<U, R>(self.panel_name(), key).await;
         assert!(
             entries.is_empty(),
             "expected no entry of {record} in the activity log; it holds {}: {:#?}",
@@ -86,6 +87,8 @@ pub struct LoggedActivity<U> {
     pub actor: Option<U>,
     /// The bulk run that the entry belongs to, which the entries of its other records share.
     pub batch: Option<String>,
+    /// The key of the tenant that the write ran under, as text, in a panel with tenancy.
+    pub tenant: Option<String>,
     /// The fields that the write changed, as its event carried them.
     pub changes: Vec<FieldChange>,
     /// When it happened, in RFC 3339.
@@ -106,8 +109,8 @@ impl<U> LoggedActivity<U> {
     fn summary(&self) -> String {
         let fields: Vec<&str> = self.changes.iter().map(|change| change.field.as_str()).collect();
         format!(
-            "{:?} at {}, batch {:?}, changing {fields:?}",
-            self.event, self.created_at, self.batch
+            "{:?} at {}, batch {:?}, tenant {:?}, changing {fields:?}",
+            self.event, self.created_at, self.batch, self.tenant
         )
     }
 }
@@ -150,11 +153,17 @@ impl ActivityEvent {
     }
 }
 
-/// The record that `key` names, and every entry of it in the log of the panel of `U`, newest first.
-async fn logged<U: PanelUser, R: Resource<U> + Default>(key: impl Serialize) -> (String, Vec<LoggedActivity<U>>) {
-    let panel = laravel::resolve::<Panel<U>>()
+/// The record that `key` names, and every entry of it in the log of the panel of `U` whose ID type's
+/// path is `panel`, newest first.
+async fn logged<U: PanelUser, R: Resource<U> + Default>(
+    panel: &str,
+    key: impl Serialize,
+) -> (String, Vec<LoggedActivity<U>>) {
+    let panel = laravel::resolve::<Panels>()
         .await
-        .unwrap_or_else(|error| panic!("the panel isn't registered: {error}"));
+        .ok()
+        .and_then(|panels| panels.find::<U>(Some(panel)))
+        .unwrap_or_else(|| panic!("the panel `{panel}` isn't registered"));
     let log = panel
         .activity_log
         .as_ref()
@@ -182,6 +191,7 @@ async fn logged<U: PanelUser, R: Resource<U> + Default>(key: impl Serialize) -> 
             event: ActivityEvent::of(&stored),
             actor: stored.actor,
             batch: stored.batch,
+            tenant: stored.tenant,
             changes: stored.changes,
             created_at: stored.created_at,
         }));

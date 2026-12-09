@@ -15,10 +15,12 @@ use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use serde::{Deserialize, Serialize};
 
+use crate::PanelId;
 use crate::auth::Challenge;
 use crate::auth::multi_factor_authentication::{self as mfa, AppManagement};
 use crate::http::PanelUser;
 use crate::http::handlers::multi_factor_challenge::{attempt, multi_factor_authentication};
+use crate::panel::AnyPanel;
 use crate::schema::props::AppAuthenticationSecret;
 use crate::{Notification, Panel, Status};
 
@@ -53,8 +55,8 @@ pub struct Confirmation {
 
 /// A new secret, `GET {panel}/multi-factor-authentication/app/create`, as JSON `{ secret, url }` that
 /// no cache keeps: the session keeps it, encrypted, for 10 minutes, until a code confirms it.
-pub async fn create<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn create<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     session: Session,
 ) -> laravel::Result<Response> {
@@ -81,8 +83,8 @@ pub async fn create<U: PanelUser>(
 /// Turns app authentication on, `POST {panel}/multi-factor-authentication/app`, with a code of the
 /// secret that [`create`] made. With recovery codes, it flashes them once as `recoveryCodes`, which
 /// no page shows again.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -119,8 +121,8 @@ pub async fn store<U: PanelUser>(
 
 /// Turns app authentication off, `DELETE {panel}/multi-factor-authentication/app`, with its recovery
 /// codes, once a current code or a recovery code confirms it.
-pub async fn destroy<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn destroy<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(mut user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -139,7 +141,7 @@ pub async fn destroy<U: PanelUser>(
 }
 
 /// The panel's app authentication, without which its routes answer `404`.
-pub(crate) fn app<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<&dyn AppManagement<U>> {
+pub(crate) fn app<U: PanelUser>(panel: &AnyPanel<U>) -> laravel::Result<&dyn AppManagement<U>> {
     multi_factor_authentication(panel)?
         .app
         .as_deref()
@@ -150,7 +152,7 @@ pub(crate) fn app<U: PanelUser>(panel: &Panel<U>) -> laravel::Result<&dyn AppMan
 /// the challenge's attempts: a current code, which it spends, or else a recovery code, which it
 /// spends too. A wrong one is invalid input on its field.
 pub(crate) async fn confirm<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     app: &dyn AppManagement<U>,
     user: &U,
     session: &Session,
@@ -187,6 +189,6 @@ pub(crate) async fn confirm<U: PanelUser>(
 }
 
 /// The message `key` as invalid input on `field`.
-pub(crate) fn invalid<U: PanelUser>(panel: &Panel<U>, field: &str, key: &str) -> laravel::Error {
+pub(crate) fn invalid<U: PanelUser>(panel: &AnyPanel<U>, field: &str, key: &str) -> laravel::Error {
     InvalidInput::new().with(field, panel.trans(key, &[])).into()
 }

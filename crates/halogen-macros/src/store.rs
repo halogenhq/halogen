@@ -124,6 +124,10 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
     let form_actions_are_sticky = !args.without_sticky_form_actions;
     let version_check = !args.without_version_check;
     let activity_log = !args.without_activity_log;
+    let requires_tenant_subscription = match args.requires_tenant_subscription {
+        Some(required) => quote!(::core::option::Option::Some(#required)),
+        None => quote!(::core::option::Option::None),
+    };
     let (create_page, edit_page, view_page) = (
         !args.without_create_page,
         !args.without_edit_page,
@@ -200,6 +204,7 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                             autosave: #autosave,
                             version_check: #version_check,
                             activity_log: #activity_log,
+                            requires_tenant_subscription: #requires_tenant_subscription,
                             cluster: #cluster,
                             pages: ::halogen::store::StorePages {
                                 create: #create_page,
@@ -210,10 +215,18 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                     }
                 }
 
-                /// The URL of one of the resource's pages, as in
+                /// The URL of one of the resource's pages in the panel `Admin`, as in
                 /// `MediaResource::url(ResourcePage::Edit("cover.png"))`, a record's by its key.
                 pub fn url(page: ::halogen::ResourcePage<'_, str>) -> ::laravel::Result<::std::string::String> {
-                    ::halogen::store::url::<Self>(page)
+                    ::halogen::store::url::<Self, ::halogen::Admin>(page)
+                }
+
+                /// The URL of one of the resource's pages in the panel `W`, as in
+                /// `MediaResource::url_in::<Write>(ResourcePage::Index)`.
+                pub fn url_in<W: ::halogen::PanelId>(
+                    page: ::halogen::ResourcePage<'_, str>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    ::halogen::store::url::<Self, W>(page)
                 }
             }
 
@@ -242,7 +255,7 @@ pub fn expand(args: TokenStream, block: ItemImpl) -> syn::Result<TokenStream> {
                 }
 
                 fn index_url() -> ::laravel::Result<::std::string::String> {
-                    Self::url(::halogen::ResourcePage::Index)
+                    ::halogen::store::current_url::<Self>(::halogen::ResourcePage::Index)
                 }
 
                 fn record_url(

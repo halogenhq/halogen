@@ -68,9 +68,10 @@ pub struct AuthRegisterProps {
     /// Where the form posts.
     #[serde(default)]
     pub url: String,
-    /// The login page, which the page links to for those who have an account, when the panel has one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub login_url: Option<String>,
+    /// Where those who have an account log in, which the page links to: the panel's login page, or the
+    /// panel's own path, where the application's login page takes a guest.
+    #[serde(default)]
+    pub login_url: String,
 }
 
 /// The props of the page that asks for the login of the account whose password to reset,

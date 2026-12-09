@@ -407,6 +407,9 @@ pub fn resource(args: TokenStream, item: TokenStream) -> TokenStream {
 /// - `cluster = WebsiteCluster`, a `#[halogen::cluster]`, which the page joins: it lives under the
 ///   cluster's path, as `{panel}/website/settings`, and shows in the cluster's sub-navigation rather
 ///   than the sidebar.
+/// - `requires_tenant_subscription = true`, which needs the tenant's subscription before the page
+///   opens, or `= false`, which keeps the page open under the panel's
+///   `requires_tenant_subscription()`.
 #[proc_macro_attribute]
 pub fn page(args: TokenStream, item: TokenStream) -> TokenStream {
     let item = proc_macro2::TokenStream::from(item);
@@ -596,6 +599,7 @@ pub fn database_notification(args: TokenStream, item: TokenStream) -> TokenStrea
 ///     pub record_key: Option<String>,
 ///     pub event: String,
 ///     pub batch: Option<String>,
+///     pub tenant: Option<String>,
 ///     pub changes: Json<Vec<halogen::events::FieldChange>>,
 ///     pub created_at: Timestamp,
 /// }

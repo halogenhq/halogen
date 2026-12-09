@@ -1,16 +1,45 @@
 // @vitest-environment jsdom
+import type { Broadcasting } from '@halogenhq/core';
+import { http } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { connectRealtime } from '@/lib/realtime';
 
+type Authorize = (
+    params: { socketId: string; channelName: string },
+    callback: (error: Error | null, data: unknown) => void,
+) => void;
+
+const settings = vi.hoisted(() => ({ authorize: undefined as Authorize | undefined }));
+
 vi.mock('pusher-js', () => ({
     default: class {
         connection = { socket_id: '1.2', bind: () => {}, unbind: () => {} };
+
+        constructor(_key: string, options: { channelAuthorization: { customHandler: Authorize } }) {
+            settings.authorize = options.channelAuthorization.customHandler;
+        }
+
         subscribe = () => ({ bind: () => {}, unbind: () => {} });
+
         channel = () => undefined;
+
         unsubscribe = () => {};
     },
 }));
+
+vi.mock('@inertiajs/core', async (original) => ({
+    ...(await original<typeof import('@inertiajs/core')>()),
+    configureLive: () => {},
+}));
+
+const broadcasting = (authEndpoint: string): Broadcasting => ({
+    key: 'key',
+    wsHost: 'localhost',
+    wsPort: 8080,
+    forceTls: false,
+    authEndpoint,
+});
 
 /** A visit that starts, or that finishes on a page with `only` of its props, as the router tells the page. */
 function visit(event: 'start' | 'finish', method: string, only: string[] = []) {
@@ -32,8 +61,29 @@ function broadcast(props: string[]) {
 afterEach(() => vi.restoreAllMocks());
 
 describe('connectRealtime', () => {
+    it("authorizes each channel at the route of the page shown, which follows a visit to another tenant's page", async () => {
+        const request = vi.fn().mockResolvedValue({ data: '{"auth":"key:signature"}' });
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        await connectRealtime(broadcasting('/admin/forge/broadcasting/auth'));
+        const authorize = async (channelName: string) => {
+            await new Promise((resolve) => settings.authorize?.({ socketId: '1.2', channelName }, resolve));
+            return request.mock.lastCall?.[0].url;
+        };
+
+        expect(await authorize('private-halogen.admin.1.posts')).toBe('/admin/forge/broadcasting/auth');
+
+        // Inertia announces the next page before it subscribes to that page's channels.
+        const page = { props: { panel: { broadcasting: broadcasting('/admin/anvil/broadcasting/auth') } } };
+        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page } }));
+        expect(await authorize('private-halogen.admin.2.posts')).toBe('/admin/anvil/broadcasting/auth');
+
+        // A partial reload's page carries no panel, and keeps the route.
+        document.dispatchEvent(new CustomEvent('inertia:beforeUpdate', { detail: { page: { props: {} } } }));
+        expect(await authorize('private-halogen.admin.2.posts.7')).toBe('/admin/anvil/broadcasting/auth');
+    });
+
     it('reloads what events feed during a write once the write lands, together', async () => {
-        await connectRealtime({ key: 'key', wsHost: 'ws', wsPort: 8080, forceTls: false, authEndpoint: '/auth' });
+        await connectRealtime(broadcasting('/auth'));
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
 
         expect(broadcast(['queuedRuns']), 'with no write in flight, Inertia reloads the props').toBe(true);
@@ -53,7 +103,7 @@ describe('connectRealtime', () => {
     });
 
     it('reloads nothing that the page a write lands on brought back', async () => {
-        await connectRealtime({ key: 'key', wsHost: 'ws', wsPort: 8080, forceTls: false, authEndpoint: '/auth' });
+        await connectRealtime(broadcasting('/auth'));
         const reload = vi.spyOn(router, 'reload').mockImplementation(() => {});
 
         visit('start', 'patch');

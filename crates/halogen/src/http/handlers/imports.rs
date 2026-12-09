@@ -4,12 +4,14 @@ use laravel::rate_limit::Limit;
 use laravel::validation::InvalidInput;
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::events::{ImportStarted, dispatch_security};
 use crate::export::owner;
 use crate::http::{PanelUser, throttle};
 use crate::import::{MAX_COLUMNS, QueuedImport, Refused};
 use crate::resource::ResourceAbility;
 use crate::schema::Status;
+use crate::tenancy::Segments;
 use crate::{Notification, Panel};
 
 /// Imports one user starts a minute, across the panel's resources.
@@ -38,10 +40,10 @@ pub struct StoreImport {
 /// The policy's `import`, or else its `create`, must let the user import, before anything else is
 /// read: each row is then authorized as the create or the update that it is. Each user starts at most
 /// five imports a minute.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     Valid(input): Valid<StoreImport>,
 ) -> laravel::Result<Redirect> {
     let resource = panel.find(&slug)?;
@@ -120,6 +122,8 @@ fn megabytes(bytes: u64) -> u64 {
 }
 
 pub mod example {
+    use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::http::Download;
     use laravel::prelude::*;
 
@@ -132,10 +136,10 @@ pub mod example {
     /// examples, every cell kept from running as a formula: `GET {panel}/{resource}/import/example`,
     /// the dialog's "Download example CSV". The policy's import ability decides who may download it,
     /// as it does who may import.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params(slug): Params<String>,
+        Params(Segments(slug)): Params<Segments<String>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
@@ -152,24 +156,28 @@ pub mod example {
 }
 
 pub mod failures {
+    use crate::PanelId;
+    use crate::tenancy::Segments;
     use laravel::prelude::*;
 
     use crate::Panel;
-    use crate::export::{ExportFormat, file_path, owner};
+    use crate::export::{ExportFormat, file_path, origin_owner, owner};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::import::failures_name;
+    use crate::origin::Origin;
     use crate::resource::ResourceAbility;
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
-    /// sent. The file sits in the user's own directory for the resource, so that another user's is a
-    /// `404`, as is one of a resource whose records the user may no longer import, even through the
-    /// URL of a resource whose records they may.
-    pub async fn show<U: PanelUser>(
-        panel: Inject<Panel<U>>,
+    /// sent. The file sits in the user's own directory for the panel, the tenant and the resource, so
+    /// that another user's is a `404`, as is one of a resource whose records the user may no longer
+    /// import, even through the URL of a resource whose records they may, and one written under
+    /// another tenant or panel, even one that they still reach.
+    pub async fn show<U: PanelUser, I: PanelId>(
+        panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
-        Params((slug, import)): Params<(String, String)>,
+        Params(Segments((slug, import))): Params<Segments<(String, String)>>,
     ) -> laravel::Result<Response> {
         let resource = panel.find(&slug)?;
         let Some(importer) = resource.importer() else {
@@ -178,7 +186,11 @@ pub mod failures {
         if !is_id(&import) || !resource.can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
+        let path = file_path(
+            &origin_owner(&owner(&user), &Origin::current()),
+            resource.slug(),
+            &failures_name(&import),
+        );
         let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
         if let Some(expired) = expired(&panel, &path) {
             return Ok(expired);

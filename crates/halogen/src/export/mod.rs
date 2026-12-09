@@ -34,14 +34,14 @@ use serde_json::Value;
 
 pub use bulk::ExportBulkAction;
 pub use column::{ExportColumn, IntoExportColumns, SEPARATOR, Sheet};
-pub(crate) use queued::{DIRECTORY, file_path, owner, work_directory};
+pub(crate) use queued::{DIRECTORY, file_path, origin_owner, owner, work_directory};
 pub use queued::{ExportJobs, QueuedExport, RANGE_ROWS};
 
 use crate::http::PanelUser;
 use crate::model_column::RelationKey;
 use crate::resource::TableQuery;
+use crate::schema;
 use crate::table::Table;
-use crate::{Panel, schema};
 
 /// The most rows an export streams, unless [`ExportAction::max_rows`] sets another.
 pub const MAX_ROWS: u64 = 50_000;
@@ -296,7 +296,7 @@ impl<M: Send + Sync + 'static> ExportAction<M> {
         table: &Table<M>,
         request: &ExportRequest,
     ) -> laravel::Result<(Sheet<M>, ExportFormat)> {
-        let panel = laravel::resolve::<Panel<U>>().await?;
+        let panel = crate::panel::current::<U>().await?;
         let format = match request.format {
             None => self.formats[0],
             Some(format) if self.formats.contains(&format) => format,

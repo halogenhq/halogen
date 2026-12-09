@@ -20,7 +20,7 @@ use crate::resource::{
     CreateUsing, CreateWrite, DeleteUsing, DeleteWrite, ModelResource, RecordAbility, RecordPage, SaveUsing, SaveWrite,
 };
 use crate::schema::BuiltinActionName;
-use crate::{Color, Icon, Panel};
+use crate::{Color, Icon};
 
 /// Opens a record's edit page, for the users whom the policy's `update` allows.
 pub struct EditAction;
@@ -178,7 +178,7 @@ impl DeleteAction {
     /// What a delete of a record of `R` answers once it has deleted it: its toast, the list, and on
     /// a resource that soft-deletes its records, the restore that undoes it.
     pub async fn deleted<R: ModelResource<User: PanelUser>>() -> laravel::Result<ActionResult> {
-        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         let result = ActionResult::success(panel.trans("resources.deleted", &[])).redirect(R::index_url()?);
         Ok(match R::SOFT_DELETES {
             true => result.undo::<super::RestoreAction>(),

@@ -4,10 +4,10 @@
 use laravel::auth::Access;
 
 use super::{Action, ActionDefinition, ActionName, ActionResult, BulkAction};
+use crate::Icon;
 use crate::http::PanelUser;
 use crate::resource::{RecordAbility, SoftDeletes};
 use crate::schema::BuiltinActionName;
-use crate::{Icon, Panel};
 
 /// Takes a record out of the trash, for the users whom the policy's `restore` allows. It shows on the
 /// records in the trash alone, which a [`TrashedFilter`](crate::table::TrashedFilter) lists, and the
@@ -47,7 +47,7 @@ impl<R: SoftDeletes<User: PanelUser>> Action<R> for RestoreAction {
 
     async fn handle(record: &mut R::Model, user: &R::User, _input: ()) -> laravel::Result<ActionResult> {
         R::restore(user, record).await?;
-        let panel = laravel::resolve::<Panel<R::User>>().await?;
+        let panel = crate::panel::current::<R::User>().await?;
         Ok(ActionResult::success(panel.trans("resources.restored", &[])))
     }
 }

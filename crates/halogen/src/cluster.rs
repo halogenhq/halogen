@@ -7,10 +7,12 @@ use std::marker::PhantomData;
 use laravel::auth::Access;
 use laravel::prelude::*;
 
+use crate::PanelId;
 use crate::form::FileRules;
 use crate::http::PanelUser;
 use crate::navigation::Badge;
 use crate::page::{AnyPage, Navigation};
+use crate::panel::AnyPanel;
 use crate::resource::BoxFuture;
 use crate::schema::{self, Icon};
 use crate::{HasLabel, Panel};
@@ -105,7 +107,7 @@ impl ClusterInfo {
 
     /// The breadcrumb that the pages of its members start with, which leads to the cluster's first
     /// member that the user may open.
-    pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &Panel<U>) -> schema::Breadcrumb {
+    pub(crate) fn breadcrumb<U: PanelUser>(&self, panel: &AnyPanel<U>) -> schema::Breadcrumb {
         schema::Breadcrumb {
             title: self.breadcrumb.to_owned(),
             url: Some(panel.url(&format!("/{}", self.slug))),
@@ -145,13 +147,19 @@ pub(crate) fn current() -> Option<String> {
 /// the cluster's path.
 pub(crate) struct RegisteredCluster<U> {
     pub(crate) info: ClusterInfo,
+    /// Adds its route, as the panel's handler that it was registered with.
+    routes: fn(&mut Router, &str),
     user: PhantomData<fn() -> U>,
 }
 
-impl<U> RegisteredCluster<U> {
-    pub(crate) fn new(info: ClusterInfo) -> Self {
+impl<U: PanelUser> RegisteredCluster<U> {
+    /// The cluster's page in the panel `I`.
+    pub(crate) fn new<I: PanelId>(info: ClusterInfo) -> Self {
         Self {
             info,
+            routes: |route, slug| {
+                route.get(&format!("/{slug}"), show::<U, I>);
+            },
             user: PhantomData,
         }
     }
@@ -185,7 +193,7 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
 
     fn can_access<'a>(&'a self, user: &'a U) -> BoxFuture<'a, bool> {
         Box::pin(async move {
-            let panel = laravel::resolve::<Panel<U>>().await?;
+            let panel = crate::panel::current::<U>().await?;
             Ok(!sub_navigation(&panel, user, self.info.slug, None).await?.is_empty())
         })
     }
@@ -212,19 +220,20 @@ impl<U: PanelUser> AnyPage<U> for RegisteredCluster<U> {
     }
 
     fn routes(&self, route: &mut Router) {
-        route.get(&format!("/{}", self.info.slug), show::<U>);
+        (self.routes)(route, self.info.slug);
     }
 }
 
 /// The cluster's own page, `GET {panel}/{cluster}`: the first of the cluster's members that the user
 /// may open, or a `403` when they may open none.
-pub(crate) async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Redirect> {
     let path = request.uri().path();
-    let slug = path.strip_prefix(&*panel.path).unwrap_or(path).trim_matches('/');
+    let base = panel.base_path();
+    let slug = path.strip_prefix(&*base).unwrap_or(path).trim_matches('/');
     let items = sub_navigation(&panel, &user, slug, None).await?;
     let first = items.into_iter().next().ok_or_else(|| laravel::abort(403))?;
     Ok(Redirect::to(first.url))
@@ -241,7 +250,7 @@ enum Member<'a, U> {
 /// item, the lowest sort first, then in the panel's order, resources before pages. The item of the
 /// member whose path is `active` is the current page.
 pub(crate) async fn sub_navigation<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     slug: &str,
     active: Option<&str>,
@@ -300,7 +309,7 @@ pub(crate) async fn sub_navigation<U: PanelUser>(
 /// The cluster's sub-navigation on a page of its member at `path`, as [`sub_navigation`] gives it,
 /// or none for a page outside a cluster.
 pub(crate) async fn member_sub_navigation<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     cluster: Option<ClusterInfo>,
     path: &str,
@@ -314,7 +323,7 @@ pub(crate) async fn member_sub_navigation<U: PanelUser>(
 /// What keeps the panel's clusters from booting: two cluster types at one slug, a resource of a
 /// cluster whose path isn't under the cluster's, a nested resource in a cluster, whose pages live
 /// under its parent record, and an empty label.
-pub(crate) fn problems<U: 'static>(panel: &Panel<U>) -> Vec<String> {
+pub(crate) fn problems<U: 'static>(panel: &AnyPanel<U>) -> Vec<String> {
     let mut problems = Vec::new();
     let mut seen: Vec<ClusterInfo> = Vec::new();
     let clusters = panel

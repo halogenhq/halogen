@@ -8,11 +8,13 @@ use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use serde_json::{Map, Value};
 
+use crate::PanelId;
 use crate::auth::{AuthSlugs, NewAccount, Registration, RegistrationFields, validate};
 use crate::events::{Registered, dispatch_security};
 use crate::form::Form;
 use crate::http::handlers::auth::throttled;
 use crate::http::handlers::{dashboard, verification};
+use crate::panel::AnyPanel;
 use crate::schema::PageComponent;
 use crate::{Panel, auth};
 
@@ -23,10 +25,10 @@ const IP_LIMIT: Limit = Limit::per_minute(2);
 const LOGIN_LIMIT: Limit = Limit::per_minute(2);
 
 /// Adds the guest routes of the registration page `P`, at the panel's registration slug.
-pub(crate) fn routes<P: Registration>(route: &mut Router, slugs: &AuthSlugs) {
+pub(crate) fn routes<P: Registration, I: PanelId>(route: &mut Router, slugs: &AuthSlugs) {
     let path = format!("/{}", slugs.registration);
-    route.get(&path, create::<P>);
-    route.post(&path, store::<P>);
+    route.get(&path, create::<P, I>);
+    route.post(&path, store::<P, I>);
 }
 
 #[laravel::input]
@@ -36,14 +38,16 @@ pub struct NewPassword {
     password: Password,
 }
 
-/// The sign-up page, `GET {panel}/register`, with its form and a link back to the login.
-pub async fn create<P: Registration>(panel: Inject<Panel<P::User>>) -> Page {
+/// The sign-up page, `GET {panel}/register`, with its form and a link to the login: the panel's, or
+/// with [`without_login`](Panel::without_login) its own path, where the application's login page
+/// takes a returning user.
+pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     inertia::render(
         PageComponent::AuthRegister,
         props! {
             form => form::<P>(&panel).to_schema(),
             url => url(&panel),
-            loginUrl => panel.login.map(|_| panel.login_url()),
+            loginUrl => panel.login_url(),
         },
     )
     .without_ssr()
@@ -54,8 +58,8 @@ pub async fn create<P: Registration>(panel: Inject<Panel<P::User>>) -> Page {
 /// creates the user, whom the panel logs in. With [`email_verification`](Panel::email_verification),
 /// the prompt follows and sends the new address a link, and the panel stays closed until it is
 /// opened. Over the limit of the address or of the login, the login field names the seconds to wait.
-pub async fn store<P: Registration>(
-    panel: Inject<Panel<P::User>>,
+pub async fn store<P: Registration, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     auth: Auth<P::User>,
     mut request: Request,
 ) -> laravel::Result<Redirect> {
@@ -97,15 +101,15 @@ pub async fn store<P: Registration>(
         request.session()?.put(verification::SEND_LINK, true);
         return Ok(Redirect::to(panel.url("/verify-email")));
     }
-    Ok(Redirect::to(laravel::url::route(dashboard::show::<P::User>, ())?))
+    Ok(Redirect::to(laravel::url::route(dashboard::show::<P::User, I>, ())?))
 }
 
 /// The registration page `P`'s form, in the request's locale.
-fn form<P: Registration>(panel: &Panel<P::User>) -> Form<P::Data> {
+fn form<P: Registration>(panel: &AnyPanel<P::User>) -> Form<P::Data> {
     P::form(Form::new().columns(1), RegistrationFields::new(panel))
 }
 
 /// Where the sign-up form posts.
-pub(crate) fn url<U: crate::http::PanelUser>(panel: &Panel<U>) -> String {
+pub(crate) fn url<U: crate::http::PanelUser>(panel: &AnyPanel<U>) -> String {
     panel.url(&format!("/{}", panel.auth_slugs.registration))
 }

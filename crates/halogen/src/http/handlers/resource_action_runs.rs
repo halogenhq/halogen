@@ -3,7 +3,9 @@ use serde_json::{Map, Value};
 
 use super::page_action_runs::respond;
 use crate::Panel;
+use crate::PanelId;
 use crate::http::PanelUser;
+use crate::tenancy::Segments;
 
 /// Runs a resource action, one that runs on no record, `POST {panel}/{resource}/actions/{action}`,
 /// with the modal's input as the JSON body, under the action's `authorize`, then shows the action's
@@ -13,10 +15,10 @@ use crate::http::PanelUser;
 /// `404`, and one that the page doesn't offer the user a `403`, as is a toolbar's action of a table
 /// that is read-only for the user; the rest is answered as a schema page's action is (see
 /// `page_action_runs::respond`).
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, action)): Params<(String, String)>,
+    Params(Segments((slug, action))): Params<Segments<(String, String)>>,
     Json(input): Json<Map<String, Value>>,
 ) -> laravel::Result<Response> {
     let resource = panel.find(&slug)?;

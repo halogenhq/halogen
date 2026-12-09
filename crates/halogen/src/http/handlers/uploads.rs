@@ -5,6 +5,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Rules, ValidatesRequest};
 use serde::Serialize;
 
+use crate::PanelId;
 use crate::export::owner;
 use crate::form::{FileRules, Operation, UploadTarget, keep_upload, pending_upload_bytes, upload_rules};
 use crate::http::PanelUser;
@@ -87,8 +88,8 @@ pub struct UploadToken {
 /// minute, and with [`Panel::max_pending_upload_bytes`], holds at most that many bytes in uploads
 /// that no save has taken yet: the user's uploads then count and store their files one at a time,
 /// through a lock of the application's cache.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     mut request: Request,
 ) -> laravel::Result<Json<UploadToken>> {

@@ -876,17 +876,17 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => match &args.parent_relationship {
             Some(relation) => write(
                 quote!(create),
-                quote!(ResourceModel::create().#relation(match scope.0 {
+                quote!(tenant_fill(ResourceModel::create().#relation(match scope.0 {
                     ::core::option::Option::Some(parent) => parent,
                     ::core::option::Option::None => return ::core::result::Result::Err(::laravel::abort(404)),
-                })),
+                }))?),
                 &columns,
             ),
-            None => write(quote!(create), quote!(ResourceModel::create()), &columns),
+            None => write(quote!(create), quote!(tenant_fill(ResourceModel::create())?), &columns),
         },
         Some(Manager { relation, .. }) => write(
             quote!(create),
-            quote!(OwnerModel::#relation(scope.owner).create()),
+            quote!(tenant_fill(OwnerModel::#relation(scope.owner).create())?),
             &columns,
         ),
     };
@@ -1004,6 +1004,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             let data = form.take_data::<ResourceModel>();
             form.finish()?;
             #relate_data
+            let data = tenant_data(data)?;
             let record = #call?;
             #relate_created
             ::core::result::Result::Ok(record)
@@ -1188,7 +1189,13 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         )),
         Some(hook) => {
             let name = &hook.sig.ident;
-            Ok(quote!(::core::option::Option::Some(#resource::#name(record).url::<#user>(&#labels.slug)?)))
+            Ok(
+                quote!(::core::option::Option::Some(::halogen::macro_support::current_url::<#user, _>(
+                #resource::#name(record),
+                &#labels.slug,
+                false,
+            )?)),
+            )
         }
         None => Ok(quote!(::core::option::Option::None)),
     };
@@ -1328,6 +1335,12 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         None => resource_mode(&args, &context, &narrow),
         Some(manager) => crate::relation_manager::mode(&args, &context, manager)?,
     };
+    let TenancyCode {
+        items: tenancy_items,
+        boot: tenancy_boot,
+        methods: tenancy_methods,
+        scoped_query,
+    } = tenancy(&args, resource, user, manager.is_none() && args.parent.is_none());
     let title_column = title_name(args.record_title_attribute.as_ref());
     let SoftDeleting {
         items: trash_items,
@@ -2155,6 +2168,8 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     &self.problems
                 }
 
+                #tenancy_methods
+
                 fn doctor<'a>(
                     &'a self,
                 ) -> ::core::option::Option<::halogen::macro_support::BoxFuture<'a, ::halogen::macro_support::Inspection>> {
@@ -2681,6 +2696,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             #mutate_before_create
                             #before_create
                             let record = trace.write(create_record(form, scope, user, using)).await?;
+                            tenant_created(&record).await?;
                             #sync_create
                             #write_create_children
                             let #extended_mut changes = changes(::core::option::Option::None, ::core::option::Option::Some(&record))?;
@@ -2759,6 +2775,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                             // Called as a function, so that a struct that isn't a model stays one error.
                             let before = ::core::clone::Clone::clone(&record);
                             trace.write(update_record(&mut record, form, user, using)).await?;
+                            tenant_saved(&record).await?;
                             #sync_update
                             #write_update_children
                             let #extended_mut changes = changes(::core::option::Option::Some(&before), ::core::option::Option::Some(&record))?;
@@ -2841,8 +2858,11 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
             type RouteKey = <ResourceModel as ::laravel::routing::RouteModel>::Key;
 
+            #tenancy_items
+
             impl #resource {
                 #resource_items
+                #scoped_query
 
                 /// Builds the form and table, and notes what keeps the resource from booting, which
                 /// the panel reports: a form field whose column isn't written as `Model::field`,
@@ -2911,6 +2931,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     }
                     let table = Self::table(::halogen::table::Table::with_relation_keys([#(#relation_keys),*]));
                     #relation_checks
+                    #tenancy_boot
                     if !#soft_deletes && table.has_trashed_filter() {
                         problems.push(::std::format!(
                             "{}'s `TrashedFilter` lists the trash, and the resource deletes its records for good: \
@@ -4192,6 +4213,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     let data = form.take_data::<ResourceModel>();
                     form.finish()?;
                     #relate_data
+                    let data = tenant_data(data)?;
                     let record = using.call(data, user).await?;
                     #relate_created
                     return ::core::result::Result::Ok(record);
@@ -4836,7 +4858,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 let rules = #rules #(#exists)*;
                 // The rule ignores the edited record, then the field's `unique_where` changes it.
                 let unique = |column: &'static str| -> ::laravel::validation::Rule {
-                    let rule = unique_rule(column).expect("`new` checks that every unique field has a rule");
+                    let rule = tenant_unique(unique_rule(column).expect("`new` checks that every unique field has a rule"));
                     let rule = match record {
                         ::core::option::Option::Some(record) => rule
                             .ignore(key_of(record))
@@ -5630,11 +5652,12 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
         #scope_items
 
         /// `query`, narrowed to the records that the user, or a guest with `None`, may reach through
-        /// the resource: those of its `query`.
+        /// the resource: the request's tenant's, when a tenant owns them, of its `query`.
         fn narrow(
             query: ::laravel::db::Builder<ResourceModel>,
             user: ::core::option::Option<&#user>,
         ) -> ::laravel::db::Builder<ResourceModel> {
+            let query = tenant_scope(query);
             #narrow
         }
 
@@ -5932,6 +5955,457 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     }
 }
 
+/// Whose a resource's records are in a panel with tenants (`tenant`, `tenant_ownership_relationship`,
+/// `without_tenant_scope`): the code that keeps each of its queries to the request's tenant, writes
+/// the tenant into what it creates and checks it after each save, and registers how it owns its
+/// model's records, which a resource owned through one of them and a relation manager that creates
+/// one read back.
+struct TenancyCode {
+    /// The items of the expansion's block.
+    items: TokenStream,
+    /// The registration of the model's owner and the problems of the ownership, in `new`.
+    boot: TokenStream,
+    /// The methods of the resource's `impl Resource`.
+    methods: TokenStream,
+    /// `scoped_query`, on a resource that the panel lists by itself.
+    scoped_query: TokenStream,
+}
+
+fn tenancy(args: &Args, resource: &Ident, user: &syn::Path, lists_itself: bool) -> TenancyCode {
+    let model = &args.model;
+    let requires_subscription = match args.tenancy.requires_tenant_subscription {
+        Some(required) => quote!(::core::option::Option::Some(#required)),
+        None => quote!(::core::option::Option::None),
+    };
+    let subscription = quote! {
+        fn requires_tenant_subscription(&self) -> ::core::option::Option<bool> {
+            #requires_subscription
+        }
+    };
+    let (Some(tenant), Some(path)) = (&args.tenancy.tenant, &args.tenancy.ownership) else {
+        let ownership = match args.tenancy.without_tenant_scope {
+            true => quote!(::halogen::tenancy::TenantOwnership::Shared),
+            false => quote!(::halogen::tenancy::TenantOwnership::Undeclared),
+        };
+        let scoped_query = lists_itself.then(|| {
+            quote! {
+                /// The records that `user` reaches through the resource, as its list starts from them:
+                /// its `query`, outside the trash, for a navigation badge's count or a widget's query.
+                pub fn scoped_query(user: &#user) -> ::laravel::Result<::laravel::db::Builder<#model>> {
+                    ::core::result::Result::Ok(untrashed(narrow(ResourceModel::query(), ::core::option::Option::Some(user))))
+                }
+            }
+        });
+        return TenancyCode {
+            items: quote! {
+                /// The records of every tenant: a resource that no tenant owns reaches what its `query` does.
+                #[allow(dead_code)]
+                fn tenant_scope(query: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+                    query
+                }
+
+                /// A create as it is, unless a tenant-owned resource owns the model for the request's
+                /// tenant, as a relation manager's or a shared resource's create of a tenant's record:
+                /// the owner writes the tenant in.
+                fn tenant_fill(
+                    create: <ResourceModel as ::laravel::model::Model>::Create,
+                ) -> ::laravel::Result<<ResourceModel as ::laravel::model::Model>::Create> {
+                    match ::halogen::macro_support::owner_of::<
+                        ResourceModel,
+                        ::laravel::db::Condition,
+                        ::laravel::model::CreateBuilder<ResourceModel>,
+                    >(::core::option::Option::None)
+                    {
+                        ::core::option::Option::Some(owner) => ::core::result::Result::Ok(::core::convert::From::from(
+                            (owner.fill)(::core::convert::Into::into(create))?,
+                        )),
+                        ::core::option::Option::None => ::core::result::Result::Ok(create),
+                    }
+                }
+
+                #[allow(dead_code)]
+                fn tenant_data(
+                    data: ::halogen::form::FormData<ResourceModel>,
+                ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>> {
+                    ::core::result::Result::Ok(data)
+                }
+
+                /// Links a created record to the request's tenant when the model's owner holds its
+                /// tenants in a join table.
+                async fn tenant_created(record: &ResourceModel) -> ::laravel::Result<()> {
+                    if let ::core::option::Option::Some(owner) = ::halogen::macro_support::owner_of::<
+                        ResourceModel,
+                        ::laravel::db::Condition,
+                        ::laravel::model::CreateBuilder<ResourceModel>,
+                    >(::core::option::Option::None)
+                    {
+                        (owner.attach)(record).await?;
+                    }
+                    ::core::result::Result::Ok(())
+                }
+
+                async fn tenant_saved(record: &ResourceModel) -> ::laravel::Result<()> {
+                    let _ = record;
+                    ::core::result::Result::Ok(())
+                }
+
+                #[allow(dead_code)]
+                fn tenant_unique(rule: ::laravel::validation::Unique) -> ::laravel::validation::Unique {
+                    rule
+                }
+
+                #[allow(dead_code)]
+                fn tenant_ownership() -> ::halogen::tenancy::TenantOwnership {
+                    #ownership
+                }
+            },
+            boot: TokenStream::new(),
+            methods: quote! {
+                fn tenant_ownership(&self) -> ::halogen::tenancy::TenantOwnership {
+                    tenant_ownership()
+                }
+
+                #subscription
+            },
+            scoped_query: scoped_query.unwrap_or_default(),
+        };
+    };
+    let relation = path.to_string();
+    let owner = quote_spanned!(path.span()=> ResourceModel::#path);
+    // The trait picks the ownership by what the path is, as its marker type infers: a column of the
+    // tenant's key, a relation to a parent, or a relation to the tenants through a join table.
+    let owner_trait = quote_spanned!(path.span()=>
+        #[diagnostic::on_unimplemented(
+            message = "`{Self}` can't hold the tenant of a record",
+            label = "expected a column of the tenant's key, a `#[belongs_to]` relation or a `#[belongs_to_many]` relation to the tenants",
+            note = "a column holds a record's tenant when its type is the tenant's key, never an `Option`, so that every record has one",
+            note = "a `#[belongs_to_many]` relation holds them when it relates the tenants' model, with a join table of no columns of its own"
+        )]
+        trait TenantOwner<Marker>: ::core::marker::Copy {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy;
+
+            fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition>;
+
+            fn fill(
+                self,
+                create: ::laravel::model::CreateBuilder<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::model::CreateBuilder<ResourceModel>;
+
+            fn fill_data(
+                self,
+                data: ::halogen::form::FormData<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>>;
+
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()>;
+        }
+    );
+    let items = quote! {
+        type TenantModel = #tenant;
+        type TenantKey = <TenantModel as ::halogen::macro_support::HasKey>::Key;
+
+        #owner_trait
+
+        struct ByColumn;
+        struct ByParent<R>(::core::marker::PhantomData<fn() -> R>);
+        struct ByPivot;
+
+        impl TenantOwner<ByColumn> for ::laravel::model::Column<ResourceModel, TenantKey> {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
+                let _ = relation;
+                ::halogen::tenancy::OwnedBy::Column(::laravel::model::Column::name(&self))
+            }
+
+            fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition> {
+                ::core::option::Option::Some(self.eq(key))
+            }
+
+            fn fill(
+                self,
+                create: ::laravel::model::CreateBuilder<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::model::CreateBuilder<ResourceModel> {
+                create.set(self, key)
+            }
+
+            fn fill_data(
+                self,
+                data: ::halogen::form::FormData<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>> {
+                let mut values = ::halogen::macro_support::form_values(data);
+                values.insert(
+                    ::std::string::String::from(::laravel::model::Column::name(&self)),
+                    ::halogen::json::to_value(key)?,
+                );
+                ::core::result::Result::Ok(::halogen::macro_support::form_data(values))
+            }
+
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                let _ = (record, key);
+                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(()) })
+            }
+        }
+
+        impl<F, R> TenantOwner<ByParent<R>> for F
+        where
+            F: Fn(&ResourceModel) -> ::laravel::db::Builder<R> + ::core::marker::Copy + Send + Sync + 'static,
+            R: ::laravel::model::Model + 'static,
+        {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
+                ::halogen::tenancy::OwnedBy::Parent {
+                    relation,
+                    model: ::core::any::TypeId::of::<R>(),
+                    model_name: <R as ::laravel::model::Model>::META.name,
+                }
+            }
+
+            /// The parent's own condition, which its tenant-owned resource registered.
+            fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition> {
+                let _ = key;
+                let parent = ::halogen::macro_support::owner_of::<
+                    R,
+                    ::laravel::db::Condition,
+                    ::laravel::model::CreateBuilder<R>,
+                >(::core::option::Option::Some(::core::any::type_name::<TenantModel>()))?;
+                (parent.condition)().map(|condition| ::laravel::model::Relation::exists_where(self, condition))
+            }
+
+            fn fill(
+                self,
+                create: ::laravel::model::CreateBuilder<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::model::CreateBuilder<ResourceModel> {
+                let _ = key;
+                create
+            }
+
+            fn fill_data(
+                self,
+                data: ::halogen::form::FormData<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>> {
+                let _ = key;
+                ::core::result::Result::Ok(data)
+            }
+
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                let _ = (record, key);
+                ::std::boxed::Box::pin(async { ::core::result::Result::Ok(()) })
+            }
+        }
+
+        impl<F> TenantOwner<ByPivot> for F
+        where
+            F: Fn(&ResourceModel) -> ::laravel::model::ManyToMany<ResourceModel, TenantModel>
+                + ::core::marker::Copy
+                + Send
+                + Sync
+                + 'static,
+        {
+            fn owned_by(self, relation: &'static str) -> ::halogen::tenancy::OwnedBy {
+                ::halogen::tenancy::OwnedBy::Pivot(relation)
+            }
+
+            fn condition(self, key: TenantKey) -> ::core::option::Option<::laravel::db::Condition> {
+                ::core::option::Option::Some(::laravel::model::Relation::exists_where(
+                    self,
+                    <TenantModel as ::laravel::model::Model>::META.key.eq(key),
+                ))
+            }
+
+            fn fill(
+                self,
+                create: ::laravel::model::CreateBuilder<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::model::CreateBuilder<ResourceModel> {
+                let _ = key;
+                create
+            }
+
+            fn fill_data(
+                self,
+                data: ::halogen::form::FormData<ResourceModel>,
+                key: TenantKey,
+            ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>> {
+                let _ = key;
+                ::core::result::Result::Ok(data)
+            }
+
+            fn attach<'a>(self, record: &'a ResourceModel, key: TenantKey) -> ::halogen::macro_support::BoxFuture<'a, ()> {
+                ::std::boxed::Box::pin(async move { self(record).attach(::std::vec![key]).await })
+            }
+        }
+
+        fn tenant_owned_by() -> ::halogen::tenancy::OwnedBy {
+            TenantOwner::owned_by(#owner, #relation)
+        }
+
+        fn tenant_ownership() -> ::halogen::tenancy::TenantOwnership {
+            ::halogen::tenancy::TenantOwnership::Owned {
+                tenant: ::halogen::tenancy::TenantType::of::<TenantModel>(),
+                by: tenant_owned_by(),
+            }
+        }
+
+        /// The condition of the request's tenant's records, or none when no tenant was identified.
+        fn tenant_condition() -> ::core::option::Option<::laravel::db::Condition> {
+            let key = ::halogen::tenancy::key::<TenantModel>().ok()?;
+            TenantOwner::condition(#owner, key)
+        }
+
+        /// `query`, kept to the request's tenant's records, before the resource's `query` hook. It
+        /// reaches nothing when no tenant was identified.
+        fn tenant_scope(query: ::laravel::db::Builder<ResourceModel>) -> ::laravel::db::Builder<ResourceModel> {
+            match tenant_condition() {
+                ::core::option::Option::Some(condition) => query.filter(condition),
+                ::core::option::Option::None => reaches_nothing(query),
+            }
+        }
+
+        fn tenant_fill_builder(
+            create: ::laravel::model::CreateBuilder<ResourceModel>,
+        ) -> ::laravel::Result<::laravel::model::CreateBuilder<ResourceModel>> {
+            let key = ::halogen::tenancy::key::<TenantModel>()?;
+            ::core::result::Result::Ok(TenantOwner::fill(#owner, create, key))
+        }
+
+        /// A create with the request's tenant written in, whatever the input says.
+        fn tenant_fill(
+            create: <ResourceModel as ::laravel::model::Model>::Create,
+        ) -> ::laravel::Result<<ResourceModel as ::laravel::model::Model>::Create> {
+            ::core::result::Result::Ok(::core::convert::From::from(tenant_fill_builder(
+                ::core::convert::Into::into(create),
+            )?))
+        }
+
+        /// The data of a replaced create with the request's tenant in its ownership column.
+        #[allow(dead_code)]
+        fn tenant_data(
+            data: ::halogen::form::FormData<ResourceModel>,
+        ) -> ::laravel::Result<::halogen::form::FormData<ResourceModel>> {
+            let key = ::halogen::tenancy::key::<TenantModel>()?;
+            TenantOwner::fill_data(#owner, data, key)
+        }
+
+        fn tenant_attach(record: &ResourceModel) -> ::halogen::macro_support::BoxFuture<'_, ()> {
+            ::std::boxed::Box::pin(async move {
+                let key = ::halogen::tenancy::key::<TenantModel>()?;
+                TenantOwner::attach(#owner, record, key).await
+            })
+        }
+
+        /// Links a created record to the request's tenant through a join table, then checks that the
+        /// tenant owns it.
+        async fn tenant_created(record: &ResourceModel) -> ::laravel::Result<()> {
+            tenant_attach(record).await?;
+            tenant_saved(record).await
+        }
+
+        /// Checks that the request's tenant owns the saved record, as a parent that another tenant
+        /// owns, or a replaced write that left the tenant out, would not: the save fails, and its
+        /// transaction rolls it back.
+        async fn tenant_saved(record: &ResourceModel) -> ::laravel::Result<()> {
+            let condition = tenant_condition().ok_or_else(|| ::laravel::abort(404))?;
+            let key = <ResourceModel as ::laravel::model::Model>::META.key.name();
+            let owned = ResourceModel::query()
+                .filter(condition)
+                .filter(::laravel::db::col(qualified(key)).eq(key_of(record)))
+                .exists()
+                .await?;
+            match owned {
+                true => ::core::result::Result::Ok(()),
+                false => ::core::result::Result::Err(::laravel::abort(403)),
+            }
+        }
+
+        /// A `unique` rule kept to the request's tenant's records, so that two tenants may each have
+        /// the value and one tenant never learns what another stores.
+        #[allow(dead_code)]
+        fn tenant_unique(rule: ::laravel::validation::Unique) -> ::laravel::validation::Unique {
+            match tenant_condition() {
+                ::core::option::Option::Some(condition) => rule.filter(condition),
+                ::core::option::Option::None => rule,
+            }
+        }
+    };
+    let boot = quote! {
+        if let ::core::option::Option::Some(problem) = ::halogen::macro_support::register_owner::<
+            ResourceModel,
+            TenantModel,
+            ::laravel::db::Condition,
+            ::laravel::model::CreateBuilder<ResourceModel>,
+        >(
+            ::core::stringify!(#resource),
+            tenant_owned_by(),
+            ::halogen::macro_support::ModelOwner {
+                condition: tenant_condition,
+                fill: tenant_fill_builder,
+                attach: tenant_attach,
+            },
+        ) {
+            problems.push(problem);
+        }
+        // What holds the tenant, which no field, column or filter may write or filter: the column
+        // and the relations whose key it is, or the join table's relation; for a parent, its foreign
+        // key, which the form may write.
+        let owning: ::std::vec::Vec<&str> = match tenant_owned_by() {
+            ::halogen::tenancy::OwnedBy::Column(column) => ::core::iter::once(column)
+                .chain(
+                    <ResourceModel as ::laravel::model::Model>::META
+                        .columns
+                        .iter()
+                        .filter(|field| field.name == column)
+                        .flat_map(|field| field.relations.iter().copied()),
+                )
+                .collect(),
+            ::halogen::tenancy::OwnedBy::Parent { relation, .. } => <ResourceModel as ::laravel::model::Model>::META
+                .columns
+                .iter()
+                .filter(|field| field.relations.contains(&relation))
+                .map(|field| field.name)
+                .collect(),
+            ::halogen::tenancy::OwnedBy::Pivot(relation) => ::std::vec![relation],
+        };
+        problems.extend(::halogen::macro_support::tenant_problems(
+            ::core::stringify!(#resource),
+            tenant_ownership(),
+            &owning,
+            &form,
+            &table,
+        ));
+    };
+    let scoped_query = lists_itself.then(|| {
+        quote! {
+            /// The records that `user` reaches through the resource, as its list starts from them: the
+            /// request's tenant's, of its `query`, outside the trash, for a navigation badge's count or
+            /// a widget's query.
+            ///
+            /// # Errors
+            ///
+            /// Fails when no tenant was identified, outside a request of the panel's tenant or a job
+            /// that it dispatched.
+            pub fn scoped_query(user: &#user) -> ::laravel::Result<::laravel::db::Builder<#model>> {
+                ::halogen::tenancy::key::<TenantModel>()?;
+                ::core::result::Result::Ok(untrashed(narrow(ResourceModel::query(), ::core::option::Option::Some(user))))
+            }
+        }
+    });
+    TenancyCode {
+        items,
+        boot,
+        methods: quote! {
+            fn tenant_ownership(&self) -> ::halogen::tenancy::TenantOwnership {
+                tenant_ownership()
+            }
+
+            #subscription
+        },
+        scoped_query: scoped_query.unwrap_or_default(),
+    }
+}
+
 /// What differs between a resource and a nested resource (`parent = ..`): how it reaches its records
 /// (`Scope`, `scoped`), its URLs, and for a nested resource, the resource bound to a parent record,
 /// `Nested`, which implements `Resource` beside the resource itself.
@@ -5970,9 +6444,9 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
     } = *context;
     let (Some(parent), Some(relation)) = (&args.parent, &args.parent_relationship) else {
         // A simple resource's list opens its create and edit modals.
-        let page_url = match args.simple {
-            true => quote!(simple_url),
-            false => quote!(url),
+        let (page_url, simple) = match args.simple {
+            true => (quote!(simple_url), quote!(true)),
+            false => (quote!(url), quote!(false)),
         };
         return Nesting {
             scope_items: quote! {
@@ -5996,10 +6470,18 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 }
             },
             urls: quote! {
-                /// The URL of one of the resource's pages, as in
+                /// The URL of one of the resource's pages in the panel `Admin`, as in
                 /// `PostResource::url(ResourcePage::Edit(&post.id))`.
                 pub fn url(page: ::halogen::ResourcePage<'_, RouteKey>) -> ::laravel::Result<::std::string::String> {
-                    page.#page_url::<#user>(&#labels.slug)
+                    Self::url_in::<::halogen::Admin>(page)
+                }
+
+                /// The URL of one of the resource's pages in the panel `W`, as in
+                /// `PostResource::url_in::<Write>(ResourcePage::Edit(&post.id))`.
+                pub fn url_in<W: ::halogen::PanelId>(
+                    page: ::halogen::ResourcePage<'_, RouteKey>,
+                ) -> ::laravel::Result<::std::string::String> {
+                    page.#page_url::<#user, W>(&#labels.slug)
                 }
 
                 /// The URL of the create page, starting the fields that `fill` sets with its values, as in
@@ -6011,7 +6493,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                     let mut data = ::halogen::form::FormData::new();
                     fill(&mut data);
                     ::core::result::Result::Ok(::halogen::macro_support::fill_url(
-                        ::halogen::ResourcePage::<RouteKey>::Create.url::<#user>(&#labels.slug)?,
+                        ::halogen::ResourcePage::<RouteKey>::Create.url::<#user, ::halogen::Admin>(&#labels.slug)?,
                         data,
                     ))
                 }
@@ -6022,7 +6504,7 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                 /// action without a modal, so that a link never runs one.
                 pub fn action_url<A: ::halogen::Action<Self>>(key: &RouteKey) -> ::laravel::Result<::std::string::String> {
                     ::core::result::Result::Ok(::halogen::macro_support::action_url(
-                        ::halogen::ResourcePage::<RouteKey>::Index.url::<#user>(&#labels.slug)?,
+                        ::halogen::ResourcePage::<RouteKey>::Index.url::<#user, ::halogen::Admin>(&#labels.slug)?,
                         A::NAME,
                         key,
                     ))
@@ -6030,7 +6512,11 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
             },
             record_urls: quote! {
                 fn index_url() -> ::laravel::Result<::std::string::String> {
-                    #resource::url(::halogen::ResourcePage::Index)
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(
+                        ::halogen::ResourcePage::Index,
+                        &#labels.slug,
+                        #simple,
+                    )
                 }
 
                 fn record_url(
@@ -6038,10 +6524,11 @@ fn nesting(args: &Args, context: &Context) -> Nesting {
                     page: ::halogen::macro_support::RecordPage,
                 ) -> ::laravel::Result<::std::string::String> {
                     let key = ::halogen::macro_support::parse_key::<RouteKey>(&route_key(&to_json(record)?)?)?;
-                    #resource::url(match page {
+                    let page = match page {
                         ::halogen::macro_support::RecordPage::Edit => ::halogen::ResourcePage::Edit(&key),
                         ::halogen::macro_support::RecordPage::View => ::halogen::ResourcePage::View(&key),
-                    })
+                    };
+                    ::halogen::macro_support::current_url::<#user, RouteKey>(page, &#labels.slug, #simple)
                 }
             },
             resource_methods: TokenStream::new(),
@@ -6450,6 +6937,13 @@ fn doctor(args: &Args) -> TokenStream {
                     .map(|column| column.name)
                     .collect(),
                 parent_key: #parent_key,
+                tenant_key: match tenant_ownership() {
+                    ::halogen::tenancy::TenantOwnership::Owned {
+                        by: ::halogen::tenancy::OwnedBy::Column(column),
+                        ..
+                    } => ::core::option::Option::Some(column),
+                    _ => ::core::option::Option::None,
+                },
                 columns: columns
                     .into_iter()
                     .map(|column| ::halogen::macro_support::DatabaseColumn {

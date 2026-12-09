@@ -2,7 +2,9 @@
 //! store, newest first, filtered by actor, resource, event and date, searched by record key.
 //!
 //! An entry of a record that the viewer may not `view` is left out of the page, and so is every
-//! entry of a resource whose records they may not list. The store can't ask the policies, so the
+//! entry of a resource whose records they may not list. Under a tenant, the entries of a record that
+//! no longer exists show only when they were written under the viewer's tenant, which the policy
+//! can't check once the record is gone. The store can't ask the policies, so the
 //! source reads the entries in chunks and keeps those that the viewer may see until it fills the
 //! page; it counts none, and the pagination offers the next page while this one is full.
 
@@ -15,13 +17,14 @@ use serde_json::Value;
 use super::ActivityReach;
 use super::store::{ActivityQuery, StoredActivity, UserActivity};
 use super::timeline::{self, Narrowing, SECURITY, WRITES};
+use crate::Resource;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::key_segment;
 use crate::schema;
 use crate::table::{
     Constraint, DateFilter, Row, RowField, SelectFilter, SourcePage, SourceQuery, Table, TableSource, TextColumn,
 };
-use crate::{Panel, Resource};
 
 /// How many entries the source reads at a time while it fills a page.
 const CHUNK: u64 = 100;
@@ -60,7 +63,7 @@ impl Row for ActivityRow {
 /// The log's table as `user` sees it: the actors, resources and events that its filters offer are
 /// theirs to see.
 pub(crate) async fn table<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     store: &dyn UserActivity<U>,
     user: &U,
 ) -> laravel::Result<Table<ActivityRow>> {
@@ -129,7 +132,7 @@ pub(crate) async fn table<U: PanelUser>(
 
 /// The resources of the panel whose entries `user` may see: those that the log records and whose
 /// records the policy's `view_any` lets them list.
-async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
+async fn listed<'a, U: PanelUser>(panel: &'a AnyPanel<U>, user: &U) -> laravel::Result<Vec<&'a Arc<dyn Resource<U>>>> {
     let mut listed = Vec::new();
     for resource in &panel.resources {
         if resource.has_activity_log() && resource.can_view_any(Some(user)).await? {
@@ -141,7 +144,7 @@ async fn listed<'a, U: PanelUser>(panel: &'a Panel<U>, user: &U) -> laravel::Res
 
 /// The log's entries for the Activity page, as one viewer may see them.
 pub(crate) struct ActivitySource<U> {
-    pub(crate) panel: Panel<U>,
+    pub(crate) panel: Arc<AnyPanel<U>>,
     pub(crate) store: Arc<dyn UserActivity<U>>,
 }
 
@@ -170,6 +173,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.without_record = false;
         }
 
+        let tenant = crate::tenancy::current_key();
         let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
         let (mut skipped, mut rows) = (0, Vec::new());
         loop {
@@ -180,6 +184,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             for (entry, reach) in chunk.into_iter().zip(reach) {
                 let url = match (&entry.resource, reach) {
                     (_, Some(ActivityReach::Hidden)) => continue,
+                    (_, Some(ActivityReach::Gone)) if !is_under(&entry, tenant.as_deref()) => continue,
                     (Some(slug), Some(ActivityReach::Viewable { route_key })) => resources
                         .iter()
                         .find(|resource| resource.slug() == slug && resource.parent_model().is_none())
@@ -212,6 +217,13 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             }
         }
     }
+}
+
+/// Whether `entry`, whose record is gone, was written under `tenant`, the viewer's: the policy can't
+/// say whose a record was once it is gone, so under a tenant the page keeps only its own tenant's.
+/// Without one, as in a panel without tenancy, every entry is.
+fn is_under<U>(entry: &StoredActivity<U>, tenant: Option<&str>) -> bool {
+    tenant.is_none_or(|tenant| entry.tenant.as_deref() == Some(tenant))
 }
 
 /// Narrows `query` by one of the table's filters.
@@ -288,7 +300,7 @@ async fn reach<U: PanelUser>(
 
 /// `entry` as a row of the page.
 fn row<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     entry: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
     url: Option<String>,
@@ -318,6 +330,30 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    fn entry(tenant: Option<&str>) -> StoredActivity<()> {
+        StoredActivity {
+            id: "01K7XRWX0E4CMFRGZ8F5T0XFJN".into(),
+            actor: None,
+            resource: Some("posts".into()),
+            record_key: Some("7".into()),
+            event: "deleted".into(),
+            batch: None,
+            batch_size: None,
+            tenant: tenant.map(str::to_owned),
+            changes: Vec::new(),
+            created_at: "2026-12-09T09:00:00Z".into(),
+        }
+    }
+
+    #[test]
+    fn a_gone_records_entries_show_under_their_own_tenant_alone() {
+        assert!(is_under(&entry(Some("forge")), Some("forge")));
+        assert!(!is_under(&entry(Some("anvil")), Some("forge")));
+        assert!(!is_under(&entry(None), Some("forge")));
+        assert!(is_under(&entry(Some("anvil")), None));
+        assert!(is_under(&entry(None), None));
+    }
 
     #[test]
     fn the_filters_narrow_the_query() {

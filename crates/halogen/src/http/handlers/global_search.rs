@@ -10,7 +10,9 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::task;
 
+use crate::PanelId;
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::schema::GlobalSearchResultGroup;
 use crate::{Panel, Resource};
 
@@ -39,8 +41,8 @@ pub(crate) fn throttle() -> Throttle {
 /// in. The search is trimmed and cut to 1,000 characters, as the list's is, and an empty one answers
 /// `[]` without a query. The resources search concurrently within a budget of two seconds, and one
 /// that runs over it is left out and logged. The answer is never cached.
-pub async fn index<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn index<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
     request: Request,
 ) -> laravel::Result<Response> {
@@ -68,7 +70,7 @@ fn search(query: &str) -> String {
 
 /// The groups of the panel's searchable resources that find a record for `user`, in their order.
 async fn groups<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     search: &str,
 ) -> laravel::Result<Vec<GlobalSearchResultGroup>> {
@@ -96,7 +98,7 @@ async fn groups<U: PanelUser>(
 
 /// The panel's searchable resources in the order their groups show: by `global_search_sort`, a
 /// resource without one at 0, and then as the panel registered them.
-fn searched<U>(panel: &Panel<U>) -> Vec<&Arc<dyn Resource<U>>> {
+fn searched<U>(panel: &AnyPanel<U>) -> Vec<&Arc<dyn Resource<U>>> {
     let mut resources: Vec<_> = panel
         .resources
         .iter()

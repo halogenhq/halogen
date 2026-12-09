@@ -4,11 +4,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::Panel;
+use crate::PanelId;
 use crate::form::update_state;
 use crate::http::PanelUser;
 use crate::relation_manager::Owner;
 use crate::resource::{RecordPage, Resource};
 use crate::schema::{FormStatePatch, Operation};
+use crate::tenancy::Segments;
 
 /// The save that a form's page makes, which a live update and a form action are authorized as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, laravel::Enum)]
@@ -41,10 +43,10 @@ pub struct FormStateUpdate {
 ///
 /// The route shares Precognition's throttle: a form's live changes and its live validation count
 /// against one budget a user, whatever headers the request sends.
-pub async fn store<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub async fn store<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(slug): Params<String>,
+    Params(Segments(slug)): Params<Segments<String>>,
     input: ValidRequest<FormStateUpdate>,
 ) -> laravel::Result<Json<FormStatePatch>> {
     let resource = panel.find(&slug)?;

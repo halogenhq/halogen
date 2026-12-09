@@ -36,8 +36,10 @@ mod model_column;
 mod navigation;
 mod notification;
 mod options;
+mod origin;
 mod page;
 mod panel;
+mod panel_id;
 mod plugin;
 pub mod relation_manager;
 mod render_hook;
@@ -49,6 +51,7 @@ mod routes;
 mod saved_views;
 pub mod store;
 pub mod table;
+pub mod tenancy;
 pub mod testing;
 mod trace;
 mod url;
@@ -80,8 +83,9 @@ pub use model_column::{
 pub use navigation::{Badge, MenuItem, NavigationBuilder, NavigationGroup, NavigationItem, Sidebar};
 pub use notification::{Notification, NotificationAction};
 pub use options::{EnumColumn, HasColor, HasDescription, HasIcon, HasLabel, HasOptions};
-pub use page::{NestedResource, Page, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
+pub use page::{NestedResource, Page, PageOptions, PageTable, PanelPage, RecordPage, SubNavigation, SubNavigationPage};
 pub use panel::{HalogenServiceProvider, Panel, any_user};
+pub use panel_id::{Admin, PanelId, is_panel};
 pub use plugin::{AssetModule, ModuleTarget, Plugin};
 pub use render_hook::RenderHook;
 #[cfg(feature = "custom-components")]
@@ -93,6 +97,7 @@ pub use resource::{
 };
 pub use resource_url::{RedirectPage, ResourcePage};
 pub use saved_views::{NewSavedView, SavedViewChanges, SavedViewStore};
+pub use tenancy::{BillingProvider, HasTenants, Tenant};
 #[cfg(feature = "custom-components")]
 pub use ts_rs::{self, TS};
 

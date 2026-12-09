@@ -10,12 +10,13 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use super::store::{ActivityRecord, StoredActivity};
+use crate::Resource;
 use crate::events::{FieldChange, MASKED};
 use crate::form::FieldAccess;
 use crate::http::PanelUser;
 use crate::http::middleware::panel_user;
+use crate::panel::AnyPanel;
 use crate::schema::{self, ActivityKind};
-use crate::{Panel, Resource};
 
 /// The events of the writes that have no action, which name their own kinds, with their labels' keys.
 pub(crate) const WRITES: [(&str, ActivityKind, &str); 3] = [
@@ -71,7 +72,7 @@ impl ProvidesScrollMetadata for TimelinePage {
 /// section scrolls into view, a page at a time, and `activityUrl`, the panel's Activity page
 /// filtered by the record, when the user may open it.
 pub(crate) async fn record_props<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     user: &U,
     resource: &Arc<dyn Resource<U>>,
     route_key: &str,
@@ -218,7 +219,7 @@ fn shown_fields(component: &schema::Component, fields: &mut Vec<Shown>) {
 /// `stored` as a viewer sees it: its changes narrowed by `narrowing`, its record's View page at
 /// `record_url`, and its event in the panel's words.
 pub(crate) fn entry<U: PanelUser>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     stored: StoredActivity<U>,
     narrowing: Option<&Narrowing>,
     record_url: Option<String>,
@@ -265,7 +266,7 @@ pub(crate) fn entry<U: PanelUser>(
 }
 
 /// A security event's details, such as the address that a login came from, as changes from nothing.
-fn details<U: PanelUser>(panel: &Panel<U>, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
+fn details<U: PanelUser>(panel: &AnyPanel<U>, changes: &[FieldChange]) -> Vec<schema::ActivityChange> {
     changes
         .iter()
         .map(|change| schema::ActivityChange {

@@ -24,11 +24,14 @@ use yrs::updates::decoder::Decode;
 use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
 use super::drafts::{Document, PanelDrafts};
-use crate::broadcast::{is_connected, key_text, panel_segment, segment};
+use crate::PanelId;
+use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 use crate::resource::{FormRecord, SavedRecord};
 use crate::schema::{CollaborationAccepted, CollaborationSync, CollaborationUpdate, CollaborationUpdated, Operation};
+use crate::tenancy::Segments;
 use crate::{Panel, Resource};
 
 /// The message that relays an update on the document's channel.
@@ -52,10 +55,10 @@ const ATTACHED: &str = "halogen.collaboration.attached";
 /// What `GET` answers: what the document's draft holds beyond the browser's state vector,
 /// `?state_vector=` in base64, or all of it without one: `{ "update" }`, `null` before the document
 /// has a draft.
-pub(crate) async fn show<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn show<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, record, field)): Params<(String, String, String)>,
+    Params(Segments((slug, record, field))): Params<Segments<(String, String, String)>>,
     request: Request,
 ) -> laravel::Result<Json<CollaborationSync>> {
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
@@ -85,10 +88,10 @@ pub(crate) async fn show<U: PanelUser>(
 /// update starts the draft, unless another browser started it first. Answers whether the draft took
 /// the update; one that it didn't take tells the browser to sync again. An update that isn't one of
 /// Yjs's is a `422`.
-pub(crate) async fn update<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+pub(crate) async fn update<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((slug, record, field)): Params<(String, String, String)>,
+    Params(Segments((slug, record, field))): Params<Segments<(String, String, String)>>,
     Json(body): Json<Map<String, Value>>,
 ) -> laravel::Result<Json<CollaborationAccepted>> {
     let (drafts, resource, key) = join(&panel, &user, &slug, &record, &field).await?;
@@ -106,7 +109,7 @@ pub(crate) async fn update<U: PanelUser>(
         false => merge(drafts, &document, &update).await?,
     };
     if accepted && is_connected(&panel) {
-        relay(&document, &update, true).await;
+        relay(&panel.channel_path(), &document, &update, true).await;
     }
     Ok(Json(CollaborationAccepted { accepted }))
 }
@@ -133,14 +136,22 @@ fn changed_meanwhile(document: &Document<'_>) -> laravel::Error {
     ))
 }
 
-/// Tells the document's browsers of `update`, which the draft took: the others than the one that
+/// Tells the document's browsers of `update`, which the draft took, on its channel in the panel whose
+/// [channel path](crate::panel::AnyPanel::channel_path) is `channel_path`: the others than the one that
 /// sent it when `to_others`, as its own document already holds it. A relay that fails is reported,
 /// and the browsers catch up as they next sync.
-async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
+async fn relay(channel_path: &str, document: &Document<'_>, update: &[u8], to_others: bool) {
     let relayed = CollaborationUpdated {
         update: (update.len() <= MAX_RELAYED).then(|| STANDARD.encode(update)),
     };
-    let channel = channel(document.panel, document.resource, document.key, document.field);
+    let tenant = crate::tenancy::current_segment();
+    let channel = channel(
+        channel_path,
+        tenant.as_deref(),
+        document.resource,
+        document.key,
+        document.field,
+    );
     let pending = broadcast::private(channel).send_now(UPDATED, relayed);
     let sent = match to_others {
         true => pending.to_others().await,
@@ -151,22 +162,27 @@ async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
     }
 }
 
-/// The name of the document's channel, without its `private-` prefix.
-pub(crate) fn channel(panel: &str, resource: &str, key: &str, field: &str) -> String {
+/// The name of the document's channel under the tenant whose segment is `tenant`, without its `private-`
+/// prefix.
+pub(crate) fn channel(panel: &str, tenant: Option<&str>, resource: &str, key: &str, field: &str) -> String {
     format!(
         "halogen-collaboration.{}.{}.{key}.{field}",
-        panel_segment(panel),
+        panel_segment(panel, tenant),
         segment(resource)
     )
 }
 
 /// Whether the user may subscribe to the channel of a document, which its record's primary key
-/// names: when they may join the document.
-pub(crate) async fn channel_access<U: PanelUser>(
-    panel: Inject<Panel<U>>,
+/// names: when it is under the endpoint's tenant and they may join the document.
+pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
+    panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((resource, key, field)): Params<(String, String, String)>,
+    Params(tenant): Params<ChannelTenant>,
+    Params(Segments((resource, key, field))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<bool> {
+    if !tenant.is_current() {
+        return Ok(false);
+    }
     let Some(found) = panel
         .resources
         .iter()
@@ -189,7 +205,7 @@ pub(crate) async fn channel_access<U: PanelUser>(
 /// A field that isn't a collaborative editor, or a panel without drafts, is a `404`, and a denial a
 /// `403`. An upload of an attachment for the document asks the same.
 pub(crate) async fn join<'a, U: PanelUser>(
-    panel: &'a Panel<U>,
+    panel: &'a AnyPanel<U>,
     user: &U,
     slug: &str,
     record: &str,
@@ -273,7 +289,7 @@ pub(crate) fn attached(documents: BTreeMap<String, BTreeMap<String, Attachment>>
 /// URL instead, and the change reaches every open editor of the document, the saver's too, so that
 /// the next save sends the stored path rather than a spent token. A draft that can't be settled is
 /// reported, as the save stands, and its editors keep the tokens until the next save takes them.
-pub(crate) async fn settle_attachments<U>(panel: &Panel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
+pub(crate) async fn settle_attachments<U>(panel: &AnyPanel<U>, resource: &dyn Resource<U>, saved: &SavedRecord) {
     let Some(documents) = laravel::context::get_hidden::<BTreeMap<String, BTreeMap<String, Attachment>>>(ATTACHED)
     else {
         return;
@@ -291,7 +307,7 @@ pub(crate) async fn settle_attachments<U>(panel: &Panel<U>, resource: &dyn Resou
             field,
         };
         match settle(&*drafts.store, &document, attachments).await {
-            Ok(Some(update)) if is_connected(panel) => relay(&document, &update, false).await,
+            Ok(Some(update)) if is_connected(panel) => relay(&panel.channel_path(), &document, &update, false).await,
             Ok(_) => {}
             Err(error) => laravel::report(error),
         }
@@ -378,12 +394,16 @@ mod tests {
     #[test]
     fn a_documents_channel_names_the_panel_the_resource_the_record_and_the_field() {
         assert_eq!(
-            channel("/admin", "posts", "42", "content"),
+            channel("/admin", None, "posts", "42", "content"),
             "halogen-collaboration.admin.posts.42.content"
         );
         assert_eq!(
-            channel("/", "website/pages", "7", "body"),
+            channel("/", None, "website/pages", "7", "body"),
             "halogen-collaboration.root.website;pages.7.body"
+        );
+        assert_eq!(
+            channel("/admin", Some("forge"), "posts", "42", "content"),
+            "halogen-collaboration.admin.forge.posts.42.content"
         );
     }
 

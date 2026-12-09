@@ -7,12 +7,12 @@ use laravel::routing::Router;
 use laravel::validation::{Rule, Rules};
 use serde_json::{Map, Value};
 
-use crate::Panel;
 use crate::action::{Input, InputField};
 use crate::form::{
     Autocomplete, Checkbox, Form, FormComponent, FormInput, IntoComponents, Masked, Operation, TextInput,
 };
 use crate::http::PanelUser;
+use crate::panel::AnyPanel;
 
 /// The panel's login page, `{panel}/login`, which [`Panel::login`](crate::Panel::login) replaces
 /// with a type of the host's, as Filament's `login(Login::class)` takes a subclass:
@@ -126,7 +126,7 @@ pub struct LoginFields<D> {
 }
 
 impl<D: 'static> LoginFields<D> {
-    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         Self {
             login: login_input(panel).autofocus(),
             password: password_input(panel, "password", panel.trans("auth.login.fields.password", &[]))
@@ -150,7 +150,7 @@ pub struct RequestPasswordResetFields<D> {
 }
 
 impl<D: 'static> RequestPasswordResetFields<D> {
-    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         Self {
             login: login_input(panel).autofocus(),
         }
@@ -174,7 +174,7 @@ pub struct ResetPasswordFields<D> {
 }
 
 impl<D: 'static> ResetPasswordFields<D> {
-    pub(crate) fn new<U: PanelUser>(panel: &Panel<U>) -> Self {
+    pub(crate) fn new<U: PanelUser>(panel: &AnyPanel<U>) -> Self {
         let password =
             |name, key| password_input(panel, name, panel.trans(key, &[])).autocomplete(Autocomplete::NewPassword);
         Self {
@@ -277,7 +277,7 @@ pub(crate) async fn validate<D: Input>(
 }
 
 /// The login field's label: Halogen's for `email`, or else the column's name.
-pub(super) fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
+pub(super) fn login_label<U: PanelUser>(panel: &AnyPanel<U>) -> String {
     match U::LOGIN_FIELD {
         "email" => panel.trans("auth.login.fields.email", &[]),
         field => {
@@ -292,7 +292,7 @@ pub(super) fn login_label<U: PanelUser>(panel: &Panel<U>) -> String {
 }
 
 /// The login field, required, which asks for an email address when the login is one.
-pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInput<D, String> {
+pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &AnyPanel<U>) -> TextInput<D, String> {
     let input = TextInput::new(InputField::<D, String>::new(U::LOGIN_FIELD))
         .label(login_label(panel))
         .autocomplete(Autocomplete::Username)
@@ -306,7 +306,7 @@ pub(super) fn login_input<U: PanelUser, D: 'static>(panel: &Panel<U>) -> TextInp
 /// A required password input, labelled `label`, which reveals what was typed unless the panel says
 /// otherwise.
 pub(super) fn password_input<U: PanelUser, D: 'static>(
-    panel: &Panel<U>,
+    panel: &AnyPanel<U>,
     name: &'static str,
     label: String,
 ) -> TextInput<D, String, Masked> {
