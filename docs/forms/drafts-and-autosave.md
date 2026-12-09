@@ -1,6 +1,6 @@
 ---
 title: Keep drafts and autosave
-description: How forms keep unsaved input through reloads and lost connections, save from a sticky bar, and autosave an edit page without losing a concurrent change.
+description: Recover unsaved form values through browser history, retry interrupted saves, and autosave edit pages with conflict checks.
 type: how-to
 related:
   - resources/stale-saves
@@ -12,17 +12,17 @@ prerequisites:
 filament: Unsaved changes alerts
 ---
 
-Keep what a user typed through a reload, a closed connection or a long form, and save an edit page as they work.
+Keep unsaved values when a user returns through browser history, retry a save after a lost connection, and save an edit page as they work.
 
 Before you start: drafts and the save bar need nothing from you; autosave is a [`#[halogen::resource]`](../resources/resource-attribute.md) argument.
 
 ## Recover a draft
 
-A resource's create and edit forms keep what the user typed and hasn't saved. When the user comes back to the form, after a reload, through Back or Forward, or from another site, it opens with those changes under the bar **Restored unsaved changes**. Its **Discard** button starts the form over: from the record on the edit page, from the defaults on the create page.
+A resource's create and edit forms keep what the user typed and hasn't saved. When the user comes back to that history entry through Back or Forward, it opens with those changes under the bar **Restored unsaved changes**. Reloading the page doesn't restore a draft. Its **Discard** button starts the form over: from the record on the edit page, from the defaults on the create page.
 
 A draft is dropped once the form saves, and when the record's version changes, whoever saved it, so a draft never brings back values from before someone else's save.
 
-A draft never holds a password, a file upload, or a repeater or builder that holds either, so no secret enters the browser's storage. The draft lives in the page's entry of the browser's history, which the panel's history encryption keeps encrypted, and a logout makes it unreadable (see [Security](../production/security.md)). A panel with `without_history_encryption()` keeps drafts as plain data in the history. A [collaborative](../realtime-and-collaboration/collaborative-editing.md) rich text field keeps its draft on the server instead, shared by everyone in its document.
+A draft never holds a password, a file upload, or a repeater or builder that holds either, so those values stay out of the browser's storage. Other fields, including host-defined fields, keep their values in the draft. The draft lives in the page's entry of the browser's history, which the panel's history encryption keeps encrypted, and a logout makes it unreadable (see [Security](../production/security.md)). A panel with `without_history_encryption()` keeps drafts as plain data in the history. A [collaborative](../realtime-and-collaboration/collaborative-editing.md) rich text field keeps its draft on the server instead, shared by everyone in its document.
 
 ## Save from anywhere in a long form
 
@@ -77,7 +77,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The question reads "Leave this page? Your changes aren't saved." The draft is kept whether or not the panel asks.
+For an in-app visit, the question reads "Leave this page? Your changes aren't saved." Closing or reloading the tab uses the browser's own confirmation. The draft remains in its history entry whether or not the panel asks.
 
 ## Save while offline
 

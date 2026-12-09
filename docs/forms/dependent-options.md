@@ -1,6 +1,6 @@
 ---
 title: Make options follow other fields
-description: Load a select's options from another field's value on the server, so a region follows its country, and check every choice against them.
+description: Load select options from other fields on the server and validate each choice against its parents.
 type: how-to
 related:
   - forms/select
@@ -75,24 +75,24 @@ When the user picks **Canada**, the region select loads Canada's provinces. Pick
 
 - The function runs on the server, at the panel's field-options route, so it may query the database or call another service.
 - While the parent field is empty, the select offers nothing, and the function isn't called.
-- Shortly after the parent's value changes, the page reloads the options, and drops a choice the new options leave out.
+- Shortly after the parent's value changes, the page reloads the options, and drops a choice the reloaded options leave out.
 - The function's argument is the parent's value, typed by its column: a `String` here, an `i64` for a foreign key. An `Option` column's function takes the type inside it, since an empty parent loads nothing.
 
 ## Query the database for the options
 
-The function is ordinary async Rust, so the options can come from your models. A product's shelf under the department the team picked returns the categories whose parent it is:
+The function is ordinary async Rust, so the options can come from your models. For a sub-category select that follows a top-level category select, this one returns the categories under the chosen one:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
-# use crate::models::Category;
-/// The shelves under `department`, by name.
-async fn shelves(department: i64) -> laravel::Result<Vec<(i64, String)>> {
-    let shelves = Category::query()
-        .filter(Category::parent_id.eq(department))
+use crate::models::Category;
+/// The categories under `parent`, by name.
+async fn subcategories(parent: i64) -> laravel::Result<Vec<(i64, String)>> {
+    let categories = Category::query()
+        .filter(Category::parent_id.eq(parent))
         .order_by(Category::name.asc())
         .get()
         .await?;
-    Ok(shelves.into_iter().map(|shelf| (shelf.id, shelf.name)).collect())
+    Ok(categories.into_iter().map(|category| (category.id, category.name)).collect())
 }
 # fn main() {}
 ```
@@ -103,24 +103,33 @@ The query runs as you write it. It isn't narrowed by any resource's [scope](../r
 
 A tuple of up to four columns makes the options depend on all of them. The function then takes a tuple of their values, as in `|(country, region): (String, String)| async move { .. }`, and it runs once every parent has a value:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::Select;
-# use crate::models::Customer;
-# use serde::{Deserialize, Serialize};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# struct ShippingInput { country: String, region: String, carrier: Option<String> }
-# async fn carriers(destination: (String, String)) -> laravel::Result<Vec<(String, String)>> {
-#     let (_country, _region) = destination;
-#     Ok(Vec::new())
-# }
+use halogen::form::Select;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ShippingInput {
+    country: String,
+    region: String,
+    carrier: Option<String>,
+}
+async fn carriers(
+    (country, region): (String, String),
+) -> laravel::Result<Vec<(&'static str, &'static str)>> {
+    let options = match (country.as_str(), region.as_str()) {
+        ("Canada", "ON" | "QC") => vec![("standard", "Standard"), ("express", "Express")],
+        _ => vec![("standard", "Standard")],
+    };
+    Ok(options)
+}
 # fn main() { let _ =
 Select::new(ShippingInput::carrier)
     .options_from((ShippingInput::country, ShippingInput::region), carriers)
 # ; }
 ```
 
-A change to any of the parents reloads the options.
+This example offers express shipping to Ontario and Quebec. A change to either parent reloads the options.
 
 ## What the server checks
 

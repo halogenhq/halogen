@@ -1,6 +1,6 @@
 ---
 title: Lay out a form
-description: Arrange fields in sections, columns, an aside and tabs that follow the width of their container, and bound the form's width.
+description: Arrange fields in sections, columns, an aside and tabs that respond to their container’s width.
 type: how-to
 related:
   - forms/section-and-fieldset
@@ -14,8 +14,6 @@ filament: Layout
 ---
 
 Arrange a form's fields so it reads well on a wide desk screen, in a modal and on a phone, from one declaration.
-
-![Shop's product form: Details, Pricing & inventory and Media in a wide column, beside an aside with Status and Organization](/previews/forms/layout.png)
 
 Before you start: layouts hold fields, which [Forms](index.md) introduces.
 
@@ -111,16 +109,16 @@ On a page, each section is a card, and each run of components between sections s
 
 ## Put a main column beside an aside
 
-`Flex` sets its components in a row once its container is as wide as `from`, and stacks them in a narrower one. A `Section` or a `Group` with `without_grow()` keeps the fixed width of an aside, 20 rem, and the others share the rest of the row. In the product form above, the row forms once the form is 48 rem wide (`ContainerSize::Xl3`), where the aside's 20 rem leave the main column a comfortable measure; on a phone or in a narrow modal, the aside stacks under the details.
+`Flex` sets its components in a row once its container is as wide as `from`, and stacks them in a narrower one. A `Section` or a `Group` with `without_grow()` keeps the fixed width of an aside, 20 rem, and the others share the rest of the row. In the product form above, the row forms once the form is 48 rem wide (`ContainerSize::Xl3`), where the main column takes the width left after the aside and the gap; on a phone or in a narrow modal, the aside stacks under the details.
 
 ## Set the form's columns
 
 The form lays its components on a grid of two columns, unless `form.columns(..)` sets another count. On the form's own grid, and in a section, tab or step that keeps the form's columns, each component spans every column unless its `column_span` says otherwise. In a layout with columns of its own, such as a `Grid`, a `Group`, a `Fieldset`, or a `Section` with `columns`, each component spans one column unless `column_span` widens it.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Form, TextInput, Textarea};
-# use crate::models::Order;
+use halogen::form::{Form, TextInput, Textarea};
+use crate::models::Order;
 # fn form(form: Form<Order>) -> Form<Order> {
 form.columns(3).components((
     TextInput::new(Order::number).prefix("#").required(),
@@ -132,7 +130,7 @@ form.columns(3).components((
 # fn main() {}
 ```
 
-A layout takes its own place on its parent's grid with `column_span` and `column_start`, and every layout but a `Flex` row with `column_span_full` too. [Field basics](field-basics.md#place-in-the-grid) covers `column_span`, `column_start` and `column_order`.
+A layout takes its own place on its parent's grid with `column_span` and `column_start`. `column_span_full` spans the grid, and a `Flex` row already spans it. [Field basics](field-basics.md#place-in-the-grid) covers `column_span`, `column_start` and `column_order`.
 
 ## Fit the layout to its container [#container-sizes]
 
@@ -146,10 +144,10 @@ A bare count of columns, as in `columns(3)`, shows as many of its columns as kee
 
 A `Responsive` value gives a value at each size, for a layout that wants other steps:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::{ContainerSize, Grid, Responsive, TextInput};
-# use crate::models::Customer;
+use halogen::form::{ContainerSize, Grid, Responsive, TextInput};
+use crate::models::Customer;
 # fn main() { let _ =
 Grid::new()
     .columns(Responsive::new(1).at(ContainerSize::Sm, 2).at(ContainerSize::Xl, 4))
@@ -168,11 +166,11 @@ This grid holds one column below 24 rem, two from there and four from 36 rem. A 
 
 `Tabs` shows one tab at a time and keeps the open tab in the `?tab=` query string, by the slug of its label. After a failed save, each tab shows its count of errors, which screen readers hear with its label, as "Shipping, 1 error":
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::Icon;
-# use halogen::form::{Select, Tab, Tabs, TextInput, Textarea};
-# use crate::models::{Customer, Order};
+use halogen::Icon;
+use halogen::form::{Select, Tab, Tabs, TextInput, Textarea};
+use crate::models::{Customer, Order};
 # fn main() { let _ =
 Tabs::new()
     .tab(Tab::new("Order").icon(Icon::ShoppingCart).schema((
@@ -192,10 +190,10 @@ Tabs::new()
 
 `inline_label()` on a `Section`, `Grid`, `Group`, `Fieldset` or `Tabs` sets each field's label beside its input, in a third of the row, once the field's container is 24 rem wide. In a narrower one the labels go back above their inputs, so a phone gives each input the whole width. A short settings form reads best this way:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::{Section, TextInput};
-# use crate::models::Customer;
+use halogen::form::{Section, TextInput};
+use crate::models::Customer;
 # fn main() { let _ =
 Section::new("Contact").inline_label().schema((
     TextInput::new(Customer::email).email().required(),
@@ -208,10 +206,10 @@ Section::new("Contact").inline_label().schema((
 
 A form spans the content width of the page, as the relation managers below it do. `form.max_width(..)` bounds a short form whose fields would stretch across a wide screen, with a `Width` from `Width::Small` to `Width::SevenExtraLarge`, or `Width::Full`:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::{Form, TextInput, Width};
-# use crate::models::Customer;
+use halogen::form::{Form, TextInput, Width};
+use crate::models::Customer;
 # fn form(form: Form<Customer>) -> Form<Customer> {
 form.max_width(Width::FourExtraLarge).components((
     TextInput::new(Customer::name).required(),
@@ -227,10 +225,10 @@ The setting belongs to the form, so a [schema page's](../panels/schema-pages.md)
 
 `form.table_of_contents()` lists the headings of the form's sections above them, as links that jump to each, for a long form. The list stays in sight under the top bar as the page scrolls, and marks the section in view.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::{Form, Section, TextInput};
-# use crate::models::Product;
+use halogen::form::{Form, Section, TextInput};
+use crate::models::Product;
 # fn form(form: Form<Product>) -> Form<Product> {
 form.table_of_contents().components((
     Section::new("Details").schema((TextInput::new(Product::name).required(),)),

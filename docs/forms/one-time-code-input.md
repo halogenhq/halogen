@@ -1,6 +1,6 @@
 ---
 title: OneTimeCodeInput
-description: A field for a one-time code of digits, one box per digit, that fills from a paste or the phone's autofill.
+description: Enter a code of digits in separate boxes, with paste, autofill and optional submission on completion.
 type: reference
 related:
   - forms/field-basics
@@ -14,11 +14,9 @@ filament: OneTimeCodeInput
 
 `OneTimeCodeInput` is a field that asks for a one-time code of digits, with one box per digit.
 
-![A modal headed "Confirm the phone number" with six empty boxes for the code](/previews/forms/one-time-code-input.png)
-
 ## Usage
 
-Shop texts a customer a code when the team changes their phone number, and keeps it in the cache for ten minutes. The customer reads it out on the phone, and the team types it into the **Confirm phone** action's modal on the customer's row:
+Use an action to check a code sent to a customer. This **Confirm phone** action reads the code from the cache and consumes it on the first attempt. Your application sends the code and stores it under `customers:{id}:phone-code` before the team opens the modal:
 
 ```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
@@ -81,9 +79,11 @@ impl Action<CustomerResource> for ConfirmPhone {
 # fn main() {}
 ```
 
-The boxes take digits only. A pasted code fills every box at once, and so does a phone that offers the code from a text message. The server requires exactly as many digits as there are boxes, leading zeros kept, so `012345` is a code and `12345` isn't.
+`CustomerResource`'s `record_actions` lists it with `actions.add::<ConfirmPhone>()`, which puts it on each row (see [Ask for input in a modal](../actions/modals.md)).
 
-**Binds to:** `String` or `Option<String>`: a model's text column, an action's input or a schema page's data.
+The boxes take digits only. A pasted code fills every box at once, and so does a phone that offers the code from a text message. A nonempty code must contain exactly as many digits as there are boxes, leading zeros kept, so `012345` is a code and `12345` isn't.
+
+**Binds to:** text columns (`String`, `Option<String>` or `PasswordHash`), action inputs and schema page data. Use `String` so leading zeros survive. A numeric column fails to compile with "a text field can't edit a column of type …".
 
 The panel's own [multi-factor challenge](../users-and-access/mfa.md) and its set-up ask for their codes with this field.
 
@@ -102,18 +102,21 @@ The panel's own [multi-factor challenge](../users-and-access/mfa.md) and its set
 
 Asks for that many digits, one box each, rather than 6.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
-# use halogen::form::OneTimeCodeInput;
-# use serde::{Deserialize, Serialize};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# struct ConfirmPhoneInput { code: String }
+use halogen::form::OneTimeCodeInput;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ConfirmPhoneInput {
+    code: String,
+}
 # fn main() { let _ =
 OneTimeCodeInput::new(ConfirmPhoneInput::code).length(8)
 # ; }
 ```
 
-A code that isn't that long, or holds anything but digits, fails with "The code field must be 8 digits." A length of 0 panics as the panel builds the form, so the panel fails to boot.
+A nonempty code that isn't that long, or holds anything but digits, fails with "The code field must be 8 digits." Add `required()` to reject an empty code. A length of 0 panics as the panel builds the form, so the panel fails to boot.
 
 [`length` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.OneTimeCodeInput.html#method.length)
 
@@ -121,12 +124,15 @@ A code that isn't that long, or holds anything but digits, fails with "The code 
 
 Submits the form as soon as the last digit is in, which suits a form that holds the code alone, as the modal above does. The user can still press the submit button.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
-# use halogen::form::OneTimeCodeInput;
-# use serde::{Deserialize, Serialize};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# struct ConfirmPhoneInput { code: String }
+use halogen::form::OneTimeCodeInput;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ConfirmPhoneInput {
+    code: String,
+}
 # fn main() { let _ =
 OneTimeCodeInput::new(ConfirmPhoneInput::code).submit_on_completion()
 # ; }
@@ -136,50 +142,27 @@ OneTimeCodeInput::new(ConfirmPhoneInput::code).submit_on_completion()
 
 ## Testing
 
-Run the action with its input and check the error on the field when the code is wrong:
+Check the field's rules with a short code and a code whose first digit is zero:
 
-```rust,no_run,test_harness {title="tests/customers.rs"}
-use app::admin::resources::CustomerResource;
-use app::models::{Customer, User};
-use halogen::testing::prelude::*;
-use laravel::testing::prelude::*;
-# use halogen::form::OneTimeCodeInput;
-# use halogen::{Action, ActionDefinition, ActionResult, Input};
-# use laravel::auth::Access;
-# use serde::{Deserialize, Serialize};
-# #[derive(Action)]
-# pub struct ConfirmPhone;
-# #[derive(Input, Serialize, Deserialize)]
-# pub struct ConfirmPhoneInput { pub code: String }
-# impl Action<CustomerResource> for ConfirmPhone {
-#     type Input = ConfirmPhoneInput;
-#     fn definition(
-#         definition: ActionDefinition<Customer, ConfirmPhoneInput>,
-#     ) -> ActionDefinition<Customer, ConfirmPhoneInput> {
-#         definition.schema((OneTimeCodeInput::new(ConfirmPhoneInput::code).required(),))
-#     }
-#     async fn authorize(_: &User, _: &Customer) -> laravel::Result<Access> { Ok(Access::allow()) }
-#     async fn handle(_: &mut Customer, _: &User, _: ConfirmPhoneInput) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
+```rust,no_run,test_harness {title="tests/phone_codes.rs"}
+use halogen::form::{Form, OneTimeCodeInput};
+use laravel::validation::Rules;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ConfirmPhoneInput {
+    code: String,
+}
 
 #[laravel::test]
-async fn a_short_code_is_refused(app: Application) -> laravel::Result<()> {
-    let staff = User::factory().staff().create().await?;
-    let customer = Customer::factory().create().await?;
+async fn a_code_keeps_its_leading_zero() {
+    let form = Form::<ConfirmPhoneInput>::new()
+        .components((OneTimeCodeInput::new(ConfirmPhoneInput::code).required(),));
+    let field = form.fields().next().expect("the code field");
+    let rules = Rules::new().field(field.name(), field.rules());
 
-    app.halogen()
-        .call_action::<CustomerResource, ConfirmPhone>(
-            customer.id,
-            ConfirmPhoneInput { code: "12345".into() },
-        )
-        .acting_as(&staff)
-        .header("accept", "application/json")
-        .await
-        .assert_unprocessable()
-        .assert_invalid(&["code"]);
-    Ok(())
+    assert!(rules.validate(&[("code".into(), "12345".into())].into()).await.is_err());
+    assert!(rules.validate(&[("code".into(), "012345".into())].into()).await.is_ok());
 }
 ```
 

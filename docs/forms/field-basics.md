@@ -1,6 +1,6 @@
 ---
 title: Field basics
-description: The options every form field takes, from its label, hints and required mark to its default, its grid placement and the actions beside it.
+description: Set labels, hints, required marks, defaults, grid placement and actions beside form fields.
 type: reference
 related:
   - forms/validation
@@ -14,8 +14,6 @@ filament: Field
 ---
 
 Every field, whatever it edits, takes the options on this page: they name it, explain it, start it with a value, place it in the form's grid and set actions beside it.
-
-![The product form: the name with a hint, the SKU with helper text and a character count, and the stock with a "units" suffix](/previews/forms/field-basics.png)
 
 ## Usage
 
@@ -115,10 +113,10 @@ Each field's own options, such as `TextInput::email` or `Select::searchable`, ar
 
 Sets the text above the field. It takes words, or a key of your application's catalog, which the panel reads in the request's locale (see [Translate a panel](../panels/languages.md)).
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::number).label("Order number")
 # ; }
@@ -132,10 +130,10 @@ Without it, the label is the column's name in sentence case.
 
 Takes the label off the screen. Screen readers still read it, so the field keeps its name for them. A field whose label is hidden shows no [required mark](#required).
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::FileUpload;
-# use crate::models::Product;
+use halogen::form::FileUpload;
+use crate::models::Product;
 # fn main() { let _ =
 FileUpload::new(Product::images).image().hidden_label()
 # ; }
@@ -149,10 +147,10 @@ Shop's product images sit alone in a section headed **Media**, which already nam
 
 Sets the label beside the input, in a third of the row, once the field's container is 24 rem wide (the `Sm` [container size](layout.md#container-sizes)). In a narrower one the label goes back above the input, so a phone gives the input the whole width.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::phone).tel().inline_label()
 # ; }
@@ -166,10 +164,10 @@ TextInput::new(Customer::phone).tel().inline_label()
 
 The text that an empty input shows. It disappears as the user types, so it suits an example of the format, not an instruction the user needs while typing.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::phone).tel().placeholder("+1 555 0100")
 # ; }
@@ -181,10 +179,10 @@ TextInput::new(Customer::phone).tel().placeholder("+1 555 0100")
 
 A line of text under the field. Screen readers read it as the input's description.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::stock).helper_text("Reordered below 10 units.")
 # ; }
@@ -198,10 +196,10 @@ It takes plain text or a `halogen::form::Text`. `Text::markdown("Starts with `ht
 
 A short note at the end of the label's row, such as "Optional" or "Shown on the store". It takes plain text or `Text::markdown`, as `helper_text` does, and screen readers read it with the input's description.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::shipping_country).hint("Where the parcel goes")
 # ; }
@@ -213,11 +211,11 @@ TextInput::new(Order::shipping_country).hint("Where the parcel goes")
 
 An icon beside the hint, or alone at the end of the label's row when the field has no hint. It takes a `halogen::Icon`: one of lucide's, such as `Icon::Lock`, or one that your asset module registers, such as `Icon::custom("brand-mark")` (see [Icons](../panels/icons.md)).
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::Icon;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::Icon;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::number).hint("Set by the store").hint_icon(Icon::Lock)
 # ; }
@@ -229,11 +227,11 @@ TextInput::new(Order::number).hint("Set by the store").hint_icon(Icon::Lock)
 
 Colors the hint and its icon with a `halogen::Color`, such as `Color::Info` or `Color::Warning`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::Color;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::Color;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::price).hint("Includes tax").hint_color(Color::Warning)
 # ; }
@@ -245,11 +243,11 @@ TextInput::new(Product::price).hint("Includes tax").hint_color(Color::Warning)
 
 A tooltip on the hint's icon. The keyboard reaches it as the pointer does, and screen readers read it as the icon's description.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::Icon;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::Icon;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::number)
     .hint_icon(Icon::Lock)
@@ -269,11 +267,11 @@ Adds a slot after the label, ahead of the hint. Each call adds one. A `halogen::
 
 Both `text` and `icon` take `color`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::{Slot, Textarea};
-# use halogen::{Color, Icon};
-# use crate::models::Product;
+use halogen::form::{Slot, Textarea};
+use halogen::{Color, Icon};
+use crate::models::Product;
 # fn main() { let _ =
 Textarea::new(Product::description)
     .after_label(Slot::text("Public").with_icon(Icon::Globe).color(Color::Gray))
@@ -288,10 +286,10 @@ Textarea::new(Product::description)
 
 Adds a slot under the input, after the helper text. Each call adds one. `Slot::character_count()` counts the value's characters as the user types, out of the field's `max_length` when it has one, as in "18 / 32", and turns red past it.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::{Slot, TextInput};
-# use crate::models::Product;
+use halogen::form::{Slot, TextInput};
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::sku).max_length(32).below_content(Slot::character_count())
 # ; }
@@ -307,10 +305,10 @@ The label of a field that the page requires ends with a mark: an asterisk, which
 
 Requires a value on the create and edit pages, both in the browser's hint and through the `required` rule on the server. Text that is only whitespace has no value once the field [trims](text-input.md#trim) it.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::name).required()
 # ; }
@@ -324,10 +322,10 @@ A number input over a column that isn't an `Option` is required wherever its pag
 
 Requires a value on one page only, with `Operation::Create` or `Operation::Edit` from `halogen::form`, such as an order's number, which the team types when they take the order and never changes after.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Operation, TextInput};
-# use crate::models::Order;
+use halogen::form::{Operation, TextInput};
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::number).required_on(Operation::Create).disabled_on(Operation::Edit)
 # ; }
@@ -341,10 +339,10 @@ A password that a create needs and an edit may leave blank takes `required_on(Op
 
 Drops the mark from the label where the requirement is obvious, such as a form of one field. The field stays required.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Category;
+use halogen::form::TextInput;
+use crate::models::Category;
 # fn main() { let _ =
 TextInput::new(Category::name).required().without_required_mark()
 # ; }
@@ -354,19 +352,23 @@ TextInput::new(Category::name).required().without_required_mark()
 
 ## Defaults
 
-A field with a default opens the create page with a value in it, unless the page's URL fills the field (see [Link to a resource's pages](../resources/linking.md)). The user can change it like any other value, and a create whose input leaves the field out writes it. The field's [`after_state_hydrated`](transforming-values.md#change-the-value-a-page-shows) hooks run on the default as the create page opens.
+A field with a default opens the create page with a value in it, unless the page's URL fills the field (see [Link to a resource's pages](../resources/linking.md)). The user can change it like any other value. A create whose input leaves the field out writes the default while the field is writable. The field's [`after_state_hydrated`](transforming-values.md#change-the-value-a-page-shows) hooks run on the default as the create page opens.
 
-A create must give a value to every column that the model requires: every column that isn't an `Option`, `#[default]`, the key or a timestamp. The panel checks at boot that each of them has a field that is required on create, a field with a default, or a [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses).
+A create must give a value to every column that the model requires: every column that isn't an `Option`, `#[default]`, the key or a timestamp. The panel checks at boot that each field over such a column is required on create, has a default, or sits beside a [`Hidden::fill_on_create`](field-authorization.md#set-a-value-the-user-never-chooses) of the same column. A field that the create page hides or disables, or that a condition or a policy method may hide or lock, doesn't count as required there. Otherwise the panel fails to boot, naming the field:
+
+```text
+a create could leave out `sku`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
+```
 
 ### `default`
 
 The value every user's create page starts with, of the column's type. `TextInput`, `Textarea`, `Select`, `CheckboxList`, `Radio`, `ToggleButtons`, `Toggle`, `Checkbox`, `DateTimePicker`, `DatePicker`, `TimePicker`, `ColorPicker`, `Hidden`, `MarkdownEditor` and `CodeEditor` take it, and all of them but `CodeEditor` take `default_with`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::Select;
-# use halogen::HasOptions;
-# use crate::models::{Product, ProductStatus};
+use halogen::form::Select;
+use halogen::HasOptions;
+use crate::models::{Product, ProductStatus};
 # fn main() { let _ =
 Select::new(Product::status)
     .options(ProductStatus::options())
@@ -382,11 +384,11 @@ A `default` whose value the column doesn't take, where the field's types haven't
 
 Works the value out when the create page opens, from the user who opens it and from whatever else is known then, such as the time. The closure takes the panel's user type and returns a value the column takes, so `None` leaves an `Option` column empty.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::DateTimePicker;
-# use laravel::time::Timestamp;
-# use crate::models::{Order, User};
+use halogen::form::DateTimePicker;
+use laravel::time::Timestamp;
+use crate::models::{Order, User};
 # fn main() { let _ =
 DateTimePicker::new(Order::placed_at).default_with(|_: &User| laravel::now().timestamp())
 # ; }
@@ -398,16 +400,16 @@ A value the column doesn't take is a server error when the create page opens, an
 
 ## Hide and disable
 
-A field that a page hides, disables or shows read-only submits nothing from that page. The server neither validates nor writes what a request sends for it there, so an edit keeps the record's value, and a create leaves the column to its database default, its field's default or a hook. Hiding a field from some users is [`visible_to`](field-authorization.md#show-a-field-to-some-users), and hiding it while the form holds some values is [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value).
+A field that a page hides, disables or shows read-only submits nothing from that page. The server neither validates nor writes what a request sends for it there, so an edit keeps the record's value. On create, a field default doesn't write an excluded field: supply the value through a model default, a resource hook or `Hidden::fill_on_create`. Hiding a field from some users is [`visible_to`](field-authorization.md#show-a-field-to-some-users), and hiding it while the form holds some values is [`visible_when`](conditions.md#show-a-field-while-another-holds-a-value).
 
 ### `hidden_on`
 
 Leaves the field off one page: `Operation::Create`, `Operation::Edit` or `Operation::View`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{DateTimePicker, Operation};
-# use crate::models::Order;
+use halogen::form::{DateTimePicker, Operation};
+use crate::models::Order;
 # fn main() { let _ =
 DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create)
 # ; }
@@ -419,10 +421,10 @@ DateTimePicker::new(Order::shipped_at).hidden_on(Operation::Create)
 
 Shows the field on that page only, or with more calls, on those pages only.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Operation, TextInput};
-# use crate::models::Order;
+use halogen::form::{Operation, TextInput};
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::number).visible_on(Operation::Create).visible_on(Operation::View)
 # ; }
@@ -434,10 +436,10 @@ TextInput::new(Order::number).visible_on(Operation::Create).visible_on(Operation
 
 Shows the field disabled on every page: on the inset surface, in muted text that stays legible in both themes. Its `default` only sets what the create page shows.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::sku).disabled()
 # ; }
@@ -449,10 +451,10 @@ TextInput::new(Product::sku).disabled()
 
 Disables the field on one page, such as an order's customer, which stays as it was placed.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Operation, Select};
-# use crate::models::{Customer, Order};
+use halogen::form::{Operation, Select};
+use crate::models::{Customer, Order};
 # fn main() { let _ =
 Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::Edit)
 # ; }
@@ -464,10 +466,10 @@ Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::
 
 Shows the value in full, on a clear surface inside a dashed edge, with no way to change it, so it reads apart from both an editable and a disabled input.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::total).prefix("$").read_only()
 # ; }
@@ -481,10 +483,10 @@ TextInput::new(Order::total).prefix("$").read_only()
 
 Focuses the field when the page opens. When several fields ask for it, the first wins.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::name).required().autofocus()
 # ; }
@@ -500,10 +502,10 @@ A form lays its components out on a grid of columns, which [Lay out a form](layo
 
 How many of the grid's columns the field spans. On the form's own grid a field spans every column unless it says otherwise; in a layout with columns of its own, such as a `Grid` or a `Section` with `columns`, it spans one.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{ContainerSize, Responsive, Textarea};
-# use crate::models::Order;
+use halogen::form::{ContainerSize, Responsive, Textarea};
+use crate::models::Order;
 # fn main() { let _ =
 Textarea::new(Order::notes).column_span(Responsive::new(1).at(ContainerSize::Md, 2))
 # ; }
@@ -515,10 +517,10 @@ Textarea::new(Order::notes).column_span(Responsive::new(1).at(ContainerSize::Md,
 
 Spans every column of the grid, at every width.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::Textarea;
-# use crate::models::Order;
+use halogen::form::Textarea;
+use crate::models::Order;
 # fn main() { let _ =
 Textarea::new(Order::notes).rows(3).column_span_full()
 # ; }
@@ -530,10 +532,10 @@ Textarea::new(Order::notes).rows(3).column_span_full()
 
 Starts the field at a grid column, counted from one, leaving the columns before it empty on its row.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Order;
+use halogen::form::TextInput;
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::total).prefix("$").column_start(2)
 # ; }
@@ -545,10 +547,10 @@ TextInput::new(Order::total).prefix("$").column_start(2)
 
 Moves the field in its grid's order: below zero before the components without an order, above zero after them. A `Responsive` order moves it at some widths only, as `Responsive::new(-1).at(ContainerSize::Xl2, 0)` puts a field first in a narrow column and back in its place in a wide one.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{ContainerSize, Responsive, TextInput};
-# use crate::models::Order;
+use halogen::form::{ContainerSize, Responsive, TextInput};
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::total).column_order(Responsive::new(-1).at(ContainerSize::Xl2, 0))
 # ; }
@@ -566,31 +568,48 @@ A field can carry [form actions](form-actions.md), which work on the form's curr
 
 Shows a form action that runs on the server at the end of the label's row, as a link. It takes the action's type.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::action::FormAction;
-# use halogen::form::{FormState, TextInput};
-# use halogen::{Action, ActionDefinition, ActionResult};
-# use laravel::auth::Access;
-# use crate::models::{Customer, User};
-# #[derive(Action)]
-# struct LookUpCountry;
-# impl FormAction<Customer> for LookUpCountry {
-#     type User = User;
-#     fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> { definition }
-#     async fn authorize(_: &User, _: Option<&Customer>) -> laravel::Result<Access> {
-#         Ok(Access::allow())
-#     }
-#     async fn handle(_: &mut FormState<Customer>, _: &User) -> laravel::Result<ActionResult> {
-#         Ok(ActionResult::none())
-#     }
-# }
+use halogen::action::FormAction;
+use halogen::form::{FormState, TextInput};
+use halogen::{Action, ActionDefinition, ActionResult};
+use laravel::auth::Access;
+
+use crate::models::{Customer, Order, User};
+
+#[derive(Action)]
+struct UseCustomerCountry;
+
+impl FormAction<Order> for UseCustomerCountry {
+    type User = User;
+
+    fn definition(definition: ActionDefinition<(), ()>) -> ActionDefinition<(), ()> {
+        definition
+    }
+
+    async fn authorize(_user: &User, _order: Option<&Order>) -> laravel::Result<Access> {
+        Ok(Access::allow())
+    }
+
+    async fn handle(
+        state: &mut FormState<Order>,
+        _user: &User,
+    ) -> laravel::Result<ActionResult> {
+        if let Some(customer_id) = state.get(Order::customer_id)
+            && let Some(customer) = Customer::find(customer_id).await?
+        {
+            state.set(Order::shipping_country, customer.country);
+        }
+        Ok(ActionResult::none())
+    }
+}
+
 # fn main() { let _ =
-TextInput::new(Customer::country).hint_action::<LookUpCountry>()
+TextInput::new(Order::shipping_country).hint_action::<UseCustomerCountry>()
 # ; }
 ```
 
-How to write `LookUpCountry` is in [Form actions](form-actions.md).
+This action fills the shipping country from the chosen customer. The user saves the form to store it. [Form actions](form-actions.md) covers authorization and action results.
 
 [`hint_action` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.hint_action)
 
@@ -598,11 +617,11 @@ How to write `LookUpCountry` is in [Form actions](form-actions.md).
 
 Shows an action that the browser runs alone, without a request, at the end of the label's row. `ClientAction::set` fills one field from another, as a slug is filled again from a renamed product's name, and `ClientAction::copy` copies a field's value to the clipboard.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::action::ClientAction;
-# use halogen::form::{Derive, TextInput};
-# use crate::models::Product;
+use halogen::action::ClientAction;
+use halogen::form::{Derive, TextInput};
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::slug).hint_client_action(ClientAction::set(
     "Generate from name",

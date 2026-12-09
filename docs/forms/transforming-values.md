@@ -1,6 +1,6 @@
 ---
 title: Transform values on the way in and out
-description: Fill a field from others as the user types, and reshape a value before it's checked, before it's written and before a page shows it.
+description: Derive fields from other values and transform input before validation, before writing or when loading a record.
 type: how-to
 related:
   - forms/text-input
@@ -63,12 +63,17 @@ Typing "Aria Headphones" fills the slug with `aria-headphones`. The browser deri
 
 `derive_from_template` fills the field from several fields: each `{}` takes the next column's value, or nothing while that field is empty, and `{{` and `}}` write braces. A template whose `{}` don't match its columns one for one stops the panel's boot.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use serde::{Deserialize, Serialize};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# struct ListingInput { brand: String, name: String, title: String }
+use halogen::form::TextInput;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ListingInput {
+    brand: String,
+    name: String,
+    title: String,
+}
 # fn main() { let _ =
 TextInput::new(ListingInput::title)
     .derive_from_template((ListingInput::brand, ListingInput::name), "{} {}")
@@ -81,10 +86,10 @@ To fill the field again after a rename, put a [`ClientAction::set`](field-basics
 
 `TextInput`, `Textarea` and `TagsInput` trim the whitespace at both ends of their text on the server, and `strip_characters` removes the characters it lists wherever they appear. Both run first, so the rules see the cleaned text. A phone number pasted as "(555) 010-0199" is stored as `5550100199`:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::phone)
     .tel()
@@ -99,11 +104,11 @@ TextInput::new(Customer::phone)
 
 `dehydrate_state` rewrites the JSON value the form sent, before the field's rules run, so the rules check the result. Shop stores customers' addresses in lowercase, so that `unique` compares `ADA@example.com` and `ada@example.com` as one address:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use halogen::json::Value;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use halogen::json::Value;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::email)
     .email()
@@ -122,10 +127,10 @@ The closure takes and returns a `halogen::json::Value`, since the value isn't ch
 
 `mutate_dehydrated_state` changes the value once the rules have passed, typed as the column's value. A customer's name is written with single spaces between its words:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Customer;
+use halogen::form::TextInput;
+use crate::models::Customer;
 # fn main() { let _ =
 TextInput::new(Customer::name)
     .required()
@@ -140,17 +145,17 @@ The closure's argument names the type, and it must be the column's: a hook over 
 
 ## Change the value a page shows
 
-Two hooks change a value on its way to the create, edit and View pages:
+Two hooks change a value on its way to the edit and View pages:
 
-- `after_state_hydrated(|sku: String| ..)` changes it typed as the column's value: on the edit and View pages the stored value, and on the create page the field's [default](field-basics.md#defaults).
-- `format_state(|value| ..)` rewrites the JSON value the page shows, after any `after_state_hydrated`.
+- `after_state_hydrated(|sku: String| ..)` changes the stored value, typed as the column's value. It also runs on a create page's [default](field-basics.md#defaults).
+- `format_state(|value| ..)` rewrites the JSON value the edit and View pages show, after any `after_state_hydrated`. It doesn't run on create defaults.
 
 Shop's older products have SKUs in lowercase, which the edit page shows in capitals, so a save writes them that way:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::sku).after_state_hydrated(|sku: String| sku.to_uppercase())
 # ; }
@@ -158,13 +163,16 @@ TextInput::new(Product::sku).after_state_hydrated(|sku: String| sku.to_uppercase
 
 `format_state` pairs with `dehydrate_state` for a value whose shape on the page differs from the column's, such as a weight kept in grams and typed in kilograms:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use halogen::json::Value;
-# use serde::{Deserialize, Serialize};
-# #[derive(halogen::Input, Serialize, Deserialize)]
-# struct ParcelInput { weight: f64 }
+use halogen::form::TextInput;
+use halogen::json::Value;
+use serde::{Deserialize, Serialize};
+
+#[derive(halogen::Input, Serialize, Deserialize)]
+struct ParcelInput {
+    weight: f64,
+}
 # fn main() { let _ =
 TextInput::new(ParcelInput::weight)
     .suffix("kg")

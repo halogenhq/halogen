@@ -1,6 +1,6 @@
 ---
 title: Add inputs the record doesn't store
-description: Ask for values no column holds, such as a confirmation typed twice or whether to send an email, typed by a struct your hooks receive.
+description: Validate values outside the record’s columns and receive them as a typed struct in resource hooks.
 type: how-to
 related:
   - resources/lifecycle-hooks
@@ -106,7 +106,7 @@ Every field of the struct that the form may leave out needs `#[serde(default)]`:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
-use halogen::form::{Form, Operation, TextInput};
+use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use serde::{Deserialize, Serialize};
 
@@ -133,7 +133,7 @@ impl CustomerResource {
             TextInput::new(CustomerInput::email_confirmation)
                 .label("Confirm email")
                 .email()
-                .required_on(Operation::Create),
+                .required(),
             TextInput::new(Customer::country).required().max_length(100),
         ))
     }
@@ -149,7 +149,7 @@ A mismatch is an error on the email field, and nothing is written. A password ty
 
 ## Show a value on the edit page
 
-The record doesn't hold an extra input, so the edit and View pages show it empty, or at its `#[serde(default)]`. The resource's `mutate_before_fill(data, record, user)` hook can set it from anything else, such as a related record, and the field's `after_state_hydrated` and `format_state` then run on that value as on a column's (see [Change several values at once](transforming-values.md#change-several-values-at-once)).
+The record doesn't hold an extra input, so the edit page starts it from the field's empty state, and the View page leaves it out. `#[serde(default)]` applies when decoding a save, not when filling a page. The resource's `mutate_before_fill(data, record, user)` hook can set it from anything else, such as a related record, and the field's `after_state_hydrated` and `format_state` then run on that value as on a column's (see [Change several values at once](transforming-values.md#change-several-values-at-once)).
 
 ## Inputs of actions and schema pages
 

@@ -1,6 +1,6 @@
 ---
 title: React to input on the server
-description: Run Rust on the server when the user changes a field, to fill in other fields, swap a select's options or change how fields show.
+description: Run Rust when a field changes to fill other values, replace options or adjust field visibility.
 type: how-to
 related:
   - forms/conditions
@@ -97,16 +97,26 @@ Each live field sets how often it sends the form's state:
 - `live_on_blur()` sends it once the user leaves the field after a change.
 - `live_debounced(Duration::from_millis(500))` sends it once the value has stayed unchanged that long, which suits a text input.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use std::time::Duration;
-# use halogen::form::{FormState, TextInput};
-# use crate::models::{Order, User};
-# async fn check_number(_: &mut FormState<Order>, _: &User) -> laravel::Result<()> { Ok(()) }
+use std::time::Duration;
+
+use halogen::form::{FormState, TextInput};
+use crate::models::{Order, User};
+
+async fn normalize_number(
+    state: &mut FormState<Order>,
+    _user: &User,
+) -> laravel::Result<()> {
+    if let Some(number) = state.get(Order::number) {
+        state.set(Order::number, number.trim().to_owned());
+    }
+    Ok(())
+}
 # fn main() { let _ =
 TextInput::new(Order::number)
     .live_debounced(Duration::from_millis(500))
-    .after_state_updated(check_number)
+    .after_state_updated(normalize_number)
 # ; }
 ```
 

@@ -1,6 +1,6 @@
 ---
 title: Control who sees and changes a field
-description: Show a field only to the users a policy allows, let only some change it, set values no user chooses, and lock a record's form.
+description: Authorize field visibility and editing, set server-owned values, and lock a record’s form.
 type: how-to
 related:
   - core-concepts/authorization
@@ -60,18 +60,18 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The ability is any function of the panel's user that returns `bool` or `Access`, sync or async: a method of one of your `#[policy]` types, such as `ProductPolicy::create`, or a function like `sets_status`. The server calls it twice per request: when it builds the page, and again when it validates a save.
+The ability is any function of the panel's user that returns `bool` or `Access`, sync or async: a method of one of your `#[policy]` types, such as `ProductPolicy::create`, or a function like `sets_status`. The server calls it when it builds a page and checks it again on each save request.
 
-For a user it denies, the field submits nothing. The server neither validates nor writes what a request sends for it, so an edit keeps the record's value, and a create leaves the column to the field's default or the database's. That holds for any request, from the page or from anything else that posts to the panel.
+For a user it denies, the field submits nothing. The server neither validates nor writes what a request sends for it, so an edit keeps the record's value. On create, a field default doesn't write a field the user may not change. A model default, resource hook or `Hidden::fill_on_create` must supply any value the column requires. That holds for any request, from the page or from anything else that posts to the panel.
 
 ## Show a field to some users
 
 `visible_to` shows the field only to the users the method allows. Everyone else receives neither the field nor its value, on any page: the ship date above never reaches a staff member's browser, not even in the page's props.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::DateTimePicker;
-# use crate::models::{Order, User};
+use halogen::form::DateTimePicker;
+use crate::models::{Order, User};
 # fn sets_status(user: &User) -> bool { user.is_admin() }
 # fn main() { let _ =
 DateTimePicker::new(Order::shipped_at).visible_to(sets_status)
@@ -80,17 +80,17 @@ DateTimePicker::new(Order::shipped_at).visible_to(sets_status)
 
 A field hidden this way stays out of everything built from the form: the create, edit and View pages, a simple resource's modal, another resource's [option form](relationship-select.md) that creates the record in place, and the values a create page's URL may fill.
 
-A column the model requires, one that isn't an `Option` or `#[default]`, needs a value on every create. A field over it with `visible_to` or `editable_by` therefore needs a `default`, or the panel fails to boot: a denied user's create would leave it empty.
+A column the model requires needs a value on every create. For a field restricted by `visible_to` or `editable_by`, use [`Hidden::fill_on_create`](#set-a-value-the-user-never-chooses) beside it to supply that value on the server. A field default also satisfies the boot check, but it doesn't write the column for a denied user.
 
 ## Hide a group of fields from some users
 
 Every layout takes `visible_to`, and hides its components with it. A user it denies receives neither the layout nor its fields, which the server neither validates nor writes:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{DateTimePicker, Section, ToggleButtons};
-# use halogen::HasOptions;
-# use crate::models::{Order, OrderStatus, User};
+use halogen::form::{DateTimePicker, Section, ToggleButtons};
+use halogen::HasOptions;
+use crate::models::{Order, OrderStatus, User};
 # fn sets_status(user: &User) -> bool { user.is_admin() }
 # fn main() { let _ =
 Section::new("Status").visible_to(sets_status).schema((
@@ -108,10 +108,10 @@ Section::new("Status").visible_to(sets_status).schema((
 
 `Hidden::fill_on_create` writes a column on the server when a record is created, from the user who creates it, whatever the request holds. No page shows it or sends it, and an update leaves the column alone. In a panel where an order is placed when the team enters it:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::Hidden;
-# use crate::models::{Order, User};
+use halogen::form::Hidden;
+use crate::models::{Order, User};
 # fn main() { let _ =
 Hidden::fill_on_create(Order::placed_at, |_: &User| laravel::now().timestamp())
 # ; }
@@ -179,7 +179,8 @@ Field authorization is enforced on the server, not only drawn by the page:
 | `visible_to` denies | Nowhere: neither the field nor its value reaches the browser | Nothing | No |
 | `editable_by` denies | Read-only | Nothing | No |
 | Its page hides, disables or shows read-only | As the page says | Nothing | No |
-| A condition hides or disables | As the condition says | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
+| A condition hides | Hidden | Nothing, unless `dehydrated_when_hidden` | Only with `dehydrated_when_hidden` |
+| A condition disables | Disabled | Nothing | No |
 
 In a repeater's or a builder's items, these options hold in every item. A [live field](live-fields.md)'s hook reads only the fields the user may see and sets only those they may change, and a [form action](form-actions.md) is authorized as the page's save.
 

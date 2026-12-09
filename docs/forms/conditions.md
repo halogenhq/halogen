@@ -1,6 +1,6 @@
 ---
 title: Show, hide and disable fields
-description: Show, hide, require or disable a field from the form's other values as the user types, and keep fields off some pages.
+description: Show, hide, require or disable fields from other values, and choose which operations display them.
 type: how-to
 related:
   - forms/field-basics
@@ -82,10 +82,10 @@ A comparison takes a value or another field of a type it can compare with: a num
 
 `and`, `or` and `not` combine conditions, and `!condition` is `condition.not()`:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::{Toggle, field};
-# use crate::models::Product;
+use halogen::form::{Toggle, field};
+use crate::models::Product;
 # fn main() { let _ =
 Toggle::new(Product::featured)
     .visible_when(field(Product::status).eq("active").and(field(Product::stock).gt(0)))
@@ -98,10 +98,10 @@ A sold-out product can't be featured on the store's home page, so the switch onl
 
 `required_when` requires the field while the condition holds, both in the browser, where the field's required mark follows the condition, and on the server:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Textarea, field};
-# use crate::models::Order;
+use halogen::form::{Textarea, field};
+use crate::models::Order;
 # fn main() { let _ =
 Textarea::new(Order::notes)
     .rows(3)
@@ -116,10 +116,10 @@ Textarea::new(Order::notes)
 
 `disabled_when` shows the field disabled while the condition holds. Like a hidden field, a disabled field submits nothing, so an edit keeps the record's value:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{TextInput, field};
-# use crate::models::Order;
+use halogen::form::{TextInput, field};
+use crate::models::Order;
 # fn main() { let _ =
 TextInput::new(Order::shipping_country)
     .required()
@@ -174,10 +174,10 @@ impl ProductResource {
 
 A field that a condition hides submits nothing, and other conditions read it as `null`. `dehydrated_when_hidden()` keeps its value instead: the form submits it, the server validates and writes it as a visible field's, and other conditions read it.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::{Toggle, field};
-# use crate::models::Product;
+use halogen::form::{Toggle, field};
+use crate::models::Product;
 # fn main() { let _ =
 Toggle::new(Product::featured)
     .visible_when(field(Product::status).eq("active"))
@@ -191,10 +191,10 @@ An archived product keeps its place on the home page for when it's active again,
 
 The create, edit and View pages share one form. `hidden_on`, `visible_on` and `disabled_on` take an `Operation` and decide per page, without a condition:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{DateTimePicker, Operation, Select, TextInput};
-# use crate::models::{Customer, Order};
+use halogen::form::{DateTimePicker, Operation, Select, TextInput};
+use crate::models::{Customer, Order};
 # fn main() { let _ = (
 TextInput::new(Order::number).required().disabled_on(Operation::Edit),
 Select::relationship(Order::customer_id, Customer::name).disabled_on(Operation::Edit),
@@ -208,10 +208,10 @@ An order's number and customer are set when the team takes the order, and a fres
 
 `Form::disabled_when` takes a condition over the stored record that the edit page opens. While it holds, the edit page shows every field read-only, and an update writes none of them:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{Form, TextInput, field};
-# use crate::models::Order;
+use halogen::form::{Form, TextInput, field};
+use crate::models::Order;
 # fn form(form: Form<Order>) -> Form<Order> {
 form.disabled_when(field(Order::status).is_in(["delivered", "cancelled"]))
     .components((TextInput::new(Order::number).required(),))

@@ -1,6 +1,6 @@
 ---
 title: Validate input
-description: Check what a form receives on the server, with field rules, typed rules across fields and users, and errors as the user leaves a field.
+description: Validate forms with field rules and typed resource rules, customize server messages, and check changed fields before submission.
 type: how-to
 related:
   - forms/field-basics
@@ -81,10 +81,10 @@ A field can also be required while other fields hold some values. Each of these 
 
 Calls add up: any one of them requires the field. An order that ships needs its ship date:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::DateTimePicker;
-# use crate::models::{Order, OrderStatus};
+use halogen::form::DateTimePicker;
+use crate::models::{Order, OrderStatus};
 # fn main() { let _ =
 DateTimePicker::new(Order::shipped_at).required_if(Order::status, OrderStatus::Shipped)
 # ; }
@@ -112,10 +112,10 @@ A `TextInput` also has `email()`, `tel()` and `url()`, which check the format as
 
 A slug stays clear of the store's own paths:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Category;
+use halogen::form::TextInput;
+use crate::models::Category;
 # fn main() { let _ =
 TextInput::new(Category::slug)
     .required()
@@ -130,12 +130,12 @@ A `regex` or `not_regex` pattern that doesn't compile stops the panel's boot. Th
 
 `unique()` requires a value that no other row of the model's table holds, on the model's connection. On the edit page, the record being edited doesn't count, so it keeps its own value.
 
-`unique_where` narrows the rows it compares, through laravel-rust's `Unique` builder for the column, which already leaves the edited record out. Shop's top-level categories never share a name, while categories under different parents may:
+`unique_where` narrows the rows it compares, through laravel-rust's `Unique` builder for the column, which already leaves the edited record out. This rule compares a category's name with top-level categories only:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
-# use halogen::form::{RuleKind, TextInput};
-# use crate::models::Category;
+use halogen::form::{RuleKind, TextInput};
+use crate::models::Category;
 # fn main() { let _ =
 TextInput::new(Category::name)
     .required()
@@ -171,11 +171,11 @@ The `_confirmation` field of `confirmed()` is most often an [extra input](extra-
 
 `rule(..)` takes any `laravel::validation::Rule`, for a check that no modifier covers:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use laravel::validation::Rule;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use laravel::validation::Rule;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::sku).rule(Rule::uppercase())
 # ; }
@@ -231,10 +231,10 @@ A check that needs the database or the record's other values and decides whether
 
 `validation_attribute("ship date")` names the field in its messages, in place of its label, as in "The ship date field is required." `validation_message(RuleKind::Unique, "..")` replaces the message of one kind of rule, and may name the field as `:attribute`. `RuleKind` lists every rule a modifier adds, from `RuleKind::Required` and `RuleKind::MaxLength` to `RuleKind::Regex` and `RuleKind::OneOf`.
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-# use halogen::form::{DateTimePicker, RuleKind};
-# use crate::models::{Order, OrderStatus};
+use halogen::form::{DateTimePicker, RuleKind};
+use crate::models::{Order, OrderStatus};
 # fn main() { let _ =
 DateTimePicker::new(Order::shipped_at)
     .required_if(Order::status, OrderStatus::Shipped)
@@ -247,10 +247,10 @@ DateTimePicker::new(Order::shipped_at)
 
 `live_validation()` asks the server about a field as soon as the user leaves it after changing it, so a taken SKU shows its error before the form is submitted:
 
-```rust,standalone_crate
+```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-# use halogen::form::TextInput;
-# use crate::models::Product;
+use halogen::form::TextInput;
+use crate::models::Product;
 # fn main() { let _ =
 TextInput::new(Product::sku).required().max_length(32).unique().live_validation()
 # ; }
@@ -258,7 +258,7 @@ TextInput::new(Product::sku).required().max_length(32).unique().live_validation(
 
 The question is a [Precognition](https://laravel.com/docs/precognition) request to the form's own `store` or `update` route that names that field alone. The server authorizes it as it would the save, validates the field by all its rules, `unique` included, against the values the save would send, and stops short of any write.
 
-- The browser holds requests back while the user moves quickly between fields, and sends none for a value the server has already checked.
+- The browser holds requests back while the user moves from field to field in quick succession, and sends none for a value the server has already checked.
 - A field left without a change sends nothing.
 - The field's error goes away once the server accepts the changed value.
 - A [current password](text-input.md#current_password) waits for the save, so these requests never spend its guesses.
@@ -287,7 +287,7 @@ The server checks a `regex` as written, while the browser checks the whole value
 
 ### A field with rules is never validated
 
-A field that its page hides, disables or shows read-only, or that a condition hides, submits nothing, so its rules never run. Use [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) to keep a hidden field's value, or check the value in the resource's `rules`.
+A field that its page hides, disables or shows read-only, or that a condition hides, submits nothing, so its rules never run. Use [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) for a field hidden by a condition. A page-hidden, disabled or read-only field stays excluded even with resource rules.
 
 ## See also
 

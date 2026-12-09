@@ -1,6 +1,6 @@
 ---
 title: Forms
-description: Fields bound to typed columns, laid out in sections and grids, which the server validates and writes on resource pages, modals and schema pages.
+description: Declare typed fields and layouts once for resource pages, modals and schema pages, with validation and writes enforced by the server.
 type: concept
 related:
   - forms/field-basics
@@ -15,7 +15,15 @@ filament: Forms
 
 A form is how a panel user creates and changes records: fields bound to your model's columns, arranged by layouts, checked and written by the server. You declare it once in Rust, and Halogen builds every page that shows it.
 
-![Shop's order form: the order's number, customer, total and placed time beside a Status aside](/previews/forms/index.png)
+```mermaid
+flowchart LR
+    Columns[Typed columns] --> Form[Fields and layouts]
+    Form --> Page[Form on the page]
+    Page --> Check[Server validation and authorization]
+    Check --> Write[Model write]
+```
+
+The fields bind to columns. The page gathers input, then the server checks it before the model writes it.
 
 ## A form in a resource
 
@@ -60,7 +68,7 @@ The field decodes what the browser sends as its column's Rust type, so a value o
 
 ## The server decides what's written
 
-A field's rules join the server's validation, and each error shows under its field in the server's words. A field that a page hides or disables, or that a policy keeps from the user, submits nothing, and the server neither validates nor writes it. Conditions run twice: in the browser as the user types, with no request, and on the server when the form saves. At boot, the panel checks that every column the model requires has a field that gives it a value, so a create can't fail on a missing column.
+A field's rules join the server's validation, and each error shows under its field in the server's words. A field that a page hides or disables, or that a policy keeps from the user, submits nothing, and the server neither validates nor writes it. Conditions run twice: in the browser as the user types, with no request, and on the server when the form saves. At boot, the panel checks fields bound to required model columns. Each needs a create requirement, a default or a server-owned value.
 
 ## The same fields everywhere
 
