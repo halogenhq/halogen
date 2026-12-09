@@ -8,7 +8,9 @@ import { SECRETS, audit, expect, freshCode, logIn, passChallenge, test, toast } 
 
 const PROFILE = '/admin/forge/profile';
 
-test('an editor creates a read token for Posts and Comments after confirming it is him', async ({ browser, run }) => {
+test('an editor creates a read token for Posts and Comments after confirming it is him', async ({ browser, errors, run }) => {
+    // New token's request answers 423 until he confirms, which the browser logs.
+    errors.allow(/status of 423/);
     // A login of its own, which no scenario has confirmed yet.
     const context = await browser.newContext();
     const page = await context.newPage();
@@ -42,8 +44,8 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     await modal.getByRole('button', { name: 'Create token' }).click();
 
     const created = page.getByRole('dialog', { name: 'Token created' });
-    await expect(created.getByLabel('Token')).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
-    await expect(created.getByLabel('MCP server URL')).toHaveValue(/\/admin\/mcp$/);
+    await expect(created.getByLabel('Token', { exact: true })).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
+    await expect(created.getByLabel('MCP server URL', { exact: true })).toHaveValue(/\/admin\/mcp$/);
     await audit(page, 'the created token dialog');
     await created.getByRole('button', { name: 'Done' }).click();
 
@@ -72,8 +74,10 @@ test('a viewer is offered read tokens alone', async ({ page }) => {
     }
 });
 
-test("an admin revokes a contributor's token from his Staff page", async ({ browser, page, run }) => {
-    // Bao Le makes a token on his profile, past a confirmation with his password.
+test("an admin revokes a contributor's token from his Staff page", async ({ browser, errors, page, run }) => {
+    // Bao Le makes a token on his profile, past a confirmation with his password. New token's request answers 423
+    // until he confirms, which the browser logs.
+    errors.allow(/status of 423/);
     const context = await browser.newContext();
     const bao = await context.newPage();
     await bao.goto('/admin/login');

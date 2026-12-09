@@ -32,8 +32,8 @@ pub(crate) enum AuthorizationError {
     },
 }
 
-/// An authorization request that the user hasn't answered yet, which the session keeps under a
-/// random ID until the consent page posts the answer, once.
+/// An authorization request that the user hasn't answered yet, which the cache keeps under a random
+/// ID until the consent page posts the answer, once.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct PendingAuthorization {
     /// The ID of the client's row.

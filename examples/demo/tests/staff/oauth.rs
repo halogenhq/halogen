@@ -324,6 +324,27 @@ async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> larav
 }
 
 #[laravel::test]
+async fn a_consent_page_is_answered_in_the_session_that_opened_it(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let page = app.get(authorize_url(&client_id, "read")).acting_as_staff(&linh).await;
+    let request = page.assert_inertia().page().props["request"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // The pending request waits outside the session, which each request writes whole as it ends, yet
+    // only the browser that opened the page answers it.
+    app.post("/admin/oauth/authorize")
+        .acting_as_staff(&linh)
+        .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
+        .await
+        .assert_status(400);
+    code_of(&allow(&app, &linh, &page, &["read"]).await);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_code_works_once_and_only_with_its_verifier(app: Application) -> laravel::Result<()> {
     let linh = staff(Role::Admin).await?;
     let client_id = register(&app).await;
