@@ -1,1 +1,0 @@
-import{n as e}from"./app-CGYXBiSn.js";async function t(t,n){try{await navigator.clipboard.writeText(t),e({status:`success`,title:n(`table.copied`)})}catch{e({status:`danger`,title:n(`table.copy_failed`)})}}export{t};
