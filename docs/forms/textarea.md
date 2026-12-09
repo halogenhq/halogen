@@ -13,7 +13,7 @@ prerequisites:
 filament: Textarea
 ---
 
-`Textarea` is a field that edits several lines of plain text.
+`Textarea` edits plain text across several lines.
 
 ## Usage
 
@@ -49,16 +49,14 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The text keeps its line breaks. An empty box on an `Option` column, or one that holds only whitespace, stores `None`.
+Internal line breaks are preserved. With default trimming, an empty or whitespace-only value on a nullable column stores `None`.
 
-**Binds to:** `String`, `Option<String>` or `PasswordHash`. Use [`TextInput::password`](text-input.md#password) for masked password entry.
+**Binds to:** `String`, `Option<String>` and `PasswordHash`. Use [`TextInput::password`](text-input.md#password) for masked entry, or [`MarkdownEditor`](markdown-editor.md) and [`RichEditor`](rich-editor.md) for formatted content.
 
-**Compiles only on text.** A number, a date or a list fails to compile. For formatted text, use [`MarkdownEditor`](markdown-editor.md) or [`RichEditor`](rich-editor.md).
+**Compiles only on:** text columns.
 
 <details>
-<summary>A textarea on a number column</summary>
-
-The compiler reports "a text field can't edit a column of type `i32`", with the note "use `Toggle` for `bool` and `DateTimePicker` for `Timestamp`".
+<summary>A textarea bound to an integer column</summary>
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -85,13 +83,13 @@ fn main() {
 | [`derive_from`](#derive_from), [`derive_from_template`](#derive_from_template) | columns and a `Derive` or a template | Fills the box from other fields as the user types |
 | [`default`](#default), [`default_with`](#default_with) | text, or `Fn(&User) -> impl Into<String>` | The text a create page starts with |
 
-`Textarea` also takes every [field option](field-basics.md#options) and the [text rules](validation.md#text-rules), such as `max_length`, `min_length` and `not_regex`.
+`Textarea` also takes every [field option](field-basics.md#options) and [text rule](validation.md#text-rules).
 
 ## Size
 
 ### `rows`
 
-How many lines of text the box shows, four unless set. With [`autosize`](#autosize), it's the height the box starts at.
+Sets the visible line count, which defaults to four. With [`autosize`](#autosize), it sets the starting height.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -106,7 +104,7 @@ Textarea::new(Order::notes).rows(5)
 
 ### `autosize`
 
-Grows the box with its text, so it never scrolls inside the page.
+Expands the control as text grows, avoiding an internal scrollbar.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -121,7 +119,7 @@ Textarea::new(Order::notes).rows(2).autosize()
 
 ### `cols`
 
-Makes the box that many characters wide, rather than as wide as its grid column.
+Sets width in characters, capped by the available container width. Without it, the textarea fills its grid column.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -138,7 +136,7 @@ Textarea::new(Order::notes).cols(60)
 
 ### `disable_grammarly`
 
-Asks the Grammarly browser extension to leave the box alone, for text it would mark up, such as code, a log or a template.
+Adds attributes asking the Grammarly browser extension to leave the input alone, such as for code or templates.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -160,7 +158,7 @@ Textarea::new(EmailTemplate::body).rows(12).disable_grammarly()
 
 ### `trim`
 
-A textarea trims the whitespace at both ends of its text on the server before the form validates it, as a [`TextInput`](text-input.md#trim) does. The line breaks inside the text stay. `trim()` turns trimming back on for one field when the panel's [form defaults](field-basics.md#the-panels-form-defaults) turn it off.
+Removes leading and trailing whitespace on the server before validation, preserving line breaks within the text. It follows [`TextInput`](text-input.md#trim) behavior. Calling it enables trimming when the panel's [form defaults](field-basics.md#the-panels-form-defaults) disable it.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -175,7 +173,7 @@ Textarea::new(Order::notes).trim()
 
 ### `without_trim`
 
-Keeps the whitespace at both ends, as text indented on purpose needs.
+Preserves surrounding whitespace, including deliberate indentation at the beginning.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -195,7 +193,7 @@ Textarea::new(GiftInput::card_message).without_trim()
 
 ### `strip_characters`
 
-Removes each listed character wherever it appears, before the trim and the rules. Each call adds to the earlier ones.
+Removes listed characters before trimming and validation. Repeated calls add to the removal set.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -212,7 +210,7 @@ Textarea::new(Order::notes).strip_characters(["\u{200b}"])
 
 ### `derive_from`
 
-Fills the box from another text field as the user types, until the user edits the box by hand. It takes a `Derive`, as [`TextInput::derive_from`](text-input.md#derive_from) does.
+Fills from another text field until the user edits the textarea manually. It accepts the same `Derive` transforms as [`TextInput::derive_from`](text-input.md#derive_from).
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -234,7 +232,7 @@ Textarea::new(ListingInput::search_snippet)
 
 ### `derive_from_template`
 
-Fills the box from a template of several fields, where each `{}` takes the next column's value (see [Fill a field from others](transforming-values.md#fill-a-field-from-others)).
+Combines several fields through a template: each `{}` consumes the next source column. [Fill a field from others](transforming-values.md#fill-a-field-from-others) covers derivation behavior.
 
 [`derive_from_template` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Textarea.html#method.derive_from_template)
 
@@ -242,7 +240,7 @@ Fills the box from a template of several fields, where each `{}` takes the next 
 
 ### `default`
 
-The text every create page starts with.
+Sets the create text and supplies it when a create request omits the field.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -257,7 +255,7 @@ Textarea::new(Order::notes).default("Leave at the front desk.")
 
 ### `default_with`
 
-The text a create page starts with for the user who opens it. The closure returns anything that turns into a `String`.
+Computes the create text from the panel user. The closure returns a value convertible to `String`.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -273,7 +271,7 @@ Textarea::new(Order::notes)
 
 ## Testing
 
-A save writes the text as the user typed it, line breaks included, without the whitespace around it:
+Save text with surrounding spaces and internal line breaks, then assert that only the surrounding spaces were removed. [Test forms](../testing/forms.md) explains form assertions.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -305,8 +303,6 @@ async fn notes_keep_their_line_breaks(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 ```
-
-[Test forms](../testing/forms.md) has more on a form's values and errors.
 
 ## See also
 

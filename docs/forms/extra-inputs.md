@@ -13,13 +13,13 @@ prerequisites:
 filament: Virtual fields and dehydrated(false)
 ---
 
-Ask for something no column holds, validate it with the form, and hand it to your code typed, without ever storing it.
+Collect and validate values for your application code without writing them to model columns.
 
-Before you start: the values reach the resource's hooks, which [Run code before and after a write](../resources/lifecycle-hooks.md) covers.
+Before you start: [Run code before and after a write](../resources/lifecycle-hooks.md) describes the resource hooks that receive extra inputs.
 
 ## Add an input to a resource's form
 
-A struct that derives `halogen::Input` holds the values, and the resource's `input` argument names it. A field binds to one of its fields as it binds to a column. When the team takes an order over the phone, they choose whether the customer gets a confirmation email:
+Derive `halogen::Input` on a struct and name it in the resource's `input` argument. Its keys bind to fields alongside model columns:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -83,26 +83,26 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The field's Rust type decides which fields may take it, as a column's does: a `bool` takes a `Toggle` or a `Checkbox`, a `String` a `TextInput`. The form validates the value with the rest of its input, and the write never stores it.
+The key's Rust type determines compatible controls, such as a checkbox for `bool`. Halogen validates extra inputs with the rest of the form and excludes them from column writes.
 
 ## Receive the input in the hooks
 
-Once the form is valid, the write decodes the struct and passes it, typed, to each hook that asks for it, as the argument right before the user:
+After validation, Halogen decodes the struct and passes it to hooks that request it, immediately before the user argument:
 
 | Write | Hooks |
 |---|---|
 | Create | `mutate_before_create(data, input, user)`, `before_create(input, user)`, `after_create(record, input, user)` |
 | Update | `mutate_before_save(data, record, input, user)`, `before_save(record, input, user)`, `after_save(record, input, user)` |
 
-A hook that doesn't need the input leaves it out. A hook that asks for it on a resource without `input` fails to compile, with an error that names the argument, and so does a field bound to another struct's input. A field's [`mutate_dehydrated_state`](transforming-values.md#change-the-value-before-its-written) changes the value the hooks receive.
+Hooks can omit an input they do not need. Requesting input on a resource without `input`, or binding a field to another input struct, fails compilation. A field's [`mutate_dehydrated_state`](transforming-values.md#change-the-value-before-its-written) changes the decoded value delivered to hooks.
 
 ## Leave an input out of some saves
 
-Every field of the struct that the form may leave out needs `#[serde(default)]`: a field that shows on one page only, that a condition hides, or that `visible_to` hides from some users. `send_confirmation` shows on the create page alone, so an update's input has no value for it. A missing value without a default makes the write a `400`.
+Add `#[serde(default)]` to any struct member the form can omit. This includes operation-specific, condition-hidden and unauthorized fields. The example's create-only `send_confirmation` needs a default for updates. A missing member without a serde default returns `400`.
 
 ## Confirm a value typed twice
 
-`confirmed()` compares a field with the one named after it with `_confirmation`, which is most often an extra input. The team types a customer's email address twice when they take it over the phone:
+`confirmed()` compares a field with its `_confirmation` counterpart. Keep that confirmation in the input struct:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -145,25 +145,25 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-A mismatch is an error on the email field, and nothing is written. A password typed twice works the same way, with `password_confirmation` beside a `password()` input.
+A mismatch attaches an error to the email field and prevents the write. Password confirmation follows the same convention with `password_confirmation`.
 
 ## Show a value on the edit page
 
-The record doesn't hold an extra input, so the edit page starts it from the field's empty state, and the View page leaves it out. `#[serde(default)]` applies when decoding a save, not when filling a page. The resource's `mutate_before_fill(data, record, user)` hook can set it from anything else, such as a related record, and the field's `after_state_hydrated` and `format_state` then run on that value as on a column's (see [Change several values at once](transforming-values.md#change-several-values-at-once)).
+Extra inputs have no stored column to fill them. Edit starts with each field's empty state, and View omits them. Serde defaults affect submission decoding rather than page initialization.
+
+Set initial edit values in `mutate_before_fill(data, record, user)`. The field's hydration and formatting hooks then run on those values; [Change several values at once](transforming-values.md#change-several-values-at-once) explains this stage.
 
 ## Inputs of actions and schema pages
 
-The same struct types every other form: an action's modal and a schema page have no model, so their fields bind to the struct's keys alone.
+An [action modal](../actions/modals.md) uses the struct as `type Input` and delivers validated input to `handle`. [`OneTimeCodeInput`](one-time-code-input.md) shows a confirmation action using this approach.
 
-- An action's `type Input` is a struct that derives `Input`, which its `handle` receives validated (see [Ask for input in a modal](../actions/modals.md)). The **Confirm phone** action of [`OneTimeCodeInput`](one-time-code-input.md) is one.
-- A schema page's data is such a struct, which its `mount` fills and its `submit` receives (see [Build a page from fields, tables and widgets](../panels/schema-pages.md)).
-- A repeater's items are such structs, kept as a list in one JSON column (see [`Repeater`](repeater.md)).
+A [schema page](../panels/schema-pages.md) fills input in `mount` and receives it in `submit`. [`Repeater`](repeater.md) uses input structs for items stored in a JSON list.
 
 ## What the record never stores
 
-- A [write event's](../reference/events.md) changes never list an extra input, since nothing about the record changed.
-- An import writes columns, so the boot fails for an import column on an extra input, and an imported row's hooks receive each extra input at its `#[serde(default)]`.
-- The form's draft keeps an extra input with the rest of the form, unless it's a password.
+[Write-event](../reference/events.md) changes exclude extra inputs. Import columns cannot bind to them; doing so fails boot. Hooks invoked by imports receive their serde defaults.
+
+Browser drafts retain extra inputs alongside ordinary fields, except values excluded as secrets, such as passwords.
 
 ## See also
 

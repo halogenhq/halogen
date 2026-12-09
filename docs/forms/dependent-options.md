@@ -13,13 +13,13 @@ prerequisites:
 filament: Dependent select options
 ---
 
-Offer the options that fit what the user already chose, such as the regions of the country they picked, loaded on the server.
+Load choices from other form values so users can select a region appropriate to their chosen country.
 
-Before you start: this page builds on [`Select`](select.md).
+Before you start: this guide uses [`Select`](select.md).
 
 ## Load options from another field's value
 
-`Select::options_from` takes the column the options depend on and an async function that returns them for its value, as `(value, label)` pairs. A customer's region follows their country:
+Give `Select::options_from` a parent column and an async function returning `(value, label)` pairs:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -71,16 +71,13 @@ async fn regions(country: String) -> laravel::Result<Vec<(&'static str, &'static
 # fn main() {}
 ```
 
-When the user picks **Canada**, the region select loads Canada's provinces. Picking **Germany** leaves it with no options, and since the column is an `Option`, the customer is saved without a region.
+Selecting **Canada** loads its provinces. Selecting **Germany** returns no options; the nullable region can then save empty.
 
-- The function runs on the server, at the panel's field-options route, so it may query the database or call another service.
-- While the parent field is empty, the select offers nothing, and the function isn't called.
-- Shortly after the parent's value changes, the page reloads the options, and drops a choice the reloaded options leave out.
-- The function's argument is the parent's value, typed by its column: a `String` here, an `i64` for a foreign key. An `Option` column's function takes the type inside it, since an empty parent loads nothing.
+The function runs at the server's field-options route and can query a database or service. It receives the parent's typed value, with `Option` unwrapped. An empty parent supplies no options and does not call the function. Parent changes reload choices after a short delay and clear a selection absent from the result.
 
 ## Query the database for the options
 
-The function is ordinary async Rust, so the options can come from your models. For a sub-category select that follows a top-level category select, this one returns the categories under the chosen one:
+Use an ordinary async query to load choices from models:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -97,11 +94,11 @@ async fn subcategories(parent: i64) -> laravel::Result<Vec<(i64, String)>> {
 # fn main() {}
 ```
 
-The query runs as you write it. It isn't narrowed by any resource's [scope](../resources/scoping.md), so narrow it yourself when the options mustn't show records the user may not see. A select that picks a related record by its foreign key, with search and the related resource's scope applied for you, is a [relationship select](relationship-select.md).
+The query runs with the scope you write. Apply access restrictions yourself; a resource's [scope](../resources/scoping.md) is not added automatically. A [relationship select](relationship-select.md) handles related-resource scope and server search when the choice is a foreign key.
 
 ## Depend on several fields
 
-A tuple of up to four columns makes the options depend on all of them. The function then takes a tuple of their values, as in `|(country, region): (String, String)| async move { .. }`, and it runs once every parent has a value:
+Pass a tuple of up to four columns. The function receives their values as a tuple and runs when all parents are filled:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -129,27 +126,27 @@ Select::new(ShippingInput::carrier)
 # ; }
 ```
 
-This example offers express shipping to Ontario and Quebec. A change to either parent reloads the options.
+Here express shipping depends on both country and region. Changing either reloads the choices.
 
 ## What the server checks
 
-A save may only choose among the options of the parent values it writes. The server runs the function again for those values, or on an edit that leaves a parent out, for the record's, and an error on the field refuses any other choice, so nothing is written. An edit may keep both the choice and the parents the record holds, even when the function leaves that choice out.
+On save, the server reruns the options function using submitted parent values or, for omitted edit parents, the record's values. An invalid selection produces a field error and prevents the write. An edit may retain an existing choice when both it and its parents remain unchanged, even if that choice is absent from the returned options.
 
-In a repeater's or a builder's items, the parents are fields of the same item, so each item's options follow that item's values.
+Repeater items and builder blocks resolve parents within the same item.
 
 ## Choose between a dependent select and a live field
 
-A dependent select changes one field's options from another field's value. When a change should do more, such as fill in the shipping country from the chosen customer, use a [live field](live-fields.md), whose server hook reads the form and sets any field. A hook's `set_options` narrows a select's options too, while the save still checks the select's own options. A choice that only shows or hides a field needs no server at all: a [condition](conditions.md) does it in the browser.
+Use a dependent select to load one field's options. Use a [live field](live-fields.md) when a change should also fill values or adjust several fields. A hook's `set_options` can narrow available choices, but the save still validates against the select's configured source. Use a [condition](conditions.md) for visibility decisions that need only form values.
 
 ## Troubleshooting
 
 ### The select never offers anything
 
-The parent field is empty, or the function returns no options for its value. A text parent counts as empty while it holds `""`. Check the value the parent submits: an enum parent submits its serde name, as `"pending"`, not its label.
+Check whether every parent has a value and whether the function returns options. Empty text is an empty parent. Enums submit serde values such as `"pending"`, rather than their labels.
 
 ### The panel doesn't boot after adding `options_from`
 
-The select already has options from `options`, `enum_options` or `option_groups`, or `disable_option_when`, or names its own column as its parent. A select takes its options from one source.
+Remove other option sources and `disable_option_when`; a dependent select has one source. Its own column also cannot be its parent.
 
 ## See also
 
