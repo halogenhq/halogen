@@ -2,7 +2,7 @@
 // elements carry, no `'unsafe-eval'`, no `'unsafe-inline'` but on `style` attributes, and reports to the panel. The panel
 // runs with no violation through every kind of page: the login and password reset, the dashboard's charts, the lists
 // with their widgets, a post's View page and rich editor, a comment's Markdown preview, the asset module's Calendar and
-// the venue's map, the Redirects plugin's list and page with its notice, a custom element of the plugin's module, the
+// the venue's map, the Redirects plugin's list and page, its banner, a custom element of the plugin's module, the
 // Issue wizard, Settings, a 404 and a viewer's 403 inside the layout, the bell's drawer, an action's modal, the import
 // dialog, the collapsed sidebar's menus, a toast and dark mode.
 // A script that the page didn't nonce is refused and reported, and the script that a seeded article keeps never reaches
@@ -98,11 +98,10 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     ]) {
         await visit(page, path);
     }
-    // The Redirects plugin's notice, which its module defines as a custom element and loads like any asset module.
-    await visit(page, '/admin/website/redirects');
-    await expect(
-        page.getByRole('complementary', { name: 'Sidebar' }).getByText('Renamed posts keep their old /posts/ links.'),
-    ).toBeVisible();
+    // The Redirects plugin's banner on a post's edit page, which its module defines as a custom element and loads like
+    // any asset module.
+    await visit(page, '/admin/posts/1/edit');
+    await expect(page.getByText('Renamed posts keep their old /posts/ links.')).toBeVisible();
 
     // A post's View page, and the error page of a post that isn't there, inside the layout.
     const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));

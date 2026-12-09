@@ -161,14 +161,18 @@ const sessions = new Map<string, Cookie[]>();
 /**
  * Logs in as the seeded staff member whose email is `email`: `test@example.com` is the admin, and `editor@`,
  * `author@`, `contributor@`, `moderator@` and `viewer@example.com` have the other roles. All use `password`, and the
- * admin and the editor answer the challenge with their authenticator app.
+ * admin and the editor answer the challenge with their authenticator app. It returns once the renderer has drawn the
+ * dashboard, whose layout listens for the panel's keyboard shortcuts: the document loads before the page's chunk does.
  */
 export async function logIn(page: Page, email = 'test@example.com') {
     const cookies = sessions.get(email);
     if (cookies) {
         await page.context().addCookies(cookies);
         await page.goto('/admin');
-        if (new URL(page.url()).pathname === '/admin') return;
+        if (new URL(page.url()).pathname === '/admin') {
+            await page.getByRole('main').waitFor();
+            return;
+        }
         await page.context().clearCookies();
     }
     await page.goto('/admin/login');
@@ -177,6 +181,7 @@ export async function logIn(page: Page, email = 'test@example.com') {
     await page.getByRole('button', { name: 'Log in' }).click();
     if (SECRETS[email]) await passChallenge(page, email);
     await page.waitForURL('/admin');
+    await page.getByRole('main').waitFor();
     sessions.set(email, await page.context().cookies());
 }
 
