@@ -111,6 +111,7 @@ impl QueuedImport {
     /// Deletes the import's work files and the record of its rows, as a run that finished, that was
     /// cancelled or that another import of the user's stopped from starting leaves them.
     pub async fn discard<U: PanelUser>(&self) -> laravel::Result<()> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         self.forget(&panel).await
     }
@@ -151,6 +152,7 @@ mod tests {
             rows,
             chunk_size: 100,
             disk: None,
+            origin: crate::origin::Origin::default(),
         }
     }
 

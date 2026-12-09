@@ -15,6 +15,7 @@ use super::store::UserDiscussions;
 use crate::database_notifications::NotifiableKey;
 use crate::http::PanelUser;
 use crate::mail::DiscussionEmail;
+use crate::origin::Origin;
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::BoxFuture;
 use crate::schema;
@@ -289,19 +290,26 @@ async fn reachable<U: PanelUser>(
     if !panel.access.check(user).await?.allowed() {
         return Ok(None);
     }
-    let segment = match panel.tenancy.members() {
+    let tenant = match panel.tenancy.members() {
         Some(members) => {
             let Some(tenant) = tenant else {
                 return Ok(None);
             };
-            let Some(segment) = members.segment_of(user, tenant, panel.tenancy.attribute()).await? else {
+            let Some(tenant) = members.membership(user, tenant, panel.tenancy.attribute()).await? else {
                 return Ok(None);
             };
-            Some(segment)
+            Some(tenant)
         }
         None => None,
     };
-    let context = context::stored(panel, user, context_type, key).await?;
+    let segment = tenant.as_ref().map(|tenant| tenant.current.segment.clone());
+    // The queue may run the delivery outside the request's tenant, whose records its resources then
+    // wouldn't reach: the discussion is read under the tenant that the user belongs to.
+    let stored = context::stored(panel, user, context_type, key);
+    let context = match tenant {
+        Some(tenant) => Origin::of(panel, Some(tenant)).scope(stored).await?,
+        None => stored.await?,
+    };
     Ok(context.map(|context| (context, segment)))
 }
 

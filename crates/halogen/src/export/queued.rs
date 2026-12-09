@@ -40,6 +40,7 @@ use super::xlsx;
 use super::{ExportFormat, ExportRequest, Sheet, csv};
 use crate::form::disk;
 use crate::http::PanelUser;
+use crate::origin::Origin;
 use crate::schema::Status;
 use crate::{Notification, NotificationAction};
 
@@ -83,6 +84,10 @@ pub struct QueuedExport {
     ranges: u64,
     /// The disk that holds the parts and the file, or the default disk.
     disk: Option<String>,
+    /// The panel and the tenant of the request that asked for the export, which its jobs and its
+    /// callback enter.
+    #[serde(default)]
+    origin: Origin,
 }
 
 impl QueuedExport {
@@ -103,6 +108,7 @@ impl QueuedExport {
             format,
             ranges: 0,
             disk,
+            origin: Origin::current(),
         }
     }
 
@@ -165,8 +171,10 @@ impl QueuedExport {
         format!("halogen.export.{}", self.resource)
     }
 
-    /// Fails with a `403` when the panel's access rule no longer lets `user` in.
+    /// Enters the panel and the tenant of the request that asked for the export, which a job does
+    /// first, then fails with a `403` when the panel's access rule no longer lets `user` in.
     pub async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         panel.access.check(user).await?.authorize()
     }
@@ -217,8 +225,9 @@ impl QueuedExport {
     }
 
     /// Writes the file from the jobs' parts, and returns the notification that links the user who
-    /// asked for the export to the file.
+    /// asked for the export to the file, under the panel and the tenant that they asked in.
     pub async fn finish<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         let disk = self.disk()?;
         let mut written = 0;
@@ -249,6 +258,7 @@ impl QueuedExport {
 
     /// The notification that tells the user who asked for the export that it failed.
     pub async fn fail<U: PanelUser>(&self) -> laravel::Result<Notification> {
+        self.origin.enter();
         let panel = crate::panel::current::<U>().await?;
         Ok(Notification::new(panel.trans("exports.failed.title", &[]))
             .body(panel.trans("exports.failed.body", &[]))
@@ -394,6 +404,7 @@ mod tests {
             format: ExportFormat::Csv,
             ranges: 3,
             disk: None,
+            origin: Origin::default(),
         };
         assert_eq!(export.chunks(), 3);
         assert_eq!(export.batch_name(), "halogen.export.posts");

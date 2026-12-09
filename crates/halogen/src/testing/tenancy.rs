@@ -36,6 +36,7 @@ impl<U: Authenticatable + Serialize, T> TestPanel<'_, U, T> {
     /// or its route key isn't one label of a host on its tenant domain.
     pub fn tenant<M: Tenant>(self, tenant: &M) -> Self {
         self.rebase(|app, path| tenant_base(app, path, tenant))
+            .keep_tenant(tenant)
     }
 }
 

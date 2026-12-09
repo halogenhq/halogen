@@ -1,3 +1,5 @@
+use std::any::type_name;
+
 use laravel::Application;
 use laravel::http::StatusCode;
 use laravel::testing::{TestRequest, TestResponse};
@@ -8,9 +10,10 @@ use super::{AssertableHalogenPage, AssertsHalogenPages, InteractsWithHalogen, Pa
 use crate::action::DeleteAction;
 use crate::http::PanelUser;
 use crate::http::handlers::resources::visible_schema;
+use crate::panel::Panels;
 use crate::schema::{Filter, Operation};
 use crate::table::TAB;
-use crate::{ModelResource, RecordAbility, Resource};
+use crate::{Admin, ModelResource, RecordAbility, Resource, tenancy};
 
 /// The password that a create's password fields take, longer than any panel's minimum.
 const PASSWORD: &str = "smoke-Test-password-2026";
@@ -21,6 +24,10 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// Asserts that the resource `R` works end to end for `user`, whom its policy allows every ability,
 /// and that it refuses each of the `denied` users what its policy denies them. `factory` creates a
 /// record of the resource's model, as `async || Post::factory().create().await` does.
+///
+/// In a panel with [`tenant`](crate::Panel::tenant)s, every request goes under `user`'s default
+/// tenant, where the panel's login leads them, and `factory` creates its records there, as
+/// `async || Post::factory().recycle(&forge).create().await` does.
 ///
 /// As `user`, the test creates a record with `factory`, and then:
 ///
@@ -60,7 +67,8 @@ const DATES: &str = "1970-01-01..2999-12-31";
 /// # Panics
 ///
 /// Panics, naming the step, when `user` is denied an ability, a page or a write fails, or a denied
-/// user is allowed what the policy denies them or is denied nothing.
+/// user is allowed what the policy denies them or is denied nothing, and in a panel with tenants when
+/// `user` belongs to none.
 pub async fn assert_resource_smoke<'a, R>(
     app: &Application,
     user: &R::User,
@@ -73,7 +81,7 @@ where
     R::Model: Serialize,
 {
     let smoke = Smoke::<R> {
-        app,
+        panel: home(app, user).await?,
         resource: R::default(),
     };
     let record = factory().await?;
@@ -168,13 +176,41 @@ where
     Ok(())
 }
 
+/// The requests to the panel [`Admin`](crate::Admin) of `user`, under their default tenant in a panel
+/// with tenants.
+async fn home<'a, U: PanelUser>(app: &'a Application, user: &U) -> laravel::Result<TestPanel<'a, U>> {
+    let panel = app.halogen::<U>();
+    let admin = laravel::resolve::<Panels>()
+        .await?
+        .find::<U>(Some(type_name::<Admin>()))
+        .ok_or_else(|| laravel::Error::msg("the smoke test runs in the panel `Admin`, which isn't registered"))?;
+    let Some(members) = admin.tenancy.members() else {
+        return Ok(panel);
+    };
+    let segment = members
+        .default_segment(user, admin.tenancy.attribute())
+        .await?
+        .unwrap_or_else(|| panic!("the smoke test runs under its user's default tenant, but they belong to none"));
+    Ok(panel.rebase(|_, path| match admin.tenancy.domain.as_deref() {
+        Some(domain) => {
+            let host = tenancy::domain::host(domain, &segment)
+                .unwrap_or_else(|| panic!("the tenant `{segment}` isn't one label of a host of `{domain}`"));
+            format!("http://{host}{path}")
+        }
+        None => format!(
+            "{path}{}",
+            tenancy::tenant_path(admin.tenancy.route_prefix.as_deref(), &segment)
+        ),
+    }))
+}
+
 /// The smoke test of the resource `R`.
-struct Smoke<'a, R> {
-    app: &'a Application,
+struct Smoke<'a, R: ModelResource> {
+    panel: TestPanel<'a, R::User>,
     resource: R,
 }
 
-impl<R> Smoke<'_, R>
+impl<'a, R> Smoke<'a, R>
 where
     R: ModelResource + Resource<R::User> + Default,
     R::User: PanelUser,
@@ -184,8 +220,8 @@ where
         self.resource.slug()
     }
 
-    fn panel(&self) -> TestPanel<'_, R::User> {
-        self.app.halogen()
+    fn panel(&self) -> TestPanel<'a, R::User> {
+        self.panel.clone()
     }
 
     /// The component of the resource's page `name`, `Create` or `Edit`, or of its list, whose modal
