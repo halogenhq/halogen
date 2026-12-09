@@ -160,7 +160,7 @@ Cuts the text after a number of words, with an ellipsis, and shows the whole tex
 
 ### `line_clamp`
 
-Caps the text at a number of lines, for a long note that would push the rest of the page down.
+Caps the text at a number of lines, when a lengthy note would push the rest of the page down.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;

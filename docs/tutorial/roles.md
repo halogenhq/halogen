@@ -125,7 +125,7 @@ A write that reaches the server from a page opened before the rules changed is r
 psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'staff' WHERE email = 'admin@example.com'"
 ```
 
-Back in the browser, change the product's stock and press **Save changes**. The server asks the policy again and writes nothing. A toast says "Only an admin changes the catalog.", and the edit page the panel goes back to shows its Forbidden page with the same reason, since Olivia may no longer edit the product. Make Olivia an admin again:
+Back in the browser, change the product's stock and press **Save changes**. The server asks the policy again and writes nothing. A toast says "Only an admin changes the catalog.", and the edit page the panel goes back to shows its Forbidden page with the same reason, since Olivia lacks permission to edit the product. Make Olivia an admin again:
 
 ```shell
 psql postgres://postgres@127.0.0.1/shop -c "UPDATE users SET role = 'admin' WHERE email = 'admin@example.com'"

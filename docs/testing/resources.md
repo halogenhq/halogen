@@ -358,7 +358,7 @@ Every request checks the owner record as its page does: `view` as the View page 
 
 ## Test a nested resource
 
-A [nested resource](../resources/nested-resources.md) lives under a record of its parent, which `under::<Parent>(key)` names before the resource's helper. Every helper that follows reaches that parent's records alone: a record of another parent answers `404` from its pages and its actions, and a save sent `from` its list goes back there with the danger toast "The record no longer exists, so nothing was saved.".
+A [nested resource](../resources/nested-resources.md) lives under a record of its parent, which `under::<Parent>(key)` names before the resource's helper. Every helper that follows reaches that parent's records alone: a record of another parent answers `404` from its pages and its actions, and a save sent `from` its list goes back there with the danger toast `The record no longer exists, so nothing was saved.`.
 
 ## Open a create page with values
 
