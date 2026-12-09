@@ -161,17 +161,19 @@ pub mod failures {
     use laravel::prelude::*;
 
     use crate::Panel;
-    use crate::export::{ExportFormat, file_path, owner};
+    use crate::export::{ExportFormat, file_path, origin_owner, owner};
     use crate::http::PanelUser;
     use crate::http::handlers::exports::files::{download, expired, is_id};
     use crate::import::failures_name;
+    use crate::origin::Origin;
     use crate::resource::ResourceAbility;
 
     /// Downloads the rows that an import didn't write, with why: `GET
     /// {panel}/{resource}/imports/{import}/failures`, the link of the notification that the import
-    /// sent. The file sits in the user's own directory for the resource, so that another user's is a
-    /// `404`, as is one of a resource whose records the user may no longer import, even through the
-    /// URL of a resource whose records they may.
+    /// sent. The file sits in the user's own directory for the panel, the tenant and the resource, so
+    /// that another user's is a `404`, as is one of a resource whose records the user may no longer
+    /// import, even through the URL of a resource whose records they may, and one written under
+    /// another tenant or panel, even one that they still reach.
     pub async fn show<U: PanelUser, I: PanelId>(
         panel: Inject<Panel<U, I>>,
         Authenticated(user): Authenticated<U>,
@@ -184,7 +186,11 @@ pub mod failures {
         if !is_id(&import) || !resource.can(&user, ResourceAbility::Import).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&owner(&user), resource.slug(), &failures_name(&import));
+        let path = file_path(
+            &origin_owner(&owner(&user), &Origin::current()),
+            resource.slug(),
+            &failures_name(&import),
+        );
         let files_disk = importer.file_disk().or(panel.files_disk.as_deref());
         if let Some(expired) = expired(&panel, &path) {
             return Ok(expired);

@@ -10,10 +10,12 @@
 //! the request was under, and the URLs that the work builds lead under it.
 
 use std::future::Future;
+use std::sync::Arc;
 
 use laravel::context::{self, Context};
 use serde::{Deserialize, Serialize};
 
+use crate::http::PanelUser;
 use crate::panel::{AnyPanel, CURRENT, CURRENT_URL};
 use crate::tenancy::{Identified, Routing};
 
@@ -63,6 +65,20 @@ impl Origin {
         }
     }
 
+    /// The panel's URL and the tenant's key, as one text, which names the origin's place among the
+    /// panels and their tenants.
+    pub(crate) fn place(&self) -> String {
+        let tenant = self
+            .tenant
+            .as_ref()
+            .map(|tenant| crate::activity_log::key_text(&tenant.key));
+        format!(
+            "{} {}",
+            self.panel_url.as_deref().unwrap_or_default(),
+            tenant.unwrap_or_default()
+        )
+    }
+
     /// Keeps the origin in the current context's hidden values, as its request did: what a job does
     /// first, in the context that the queue gave it.
     pub(crate) fn enter(&self) {
@@ -78,6 +94,28 @@ impl Origin {
         if let Some(tenant) = &self.tenant {
             tenant.enter();
         }
+    }
+
+    /// Enters the origin, then checks that `user` may still work in it, as a request would: the
+    /// panel's access rule, and under a tenant, that they still belong to the tenant and may open it.
+    /// A queued run's, an import's or an export's job checks it before it reads or writes anything,
+    /// since the user may have lost either since the request queued it; a `403` otherwise.
+    pub(crate) async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<Arc<AnyPanel<U>>> {
+        self.enter();
+        let panel = crate::panel::current::<U>().await?;
+        panel.access.check(user).await?.authorize()?;
+        if let Some(tenant) = &self.tenant {
+            let key = crate::activity_log::key_text(&tenant.key);
+            let members = panel.tenancy.members().ok_or_else(|| laravel::abort(403))?;
+            if members
+                .membership(user, &key, panel.tenancy.attribute())
+                .await?
+                .is_none()
+            {
+                return Err(laravel::abort(403));
+            }
+        }
+        Ok(panel)
     }
 
     /// Runs `work` with the origin in the current context's hidden values, then puts back the origin

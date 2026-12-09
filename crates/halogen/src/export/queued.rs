@@ -20,10 +20,11 @@
 //! A `Queueable` can't be generic, so `#[halogen::resource]` generates the batch's job and callback
 //! for each resource in the host crate, which keeps `halogen` free of a database driver. Each job
 //! checks the panel's access rule and the policy's `export` ability again before it reads its
-//! records. The file sits in a directory of its user's own for the resource it came from, which only
-//! their download through that resource reaches: the notification that links to it is theirs alone,
-//! and a user who may no longer list the resource's records can't reach it through another
-//! resource's URL.
+//! records. The file sits in a directory of its user's own for the panel, the tenant and the resource
+//! it came from, which only their download through that resource, in that panel and under that
+//! tenant, reaches: the notification that links to it is theirs alone, a user who may no longer list
+//! the resource's records can't reach it through another resource's URL, and one who left the tenant
+//! can't reach it under another that they still belong to.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -112,6 +113,11 @@ impl QueuedExport {
         }
     }
 
+    /// The directory of the export's files: its user's under the panel and the tenant that they asked in.
+    fn directory(&self) -> String {
+        origin_owner(&self.owner, &self.origin)
+    }
+
     /// What the user asked of the export: the list's query, whose search, filters, tab and sort
     /// select the records, and the selection's keys, if any.
     pub fn request(&self) -> &ExportRequest {
@@ -172,11 +178,10 @@ impl QueuedExport {
     }
 
     /// Enters the panel and the tenant of the request that asked for the export, which a job does
-    /// first, then fails with a `403` when the panel's access rule no longer lets `user` in.
+    /// first, then fails with a `403` when the panel's access rule no longer lets `user` in, or they
+    /// no longer belong to the tenant.
     pub async fn authorize<U: PanelUser>(&self, user: &U) -> laravel::Result<()> {
-        self.origin.enter();
-        let panel = crate::panel::current::<U>().await?;
-        panel.access.check(user).await?.authorize()
+        self.origin.authorize(user).await.map(drop)
     }
 
     /// Writes the part of the job `chunk`: the rows of the records of `pages`, as they come. `record`
@@ -239,7 +244,7 @@ impl QueuedExport {
                 .unwrap_or_default();
         }
         let name = format!("{}.{}", self.id, self.format.extension());
-        let path = file_path(&self.owner, &self.resource, &name);
+        let path = file_path(&self.directory(), &self.resource, &name);
         match self.format {
             ExportFormat::Csv => disk.write_stream(&path, self.csv(disk.clone())).await?,
             #[cfg(feature = "xlsx")]
@@ -268,7 +273,7 @@ impl QueuedExport {
     /// Deletes the jobs' parts, once every job has run, whether the export finished or not.
     pub async fn clean_up(&self) -> laravel::Result<()> {
         self.disk()?
-            .delete_directory(&work_directory(&self.owner, &self.resource, &self.id))
+            .delete_directory(&work_directory(&self.directory(), &self.resource, &self.id))
             .await
     }
 
@@ -324,21 +329,21 @@ impl QueuedExport {
     fn keys_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.keys",
-            work_directory(&self.owner, &self.resource, &self.id)
+            work_directory(&self.directory(), &self.resource, &self.id)
         )
     }
 
     fn part_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.part",
-            work_directory(&self.owner, &self.resource, &self.id)
+            work_directory(&self.directory(), &self.resource, &self.id)
         )
     }
 
     fn rows_path(&self, chunk: u64) -> String {
         format!(
             "{}/{chunk:06}.rows",
-            work_directory(&self.owner, &self.resource, &self.id)
+            work_directory(&self.directory(), &self.resource, &self.id)
         )
     }
 }
@@ -369,6 +374,14 @@ fn changed_columns() -> laravel::Error {
 /// one path segment.
 pub(crate) fn owner<U: Authenticatable>(user: &U) -> String {
     hex(&serde_json::to_string(&user.auth_id()).unwrap_or_default())
+}
+
+/// The directory of the files that `owner` exports or imports under `origin`, the panel and the
+/// tenant of the request that asks: their own directory, then one of the panel's URL and the tenant's
+/// key, so that a download through another panel or under another tenant, which the user may still
+/// reach, finds nothing.
+pub(crate) fn origin_owner(owner: &str, origin: &Origin) -> String {
+    format!("{owner}/{}", hex(&origin.place()))
 }
 
 /// The path of the file `name` that `owner` exported or imported through the resource `resource`, on
@@ -408,7 +421,8 @@ mod tests {
         };
         assert_eq!(export.chunks(), 3);
         assert_eq!(export.batch_name(), "halogen.export.posts");
-        assert_eq!(export.keys_path(2), "halogen-files/3432/706f737473/01J/000002.keys");
+        // Queued outside a request, the export's place among the panels and tenants is empty, in hex `20`.
+        assert_eq!(export.keys_path(2), "halogen-files/3432/20/706f737473/01J/000002.keys");
     }
 
     #[test]

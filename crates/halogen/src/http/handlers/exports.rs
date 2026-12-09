@@ -194,9 +194,10 @@ pub mod files {
 
     use crate::Panel;
     use crate::events::{ExportDownloaded, dispatch_security};
-    use crate::export::{ExportFormat, file_path, owner};
+    use crate::export::{ExportFormat, file_path, origin_owner, owner};
     use crate::form::disk;
     use crate::http::PanelUser;
+    use crate::origin::Origin;
     use crate::resource::ResourceAbility;
     use crate::schema::PageComponent;
     use crate::schema::props::PageError;
@@ -220,7 +221,7 @@ pub mod files {
         if !resource.can(&user, ResourceAbility::Export).await? {
             return Err(laravel::abort(404));
         }
-        let path = file_path(&owner(&user), resource.slug(), &file);
+        let path = file_path(&origin_owner(&owner(&user), &Origin::current()), resource.slug(), &file);
         if let Some(expired) = expired(&panel, &path) {
             return Ok(expired);
         }

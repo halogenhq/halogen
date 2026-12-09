@@ -574,16 +574,15 @@ impl QueuedImport {
     }
 
     /// Writes the rows of the job `chunk` as `user` for the workflow's run `run`, once the panel's
-    /// access rule and the policy's import ability let them in, and keeps those that fail for the
+    /// access rule, the user's membership of the tenant and the policy's import ability let them in,
+    /// and keeps those that fail for the
     /// finish. A row that an earlier try of the chunk wrote is skipped, and a cancelled run writes
     /// nothing more.
     pub async fn run_chunk<U: PanelUser>(&self, run: RunId, user: &U, chunk: u64) -> laravel::Result<()> {
         if workflow::is_cancelled(run).await? {
             return Ok(());
         }
-        self.origin.enter();
-        let panel = crate::panel::current::<U>().await?;
-        panel.access.check(user).await?.authorize()?;
+        let panel = self.origin.authorize(user).await?;
         let resource = &**panel.find(&self.resource)?;
         let importer = resource.importer().ok_or_else(|| laravel::abort(404))?;
         if !resource.can(user, ResourceAbility::Import).await? {
@@ -701,11 +700,19 @@ impl QueuedImport {
     }
 
     fn work_directory(&self) -> String {
-        work_directory(&self.owner, &self.resource, &self.id)
+        work_directory(
+            &export::origin_owner(&self.owner, &self.origin),
+            &self.resource,
+            &self.id,
+        )
     }
 
     fn failures_file(&self) -> String {
-        file_path(&self.owner, &self.resource, &failures_name(&self.id))
+        file_path(
+            &export::origin_owner(&self.owner, &self.origin),
+            &self.resource,
+            &failures_name(&self.id),
+        )
     }
 }
 

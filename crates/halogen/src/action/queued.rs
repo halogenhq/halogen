@@ -291,18 +291,17 @@ struct Outcomes {
 }
 
 /// Runs `run`, the part of a queued run that the job `chunk` runs (see [`QueuedRun::chunk`]), as
-/// `user` under the panel and the tenant of the request that ran the action, once the panel's access rule still lets them in, through the same path as a run during
-/// the request, and keeps what it did with each record for the run's notification. A record that
-/// fails or is skipped is counted, not an error of the job.
+/// `user` under the panel and the tenant of the request that ran the action, once the panel's
+/// access rule still lets them in and they still belong to the tenant, through the same path as a
+/// run during the request, and keeps what it did with each record for the run's notification. A
+/// record that fails or is skipped is counted, not an error of the job.
 ///
 /// # Errors
 ///
-/// Fails when the user lost access to the panel, the resource or the action is gone, or the cache
-/// can't keep the outcomes.
+/// Fails when the user lost access to the panel or the tenant, the resource or the action is gone,
+/// or the cache can't keep the outcomes.
 pub async fn run_chunk<U: PanelUser>(user: &U, run: &QueuedRun, chunk: u64) -> laravel::Result<()> {
-    run.origin.enter();
-    let panel = crate::panel::current::<U>().await?;
-    panel.access.check(user).await?.authorize()?;
+    let panel = run.origin.authorize(user).await?;
     laravel::context::add_hidden(RUNNING, true);
     laravel::context::add_hidden(crate::activity_log::BATCH, run.id.clone());
     let resource = panel.find(&run.resource)?;
