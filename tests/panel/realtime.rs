@@ -12,7 +12,7 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::staff;
+use crate::support::{forge, staff};
 
 /// The application as it runs with Reverb.
 fn with_reverb() -> Application {
@@ -29,9 +29,10 @@ fn with_reverb() -> Application {
         .create()
 }
 
-/// The panel's answer to `user`'s subscription to the private channel `channel`.
+/// The answer of The Forge's endpoint, under the panel, to `user`'s subscription to the private
+/// channel `channel`.
 async fn subscribe(app: &Application, user: &User, channel: &str) -> TestResponse {
-    app.post("/admin/broadcasting/auth")
+    app.post("/admin/forge/broadcasting/auth")
         .json(json!({ "socket_id": "1234.5678", "channel_name": format!("private-{channel}") }))
         .acting_as_staff(user)
         .await
@@ -51,7 +52,7 @@ async fn the_page_reaches_reverb_and_its_policy_lets_it_connect(app: Application
             "wsHost": "ws.theforge.test",
             "wsPort": 443,
             "forceTls": true,
-            "authEndpoint": "/admin/broadcasting/auth",
+            "authEndpoint": "/admin/forge/broadcasting/auth",
         }),
     )
     .equals("resource.table.live", json!({}));
@@ -65,7 +66,7 @@ async fn the_page_reaches_reverb_and_its_policy_lets_it_connect(app: Application
         "groups",
     ] {
         let state = live.get(prop).unwrap_or_else(|| panic!("`{prop}` is live: {live:?}"));
-        assert_eq!(state.listeners[0].channel.name, "halogen.admin.posts", "{prop}");
+        assert_eq!(state.listeners[0].channel.name, "halogen.admin.forge.posts", "{prop}");
         assert_eq!(state.listeners[0].events, ["RecordsChanged"], "{prop}");
         assert_eq!(state.throttle, Some(2000), "{prop}");
     }
@@ -96,8 +97,10 @@ async fn without_reverb_the_page_connects_to_nothing_and_lists_poll(app: Applica
 
 #[laravel::test(app = with_reverb)]
 async fn a_resources_channel_follows_its_policy(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let response = subscribe(&app, &editor, "halogen.admin.posts").await;
+    let channel = |resource: &str| format!("halogen.admin.{}.{resource}", forge.slug);
+    let response = subscribe(&app, &editor, &channel("posts")).await;
     response.assert_ok();
     let grant: Value = response.json();
     assert!(
@@ -109,15 +112,13 @@ async fn a_resources_channel_follows_its_policy(app: Application) -> laravel::Re
 
     // A cluster's resource is named by its slug, its `/` written `;`.
     let author = staff(Role::Author).await?;
-    subscribe(&app, &author, "halogen.admin.website;redirects")
+    subscribe(&app, &author, &channel("website;redirects"))
         .await
         .assert_forbidden();
-    subscribe(&app, &editor, "halogen.admin.website;redirects")
+    subscribe(&app, &editor, &channel("website;redirects"))
         .await
         .assert_ok();
-    subscribe(&app, &editor, "halogen.admin.unknown")
-        .await
-        .assert_forbidden();
+    subscribe(&app, &editor, &channel("unknown")).await.assert_forbidden();
     Ok(())
 }
 

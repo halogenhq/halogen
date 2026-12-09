@@ -203,9 +203,9 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
     broadcasts.assert_draft_not_synced::<PostResource, User>(post.id, Post::content);
     assert_eq!(CollaborationDraft::query().count().await?, 0);
 
-    let channel = format!("private-halogen-collaboration.admin.posts.{}.content", post.id);
+    let channel = format!("private-halogen-collaboration.admin.forge.posts.{}.content", post.id);
     let subscribe = |user: &User| {
-        app.post("/admin/broadcasting/auth")
+        app.post("/admin/forge/broadcasting/auth")
             .json(json!({ "socket_id": "1234.5678", "channel_name": channel }))
             .acting_as_staff(user)
     };

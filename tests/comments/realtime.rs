@@ -33,7 +33,8 @@ fn assert_follows_comments(page: &AssertableHalogenPage, prop: &str) {
         state
             .listeners
             .iter()
-            .any(|listener| listener.channel.name == "halogen.admin.comments" && listener.events == ["RecordsChanged"]),
+            .any(|listener| listener.channel.name == "halogen.admin.forge.comments"
+                && listener.events == ["RecordsChanged"]),
         "{prop}: {state:?}"
     );
 }
