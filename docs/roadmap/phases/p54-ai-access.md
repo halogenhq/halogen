@@ -1,12 +1,12 @@
 # P54: AI access
 
 - **Status:** todo
-- **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen if U37 hasn't merged, and about 3 d for T54.7
+- **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen, and about 3 d for T54.7
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
 - **Milestone:** M6 (D56, which brought it back into v1 after D53)
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)
-- **Upstream:** U35 (request-guard hooks), U36 (personal access tokens), U37 (the OAuth 2.1 authorization server, whose pull request Halogen writes first, D48). None gates the phase: each task uses the framework's API if its ask has merged when the task starts, and Halogen's own on the public API otherwise (D38's first case), records which in the ask's row, and moves to the framework's as each lands.
+- **Upstream:** none. The token store, the authorization server and the resource server's challenges are Halogen's own on laravel-rust's public API (D38, D48); U35–U37 record why.
 - **Priority:** must-v1 (the maintainer's decisions of 2026-12-05, D46 and D56)
 - **Goal:** an AI client signs in as a user of the panel, through a personal access token the user creates, through OAuth 2.1 as MCP's authorization spec profiles it, or through an organization's identity provider by MCP's Enterprise-Managed Authorization extension, and its credential carries scopes that narrow, and never widen, what the user may do (D48, D49). Filament and Nova have nothing in core; their community MCP plugins hand-roll hashed tokens, and guava's says OAuth is "not supported yet". Avo sells OAuth with per-resource consent as a paid add-on.
 
@@ -28,9 +28,9 @@
 
 **T54.2 notes**
 - **Store:** host-generated, as P13's notifications and P53's log keep `halogen` driver-free. `#[halogen::access_token(user = User)]` on the host's model implements the store with typed queries; `halogen:install --ai` writes the model and the `halogen_access_tokens` migration: a ULID `id`; `user_id` of the user's key type, deleted with the user; `name`; `token_hash` (SHA-256, hex); `scopes` JSON; `expires_at`; `last_used_at`, written at most once a minute and never failing the request; `revoked_at`; `created_at`; indexes on `token_hash` and `(user_id, created_at)`.
-- **Format, as #268 designed it,** so that moving to the framework's tokens (U36) keeps issued tokens valid: `{prefix}{the row's ID}{40 random characters}{a CRC32 of both}`, one string that secret scanners match by prefix and check offline. `Mcp::token_prefix("forge_")` sets the prefix; the default is `halogen_`. The guard reads the ID, loads the row by key and compares the hash of the random part in constant time.
+- **Format, as #268 designed it,** the format Taylor Otwell's closed pull request chose for laravel-rust (U36): `{prefix}{the row's ID}{40 random characters}{a CRC32 of both}`, one string that secret scanners match by prefix and check offline. `Mcp::token_prefix("forge_")` sets the prefix; the default is `halogen_`. The guard reads the ID, loads the row by key and compares the hash of the random part in constant time.
 - **Never stored or logged in plain text:** the plain text exists only in the response that creates the token, which is `Cache-Control: no-store` and kept out of Inertia's history (encrypted history, D12, and `dontRemember`).
-- **When U36 lands,** the store becomes the framework's `PersonalAccessToken` with the scopes as its abilities, and Halogen's model, migration and guard go (D36).
+- **Halogen's own (D38):** laravel-rust has no personal access tokens, and upstream closed #268, so the store, the model and the guard are permanent.
 
 **T54.4 notes**
 - **Challenges:** a request to `{panel}/mcp` without a valid credential gets `401` with `WWW-Authenticate: Bearer resource_metadata="{url}/.well-known/oauth-protected-resource{panel}/mcp", scope="read"`, never the login redirect. A credential that lacks a scope gets `403` with `error="insufficient_scope"` and the scope it needs.
@@ -38,14 +38,11 @@
 - **Audience (RFC 8707):** an OAuth access token is accepted only when its audience is this panel's MCP URL. A token issued for another resource, or the panel's session cookie, is refused: no token passthrough.
 - **Origin:** a request whose `Origin` isn't the panel's own or one of `Mcp::allowed_origins([..])` gets `403`, as MCP's transport requires against DNS rebinding.
 - **Throttles:** per address before authentication (P46 T46.2's buckets), and per credential after (P55 T55.6).
-- **On the framework's guards:** once U35's hooks land, the resource server is a `RequestGuard` behind `Authenticate::via`, whose `unauthenticated` answers these challenges. Until then the MCP route authenticates itself with the same store, which the public API allows: Halogen's tools take the user as a value, as its handlers already do.
+- **Its own authentication (D38):** the MCP route authenticates itself with the same store, which the public API allows: Halogen's tools take the user as a value, as its handlers already do. The request-guard hooks that would let a `RequestGuard` shape these challenges are other contributors' open pull requests (U35).
 
 **T54.5 notes**
-- **Upstream first, then Halogen's own (D48).** Halogen opens U37's pull request ahead of P54, from the draft `oauth-authorization-server.body.md`, with the design and tests below. When this task starts:
-  - **U37 has merged:** the panel turns on the framework's server with `Mcp::oauth()`, and this task adds the consent screen and the MCP profile's settings on it.
-  - **Upstream declined it or hasn't merged it:** Halogen builds the same server in `crates/halogen/src/ai/oauth/` on laravel-rust's public API (D38's first case), from the pull request's design and tests, and `Mcp::oauth()` turns it on. Its store is host-generated, as T54.2's is: `#[halogen::oauth_store(user = User)]` on the host's model, and `halogen:install --ai` writes the clients, consents, authorization codes and tokens tables, each secret stored as a SHA-256 hash. When U37 lands, Halogen moves to the framework's server and deletes its own (D36).
-  - The task records which case holds in U37's row.
-- **Its shape, either way,** as OAuth 2.1, MCP 2026-07-28's authorization spec and its security guidance require:
+- **Halogen's own (D38, D48).** laravel-rust has no authorization server and takes no such feature from outside (U37), so Halogen builds it in `crates/halogen/src/ai/oauth/` on laravel-rust's public API, and `Mcp::oauth()` turns it on. Its store is host-generated, as T54.2's is: `#[halogen::oauth_store(user = User)]` on the host's model, and `halogen:install --ai` writes the clients, consents, authorization codes and tokens tables, each secret stored as a SHA-256 hash.
+- **Its shape,** as OAuth 2.1, MCP 2026-07-28's authorization spec and its security guidance require:
   - authorization code with PKCE (`S256`) only, no implicit or password grant;
   - client registration by Client ID Metadata Documents: an HTTPS `client_id` URL whose metadata the server fetches with a dedicated `laravel::http::client` client whose transport refuses private, loopback and link-local addresses and follows no redirect, with size and time caps and a cache, against SSRF; Dynamic Client Registration (RFC 7591) only when the host enables it, as a fallback;
   - RFC 8414 server metadata at `/.well-known/oauth-authorization-server{panel}`, the RFC 8707 `resource` parameter required and bound to the token's audience, and the RFC 9207 `iss` parameter on every authorization response;
@@ -71,7 +68,7 @@
 - **The user:** the issuer and `sub` link to an existing user through T54.5's host-generated store; the first time, the `email` claim matches a user whose email is verified, as the extension's account linking describes. A subject that matches no user is refused and never created, and the panel's access check runs as it does at login.
 - **The grant:** the ID-JAG's `scope` read as T54.1's scopes, unknown ones dropped, and the response names what was granted. The access token is short-lived and audience-restricted to the panel's MCP URL (the extension's section 5.1), with no refresh token (the draft's section 4.4.4): the client asks the IdP for a new ID-JAG. D49 holds: the user's policies cap whatever the IdP grants.
 - **Revocation and events:** the account page lists the connection among the connected clients, marked with its IdP, and Revoke, by the user or an admin (T54.3), revokes its tokens; whether another ID-JAG is issued is the IdP's policy. A grant dispatches `AiClientAuthorized` with the issuer, and a refused ID-JAG `AiGrantRefused` with the issuer and the reason, never the assertion (T46.4, T54.6). The token endpoint's throttles apply (T54.5).
-- **Upstream:** U37's pull request includes the JWT bearer grant with the ID-JAG profile, and Halogen's own server includes it otherwise (D48).
+- **In Halogen's server:** the JWT bearer grant with the ID-JAG profile is part of T54.5's server (D48).
 - **Tests, since The Forge has no place for it:** crate unit tests check each validation rule against keys that the test generates; `examples/demo/tests/panel/enterprise_authorization.rs` turns the grant on for its own application through the config section (`with_env`), with a fixture identity provider whose JWKS `laravel::http::client`'s fakes serve, and runs it end to end for the seeded staff.
 
 **Demo**

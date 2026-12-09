@@ -22,7 +22,7 @@ The maintainer decided on 2026-12-05 that Halogen keeps going independently, und
 
 Two rules follow:
 - **Standards, not Halogen-only protocols:** MCP 2026-07-28, MCP Apps, OAuth 2.1 as MCP's authorization spec profiles it, and the AI SDK's UI message stream, so any MCP host and client works with a Halogen panel.
-- **On the framework's own facilities:** MCP, tokens, OAuth and AI go to laravel-rust first (D38), and Halogen moves onto each as it lands. Halogen never competes with the framework: a first-party admin and Halogen would share its base.
+- **On the framework's own facilities where they exist:** the framework's maintainers are building its MCP (#321) and its AI SDK (#909), and the phase that needs one builds on it if it has shipped when the phase starts; tokens and OAuth are Halogen's own (D38, D48). Halogen never competes with the framework: a first-party admin and Halogen would share its base.
 
 The research behind D46–D52 is `docs/research/ai-and-mcp-2026-12-05.md`.
 
@@ -153,7 +153,7 @@ A table searches and sorts the same way on Postgres, MySQL, MariaDB and SQLite (
 - **SQLite's large-table search is FTS5,** with the `unicode61` tokenizer and `remove_diacritics`, so P40's full-text mode works on every engine (U30).
 - **NULLs sort last in both directions** on every engine, emulated where an engine has no `NULLS LAST` (U22), and a column overrides it with `sort_nulls(Nulls::First)`.
 
-Users of a production target see one behaviour, and a test on one engine means the same on the others (P45). What laravel-rust's public builder lacks for this is asked upstream first (D38).
+Users of a production target see one behaviour, and a test on one engine means the same on the others (P45). What laravel-rust's public builder lacks for this, Halogen builds with it where it can (D38): the NULL order, FTS5 on SQLite and exact search are Halogen's own, and SQLite's Unicode folding waits on U23, which the public API can't register.
 
 The maintainer decided this on 2026-12-04 (the v1 audit's open decisions 8 and 9, the NULL order delegated to Halogen).
 
@@ -282,7 +282,7 @@ Each panel can serve a Model Context Protocol server at `{panel}/mcp`, in core a
 - **A few generic tools, not one per resource:** `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model chooses tools worse past 30–50 of them (`docs/research/ai-and-mcp-2026-12-05.md`, section 5), and a tool per resource and operation grows with the panel. `describe-resources` returns each reachable resource's fields, filters, sorts and actions, with the JSON Schemas of their inputs generated from the typed forms and action inputs (D26).
 - **Listed per caller:** `tools/list` holds only the tools the credential's scopes and the user's policies allow, which the spec permits (it may vary by credentials, never by connection).
 - **The panel's own code path:** a tool runs the resource's query scope, projection, validation, transaction, write events and action handlers. It is another door into the same handlers, not a second implementation, so a fix or a policy applies to both.
-- **On the framework's MCP:** P55 builds on laravel-rust's `mcp` feature once it lands (U33). Until then it mounts rmcp 3.x, the Tier 1 Rust SDK, with laravel-rust's public API, carrying the request's context into rmcp's tasks with `Context::scope` (D38's first case), and moves to the framework's API when it lands.
+- **On the framework's MCP if it has shipped:** the framework's maintainers are building an `mcp` feature (#321 on #320, U33). If it has shipped when P55 starts, P55 builds on it; otherwise P55 mounts rmcp 3.x, the Tier 1 Rust SDK, with laravel-rust's public API, carrying the request's context into rmcp's tasks with `Context::scope`, as Halogen's own (D38).
 
 This supersedes D34's MCP gateway, which was not in v1 "because it exposes real permissions to prompt-injected agents and needs its own token and scope design". D48 is that design and D49 bounds what an agent can do; leaving the server out was the alternative, and the maintainer chose to answer the risk instead.
 
@@ -297,13 +297,12 @@ An AI client always acts as a user of the panel, never as a service account, thr
   - Halogen is the resource server: RFC 9728 protected-resource metadata, RFC 8707 audience validation, `WWW-Authenticate` challenges with `resource_metadata` and `scope`, 403 `insufficient_scope` for step-up, `Origin` validation, and no token issued for anything else accepted or passed on.
   - The authorization server registers clients by Client ID Metadata Documents, and by Dynamic Client Registration only as a fallback, since 2026-07-28 deprecates it. It checks the RFC 9207 issuer and asks the user's consent on a panel page that names the client, its redirect URI and the scopes, where the user can narrow them; the user revokes a client on the same account page.
   - **Enterprise-managed authorization:** the authorization server also takes MCP's Enterprise-Managed Authorization extension (`io.modelcontextprotocol/enterprise-managed-authorization`, Stable, revision 2026-07-28). An organization's identity provider issues an Identity Assertion JWT Authorization Grant, which the client exchanges through the RFC 7523 JWT bearer grant with no consent screen, since the IdP's policy grants the access. Halogen trusts only the issuer the deploy configures, links the assertion's subject to an existing user and never creates one, issues no refresh token, and caps the grant with the user's policies (D49), as for any credential (P54 T54.7).
-- **Upstream first (D38).** laravel-rust 0.2.0 has neither, only `RequestGuard`:
-  - Personal access tokens are U36, which revives Taylor Otwell's own #268, closed with its base branch. Halogen can build them correctly with the public API, a host-generated token store and its own guard, so it ships them meanwhile (D38's first case) and moves to the framework's when they land.
-  - The authorization server is U37. Halogen first writes it as the upstream pull request, so every laravel-rust application gets the same server. If upstream declines it, or hasn't merged it when P54 runs, Halogen builds its own on laravel-rust's public API (D38's first case), and moves to the framework's when it lands, deleting its own (D36).
-  - Either way the server is written from the specifications, since no maintained Rust OAuth server library covers MCP's profile (oxide-auth's last release is 0.6.1, of 2024-06-02): OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 9728, RFC 8707 audiences, RFC 9207's `iss`, Client ID Metadata Documents with Dynamic Client Registration only as a fallback, and the consent screen in the panel. The MCP conformance suite's authorization-server scenarios run against it in CI.
-  - The resource server's challenges need U35's request-guard hooks. Until they land, Halogen's MCP route answers its own challenges, which the public API allows.
+- **Halogen's own (D38).** laravel-rust has neither, only `RequestGuard`:
+  - Personal access tokens are Halogen's: a host-generated token store and its own guard, all public API, in the token format of Taylor Otwell's #268, which upstream closed with its base branch (U36).
+  - The authorization server is Halogen's, built on laravel-rust's public API; nothing upstream offers one (U37). It is written from the specifications, since no maintained Rust OAuth server library covers MCP's profile (oxide-auth's last release is 0.6.1, of 2024-06-02): OAuth 2.1 with PKCE, RFC 8414 metadata, RFC 9728, RFC 8707 audiences, RFC 9207's `iss`, Client ID Metadata Documents with Dynamic Client Registration only as a fallback, and the consent screen in the panel. The MCP conformance suite's authorization-server scenarios run against it in CI.
+  - The resource server answers its own challenges, which the public API allows; the request-guard hooks that would shape them are other contributors' open pull requests (U35).
 
-The maintainer decided the two credentials and upstream first on 2026-12-05, and later that day that Halogen builds its own authorization server when U37 hasn't merged, so no part of v1 waits for U37, and that enterprise-managed authorization is in v1.
+The maintainer decided the two credentials on 2026-12-05, with enterprise-managed authorization among them, and on 2026-12-09 that the token store and the authorization server are Halogen's own for good (D38).
 
 ### D49: What an AI client may do
 
@@ -347,20 +346,20 @@ The panel ships an AI chat in core, free, off until the host configures a provid
 - **The same tools and rules as MCP:** the assistant calls the MCP server's tools in the process, as the logged-in user with their session, under D49: the policies, the resources' AI access, the field rules, the confirmation of destructive work (shown as the panel's own confirmation modal), the rate limits and the origin ("via the assistant").
 - **Generative UI** (D50) appears in the conversation and opens as a screen.
 - **A standard stream:** the AI SDK's UI message stream over laravel-rust's streamed responses, read by `@ai-sdk/react`'s `useChat`. Inertia has no streaming chat primitive (D33), and the protocol is documented for custom servers, typed per tool and emitted by Laravel's own AI SDK. AG-UI was the alternative; its React layer is CopilotKit's.
-- **The provider layer:** rig-core, the maintained multi-provider crate, behind Halogen's configuration and out of its public API, until laravel-rust ships an official AI package (U41); then Halogen switches to it and drops rig-core (D38's first case, D36). Neither Anthropic nor OpenAI publishes a Rust SDK yet.
+- **The provider layer:** the framework's AI SDK, which Taylor Otwell is building (#909, U41: agents, tools with approvals, structured output, conversations, fakes, and streams in the AI SDK's UI message format), if it has shipped when P56 starts. Otherwise rig-core, the maintained multi-provider crate, behind an internal trait shaped like #909's agents, tools, streams and approvals, out of Halogen's public API (D38).
 - **Conversations are the user's:** stored per user in a host-generated table, never shown to others, and pruned by `halogen:prune`. The docs say what reaches the provider: the user's messages and the results of the tools it calls.
 - **Cost:** a per-user rate limit and a daily token budget that the host sets.
 
 The research's "AI query bar" is this assistant, opened from the command palette (P42).
 
-The maintainer decided the assistant in core on the host's provider on 2026-12-05, and the same day rig-core until the framework's AI package, then the switch. Halogen supports that package upstream with a comment on #799, posted after the maintainer reviews its draft (U41).
+The maintainer decided the assistant in core on the host's provider on 2026-12-05. The provider layer follows D38 since 2026-12-09: the framework's AI SDK once it ships, rig-core otherwise.
 
 ### D52: Dev-time MCP for coding agents
 
 Coding agents get Halogen's context through MCP while a developer builds a panel (P57). It is local-only (stdio), read-only, and fails closed outside `local` and `testing`, as Laravel Boost does.
 
 - **What it serves:** a search of Halogen's version-matched docs that the crate bundles (P19 T19.2); each resource's declaration (fields, columns, filters, actions and the policy matrix); the schema a page emits for a role (P41 T41.4); `halogen:doctor`'s report (P41 T41.1); and the bundled agent skill.
-- **On rmcp first, then the framework's MCP and Laravel Boost:** the tools run on Halogen's own local server, over rmcp's stdio transport behind `halogen:mcp` until the framework's MCP lands (U33), then through it, until Boost lets a package add tools to its server. Halogen's guideline and skill ship as Boost package resources once Boost takes them, as PHP packages ship theirs (U39, U40); until then `halogen:install --agents` writes the skill (D38's first case).
+- **On the framework's MCP if it has shipped, rmcp otherwise:** the tools run on Halogen's own local server, over rmcp's stdio transport behind `halogen:mcp`, or through the framework's MCP if it has shipped when P57 runs (U33, D38). Laravel Boost isn't part of the framework (#571 was closed, U39), so `halogen:install --agents` writes Halogen's skill.
 - **Never records:** the dev server reads code, schema and configuration. Records go only through the runtime server, under D48 and D49.
 
 The maintainer decided on 2026-12-05 that dev-time MCP is in v1, and the same day that it runs early, in wave I after P41's doctor: it needs nothing else that isn't done, and only its move onto the framework's MCP and Boost (P57 T57.5) waits for upstream.
@@ -571,20 +570,24 @@ UI SDK's agent bridge (`createAgent`, `agentTools`, WebMCP's `registerTools`, `a
 
 ## Framework gaps
 
-### D38: Upstream first
+### D38: Halogen owns what the framework lacks
 
-When Halogen needs something laravel-rust lacks, the ask goes upstream first: an issue and a pull request on `laravel/rust-framework`, once a search shows that neither exists. Then:
-- **Halogen can implement it correctly with laravel-rust's public API,** with no internals (`#[doc(hidden)]` or `__`-prefixed items) and no hacks: Halogen ships its own implementation, and moves to the framework's API when that lands, deleting its own (D36).
-- **It can't be done cleanly:** the v1 work that needs it waits for upstream, and the gate waits with it.
+When Halogen needs something laravel-rust lacks:
+- **Halogen can implement it correctly with laravel-rust's public API,** with no internals (`#[doc(hidden)]` or `__`-prefixed items) and no hacks: Halogen ships its own implementation, and it is permanent, not a stopgap. It is designed, documented and tested as Halogen's own, with no plan to delete it when the framework adds something similar; moving onto a framework facility later is an ordinary change, decided on its merits, after which D36 removes Halogen's.
+- **It can't be done cleanly:** the work that needs it is `blocked` on its ask, and the gate waits with it unless the maintainer accepts the gap as a documented limitation.
+- **Only bug fixes go upstream.** Halogen opens a pull request on `laravel/rust-framework` only when the ask is shaped as a bug fix: a failing test on `0.x` that the change makes pass, about correctness, performance or security. It searches the open and closed pull requests first, and words the pull request as any laravel-rust user's problem, never naming admin panels, Halogen or Filament. Features and new public APIs aren't asked for, and an ask that upstream closed isn't asked again.
+- **The framework's maintainers' own work is used once it ships.** Where they build a facility themselves (MCP in #321, the AI SDK in #909, translations in #309), the phase that needs it checks its state when the phase starts and builds on it if it has shipped.
 
-The phase that needs an ask applies the rule when its task starts, against the laravel-rust versions CI tests, and records which case holds in the ask's row of the roadmap's Upstream table. D17 (localization), D19 (soft deletes) and D29 (Precognition) already follow it.
+The phase that needs something applies the rule when its task starts, against the laravel-rust versions CI tests, and records which case holds in the ask's row of the roadmap's Upstream table. D17 (localization), D19 (soft deletes) and D29 (Precognition) follow it.
 
-The maintainer decided this on 2026-12-04 (the v1 audit's open decision 14).
+Why: laravel-rust has turned GitHub issues off, and its maintainers closed 322 outside pull requests without merging them between 2026-12-05 and 2026-12-08, Halogen's #683, #684, #687 and #690 among them. The outside pull requests they merge are bug, performance and security fixes, often after a failing test is confirmed; features come from the maintainers themselves (AI in #909, MCP in #320–#322, translations in #309). An ask that waits for an outside feature pull request would wait indefinitely, and the gate with it.
+
+The maintainer decided this on 2026-12-09. It replaces the rule of 2026-12-04 (the v1 audit's open decision 14), under which every ask went upstream first as an issue and a pull request, and Halogen's own implementation was deleted once the framework's landed.
 
 ### D17: Localization
 
-Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog. Its layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module; one is requested upstream as U7.
+Halogen owns a message-key contract: an embedded `en` catalog, host overrides, and a locale resolved per request. Halogen ships English only (the maintainer's decision of 2026-12-04): it bundles no other catalog. Its layouts support right-to-left languages, and its numbers, money, dates and times follow a configurable locale, as Filament's cross-language specification requires (D55, P35 T35.6–T35.7). Hosts translate Halogen's messages through overrides and their own labels through catalogs of their own (P35 T35.4). laravel-rust has no translation module. Taylor Otwell's prototype of one is open upstream (#309, U7); Halogen's catalogs are its own (D38), with a host API kept close to #309's.
 
 ### D19: Soft deletes
 
-Halogen offers an opt-in (`soft_deletes = Post::deleted_at`) until laravel-rust has model-level soft deletes (U6). After that, Halogen delegates to the framework.
+Halogen's soft deletes are an opt-in of its own (`soft_deletes = Post::deleted_at`, P37), built on the model's typed update and an `is_null` filter, all public API. laravel-rust's models have none, and upstream closed the pull requests that added them (#387, #399, #578, U6), so Halogen's are permanent (D38).

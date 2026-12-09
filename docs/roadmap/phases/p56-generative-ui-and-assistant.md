@@ -6,7 +6,7 @@
 
 - **Milestone:** M6 for the chat (T56.4, T56.5, T56.7–T56.11, D56); after v1 for the generative UI (T56.1–T56.3, T56.6, D53)
 - **Depends on:** P55 (the tools, the access check and the confirmation), P44 and P64 (the design system, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting); for the chat also P60 (T56.10's discussions), P38 (T38.7's base snapshot, which T56.9 reuses) and P49 T49.4 (the selection T56.7 shares)
-- **Upstream:** U41 (the framework's AI package). It doesn't gate the phase: until it lands, the assistant's provider layer is rig-core behind Halogen's configuration (D38's first case, D51).
+- **Upstream:** U41, the framework's AI SDK, which Taylor Otwell is building (#909). It doesn't gate the phase: the provider layer is #909's if it has shipped when P56 starts, and rig-core behind an internal trait shaped like #909's agents, tools, streams and approvals otherwise (D38, D51).
 - **Priority:** must-v1 for the chat (the maintainer's decisions of 2026-12-05, D46, D51 and D56); the generative UI after v1 (D50, D53)
 - **Goal:** the AI composes interfaces from Halogen's own catalog, never code: the panel's real tables, records, forms and charts render inside Claude, ChatGPT and VS Code through MCP Apps, and in the panel an assistant on the host's own provider answers questions, acts through the same tools and rules as MCP, and builds screens and dashboards on request that the user can save beside the declared pages. Taylor Otwell's stated direction for a first-party admin is "a mix of generative UI and fixed" (D46); Filament, Nova and React-Admin ship neither.
 

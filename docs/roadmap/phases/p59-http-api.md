@@ -6,7 +6,7 @@
 
 - **Milestone:** M6
 - **Depends on:** P54 (credentials and scopes), P55 (the JSON Schemas, the access check and T55.8's reads, which the API shares), P8 (T8.14's outcomes, data and read identifiers), P16 (tenancy), P49 (groups and selection), P50 (nested resources), P26 (summaries), P12 (search), P39 (queued actions and their batches), P46 (throttles and security events)
-- **Upstream:** U35 (request-guard hooks) and U36 (personal access tokens), through P54. Neither gates the phase (D38's first case).
+- **Upstream:** none. P54's credentials and challenges are Halogen's own (D38, D48).
 - **Priority:** must-v1 (D55)
 - **Goal:** a panel can expose a JSON API beside or instead of its pages, and a panel with no pages at all serves only its API or its MCP server. The API is one more door into the panel's own handlers, as MCP is (D47): the same policies, projection, validation, transactions, events and log, with HTTP's own representation. Exposure is opt-in per resource and per action, so nothing reaches the API because it is in the UI or in MCP. Filament's specification requires an API interface and API-only panels (S-PR-01, S-PR-02); Filament today leaves the API to the host.
 
