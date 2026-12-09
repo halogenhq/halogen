@@ -216,6 +216,9 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
 
 #[laravel::test]
 async fn halogen_prune_deletes_a_draft_left_idle_for_a_month(app: Application) -> laravel::Result<()> {
+    // The prune also empties the panel's files disk of what a month leaves stale, which would be every file that the
+    // tests beside this one write there: a fake keeps it to this test's.
+    let _local = storage::fake("local")?;
     let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
     let (_, first) = started("Begin small.");

@@ -135,6 +135,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
     let author = staff(Role::Author).await?;
     let denied = app
         .halogen()
+        .tenant(&forge)
         .update::<CategoryResource>(
             "kept",
             FormData::new()
@@ -148,6 +149,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
         .await;
     denied.assert_status(303).assert_header_missing("x-csrf-error");
     app.halogen()
+        .tenant(&forge)
         .index::<CategoryResource>()
         .acting_as_staff(&author)
         .with_cookies_from(&denied)

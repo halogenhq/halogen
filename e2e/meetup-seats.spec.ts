@@ -6,10 +6,12 @@ test("a meetup's callout warns once the reserved seats reach the capacity", asyn
   let requests: string[] = [];
   page.on(
     "request",
-    // The venue's select loads its options on its own; any other request would come from the seats.
+    // The venue's select loads its options on its own, and the page's realtime connection authorizes its channels once it
+    // opens, after the page has loaded; any other request would come from the seats.
     (request) =>
       ["fetch", "xhr"].includes(request.resourceType()) &&
       !request.url().includes("/fields/venue_id/options") &&
+      !request.url().endsWith("/admin/forge/broadcasting/auth") &&
       requests.push(`${request.method()} ${request.url()}`),
   );
   await logIn(page, "moderator@example.com");

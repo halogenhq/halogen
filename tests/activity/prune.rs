@@ -4,6 +4,7 @@
 use app::admin::resources::PostResource;
 use app::models::{Post, Role};
 use halogen::testing::prelude::*;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 
@@ -12,6 +13,9 @@ use crate::support::{ActingAsStaff, draft, forge, staff};
 
 #[laravel::test]
 async fn halogen_prune_deletes_the_entries_past_a_year_and_no_others(app: Application) -> laravel::Result<()> {
+    // The prune also empties the panel's files disk of what a year leaves stale, which would be every file that the
+    // tests beside this one write there: a fake keeps it to this test's.
+    let _local = storage::fake("local")?;
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let old = draft(&editor, "Last year's roundup").await?;

@@ -1,13 +1,20 @@
-// Stale-write protection (D24): two sessions edit the same staff member, by the `updated_at` version token. A save
-// that another save overtook merges the other save's changes to the fields it left alone without asking, and asks
-// which value to keep where both changed a field. It creates a staff member whose email is unique to the run.
+// Stale-write protection (D24): two sessions edit the same staff member, by the `updated_at` version token, and
+// neither hears the other's saves, as on a network that drops their realtime connections, through which a live form
+// would take a save in as it lands (`live-forms.spec.ts`). A save that another save overtook merges the other save's
+// changes to the fields it left alone without asking, and asks which value to keep where both changed a field. It
+// creates a staff member whose email is unique to the run.
 import type { Browser, Page } from '@playwright/test';
 
 import { expect, logIn, test, toast } from './support';
 
-/** A logged-in session of its own, with its own cookies. */
+/** A logged-in session of its own, with its own cookies, whose realtime connection never reaches the server. */
 async function session(browser: Browser) {
     const page = await browser.newPage();
+    // Pusher's connection to Reverb, under `/app/{key}`, which a socket that answers nothing stands in for.
+    await page.routeWebSocket(
+        (url) => url.pathname.startsWith('/app/'),
+        () => {},
+    );
     await logIn(page);
     return page;
 }
