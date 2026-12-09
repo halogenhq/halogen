@@ -14,6 +14,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
+| `examples/shop` | Shop, the guide's app: a small store (products, categories, orders, customers) that the docs' samples compile against, their previews and the website's screenshots come from, and the tutorial builds. It holds only what the docs need, with a boot test and smoke tests and no feature tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
 | `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |

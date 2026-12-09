@@ -1,0 +1,60 @@
+use halogen::{Action, ActionDefinition, ActionResult, BulkAction, Icon, RowPatch};
+use laravel::auth::Access;
+
+use crate::admin::resources::OrderResource;
+use crate::models::{Order, OrderPolicy, OrderStatus, User};
+
+/// Hands a pending or processing order to the carrier. The row shows it shipped at once, while the
+/// server writes it.
+#[derive(Action)]
+pub struct MarkAsShipped;
+
+impl Action<OrderResource> for MarkAsShipped {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
+        definition
+            .icon(Icon::Truck)
+            .optimistic(|_| RowPatch::new().set(Order::status, OrderStatus::Shipped))
+    }
+
+    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+        Ok(OrderPolicy::ship(user, order))
+    }
+
+    async fn handle(order: &mut Order, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        ship(order).await?;
+        Ok(ActionResult::success(format!("Order #{} shipped.", order.number)))
+    }
+}
+
+/// Hands every selected order that is still open to the carrier, and skips the others.
+#[derive(Action)]
+pub struct MarkSelectedAsShipped;
+
+impl BulkAction<OrderResource> for MarkSelectedAsShipped {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Order>) -> ActionDefinition<Order> {
+        definition
+            .label("Mark as shipped")
+            .icon(Icon::Truck)
+            .deselect_records_after_completion()
+    }
+
+    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
+        Ok(OrderPolicy::ship(user, order))
+    }
+
+    async fn handle(order: &mut Order, _user: &User, _input: &()) -> laravel::Result<()> {
+        ship(order).await
+    }
+}
+
+async fn ship(order: &mut Order) -> laravel::Result<()> {
+    order
+        .update()
+        .status(OrderStatus::Shipped)
+        .shipped_at(laravel::now())
+        .await
+}
