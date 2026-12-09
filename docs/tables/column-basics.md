@@ -405,7 +405,7 @@ TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 
 ## Testing
 
-A test of a list asserts what a user sees of a column: `assert_can_render_table_columns` for the columns it shows and `assert_can_not_render_table_columns` for those that `visible_when` hides from them. [Test tables](../testing/tables.md) has the helpers and samples.
+A test of a list asserts that the user it acts as sees a column with `assert_table_column_exists(Customer::phone)`, which fails for a column that `visible_when` or `hidden` leaves out of their page. [Test tables](../testing/tables.md) has the helpers and samples.
 
 ## See also
 

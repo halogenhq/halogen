@@ -134,7 +134,7 @@ The page builds the table for each request. Its search, sort and page live in th
 
 The panel refuses to boot when the table claims what its source can't do, and names the column or the filter:
 
-- a sortable column that `SORTABLE` doesn't name: "ShippingRatesPage sorts by `days`, which its source `CarrierRates` doesn't sort by";
+- a sortable column that `SORTABLE` doesn't name, as "ShippingRatesPage's table sorts by `days`, which its source `app::admin::pages::shipping_rates::CarrierRates` doesn't sort by";
 - a table over pages whose source doesn't sort by the row's key, or a source that sorts but not by its key;
 - a search without `SEARCHABLE`, or a filter that `FILTERABLE` doesn't name.
 

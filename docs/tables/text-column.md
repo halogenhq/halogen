@@ -100,7 +100,11 @@ error[E0277]: a date component can't show a column of type `String`
 | Method | Takes | Does |
 |---|---|---|
 | [`sortable`](#sortable) | | Lets users sort by the column |
-| [`searchable`](#searchable) and the other searches | | Adds the column to the search (on text) |
+| [`sort_collation`](#sort_collation) | `Collation` | Sorts text by code point |
+| [`searchable`](#searchable) | | Adds the column to the list's search (on text) |
+| [`without_search_folding`](#without_search_folding) | | Matches case and accents exactly |
+| [`searchable_individually`](#searchable_individually) | | Gives the column a search box of its own |
+| [`without_global_search`](#without_global_search) | | Keeps the column out of the list's search |
 | [`description`](#description) | a model column | Shows another column under the value |
 | [`prefix`](#prefix), [`suffix`](#suffix) | `impl Into<String>` | Text before or after the value |
 | [`placeholder`](#placeholder), [`default`](#default) | text, or a value of the column's type | What an empty cell shows |
@@ -139,11 +143,89 @@ error[E0277]: a date component can't show a column of type `String`
 
 ### `sortable`
 
-Lets users sort the list by the column. [Sort a table](sort.md) covers several levels, default orders and empty values, and `sort_collation(Collation::Binary)` sorts text by code point. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
+Lets users sort the list by the column. [Sort a table](sort.md) covers several levels, default orders and empty values. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sortable)
+
+### `sort_collation`
+
+Sorts a text column by code point with `Collation::Binary`, capitals first, as codes and paths want. Text sorts alphabetically, capitals and small letters together, without it.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Product>) -> Table<Product> { table.columns((
+TextColumn::new(Product::sku).sortable().sort_collation(Collation::Binary)
+# ,)) }
+# fn main() {}
+```
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.sort_collation)
 
 ### `searchable`
 
-Adds the column to the list's search, which ignores case and accents. Only on a `String` or an `Option<String>`. `searchable_individually()` gives the column a search box of its own, `without_global_search()` keeps it to that box, and `without_search_folding()` matches case and accents exactly. [Search a table](search.md) shows all four. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
+Adds the column to the list's search, which ignores case and accents. Only on a `String` or an `Option<String>`. [Search a table](search.md) covers the search modes and their indexes.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
+TextColumn::new(Customer::name).searchable()
+# ,)) }
+# fn main() {}
+```
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable)
+
+### `without_search_folding`
+
+Matches the column's text exactly, case and accents as typed, for codes such as a SKU.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Product>) -> Table<Product> { table.columns((
+TextColumn::new(Product::sku).searchable().without_search_folding()
+# ,)) }
+# fn main() {}
+```
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_search_folding)
+
+### `searchable_individually`
+
+Gives the column a search box of its own, as "Search Email", which keeps the records whose column contains each of its words. The URL carries it as `search_columns[email]=..`, and the column stays in the list's search too.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
+TextColumn::new(Customer::email).searchable_individually()
+# ,)) }
+# fn main() {}
+```
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.searchable_individually)
+
+### `without_global_search`
+
+Leaves a column with a box of its own out of the list's search, so it is searched only through that box.
+
+```rust,standalone_crate
+# use app::*;
+# use halogen::table::*;
+# use crate::models::*;
+# fn table(table: Table<Customer>) -> Table<Customer> { table.columns((
+TextColumn::new(Customer::phone)
+    .searchable_individually()
+    .without_global_search()
+# ,)) }
+# fn main() {}
+```
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextColumn.html#method.without_global_search)
 
 ## Text
 

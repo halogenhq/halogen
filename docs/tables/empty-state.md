@@ -18,7 +18,7 @@ Before you start: a resource with a table, as in [Tables](index.md).
 
 ## What every empty list shows
 
-A list without records shows an empty state headed after the resource's plural label, as "No products", with a **New product** button for a user who may create. A list that a search, a filter or a tab empties says instead that nothing matches, as "No products match", and offers **Reset**, which clears the search and the filters. The list shows no pager under an empty result.
+A list without records shows an empty state headed after the resource's plural label, as "No products", with a **New product** button for a user who may create. A list that a search or a filter empties says instead that nothing matches, as "No products match" with "Try another search or other filters." under it, and offers **Reset**, which clears the search and the filters. An empty tab shows the list's own empty state. The list shows no pager under an empty result.
 
 ## Word it for your list
 

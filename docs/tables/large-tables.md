@@ -21,8 +21,8 @@ Before you start: a list that works at its current size, as in [Tables](index.md
 
 A list's request runs a handful of queries: the page of records, its count, the related records of its relationship columns and aggregates, one query each, never one per row, and a count for each tab with a badge. At ten thousand rows each takes a few milliseconds on any engine. At a million, two of them grow with the table unless you change them:
 
-- **The count.** Halogen's benchmark over The Forge's posts counted a million rows in 8 ms on SQLite, 39–65 ms on MySQL and PostgreSQL, and 654 ms on MariaDB, on every visit that needs the total.
-- **A contains search.** `LIKE '%term%'` can't use a B-tree index, so the same benchmark's search read every row, 0.24–0.94 s at a million.
+- **The count.** Halogen's benchmark counted a list of a million records in 8 ms on SQLite, 39–65 ms on MySQL and PostgreSQL, and 654 ms on MariaDB, on every visit that needs the total.
+- **A contains search.** `LIKE '%term%'` can't use a B-tree index, so the same benchmark's search read every row, in 0.24–0.94 s at a million.
 
 Everything else, a sorted page, a filter, an edit page, stays near a millisecond when its columns are indexed. [Performance](../core-concepts/performance.md) has the benchmark's figures and how to run it.
 

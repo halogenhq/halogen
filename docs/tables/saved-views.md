@@ -20,7 +20,7 @@ Before you start: a panel with at least one resource, as in [Tables](index.md).
 
 A view lives in a table of your application, since `halogen` itself names no database driver. The installer writes its model and migration:
 
-```text
+```sh
 laravel halogen:install --saved-views
 ```
 
