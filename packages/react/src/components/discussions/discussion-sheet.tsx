@@ -183,7 +183,7 @@ export function DiscussionSheet({
 
     return (
         <Dialog open modal={false} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="fixed inset-0 z-50 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:right-0 sm:left-auto sm:w-full sm:max-w-md sm:border-l">
+            <DialogContent className="fixed inset-0 z-50 flex flex-col bg-popover text-sm text-popover-foreground shadow-lg sm:inset-y-0 sm:end-0 sm:start-auto sm:w-full sm:max-w-md sm:border-s">
                 <div className="flex items-start gap-2 border-b p-4">
                     <div className="min-w-0 flex-1">
                         <DialogTitle className="text-base font-medium">{t('discussions.title')}</DialogTitle>
@@ -213,7 +213,7 @@ export function DiscussionSheet({
                                     {item(message, Boolean(message.parentId))}
                                     {(replies.length > 0 || replyTo === message.id) && (
                                         <ol
-                                            className="mt-3 ml-11 flex flex-col gap-3 border-l pl-3"
+                                            className="mt-3 ms-11 flex flex-col gap-3 border-s ps-3"
                                             aria-label={t('discussions.replies', { count: replies.length })}
                                         >
                                             {replies.map((each) => (

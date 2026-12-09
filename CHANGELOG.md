@@ -116,7 +116,7 @@ All notable changes to this project are documented in this file. The format foll
   - `Panel::formatting_locale("vi-VN")` and `formatting_locale_using(|request, user| ..)` write numbers, amounts of money and dates in a BCP 47 locale apart from the catalog's, the request's locale unless set; the page shares it as `panel.formattingLocale`, `halogen::i18n::formatting_locale()` reads it and `@halogenhq/react` exports `useFormattingLocale`. A malformed tag fails the boot.
   - `locale(..)` on `TextEntry`, `Stat` and `ChartWidget`, as on `TextColumn`, pins one value's locale wherever it shows.
   - `TextInput::money("VND")` takes an amount of money in the formatting locale, with its separators and the currency's symbol where the locale writes it, and a number column's input reads the locale's separators too; text that the locale can't read reaches the server as typed and fails as a field error.
-
+  - A catalog whose `layout.direction` is `rtl` lays the panel out from right to left: the sidebar at the inline start, menus, popovers and toasts on logical sides, and mirrored arrows and chevrons. The renderer's `components/ui` come from shadcn's CLI with `rtl: true`.
 
 ### Changed
 

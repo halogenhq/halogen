@@ -102,8 +102,8 @@ export function ExpandToggle({ expanded, controls, title, onToggle }: ExpandTogg
             <ChevronRightIcon
                 aria-hidden
                 className={cn(
-                    'transition-transform duration-(--duration-fast) rtl:rotate-180',
-                    expanded && 'rotate-90',
+                    'transition-transform duration-(--duration-fast)',
+                    expanded ? 'rotate-90' : 'rtl:rotate-180',
                 )}
             />
         </Button>

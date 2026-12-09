@@ -180,7 +180,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                     disabled={!extremes.first}
                                     onClick={() => extremes.first && turn(extremes.first)}
                                 >
-                                    <ChevronsLeftIcon />
+                                    <ChevronsLeftIcon className="rtl:rotate-180" />
                                 </Button>
                             )}
                             <Button
@@ -189,7 +189,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                 disabled={!previous}
                                 onClick={() => previous && turn(previous)}
                             >
-                                <ChevronLeftIcon />
+                                <ChevronLeftIcon className="rtl:rotate-180" />
                                 {t('table.pagination.previous')}
                             </Button>
                             {pages && (
@@ -212,7 +212,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                             )}
                             <Button variant="outline" size="sm" disabled={!next} onClick={() => next && turn(next)}>
                                 {t('table.pagination.next')}
-                                <ChevronRightIcon />
+                                <ChevronRightIcon className="rtl:rotate-180" />
                             </Button>
                             {table.extremePaginationLinks && 'last_page' in records && capped === null && (
                                 <Button
@@ -222,7 +222,7 @@ export function DataTablePagination({ records, table, searchCapped = false, onCh
                                     disabled={!extremes.last}
                                     onClick={() => extremes.last && turn(extremes.last)}
                                 >
-                                    <ChevronsRightIcon />
+                                    <ChevronsRightIcon className="rtl:rotate-180" />
                                 </Button>
                             )}
                             {pages && leavesPagesOut(pages.links) && <PageJump records={pages} onChange={turn} />}
