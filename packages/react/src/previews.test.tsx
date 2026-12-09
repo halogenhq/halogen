@@ -50,3 +50,15 @@ it.each(Object.entries(scenes))('draws %s with no unknown component and no error
     expect(errors).not.toHaveBeenCalled();
     act(unmount);
 });
+
+it('sizes a toast scene to its toasts at rest while they still grow in', async () => {
+    // jsdom lays nothing out: a toast's content is 60px tall, and its box has grown to 32px of that as it enters.
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(60);
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(32);
+    const scene: Scene = { toasts: [{ status: 'success', title: 'Saved.' }] };
+    Object.assign(page, scenePage(scene));
+    const { container, unmount } = await act(async () => render(<SceneView scene={scene} />));
+    // The toast's height and the gaps of `bottom-4` and `top-4` between it and the edges of the frame.
+    await waitFor(() => expect(container.querySelector<HTMLElement>(':scope > div')?.style.height).toBe('92px'));
+    act(unmount);
+});

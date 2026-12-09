@@ -355,7 +355,8 @@ const TOAST_INSET = 16;
 /**
  * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
  * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
- * shows a toast at rest, so each stays until the reader closes it.
+ * shows a toast at rest, so each stays until the reader closes it, and the box takes a toast's height at rest from its
+ * content's own height, as soon as the toast shows, rather than from its box, which grows to that height as it enters.
  */
 function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     const [height, setHeight] = useState(0);
@@ -366,7 +367,7 @@ function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
     useEffect(() => {
         const measure = () => {
             const shown = [...document.querySelectorAll<HTMLElement>('[data-slot="toast-content"]')];
-            const tallest = Math.max(0, ...shown.map((content) => content.offsetHeight));
+            const tallest = Math.max(0, ...shown.map((content) => content.scrollHeight));
             setHeight(tallest && tallest + (shown.length - 1) * 12 + 2 * TOAST_INSET);
         };
         const observer = new MutationObserver(measure);
