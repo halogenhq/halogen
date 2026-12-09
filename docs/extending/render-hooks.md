@@ -12,13 +12,13 @@ prerequisites:
 filament: Render hooks
 ---
 
-Put a component of your own at one of the layout's fixed places, such as below the login form, at the end of the top bar or under a page's heading, with props typed in Rust.
+Place typed content around Shop's pages, from a public login note to a count of orders visible to authorized users.
 
-Before you start: a render hook's component lives in an [asset module](asset-modules.md), as a [custom field's](custom-components.md) does. [Render hook places](render-hook-places.md) lists every place.
+Before you start: [Write a custom field, column or entry](custom-components.md) covers component declarations. Read [Asset modules](asset-modules.md) and choose a place from [Render hook places](render-hook-places.md).
 
-## Name the component and its props
+## Type the component's props
 
-A render hook renders a component whose type implements `HookComponent`: the name that the asset module registers, and the struct of props that the component receives. The shop's login page tells the team whom to ask for an account:
+Declare the contact address shown below the login form:
 
 ```rust,standalone_crate {title="src/admin/components/login_help.rs"}
 use halogen::HookComponent;
@@ -46,11 +46,11 @@ impl HookComponent for LoginHelp {
 # fn main() {}
 ```
 
-`laravel make:halogen-component LoginHelp --hook --element` writes this type with a custom element for it.
+`HookComponent` supplies the registry name and props type. To scaffold this Rust type and a custom element, run `laravel make:halogen-component LoginHelp --hook --element`.
 
 ## Add it to a place
 
-`Panel::render_hook` puts the component at a place, with its props, after anything the place renders already:
+Register the hook and the module that implements it on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -90,11 +90,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The document's places and the guest pages' forms also render for guests, so the props of a component there are public: never put anything in them that a guest may not read. Every other place renders only for the users whom the panel lets in.
+`render_hook` adds the component after earlier registrations at `LoginFormAfter`. The fixed props are serialized into page data. Document and guest-form hooks can reach guests, so their props must be public.
 
 ## Write the component
 
-The component receives the props as `props`. As a custom element, which every renderer hosts:
+A custom element reads the hook's data from its `props` property:
 
 ```js {title="public/halogen/components/login-help.js"}
 /** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../resources/js/halogen/login-help.gen').LoginHelpProps>} Hook */
@@ -123,13 +123,15 @@ class LoginHelp extends HTMLElement {
 customElements.define('app-login-help', LoginHelp);
 ```
 
+Register its loader under `LoginHelp::COMPONENT`:
+
 ```js {title="public/halogen/elements.js"}
 import { registerHalogenElement } from '@halogenhq/core/registry';
 
 registerHalogenElement('LoginHelp', 'app-login-help', () => import('./components/login-help.js'));
 ```
 
-As a React component, it is the default export of a file that a React module registers with `registerHalogenComponent`, typed by `RenderHookProps<LoginHelpProps>` from `@halogenhq/core`:
+A React implementation receives the same data through `RenderHookProps<LoginHelpProps>`:
 
 ```tsx {title="resources/js/halogen/components/login-help.tsx"}
 import type { RenderHookProps } from '@halogenhq/core';
@@ -140,11 +142,11 @@ export default function LoginHelp({ props }: RenderHookProps<LoginHelpProps>) {
 }
 ```
 
-The module that registers the component lists it in `components([..])`, as with every custom component: [Asset modules](asset-modules.md#manifests) explains why.
+For that implementation, register the default export with `registerHalogenComponent` in a module targeting `React`. Choose one implementation for each name, and list the name in that module's [manifest](asset-modules.md#manifests).
 
 ## Show it on one resource's pages
 
-`Panel::render_hook_using` says more about where and for whom the component renders. A banner under the heading of a product's create and edit pages reminds the admins that prices include sales tax:
+Use `render_hook_using` to narrow a price note to the product create and edit pages:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -188,14 +190,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-- `resource::<R>()` renders the component only on the pages of the resource `R`: its list, its create, edit and View pages, and its related pages. Call it again to add another resource. Register `R` on the panel when using it as a scope; see [Narrowing a place](render-hook-places.md#narrowing-a-place).
-- `pages([..])` renders it only on those [page components](render-hook-places.md#page-components), here the create and edit pages.
+Define and register `PriceNote` following the login note's pattern. `resource::<R>()` selects the resource's list, create, edit, View and related pages; repeated calls add resources. `pages` selects [page components](render-hook-places.md#page-components). Together they select the intersection.
 
-Register `PriceNote` in `public/halogen/elements.js` and define its element, following the login help example. Both filters together narrow to their intersection: the product's create and edit pages, and no other resource's.
+Register every resource named by a scope on the panel. Unresolved resource types produce an empty slug filter, which the renderer treats as unrestricted. [Narrowing a place](render-hook-places.md#narrowing-a-place) describes this behavior. Neither filter authorizes access to props.
 
 ## Compute the props for each user
 
-`props_using` computes the props on each visit, for the logged-in user. The shop's top bar shows the staff how many orders wait to ship:
+Count orders awaiting shipment when an authorized user views the top-bar hook:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -240,13 +241,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Register an `OrdersToShip` element in the module and render its `props.count`.
+Register an `OrdersToShip` component that reads `props.count`. `visible(OrderPolicy::view_any)` checks access to both the component and its props. A denied user receives neither, and guests never receive hooks using `visible` or `props_using`.
 
-The renderer requests the optional shared prop `renderHookProps` when a hook with computed props enters view. That request computes every hook's `props_using` whose `visible` check allows the user, including hooks outside the page's resource or page filters. The initial page response doesn't wait for these queries.
+Computed props arrive through the optional shared prop `renderHookProps`. A hook entering view requests it through `WhenVisible`, so the initial page doesn't wait for the query. The request computes all hooks allowed by their visibility checks, including hooks excluded from the current page by resource or page filters.
 
-In a panel with [tenants](../panels/tenancy.md), the closure runs under the request's tenant, as the page does. Guests never see a component whose props come from the user.
-
-`visible(ability)` shows the component only to the users whom a policy method without a record allows, such as `OrderPolicy::view_any` or `ProductPolicy::create`. A user it refuses gets neither the component nor its props.
+In a [tenant panel](../panels/tenancy.md), the closure runs under the request's tenant. Keep authorization in `visible` and apply any record scoping the query needs.
 
 ## Troubleshooting
 
@@ -256,15 +255,15 @@ In a panel with [tenants](../panels/tenancy.md), the closure runs under the requ
 the render hook `topbarEnd`'s `OrdersToShip` has no props: give them with `props(..)` or `props_using(..)`
 ```
 
-`render_hook_using`'s closure set neither. Every hook's component receives props, even an empty struct.
+Call `props` or `props_using` in the registration closure, even when the props struct is empty.
 
 ### The component doesn't show for a guest
 
-Only the places of the document and of the guest pages' forms render for guests, and only with props set once. A component with `props_using` or `visible` never renders for a guest.
+Guest hooks are limited to document and guest-form places, with fixed props and no visibility ability. Use a public fixed-props component for those places.
 
 ### The component shows a notice in its place
 
-No module that the page loaded registers its name. Check the name in the module against the type's `COMPONENT`, and that the module's `components([..])` lists it.
+Check the component's name, its compatible module's manifest and its registry call. Rebuild and deploy the module if its registration changed.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: Build a plugin
-description: Build a working plugin for Shop with make:halogen-plugin, from its settings to a sidebar notice, a download route, a boot check and its conformance test.
+description: Build stock alerts for Shop with a sidebar notice, an authorized CSV download, deployment settings and a conformance test.
 type: how-to
 related:
   - extending/plugin-reference
@@ -13,17 +13,15 @@ prerequisites:
 filament: Plugins
 ---
 
-Build a plugin that tells the shop's admins which products run low on stock: a count at the end of the sidebar, a link that downloads the list, and a setting for the reorder level.
+Build a stock-alert plugin for Shop's admins, with a sidebar count, a CSV download and a configurable reorder threshold.
 
-Before you start: a plugin gathers what you'd otherwise add to the panel one by one, as [Extending Halogen](index.md) maps out. This guide uses a [render hook](render-hooks.md), a [custom element](custom-elements.md) and a route. The finished plugin is `examples/shop/src/admin/plugins/stock_alerts.rs`.
+Before you start: read [Extending Halogen](index.md). This guide combines a [render hook](render-hooks.md), a [custom element](custom-elements.md) and an authenticated route. Shop keeps the completed Rust implementation in `examples/shop/src/admin/plugins/stock_alerts.rs`.
 
 ## Generate the plugin
 
 ```shell
 laravel make:halogen-plugin StockAlerts --element
 ```
-
-The command writes:
 
 | File | What it is |
 |---|---|
@@ -32,9 +30,9 @@ The command writes:
 | `src/admin/plugins/stock_alerts/dist/stock-alerts-notice.js` | The notice, a custom element |
 | `tests/stock_alerts_plugin.rs` | The test that the plugin conforms to the panel's contract |
 
-It exports the plugin from `src/admin/plugins/mod.rs` and adds `.plugin::<plugins::StockAlerts>()` to the panel in `src/admin/mod.rs`. `--element` writes the module as custom elements, so the plugin runs on whatever renderer draws the panel; without it, the module is for the panel's renderer and registers nothing yet.
+The command exports `StockAlerts` from `src/admin/plugins/mod.rs` and adds `.plugin::<plugins::StockAlerts>()` to the panel. `--element` supplies a notice that works across renderers. Without the flag, the plugin starts with an empty module targeting the panel's renderer.
 
-The plugin it writes already runs:
+The generated Rust declaration connects the notice to its embedded module:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
@@ -100,15 +98,15 @@ impl HookComponent for StockAlertsNotice {
 # fn main() {}
 ```
 
-The panel creates the plugin with `Default` and hands `register` its config section. `register` adds to the panel with the panel's own builder methods, so anything you can add to a panel, a plugin can: resources, pages, navigation items, render hooks, routes, asset modules. `SCHEMA` and the module's `schema(1)` say which schema version the bundle was built for, and the boot refuses a plugin whose bundle predates the Halogen it runs on.
+`Default` constructs the plugin. Its config section supplies deployment settings, and `register` returns the panel with the plugin's additions. The plugin and module both declare the schema version their assets implement.
 
 :::note[Coming from Filament]
-A Halogen plugin has no fluent setters such as `->threshold(10)`: the panel builds it with `Default`, so every deploy sets it the same way, through its config section and the environment.
+Configure a Halogen plugin through its config section and environment variables. The panel constructs it with `Default`, rather than receiving an instance configured through fluent setters.
 :::
 
 ## Write the plugin
 
-The finished plugin fills in the setting, counts the low products for the notice, serves their list, links a stylesheet and checks its setting at boot:
+Replace the generated implementation with the stock query, download handler and threshold check:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
@@ -252,17 +250,17 @@ fn field(text: &str) -> String {
 # fn main() {}
 ```
 
-What each part does:
+`StockAlertsConfig` reads `STOCK_ALERTS_THRESHOLD`, defaulting to 10. The application's config discovery finds this section; `register`, `boot` and the route handler receive its configured value.
 
-- **The setting.** `StockAlertsConfig` derives `laravel::config::Section`, and its field reads `STOCK_ALERTS_THRESHOLD`, 10 units unless the deploy sets another. A plugin in the application's crate has its section discovered with the application's own. `register` and `boot` receive it, and a handler takes it as a `Section<StockAlertsConfig>` argument.
-- **The notice.** `render_hook_using` puts `StockAlertsNotice` at the end of the sidebar's navigation. `props_using` counts the low products on each visit, when the renderer requests the optional `renderHookProps` after a hook enters view. The initial page response doesn't wait for the count. `visible(ProductPolicy::create)` shows it only to the admins, who keep the catalog. [Insert content with render hooks](render-hooks.md#compute-the-props-for-each-user) has the details.
-- **The download.** `authenticated_routes` mounts `GET /admin/stock-alerts/low-stock` under the panel's path, behind its middleware and its access rule: a guest goes to the login page. The handler checks `ProductPolicy::create` itself, so a member of the staff gets a `403`. `laravel::url::route(download, ())` gives the notice the route's URL.
-- **The module.** `AssetModule::embedded` serves the `dist` directory, which the binary carries, at `/vendor/stock-alerts/`. `components([..])` lists the notice, which the boot checks, and `stylesheets([..])` links the plugin's stylesheet after the panel's own.
-- **The boot check.** `boot` runs once the application boots, after the panel's own checks pass. Its error stops the startup, so a threshold of 0, under which no product could run low, never reaches production.
+The hook counts active products below the threshold. `visible(ProductPolicy::create)` limits both the notice and its props to admins. The renderer requests the computed count through `renderHookProps` after the hook enters view; [Compute the props for each user](render-hooks.md#compute-the-props-for-each-user) explains that request.
+
+The download route runs behind panel authentication, then authorizes `ProductPolicy::create` in the handler. Staff receive `403`; admins receive active products ordered by stock. The CSV helper quotes fields containing commas, quotes or line breaks.
+
+`boot` rejects a nonpositive threshold after the panel's checks pass. An error stops application startup.
 
 ## Write the notice
 
-The notice is the custom element that the generator started. It receives its render hook's props as `props`, computed for each visit, and renders nothing while no product runs low:
+The element receives `count`, `threshold` and `url` as hook props. It leaves its content empty when no products run low:
 
 ```js {title="src/admin/plugins/stock_alerts/dist/stock-alerts-notice.js"}
 /** @typedef {import('@halogenhq/core').HalogenHookElement<import('../../../../../resources/js/halogen/stock-alerts-notice.gen').StockAlertsNoticeProps>} Notice */
@@ -298,7 +296,7 @@ class StockAlertsNotice extends HTMLElement {
 customElements.define('stock-alerts-notice', StockAlertsNotice);
 ```
 
-The module registers it under the name that `StockAlertsNotice::COMPONENT` gives, with the plugin's ID as the tag's prefix:
+Register the element with the same name as `StockAlertsNotice::COMPONENT`:
 
 ```js {title="src/admin/plugins/stock_alerts/dist/stock-alerts.js"}
 import { registerHalogenElement } from '@halogenhq/core/registry';
@@ -306,11 +304,11 @@ import { registerHalogenElement } from '@halogenhq/core/registry';
 registerHalogenElement('StockAlertsNotice', 'stock-alerts-notice', () => import('./stock-alerts-notice.js'));
 ```
 
-`cargo test` exports `StockAlertsNoticeProps` to `resources/js/halogen/stock-alerts-notice.gen.ts`, which the JSDoc reads, so an editor checks the element's use of `count`, `threshold` and `url`.
+Run `cargo test` to export `StockAlertsNoticeProps` for the JSDoc type. The embedded module serves from `/vendor/stock-alerts/`; relative imports keep its files together.
 
 ## Style the notice
 
-The element renders into its light DOM, so the plugin's stylesheet reaches it. It reads the panel's design tokens, which follow light and dark mode and the brand color:
+Add the stylesheet listed by the module:
 
 ```css {title="src/admin/plugins/stock_alerts/dist/stock-alerts.css"}
 .stock-alerts-notice {
@@ -326,7 +324,7 @@ The element renders into its light DOM, so the plugin's stylesheet reaches it. I
 }
 ```
 
-A plugin's stylesheet travels with its module, so the application's [theme](themes.md) needs no change.
+The element uses light DOM, so the stylesheet reaches its content. The inherited tokens follow the panel's mode and colors. The plugin carries this CSS with its assets; the application's [theme](themes.md) needs no extra source.
 
 ## Set it per deploy
 
@@ -334,11 +332,11 @@ A plugin's stylesheet travels with its module, so the application's [theme](them
 STOCK_ALERTS_THRESHOLD=25
 ```
 
-Set it in `.env` or the deploy's environment. With `STOCK_ALERTS_THRESHOLD=0`, the application refuses to start, with the error that `boot` returns.
+Set the variable in `.env` or the deployment environment. A value of zero or less fails the plugin's boot check.
 
 ## Test the plugin
 
-The generator wrote the conformance test. The shop's adds a feature test of the download:
+Keep the generated conformance test and check the download's authorization and contents:
 
 ```rust,no_run,test_harness {title="tests/stock_alerts_plugin.rs"}
 use app::admin::plugins::StockAlerts;
@@ -373,17 +371,17 @@ async fn admins_download_the_products_that_run_low(
 }
 ```
 
-`assert_plugin_conforms` registers the plugin in a panel of its own, drawn by the renderer it names, with its default config section, and runs `Panel::check` (see [the checks](plugin-reference.md#what-the-boot-checks)): the schema version, the ID, the slugs, and a module behind every component it renders. It also checks that each of its resources and render hooks reads back as the schema types that the renderer is generated from. The helper doesn't run the plugin's async `boot` or check public files on disk. The application's startup runs those checks with its deployed configuration. [Test plugins, stores and renderers](../testing/extensions.md) covers both.
+`assert_plugin_conforms` uses the default config on a standalone panel and checks [registrations, schema versions](plugin-reference.md#what-the-boot-checks) and schema round trips. It doesn't execute async `boot` or inspect public files. Test deployed configuration through application startup as well; [Test plugins, stores and renderers](../testing/extensions.md) covers the distinction.
 
 ## Build React components into the plugin
 
-A plugin's components may be React components instead of custom elements. They then run only on panels that React draws, and the plugin's module targets `React`:
+For a plugin limited to React panels, generate the renderer-targeted module:
 
 ```shell
 laravel make:halogen-plugin StockAlerts
 ```
 
-The module starts empty. Write the components in TypeScript beside the plugin, and build them into `dist` with Vite's library mode, leaving external every specifier that the panel's import map shares:
+Write its components beside the plugin and build them into `dist` using Vite library mode:
 
 ```ts {title="vite.stock-alerts.config.ts"}
 import react from '@vitejs/plugin-react';
@@ -423,7 +421,7 @@ export default defineConfig({
 npx vite build --config vite.stock-alerts.config.ts
 ```
 
-The module registers each component with `registerHalogenComponent`, and the plugin lists it in the module's `components([..])`:
+The externals match the panel's shared import-map entries. Register each component in the source module and list it in the Rust module's manifest:
 
 ```ts {title="src/admin/plugins/stock_alerts/resources/stock-alerts.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
@@ -431,7 +429,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 registerHalogenComponent('StockAlertsNotice', () => import('./stock-alerts-notice'));
 ```
 
-Commit `dist`: the binary embeds it at compile time, so a build without it fails, and the plugin needs no Node to run. A plugin that supports several renderers brings one module per renderer, each listing what it registers; the panel loads the one of its renderer, and the custom-element modules on any. [Publish a plugin](publish-a-plugin.md) covers a plugin for other applications.
+Commit `dist`, which the crate embeds at compile time. A plugin supporting multiple renderers can provide a module for each; the panel loads its matching modules and all custom-element modules. [Publish a plugin](publish-a-plugin.md) covers distributing the crate.
 
 ## Troubleshooting
 
@@ -441,7 +439,7 @@ Commit `dist`: the binary embeds it at compile time, so a build without it fails
 the `stock-alerts` plugin's render hook `sidebarNavEnd` renders the component `StockAlertsNotice`, which none of the plugin's asset modules for the renderer `react` or for custom elements lists: register it in one, and list it, as in `AssetModule::new::<React>(url).components(["StockAlertsNotice"])` or `AssetModule::new::<CustomElements>(url).components(["StockAlertsNotice"])`
 ```
 
-The module's `components([..])` leaves the name out, or the only module that lists it targets another renderer. List the name in the module that registers it.
+List the component in a module belonging to this plugin and targeting the panel's renderer or custom elements.
 
 ### The panel fails to boot: the module doesn't say its schema version
 
@@ -449,11 +447,11 @@ The module's `components([..])` leaves the name out, or the only module that lis
 the `stock-alerts` plugin's asset module `stock-alerts/stock-alerts.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`
 ```
 
-Every module of a plugin lists the version that its bundle was built for, the same as the plugin's `SCHEMA`.
+Set the module's `schema` to the version its assets implement, matching the plugin's `SCHEMA`.
 
 ### The application doesn't start: the threshold
 
-The deploy set `STOCK_ALERTS_THRESHOLD` to 0 or below, and `boot` refused it. Set a positive number of units.
+Set `STOCK_ALERTS_THRESHOLD` to a positive number. The plugin rejects a value at or below zero.
 
 ## See also
 
