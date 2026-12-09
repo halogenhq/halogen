@@ -315,7 +315,7 @@ The top bar (`app-sidebar-header.tsx`) is as high as `--topbar-height` and stick
 
 ### Requests and the session
 
-laravel-rust's session middleware writes the whole session back at the end of each request. Of two requests that overlap, the one that ends last writes back the session it read, so a save's flashed toast or errors are lost, or both responses carry them and they show twice (upstream ask U19 in `docs/roadmap/README.md`). The panel keeps its requests apart in both directions.
+laravel-rust's session middleware writes the whole session back at the end of each request. Of two requests that overlap, the one that ends last writes back the session it read, so a save's flashed toast or errors are lost, or both responses carry them and they show twice (upstream ask U19 in `roadmap/README.md`). The panel keeps its requests apart in both directions.
 
 Core's `writes.ts` counts what is in flight. The router's `start` and `finish` events count every visit, synchronously as it starts, and mark a visit of any method but GET as a write; the `http` client's documented `onRequest`, `onResponse` and `onError` handlers count every request on the wire. Its API:
 
@@ -615,7 +615,7 @@ Every budget measures gzipped JavaScript. A budget rises only by a measured amou
 
 UI SDK moves one beta at a time, on purpose, and never through a version range:
 
-1. Read the GitHub release notes of `@ui-sdk/react` and `@ui-sdk/core` on vercel-labs/ui since the pinned version, and check again the open vercel-labs/ui issues in P58's spec (`docs/roadmap/phases/p58-ui-sdk-base.md`, Gaps) and vercel-labs/ui#1974.
+1. Read the GitHub release notes of `@ui-sdk/react` and `@ui-sdk/core` on vercel-labs/ui since the pinned version, and check again the open vercel-labs/ui issues in P58's spec (`roadmap/phases/p58-ui-sdk-base.md`, Gaps) and vercel-labs/ui#1974.
 2. In `packages/react/package.json` and `packages/core/package.json`, set the packages to the same exact version, then run `npm install` at the root so that its `package-lock.json` follows.
 3. For each component whose API the release notes touch, the image cropper and the menus among them, read its page in the installed version's `node_modules/@ui-sdk/react/docs`.
 4. With the latest shadcn CLI, run `npx shadcn@<version> add <components> --diff` in `packages/react` to see what the registry changed in each file of `components/ui`, then write them again with `--overwrite`, unedited. Set the same version in `ui:check`, in this skill's stack and in its commands, confirm that `npx shadcn@<version> info --json` still reports the base `ui-sdk`, and adjust the callers that compose what the registry changed.

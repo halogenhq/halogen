@@ -18,7 +18,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 
 Try it on [the live demo](https://demo.halogenhq.dev).
 
-> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](docs/roadmap/README.md) lists what comes before 1.0.
+> **Status:** a preview. The 0.x releases may change the public API from one minor version to the next, as the [upgrade guide](crates/halogen/docs/upgrade.md) describes, and the [roadmap](roadmap/README.md) lists what comes before 1.0.
 
 ```shell
 cargo add halogen halogen-react

@@ -182,7 +182,7 @@ Build it with `--no-default-features --features mysql` for MySQL and MariaDB, an
 
 ## What Halogen doesn't have yet
 
-Filament has years of features, plugins and users behind it. Halogen's first release, 0.1.0, came out on 2026-12-08, and before 1.0 a minor release may break your code, as the [upgrade guide](upgrade.md) lists for each one. 1.0 comes when the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/README.md) is built, and the roadmap still holds, among other work:
+Filament has years of features, plugins and users behind it. Halogen's first release, 0.1.0, came out on 2026-12-08, and before 1.0 a minor release may break your code, as the [upgrade guide](upgrade.md) lists for each one. 1.0 comes when the whole [roadmap](https://github.com/halogenhq/halogen/blob/main/roadmap/README.md) is built, and the roadmap still holds, among other work:
 
 - tenancy, and more than one panel in an application;
 - reordering of a table's records;
@@ -222,4 +222,4 @@ Read on 2026-12-04.
 [inertia-pr]: https://github.com/inertiajs/inertia/pull/3259
 [bench]: https://github.com/halogenhq/halogen/blob/main/examples/demo/benches/panel/main.rs
 [bench-workflow]: https://github.com/halogenhq/halogen/blob/main/.github/workflows/bench.yml
-[bench-task]: https://github.com/halogenhq/halogen/blob/main/docs/roadmap/phases/p38-realtime-and-performance.md
+[bench-task]: https://github.com/halogenhq/halogen/blob/main/roadmap/phases/p38-realtime-and-performance.md

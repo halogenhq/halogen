@@ -23,7 +23,7 @@ Working on Halogen itself starts here: what lives where in the repository, which
 | `packages/react` | `@halogenhq/react`, the React renderer, whose build writes `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the suites that every renderer must pass, with the schema corpus in `corpus/` and the fixture custom elements in `elements/`. |
 | `examples/demo` | The Forge, the reference app. The feature tests, the end-to-end scenarios in its `e2e/` and the benchmark run against it. |
-| `docs/roadmap` | The roadmap, each phase's specification, and the decisions behind them. |
+| `roadmap` | The roadmap, each phase's specification, and the decisions behind them. |
 
 The Cargo workspace's members are the crates and `examples/demo`. The root `package.json` declares three groups of npm workspaces: `packages/*`, `examples/demo` and `examples/demo/e2e`. All of them install from the single `package-lock.json` at the root, on the Node version that `.node-version` names. The Forge depends on `halogen` and `halogen-react` by path and on `@halogenhq/react` as a workspace package, so it always builds against the crates and the renderer of the same commit.
 
@@ -110,4 +110,4 @@ Neither kind is merged with the others. Under the 2024 edition, rustdoc first co
 - **Frontend code** sits where its needs put it: types and logic that need no framework in `@halogenhq/core`, components and hooks in the renderer. Each of Halogen's own pages is a variant of `PageComponent`, and `halogen-schema` holds its props type. What a page holds lays out by the width of its own container, through Tailwind's container queries; only what the screen itself changes, such as the sidebar opening over the page or a dialog rising as a sheet on a phone, switches with the window, and it reads the theme's breakpoints rather than a copy of them.
 - **Commits** hold one logical change each, under an imperative subject.
 
-[`AGENTS.md`](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and [`docs/roadmap/decisions.md`](https://github.com/halogenhq/halogen/blob/main/docs/roadmap/decisions.md) record these conventions and the decisions behind them.
+[`AGENTS.md`](https://github.com/halogenhq/halogen/blob/main/AGENTS.md) and [`roadmap/decisions.md`](https://github.com/halogenhq/halogen/blob/main/roadmap/decisions.md) record these conventions and the decisions behind them.

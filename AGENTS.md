@@ -15,8 +15,8 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
 | `examples/shop` | Shop, the guide's app: a small store (products, categories, orders, customers) that the docs' samples compile against, their previews and the website's screenshots come from, and the tutorial builds. It holds only what the docs need, with a boot test and smoke tests and no feature tests |
-| `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
-| `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
+| `roadmap` | Roadmap, phase specs (`phases/*.md`), decisions (`decisions.md`) and the research behind them (`research/`) |
+| `roadmap/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
 
 ## Commands
@@ -44,7 +44,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 
 ## Conventions
 
-`docs/roadmap/decisions.md` is the source of truth (D6, D7, D10, D23). In short:
+`roadmap/decisions.md` is the source of truth (D6, D7, D10, D23). In short:
 
 - **Design:**
   - Take the best of each source and design Rust-first.
@@ -78,7 +78,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - The coverage map in `examples/demo/README.md` names each feature's place and why it belongs there. A change that adds, moves or removes a feature updates the map in the same commit, and a feature with no honest place goes in its "Not placed" list.
   - When the magazine needs something Halogen can't do yet, never fake it or work around it in the demo. In the same change, record it with its place in the demo, so the change that lands the feature also uses it there:
     - as a task in the spec of the phase that owns the area;
-    - under Backlog in `docs/roadmap/README.md` when no phase owns it;
+    - under Backlog in `roadmap/README.md` when no phase owns it;
     - as an upstream ask when laravel-rust is what's missing.
   - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
