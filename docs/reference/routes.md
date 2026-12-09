@@ -1,6 +1,6 @@
 ---
 title: Routes and query strings
-description: Panel routes, their middleware and throttles, and the query strings read by lists, forms and dashboards.
+description: Panel endpoints, middleware, throttles and query-string parameters.
 type: reference
 related:
   - core-concepts/request-lifecycle
@@ -9,11 +9,13 @@ related:
   - ai-and-apis/http-api-reference
 ---
 
-A panel registers its routes under its path, `/admin` for Shop, on `APP_URL`'s host or the host its `domain` names. `{panel}` below is that path, `{resource}` a resource's slug, such as `orders`, and `{key}` a record's route key, such as an order's `number` or a product's `slug`. Resource and page slugs use kebab-case. Record keys keep the format your model defines. A route that a feature adds exists only while the panel has that feature.
+Panel routes use the panel path, `/admin` in Shop, with an optional host restriction from `Panel::domain`.
+
+In the tables, `{panel}` is the panel path, `{resource}` a resource slug and `{key}` a record route key. Shop orders use their `number`; products use their `slug`. Page and resource slugs use kebab-case. Feature-specific routes require the corresponding panel feature.
 
 ## The middleware stack
 
-Browser pages and their writes run Halogen's own stack, never your app's `web` group. Assets, probes, CSP reports and bearer-token endpoints have separate stacks:
+Browser routes use Halogen's own stack. Assets, readiness probes, CSP reports and bearer endpoints use separate stacks.
 
 | Layer | Does |
 |---|---|
@@ -26,11 +28,13 @@ Browser pages and their writes run Halogen's own stack, never your app's `web` g
 | `PageExpired` | A toast, rather than an error page, for an expired CSRF token |
 | `Panel::middleware` | Your middleware for the whole panel |
 
-Logged-in routes add `Authenticate` and your `Panel::auth_middleware`, then the gates: `RequireVerifiedEmail`, `RequireMultiFactorChallenge`, `EnsureMultiFactorAuthenticationIsEnabled` and `RequirePasswordConfirmation`. Routes under a tenant add `IdentifyTenant`, your `tenant_middleware` and, with billing, `RequireTenantSubscription`. Guest pages run `RedirectIfAuthenticated`. Writes that validate as the user types run `HandlePrecognitiveRequests`. See [Add middleware and change requests](../panels/middleware.md).
+Authenticated routes add `Authenticate` and `Panel::auth_middleware`. Their gates check email verification, the second-factor challenge, required second-factor setup and password confirmation. Routes needed to complete a gate are exempt from that gate.
+
+Tenant routes add `IdentifyTenant`, `tenant_middleware` and subscription checks where required. Guest auth pages use `RedirectIfAuthenticated`. Validating writes use `HandlePrecognitiveRequests`. [Add middleware and change requests](../panels/middleware.md) explains placement; [How a panel handles a request](../core-concepts/request-lifecycle.md) explains the lifecycle.
 
 ## Assets and probes
 
-These answer without a session:
+These routes do not start a session:
 
 | Method | Path | Does |
 |---|---|---|
@@ -38,11 +42,11 @@ These answer without a session:
 | `POST` | `{panel}/csp-reports` | The browsers' [Content Security Policy](../production/csp.md) reports, when the panel receives them. 60 a minute, 64 KB each. |
 | `GET` | `{panel}/ready` | With `Panel::readiness_route()`, `204` when [`halogen:doctor`](commands.md#halogendoctor)'s checks pass and `503` when they don't. 6 a minute. |
 
-The manifest at `GET {panel}/manifest.webmanifest` runs through the panel stack. Browsers request it without cookies. It returns `404` unless `Panel::manifest()` enables it.
+`GET {panel}/manifest.webmanifest` uses the browser stack, although browsers fetch it without cookies. It returns `404` unless `.manifest()` is enabled.
 
 ## Login and account pages
 
-Login, reset and registration pages answer guests and redirect logged-in users to the panel. Logout and account management require authentication. The challenge also serves a user whose password passed before login completes. Login-page slugs below are the defaults unless the panel sets others.
+Authentication paths use the default slugs shown here unless configured otherwise. Guest pages redirect authenticated users. The second-factor challenge also accepts a user whose password passed before login completes.
 
 | Method | Path | Does |
 |---|---|---|
@@ -100,7 +104,7 @@ Login, reset and registration pages answer guests and redirect logged-in users t
 | `PATCH`, `DELETE` | `{panel}/{page}/discussion/{message}` | Edits or deletes a message |
 | `GET` | `{panel}/{cluster}` | A [cluster](../panels/clusters.md), which leads to its first member |
 
-A cluster's resources answer under its prefix, as `{panel}/catalog/products`. The home dashboard's action and filter endpoints use `{panel}/actions/{action}` and `{panel}/fields/{field}/options`.
+A cluster prefixes its member resources, for example `{panel}/catalog/products`. The home dashboard uses `{panel}/actions/{action}` and `{panel}/fields/{field}/options` for actions and filter options.
 
 ## A resource's routes
 
@@ -140,7 +144,7 @@ A cluster's resources answer under its prefix, as `{panel}/catalog/products`. Th
 | `GET` | `{panel}/{resource}/{key}/discussion/mentions` | Finds users to mention |
 | `PATCH`, `DELETE` | `{panel}/{resource}/{key}/discussion/{message}` | Edits or deletes a message |
 
-A record's [relation managers](../resources/relation-managers.md), [record pages](../resources/record-pages.md) and [nested resources](../resources/nested-resources.md) answer under the record:
+[Relation managers](../resources/relation-managers.md), [record pages](../resources/record-pages.md) and [nested resources](../resources/nested-resources.md) use the parent record path:
 
 | Method | Path | Does |
 |---|---|---|
@@ -156,11 +160,13 @@ A record's [relation managers](../resources/relation-managers.md), [record pages
 | `GET` | `{panel}/{resource}/{key}/{page}/{record}/edit` | A nested record's edit page |
 | `POST` | `{panel}/{resource}/{key}/{page}/{record}/actions/{action}` | A nested record's action |
 
-Signed export and action-download routes stay directly under the panel or tenant prefix. A clustered resource occupies one encoded segment there, such as `catalog%2Fproducts`.
+Signed export streams and action downloads remain directly below the panel or tenant prefix. A clustered resource is one encoded resource segment in these routes, such as `catalog%2Fproducts`.
 
 ## Under a tenant
 
-In a panel with [tenants](../panels/tenancy.md), the pages and resources answer under `{panel}/{tenant}`, such as `/admin/north-shop/orders`, or under the prefix `tenant_route_prefix` sets, or at the panel's path on the tenant's own host with a [tenant domain](../panels/tenant-domains.md). The login pages and tenant registration page stay outside any tenant. Account routes for uploads, queued runs, user-menu actions, passwords and notifications also answer under each tenant. Logout and second-factor management are repeated there. A tenant adds:
+[Tenant panels](../panels/tenancy.md) put pages and resources below `{panel}/{tenant}`, for example `/admin/north-shop/orders`. `tenant_route_prefix` adds a path prefix; [tenant domains](../panels/tenant-domains.md) instead place the panel path on each tenant's host.
+
+Login and tenant registration stay outside the tenant. Account endpoints, logout and second-factor management also have tenant-path registrations so forms can submit under their page's path.
 
 | Method | Path | Does |
 |---|---|---|
@@ -182,9 +188,21 @@ In a panel with [tenants](../panels/tenancy.md), the pages and resources answer 
 | `POST` | `{panel}/assistant` | The [assistant](../ai-and-apis/assistant.md)'s message stream |
 | `GET`, `POST`, `PATCH`, `DELETE` | `{panel}/api/…` | The [HTTP API](../ai-and-apis/http-api-reference.md), with its OpenAPI document at `{panel}/api/openapi.json` |
 
+Account credentials use authenticated browser routes:
+
+| Method | Path | Operation |
+|---|---|---|
+| `POST` | `{panel}/access-tokens` | Creates a personal token and returns its secret once |
+| `DELETE` | `{panel}/access-tokens/{id}` | Revokes the user's token |
+| `DELETE` | `{panel}/ai-clients/{id}` | Revokes a connected client's access |
+| `DELETE` | `{panel}/{resource}/{key}/access-tokens/{id}` | Revokes a user's token under `revoke_ai_access` authorization |
+| `DELETE` | `{panel}/{resource}/{key}/ai-clients/{id}` | Revokes a user's connected client under `revoke_ai_access` authorization |
+
+Dynamic client registration requires `.dynamic_client_registration()`. [OAuth](../ai-and-apis/oauth.md) describes consent and token handling. [HTTP API reference](../ai-and-apis/http-api-reference.md) lists API requests and responses.
+
 ## Throttles
 
-Each write that a guest or a script could repeat has a limit per minute. Over it, the panel answers `429` and the page says how long to wait.
+Limits are per minute. A throttled request returns `429`.
 
 | Route | Limit a minute |
 |---|---|
@@ -203,11 +221,13 @@ Each write that a guest or a script could repeat has a limit per minute. Over it
 | Impersonation start | 6 |
 | Discussion messages | 30 |
 
-`login_rate_limit(..)` changes the login's limit. An action's `rate_limit(..)` sets its own; see [Limit how often an action runs](../actions/rate-limits.md).
+MCP requests permit 600 per minute and a 4 MB body. Metadata endpoints permit 60 per minute. OAuth token and revocation endpoints permit 60 per minute; dynamic client registration permits 10. OAuth request bodies are limited to 64 KB.
+
+`login_rate_limit(..)` configures login limits. An action can declare `.rate_limit(..)`; see [Limit how often an action runs](../actions/rate-limits.md).
 
 ## A list's query string
 
-A list keeps its whole state in its URL, so a link to it reopens the same view. The server reads only what the table offers and ignores unknown keys and empty values.
+List-query state is encoded in the URL. The server accepts only searches, sorts and filters the table declares. Empty values clear controls where supported; `group=` explicitly removes grouping.
 
 | Key | Example | Does |
 |---|---|---|
@@ -225,7 +245,7 @@ A list keeps its whole state in its URL, so a link to it reopens the same view. 
 | `cursor` | `cursor=eyJ…` | The page of a cursor-paginated table |
 | `total` | `total=320` | The count the list already made, which the next pages carry so it isn't counted again |
 
-Each table on a page keeps its keys apart under a prefix. A relation manager's are under its relation, as `orders[search]=10263` on a customer's page, and a table widget's under the widget's name, as `recent-orders[page]=2`.
+Tables sharing a page use separate prefixes: `orders[search]=10263` for a relation manager and `recent-orders[page]=2` for a widget.
 
 ## Other query strings
 
@@ -237,11 +257,4 @@ Each table on a page keeps its keys apart under a prefix. A relation manager's a
 | A chart widget | `{widget}[filter]` | The chart's choice, as `revenue-per-week[filter]=quarter` |
 | The global search | `search` | What the user typed |
 
-`ResourcePage` and `url(..)` build these links for you; see [Link to a resource's pages](../resources/linking.md).
-
-## See also
-
-- Concept: [How a panel handles a request](../core-concepts/request-lifecycle.md)
-- How-to: [Link to a resource's pages](../resources/linking.md)
-- How-to: [Add middleware and change requests](../panels/middleware.md)
-- Reference: [HTTP API reference](../ai-and-apis/http-api-reference.md)
+The AI access dialog uses `new_token=1` when resuming after password confirmation. `ResourcePage` and `url(..)` construct resource links; [Link to a resource's pages](../resources/linking.md) covers route keys and filled forms.
