@@ -33,7 +33,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 - **Facts come from primary sources, never memory.**
   - Verify every external version, API or feature against registries, GitHub and the latest official docs.
   - Read and grep `.claude/references/` before designing a feature: Filament 5.x and 6.x, Filament's closed `feat/inertia-pages` experiment (filamentphp/filament#20504, unmerged), laravel-rust-framework 0.x, the Laravel React starter kit, Inertia 3.x, shadcn/ui, TanStack Table, Refine and React-Admin. Refresh a clone with `git -C <dir> pull --depth 1`.
-  - Laravel for Rust docs for the resolved version come from `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`. Its source and rustdoc live under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
+  - Laravel for Rust docs for the resolved version come from `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`. Its source and rustdoc live under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*/`.
 - **Standard over custom.** Solve a problem the way the framework or library documents it: its public APIs, its documented build options and established tooling. Never hand-roll build plugins, generated maps, homegrown scripts or other custom machinery where a standard way exists, even to save bytes. Performance and optimization come through those standard mechanisms (code splitting with dynamic `import()`/`React.lazy`, framework caching, indexes, partial reloads), and a standard solution beats a smaller custom one.
 - **Don't use framework internals.** No `#[doc(hidden)]` or `__`-prefixed laravel-rust items.
 - **`laravel-rust` is a caret dependency.** CI tests the minimum version, the latest release and the `0.x` branch.
@@ -113,4 +113,4 @@ Load the skill for an area from `.agents/skills/` before working in it. Claude C
 | `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |
-| `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps` | Framework topics, vendored from the Laravel for Rust skeleton (MIT) |
+| `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | Framework topics, vendored from the Laravel for Rust skeleton (MIT) |

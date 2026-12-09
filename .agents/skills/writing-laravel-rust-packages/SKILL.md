@@ -7,7 +7,7 @@ description: Writes Laravel for Rust package code for the halogen crates — the
 
 Halogen is a Laravel for Rust package. The `halogen` crate registers a panel into a host application through a service provider, and a renderer crate, `halogen-react` in v1, embeds the bundle that draws the panel. This skill covers that package side: providers, renderers, routes and middleware, Inertia, assets, requests and auth, commands and generators.
 
-Start from the framework's own docs, `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `events.md` and `container.md`, in the directory that `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh` prints. Where they are silent, read the source and the rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`, and cite the `file:line` you rely on.
+Start from the framework's own docs, `packages.md`, `routing.md`, `middleware.md`, `inertia.md`, `events.md` and `container.md`, in the directory that `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs` prints. Where they are silent, read the source and the rustdoc under `~/.cargo/registry/src/index.crates.io-*/laravel-rust*-<version>/`, and cite the `file:line` you rely on.
 
 ## Rules for package code
 
