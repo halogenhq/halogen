@@ -25,6 +25,7 @@ laravel make:halogen-relation-manager Customer orders --generate
 
 ```text
 Created src/admin/relation_managers/orders.rs.
+Added OrdersRelationManager to CustomerResource in src/admin/resources/customers.rs.
 ```
 
 The command reads the `orders` relation of `Customer`, writes `OrdersRelationManager` with a form and a table of `Order` chosen from its columns, as [Create a resource](create-a-resource.md#read-what-it-wrote) describes, and lists it in `CustomerResource`'s `relation_managers`. It takes a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation, and the flags every generator shares.
@@ -111,26 +112,20 @@ Three functions list a manager's actions, each typed by the manager:
 
 | Function | Takes | Without it |
 |---|---|---|
-| `header_actions(actions: HeaderActions<Self>)` | `CreateAction`, `AttachAction`, `AssociateAction` | **New** |
+| `header_actions(actions: HeaderActions<Self>)` | `CreateAction`, `AttachAction`, `AssociateAction` | **New** and the related model's label, as **New order** |
 | `record_actions(actions: Actions<Self>)` | `EditAction`, `ViewAction`, `DeleteAction`, `DetachAction`, `DissociateAction`, and your own [actions](../actions/write-an-action.md) | **Edit** and **Delete** |
 | `toolbar_actions(actions: BulkActions<Self>)` | `DeleteBulkAction`, `DetachBulkAction`, `DissociateBulkAction`, and your own [bulk actions](../actions/bulk-actions.md) | None |
 
 ## Attach and detach records
 
-A `#[belongs_to_many]` relation links existing records through a join table. A supplier ships many products, and a product comes from several suppliers, so a supplier's page attaches the products it ships and detaches the ones it stops:
+A `#[belongs_to_many]` relation links existing records through a join table. A supplier ships many products, and a product comes from several suppliers, so the shop keeps its suppliers in a model linked to `Product` through the `product_supplier` table:
 
-```rust,standalone_crate {title="src/admin/relation_managers/products.rs"}
+```rust,standalone_crate {title="src/models/supplier.rs"}
 # use app::*;
-use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
-use halogen::form::{Form, TextInput};
-use halogen::relation_manager::{HeaderActions, RelationManagers};
-use halogen::table::{Table, TextColumn};
 use laravel::model::{BelongsToMany, model};
 use laravel::time::Timestamp;
 
 use crate::models::Product;
-# use laravel::auth::policy;
-# use crate::models::User;
 
 /// A company the shop buys stock from.
 #[model]
@@ -145,6 +140,27 @@ pub struct Supplier {
 }
 
 halogen::columns!(Supplier);
+# fn main() {}
+```
+
+A supplier's page attaches the products it ships and detaches the ones it stops:
+
+```rust,standalone_crate {title="src/admin/relation_managers/products.rs"}
+# use app::*;
+# use laravel::auth::policy;
+# use laravel::model::{BelongsToMany, model};
+# use laravel::time::Timestamp;
+# use crate::models::User;
+# #[model]
+# pub struct Supplier {
+#     pub id: i64,
+#     pub name: String,
+#     pub created_at: Timestamp,
+#     pub updated_at: Timestamp,
+#     #[belongs_to_many]
+#     pub products: BelongsToMany<Product>,
+# }
+# halogen::columns!(Supplier);
 # pub struct SupplierPolicy;
 # #[policy]
 # impl SupplierPolicy {
@@ -153,6 +169,12 @@ halogen::columns!(Supplier);
 #     pub fn update(user: &User, _supplier: &Supplier) -> bool { user.is_admin() }
 #     pub fn delete(user: &User, _supplier: &Supplier) -> bool { user.is_admin() }
 # }
+use halogen::action::{Actions, AttachAction, BulkActions, DetachAction, DetachBulkAction};
+use halogen::form::{Form, TextInput};
+use halogen::relation_manager::{HeaderActions, RelationManagers};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::Product;
 
 #[halogen::relation_manager(
     relationship = Supplier::products,
@@ -228,7 +250,7 @@ fn header_actions(actions: HeaderActions<Self>) -> HeaderActions<Self> {
 }
 ```
 
-The panel won't boot when **New** sets one of the picker's options, since it picks no record, nor when an action other than **Attach** allows duplicates.
+The panel won't boot when `CreateAction` sets one of the picker's options, since it picks no record, nor when an action other than **Attach** allows duplicates.
 
 ## Associate and dissociate records
 
@@ -238,7 +260,7 @@ The panel won't boot when **New** sets one of the picker's options, since it pic
 
 An action of yours runs in a manager's rows once it implements `Action` for the manager. Shop's **Mark as shipped** works on a customer's page as it does on the orders list:
 
-```rust,standalone_crate {title="src/admin/actions/mark_as_shipped.rs"}
+```rust,standalone_crate {title="src/admin/relation_managers/orders.rs"}
 # use app::*;
 # use halogen::form::{Form, TextInput};
 # use halogen::table::{Table, TextColumn};

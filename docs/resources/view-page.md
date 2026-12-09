@@ -89,13 +89,11 @@ The infolist spans the page's content width in two columns, in cards as the form
 
 ## Let people view what they can't edit
 
-The policy's `update` authorizes the View page, unless the resource sets `view = true`. Then the policy's own `view(user, record)` decides. Shop's staff read every order, and change only the orders that haven't shipped:
+The policy's `update` authorizes the View page, unless the resource sets `view = true`. Then the policy's own `view(user, record)` decides. Shop's staff read every order, and change only the orders that haven't shipped, so `OrderPolicy` gains a `view` and a narrower `update`:
 
-```rust,standalone_crate {title="src/policies/order.rs"}
+```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
-use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
-use laravel::auth::policy;
+use laravel::auth::{Access, policy};
 
 use crate::models::{Order, User};
 
@@ -119,10 +117,35 @@ impl OrderPolicy {
         user.is_admin() || order.status.is_open()
     }
 
-    pub fn delete(user: &User, _order: &Order) -> bool {
-        user.is_admin()
+    pub fn delete(user: &User, _order: &Order) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only an admin deletes an order."),
+        }
     }
 }
+# fn main() {}
+```
+
+The resource hands the View page to that method:
+
+```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+# use app::*;
+# use laravel::auth::policy;
+# use crate::models::User;
+# pub struct OrderPolicy;
+# #[policy]
+# impl OrderPolicy {
+#     pub fn view_any(_user: &User) -> bool { true }
+#     pub fn view(_user: &User, _order: &Order) -> bool { true }
+#     pub fn create(_user: &User) -> bool { true }
+#     pub fn update(_user: &User, _order: &Order) -> bool { true }
+#     pub fn delete(_user: &User, _order: &Order) -> bool { true }
+# }
+use halogen::form::{Form, TextInput};
+use halogen::table::{Table, TextColumn};
+
+use crate::models::Order;
 
 #[halogen::resource(
     model = Order,

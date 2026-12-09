@@ -28,7 +28,6 @@ use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use laravel::auth::policy;
 
-use crate::admin::Department;
 use crate::models::User;
 
 #[halogen::resource(
@@ -39,8 +38,6 @@ use crate::models::User;
     plural_model_label = "team",
     navigation_label = "Team",
     navigation_icon = Icon::UserCog,
-    navigation_group = Department::Sales,
-    navigation_sort = 3,
     record_title_attribute = User::name
 )]
 impl TeamResource {
@@ -205,6 +202,7 @@ The panel's own paths are:
 
 - `logout`, `auth`, `email-change`, `impersonation`, `uploads`, `verify-email`, `password`, `database-notifications`, `multi-factor-authentication`, `queued-runs` and `global-search`;
 - the slugs of the login, password reset and registration pages: `login`, `forgot-password`, `reset-password` and `register`, unless the panel names them otherwise;
+- `actions` and `fields`, which the home dashboard's header actions and filters take at the panel's root;
 - `activity`, once the panel has its activity page;
 - `billing`, or the slug the panel gives it, in a panel with a billing provider.
 

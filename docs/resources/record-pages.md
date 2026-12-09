@@ -75,10 +75,12 @@ impl StockPolicy {
 )]
 impl StockPage {
     fn components(form: Form<StockLevel>) -> Form<StockLevel> {
-        form.components((TextInput::new(StockLevel::stock)
-            .min_value(0)
-            .suffix("units")
-            .helper_text("Count the shelf, then save."),))
+        form.components((
+            TextInput::new(StockLevel::stock)
+                .min_value(0)
+                .suffix("units")
+                .helper_text("Count the shelf, then save."),
+        ))
     }
 
     async fn mount(_user: &User, product: &Product) -> laravel::Result<StockLevel> {
@@ -129,7 +131,7 @@ A record page is a form over the record that is neither its edit page nor its Vi
 
 The macro takes `policy`, `slug`, `title`, `navigation_label`, `navigation_icon` and `max_content_width`. The page opens under the resource's View ability, or under the policy method that `policy` names, as the Stock page opens for every member of the team though only an admin edits a product. It opens only for a record within the resource's [scope](scoping.md), and its tenant's in a panel with tenants, so any other record is a `404`.
 
-The submit runs in a database transaction when the panel has them, or when it checks the record's [version](stale-saves.md), and sends the version the page opened at, so the Stock page and the edit page never overwrite each other's saves. The form's fields work as on the edit page: file uploads, relationship selects, `unique` rules and options that follow another field run under the record's resource, through its option and upload routes.
+The submit runs in a database transaction when the panel has them, or when it checks the record's [version](stale-saves.md), and sends the version the page opened at, so the Stock page and the edit page never overwrite each other's saves. The form's fields work as on the edit page: file uploads, relationship selects, `unique` rules and options that follow another field run under the record's resource, through its option and upload routes. A live field that runs `after_state_updated` and a form action that runs on the server belong on the edit page: the panel won't boot when a record page's form holds one.
 
 A record page shows in the record's list, not in the navigation, and its user is its resource's. `user`, `navigation_group`, `navigation_sort`, `navigation` and `cluster` fail to compile on it, and so do the functions of a page it has no place for: header actions, widgets, a table, a subheading and a navigation badge.
 

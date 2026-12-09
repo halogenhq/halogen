@@ -94,7 +94,7 @@ impl CustomerResource {
 }
 ```
 
-A field is `required()` unless its column is an `Option` or `#[default]`. `record_title_attribute` is the first text column such as `name` or `title`, and names each record in headings, breadcrumbs and toasts. The columns that the framework manages, `id` and the timestamps, get a table column and no field.
+A field is `required()` unless its column is an `Option` or `#[default]`. `record_title_attribute` names each record in headings, breadcrumbs and toasts. The command picks the first text column named `name`, `title`, `label`, `email` or `slug`, in that order, or else the model's first text column. The columns that the framework manages, `id` and the timestamps, get a table column and no field.
 
 Each column's Rust type picks its field, column and filter:
 
@@ -183,15 +183,27 @@ The command warns when the model has no factory. [Smoke-test every resource](../
 
 ### The command finds no model
 
+```text
+There's no `#[model] struct Customer` in the modules of src/lib.rs. Pass its file with --path.
+```
+
 The model sits in a module that `src/lib.rs` doesn't reach through `mod` declarations, such as one included with `#[path]`. Pass its file with `--path src/domain/customer.rs`.
 
 ### The command refuses to write the resource
 
-`src/admin/resources/customers.rs` exists. Pass `--force` to overwrite it, or delete it first.
+```text
+src/admin/resources/customers.rs already exists. Pass --force to overwrite it.
+```
+
+The resource's file exists, or with `--generate`, its test file does. Pass `--force` to overwrite them, or delete them first.
 
 ### A column has no field
 
-Halogen has no field for its type, or the type is a `Decimal` or another type the generator doesn't map. Add the field yourself: a `TextInput` binds to a `Decimal`, as Shop's prices and totals do.
+```text
+No form field for `price`: Halogen can't edit its type yet, so add one by hand if you need it.
+```
+
+The generator maps no field to the column's type, as with `Product::price`, a `Decimal`. Add the field and the table column yourself: `TextInput::new(Product::price)` and `TextColumn::new(Product::price).money("USD")` bind to a `Decimal`, as Shop's do.
 
 ## See also
 
