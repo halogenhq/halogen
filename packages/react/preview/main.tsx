@@ -7,11 +7,12 @@ import { createInertiaApp, http, router } from '@inertiajs/react';
 import { scenePage, SceneView } from './scene';
 
 /*
- * The docs' preview frame: it draws the scene that a docs page's first sample emits
- * (`examples/shop/previews/<section>/<page>.json`, which `examples/shop/tests/docs_previews.rs` writes), named by the
- * frame's `?page=forms/text-input`, in the panel's stylesheet and fonts, light or dark as `?appearance=` says. Beside
- * the scene, the file holds the options that its selects load from their `fields/{field}/options` endpoint, which the
- * frame's HTTP client answers.
+ * The docs' preview frame: it draws the scene that a docs sample emits (`examples/shop/previews/<section>/<page>/<n>.json`
+ * for the page's `n`th code block, which `examples/shop/tests/docs_previews.rs` writes), named by the frame's
+ * `?scene=forms/text-input/3`, in the panel's stylesheet and fonts, light or dark as `?appearance=` says. Beside the
+ * scene, the file holds the options that its selects load from their `fields/{field}/options` endpoint, which the
+ * frame's HTTP client answers. Every preview of a page loads the same frame, so the browser fetches its scripts and
+ * styles once and each frame adds only its scene's chunk.
  *
  * The page that embeds the frame talks to it with `postMessage`: the frame posts `{ halogenPreview: { height } }` each
  * time its content's height changes, and takes `{ halogenPreview: { appearance: 'light' | 'dark' } }` to switch theme.
@@ -27,8 +28,8 @@ const scenes = import.meta.glob<PreviewScene>('../../../examples/shop/previews/*
 type Message = { halogenPreview?: { appearance?: 'light' | 'dark' } };
 
 const params = new URLSearchParams(location.search);
-const load = scenes[`../../../examples/shop/previews/${params.get('page')}.json`];
-if (!load) throw new Error(`No docs preview is named ${params.get('page')}`);
+const load = scenes[`../../../examples/shop/previews/${params.get('scene')}.json`];
+if (!load) throw new Error(`No docs preview is named ${params.get('scene')}`);
 
 function appearance(theme: string | null | undefined) {
     document.documentElement.classList.toggle('dark', theme === 'dark');
