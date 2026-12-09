@@ -70,6 +70,8 @@ async fn a_colleague_added_on_the_create_page_is_invited_and_sets_their_own_pass
         [news.id],
         "the generated path writes the beats after the invitation"
     );
+    let titles: Vec<i64> = hoa.publications().get().await?.iter().map(|title| title.id).collect();
+    assert_eq!(titles, [forge.id], "the colleague joins the title that invites them");
     mail.assert_queued_times::<Message>(1);
     mail.assert_queued_where::<Message>(|queued| {
         queued.has_to("hoa@example.com")

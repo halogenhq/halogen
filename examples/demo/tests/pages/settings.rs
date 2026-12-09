@@ -382,6 +382,8 @@ async fn an_admin_invites_staff_who_then_set_their_password(app: Application) ->
         .await?
         .expect("invited");
     assert_eq!(khoa.role, Role::Moderator);
+    let titles: Vec<i64> = khoa.publications().get().await?.iter().map(|title| title.id).collect();
+    assert_eq!(titles, [forge.id], "the colleagues join the title that invites them");
     mail.assert_queued_times::<Message>(2);
     mail.assert_queued_where::<Message>(|queued| {
         queued.has_to("hoa@example.com")
