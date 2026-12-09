@@ -1,0 +1,25 @@
+//! The pages of `docs/panels/`.
+
+pages! {
+    Overview = "docs/panels/index.md",
+    SchemaPages = "docs/panels/schema-pages.md",
+    CustomPages = "docs/panels/custom-pages.md",
+    Navigation = "docs/panels/navigation.md",
+    Clusters = "docs/panels/clusters.md",
+    UserMenu = "docs/panels/user-menu.md",
+    Branding = "docs/panels/branding.md",
+    Colors = "docs/panels/colors.md",
+    Icons = "docs/panels/icons.md",
+    Layout = "docs/panels/layout.md",
+    CommandPalette = "docs/panels/command-palette.md",
+    ErrorsAndBreadcrumbs = "docs/panels/errors-and-breadcrumbs.md",
+    Languages = "docs/panels/languages.md",
+    TimeZones = "docs/panels/time-zones.md",
+    Accessibility = "docs/panels/accessibility.md",
+    Middleware = "docs/panels/middleware.md",
+    MultiplePanels = "docs/panels/multiple-panels.md",
+    Tenancy = "docs/panels/tenancy.md",
+    TenantPages = "docs/panels/tenant-pages.md",
+    TenantDomains = "docs/panels/tenant-domains.md",
+    TenantBilling = "docs/panels/tenant-billing.md",
+}

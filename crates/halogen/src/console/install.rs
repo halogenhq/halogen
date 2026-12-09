@@ -39,12 +39,9 @@ const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
 const SKILL: &str = ".agents/skills/halogen/SKILL.md";
-const DOCS_PATH: &str = ".agents/skills/halogen/scripts/docs-path.sh";
 
-/// The agent skill, whose samples compile as doctests of the demo app (`examples/demo/src/lib.rs`),
-/// and the script that finds the docs it reads.
+/// The agent skill points at the documentation shared by people and coding agents.
 const SKILL_SOURCE: &str = include_str!("../../resources/agents/halogen/SKILL.md");
-const DOCS_PATH_SCRIPT: &str = include_str!("../../resources/agents/halogen/scripts/docs-path.sh");
 
 /// The panel, drawn by the renderer that the host's code names by `renderer`, its
 /// [`Renderer::PATH`](crate::Renderer::PATH), with its dashboard.
@@ -109,8 +106,8 @@ pub async fn install(
     /// panel's OAuth server, with which AI clients act as them.
     #[arg(long)]
     ai: bool,
-    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
-    /// the docs of the installed Halogen.
+    /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with links to the
+    /// documentation index and per-page Markdown on halogenhq.dev.
     #[arg(long)]
     agents: bool,
     console: &mut Console,
@@ -542,36 +539,22 @@ impl Project<'_> {
         Ok(())
     }
 
-    /// Writes the agent skill and its `docs-path.sh`. A file that differs from this Halogen's, which
-    /// the application may have edited, stays as it is.
+    /// Writes the agent skill, preserving any application edits.
     fn agents(&self, notes: &mut Vec<Note>) -> Result<(), String> {
-        let skill = agent_skill();
-        let files = [
-            (
-                SKILL,
-                skill.as_str(),
-                "the skill that teaches coding agents Halogen and its translation from Filament",
-            ),
-            (
-                DOCS_PATH,
-                DOCS_PATH_SCRIPT,
-                "which prints the directory of the installed Halogen's docs",
-            ),
-        ];
-        for (file, contents, what) in files {
-            match self.read(file) {
-                Ok(existing) if existing == contents => {}
-                Ok(_) => notes.push(Note::Warn(format!(
-                    "Left {file} as it is, which differs from this Halogen's. Delete it and run `halogen:install \
-                     --agents` again to replace it."
-                ))),
-                Err(_) => {
-                    self.write(file, contents)?;
-                    notes.push(Note::Done(format!("Created {file}, {what}.")));
-                }
+        match self.read(SKILL) {
+            Ok(existing) if existing == SKILL_SOURCE => {}
+            Ok(_) => notes.push(Note::Warn(format!(
+                "Left {SKILL} as it is, which differs from this Halogen's. Delete it and run `halogen:install \
+                 --agents` again to replace it."
+            ))),
+            Err(_) => {
+                self.write(SKILL, SKILL_SOURCE)?;
+                notes.push(Note::Done(format!(
+                    "Created {SKILL}, the skill that points coding agents at Halogen's documentation."
+                )));
             }
         }
-        executable(&self.base.join(DOCS_PATH))
+        Ok(())
     }
 
     /// Writes `src/console/make_halogen_user.rs`, the application's own `make:halogen-user`, which
@@ -1542,42 +1525,6 @@ fn add_import(lines: &mut Vec<String>, import: &str) -> Option<()> {
     Some(())
 }
 
-/// The skill as an agent reads it.
-fn agent_skill() -> String {
-    without_hidden_lines(SKILL_SOURCE)
-}
-
-/// `markdown` without the hidden lines of its Rust samples, which compile them as doctests and which
-/// only `rustdoc` hides.
-fn without_hidden_lines(markdown: &str) -> String {
-    let mut sample = None;
-    let mut skill = String::new();
-    for line in markdown.lines() {
-        match (sample, line.strip_prefix("```")) {
-            (None, Some(info)) => sample = Some(info.split(',').next() == Some("rust")),
-            (Some(_), Some(_)) => sample = None,
-            (Some(true), None) if line.trim_start() == "#" || line.trim_start().starts_with("# ") => continue,
-            _ => {}
-        }
-        skill += line;
-        skill.push('\n');
-    }
-    skill
-}
-
-#[cfg(unix)]
-fn executable(script: &Path) -> Result<(), String> {
-    use std::os::unix::fs::PermissionsExt;
-
-    fs::set_permissions(script, fs::Permissions::from_mode(0o755))
-        .map_err(|error| format!("Can't make {} executable: {error}", script.display()))
-}
-
-#[cfg(not(unix))]
-fn executable(_script: &Path) -> Result<(), String> {
-    Ok(())
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
@@ -2183,26 +2130,18 @@ pub struct User {
         let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
         let skill = project.read(SKILL);
         assert!(skill.starts_with("---\nname: halogen\ndescription: "), "{skill}");
-        assert!(skill.contains("#[halogen::resource(\n"), "{skill}");
+        assert!(skill.contains("https://halogenhq.dev/llms.txt"), "{skill}");
         assert!(
-            !skill.contains("app::models::*") && !skill.contains("compiled_test!"),
+            skill.contains("https://halogenhq.dev/docs/forms/text-input.md"),
             "{skill}"
         );
-        assert_eq!(project.read(DOCS_PATH), DOCS_PATH_SCRIPT);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            let mode = fs::metadata(project.0.join(DOCS_PATH)).unwrap().permissions().mode();
-            assert_eq!(mode & 0o777, 0o755);
-        }
-        for file in [SKILL, DOCS_PATH] {
-            assert!(
-                notes
-                    .iter()
-                    .any(|note| matches!(note, Note::Done(done) if done.starts_with(&format!("Created {file},")))),
-                "{notes:?}"
-            );
-        }
+        assert_eq!(skill, SKILL_SOURCE);
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Done(done) if done.starts_with(&format!("Created {SKILL},")))),
+            "{notes:?}"
+        );
 
         let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
         assert_eq!(notes[0], Note::Done("Halogen is already installed.".to_owned()));
@@ -2215,43 +2154,6 @@ pub struct User {
         assert!(
             matches!(&notes[..], [Note::Warn(warning), _] if warning.starts_with(&format!("Left {SKILL} as it is"))),
             "{notes:?}"
-        );
-    }
-
-    #[test]
-    fn the_installed_skill_leaves_out_the_hidden_lines_of_its_rust_samples() {
-        let markdown = "# Halogen\n\n```sh\n# a comment\nls\n```\n\n```rust\n# fn main() {}\n#\n#[derive(Debug)]\n\
-                        struct Post;\n    # let hidden = 1;\n```\n\n```rust,no_run\n# hidden\nshown();\n```\n";
-        assert_eq!(
-            without_hidden_lines(markdown),
-            "# Halogen\n\n```sh\n# a comment\nls\n```\n\n```rust\n#[derive(Debug)]\nstruct Post;\n```\n\n\
-             ```rust,no_run\nshown();\n```\n"
-        );
-    }
-
-    /// The installed `docs-path.sh` finds the docs of the halogen that a host depends on, here by path.
-    #[cfg(unix)]
-    #[test]
-    fn the_docs_path_script_finds_the_docs_of_the_resolved_halogen() {
-        let project = Scratch::new("docs-path");
-        let halogen = env!("CARGO_MANIFEST_DIR");
-        project.write(
-            "Cargo.toml",
-            &format!(
-                "[package]\nname = \"host\"\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[dependencies]\n\
-                 halogen = {{ path = {halogen:?} }}\n\n[workspace]\n"
-            ),
-        );
-        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AGENTS).unwrap();
-
-        let output = std::process::Command::new(project.0.join(DOCS_PATH))
-            .current_dir(&project.0)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        assert_eq!(
-            String::from_utf8(output.stdout).unwrap().trim_end(),
-            Path::new(halogen).join("docs").display().to_string()
         );
     }
 }

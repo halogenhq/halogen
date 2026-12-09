@@ -38,7 +38,7 @@ use crate::{Panel, Resource};
 pub(crate) const UPDATED: &str = "halogen.collaboration";
 
 /// The largest update that a broadcast relays, whose request to Reverb's HTTP API stays under its
-/// 10,000-byte default with the base64 and the envelope (`docs/research/collaborative-text-transport-2026-12-08.md`).
+/// 10,000-byte default with the base64 and the envelope (`roadmap/research/collaborative-text-transport-2026-12-08.md`).
 /// A bigger one is relayed without its bytes, and each browser fetches it.
 const MAX_RELAYED: usize = 6_000;
 

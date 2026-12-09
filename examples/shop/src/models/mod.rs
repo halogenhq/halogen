@@ -1,11 +1,47 @@
+mod access_token;
+mod activity_entry;
 mod category;
+mod collaboration_draft;
+mod coupon;
 mod customer;
+mod database_notification;
+mod discussion_message;
+mod oauth_authorization_code;
+mod oauth_client;
+mod oauth_consent;
+mod oauth_identity;
+mod oauth_token;
 mod order;
 mod product;
+mod setting;
+mod store;
+mod subscription;
+mod supplier;
+mod tag;
 mod user;
 
-pub use category::{Category, CategoryFactory, CategoryPolicy};
-pub use customer::{Customer, CustomerFactory, CustomerPolicy};
-pub use order::{Order, OrderFactory, OrderItem, OrderPolicy, OrderStatus};
+pub use access_token::AccessToken;
+pub use activity_entry::ActivityEntry;
+pub use category::{
+    BannerBlock, Category, CategoryFactory, CategoryPolicy, PageBlock, ProductBlock, TextBlock, keeps_catalog,
+};
+pub use collaboration_draft::CollaborationDraft;
+pub use coupon::{Coupon, CouponFactory};
+pub use customer::{Address, ContactChannel, Customer, CustomerFactory, CustomerPolicy, Newsletter};
+pub use database_notification::DatabaseNotification;
+pub use discussion_message::DiscussionMessage;
+pub use oauth_authorization_code::OAuthAuthorizationCode;
+pub use oauth_client::OAuthClient;
+pub use oauth_consent::OAuthConsent;
+pub use oauth_identity::OAuthIdentity;
+pub use oauth_token::OAuthToken;
+pub use order::{
+    Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy, OrderStatus, ShippingMethod,
+};
 pub use product::{Product, ProductFactory, ProductPolicy, ProductStatus};
+pub use setting::Setting;
+pub use store::{Store, StoreFactory, StorePolicy};
+pub use subscription::{Subscription, SubscriptionFactory};
+pub use supplier::{Supplier, SupplierFactory};
+pub use tag::{Tag, TagFactory, TagPolicy};
 pub use user::{Role, User, UserFactory};

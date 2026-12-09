@@ -128,6 +128,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- Publish one set of human and agent documentation from top-level `docs/`, with compiled Shop examples, site Markdown and `llms.txt`; `halogen:install --agents` points to these pages and the crate excludes the retired bundled guide.
+
 - **Halogen runs on Laravel for Rust 0.3.** It requires `laravel-rust` 0.3.0 or later, below 0.4, and the migrations that `halogen:install` writes take `Transaction`. `halogen` enables laravel-rust's `database` feature and names no driver, which the application's driver feature completes, its fields, columns and entries take `laravel::db::Json` columns, and a `RichEditor` or a `CodeEditor` that holds any JSON binds to a `serde_json::Value` column.
 - **An expired CSRF token is laravel-rust's `TokenMismatch`,** a `403` with `X-CSRF-Error: token-mismatch`: a visit keeps its page with Halogen's toast, and a policy's `403` never shows it. A collaborative field's sync tries again after one rather than taking it as a refusal.
 - **The framework's debug page of a server error goes out under the panel's Content Security Policy,** since laravel-rust 0.3 puts the request's nonce on it.

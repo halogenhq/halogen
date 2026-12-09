@@ -8,8 +8,8 @@ The `halogen-react` crate embeds this package's prebuilt bundle, so a panel need
 npm install --save-dev @halogenhq/react
 ```
 
-- **A theme.** `@halogenhq/react/app.css` is the renderer's whole stylesheet, which a theme imports first and then overrides. See [Panel configuration](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/panel.md).
-- **Components and pages of your own.** They take their props' types from `@halogenhq/core` and register through `@halogenhq/core/registry`. See [Plugins](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/plugins.md).
+- **A theme.** `@halogenhq/react/app.css` is the renderer's whole stylesheet, which a theme imports first and then overrides. See [Panel configuration](https://halogenhq.dev/docs/panels/index).
+- **Components and pages of your own.** They take their props' types from `@halogenhq/core` and register through `@halogenhq/core/registry`. See [Plugins](https://halogenhq.dev/docs/extending/build-a-plugin).
 
 Keep this package on the same version as the `halogen-react` crate. 0.x releases may change the public API between minor versions.
 

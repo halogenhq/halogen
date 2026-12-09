@@ -8,7 +8,7 @@
 // transport would carry it. The editors run TipTap's StarterKit in jsdom, whose schema keeps the text of the post's
 // table and FAQ but not their own nodes; the post is The Forge's longest seeded post, "A field guide to PostgreSQL 18",
 // and the long article is a feature of at least 2,400 words built from the seed's own sentences.
-// The report goes to stdout as Markdown, which `docs/research/collaborative-text-transport-2026-12-08.md` records.
+// The report goes to stdout as Markdown, which `roadmap/research/collaborative-text-transport-2026-12-08.md` records.
 import { readFileSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { JSDOM } from 'jsdom';
