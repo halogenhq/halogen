@@ -38,7 +38,7 @@ See [Console commands](../reference/commands.md) for the generators.
 
 Cancel an open order through the model's update builder:
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel order button beside Cancel."}
 # use app::*;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;
