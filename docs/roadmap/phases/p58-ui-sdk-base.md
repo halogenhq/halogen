@@ -66,7 +66,7 @@
 - **Chunking:** UI SDK's entries are split per component; Vite and Rolldown's documented code splitting keeps the shell free of every primitive that `app.tsx` no longer imports, with no custom chunking beyond the existing groups.
 - **Budgets:** a budget rises only by the measured amount, with the reason written beside it in `package.json`'s `size-limit` entry and in this spec; a budget is added for the posts list's whole first load, which the current two entries don't cover.
 - **Shared modules:** the core holds the page's layer stack (dismissal, focus return, the topmost layer's shortcuts), so a host's asset module that bundled its own `@ui-sdk/core` would run a second stack. The task decides, with a host component that opens a UI SDK popover inside a panel dialog, whether `@ui-sdk/core` and the `@ui-sdk/react/*` entries the renderer uses join `SHARED_MODULES` and the import map as entries of the build, as React's do, or whether hosts use only `@halogenhq/react`'s re-exports, and documents the answer in `plugins.md` and `panel.md`.
-- **No agent bridge in v1:** the bundle contains no `@ui-sdk/react/agent`, `observe` or `history` code (a check in the build's output), since the bridge comes after v1 (D54, D56).
+- **No agent bridge in v1:** the bundle contains no `@ui-sdk/react/agent`, `observe` or `history` code (a check in the build's output), since the bridge comes after the agent chat (D53, D54).
 
 **T58.4 outcome**
 - **Measured** as `size-limit` measures, the sum of each file's gzip at level 9, over each page's static import closure in `crates/halogen/dist` (before: `2a9dc375`, on Base UI; after: the switch):

@@ -4,12 +4,12 @@
 - **Effort:** about 7 d (estimate): about 5.5 d for T57.1–T57.4, and 1.5 d for T57.5 once its asks land
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (section 8); D46, D52
 
-- **Milestone:** after v1 (D53)
-- **Depends on:** P41 (T41.1's `halogen:doctor` report and T41.4's schema snapshots, done in wave H), P19 (T19.2's bundled docs and agent skill, done), P18 (T18.1's plugin registry, which the inventory reads, done). It runs in wave I, the first after wave H. P55 T55.2–T55.3 later add each resource's AI access and the JSON Schemas of its inputs to the tools (wave T).
+- **Milestone:** after 1.0 (D53, D60)
+- **Depends on:** P41 (T41.1's `halogen:doctor` report and T41.4's schema snapshots, done in wave H), P19 (T19.2's bundled docs and agent skill, done), P18 (T18.1's plugin registry, which the inventory reads, done). P55 T55.2–T55.3 add each resource's AI access and the JSON Schemas of its inputs to the tools once P55 has landed.
 - **Upstream:** U33 (MCP servers, which the framework's maintainers are building in #321). Laravel Boost isn't part of the framework: #571 was closed on 2026-12-06 (U39), so U40's package resources have no target. Nothing gates the phase (D38):
   - **On public APIs:** T57.1 serves the tools on rmcp's stdio transport through Halogen's own `halogen:mcp` command; T57.2's tools, T57.3's skill through `halogen:install --agents`, and T57.4's tests and docs need nothing upstream.
   - **On the framework's MCP once it ships:** T57.5 moves the server onto it, in the first wave after it ships.
-- **Priority:** must-v1 (the maintainer's decision of 2026-12-05, D52)
+- **Priority:** after 1.0 (D52, D53, D60)
 - **Goal:** a coding agent that builds or changes a Halogen panel reads Halogen's docs for the installed version, each resource's declaration, the schema a page emits and the doctor's findings, instead of guessing, through MCP and Laravel Boost. Filament's AI support is a Boost skill and Boost's docs search ([Filament 5.x AI](https://filamentphp.com/docs/5.x/introduction/ai.md)); Halogen adds tools that read the running application's panels.
 
 | Task | Scope | Owns | Status |

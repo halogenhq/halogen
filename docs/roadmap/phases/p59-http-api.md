@@ -4,10 +4,10 @@
 - **Effort:** about 12 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (sections 3.1, 3.2, 3.5 and 3.6); Filament's `specification/` at `bc124d5`: `panels-and-resources.md` (§ Panels, § Authentication and panel access, § Tenancy, § Nested resources) and `actions.md` (§ Errors and input mapping, § Results and response mapping, § Ongoing work, § Boundaries to preserve); D55
 
-- **Milestone:** M6
+- **Milestone:** after 1.0 (D60)
 - **Depends on:** P54 (credentials and scopes), P55 (the JSON Schemas, the access check and T55.8's reads, which the API shares), P8 (T8.14's outcomes, data and read identifiers), P16 (tenancy), P49 (groups and selection), P50 (nested resources), P26 (summaries), P12 (search), P39 (queued actions and their batches), P46 (throttles and security events)
 - **Upstream:** none. P54's credentials and challenges are Halogen's own (D38, D48).
-- **Priority:** must-v1 (D55)
+- **Priority:** after 1.0 (the maintainer's decision of 2026-12-09, D60): the specification's API interface and API-only panels (D55), after P55, whose schemas and access check it reuses
 - **Goal:** a panel can expose a JSON API beside or instead of its pages, and a panel with no pages at all serves only its API or its MCP server. The API is one more door into the panel's own handlers, as MCP is (D47): the same policies, projection, validation, transactions, events and log, with HTTP's own representation. Exposure is opt-in per resource and per action, so nothing reaches the API because it is in the UI or in MCP. Filament's specification requires an API interface and API-only panels (S-PR-01, S-PR-02); Filament today leaves the API to the host.
 
 | Task | Scope | Owns | Status |
@@ -72,4 +72,4 @@
 - **Why the panel's handlers:** a second implementation would drift from the panel's policies, projection and validation; the API, MCP and the UI are three doors into the same code (D47), and no UI or agent call needs the API to exist (S-AC-26).
 - **Why HTTP's own standards:** preconditions are RFC 9110's `If-Match` and `412`, errors RFC 9457's problem details, and the description OpenAPI 3.1, so any HTTP client and generator understands them without a Halogen convention.
 - **Why opt-in reads:** see T59.2's notes; exposure through one interface never implies another (S-PR-03).
-- **Shared wiring.** P59 runs in wave U beside P56's chat tasks. `panel.rs`, `routes.rs`, `crates/halogen-macros/src/{lib,args,resource}.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` are shared there, and the README's scheduling notes give each to one lane; `crates/halogen/src/api/**` is P59's alone.
+- **Shared wiring.** P59 runs beside P56's chat tasks. `panel.rs`, `routes.rs`, `crates/halogen-macros/src/{lib,args,resource}.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` are shared there, and the README's scheduling notes give each to one lane; `crates/halogen/src/api/**` is P59's alone.

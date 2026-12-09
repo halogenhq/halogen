@@ -4,10 +4,10 @@
 - **Effort:** about 19 d (estimate), with about 2 d for building T54.5's server in Halogen, and about 3 d for T54.7
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 4 and 5); D46, D48, D49
 
-- **Milestone:** M6 (D56, which brought it back into v1 after D53)
+- **Milestone:** after 1.0 (D53, D60); built in wave S
 - **Depends on:** P14 (T14.3's profile page holds the user's AI access), P51 (T51.3's step-up confirmation), P46 (T46.2's throttles, T46.4's security events), P53 (the origin in the activity log), P16 (the panel's routes under the tenant)
 - **Upstream:** none. The token store, the authorization server and the resource server's challenges are Halogen's own on laravel-rust's public API (D38, D48); U35–U37 record why.
-- **Priority:** must-v1 (the maintainer's decisions of 2026-12-05, D46 and D56)
+- **Priority:** after 1.0 (the maintainer's decision of 2026-12-09, D60): it finishes in wave S, which was running when the maintainer decided, and ships in the 0.x releases, but it is outside v1's gate, and no v1 task depends on it
 - **Goal:** an AI client signs in as a user of the panel, through a personal access token the user creates, through OAuth 2.1 as MCP's authorization spec profiles it, or through an organization's identity provider by MCP's Enterprise-Managed Authorization extension, and its credential carries scopes that narrow, and never widen, what the user may do (D48, D49). Filament and Nova have nothing in core; their community MCP plugins hand-roll hashed tokens, and guava's says OAuth is "not supported yet". Avo sells OAuth with per-resource consent as a paid add-on.
 
 | Task | Scope | Owns | Status |
@@ -96,7 +96,7 @@
 
 **Design notes**
 - **Why both credentials (D48):** OAuth is how MCP hosts such as Claude and ChatGPT connect, with consent and revocation per client; personal access tokens serve CI, scripts and clients without OAuth. Both carry the same grant, checked by one function.
-- **Why enterprise-managed authorization in v1 (D48):** an organization that runs a panel for its staff manages access to every business application in its identity provider, and wants AI clients there too, rather than each employee consenting per server. It adds one grant to the authorization server, behind the same scopes, policies and audience, and the IdP's policy replaces only the consent screen.
+- **Why enterprise-managed authorization (D48):** an organization that runs a panel for its staff manages access to every business application in its identity provider, and wants AI clients there too, rather than each employee consenting per server. It adds one grant to the authorization server, behind the same scopes, policies and audience, and the IdP's policy replaces only the consent screen.
 - **Why the user, never a service account:** every call runs under the user's policies and is recorded as theirs (P53), as every serious MCP integration does (the research's section 5).
-- **Why upstream first, with Halogen's own as the fallback (D48):** the server is security-critical, MCP's profile of OAuth is recent (CIMD, RFC 9207), and no maintained Rust server library covers it. Writing it once, upstream, gives every laravel-rust application the same server, which is D38's purpose. Building Halogen's own when upstream hasn't taken it keeps v1 from waiting on another project's review, and the RFCs, MCP's authorization spec and its conformance suite hold either server to the same bar.
+- **Why Halogen's own server (D38, D48):** the server is security-critical, MCP's profile of OAuth is recent (CIMD, RFC 9207), and no maintained Rust server library covers it, while laravel-rust takes no such feature from outside. The RFCs, MCP's authorization spec and its conformance suite hold Halogen's server to the bar a framework's would meet.
 - **Shared wiring.** P54 runs in wave S beside P35 T35.6–T35.7. P54's lane takes `panel.rs`, `routes.rs`, `install.rs`, `prune.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` there, P35's changes to them included.
