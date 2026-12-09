@@ -4,7 +4,8 @@
 //! regenerate in the form, the Contact details page beside the profile, the Posts and Reviews
 //! managers, the admins' impersonation of a writer, the role that an admin changes once they
 //! confirmed it's them, and the staff's AI access: the personal access tokens that each creates on
-//! their profile and that an admin revokes from a colleague's Staff page.
+//! their profile and that an admin revokes from a colleague's Staff page, and the AI clients that
+//! staff connect to the newsroom's MCP server with OAuth.
 
 #[path = "../support/mod.rs"]
 mod support;
@@ -18,5 +19,6 @@ mod impersonation;
 mod invitations;
 mod list;
 mod live_validation;
+mod oauth;
 mod relation_managers;
 mod roles;

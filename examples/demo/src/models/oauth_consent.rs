@@ -1,0 +1,16 @@
+use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::Ulid;
+use laravel::time::Timestamp;
+
+/// What a member of staff lets an AI client do as them.
+#[model(table = "halogen_oauth_consents")]
+pub struct OAuthConsent {
+    pub id: Ulid,
+    pub user_id: i64,
+    pub oauth_client_id: Ulid,
+    pub scopes: Json<Grant>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

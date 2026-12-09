@@ -7,7 +7,7 @@ use laravel::time::{Span, ZonedDateTime};
 
 use crate::Resource;
 use crate::activity_log::store::PruneActivity;
-use crate::ai::AccessTokens;
+use crate::ai::{AccessTokens, OAuth};
 use crate::collaboration::drafts::PanelDrafts;
 use crate::discussions::PruneDiscussions;
 use crate::export::DIRECTORY;
@@ -18,7 +18,7 @@ use crate::resource::BoxFuture;
 
 /// What `halogen:prune` cleans: the disks of a panel's files, where `None` is the default disk, its
 /// activity log, when the panel keeps its entries for a while, and its stale records: imports' rows,
-/// discussions, collaborative drafts and personal access tokens.
+/// discussions, collaborative drafts, personal access tokens and the OAuth server's codes and tokens.
 #[derive(Clone)]
 pub(crate) struct PanelFiles {
     /// The panel's files disk, where the uploads wait for a save.
@@ -39,9 +39,11 @@ pub(crate) struct PanelFiles {
     collaboration_drafts: Option<(String, Span, Arc<dyn PanelDrafts>)>,
     /// The users' personal access tokens, whose expired and revoked ones go a day later.
     access_tokens: Option<Arc<dyn PruneAccessTokens>>,
+    /// The OAuth server's codes and tokens, whose expired and revoked ones go a day later.
+    oauth: Option<Arc<dyn PruneAccessTokens>>,
 }
 
-/// A panel's [`AccessTokens::prune`], for any panel's user.
+/// A panel's [`AccessTokens::prune`] or [`OAuth::prune`], for any panel's user.
 trait PruneAccessTokens: Send + Sync {
     fn prune(&self) -> BoxFuture<'_, u64>;
 }
@@ -49,6 +51,12 @@ trait PruneAccessTokens: Send + Sync {
 impl<U: 'static> PruneAccessTokens for AccessTokens<U> {
     fn prune(&self) -> BoxFuture<'_, u64> {
         Box::pin(AccessTokens::prune(self))
+    }
+}
+
+impl<U: 'static> PruneAccessTokens for OAuth<U> {
+    fn prune(&self) -> BoxFuture<'_, u64> {
+        Box::pin(OAuth::prune(self))
     }
 }
 
@@ -103,6 +111,10 @@ impl PanelFiles {
                 .access_tokens
                 .clone()
                 .map(|tokens| Arc::new(tokens) as Arc<dyn PruneAccessTokens>),
+            oauth: panel
+                .oauth
+                .clone()
+                .map(|oauth| Arc::new(oauth) as Arc<dyn PruneAccessTokens>),
         }
     }
 }
@@ -126,8 +138,8 @@ impl Pruned {
 /// the record of the rows that those imports wrote, and the activity log's entries older than its
 /// `activity_log_retention`, which it keeps forever unless set, the discussions' messages of the
 /// records that no longer exist, the collaborative drafts that no edit changed within the
-/// panel's `collaboration_draft_retention`, 30 days unless set, and the personal access tokens that
-/// expired or were revoked more than a day ago. Schedule it, as in
+/// panel's `collaboration_draft_retention`, 30 days unless set, and the personal access tokens and
+/// the OAuth server's codes and tokens that expired or were revoked more than a day ago. Schedule it, as in
 /// `schedule.command("halogen:prune").hourly()`. A file that can't be deleted,
 /// or entries that can't be, are reported, the rest is deleted, and the command fails.
 #[command("halogen:prune")]
@@ -218,6 +230,18 @@ async fn prune_panel(files: &PanelFiles, console: &mut Console) -> bool {
             Err(error) => {
                 laravel::report(error);
                 console.error("The expired and revoked access tokens couldn't be deleted, as the error log reports.");
+                failed = true;
+            }
+        }
+    }
+    if let Some(oauth) = &files.oauth {
+        match oauth.prune().await {
+            Ok(deleted) => console.success(format!(
+                "Deleted {deleted} OAuth codes and tokens expired or revoked more than a day ago."
+            )),
+            Err(error) => {
+                laravel::report(error);
+                console.error("The expired and revoked OAuth tokens couldn't be deleted, as the error log reports.");
                 failed = true;
             }
         }

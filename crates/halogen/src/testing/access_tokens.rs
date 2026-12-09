@@ -108,9 +108,8 @@ impl<U: PanelUser, T> TestAccessToken<'_, U, T> {
                         "the panel keeps no personal access tokens: add `.access_tokens::<AccessToken>()`",
                     )
                 })?;
-                let mut pending = tokens
-                    .create(&registered.mcp, &user, name.as_str())
-                    .grant(grant.clone());
+                let mcp = registered.mcp_settings();
+                let mut pending = tokens.create(&mcp, &user, name.as_str()).grant(grant.clone());
                 if let Some(lifetime) = expires_in {
                     pending = pending.expires_in(lifetime);
                 }

@@ -275,7 +275,8 @@ impl Middleware for SendContentSecurityPolicy {
         let report_url = self.0.report_url(&self.1);
         let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
         let headers = response.headers_mut();
-        headers.insert(self.0.header_name(), policy);
+        // Appended, so that a page that forbids more, as the consent page forbids every frame, keeps its own policy.
+        headers.append(self.0.header_name(), policy);
         if let Some(url) = report_url {
             let endpoints = HeaderValue::from_str(&format!("{REPORT_GROUP}=\"{url}\""))?;
             headers.insert(HeaderName::from_static("reporting-endpoints"), endpoints);

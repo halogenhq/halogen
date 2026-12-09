@@ -95,7 +95,7 @@ impl Offer {
         Ok(Self {
             scopes,
             resources,
-            lifetimes: lifetimes(&laravel::now(), panel.mcp.max_token_lifetime)?,
+            lifetimes: lifetimes(&laravel::now(), panel.mcp_settings().max_token_lifetime)?,
         })
     }
 

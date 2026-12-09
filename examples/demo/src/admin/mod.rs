@@ -11,6 +11,7 @@ pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 
+use halogen::ai::Mcp;
 use halogen::auth::social::Provider;
 use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::csp::Directive;
@@ -34,8 +35,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationP
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
 use crate::models::{
-    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication,
-    SavedView, User,
+    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, OAuthClient, PostPolicy,
+    Publication, SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -174,6 +175,11 @@ pub fn panel() -> Panel<User> {
         // they create on their profile, read-only or narrowed to a few resources, for at most 90 days; an admin
         // revokes a colleague's from their Staff page, and the schedule's `halogen:prune` clears the expired ones.
         .access_tokens::<AccessToken>()
+        // Staff connect Claude and ChatGPT to the newsroom's MCP server, which acts as them within what they allow on
+        // the consent page, and revoke a client from their account. A client that predates metadata documents
+        // registers itself.
+        .mcp(Mcp::new().oauth().dynamic_client_registration())
+        .oauth_store::<OAuthClient>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

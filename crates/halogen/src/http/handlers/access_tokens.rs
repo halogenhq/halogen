@@ -85,7 +85,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
         ));
     }
     let created = tokens
-        .create(&panel.mcp, &user, input.name.trim())
+        .create(&panel.mcp_settings(), &user, input.name.trim())
         .grant(grant)
         .expires_in(lifetime)
         .await?;

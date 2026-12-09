@@ -38,7 +38,7 @@ const loadedLayouts: Partial<Record<keyof typeof layouts, ComponentType<LayoutPr
  */
 function layoutOf(name: string, page?: Page<SharedProps>): keyof typeof layouts | null {
     if (name === 'Halogen/Error') return page && isMember(page.props) ? 'app' : null;
-    return name.startsWith('Halogen/Auth/') ? 'auth' : 'app';
+    return name.startsWith('Halogen/Auth/') || name.startsWith('Halogen/OAuth/') ? 'auth' : 'app';
 }
 
 /** The host's page components, as Inertia renders them, by name, each with the layout's header. */

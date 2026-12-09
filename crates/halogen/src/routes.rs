@@ -14,12 +14,12 @@ use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    access_tokens, action_runs, activity, app_authentication, assets, auth, bulk_action_runs, column_updates,
-    dashboard, database_notifications, discussions, email_authentication, email_authentication_codes, exports,
-    field_options, filter_options, form_action_runs, form_states, global_search, imports, manifest,
-    multi_factor_challenge, multi_factor_set_up, password_confirmations, passwords, recovery_codes, relation_managers,
-    relation_pages, resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads,
-    user_menu_actions,
+    access_tokens, action_runs, activity, app_authentication, assets, auth, authorization_server, bulk_action_runs,
+    column_updates, dashboard, database_notifications, discussions, email_authentication, email_authentication_codes,
+    exports, field_options, filter_options, form_action_runs, form_states, global_search, imports, manifest,
+    multi_factor_challenge, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, password_confirmations,
+    passwords, protected_resource, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources,
+    saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -81,6 +81,15 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let social_login = panel.social_login.as_ref().map(|social| social.routes);
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
+    let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.oauth.is_some();
+    let ai = AiRoutes {
+        has_account: panel.mcp.is_some() && (panel.access_tokens.is_some() || has_oauth),
+        has_oauth,
+        has_registration: panel
+            .mcp
+            .as_ref()
+            .is_some_and(|mcp| mcp.has_dynamic_client_registration),
+    };
     let has_saved_views = panel.saved_views.is_some();
     let has_global_search = panel.global_search_schema().is_some();
     let has_activity_page = panel.activity_log.as_ref().is_some_and(|log| log.page.is_some());
@@ -160,6 +169,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             );
     }
 
+    if panel.mcp.is_some() {
+        mcp_routes::<U, I>(route, &panel.path, ai);
+    }
+
     // A probe has no session, and only learns whether the checks pass.
     if panel.has_readiness_route {
         route
@@ -225,6 +238,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
             route.middleware(panel_routes).group(|route| {
                 route.get("/", dashboard::show::<U, I>);
                 password_confirmations::routes::<U, I>(route);
+                if ai.has_oauth {
+                    route.get(oauth_consents::PATH, oauth_consents::create::<U, I>);
+                    route.post(oauth_consents::PATH, oauth_consents::store::<U, I>);
+                }
                 if let Some(email_change) = email_change {
                     (email_change.verify)(route);
                 }
@@ -242,7 +259,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 // subscription the panel or a page or a resource requires gets past the user's account alone.
                 let panel_gate = || subscription.as_ref().and_then(Subscription::panel);
                 let panel_pages = |route: &mut Router, pages: &[Arc<dyn AnyPage<U>>]| {
-                    account_routes::<U, I>(route, has_profile, has_database_notifications);
+                    account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
                     guarded(route, panel_gate(), |route| {
                         if has_activity_page {
                             route.get("/activity", activity::index::<U, I>);
@@ -290,7 +307,7 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                             .cloned()
                             .partition(|page| tenancy.registration == Some(page.page_type()));
                         route.middleware(identify.clone()).group(|route| {
-                            account_routes::<U, I>(route, has_profile, has_database_notifications);
+                            account_routes::<U, I>(route, has_profile, has_database_notifications, ai);
                             for page in &outside {
                                 page.routes(route);
                             }
@@ -330,13 +347,17 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
         });
 }
 
-/// The routes of the logged-in user's own: their uploads, queued runs, user menu's actions, password
-/// and notifications. A panel with tenants has them under each tenant, whose pages post to them, and
-/// under its own path for the pages outside any tenant.
-fn account_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_profile: bool, has_database_notifications: bool) {
+/// The routes of the logged-in user's own: their uploads, queued runs, user menu's actions, password,
+/// notifications and AI access. A panel with tenants has them under each tenant, whose pages post to
+/// them, and under its own path for the pages outside any tenant.
+fn account_routes<U: PanelUser, I: PanelId>(
+    route: &mut Router,
+    has_profile: bool,
+    has_database_notifications: bool,
+    ai: AiRoutes,
+) {
     route.post("/uploads", uploads::store::<U, I>);
     route.delete("/queued-runs/{id}", action_runs::queued::destroy::<U>);
-    access_tokens::routes::<U, I>(route);
     route
         .post("/user-menu/actions/{action}", user_menu_actions::store::<U, I>)
         .middleware(HandlePrecognitiveRequests);
@@ -348,6 +369,63 @@ fn account_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_profile: boo
         route.delete("/database-notifications", database_notifications::all::destroy::<U, I>);
         route.patch("/database-notifications/{id}", database_notifications::update::<U, I>);
         route.delete("/database-notifications/{id}", database_notifications::destroy::<U, I>);
+    }
+    if ai.has_account {
+        access_tokens::routes::<U, I>(route);
+    }
+}
+
+/// Which AI credentials the panel's MCP server takes, whose routes it registers.
+#[derive(Clone, Copy)]
+struct AiRoutes {
+    has_account: bool,
+    has_oauth: bool,
+    has_registration: bool,
+}
+
+/// The routes of the panel's MCP server and its authorization server that MCP clients call, outside
+/// the panel's session and CSRF protection, each throttled per address: the protected resource's
+/// metadata and `POST {panel}/mcp`, which the resource server authenticates, and with OAuth, the
+/// authorization server's metadata, its token and revocation endpoints and, when the panel lets
+/// clients register, the registration endpoint. The consent page is a page of the panel's.
+fn mcp_routes<U: PanelUser, I: PanelId>(route: &mut Router, path: &str, ai: AiRoutes) {
+    route
+        .get(
+            &format!("/.well-known/oauth-protected-resource{path}/mcp"),
+            protected_resource::show::<U, I>,
+        )
+        .middleware(Throttle::per_minute(60).bucket("halogen.mcp-metadata"));
+    route
+        .post(&format!("{path}/mcp"), protected_resource::store::<U, I>)
+        .middleware(
+            MiddlewareGroup::new()
+                .with(Throttle::per_minute(600).bucket("halogen.mcp"))
+                .with(LimitBody::bytes(4 << 20)),
+        );
+    if !ai.has_oauth {
+        return;
+    }
+    route
+        .get(
+            &format!("/.well-known/oauth-authorization-server{path}"),
+            authorization_server::show::<U, I>,
+        )
+        .middleware(Throttle::per_minute(60).bucket("halogen.oauth-metadata"));
+    let endpoint = |bucket: &'static str, per_minute: u32| {
+        MiddlewareGroup::new()
+            .with(Throttle::per_minute(per_minute).bucket(bucket))
+            .with(LimitBody::bytes(64 * 1024))
+    };
+    route
+        .post(&format!("{path}/oauth/token"), oauth_tokens::store::<U, I>)
+        .middleware(endpoint("halogen.oauth-token", 60));
+    route
+        .post(&format!("{path}/oauth/revoke"), oauth_tokens::destroy::<U, I>)
+        .middleware(endpoint("halogen.oauth-revoke", 60));
+    if ai.has_registration {
+        route
+            .post(&format!("{path}/oauth/register"), oauth_clients::store::<U, I>)
+            .middleware(endpoint("halogen.oauth-register", 10));
     }
 }
 

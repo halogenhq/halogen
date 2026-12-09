@@ -8,19 +8,23 @@
 //! - [`AccessTokens`] are the users' personal access tokens, which a host model keeps with
 //!   `#[halogen::access_token(user = User)]` and `halogen:install --ai` writes.
 //! - [`Mcp`] holds the panel's settings of its AI access: the tokens' prefix and longest lifetime,
-//!   and the origins its MCP server accepts besides its own.
-//! - [`oauth`] is the panel's authorization server: clients' metadata documents and
-//!   enterprise-managed authorization.
+//!   the origins its MCP server accepts besides its own, and its OAuth 2.1 server.
+//! - The [resource server](resource_server) authenticates each request to the panel's MCP server
+//!   with either credential, and [`oauth`] is the panel's authorization server, with which MCP hosts
+//!   connect as a user after the user's consent.
 
 mod access;
 pub(crate) mod account;
 pub mod oauth;
+pub mod resource_server;
 mod scope;
 mod tokens;
 
 use laravel::time::{Span, ToSpan};
 
 pub use access::{AiAccess, Decision, Operation, can};
+pub use oauth::OAuth;
+pub use resource_server::{AiCaller, Credential};
 pub use scope::{Grant, ParseScopeError, ResourceScope, Scope};
 pub use tokens::{
     AccessTokenRow, AccessTokenStore, AccessTokens, NewAccessToken, PendingAccessToken, PersonalAccessToken,
@@ -47,6 +51,8 @@ pub struct Mcp {
     pub(crate) token_prefix: String,
     pub(crate) max_token_lifetime: Span,
     allowed_origins: Vec<String>,
+    pub(crate) has_oauth: bool,
+    pub(crate) has_dynamic_client_registration: bool,
 }
 
 impl Default for Mcp {
@@ -55,6 +61,8 @@ impl Default for Mcp {
             token_prefix: DEFAULT_TOKEN_PREFIX.to_owned(),
             max_token_lifetime: 90.days(),
             allowed_origins: Vec::new(),
+            has_oauth: false,
+            has_dynamic_client_registration: false,
         }
     }
 }
@@ -90,6 +98,24 @@ impl Mcp {
         I::Item: Into<String>,
     {
         self.allowed_origins = origins.into_iter().map(|origin| normalized(&origin.into())).collect();
+        self
+    }
+
+    /// Turns on the panel's OAuth 2.1 authorization server, with which MCP hosts such as Claude and
+    /// ChatGPT connect as a user after the user allows them on the panel's consent page. Its tables
+    /// are the host's, which `#[halogen::oauth_store]` declares and
+    /// [`Panel::oauth_store`](crate::Panel::oauth_store) names. Without it, a client connects with a
+    /// personal access token alone.
+    pub fn oauth(mut self) -> Self {
+        self.has_oauth = true;
+        self
+    }
+
+    /// Lets clients without a Client ID Metadata Document register themselves (RFC 7591) at
+    /// `{panel}/oauth/register`, as a fallback for those that predate the documents. Off unless set,
+    /// since a registration is a client that nobody vouches for.
+    pub fn dynamic_client_registration(mut self) -> Self {
+        self.has_dynamic_client_registration = true;
         self
     }
 
