@@ -36,11 +36,12 @@ test("the editors' notice counts the redirects that lead nowhere", async ({ page
     expect((await download).suggestedFilename()).toBe('broken-links.csv');
 
     await page.goto(`/admin/website/redirects?search=${encodeURIComponent(from)}`);
-    await records(page.getByRole('table', { name: 'Redirects' }))
-        .first()
-        .getByRole('button', { name: 'Delete' })
-        .click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
+    // Delete, a danger action, waits in the row's menu.
+    const redirects = records(page.getByRole('table', { name: 'Redirects' }));
+    await redirects.first().getByRole('button', { name: 'Open actions' }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Delete' }).click();
+    await expect(redirects).toHaveCount(0);
 });
 
 test('a writer gets neither the notice nor its download', async ({ page }) => {
