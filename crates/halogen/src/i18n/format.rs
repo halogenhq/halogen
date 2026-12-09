@@ -20,17 +20,13 @@ pub(crate) fn set_formatting_locale(tag: &str) {
     laravel::context::add_hidden(FORMATTING_LOCALE, tag);
 }
 
-/// The problem with `tag`, when it isn't a well-formed BCP 47 language tag, such as `vi` or
-/// `pt-BR`: a language of two or three letters, or of five to eight, followed by subtags of one to
-/// eight letters or digits, each after a `-`. `Intl` refuses any other, such as `vi_VN`.
+/// The problem with `tag`, when it isn't a Unicode BCP 47 locale identifier, such as `vi` or
+/// `pt-BR`, which `Intl` reads: a language, then a script, a region, variants and extensions in
+/// their places, each after a `-`. `Intl` refuses any other, such as `vi_VN`, `en-US-US` or `en-a`.
 pub(crate) fn tag_problem(tag: &str) -> Option<String> {
-    let mut subtags = tag.split('-');
-    let language = subtags.next().unwrap_or_default();
-    let is_tag = matches!(language.len(), 2..=3 | 5..=8)
-        && language.bytes().all(|byte| byte.is_ascii_alphabetic())
-        && subtags
-            .all(|subtag| (1..=8).contains(&subtag.len()) && subtag.bytes().all(|byte| byte.is_ascii_alphanumeric()));
-    (!is_tag).then(|| format!("{tag:?} isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""))
+    icu_locale_core::Locale::try_from_str(tag)
+        .is_err()
+        .then(|| format!("{tag:?} isn't a BCP 47 language tag, such as \"vi\" or \"vi-VN\""))
 }
 
 /// Whether `code` reads as an ISO 4217 currency code, three letters such as `VND`.
@@ -49,10 +45,36 @@ mod tests {
 
     #[test]
     fn a_tag_is_a_language_and_its_subtags() {
-        for tag in ["vi", "vi-VN", "en-GB", "pt-BR", "zh-Hant-TW", "de-CH-1996", "fil"] {
+        let tags = [
+            "vi",
+            "vi-VN",
+            "en-GB",
+            "pt-BR",
+            "zh-Hant-TW",
+            "de-CH-1996",
+            "fil",
+            "es-419",
+            "th-TH-u-nu-thai",
+        ];
+        for tag in tags {
             assert_eq!(tag_problem(tag), None, "{tag}");
         }
-        for tag in ["", "v", "vi_VN", "vi-", "-VN", "vi-VN-toolongsubtag", "v1", "vi VN"] {
+        let malformed = [
+            "",
+            "v",
+            "vi_VN",
+            "vi-",
+            "-VN",
+            "vi-VN-toolongsubtag",
+            "v1",
+            "vi VN",
+            "en-a",
+            "en-abc",
+            "en-US-US",
+            "en-u",
+            "en-x",
+        ];
+        for tag in malformed {
             assert!(tag_problem(tag).is_some(), "{tag:?}");
         }
         assert_eq!(

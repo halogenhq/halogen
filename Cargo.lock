@@ -1801,6 +1801,7 @@ dependencies = [
  "halogen-macros",
  "halogen-schema",
  "hex",
+ "icu_locale_core",
  "imagesize",
  "jsonwebtoken",
  "laravel-rust",
