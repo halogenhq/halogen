@@ -1,6 +1,6 @@
 ---
 title: Discuss records and pages
-description: Give records and pages a discussion thread with replies and mentions, whose notifications and emails reach only those who may read it.
+description: Add record and page discussions with replies, mentions and queued notifications that check each recipient’s access before delivery.
 type: how-to
 related:
   - notifications/database
@@ -11,31 +11,13 @@ prerequisites:
   - core-concepts/authorization
 ---
 
-Let the team talk about an order beside the order itself: a member of the staff asks an admin whether to refund a damaged parcel, mentions her, and she gets a notification and an email, while nobody who can't read the order hears of it.
+Give the shop's team a discussion beside each order, where they can ask about refunds, reply and mention a colleague without exposing the conversation to other users.
 
-Before you start: the panel needs [database notifications](../notifications/database.md), through which a message notifies its readers.
-
-## Keep the messages
-
-`laravel halogen:install --discussions` writes the discussions' model to `src/models/discussion_message.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_discussion_messages`. The model is marked `#[halogen::discussion(user = User)]`, which implements the store's queries for it and lets `User` receive the discussions' notifications. The generated model stores these columns:
-
-| Column | Type | Holds |
-|---|---|---|
-| `id` | `Ulid` | The message's identifier |
-| `user_id` | `Option<i64>` | Its author, using Shop's user key type |
-| `panel` | `String` | The panel's path |
-| `context_type`, `context_key` | `String` | The record or page the thread belongs to |
-| `parent_id` | `Option<Ulid>` | The message it replies to |
-| `body` | `String` | Markdown text |
-| `mentions` | `Json<Vec<Value>>` | Mentioned user keys |
-| `edited_at`, `deleted_at` | `Option<Timestamp>` | Editing and deletion times |
-| `created_at` | `Timestamp` | Posting time |
-
-The author's key is nullable and set to null when the user is deleted, so a discussion outlives the account and shows the message as a **Former user**'s. The context is the resource's slug and the record's primary key, or the page's slug and, in a panel with tenants, the key of the tenant it's held under. The macro names a missing column, or an author's key that isn't nullable, as it compiles.
+Before you start: configure [database notifications](../notifications/database.md) for discussion deliveries.
 
 ## Turn discussions on
 
-`Panel::discussions::<DiscussionMessage>()` turns them on, after `database_notifications`:
+Run `laravel halogen:install --discussions` to generate the message model, its export from `crate::models` and the `halogen_discussion_messages` migration. Register the store after database notifications:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -55,15 +37,33 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A panel that calls `discussions` without database notifications fails to boot with:
+Broadcasting keeps connected discussions live; it isn't required to store or read messages. Without database notifications, the panel fails to boot with:
 
 ```text
 discussions notify through the panel's database notifications: call `database_notifications::<S>()` first
 ```
 
+## Keep the messages
+
+The generated model uses `#[halogen::discussion(user = User)]` to implement its storage queries and let `User` receive discussion notifications. Its columns are:
+
+| Column | Type | Purpose |
+|---|---|---|
+| `id` | `Ulid` | Message identifier |
+| `user_id` | `Option<i64>` | Author's key |
+| `panel` | `String` | Panel path |
+| `context_type`, `context_key` | `String` | Resource slug and primary key, or page slug and tenant key |
+| `parent_id` | `Option<Ulid>` | Thread's root message |
+| `body` | `String` | Markdown source |
+| `mentions` | `Json<Vec<Value>>` | Mentioned user keys |
+| `edited_at`, `deleted_at` | `Option<Timestamp>` | Edit and deletion times |
+| `created_at` | `Timestamp` | Posting time |
+
+A page without tenants has an empty context key. The author key becomes null when the account is deleted, and the message shows **Former user**. The macro reports missing columns and a non-nullable author key at compile time.
+
 ## Give a resource's records a discussion
 
-A resource asks for its records' discussions with `discussions` in its attribute. The discussion shows on the record's View and edit pages: the header's **Discussion** button counts the messages the user hasn't seen, and opens the thread in a sheet beside the page, so the order stays in view:
+Add `discussions` to the resource attribute:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -93,11 +93,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The discussion's routes hang under the record, at `{panel}/{resource}/{key}/discussion`, so no record page can take `discussion` as its slug.
+The record's View and edit pages show a **Discussion** header button. It opens a sheet beside the record and counts messages from others that the user hasn't seen in this browser. Discussion requests use `{panel}/{resource}/{key}/discussion`; `discussion` is therefore reserved as a record-page slug.
 
 ## Give a page a discussion
 
-A schema page asks for its own with `discussions` in `#[halogen::page]`. The shipping desk below shows the orders waiting to leave, and its discussion is where the team plans the day's pickups. A page's `moderate_discussion` names who may edit and delete the others' messages:
+Add `discussions` to `#[halogen::page]`. This shipping desk shows the orders awaiting shipment and gives the team a place to coordinate pickups:
 
 ```rust,standalone_crate {title="src/admin/pages/shipping_desk.rs"}
 # use app::*;
@@ -143,13 +143,13 @@ impl ShippingDeskPage {
 # fn main() {}
 ```
 
-A page's discussion is at `{panel}/{page}/discussion`. In a panel with tenants it is one thread per tenant: each store's team has its own on the same page, and neither reads the other's.
+The page's discussion uses `{panel}/{page}/discussion`. `moderate_discussion` allows admins to edit or delete other authors' messages. Under tenancy, the same page holds a separate thread for each tenant.
 
 ## Decide who reads and who writes
 
-Reading a discussion takes what reading its context takes. For a record, that's the record in the user's [query scope](../resources/scoping.md) and the policy's `view`, or its `update` for a user who reaches the record through its edit page alone. For a page, it's the page's own access. A record outside the user's scope answers `404`, so nobody learns that a thread exists on a record they can't see.
+A record discussion requires the record to be in the user's [query scope](../resources/scoping.md) and accessible through `view` or `update`. A record outside the scope returns `404`. A page discussion uses the page's access check.
 
-Posting and replying take the policy's optional `discuss`, which defaults to the read access. A message is its author's to edit or delete, and a moderator's, whom the policy's optional `moderate_discussion` names: nobody by default. Every request asks again, so a user who loses access to a record loses its discussion at once:
+Posting and replying use the optional `discuss` policy method, which defaults to read access. Authors can edit and delete their messages. The optional `moderate_discussion` permits those operations on other authors' messages and denies everyone by default. Add these methods beside the resource policy's other abilities:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -178,32 +178,31 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-These methods go beside the policy's others. A user who may read but not post sees the thread with **You can read this discussion but not post in it.** in place of the composer, and a post from them answers `403`.
+A reader denied posting sees **You can read this discussion but not post in it.** instead of the composer; a posting request returns `403`. Each request repeats the access checks.
 
 ## Write messages
 
-A message is Markdown of up to 10,000 characters, with GitHub's strikethrough, tables and task lists. The server renders it to HTML, where raw HTML shows as the text it is, then sanitizes it with the rich editor's allow-list, which drops a link or an image whose URL has a scheme the panel doesn't allow, such as `javascript:`.
+Messages accept Markdown up to 10,000 characters, including strikethrough, tables and task lists. The server escapes raw HTML and sanitizes rendered content with the rich editor's allow-list. Unsafe URL schemes such as `javascript:` are removed.
 
-- The sheet shows the newest 50 messages and loads older ones on **Load older messages**.
-- A reply joins its thread one level deep: replying to a reply adds to the thread of the message that started it. A message whose parent was deleted can't be replied to, and the composer says why.
-- Its author edits a message in place, which marks it **edited**. Deleting it leaves **This message was deleted.** in its place, so the replies under it keep their thread.
-- Each user posts and edits at most 30 messages a minute.
+The sheet loads the latest 50 messages. **Load older messages** retrieves earlier pages. Replies are one level deep: a reply to a reply belongs to the original root thread. A deleted parent can't receive replies.
 
-The **Discussion** button counts the others' messages that the user hasn't seen in this browser. The server counts them only when the newest message is one the user hasn't seen, so a page with nothing new costs nothing more.
+Editing marks a message **edited**. Deleting leaves **This message was deleted.** in its place and preserves the thread. Each user can post and edit at most 30 messages per minute.
+
+The browser stores the latest message seen per user and context. The button requests an unread count only when the context's latest message is beyond that marker.
 
 ## Mention someone
 
-Typing `@` in the composer opens the mention picker, which offers the users who may read the context, by name, eight at a time, the author aside. Each candidate passes the same policy check as a reader, and in a panel with tenants belongs to the discussion's tenant. A message mentions at most 20 users.
+Type `@` to search for readers by name. The picker offers eight users at a time, excluding the author. Each candidate passes the context's read check and, under tenancy, belongs to its tenant. A message can mention up to 20 users.
 
-A message notifies the users it mentions, and a reply its thread's participants too, each under that check. A mention of anyone else, typed by hand or forged in the request, notifies nobody, and the author reads why under the composer: **Sam Rivera wasn't notified, because they can't see this.** An edit notifies only the mentions it added.
+A mention notifies its recipient; a reply also notifies the thread's participants. Ineligible mentions notify nobody, including keys forged in a request. The composer reports them with text such as **Sam Rivera wasn't notified, because they can't see this.** Editing notifies only the mentions added by the edit.
 
-A notification reads **Sam Rivera mentioned you in 10263**, quotes the start of the message, and its **Open** action leads each reader to the page they reach the discussion on: the record's View page when they may open it, or else its edit page.
+A notification contains the author's name, the context title and the beginning of the message. Its **Open** action leads to the recipient's accessible record page: View when allowed, otherwise edit.
 
-Notifications are queued. As each is delivered, the panel checks the user's access again, in the panel and under the tenant the message was posted in, and drops a notification to a user who lost access in between.
+Notifications are queued. Delivery reloads the recipient and checks panel access, tenant membership and discussion access before storing the notification. A user who loses access while it waits receives nothing.
 
 ## Mail the notifications too
 
-`Panel::discussion_mail` sends the notifications of the reasons it names by email as well: `DiscussionReason::Mention` for the users a message mentions, `DiscussionReason::Reply` for a thread's participants. Shop mails a mention, so the admin hears of a refund question away from the desk, and keeps replies to the bell:
+Set `Panel::discussion_mail` after `discussions` to choose which delivery reasons also send email:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -223,29 +222,29 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It comes after `discussions`, and a panel that calls it without them fails to boot. The address comes from the user type through `From<&User> for Address`, which Shop's `User` implements.
+`DiscussionReason::Mention` mails mentions; `DiscussionReason::Reply` mails thread participants. This configuration mails mentions and keeps replies in the bell. Calling `discussion_mail` without discussions fails the boot check. The user type supplies addresses through `From<&User> for Address`.
 
-Once a notification is stored, the panel queues a `halogen::discussions::SendDiscussionEmail` for it, which holds the user's key and the delivery, never a rendered email. As a worker runs it, it loads the user again, checks again that they may open the panel and read the discussion, and only then renders the email and sends it through the application's mailer. A user who loses access while the email waits gets none. A failed send tries again, check included, up to three attempts, ten seconds and then a minute apart.
+After storing a notification, the panel queues `halogen::discussions::SendDiscussionEmail` with the recipient key and delivery details. The job reloads the user and repeats access checks before rendering and sending. Failed sends retry up to three attempts, with delays of ten seconds and then one minute.
 
-The email is a `halogen::mail::DiscussionEmail`, whose subject is the notification's title and whose button is its **Open** link, on the view `halogen::mail.discussion-notification`.
+The mailer sends `halogen::mail::DiscussionEmail` through `halogen::mail.discussion-notification`. Its subject is the notification title and its button uses the **Open** link.
 
 ## Run discussions in several panels and under tenants
 
-Each panel holds its own discussions. A context names its panel, so when two [panels](../panels/multiple-panels.md) show one record, each has its own thread of it under its own access rule, and each delivers its own notifications, leading back into itself.
+[Panels](../panels/multiple-panels.md) identify their discussions by panel path. Configuring the same record in panels with distinct paths gives each its own thread and access rules. Notifications return to the panel that posted the message.
 
-In a panel with [tenants](../panels/tenancy.md), a record's discussion is its tenant's alone, and a notification remembers the tenant its message was posted under. As it and its email go out, the panel checks that the reader still belongs to that tenant and reads the discussion under it, and **Open** leads under the tenant, as `/admin/acme/orders/10263/edit`.
+Under [tenancy](../panels/tenancy.md), delivery remembers the message's tenant and checks membership again for both the database notification and email. Its **Open** link includes the tenant, such as `/admin/acme/orders/10263/edit`.
 
 ## See messages as they're posted
 
-In a panel that [broadcasts](set-up.md), each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, carrying the message's ID alone. Each open sheet reloads the discussion as its own user, back to the oldest message it loaded, so an edit or a deletion of an older message shows too. A new message from someone else is announced to screen readers.
+A [broadcasting panel](set-up.md) sends `DiscussionChanged` for each post, edit and deletion on the context's private channel. The payload identifies the message. Open sheets reload as their own users, including every older message already loaded, so edits and deletions appear throughout the visible thread. Messages from other users are announced to screen readers.
 
-Without a configured Reverb connection, an open sheet polls every 10 seconds. This includes a panel with `broadcasting()` whose default connection is `log` or `discard`. A socket disconnect alone doesn't enable polling.
+Without a configured Reverb connection, an open sheet polls every ten seconds, including when the panel's default connection is `log` or `discard`. A configured socket disconnecting doesn't enable polling.
 
-`halogen:prune` deletes the messages of records that were deleted. Otherwise a record's discussion lasts as long as the record.
+`halogen:prune` removes messages whose records have been deleted. Other record discussions last as long as their records.
 
 ## Test it
 
-`app.halogen().post_message::<R>(key, MessageInput::new(body))` posts as a browser does, and, under the framework's notification fake, `assert_discussion_notified` and `assert_not_notified` read who was notified:
+Post through `app.halogen().post_message::<R>` and assert delivery with the notification fake:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -274,11 +273,11 @@ async fn a_mention_notifies_the_admin(app: Application) -> laravel::Result<()> {
 }
 ```
 
-[Test events, notifications and realtime](../testing/events-and-notifications.md) covers delivery under a tenant, the email and the broadcast.
+`MessageInput::mention` supplies recipient keys. `assert_discussion_notified` checks delivery, and `assert_not_notified` checks exclusion. [Test events, notifications and realtime](../testing/events-and-notifications.md) covers tenants, mail and broadcasts.
 
 ## See also
 
 - Reference: [Policy methods](../users-and-access/policies.md)
-- Guide: [Database notifications](../notifications/database.md)
+- Guide: [Broadcast notifications](../notifications/broadcast.md)
 - Concept: [Authorization](../core-concepts/authorization.md)
 - Testing: [Test events, notifications and realtime](../testing/events-and-notifications.md)
