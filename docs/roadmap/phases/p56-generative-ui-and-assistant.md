@@ -4,10 +4,10 @@
 - **Effort:** about 16 d for the chat (T56.4 4, T56.5 3, T56.7 2, T56.8 3, T56.9 1.5, T56.10 1, T56.11 1.5) and about 13 d for the generative UI (estimates)
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 6 and 7); `docs/research/filament-spec-2026-12-05.md` (section 3.8, the chat); D46, D50, D51, D56
 
-- **Milestone:** M6 for the chat (T56.4, T56.5, T56.7–T56.11, D56); after v1 for the generative UI (T56.1–T56.3, T56.6, D53)
+- **Milestone:** after 1.0, the chat (T56.4, T56.5, T56.7–T56.11) first and the generative UI (T56.1–T56.3, T56.6) after it (D53, D60)
 - **Depends on:** P55 (the tools, the access check and the confirmation), P44 and P64 (the design system, D45), P11 (typed aggregates, charts and stats), P49 (T49.5's `TableSource`, T49.6's saved views store), P42 (the command palette), P18 (the schema corpus), P34 (schema pages), P47 (code splitting); for the chat also P60 (T56.10's discussions), P38 (T38.7's base snapshot, which T56.9 reuses) and P49 T49.4 (the selection T56.7 shares)
-- **Upstream:** U41 (the framework's AI package). It doesn't gate the phase: until it lands, the assistant's provider layer is rig-core behind Halogen's configuration (D38's first case, D51).
-- **Priority:** must-v1 for the chat (the maintainer's decisions of 2026-12-05, D46, D51 and D56); the generative UI after v1 (D50, D53)
+- **Upstream:** U41, the framework's AI SDK, which Taylor Otwell is building (#909). It doesn't gate the phase: the provider layer is #909's if it has shipped when P56 starts, and rig-core behind an internal trait shaped like #909's agents, tools, streams and approvals otherwise (D38, D51).
+- **Priority:** after 1.0 (the maintainer's decision of 2026-12-09, D60), the chat beside P59 once P55 has landed
 - **Goal:** the AI composes interfaces from Halogen's own catalog, never code: the panel's real tables, records, forms and charts render inside Claude, ChatGPT and VS Code through MCP Apps, and in the panel an assistant on the host's own provider answers questions, acts through the same tools and rules as MCP, and builds screens and dashboards on request that the user can save beside the declared pages. Taylor Otwell's stated direction for a first-party admin is "a mix of generative UI and fixed" (D46); Filament, Nova and React-Admin ship neither.
 
 | Task | Scope | Owns | Status |
@@ -53,16 +53,16 @@
 - **The client:** `@ai-sdk/react`'s `useChat` on the route, code-split so a page that never opens it doesn't load it (P47).
 - **Parts:** text rendered as sanitized Markdown; each tool call as a collapsed step ("Listed 12 posts in review"), expandable to its arguments and result; results rendered by the catalog (a records table, a record view); compositions inline with Open as screen; an approval as the panel's own confirmation modal (P8), naming what will change.
 - **Accessibility and design:** new messages announced in a polite live region, focus kept in the composer, Stop while streaming, `prefers-reduced-motion` honored; the design system's tokens and patterns (D45, P64).
-- **UI SDK's agent bridge and WebMCP come after v1 (D54, D56).** In v1 the chat acts only through P55's tools, which the server authorizes and confirms. After v1, beside T56.6, the renderer's UI SDK controls may also let the assistant read and act on the page in front of the user through UI SDK's bridge (`createAgent`, with `agentTools` given to the model as tools without `execute`), and a panel may publish the bridge to the browser's own agent through WebMCP (`registerTools`), under D49:
+- **UI SDK's agent bridge and WebMCP come after the chat (D54).** The chat acts only through P55's tools, which the server authorizes and confirms. After it, beside T56.6, the renderer's UI SDK controls may also let the assistant read and act on the page in front of the user through UI SDK's bridge (`createAgent`, with `agentTools` given to the model as tools without `execute`), and a panel may publish the bridge to the browser's own agent through WebMCP (`registerTools`), under D49:
   - **`allow` is bound to Halogen's policies:** a step runs only when the user's abilities, the credential's scopes and the resource's AI access (P55 T55.2) allow the same change through P55's tools, and every change still reaches the server through the panel's own handlers;
   - **read-only by default:** `snapshot` and `query` only, with `setValue` and `press` on a resource that opts into writes, and WebMCP off unless the host turns it on per panel;
   - **marks from the schema:** a destructive action's trigger carries `data-agent-confirm` with its confirmation modal's sentence, and `allow` always reads `step.confirm`; `PasswordHash` and `Encrypted<T>` fields carry `data-agent-secret`; `without_fields` fields and the account's security sections carry `data-agent-hidden`;
   - **origin:** change callbacks see `details.source === "agent"`, so the form store records the write as "via the assistant" (P55 T55.6);
   - **cost:** the bridge loads with the assistant's chunk only (P47), never in the shell.
 
-**The v1 chat (D56)**
-- **What ships in v1.** T56.4, T56.5 and T56.7–T56.11. T56.4 and T56.5 ship as specified above without compositions: the parts render T56.8's tables and widgets, and Open as screen comes with T56.3. The Demo's Assistant and Configuration bullets below are the chat's; Screens and MCP Apps follow v1 with T56.1–T56.3 and T56.6.
-- **The specification's "Agent interfaces".** The chat is aligned with it point by point in D56: context the user shares, the requester's own permissions, confirmation of a specific proposal, results that respect a discussion's audience, and rendering the application controls.
+**The chat first**
+- **What ships first.** T56.4, T56.5 and T56.7–T56.11. T56.4 and T56.5 ship as specified above without compositions: the parts render T56.8's tables and widgets, and Open as screen comes with T56.3. The Demo's Assistant and Configuration bullets below are the chat's; Screens and MCP Apps follow with T56.1–T56.3 and T56.6.
+- **The specification's "Agent interfaces".** The chat is aligned with it point by point in D51: context the user shares, the requester's own permissions, confirmation of a specific proposal, results that respect a discussion's audience, and rendering the application controls.
 
 **T56.7 notes**
 - **Explicit context.** The composer shows what the user may share as chips: the current page, the open record, the table's selection (P49 T49.4's `{ keys }` or `{ all, filters, search, except }`) and the open form's unsaved input. Each is off until the user turns it on, or uses "Ask about this" on a page, a record or a selection, and nothing else of the page reaches the provider. The message carries references, never rows: the server reloads a shared record or selection through P55's reads as the user, so a reference the user can't read is dropped with a notice. Only unsaved input travels as values, inside D49's untrusted data block.
@@ -106,7 +106,7 @@
 - The MCP App view renders a table and a record from a tool result, with no undeclared domain in its CSP (Vitest, and a manual check in Claude recorded in the task).
 - The chat sheet and a generated screen pass axe, and new messages are announced (E2E).
 
-**Acceptance of the v1 chat**
+**Acceptance of the chat**
 - With no chip on, the provider's request holds no record, selection or input of the page; with the record shared, it holds a reference that the server reloads as the user (feature test with the fake provider).
 - A selection shared before a visit is the one Publish names after it (E2E).
 - `render-table` pages and sorts with no provider call, and a forged view handle is refused (feature test).
@@ -119,4 +119,4 @@
 - **Why queries, not data:** the model can't invent figures or show what the viewer may not read, and a saved screen stays current.
 - **Why the AI SDK's stream (D51):** a documented protocol with a maintained React client, typed tool parts and an approval part, which Laravel's own AI SDK emits; Inertia has no streaming chat primitive (D33).
 - **Why the host's provider:** the host decides where its data goes and pays for it; Halogen neither sees the data nor holds keys.
-- **Shared wiring.** The chat's tasks run in wave U beside P59, which shares `panel.rs`, `routes.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` with them; the README's scheduling notes give each to one lane. The generative UI's tasks run after v1 and take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` then.
+- **Shared wiring.** The chat's tasks run beside P59, which shares `panel.rs`, `routes.rs`, `en.json` and the demo's `admin/mod.rs` and `README.md` with them; the README's scheduling notes give each to one lane. The generative UI's tasks run after the chat and take `navigation.rs`, `resource.rs` (the macro) and `vite.config.ts` then.

@@ -34,7 +34,7 @@
   - fan out with `queue::batch`, then wait with a single `run.wait_for` per batch, because an inbox fails after 1,000 reads (`LR/docs/workflows.md:861`);
   - finalize.
 - **Run options:** `.unique("halogen.import.{user}.{slug}")` and `.purge_when_finished()`; cancel uses `workflow::cancel`.
-- **Retry:** retrying from the failed step in the panel waits for upstream ask U9. Until then, retry is documented as the framework's CLI command.
+- **Retry:** retrying from the failed step in the panel needs a public `workflow::retry`, which other contributors' open pull requests add (U9); without it, retry is documented as the framework's CLI command, and P66's Operations plugin takes it up if it ships.
 - **Rows once:** P17's chunk job runs once at most (`tries = 1`), because a row's write isn't idempotent: an import without `resolve_record` would create the row twice, and an upsert would run its hooks twice. A resumed or retried chunk records each row's outcome with its write, in the same transaction, and skips the rows already written, with a test that replays a chunk after part of it was written.
 
 **As built**

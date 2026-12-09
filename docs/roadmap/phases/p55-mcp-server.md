@@ -4,10 +4,10 @@
 - **Effort:** about 18 d (estimate) (+4 d for T55.8, D55)
 - **Source:** `docs/research/ai-and-mcp-2026-12-05.md` (sections 2, 3 and 5); D46, D47, D49
 
-- **Milestone:** M6 (D56, which brought it back into v1 after D53)
+- **Milestone:** after 1.0 (D53, D60)
 - **Depends on:** P54 (credentials, scopes and the access check), P8 (typed actions, T8.7's resource actions, T8.11's deep links, T8.14's outcomes and read identifiers), P16 (tenancy), P49 (groups and selection), P50 (nested resources), P26 (summaries), P22 (transactions, write events, stale-write protection), P27 (field authorization), P33 (the View page's projection), P12 (global search), P39 (queued actions), P53 (the activity log), P46 (throttles and security events), P41 (T41.2's spans)
-- **Upstream:** U33 (MCP servers), U34 (a route served by a Tower service), U38 (input requests and tasks in the framework's MCP). None gates the phase: T55.1 builds on the framework's MCP if it has landed, and otherwise on rmcp with the public API (D38's first case), recording which in U33's row.
-- **Priority:** must-v1 (the maintainer's decisions of 2026-12-05, D46, D47 and D56)
+- **Upstream:** U33 (MCP servers, which the framework's maintainers are building in #321), U34 (closed: a handler forwards to rmcp's service) and U38 (input requests and tasks, which #321 lacks). None gates the phase: T55.1 builds on the framework's MCP if it has shipped when P55 starts, and on rmcp with the public API otherwise (D38), recording which in U33's row.
+- **Priority:** after 1.0 (the maintainer's decision of 2026-12-09, D60), the first AI phase after P66's official plugins
 - **Goal:** every panel can serve an MCP server through which Claude, ChatGPT, VS Code and any other MCP client read, search and, where the host allows it, change the panel's records and run its actions, as the signed-in user, under the same policies, projection, validation, transactions, events and log as the panel, with destructive work confirmed by the user (D49). Filament and Nova have no MCP in core; Avo sells it; Directus, Strapi and Supabase ship it (the research's section 5).
 
 | Task | Scope | Owns | Status |
@@ -96,4 +96,4 @@
 - **Why the panel's own handlers:** a second implementation would drift from the panel's policies, projection and validation; a tool is another door into the same code, so the security audit's findings (P46) and every later fix hold for both.
 - **Why confirmation on the server:** clients' own approval prompts vary and can be switched off; MCP's multi-round-trip elicitation lets the server require the user's answer for the operations that can't be undone, as Supabase does for destructive SQL. The deep-link fallback keeps the confirmation in the panel's own modal.
 - **Browser agents (D54).** Since P58 the panel's controls are UI SDK components, whose agent bridge and WebMCP (`registerTools`) let an agent in the browser read and drive the page with the user's session rather than a scoped credential (D48). That door bypasses no server check, since every change still goes through the panel's handlers, but it is still a door: P56 decides it after v1 (D54, D56), with `allow` bound to the same policies, scopes and AI access as these tools, read-only by default (D49). These tools and their server-side confirmation stay the only door for clients outside the page.
-- **Shared wiring.** `panel.rs`, `routes.rs`, `resource.rs` (the macro), `events.rs`, `en.json` and the demo's `admin/mod.rs` are this phase's alone in wave T.
+- **Shared wiring.** `panel.rs`, `routes.rs`, `resource.rs` (the macro), `events.rs`, `en.json` and the demo's `admin/mod.rs` are this phase's alone in its wave.

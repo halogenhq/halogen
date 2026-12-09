@@ -1,6 +1,6 @@
 # P61: Collaborative rich text
 
-- **Status:** review
+- **Status:** review; T61.7 todo
 - **Effort:** about 9 d (estimate)
 - **Source:** `docs/research/filament-spec-2026-12-05.md` (section 3.8, S-CA-08, and section 7); Filament's `specification/collaboration-and-agents.md` at `bc124d5` (§ Collaborative rich-text editing); D55
 
@@ -17,6 +17,7 @@
 | T61.4 | **A shared document and the form's autosave.** See the notes below. | `packages/react/src/components/resource-form.tsx`, `packages/react/src/components/fields/rich-editor/index.tsx`, `crates/halogen/docs/fields.md`, `examples/demo/e2e/collaborative-text.spec.ts` | done |
 | T61.5 | **Attachments in a shared document.** See the notes below. | `crates/halogen/src/form/fields/{rich_editor,file_upload}.rs`, `crates/halogen/src/collaboration/{drafts,sync}.rs`, `packages/react/src/components/fields/rich-editor/{index.tsx,collaboration.ts}`, `crates/halogen/docs/fields.md`, `examples/demo/tests/posts/collaboration.rs` | done |
 | T61.6 | **A field's live conditions on joining.** See the notes below. | `crates/halogen/src/collaboration/sync.rs`, `examples/demo/tests/posts/collaboration.rs` | done |
+| T61.7 | **A long draft on MySQL and MariaDB (U53, for 0.2).** The draft's `state` is `table.binary("state")`, which the schema builder writes as `blob` on MySQL, MariaDB and SQLite, and a `blob` holds 64 KB on MySQL and MariaDB, while a long article's Yjs state with its history outgrows it. The draft stores its state in a column that holds it on every engine with what the builder offers, `long_text` with the bytes in base64 or a migration that branches on the driver as laravel-rust's migrations guide documents, chosen when the task starts on a measured state size; `halogen:install --collaboration` writes it, and an installed migration gets an upgrade step in `upgrade.md`. If neither holds, the boot refuses `collaborative()` on MySQL and MariaDB with a named error and the guide states the limit. Demo: a test that saves a draft past 64 KB on every engine (the article The Forge edits together, T61.3). | `crates/halogen/src/console/install.rs`, `crates/halogen/src/collaboration/drafts.rs`, `crates/halogen-macros/src/collaboration_draft.rs`, `crates/halogen/docs/{fields,upgrade}.md` | todo |
 
 **T61.1 notes**
 - **The candidates,** read on 2026-12-05: Yjs 13.6.33 with TipTap's `@tiptap/extension-collaboration` and `@tiptap/extension-collaboration-caret` 3.35.1 in the browser, on P31's TipTap 3.35.1; on the server, `yrs` 0.28.2, the Rust port of Yjs, if the server merges.
