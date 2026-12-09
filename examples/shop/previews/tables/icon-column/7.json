@@ -18,16 +18,13 @@
                 {
                     "component": "IconColumn",
                     "name": "featured",
-                    "label": "On the home page",
+                    "label": "Featured",
                     "sortable": false,
                     "searchable": false,
                     "toggleable": false,
                     "card": "meta",
                     "boolean": true,
-                    "trueIcon": "star",
-                    "falseIcon": "minus",
-                    "trueColor": "warning",
-                    "falseColor": "gray"
+                    "trueIcon": "star"
                 }
             ],
             "filters": [],

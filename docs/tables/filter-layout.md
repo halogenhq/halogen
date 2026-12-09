@@ -12,15 +12,15 @@ prerequisites:
 filament: FiltersLayout
 ---
 
-Place filters around a list and choose whether edits apply immediately or wait for **Apply**.
+Place filters beside a list or behind a button, and choose whether edits apply immediately or wait for **Apply**.
 
-Before you start: read [Filters](filters.md) for how declarations narrow the list query.
+Before you start: read [Filters](filters.md) for how filter declarations narrow the query.
 
 ## Keep the filters behind the Filters button
 
-By default, **Filters** opens a popover with the controls. Its badge counts active filters, and **Reset** appears when a filter applies. The toolbar holds search, toolbar actions, **Filters** and **View**; a selection bar replaces it while records are selected.
+**Filters** opens a popover by default. Its badge counts active filters, and **Reset** appears when a filter applies. The toolbar contains search, toolbar actions, **Filters** and **View**. Selecting records replaces it with the selection bar.
 
-Declare the default layout explicitly in the resource's `table`:
+Set the default layout explicitly in the resource's `table`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -54,27 +54,27 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Filters stay outside the toolbar row. On phones, popup controls open in a bottom sheet.
+Filter controls stay outside the toolbar row. On phones, popup controls use a bottom sheet.
 
 ## Put the filters beside the list
 
-Choose a position with `filters_layout`:
+Choose their position with `filters_layout`:
 
-| `FiltersLayout` | The filters |
+| `FiltersLayout` | Placement |
 |---|---|
-| `Dropdown` | In a popover behind the **Filters** button, the default |
-| `Modal` | In a modal behind the **Filters** button, under the same heading and **Reset** |
+| `Dropdown` | A popover behind **Filters**, the default |
+| `Modal` | A modal behind **Filters**, with a heading and **Reset** |
 | `AboveContent` | Above the table |
-| `AboveContentCollapsible` | Above the table, under a **Hide filters** button that folds them away |
-| `BelowContent` | Below the table and its pagination |
-| `BeforeContent` | In an aside at the table's start |
-| `AfterContent` | In an aside at the table's end |
-| `BeforeContentCollapsible` | In an aside at the table's start, which **Hide filters** folds away |
-| `AfterContentCollapsible` | In an aside at the table's end, which **Hide filters** folds away |
+| `AboveContentCollapsible` | Above the table, folded away with **Hide filters** |
+| `BelowContent` | Below the table and pagination |
+| `BeforeContent` | An aside at the table's start |
+| `AfterContent` | An aside at the table's end |
+| `BeforeContentCollapsible` | A collapsible aside at the table's start |
+| `AfterContentCollapsible` | A collapsible aside at the table's end |
 
-An aside keeps frequently used order filters visible:
+An aside keeps frequently used order filters in view:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 beside Status, Customer, Placed and Shipped filters with a Hide filters control."}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, TextInput};
@@ -111,92 +111,128 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Collapsible layouts start expanded. Their button alternates between **Hide filters** and **Show filters**. Asides provide a **Filters** landmark for screen readers.
+Collapsible layouts open expanded. The control alternates between **Hide filters** and **Show filters**. Asides have a **Filters** landmark for screen readers.
 
 ## Let the list's width decide
 
-Filter placement responds to the list container:
+Placement follows the list container's width:
 
 - Above and below layouts appear from `Xl3`, 48 rem.
-- Asides appear from `Xl4`, 56 rem, and occupy 20 rem.
-- Narrower containers use the popup, retaining active chips beneath the toolbar.
-- Below `Md`, 28 rem, **View** includes filters before sort, grouping and columns. It counts active filters and opens in a bottom sheet.
+- Asides appear from `Xl4`, 56 rem, occupying 20 rem.
+- Narrower containers use a popup, with active chips beneath the toolbar.
+- Below `Md`, 28 rem, **View** includes filters before sort, grouping and columns. Its active-filter count opens in a bottom sheet.
 
-See [Lay out a table on every screen](layout.md) for the table's other responsive controls.
+[Lay out a table on every screen](layout.md) covers the other responsive controls.
 
 ## Choose when the filters apply
 
-Inline filters apply when changed. Typed query-builder rules and custom-form values wait 500 ms after typing stops. Popup, modal, sheet and narrow **View** filters collect a draft instead.
+Inline controls apply edits as they change. Typed query-builder rules and custom-form values wait until typing stops for 500 ms. Popovers, modals, sheets and narrow **View** controls collect a draft.
 
-**Apply** shows the number of changed filters, announces that count to screen readers and stays disabled without changes. Submitting applies the draft in one visit and closes the popup.
+**Apply** displays and announces the number of changed filters. It is disabled when nothing has changed. Submitting applies the draft in one visit and closes the popup.
 
-Use `defer_filters()` to require **Apply** for inline filters:
+Use `defer_filters()` to give inline controls an **Apply** button:
 
-```rust,standalone_crate
-# use app::models::Order;
-# use halogen::table::{FiltersLayout, Table};
-# fn table(table: Table<Order>) -> Table<Order> {
-table
-    .filters_layout(FiltersLayout::AboveContent)
-    .defer_filters()
-# }
+```rust,standalone_crate {preview="Status, Placed and Shipped filters above orders 10263, 10264 and 10265 with a disabled Apply button."}
+# use app::*;
+use halogen::table::{
+    DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn,
+};
+use crate::models::*;
+use halogen::HasOptions;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((TextColumn::new(Order::number),))
+        .filters((
+            SelectFilter::new(Order::status).options(OrderStatus::options()),
+            DateFilter::new(Order::placed_at).label("Placed"),
+            TernaryFilter::new(Order::shipped_at).label("Shipped"),
+        ))
+        .filters_layout(FiltersLayout::AboveContent)
+        .defer_filters()
+}
 # fn main() {}
 ```
 
-`without_deferred_filters()` makes popup filters live too. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.defer_filters).
+`without_deferred_filters()` also makes popup filters apply as they change. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.defer_filters).
 
 ## Arrange the filters in columns
 
-Controls display labels above them, except switches and checkboxes, which use adjacent labels. Query builders span the grid. The default grid fits up to four columns with 14 rem each: one in a popover, sheet or aside, two in a modal, and up to four above a wide table.
+Controls place labels above their inputs; switches and checkboxes use adjacent labels. Query builders span the grid. The default grid fits up to four columns of 14 rem each: one in a popover, sheet or aside, two in a modal, and up to four above a wide table.
 
-Set `filters_form_columns` with a maximum count or explicit responsive sizes:
+Pass a maximum count or a responsive declaration to `filters_form_columns`:
 
-```rust,standalone_crate
-# use app::models::Order;
-# use halogen::table::{ContainerSize, FiltersLayout, Responsive, Table};
-# fn table(table: Table<Order>) -> Table<Order> {
-table
-    .filters_layout(FiltersLayout::AboveContent)
-    .filters_form_columns(
-        Responsive::new(1)
-            .at(ContainerSize::Sm, 2)
-            .at(ContainerSize::Lg, 4),
-    )
-# }
+```rust,standalone_crate {preview="Status, Placed and Shipped filters arranged across the top of the three-order list."}
+# use app::*;
+use halogen::table::{
+    ContainerSize, DateFilter, FiltersLayout, Responsive, SelectFilter, Table,
+    TernaryFilter, TextColumn,
+};
+use crate::models::*;
+use halogen::HasOptions;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((TextColumn::new(Order::number),))
+        .filters((
+            SelectFilter::new(Order::status).options(OrderStatus::options()),
+            DateFilter::new(Order::placed_at).label("Placed"),
+            TernaryFilter::new(Order::shipped_at).label("Shipped"),
+        ))
+        .filters_layout(FiltersLayout::AboveContent)
+        .filters_form_columns(
+            Responsive::new(1)
+                .at(ContainerSize::Sm, 2)
+                .at(ContainerSize::Lg, 4),
+        )
+}
 # fn main() {}
 ```
 
-A count of 3 produces three columns at 42 rem, two at 28 rem and one below. [Grid, Flex and container sizes](../forms/grid-and-flex.md) lists the breakpoints. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.filters_form_columns).
+A count of 3 gives three columns at 42 rem, two at 28 rem and one below. [Grid, Flex and container sizes](../forms/grid-and-flex.md) lists the breakpoints. See [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.Table.html#method.filters_form_columns).
 
 ## Size the popover or the modal
 
-Set `filters_form_width` and `filters_form_max_height` to size popup controls:
+Use `filters_form_width` and `filters_form_max_height` to size popup controls:
 
 ```rust,standalone_crate
-# use app::models::Order;
-# use halogen::table::{FiltersLayout, Table, Width};
-# fn table(table: Table<Order>) -> Table<Order> {
-table
-    .filters_layout(FiltersLayout::Modal)
-    .filters_form_width(Width::ThreeExtraLarge)
-    .filters_form_max_height("70vh")
-# }
+# use app::*;
+use halogen::table::{
+    DateFilter, FiltersLayout, SelectFilter, Table, TernaryFilter, TextColumn, Width,
+};
+use crate::models::*;
+use halogen::HasOptions;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((TextColumn::new(Order::number),))
+        .filters((
+            SelectFilter::new(Order::status).options(OrderStatus::options()),
+            DateFilter::new(Order::placed_at).label("Placed"),
+            TernaryFilter::new(Order::shipped_at).label("Shipped"),
+        ))
+        .filters_layout(FiltersLayout::Modal)
+        .filters_form_width(Width::ThreeExtraLarge)
+        .filters_form_max_height("70vh")
+}
 # fn main() {}
 ```
 
-The default popover width is `Width::Small`, 24 rem, or enough for the configured columns. Modals default to `Width::Large`; both stay within the window. Maximum height accepts a positive CSS length in `px`, `rem`, `em`, `vh`, `dvh` or `svh`. Invalid values panic with "a filters form's max height is a CSS length such as `32rem`, not `…`".
+Popovers default to `Width::Small`, 24 rem, or enough width for their configured columns. Modals default to `Width::Large`. Both remain within the window.
+
+Maximum height accepts a positive CSS length in `px`, `rem`, `em`, `vh`, `dvh` or `svh`. Invalid values panic with "a filters form's max height is a CSS length such as `32rem`, not `…`".
 
 ## Group the filters into grids and sections
 
-Use `filters_form_schema` to arrange named filters. It accepts a tuple of up to eight parts, or an array or `Vec` of one kind. `FiltersGrid` gives a set its own columns. `FiltersSection` adds a heading, optional description and optional columns; `collapsible()` lets users fold it away:
+`filters_form_schema` arranges named filters. Pass a tuple of up to eight parts, or an array or `Vec` of one kind. `FiltersGrid` gives its filters a column count. `FiltersSection` adds a heading, optional description and optional columns. `collapsible()` lets users fold the section away:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
 use halogen::HasOptions;
 use halogen::form::{Form, TextInput};
 use halogen::table::{
-    FilterValue, FiltersGrid, FiltersLayout, FiltersSection, QueryFilter, SelectFilter,
-    Table, TernaryFilter, TextColumn, Width,
+    FilterValue, FiltersGrid, FiltersLayout, FiltersSection, QueryFilter,
+    SelectFilter, Table, TernaryFilter, TextColumn, Width,
 };
 use laravel::db::Builder;
 
@@ -245,7 +281,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Unplaced filters follow the declared parts. Parts without visible filters are omitted. Unknown filter names and duplicate placements fail the boot check:
+Unplaced filters follow the declared parts. Parts without visible filters are omitted. The boot check rejects unknown names and duplicate placements:
 
 ```text
 ProductResource's filters form lays out a `stock` filter, which isn't among its table's filters
@@ -254,15 +290,15 @@ ProductResource's filters form lays the `status` filter out twice
 
 ## Keep the everyday filters in view
 
-Mark frequently used controls with [`always_on`](filter-basics.md#always_on). Once any filter has that setting, others appear only when active or added through **Add filter**.
+Use [`always_on`](filter-basics.md#always_on) for frequently used controls. Once one filter declares it, others appear only when active or added through **Add filter**.
 
 ## Load only the filters a list uses
 
-Filter controls load when drawn, with placeholders reserving their space. Popup triggers remain disabled while their controls load. Calendars, query builders, custom forms, searchable option lists and **Add filter** load with the first list that needs them.
+Controls load when drawn, with placeholders reserving their space. Popup triggers stay disabled while controls load. Calendars, query builders, custom forms, searchable options and **Add filter** load with the first list that needs them.
 
 ## See also
 
 - Concept: [Filters](filters.md)
 - Reference: [Filter basics](filter-basics.md)
 - How-to: [Lay out a table on every screen](layout.md)
-- Reference: [`QueryFilter`](query-filter.md), the "Low stock" filter above
+- Reference: [`QueryFilter`](query-filter.md), used for **Low stock** above

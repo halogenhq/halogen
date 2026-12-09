@@ -13,26 +13,26 @@ prerequisites:
 filament: stackedOnMobile
 ---
 
-Arrange lists for phones and wider screens, and let each user choose the column layout they need.
+Arrange records for phones and wide tables, and let users keep the column layout they need.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start: define a resource table as described in [Tables](index.md).
 
 ## Show records as cards on a phone
 
-Below the window's `sm` breakpoint, 40 rem, records display as cards. Each column can fill one of these roles:
+Records become cards below the window's `sm` breakpoint, 40 rem. Column roles determine their contents:
 
 | Method | Place on the card |
 |---|---|
-| `card_title()` | The heading, which holds the link to the record, with the column's `description` under it |
-| `card_badge()` | A badge at the card's end, beside the title |
-| `card_description()` | A line of text under the title, cut to one line |
-| `card_meta()` | A short value among the facts at the card's foot, each a label and its value |
+| `card_title()` | The heading and record link, with the column's `description` beneath |
+| `card_badge()` | A badge beside the title at the card's end |
+| `card_description()` | One line beneath the title |
+| `card_meta()` | A labelled value at the card's foot |
 
 ### Choose what a card shows
 
-By default, the record-title column becomes the card title. Without one, the first non-badge text column fills that role. The first badge becomes the card badge, and two initially visible columns after the title become meta values, excluding images.
+Without explicit roles, the record-title column supplies the title. If it is absent, the first non-badge text column takes its place. The first badge supplies the card badge. The first two initially visible columns after the title supply meta values, excluding images.
 
-Declare any card role to choose the card's contents explicitly:
+Declare a role on any column to choose the contents explicitly:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -72,21 +72,21 @@ impl OrderResource {
 # fn main() {}
 ```
 
-This card omits the shipping country. The column carrying the record link remains available: it supplies a missing title or joins the meta. Columns hidden in the column manager also leave the card.
+Shipping country stays off this card. The record-link column remains available, supplying a missing title or joining the meta. Hiding a column in the column manager also removes it from cards.
 
-Selection appears at the card's start and record actions at the end of its first line. **Sort by**, in **View**, replaces clickable headers. Search, filters, tabs, groups and pagination keep their behavior. Use `without_stacked_on_mobile()` to retain horizontally scrolling rows on phones.
+Selection sits at the start of a card, with record actions at the end of its first line. **Sort by**, inside **View**, replaces header clicks. Search, filters, tabs, groups and pagination retain their behavior. To keep horizontally scrolling rows on phones, use `without_stacked_on_mobile()`.
 
 ## Lay records out as cards
 
-Use `columns_layout` for cards at every width. It adds columns and arranges them with:
+`columns_layout` adds columns arranged as cards at every width:
 
-- `Split`, which places parts side by side. `from(ContainerSize::Sm)` stacks them below a card width of 24 rem. Parts fit their content unless `grow()` shares the remaining width.
-- `Stack`, which places parts vertically. `alignment` controls their cross-axis position.
-- `Panel`, which places details on a separate surface. `collapsible()` adds an expand control; `collapsed()` starts it closed.
+- `Split` places parts beside each other. `from(ContainerSize::Sm)` stacks them below a card width of 24 rem. Parts fit their content; `grow()` shares the space left over.
+- `Stack` places parts vertically, using `alignment` for their cross-axis position.
+- `Panel` gives details a separate surface. `collapsible()` adds an expand control, while `collapsed()` starts it closed.
 
-Use `content_grid` to place cards side by side. A count of 3 yields one column on narrow lists, two from `md` and three from `2xl`, keeping a 14 rem minimum. A `Responsive` value declares breakpoints explicitly. Without a grid, cards fill one line each.
+`content_grid` places cards side by side. A count of 3 gives one column on narrow lists, two from `md` and three from `2xl`, with a 14 rem minimum. Use `Responsive` to specify breakpoints. Without a grid, each card fills a line.
 
-For a product catalog, place photos beside the product details:
+A product catalog can place photos beside its details:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -140,19 +140,19 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Layouts nest through tuples of up to 32 columns and layouts. Visual labels are omitted inside layouts, but accessible names remain. The column manager controls these columns too, and **View** offers their sortable values.
+Tuples nest up to 32 columns and layouts. Layouts omit visual labels while retaining accessible names. The column manager still controls these columns, and **View** offers their sortable values.
 
 ## Hide columns on narrow tables
 
-Use [`visible_from`](column-basics.md#visible_from) to hide a column below a container size. It measures the table frame, so embedded tables respond to their available space.
+[`visible_from`](column-basics.md#visible_from) hides a column below a table-container size. Embedded tables therefore respond to the space available to them.
 
-A wide table scrolls within its frame; its header stays below the panel top bar while scrolling vertically. Selection and expansion controls remain at the start, followed by pinned columns and the record-link column. On phones, the record-link column scrolls with the other cells. Record actions remain reachable at their configured edge, with shadows indicating hidden content.
+Wide tables scroll inside their frame. During vertical scrolling, the header stays beneath the panel top bar. Selection and expansion controls remain at the start, followed by pinned columns and the record-link column. On phones, the record-link column scrolls with the cells. Record actions stay reachable at the configured edge; shadows indicate content outside the frame.
 
-`record_actions_position(RecordActionsPosition::BeforeColumns)` places actions after selection controls; `BeforeCells` places them before all cells.
+Use `record_actions_position(RecordActionsPosition::BeforeColumns)` to place actions after selection controls, or `BeforeCells` to place them before every cell.
 
 ## Head columns together
 
-Use `column_group` to add columns under a shared heading:
+Add columns under one heading with `column_group`:
 
 ```rust,standalone_crate {preview="A Fulfilment heading over two columns, Ships to with each order's country and Shipped at with 10263's date and Not yet for the others."}
 # use app::*;
@@ -170,54 +170,64 @@ table.column_group(ColumnGroup::new(
 # fn main() {}
 ```
 
-Headings are centered unless `alignment` changes that, and `wrap_header()` permits multiple lines. Hiding columns reduces the heading's span; moving a column can split it. An entirely hidden group has no heading.
+The heading is centered unless `alignment` specifies otherwise. `wrap_header()` allows it to span lines. Hiding columns reduces its span, moving a column can split it, and hiding the entire group removes its heading.
 
 ## Let users arrange their columns
 
-**Columns**, in **View**, opens the column manager when at least one column is [`toggleable()`](column-basics.md#toggleable). Users can change visibility for toggleable columns, set widths from 48 to 960 pixels, pin columns at the start, and move them within the pinned or unpinned set. Clearing a width restores automatic sizing.
+**Columns**, inside **View**, opens the column manager when a column declares [`toggleable()`](column-basics.md#toggleable). Users can hide toggleable columns, set widths between 48 and 960 pixels, pin columns at the start, and reorder them within the pinned or unpinned set. Clearing a width restores automatic sizing.
 
-**Compact** and **Comfortable** choose density. Changes wait for **Apply**, and **Reset layout** restores the resource's declaration:
+**Compact** and **Comfortable** set density. Changes wait for **Apply**; **Reset layout** restores the resource declaration:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Orders 10263, 10264 and 10265 with status and dollar totals in comfortable rows and a View button."}
 # use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> {
-table
-    .column_manager_layout(ColumnManagerLayout::Modal)
-    .column_manager_columns(2)
-    .density(TableDensity::Comfortable)
-# }
+use halogen::table::{ColumnManagerLayout, Table, TableDensity, TextColumn};
+use crate::models::*;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::status).toggleable(),
+            TextColumn::new(Order::total).money("USD").toggleable(),
+        ))
+        .column_manager_layout(ColumnManagerLayout::Modal)
+        .column_manager_columns(2)
+        .density(TableDensity::Comfortable)
+}
 # fn main() {}
 ```
 
-Choose a dropdown or `ColumnManagerLayout::Modal`. `column_manager_columns` sets one to four form columns. Tables default to compact density; `density(TableDensity::Comfortable)` changes that default. The panel's [`density`](../panels/layout.md) controls its surrounding controls.
+The manager can use a dropdown or `ColumnManagerLayout::Modal`. `column_manager_columns` accepts one to four form columns. Tables default to compact density; `density(TableDensity::Comfortable)` selects comfortable rows. The panel's [`density`](../panels/layout.md) sets the surrounding controls.
 
-The browser stores layouts per user, panel and resource, clearing them on logout. Stored column names absent from the table are discarded. [Saved views](saved-views.md) persist layouts on the server.
+The browser remembers layouts per user, panel and resource, and clears them on logout. It discards stored column names absent from the table. [Saved views](saved-views.md) store layouts on the server.
 
 ## Shade, border and tint rows
 
-`heading` supplies a title and accessible name; `description` adds supporting text. Use `striped()` for alternate-row shading and `column_borders()` for vertical borders.
+`heading` gives the list a title and accessible name, and `description` supplies supporting text. `striped()` shades alternate rows; `column_borders()` draws vertical borders.
 
-`record_color` evaluates a typed closure for each returned record and tints its row or card with a panel color:
+`record_color` runs a typed closure for each returned record and tints its row or card. This product list highlights stock below 30 units:
 
 ```rust,standalone_crate
 # use app::*;
-# use halogen::table::*;
-# use crate::models::*;
+use halogen::table::{Table, TextColumn};
+use crate::models::*;
 use halogen::Color;
 
-# fn table(table: Table<Product>) -> Table<Product> {
-table
-    .striped()
-    .record_color(|product: &Product| (product.stock == 0).then_some(Color::Danger))
-# }
+fn table(table: Table<Product>) -> Table<Product> {
+    table
+        .columns((
+            TextColumn::new(Product::name),
+            TextColumn::new(Product::stock),
+        ))
+        .striped()
+        .record_color(|product: &Product| (product.stock < 30).then_some(Color::Danger))
+}
 # fn main() {}
 ```
 
 ## Make a table read-only for some users
 
-Pass a record-free policy ability to `read_only_when`:
+Give `read_only_when` a record-free policy ability:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -256,9 +266,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The ability runs for each request. Allowed users can read, navigate and refine the list, but see no selection, table actions or reorder handles. Editable cells are disabled, and empty-state and column actions are suppressed.
+The ability runs on each request. Users it allows can read, navigate and refine the list. Selection, table actions and reorder handles are withheld; editable cells are disabled, and empty-state and column actions are suppressed.
 
-Cell writes return `403`. Record-action requests are denied unless an edit or View header independently offers that action. Resource actions can also remain available through a page header; their own authorization still applies. Record pages retain their separately authorized controls.
+Cell writes return `403`. Record-action requests are denied unless an edit or View header offers the action independently. Resource actions may remain available through page headers, subject to their own authorization. Record pages keep their separately authorized controls.
 
 ## See also
 

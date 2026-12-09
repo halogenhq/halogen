@@ -1,0 +1,204 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "maxLength": 20,
+                    "name": "number",
+                    "label": "Number",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [
+                {
+                    "component": "SelectFilter",
+                    "name": "status",
+                    "label": "Status",
+                    "options": {
+                        "pending": "Pending",
+                        "processing": "Processing",
+                        "shipped": "Shipped",
+                        "delivered": "Delivered",
+                        "cancelled": "Cancelled"
+                    },
+                    "multiple": true
+                },
+                {
+                    "component": "SelectFilter",
+                    "name": "customer",
+                    "label": "Customer",
+                    "relationship": {
+                        "name": "customer",
+                        "titleAttribute": "name"
+                    },
+                    "searchable": true
+                },
+                {
+                    "component": "DateFilter",
+                    "name": "placed_at",
+                    "label": "Placed"
+                },
+                {
+                    "component": "TernaryFilter",
+                    "name": "shipped_at",
+                    "label": "Shipped"
+                }
+            ],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "beforeContentCollapsible",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 263,
+            "customer_id": 2,
+            "customer__name": "Ethan Carter",
+            "number": "10263",
+            "status": "shipped",
+            "total": "378.00",
+            "shipping_country": "United States",
+            "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
+            "placed_at": "2026-11-14T09:30:00Z",
+            "shipped_at": "2026-11-15T16:05:00Z",
+            "shipping_method": "express",
+            "gift_wrap": true,
+            "deliver_after": "18:30:00",
+            "items": [
+                {
+                    "product_id": 1,
+                    "quantity": 1,
+                    "unit_price": "249.00"
+                },
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "items_count": 2,
+            "items_sum_quantity": 2
+        },
+        {
+            "id": 264,
+            "customer_id": 3,
+            "customer__name": "Poppy Turner",
+            "number": "10264",
+            "status": "processing",
+            "total": "129.00",
+            "shipping_country": "United Kingdom",
+            "notes": null,
+            "placed_at": "2026-11-20T14:12:00Z",
+            "shipped_at": null,
+            "shipping_method": "standard",
+            "gift_wrap": false,
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "items_count": 1,
+            "items_sum_quantity": 1
+        },
+        {
+            "id": 265,
+            "customer_id": 9,
+            "customer__name": "Hugo Fontaine",
+            "number": "10265",
+            "status": "pending",
+            "total": "64.50",
+            "shipping_country": "France",
+            "notes": null,
+            "placed_at": "2026-11-21T08:47:00Z",
+            "shipped_at": null,
+            "shipping_method": "pickup",
+            "gift_wrap": false,
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 3,
+                    "quantity": 3,
+                    "unit_price": "21.50"
+                }
+            ],
+            "items_count": 1,
+            "items_sum_quantity": 3
+        }
+    ]
+}

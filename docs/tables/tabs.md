@@ -12,13 +12,13 @@ prerequisites:
 filament: Tab
 ---
 
-Give the orders list separate queues for pending, processing and shipped orders, with counts beside the queues that need attention.
+Give the team named order queues, with count badges on the statuses that need attention.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start: define a resource table as described in [Tables](index.md).
 
 ## Add the tabs
 
-Add tabs with `Table::tabs`. Each name becomes a URL value such as `?tab=pending`:
+Declare `Table::tabs` above the list. Each name identifies a URL value, such as `?tab=pending`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders 10263, 10264 and 10265 under the tabs All, Pending, Processing and Shipped with their icons, open on All, with a count of 1 on Pending and on Processing."}
 # use app::*;
@@ -60,17 +60,19 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A tab's label defaults to its name in sentence case. Use `label` for different text or a catalog key. `filter` compares a model column with a value of its own type; a string cannot stand in for an `OrderStatus` variant. On nullable columns, `None` matches `NULL`.
+Labels default to sentence case. Use `label` for other wording or a catalog key. `filter` compares a model column to a value of its type, so an `OrderStatus` column takes an enum variant rather than a string. On nullable columns, `None` matches `NULL`.
 
-The active tab combines with the list's search and filters. Unknown tab names are ignored.
+The active tab combines with search and filters. The server ignores unknown tab names.
 
 ## Count each tab's records
 
-Add `badge_count()` to display a count and `badge_color` to choose its color; the default badge is gray. Each counted tab runs a deferred count query, independently of pagination. Counts follow the resource's scope and exclude soft-deleted records. See [Delete, trash and restore records](../resources/soft-deletes.md).
+`badge_count()` adds a count badge; `badge_color` sets its color, which defaults to gray. Each counted tab has a deferred count query independent of pagination.
+
+Counts follow the resource's scope and exclude soft-deleted records. See [Delete, trash and restore records](../resources/soft-deletes.md).
 
 ## Keep records by a condition
 
-Use `constraint` for null checks, comparisons or membership. `Is` offers `Null`, `NotNull`, `Above`, `AtLeast`, `Below`, `AtMost` and `OneOf`. Every constraint and filter on a tab must match:
+Use `constraint` for null checks, comparisons and membership. `Is` supplies `Null`, `NotNull`, `Above`, `AtLeast`, `Below`, `AtMost` and `OneOf`. Records must satisfy every filter and constraint on the tab:
 
 ```rust,standalone_crate
 # use app::*;
@@ -91,7 +93,7 @@ Tab::new("to_ship")
 
 ## Keep records through a method
 
-Use `query` for a condition that needs a resource method, such as a deadline relative to the request time:
+For conditions relative to request time, name a resource method with `query`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -136,27 +138,37 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The `#[tab]` method receives the query and user. A declaration without its matching method, or a marked method without a declaration, fails the boot check.
+A `#[tab]` method receives the query and user. Missing declarations or matching methods fail the boot check.
 
 ## Open another tab first
 
-The first declared tab opens by default. Set `default_tab` to another declared name:
+The first declared tab opens by default. Use `default_tab` to open a different declared name. This list offers **Pending** first but opens **All**, showing all three orders:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="The Pending and All tabs with All selected above orders 10263, 10264 and 10265 and their statuses."}
 # use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> {
-table.default_tab("pending")
-# }
+use halogen::table::{Tab, Table, TextColumn};
+use crate::models::*;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::status),
+        ))
+        .tabs([
+            Tab::new("pending").filter(Order::status, OrderStatus::Pending),
+            Tab::new("all"),
+        ])
+        .default_tab("all")
+}
 # fn main() {}
 ```
 
-An unknown default name fails at boot. A [saved view](saved-views.md) also preserves the active tab.
+An undeclared default name fails at boot. [Saved views](saved-views.md) preserve the active tab too.
 
 ## Test a tab
 
-Request the tab and assert which records the list returns:
+Request a tab and assert the records it returns:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

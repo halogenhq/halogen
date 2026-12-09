@@ -1,0 +1,115 @@
+{
+    "resource": {
+        "v": 1,
+        "slug": "categories",
+        "modelLabel": "category",
+        "pluralModelLabel": "categories",
+        "navigationLabel": "Categories",
+        "recordRouteKeyName": "id",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": []
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": false,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "withoutPagination": true,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "records": [
+        {
+            "id": 5,
+            "parent_id": 1,
+            "name": "Headphones",
+            "slug": "headphones",
+            "color": "#1d4ed8",
+            "position": 0,
+            "page": [
+                {
+                    "type": "banner",
+                    "data": {
+                        "heading": "Hear every detail",
+                        "subheading": "Headphones for the commute, the gym and the studio.",
+                        "image": null
+                    }
+                },
+                {
+                    "type": "text",
+                    "data": {
+                        "content": "Every pair ships with a **two-year warranty** and free returns."
+                    }
+                },
+                {
+                    "type": "product",
+                    "data": {
+                        "product_id": 1,
+                        "note": "Our pick for long flights"
+                    }
+                }
+            ]
+        }
+    ]
+}
