@@ -1,8 +1,10 @@
 pub mod actions;
 pub mod dashboard;
+pub mod pages;
 pub mod resources;
 pub mod widgets;
 
+use halogen::auth::{AppAuthentication, EmailAuthentication, MultiFactorAuthentication, PasskeyAuthentication};
 use halogen::form::FormDefaults;
 use halogen::{Colors, Icon, NavigationGroup, Panel};
 use halogen_react::React;
@@ -30,6 +32,18 @@ pub fn panel() -> Panel<User> {
             NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
             NavigationGroup::new(Department::Catalog).icon(Icon::Store),
         ])
+        // The team resets a forgotten password, and a new address on the profile changes once its link is
+        // opened, since the address is where resets and codes go.
+        .password_reset()
+        .email_change_verification()
+        .profile::<pages::ProfilePage>()
+        // A second factor that each member of the team turns on from their profile.
+        .multi_factor_authentication(
+            MultiFactorAuthentication::new()
+                .app(AppAuthentication::new().recoverable())
+                .email(EmailAuthentication::new())
+                .passkeys(PasskeyAuthentication::new()),
+        )
         // Orders are placed and shipped to the minute.
         .form_defaults(FormDefaults::new().without_seconds())
         .dashboard::<dashboard::ShopDashboard>()

@@ -1,5 +1,6 @@
 pub mod admin;
 mod app;
+pub mod http;
 pub mod models;
 pub mod policies;
 #[path = "../database/seeders/mod.rs"]
