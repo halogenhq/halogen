@@ -7,6 +7,7 @@
 
 pub mod action;
 pub mod activity_log;
+pub mod ai;
 pub mod auth;
 mod boot;
 mod branding;
