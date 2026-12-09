@@ -18,6 +18,7 @@ use crate::http::PanelUser;
 use crate::macro_support::{HasKey, StoredRecords};
 use crate::panel::{AnyPanel, Panels};
 use crate::resource::key_segment;
+use crate::table::TAB;
 use crate::tenancy::{self, Tenant};
 use crate::{ModelResource, Resource};
 
@@ -169,7 +170,9 @@ where
 /// another tenant:
 ///
 /// - `forged`, a create whose ownership column names another tenant, as a forged request would, saves
-///   one record, which the list under `own_tenant` counts: the panel took the column from the tenant;
+///   one record, which the list under `own_tenant` counts without its filters, on one of its tabs at
+///   least, so that a record which the list's default filters or tab leave out counts too: the panel
+///   took the column from the tenant;
 /// - each of `foreign`, a create with a relationship value of another tenant, such as a category of
 ///   another publication, is refused with a validation error, and saves nothing.
 ///
@@ -225,9 +228,9 @@ where
         "a `{}` create whose ownership column names another tenant saved no record",
         kit.slug(),
     );
-    assert_eq!(
-        kit.listed().await,
-        listed + 1,
+    let now = kit.listed().await;
+    assert!(
+        now.iter().zip(&listed).any(|(now, before)| now > before),
         "a `{}` create whose ownership column names another tenant saved a record outside the request's tenant",
         kit.slug(),
     );
@@ -386,20 +389,47 @@ where
         response
     }
 
-    /// How many records the list under the tenant counts.
-    async fn listed(&self) -> u64 {
+    /// How many records the list under the tenant counts on each of its tabs, or on the list when it
+    /// has none, with its filters cleared, as an empty `filter[]` clears them, so that its default
+    /// filters leave nothing out.
+    async fn listed(&self) -> Vec<u64> {
         let response = self
             .expect(self.panel().index::<R>(), "list", |status| status == StatusCode::OK)
             .await;
-        let page = response.assert_halogen();
-        page.prop("records.total")
-            .and_then(Value::as_u64)
-            .or_else(|| {
-                page.prop("records.data")
-                    .and_then(Value::as_array)
-                    .map(|rows| rows.len() as u64)
+        let tabs: Vec<String> = response
+            .assert_halogen()
+            .prop("resource.table.tabs")
+            .and_then(Value::as_array)
+            .map(|tabs| {
+                tabs.iter()
+                    .filter_map(|tab| tab.get("name").and_then(Value::as_str).map(str::to_owned))
+                    .collect()
             })
-            .unwrap_or_default()
+            .unwrap_or_default();
+        let queries: Vec<Vec<(&str, &str)>> = match tabs.is_empty() {
+            true => vec![vec![("filter[]", "")]],
+            false => tabs
+                .iter()
+                .map(|tab| vec![("filter[]", ""), (TAB, tab.as_str())])
+                .collect(),
+        };
+        let mut counts = Vec::with_capacity(queries.len());
+        for query in queries {
+            let request = self.panel().query(query).index::<R>();
+            let response = self.expect(request, "list", |status| status == StatusCode::OK).await;
+            let page = response.assert_halogen();
+            counts.push(
+                page.prop("records.total")
+                    .and_then(Value::as_u64)
+                    .or_else(|| {
+                        page.prop("records.data")
+                            .and_then(Value::as_array)
+                            .map(|rows| rows.len() as u64)
+                    })
+                    .unwrap_or_default(),
+            );
+        }
+        counts
     }
 
     /// The list, and the list searched for the record's title, leave it out.
