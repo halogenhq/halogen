@@ -4,7 +4,7 @@ use halogen::table::{SortDirection, Tab, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 
 use crate::admin::Department;
-use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped, UseCustomerCountry};
 use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
 
 /// The customers' orders, newest first, which the team ships from the list.
@@ -31,7 +31,10 @@ impl OrderResource {
                     .searchable()
                     .required(),
                 TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-                TextInput::new(Order::shipping_country).required().max_length(100),
+                TextInput::new(Order::shipping_country)
+                    .required()
+                    .max_length(100)
+                    .suffix_action::<UseCustomerCountry>(),
                 DateTimePicker::new(Order::placed_at).required(),
                 Textarea::new(Order::notes).rows(3).column_span_full(),
             )),
