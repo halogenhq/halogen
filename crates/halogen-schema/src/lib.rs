@@ -35,6 +35,7 @@ use ts_rs::TS;
 
 mod action;
 mod activity;
+mod ai;
 mod color;
 mod components;
 #[cfg(test)]
@@ -59,6 +60,7 @@ pub use action::{
     DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
 pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityPage};
+pub use ai::{AiScope, ConsentResource, ConsentScope, OAuthAuthorizeProps, OAuthClientInfo};
 pub use color::Color;
 pub use components::*;
 pub use discussion::{Discussion, DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser};

@@ -20,7 +20,8 @@ use serde::Serialize;
 use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
-use crate::ai::{AccessTokenStore, AccessTokens};
+use crate::ai::oauth::OAuthStore;
+use crate::ai::{AccessTokenStore, AccessTokens, Mcp, OAuth};
 use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
@@ -215,6 +216,10 @@ pub struct AnyPanel<U> {
     pub(crate) collaboration_drafts: Option<Drafts>,
     /// The users' personal access tokens, which [`access_tokens`](Panel::access_tokens) keeps.
     pub(crate) access_tokens: Option<AccessTokens<U>>,
+    /// The panel's MCP server's settings, which [`mcp`](Panel::mcp) turns it on with.
+    pub(crate) mcp: Option<Mcp>,
+    /// The tables of the panel's authorization server, which [`oauth_store`](Panel::oauth_store) names.
+    pub(crate) oauth: Option<OAuth<U>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -380,6 +385,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             saved_views: None,
             collaboration_drafts: None,
             access_tokens: None,
+            mcp: None,
+            oauth: None,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -1661,6 +1668,27 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Serves the panel's MCP server at `{panel}/mcp`, with `mcp`'s settings, through which AI clients
+    /// act as the panel's users with a [personal access token](Panel::access_tokens) or, with
+    /// [`Mcp::oauth`], an OAuth access token, each within its grant. The route has no session and no
+    /// CSRF token: the resource server authenticates each request, and answers a client without a
+    /// credential with MCP's `401` challenge rather than the login page. The protected resource's
+    /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`.
+    pub fn mcp(mut self, mcp: Mcp) -> Self {
+        self.mcp = Some(mcp);
+        self
+    }
+
+    /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
+    /// on, in the host type `S`, which `#[halogen::oauth_store]` declares over the models that
+    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes and
+    /// the tokens. `halogen:prune` deletes the codes and tokens that expired or were revoked more than
+    /// a day ago.
+    pub fn oauth_store<S: OAuthStore<U>>(mut self) -> Self {
+        self.oauth = Some(OAuth::of::<S>());
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -2511,6 +2539,8 @@ impl<U> Clone for AnyPanel<U> {
             saved_views: self.saved_views.clone(),
             collaboration_drafts: self.collaboration_drafts.clone(),
             access_tokens: self.access_tokens.clone(),
+            mcp: self.mcp.clone(),
+            oauth: self.oauth.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),

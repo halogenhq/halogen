@@ -38,7 +38,7 @@ use crate::widgets::WidgetConfiguration;
 
 /// The panel's own paths besides its login pages', whose slugs the panel sets, which a resource's or a
 /// page's routes would collide with.
-pub(crate) const RESERVED_SLUGS: [&str; 11] = [
+pub(crate) const RESERVED_SLUGS: [&str; 15] = [
     "logout",
     "auth",
     "email-change",
@@ -50,6 +50,10 @@ pub(crate) const RESERVED_SLUGS: [&str; 11] = [
     "multi-factor-authentication",
     "queued-runs",
     "global-search",
+    "mcp",
+    "oauth",
+    "access-tokens",
+    "connected-clients",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.
@@ -437,6 +441,41 @@ impl fmt::Display for BootError {
 }
 
 impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
+    /// What keeps the panel's MCP server from authenticating anyone: no credential that it could
+    /// accept, or an OAuth server without its tables, or tables without the server.
+    fn ai_problems(&self) -> Vec<String> {
+        let mut problems = Vec::new();
+        let has_oauth = self.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
+        if let Some(mcp) = &self.mcp {
+            if self.access_tokens.is_none() && !mcp.has_oauth {
+                problems.push(
+                    "its MCP server accepts no credential: keep personal access tokens with `.access_tokens::<S>()`, \
+                     or turn OAuth on with `Mcp::new().oauth()`"
+                        .to_owned(),
+                );
+            }
+            if mcp.has_dynamic_client_registration && !mcp.has_oauth {
+                problems.push(
+                    "it lets clients register without an authorization server: add `.oauth()` to its `Mcp`".to_owned(),
+                );
+            }
+        }
+        if has_oauth && self.oauth.is_none() {
+            problems.push(
+                "its MCP server turns OAuth on without the server's tables: name them with `.oauth_store::<S>()`, \
+                 which `halogen:install --ai` writes"
+                    .to_owned(),
+            );
+        }
+        if !has_oauth && self.oauth.is_some() {
+            problems.push(
+                "it names the OAuth server's tables, but no MCP server turns OAuth on: add `.mcp(Mcp::new().oauth())`"
+                    .to_owned(),
+            );
+        }
+        problems
+    }
+
     /// Checks that the panel can boot: what its builder noted, its slugs, the related models of its
     /// resources' relationships and relation managers, which need resources of their own to scope and
     /// authorize the records they offer and write, and its locale's messages.
@@ -500,6 +539,7 @@ impl<U: Authenticatable + Serialize> crate::panel::AnyPanel<U> {
             );
         }
         problems.extend(self.multi_factor_authentication_problem());
+        problems.extend(self.ai_problems());
         problems.extend(self.tenancy_problems());
         problems.extend(crate::tenancy::ownership::panel_problems(self));
         problems.extend(crate::navigation::problems(self));

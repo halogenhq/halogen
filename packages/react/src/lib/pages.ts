@@ -27,6 +27,7 @@ export const pages = {
     'Halogen/Resources/View': () => import('@/pages/Resources/View'),
     'Halogen/Resources/Related': () => import('@/pages/Resources/Related'),
     'Halogen/Activity/Index': () => import('@/pages/Activity/Index'),
+    'Halogen/OAuth/Authorize': () => import('@/pages/OAuth/Authorize'),
 } satisfies PageMap;
 
 /** Whether `name` is one of Halogen's own pages. */

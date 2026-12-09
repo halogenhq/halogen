@@ -384,7 +384,7 @@ pub(crate) fn panel_user<U: PanelUser>(
 fn shell(component: &str) -> &'static str {
     match component {
         "Halogen/Error" => "",
-        auth if auth.starts_with("Halogen/Auth/") => "auth",
+        auth if auth.starts_with("Halogen/Auth/") || auth.starts_with("Halogen/OAuth/") => "auth",
         _ => "app",
     }
 }
@@ -452,6 +452,7 @@ mod tests {
             "a host's page renders in the panel's layout"
         );
         assert_eq!(shell("Halogen/Auth/Login"), "auth");
+        assert_eq!(shell("Halogen/OAuth/Authorize"), "auth");
         assert_eq!(shell("Halogen/Error"), "");
     }
 

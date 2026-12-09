@@ -11,7 +11,7 @@ export const LUCIDE_VERSION = "1.85.0";
  * name, such as `Halogen/Resources/Index`, and has its props type, such as `ResourcesIndexProps`.
  * A host's custom page keeps the name it registers, which is none of these.
  */
-export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index";
+export type PageComponent = "Halogen/Auth/Login" | "Halogen/Auth/RequestPasswordReset" | "Halogen/Auth/ResetPassword" | "Halogen/Auth/Register" | "Halogen/Auth/EmailVerificationPrompt" | "Halogen/Auth/MultiFactorChallenge" | "Halogen/Auth/SetUpRequiredMultiFactorAuthentication" | "Halogen/Auth/ConfirmPassword" | "Halogen/Dashboard" | "Halogen/Error" | "Halogen/Pages/Show" | "Halogen/Resources/Index" | "Halogen/Resources/Create" | "Halogen/Resources/Edit" | "Halogen/Resources/View" | "Halogen/Resources/Related" | "Halogen/Activity/Index" | "Halogen/OAuth/Authorize";
 
 /**
  * The props that every page of the panel shares.
@@ -954,6 +954,108 @@ recordUrls: RecordUrls,
  * The table's search, sort, filters and page.
  */
 query: TableQuery, };
+
+/**
+ * The props of the consent page, `Halogen/OAuth/Authorize`, where a logged-in user lets an MCP
+ * client act as them: it names the client and where it sends the user back, lists the scopes it
+ * asks for, which the user may untick, and the resources that the user may narrow them to, before
+ * Allow or Deny.
+ */
+export type OAuthAuthorizeProps = {
+/**
+ * Where the answer posts, as `{ request, allow, scopes, resources }`.
+ */
+url: string,
+/**
+ * The pending authorization request that the answer is for, which the server takes once.
+ */
+request: string,
+/**
+ * The client that asks.
+ */
+client: OAuthClientInfo,
+/**
+ * Where the client sends the user back, exactly as it registered it.
+ */
+redirectUri: string,
+/**
+ * The scopes that the client asks for, in their order from the least to the most privileged.
+ */
+scopes: Array<ConsentScope>,
+/**
+ * The resources that the user may narrow the scopes to, by their slugs, all of them unless the
+ * user picks some.
+ */
+resources: Array<ConsentResource>,
+/**
+ * The resources that the request narrowed its scopes to already, which the page starts with, or
+ * none for every resource.
+ */
+selectedResources: Array<string>,
+/**
+ * Whether the user let the client in before, so that the page asks only for what the client
+ * adds: a step-up.
+ */
+isStepUp: boolean, };
+
+/**
+ * The client that asks for a user's consent, from its metadata document or its registration.
+ */
+export type OAuthClientInfo = {
+/**
+ * The client's name, such as `Claude`.
+ */
+name: string,
+/**
+ * The host of the client's ID, or of its redirect URI for a registered client, such as
+ * `claude.ai`, which the user checks the name against.
+ */
+host: string,
+/**
+ * The client's logo, when its metadata names one.
+ */
+logoUri?: string | null,
+/**
+ * The client's home page, when its metadata names one.
+ */
+clientUri?: string | null, };
+
+/**
+ * A scope that a client asks for, as the consent page lists it.
+ */
+export type ConsentScope = {
+/**
+ * The scope.
+ */
+scope: AiScope,
+/**
+ * What the scope lets the client do, in the user's language.
+ */
+label: string,
+/**
+ * Whether the user granted it to the client before, so that it stays granted.
+ */
+isGranted: boolean, };
+
+/**
+ * What an AI client may do with a resource's records, as an OAuth scope names it: `read` to
+ * describe, list, read and search, `write` to create and update, `delete`, and `actions` to run the
+ * resource's actions. A scope narrowed to one resource adds its slug, as `read:posts`.
+ */
+export type AiScope = "read" | "write" | "delete" | "actions";
+
+/**
+ * A resource that the consent page offers to narrow the scopes to.
+ */
+export type ConsentResource = {
+/**
+ * The resource's slug, which a narrowed scope names, as `posts` in `read:posts`.
+ */
+slug: string,
+/**
+ * The resource's plural label, such as `Posts`.
+ */
+label: string, };
 
 /**
  * A page of a record's timeline, newest first: an infinite scroll prop, whose cursors travel apart
