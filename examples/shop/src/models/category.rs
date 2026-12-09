@@ -46,7 +46,7 @@ impl CategoryPolicy {
 }
 
 /// Whether the user may change the catalog, which only admins do.
-pub(crate) fn keeps_catalog(user: &User) -> Access {
+pub fn keeps_catalog(user: &User) -> Access {
     match user.is_admin() {
         true => Access::allow(),
         false => Access::deny("Only an admin changes the catalog."),

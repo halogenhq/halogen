@@ -128,6 +128,28 @@ impl OrderPolicy {
     }
 }
 
+/// The whole team keeps an order's lines, as it keeps the order.
+pub struct OrderItemPolicy;
+
+#[policy]
+impl OrderItemPolicy {
+    pub fn view_any(_user: &User) -> bool {
+        true
+    }
+
+    pub fn create(_user: &User) -> bool {
+        true
+    }
+
+    pub fn update(_user: &User, _item: &OrderItem) -> bool {
+        true
+    }
+
+    pub fn delete(_user: &User, _item: &OrderItem) -> bool {
+        true
+    }
+}
+
 #[factory(Order)]
 pub struct OrderFactory;
 
@@ -140,6 +162,21 @@ impl OrderFactory {
             total: fake.decimal(10..=900, 2),
             shipping_country: fake.country(),
             placed_at: fake.past(30.days()),
+        })
+    }
+}
+
+#[factory(OrderItem)]
+pub struct OrderItemFactory;
+
+/// One unit of a product, at its price, on a pending order.
+impl OrderItemFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<OrderItem> {
+        create!(OrderItem {
+            order: Order::factory(),
+            product: Product::factory(),
+            quantity: 1,
+            unit_price: fake.decimal(5..=500, 2),
         })
     }
 }
