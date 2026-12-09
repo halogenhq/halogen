@@ -16,12 +16,12 @@ use std::future::Future;
 use std::marker::PhantomData;
 
 use laravel::auth::{Access, Authenticated};
-use laravel::http::{Json, Query, QueryInput, Request};
+use laravel::http::{IntoResponse, Json, Query, QueryInput, Request, Response};
 use laravel::inertia::{self, props};
 use laravel::prelude::Inject;
-use laravel::routing::Router;
+use laravel::routing::{Params, Router};
 use laravel::url;
-use laravel::validation::{Valid, ValidatesRequest};
+use laravel::validation::ValidatesRequest;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -43,6 +43,7 @@ use crate::page::{AnyPage, Navigation, PageOptions, PanelPage};
 pub use crate::resource::BoxFuture;
 use crate::schema::{self, Custom, Icon, Width};
 use crate::table::{Column, TableColumn, column};
+use crate::tenancy::Segments;
 use crate::{Admin, PanelId};
 
 /// A form field whose control is a component of the host's asset module, such as a map that picks
@@ -516,39 +517,52 @@ pub trait PageHandler<P: CustomPage>: Send + Sync + 'static {
     /// Handles the validated `input` for `user`.
     fn handle(user: &P::User, input: Self::Input) -> impl Future<Output = laravel::Result<Self::Output>> + Send;
 
-    /// The handler's absolute URL, which follows the panel's path, for the component to post to.
+    /// The handler's absolute URL in the admin panel, which follows the request's tenant, for the
+    /// component to post to.
     ///
     /// # Errors
     ///
-    /// Fails when no panel registers the page.
+    /// Fails when the admin panel doesn't register the page.
     fn url() -> laravel::Result<String>
     where
         Self: Sized,
     {
-        url::route(handle::<P, Self>, crate::tenancy::route_params())
+        Self::url_in::<Admin>()
+    }
+
+    /// The handler's absolute URL in the panel `W`, as the page's [`url_in`](CustomPage::url_in) is,
+    /// such as `MoveMeetup::url_in::<Write>()`.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel `W` doesn't register the page.
+    fn url_in<W: PanelId>() -> laravel::Result<String>
+    where
+        Self: Sized,
+    {
+        let mut params = crate::tenancy::route_params_in::<W>();
+        params.push(("handler", Self::NAME.to_owned()));
+        url::route(handle::<P, W>, params)
     }
 }
 
-/// Adds a handler's route to the router at the path it is given.
-type AddRoute = fn(&mut Router, &str);
+/// Runs a handler for the user, with its input in the request, in the page's transaction when the
+/// panel has them, and answers its output as JSON.
+type Run<U> = for<'a> fn(&'a U, &'a Request, bool) -> BoxFuture<'a, Response>;
 
 /// The typed `POST` handlers of the custom page `P`, which its
 /// [`handlers`](CustomPage::handlers) lists.
 pub struct PageHandlers<P: CustomPage> {
-    routes: Vec<(&'static str, AddRoute)>,
-    page: PhantomData<fn() -> P>,
+    handlers: Vec<(&'static str, Run<P::User>)>,
 }
 
 impl<P: CustomPage> PageHandlers<P> {
     /// No handlers.
     pub fn new() -> Self {
-        Self {
-            routes: Vec::new(),
-            page: PhantomData,
-        }
+        Self { handlers: Vec::new() }
     }
 
-    /// Adds the handler `H`.
+    /// Adds the handler `H`, which each panel that registers the page routes.
     ///
     /// # Panics
     ///
@@ -570,14 +584,20 @@ impl<P: CustomPage> PageHandlers<P> {
             "the handler name `actions` is the page's header actions'"
         );
         assert!(
-            self.routes.iter().all(|(added, _)| *added != name),
+            self.handlers.iter().all(|(added, _)| *added != name),
             "the handler `{name}` is added twice to the page `{}`",
             P::SLUG,
         );
-        self.routes.push((name, |route, path| {
-            route.post(path, handle::<P, H>);
-        }));
+        self.handlers.push((name, run::<P, H>));
         self
+    }
+
+    /// The handler named `name`.
+    fn find(&self, name: &str) -> Option<Run<P::User>> {
+        self.handlers
+            .iter()
+            .find(|(added, _)| *added == name)
+            .map(|(_, run)| *run)
     }
 }
 
@@ -587,18 +607,40 @@ impl<P: CustomPage> Default for PageHandlers<P> {
     }
 }
 
-/// A typed handler of a custom page, `POST {panel}/{slug}/{handler}`, under the page's policy and the
-/// handler's `authorize`, with the JSON body that the input's rules validated, in the page's
-/// transaction (see [`PageHandler`]), in each panel that registers the page.
-pub async fn handle<P: CustomPage, H: PageHandler<P>>(
+/// Runs the handler `H` of the page `P` for `user` under the handler's `authorize`, with the input of
+/// `request`'s JSON body that its rules validated, in the page's transaction when `transactions`.
+fn run<'a, P: CustomPage, H: PageHandler<P>>(
+    user: &'a P::User,
+    request: &'a Request,
+    transactions: bool,
+) -> BoxFuture<'a, Response> {
+    Box::pin(async move {
+        H::authorize(user).await?.authorize()?;
+        let input: H::Input = request.validate().await?;
+        let output = <P as CustomPage>::transaction(transactions, Box::pin(H::handle(user, input))).await?;
+        Ok(Json(output).into_response())
+    })
+}
+
+/// A typed handler of a custom page in the panel `I`, `POST {panel}/{slug}/{handler}`, under the page's
+/// policy and the handler's `authorize`, with the JSON body that the input's rules validated, in the
+/// page's transaction (see [`PageHandler`]). A name that the page has no handler of is a `404`.
+pub(crate) async fn handle<P: CustomPage, I: PanelId>(
+    panel: Inject<Panel<P::User, I>>,
     Authenticated(user): Authenticated<P::User>,
-    Valid(input): Valid<H::Input>,
-) -> laravel::Result<Json<H::Output>> {
+    Params(Segments(name)): Params<Segments<String>>,
+    mut request: Request,
+) -> laravel::Result<Response> {
+    let run = panel
+        .pages
+        .iter()
+        .find(|page| page.page_type() == TypeId::of::<P>())
+        .and_then(|page| page.as_any().downcast_ref::<RegisteredPage<P>>())
+        .and_then(|page| page.handlers.find(&name))
+        .ok_or_else(|| laravel::abort(404))?;
     P::authorize(&user).await?.authorize()?;
-    H::authorize(&user).await?.authorize()?;
-    let panel = crate::panel::current::<P::User>().await?;
-    let output = <P as CustomPage>::transaction(panel.database_transactions, Box::pin(H::handle(&user, input))).await?;
-    Ok(Json(output))
+    request.load_input().await?;
+    run(&user, &request, panel.database_transactions).await
 }
 
 /// The custom page `P`, which [`Panel::custom_page`](crate::Panel::custom_page) registered, with the
@@ -633,8 +675,8 @@ impl<P: CustomPage> RegisteredPage<P> {
         route
             .post(&format!("{path}/actions/{{action}}"), page_action_runs::store::<P, I>)
             .middleware(HandlePrecognitiveRequests);
-        for (name, add) in &self.handlers.routes {
-            add(route, &format!("{path}/{name}"));
+        if !self.handlers.handlers.is_empty() {
+            route.post(&format!("{path}/{{handler}}"), handle::<P, I>);
         }
     }
 

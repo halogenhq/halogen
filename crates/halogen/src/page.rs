@@ -506,7 +506,8 @@ pub(crate) type BoxBadge<U> = Arc<dyn for<'a> Fn(&'a U) -> BoxFuture<'a, Option<
 pub struct PageOptions<U> {
     slug: Option<String>,
     label: Option<&'static str>,
-    group: Option<&'static (dyn HasLabel + Sync)>,
+    /// The group in place of the page's, `Some(None)` for none.
+    group: Option<Option<&'static (dyn HasLabel + Sync)>>,
     sort: Option<i32>,
     badge: Option<BoxBadge<U>>,
 }
@@ -536,7 +537,14 @@ impl<U> PageOptions<U> {
 
     /// The sidebar group of its item in this panel, such as `&Group::Events`.
     pub fn navigation_group(mut self, group: &'static (dyn HasLabel + Sync)) -> Self {
-        self.group = Some(group);
+        self.group = Some(Some(group));
+        self
+    }
+
+    /// Leaves its sidebar item in this panel out of the groups, among the items that lead the sidebar,
+    /// when the page's `NAVIGATION_GROUP` names a group that this panel doesn't have.
+    pub fn without_navigation_group(mut self) -> Self {
+        self.group = Some(None);
         self
     }
 
@@ -570,7 +578,7 @@ impl<U> PageOptions<U> {
         Navigation {
             label: self.label.unwrap_or(navigation.label),
             icon: navigation.icon,
-            group: self.group.or(navigation.group),
+            group: self.group.unwrap_or(navigation.group),
             sort: self.sort.or(navigation.sort),
         }
     }
@@ -1495,4 +1503,42 @@ pub(crate) fn record_breadcrumbs<U: PanelUser>(
     });
     breadcrumbs.push(schema::Breadcrumb { title: page, url: None });
     Ok(breadcrumbs)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Events;
+
+    impl HasLabel for Events {
+        fn label(&self) -> String {
+            "Events".to_owned()
+        }
+    }
+
+    static EVENTS: Events = Events;
+
+    fn group(options: &PageOptions<()>, page: Option<&'static (dyn HasLabel + Sync)>) -> Option<String> {
+        let navigation = Navigation {
+            label: "Calendar",
+            icon: None,
+            group: page,
+            sort: None,
+        };
+        options.navigation(navigation).group.map(HasLabel::label)
+    }
+
+    #[test]
+    fn a_panel_keeps_sets_or_clears_a_pages_group() {
+        assert_eq!(group(&PageOptions::new(), Some(&EVENTS)).as_deref(), Some("Events"));
+        assert_eq!(
+            group(&PageOptions::new().navigation_group(&EVENTS), None).as_deref(),
+            Some("Events")
+        );
+        assert_eq!(
+            group(&PageOptions::new().without_navigation_group(), Some(&EVENTS)),
+            None
+        );
+    }
 }
