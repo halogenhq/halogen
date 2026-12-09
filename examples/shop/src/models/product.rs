@@ -6,8 +6,7 @@ use laravel::str::Str;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::category::keeps_catalog;
-use crate::models::{Category, OrderItem, User};
+use crate::models::{Category, OrderItem, User, keeps_catalog};
 
 /// Whether the store sells a product. Its label, color and icon are the same in the form's buttons
 /// and the list's badges.
