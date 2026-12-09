@@ -80,6 +80,8 @@ export function ToggleButtonsField(props: FieldProps<ToggleButtons>) {
                                 // The item stays focusable when disabled, so it carries data-disabled rather than :disabled.
                                 'data-disabled:opacity-50',
                                 (fullWidth || layout) && 'flex-1',
+                                // Columns filled top to bottom flow blocks, which an inline button isn't.
+                                layout && gridDirection === 'column' && 'flex w-full',
                             )}
                         >
                             {icon && (

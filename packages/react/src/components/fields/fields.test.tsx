@@ -1098,6 +1098,16 @@ describe('ToggleButtonsField', () => {
         fireEvent.focus(screen.getByRole('button', { name: 'Draft' }));
         expect(await screen.findByText('Only the staff see it')).toBeTruthy();
     });
+
+    it('fills its columns top to bottom with buttons as wide as a column, in the column direction', () => {
+        const component = { ...base, options, columns: { default: 2 }, gridDirection: 'column' as const };
+        controlled('draft', (props) => <ToggleButtonsField component={component} {...props} />);
+        const draft = screen.getByRole('button', { name: 'Draft' });
+        expect(draft.parentElement!.className).toContain('columns-');
+        expect(draft.className).toMatch(/(^|\s)flex(\s|$)/);
+        expect(draft.className).not.toContain('inline-flex');
+        expect(draft.className).toContain('w-full');
+    });
 });
 
 describe('TagsInputField', () => {
