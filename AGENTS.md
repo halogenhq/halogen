@@ -113,5 +113,6 @@ Load the skill for an area from `.agents/skills/` before working in it. Claude C
 | `halogen-components` | Fields, columns, filters, actions and resources end to end |
 | `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
+| `writing-halogen-docs` | The docs in `docs/`: the outline, page templates, style, compiled samples in `examples/shop/src/docs`, and extending Shop for a page |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |
 | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | Framework topics, vendored from the Laravel for Rust skeleton (MIT) |
