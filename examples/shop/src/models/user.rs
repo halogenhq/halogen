@@ -33,6 +33,8 @@ pub struct User {
     pub updated_at: Timestamp,
 }
 
+halogen::columns!(User);
+
 impl User {
     pub fn is_admin(&self) -> bool {
         self.role == Role::Admin
