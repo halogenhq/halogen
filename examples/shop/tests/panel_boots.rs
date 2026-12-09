@@ -1,6 +1,6 @@
 //! The panel's resources, pages and widgets fit together, as its boot checks with the application's
-//! configuration: their slugs, their labels, the resources of their relationships' models, what each
-//! resource's builders found wrong, and the files that the brand names in the public directory.
+//! configuration: their slugs, their labels, the resources of their relationships' models and what each
+//! resource's builders found wrong.
 
 use laravel::testing::prelude::*;
 
