@@ -1,6 +1,6 @@
 ---
 title: Test tables
-description: Give a list the search, sorts, filters, tabs and groups its controls would, assert on its records, and test saved views and other sources.
+description: Test table queries, record order, counts, saved views, global search and external data sources.
 type: how-to
 related:
   - testing/resources

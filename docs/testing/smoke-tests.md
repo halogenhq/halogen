@@ -1,6 +1,6 @@
 ---
 title: Smoke-test every resource
-description: Walk each resource through its list, pages and writes in one call per role, and run the panel's boot check as a test.
+description: Exercise each resource through its pages and writes, check denied roles, and test the panel’s boot checks.
 type: how-to
 related:
   - testing/authorization
@@ -17,7 +17,7 @@ Before you start: [Set up tests](set-up.md).
 
 ## Smoke-test a resource
 
-`assert_resource_smoke::<R>(&app, &user, denied, factory)` exercises the whole resource `R` of the panel at `/admin`. `user` must hold every ability under the resource's policy, `denied` lists the users the policy refuses something, and `factory` makes a record of the resource's model:
+`assert_resource_smoke::<R>(&app, &user, denied, factory)` exercises the whole resource `R` of the default `Admin` panel, mounted at `/admin` in Shop. `user` must hold every ability under the resource's policy, `denied` lists the users the policy refuses something, and `factory` makes a record of the resource's model:
 
 ```rust,no_run,test_harness {title="tests/smoke.rs"}
 use app::admin::resources::{OrderResource, ProductResource};
@@ -83,7 +83,7 @@ A smoke test shows that the resource works at all. What each field, column and a
 
 ## Smoke-test what the call can't reach
 
-The smoke test covers a resource of the panel at `/admin`, whose records `factory` makes on their own. Two kinds of resource need tests of their own:
+The smoke test covers a resource of the default `Admin` panel, mounted at `/admin` in Shop, whose records `factory` makes on their own. Two kinds of resource need tests of their own:
 
 - A [nested resource](../resources/nested-resources.md)'s pages need a parent record, which the smoke test has no way to make. Test its pages through `app.halogen().under::<OrderResource>(&order.number)`, which puts the requests under the parent record (see [Test resource pages and writes](resources.md#test-a-nested-resource)).
 - A resource of another panel alone is tested through `app.halogen().panel::<P>()`, with the requests that [Test resource pages and writes](resources.md) shows.

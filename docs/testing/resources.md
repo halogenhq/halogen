@@ -1,6 +1,6 @@
 ---
 title: Test resource pages and writes
-description: Open a resource's pages as a user, assert on what they show, and create, save and delete records the way the panel's forms do.
+description: Open resource pages, create and save records, check validation and stale saves, and test nested resources and relation managers.
 type: how-to
 related:
   - testing/forms
@@ -147,7 +147,7 @@ async fn an_admin_adds_renames_and_deletes_a_customer(
 
 A create redirects to the record's edit page, and a save back to it, unless the resource or the panel [sends them elsewhere](../resources/create-and-edit-pages.md). A user who may not update the record they saved lands on its View page when they may view it, and on the list when they may not. A delete sent `from` the list, as `.from("/admin/customers?page=2")`, goes back to that list with its search, filters and page.
 
-`FormData::set` takes a value of the type the field writes: a `bool` for a `bool` column, a `Decimal` for a price, text for a `String` and for the plaintext behind a `PasswordHash`, and for an `Option` column a value or `None`, which empties it. A field left out keeps its value on an update and takes its default on a create. `.set(Customer::name, 42)` and a column of another model don't compile; to send what a form never would, such as a value the column rejects, use `store_raw` and `update_raw`, which take any JSON.
+`FormData::set` takes a value of the type the field writes: a `bool` for a `bool` column, a `Decimal` for a price, text for a `String` and for the plaintext behind a `PasswordHash`, and for an `Option` column a value or `None`, which empties it. A field left out keeps its value on an update. On a create, the server fills its form default; a required field without a value or a default fails validation. `.set(Customer::name, 42)` and a column of another model don't compile; to send what a form never would, such as a value the column rejects, use `store_raw` and `update_raw`, which take any JSON.
 
 The form's other buttons add to the query string, which `query` sets ahead of the helper: **Create & create another** is `store` under `query([("_another", 1)])`, and a [section with its own save](../forms/section-and-fieldset.md) is `update` under `query([("_section", 1)])`. `autosave::<R>(key, input)` is the save that an [autosaving](../forms/drafts-and-autosave.md) edit page makes unprompted, which returns without a toast.
 
@@ -306,7 +306,7 @@ A simple resource's modal sends the version that `recordModal.record.version` ho
 
 ## Test the View page
 
-`show` opens a record's [View page](../resources/view-page.md), whose infolist the entry assertions read. Shop's orders have one:
+`show` opens a record's [View page](../resources/view-page.md), whose infolist the entry assertions read. Add an infolist to `OrderResource` as [View pages](../resources/view-page.md) describes, including entries for `number` and `shipped_at`, before running this test:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -335,6 +335,14 @@ async fn the_view_page_reads_the_order(app: Application) -> laravel::Result<()> 
 ```
 
 Name an entry after its column, as `number`, after its relation's column, as `customer__name`, or by the name its `state` gives it. `assert_infolist_entry_hidden` passes when `hidden_on` or `visible_on` removes the entry or its layout on the page. Entries in a lazy section arrive in a request of their own: `reload_only(&["lazyEntries.<section>"])` fetches them, and `assert_infolist_entry_state` tells you so rather than reading them.
+
+## Test the trash
+
+For a resource with [soft deletes](../resources/soft-deletes.md), run `DeleteAction` and check that the default list omits the record. Its pages remain reachable for a restore.
+
+With `TrashedFilter::new()` on the table, `filter_named("trashed", true)` lists deleted and active records together. `filter_named("trashed", false)` lists only deleted records. Check both lists by route key with `assert_can_see_table_records` and `assert_can_not_see_table_records`.
+
+Run `RestoreAction` through `call_action` and check that the record returns to the default list. Run `ForceDeleteAction` on another deleted record and check that its edit page answers `404`. Test both actions as each role: the policy’s `restore` and `force_delete` decide whether they are offered and whether their requests run.
 
 ## Test a relation manager
 

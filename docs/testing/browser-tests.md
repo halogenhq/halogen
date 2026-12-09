@@ -1,6 +1,6 @@
 ---
 title: Test in a browser
-description: Run end-to-end scenarios of your own panel in a headless browser, against a server on a private port and a database made for the run.
+description: Run browser scenarios against your panel on a private port with a database created for the run.
 type: how-to
 related:
   - testing/set-up
@@ -28,52 +28,37 @@ Feature tests are faster, run in parallel, and reach the policies, validation an
 
 ## Add a Playwright workspace
 
-Keep the scenarios in a workspace of their own, `e2e/`, with Playwright, axe and the selector lint:
-
-```json {title="e2e/package.json"}
-{
-    "name": "shop-e2e",
-    "private": true,
-    "type": "module",
-    "scripts": {
-        "e2e": "playwright test",
-        "check": "oxlint --deny-warnings"
-    },
-    "devDependencies": {
-        "@axe-core/playwright": "^4.14.1",
-        "@playwright/test": "^1.65.2",
-        "eslint-plugin-playwright": "^2.12.2",
-        "oxlint": "^1.96.0"
-    }
-}
-```
-
-Install it and Playwright's Chromium:
+Keep the scenarios in an `e2e/` package. From your application's root, create the package and install its tools:
 
 ```shell
+mkdir e2e
 cd e2e
-npm install
+npm init -y
+npm install --save-dev @playwright/test @axe-core/playwright eslint-plugin-playwright oxlint
+npm pkg set type=module 'scripts.e2e=playwright test' 'scripts.check=oxlint --deny-warnings'
 npx playwright install chromium
 ```
+
+Commit the lock file with the tests. Run the commands below from the application's root.
 
 ## Serve the panel on a private port
 
 Playwright's `webServer` starts your application before the scenarios: it migrates and seeds a database made for the run, then serves on a port of its own, never the one your development server or anyone else's uses:
 
 ```ts {title="e2e/playwright.config.ts"}
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { defineConfig } from '@playwright/test';
 
-// A free port of the run's own, and a database created for it,
-// which `migrate:fresh` empties.
 const port = Number(process.env.E2E_PORT ?? 8001);
 const database = process.env.DATABASE_URL;
 if (!database) throw new Error('Set DATABASE_URL to a database created for the run.');
-const shop = fileURLToPath(new URL('../target/debug/halogen-shop', import.meta.url));
+const target = process.env.CARGO_TARGET_DIR
+    ?? fileURLToPath(new URL('../target', import.meta.url));
+const shop = join(target, 'debug', 'halogen-shop');
 
 export default defineConfig({
-    // The scenarios share one seed and count what they read, so they run one at a time.
     workers: 1,
     forbidOnly: !!process.env.CI,
     use: {
@@ -99,15 +84,15 @@ export default defineConfig({
 });
 ```
 
-Build the application, create the run's database, and run the scenarios:
+Choose a free port from 8001 up. Build Shop from its application directory, create a database for this run, and run the scenarios:
 
 ```shell
 cargo build
 createdb -h 127.0.0.1 shop_e2e
-DATABASE_URL=postgres://127.0.0.1/shop_e2e npm --prefix e2e run e2e
+E2E_PORT=8001 DATABASE_URL=postgres://127.0.0.1/shop_e2e npm --prefix e2e run e2e
 ```
 
-The application needs an `APP_KEY` in its `.env`, as `cargo run -- key:generate` writes one; without it, every request answers `400`. The URL comes from the environment rather than `.env`, so a run can't empty the database you work in. The seed is deterministic, as Shop's is, so a scenario reads the same records on every run, and logs in as one of the seeded users.
+Generate the application’s `APP_KEY` with `cargo run -- key:generate` before the run. Missing encryption configuration prevents authenticated pages from working. The URL comes from the environment rather than `.env`, so a run can't empty the database you work in. Use a deterministic seed, as Shop does. The suite runs one worker because the scenarios share those records. After the suite stops its server, remove the database with `dropdb -h 127.0.0.1 shop_e2e`.
 
 ## Find elements as a user does
 
@@ -129,12 +114,15 @@ test('a member of the staff ships a pending order from its row', async ({ page }
     await logIn(page, 'staff@example.com');
     await page.goto('/admin/orders?tab=pending');
 
-    const orders = page.getByRole('table', { name: 'Orders' });
+    const orders = page.getByRole('table');
     const row = orders.getByRole('row').nth(1);
+    const number = await row.getByRole('cell', { name: /^#\d+$/ }).innerText();
     await row.getByRole('button', { name: 'Mark as shipped' }).click();
 
-    await expect(row.getByText('Shipped')).toBeVisible();
-    await expect(page.getByText(/^Order #\d+ shipped\.$/)).toBeVisible();
+    await expect(page.getByText(`Order ${number} shipped.`, { exact: true })).toBeVisible();
+    await page.goto('/admin/orders?tab=shipped');
+    const shipped = page.getByRole('row').filter({ hasText: number });
+    await expect(shipped.getByText('Shipped', { exact: true })).toBeVisible();
 });
 
 test('the orders list has no accessibility violation', async ({ page }) => {
@@ -148,7 +136,7 @@ test('the orders list has no accessibility violation', async ({ page }) => {
 });
 ```
 
-**Mark as shipped** is [optimistic](../actions/optimistic.md), so the row shows the order shipped before the server answers, and the toast follows once it does. A scenario of the rollback refuses the run on the server first, as a policy that changed since the list opened, and checks that the row goes back with the refusal's toast.
+**Mark as shipped** is [optimistic](../actions/optimistic.md). The Pending tab omits the order after the successful run, so the scenario finds it again on the Shipped tab. A scenario of the rollback refuses the run on the server first, as a policy that changed since the list opened, and checks that the row goes back with the refusal's toast.
 
 Enforce the rule with `eslint-plugin-playwright`'s `playwright/no-raw-locators`, through oxlint's JavaScript plugins, so `npm run check` fails on a raw selector:
 
@@ -171,7 +159,7 @@ A `data-halogen-*` hook, such as `[data-halogen-table]`, serves as a selector on
 
 Rendering differs between operating systems and CPUs, so take screenshot baselines from one browser wherever the suite runs: Playwright's Linux image, which `npx playwright run-server` serves from Docker, and which a project's `connectOptions` connects to. Then:
 
-- mask or hide what changes between runs, such as dates relative to now, with `toHaveScreenshot`'s `mask`, or a stylesheet that hides them;
+- mask or hide values that change between runs, such as relative dates, with `toHaveScreenshot`'s `mask`, or a stylesheet that hides them;
 - take each page at the widths your users work at, as a phone, a tablet and a desktop, in light and dark;
 - after a change meant to alter the look, take the baselines again with `--update-snapshots`, and look at every image before committing it.
 
@@ -184,4 +172,6 @@ A failing scenario leaves a trace in `test-results/`, which `npx playwright show
 - Guide: [Set up tests](set-up.md)
 - Concept: [Accessibility](../panels/accessibility.md)
 - Guide: [Show changes before the server answers](../actions/optimistic.md)
-- Playwright: [Best practices](https://playwright.dev/docs/best-practices)
+- Playwright: [Web server configuration](https://playwright.dev/docs/test-webserver)
+- Playwright: [Locators](https://playwright.dev/docs/locators)
+- Playwright: [Visual comparisons](https://playwright.dev/docs/test-snapshots)

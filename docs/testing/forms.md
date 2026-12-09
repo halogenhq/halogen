@@ -1,6 +1,6 @@
 ---
 title: Test forms
-description: Assert on a form's fields as the browser first draws them, and test live fields, relationship options, option forms and file uploads.
+description: Check initial field states and test live changes, relationship options, option forms and uploads.
 type: how-to
 related:
   - testing/resources
@@ -67,7 +67,7 @@ A field that [`visible_to`](../forms/field-authorization.md) withholds isn't on 
 
 `form_state::<R>(input)` changes one [live field](../forms/live-fields.md) of the resource's form the way the browser does when the user edits it. `input`, a `FormData` of the model, holds the form's state before the change, and `set(column, value)` changes that column's field, which runs its `after_state_updated`. Without `record(key)`, the state is the create page's; with it, the edit page's for that record. The change passes the same authorization as the page's save, and writes nothing.
 
-For a customer's region that follows their country, `app.halogen().form_state::<CustomerResource>(FormData::new()).set(Customer::country, "Japan")` sends the change as a member of the staff makes it, and `assert_set(Customer::region, ..)` checks the region that the hook wrote, while the record stays as it was.
+Configure an `after_state_updated` hook before testing it. For example, a hook on `Product::name` can set `Product::slug` through the form’s state. Send the name with `form_state::<ProductResource>(FormData::new()).set(Product::name, "Aria headphones")`, authenticate with `acting_as(&admin)`, and await the response. Then `assert_set(Product::slug, "aria-headphones")` checks the hook’s change. Shop’s `derive_from` slug runs in the browser; test that derivation in a [browser](browser-tests.md).
 
 The awaited change is a `FormStateResponse`. `assert_set(column, value)` checks a value that the hook wrote, `assert_not_set(column)` that it kept the user's value, and `patch()` returns the whole change: the values it wrote and, for each field it touched, the options or whether the field is hidden, required or disabled. The response dereferences to the framework's `TestResponse`, so a refusal is checked as on any response:
 

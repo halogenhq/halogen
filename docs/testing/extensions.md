@@ -1,6 +1,6 @@
 ---
 title: Test plugins, stores and renderers
-description: Check that a plugin conforms to the panel's contract, that a record store keeps the store contract, and that a renderer passes its conformance suites.
+description: Check plugins, record stores and renderers against their contracts and run frontend conformance suites.
 type: how-to
 related:
   - extending/build-a-plugin
@@ -26,7 +26,7 @@ The plugin conforms when:
 - it lists every component that it renders in one of its modules for `R`, or in one of its custom-element modules;
 - each of its resources and render hooks gives a schema that survives a round trip through the schema types that renderers are generated from.
 
-Otherwise the test panics with the boot's report of every problem, or with the schema that doesn't read back. A plugin whose components are all [custom elements](../extending/custom-elements.md) conforms with every renderer, so one test covers them all.
+Otherwise the test panics with the boot's report of every problem, or with the schema that doesn't read back. A plugin whose components are all [custom elements](../extending/custom-elements.md) uses the shared element contract. Run the contract check for every renderer you support; renderer-specific assets and boot configuration can still differ.
 
 The test needs no application, since the plugin registers with its default config section. In your application, the panel's own [boot check](smoke-tests.md#check-that-the-panel-boots) then reads the plugin's real config section, and fails when it isn't set.
 
@@ -39,7 +39,29 @@ A [store-backed resource](../resources/record-stores.md) stands on a `RecordStor
 - `outside(key)`, a key of no record the user may see, which the store neither lists nor finds;
 - `create(data)` and `update(key, data)`, the form's data that the store creates a record from and writes over one, each a `FormData` of the store's row.
 
-For a store of the carriers' rate cards that a shipping API serves, the fixtures read `StoreFixtures::new(&admin, ["dhl-express", "ups-ground", "usps-priority"]).search("ground", ["ups-ground"]).sort(RateCard::zone).outside("fedex-freight")`.
+For a shipping API’s rate cards, declare the row and build fixtures from records your test installs in the API fake:
+
+```rust,no_run,test_harness {title="tests/rate_cards.rs"}
+use app::models::User;
+use halogen::testing::prelude::*;
+use serde::Serialize;
+
+#[derive(halogen::Row, Serialize, Clone)]
+pub struct RateCard {
+    #[row(key)]
+    pub service: String,
+    pub zone: String,
+}
+
+pub fn fixtures(admin: &User) -> StoreFixtures<'_, User, RateCard> {
+    StoreFixtures::new(admin, ["dhl-express", "ups-ground", "usps-priority"])
+        .search("ground", ["ups-ground"])
+        .sort(RateCard::zone)
+        .outside("fedex-freight")
+}
+```
+
+Make at least two fixture rows share a zone. Pass these fixtures to `assert_store_conforms::<S, User>(&app, fixtures(&admin)).await?`, where `S` is your rate-card store. A store that can write also needs the create and update fixtures above.
 
 The assertion reads the store's list over pages of two, in the same order each time, with a total that counts every record when it gives one. It finds each record by its key as it lists it; creates a record and finds it, when the store creates; refuses an update with a version that isn't the record's own as `Stored::Stale`, writing nothing, and saves one with the record's version; and deletes what it created or updated. Each step runs as far as the store's `CAPABILITIES`, `SEARCHABLE` and `SORTABLE` say, and a step that the fixtures leave without what it runs on panics, naming it, as does the first step the store fails.
 
@@ -71,7 +93,7 @@ Otherwise it panics, listing each breach, so a bundle built without one of its e
 
 ## Run the conformance suites
 
-What a renderer draws is checked on the frontend by `@halogenhq/conformance`, which names no framework. A renderer's Vitest file passes its own `mount` to two suites:
+What a renderer draws is checked on the frontend by `@halogenhq/conformance`, which names no framework. A renderer's Vitest file passes its own `mount` to two suites. `runCorpus` also takes `lucide`, the version of the renderer’s icon package, and checks it against the schema’s `LUCIDE_VERSION`:
 
 - `runCorpus` registers a test for each case of the schema corpus that the package ships, a form, an infolist, a list page or a dashboard's widgets that the builders produced, of every schema version the package holds, so a renderer keeps rendering the version before its own. Each test mounts the case, clicks what the case clicks, and fails when the page doesn't show what the case expects, when a component renders as unknown, when anything logs an error, or when axe finds a WCAG 2.2 A or AA violation;
 - `runElements` registers a test for each kind of [custom element](../extending/element-contract.md) the panel hosts: a field's label names the element's control and `halogen-change` writes the form's value, a column's and an entry's value show, a widget's and a render hook's props arrive, and a custom page sets its title and shows its header actions.

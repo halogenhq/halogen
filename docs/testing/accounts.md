@@ -1,6 +1,6 @@
 ---
 title: Test account flows
-description: Pass or answer the multi-factor challenge, confirm a password, impersonate a user, change an email address, sign up, and check what guests reach.
+description: Test multi-factor challenges, password confirmation, impersonation, email changes, registration and guest access.
 type: how-to
 related:
   - users-and-access/mfa

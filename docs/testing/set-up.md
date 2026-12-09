@@ -1,6 +1,6 @@
 ---
 title: Set up tests
-description: Import Halogen's test prelude, give each test its own database, make users of each role, and send requests to the panel as them.
+description: Configure an isolated database for each test, import the testing preludes and send requests as each role.
 type: how-to
 related:
   - testing/smoke-tests
@@ -40,7 +40,7 @@ async fn the_team_opens_the_orders(app: Application) -> laravel::Result<()> {
 }
 ```
 
-`app.halogen()` returns a `TestPanel` for the panel at `/admin`. Its helpers take the resource as a type parameter and return the framework's `TestRequest`, which you authenticate with `acting_as` and send with `.await`. `assert_halogen()` reads the Inertia page out of the response and checks its props against the types the renderer is built from. Everything in the [`halogen::testing` reference](reference.md) comes with the prelude, apart from `assert_renderer_conforms`.
+`app.halogen()` returns a `TestPanel` for the default `Admin` panel at its registered path, `/admin` in Shop. Its helpers take the resource as a type parameter and return the framework's `TestRequest`, which you authenticate with `acting_as` and send with `.await`. `assert_halogen()` reads the Inertia page out of the response and checks its props against the types the renderer is built from. The prelude imports the request and assertion traits, common input types and contract checks. The [reference](reference.md#the-prelude) lists its exports; `assert_renderer_conforms` is imported separately.
 
 ## Give each test its own database
 

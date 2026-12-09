@@ -1,6 +1,6 @@
 ---
 title: Test authorization
-description: Check that each role reaches what its policies allow, that denied writes change nothing, and keep each role's view in a snapshot.
+description: Check each role’s access, verify denied writes change nothing and snapshot each role’s resource schema.
 type: how-to
 related:
   - core-concepts/authorization
@@ -74,7 +74,7 @@ When the resource's query scope leaves a record out, every page and write of it 
 
 A field that `visible_to` keeps from a role isn't on that role's pages at all, and a field that `editable_by` keeps from them is read-only:
 
-- `assert_form_field_does_not_exist("unit_cost")` passes for the role that may not see a field, and `assert_form_field_exists` for the role that may;
+- `assert_form_field_does_not_exist("price")` passes for the role that may not see a field, and `assert_form_field_exists` for the role that may;
 - `assert_form_field_read_only("price")` passes for the role that sees the field and may not change it;
 - the save of a field a user may not change ignores its value, so check the stored record after the save.
 
@@ -103,7 +103,7 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
 }
 ```
 
-When the file is missing or differs, the assertion writes it and fails, naming it, so you review the diff and commit it. A field that only admins see changes `orders.admin.json` alone, and a field a role loses shows in that role's file, so a change that widens what a role sees shows in review. With one test per role, one run refreshes every stale file.
+When the file is missing or differs, the assertion writes it and fails, naming it, so you review the diff and commit it. A field added for admins alone appears in `orders.admin.json` alone. Removing a field from a role changes that role’s file, so changes to field access show in review. With one test per role, one run refreshes every stale file.
 
 `role` names the file: anything that serializes as a string, such as your `Role` enum. The snapshot reads the resource's schema without a request, so it needs no tenant, and the options of a relationship filter, which are records, stay out of it. Before the comparison, the snapshot is redacted, so it reads the same on every machine:
 

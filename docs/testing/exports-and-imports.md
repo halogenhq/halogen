@@ -1,6 +1,6 @@
 ---
 title: Test exports and imports
-description: Read an export's rows, write an import's row, and test the export and import dialogs' requests, their queued batches and their workflows.
+description: Read export rows, import individual rows and test file requests, queued batches and import workflows.
 type: how-to
 related:
   - resources/exports
@@ -35,7 +35,7 @@ async fn the_pending_orders_export_alone(app: Application) -> laravel::Result<()
 
     let rows = panel
         .clone()
-        .filter(Order::status, OrderStatus::Pending)
+        .query([("tab", "pending")])
         .export_rows::<OrderResource>(&staff)
         .await?;
     assert_eq!(rows.len(), 2, "the header and one order");

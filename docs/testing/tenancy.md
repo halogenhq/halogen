@@ -1,6 +1,6 @@
 ---
 title: Test tenant isolation
-description: Send requests under a tenant, hold each tenant-owned resource to its tenant in one call, and run your own code and queued work there.
+description: Check tenant-owned records, forged ownership, foreign relationships, tenant context, queued work and subscription checks.
 type: how-to
 related:
   - panels/tenancy
@@ -11,61 +11,84 @@ prerequisites:
   - panels/tenancy
 ---
 
-Check that a tenant's users reach their own tenant's records and nothing of another's, through every request the panel answers.
+Check that a tenant’s users reach their own records and cannot read or change another tenant’s records.
 
-Before you start: [Set up tests](set-up.md), and a panel with [tenants](../panels/tenancy.md). The samples here read as Shop would if it ran several stores, each a tenant `Store` that owns its orders, products and customers.
+Before you start: [Set up tests](set-up.md) and configure [tenancy](../panels/tenancy.md) in your application. Shop’s panel serves one store; these checks apply when your application gives each store its own tenant.
 
 ## Send requests under a tenant
 
-`tenant(&store)` sends the requests that follow under one tenant of the panel, after `app.halogen()` or `panel::<P>()`. The helpers build each URL as the tenant's route spells it: `/admin/{tenant}` by its slug, `/admin/store/{tenant}` with the panel's `tenant_route_prefix`, or the panel's path on the tenant's own host, as `http://lisbon.example.com/admin`, with a [tenant domain](../panels/tenant-domains.md). Every page of the panel answers there, its uploads, global search and broadcasting endpoint included:
+Call `tenant(&tenant)` after `app.halogen()` or `panel::<P>()`. It builds each request under that tenant, using the panel’s route key or `tenant_slug_attribute`:
 
-- `app.halogen().tenant(&lisbon).index::<OrderResource>()` lists the Lisbon store's orders at `/admin/lisbon/orders`;
-- the user must belong to the tenant: make them a member in the test, through the relation your tenant model declares;
-- each record the test reads is made under the tenant, by giving its factory the tenant, or with `recycle(&lisbon)`, which every factory the record's own makes reuses. A factory left to itself makes a tenant of its own for the record, which a request under Lisbon never reaches.
+- With the default path, a store whose tenant segment is `lisbon` opens its orders at `/admin/lisbon/orders`.
+- With `tenant_route_prefix("store")`, the path is `/admin/store/lisbon/orders`.
+- With a [tenant domain](../panels/tenant-domains.md), the request uses the tenant’s host, such as `http://lisbon.example.com/admin/orders`.
 
-A tenant that the user doesn't belong to answers `404` to every page and write, as one that doesn't exist does, so a user learns nothing of another store from its URL. The panel's own path redirects a member to their default tenant, `/admin` to `/admin/lisbon`. The pages before a tenant stay on the panel's path: the login, the multi-factor challenge, the confirm page and the end of an impersonation. A page of the panel carries the tenant in `panel.tenant`, and `panel.path` holds its path, as `/admin/lisbon`. `tenant` panics on a panel without tenants, which has no such routes.
+Create the user’s membership and the records’ ownership in the fixtures. A factory must reuse the tenant, through its relationship state or `recycle(&tenant)`. A factory that creates its own tenant makes records that the selected tenant cannot reach.
 
-## Hold a resource to its tenant
+An unknown tenant or one the user does not belong to answers `404`. Visiting the panel’s own path sends a member to their default tenant. Login, the multi-factor challenge, password confirmation and the end of an impersonation stay outside the tenant. Pages carry the tenant in `panel.tenant` and its path in `panel.path`. Calling `tenant` on a panel without tenants panics.
 
-`assert_tenant_isolation::<R, _>(&app, &user, &own, &record)` takes a `record` of another tenant and sends every request of the panel that could reach it, as `user` under their tenant `own`, past their multi-factor challenge:
+## Check reads and writes across tenants
 
-- the list, and the list searched for the record's title, which must leave it out;
-- its View and edit pages, which must answer `404`;
-- its update with its own values changed, and a Precognition request of it, `DeleteAction` and `DeleteBulkAction` on it, which must write nothing and answer no success;
-- a create of each of the resource's relation managers under it, which must answer `404`;
-- the options of every relationship field and filter of the panel's resources that relate to the record's model, searched for its title or not, which must leave it out;
-- an upload to the resource's first file field for its edit page, which must be refused;
-- an export of its key alone, which must export no row;
-- the global search for its title, which must find no link to it.
+`assert_tenant_isolation::<R, _>(&app, &user, &own, &foreign_record)` exercises the resource through its registered panel. Pass a user who belongs to `own` and a record that belongs to another tenant. For tenant-owned orders, a test helper takes the tenant and order fixtures:
 
-Once every request is sent, the record must be as it was stored, and the model must hold as many records. For Shop's orders under two stores, the call reads `assert_tenant_isolation::<OrderResource, _>(&app, &manager, &lisbon, &porto_order).await?`, with `porto_order` an order of the Porto store.
+```rust,no_run,test_harness {title="tests/support/tenancy.rs"}
+use app::admin::resources::OrderResource;
+use app::models::{Order, User};
+use halogen::tenancy::Tenant;
+use halogen::testing::prelude::*;
+use laravel::Application;
 
-## Check what a create belongs to
+pub async fn assert_orders_stay_in_their_store<T: Tenant>(
+    app: &Application,
+    user: &User,
+    own: &T,
+    foreign_order: &Order,
+) -> laravel::Result<()> {
+    assert_tenant_isolation::<OrderResource, T>(app, user, own, foreign_order).await
+}
+```
 
-`assert_tenant_owns::<R, _>(&app, &user, &own, forged, foreign)` creates records under the user's own tenant:
+The model’s `halogen::columns!` declaration lets the assertion read the database outside query scopes. The check passes the user’s multi-factor challenge and verifies that:
 
-- `forged` is a create whose ownership column names another tenant, as `FormData::new().set(Order::number, "10263").set(Order::store_id, porto.id)`. It must save one record, under `own`, since the panel takes the column from the request's tenant. The list under `own` must count it with its filters cleared, on one of its tabs at least, so a record that the list's default filter leaves out counts too;
-- each of `foreign` is a create with a relationship value of another tenant, as an order for a customer of the Porto store. It must be refused with a validation error and save nothing.
+- the list, both unsearched and searched for the foreign record’s title, omits it;
+- its View and edit pages, update, Precognition update, `DeleteAction` and each relation manager’s create answer `404`;
+- `DeleteBulkAction` writes nothing;
+- relationship fields and filters across the panel omit the record, with and without a search;
+- an upload to the resource’s first file field is refused;
+- exporting its key exports no row, and global search finds no link to it.
 
-Both functions read the records as the database stores them, past every query scope and tenant, through the `StoredRecords` that the model's `halogen::columns!` line implements, so a request that wrote anything fails the assertion even when the panel hides what it wrote. A failure names the request and what it reached, as "under another tenant, the `orders` record's edit page answered 200 OK".
+Afterwards, the stored record and the model’s record count must be unchanged. A failure names the request and what it reached. Run the check for each tenant-owned resource. A resource shared through `without_tenant_scope` needs tests of its shared access instead.
 
-Run both for every resource that a tenant owns. A resource that is `without_tenant_scope`, shared by every tenant, gets neither, and your own queries outside the panel keep to a tenant through `halogen::tenancy::key` or the resource's `scoped_query`, which tests of that code check.
+## Check ownership on create
+
+`assert_tenant_owns::<R, _>(&app, &user, &own, forged, foreign)` tests two create inputs, each a `FormData` of the resource’s model:
+
+- `forged` supplies another tenant’s key in the ownership column. The create must save one record under `own`. Its list, with filters cleared, must count that record on at least one tab.
+- `foreign` is an iterable of create inputs whose relationship fields name another tenant’s records. Each must fail validation and save nothing.
+
+Supply all other required fields so that each refusal tests the foreign relationship. Both checks read stored records outside query scopes, so a write cannot pass because the panel hides its result.
 
 ## Run your own code under a tenant
 
-A test's own code runs outside any request, so no tenant was identified there: a resource's own method finds none of a tenant-owned resource's records, and a URL that a resource or a page builds, such as `OrderResource::create_url_with(..)` or `action_url`, leads outside every tenant. `scope(async || ..)` runs the code as a request of the panel runs its code, in the panel and under the tenant that the `TestPanel` names, and returns what the code returns. `app.halogen::<User>().tenant(&lisbon).scope(async || OrderResource::create_url_with(|data| data.set(Order::customer_id, ana.id))).await?` builds the create page's URL under the Lisbon store, `/admin/lisbon/orders/create?…`, which the test then visits with `app.get(&url)`.
+Test code outside a request has no identified tenant. A tenant-owned resource’s scoped query finds no records there, and its URL helpers have no tenant segment.
 
-`scope` names no resource, so `app.halogen::<User>()` names the panel's user model. `import_row`, `export_rows` and `export_rows_with` run under their `TestPanel`'s tenant by themselves, and so does a record store's `assert_store_conforms` when it runs inside `scope`.
+Call `scope(async || ..)` on a `TestPanel` that selects the tenant to run that code in the panel and tenant context. Name the user model with `app.halogen::<User>()` when no request helper can infer it. Build URLs such as `OrderResource::create_url_with(..)` inside that scope, then visit the returned URL through `app.get`.
+
+`import_row`, `export_rows` and `export_rows_with` enter their `TestPanel`’s context themselves. Run a tenant-aware store’s `assert_store_conforms` inside `scope`.
 
 ## Run queued work under the tenant
 
-Halogen's queued work keeps the panel and the tenant of the request that queued it, and enters them as each of its jobs, its callback or its workflow's steps starts: a queued action's run, an export over a queue batch, an import's workflow, and a discussion's notification. A test that holds the work with the queue fake and runs it a piece at a time, with `app.job(..)`, `app.callback(..)` or `app.run_import_workflow::<R>(..)`, runs each under the request's tenant, so the work reaches that tenant's records alone, and the notification that ends it links under the tenant. An import that a test stores itself with `QueuedImport::store` takes the tenant it is stored under, so the test stores it inside `scope`.
+Queued actions, exports, import workflows and discussion notifications keep the request’s panel and tenant. Each job, callback and workflow step enters that context before reading records.
 
-The framework's queue hands each job the hidden context of the code that dispatched it, so your own job, dispatched from a hook of the panel, reads the tenant with `halogen::tenancy::key` as the request did. Test it by running the job under the fake and checking what it wrote.
+Hold queued work with the framework’s fake, then run it through `app.job(..)`, `app.callback(..)` or `app.run_import_workflow::<R>(..)`. Check that it writes only the original tenant’s records and that its completion notification links under that tenant. Store an import created by the test through `QueuedImport::store` inside `scope`, so it keeps that context too.
 
-## Test a subscription
+Your own jobs dispatched from panel hooks also carry the framework’s dispatch context. Run them under the fake and assert on what they wrote. Code that queries outside the panel must apply its tenant scope, through `halogen::tenancy::key` or the resource’s `scoped_query`.
 
-A panel that [requires a subscription](../panels/tenant-billing.md) answers an unsubscribed tenant's visit and form's write with `303` to its billing page, which `assert_redirect_to` checks, and a request that expects JSON with `402`. The toast that says why shows on the next page the session reaches, which a request with `with_cookies_from(&visit)` opens and `assert_notified(Status::Warning, ..)` reads. The billing provider is your application's own type, which answers `is_subscribed` from the test's data.
+## Test subscription checks
+
+A panel that [requires a subscription](../panels/tenant-billing.md) redirects an unsubscribed tenant’s page visits and form writes to its billing page with `303`. A request that expects JSON answers `402`.
+
+Check the redirect with `assert_redirect_to`. Visit the next page with `with_cookies_from(&visit)` to read the warning toast with `assert_notified(Status::Warning, ..)`. Configure the application’s billing provider to answer `is_subscribed` from the test’s data, and test subscribed and unsubscribed tenants separately.
 
 ## See also
 

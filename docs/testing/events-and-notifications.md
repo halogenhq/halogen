@@ -1,6 +1,6 @@
 ---
 title: Test events, notifications and realtime
-description: Assert on the write and security events, database notifications, broadcasts and activity a request sets off, and test discussions and shared drafts.
+description: Assert on write and security events, database notifications, broadcasts, activity logs, discussions and shared drafts.
 type: how-to
 related:
   - reference/events
@@ -113,7 +113,7 @@ With no fake in place, the notification lands in the user's drawer. Each page ca
 
 `laravel::broadcast::fake()` records what a panel that [broadcasts](../realtime-and-collaboration/live-data.md) sends, and `BroadcastAssertions` reads it:
 
-- `assert_record_broadcast::<OrderResource, User>(&order.number)` checks that a write broadcast a `RecordsChanged` for the record, on its resource's channel and on its own, `private-halogen.{panel}.{resource}.{key}`, which its open edit forms follow;
+- `assert_record_broadcast::<OrderResource, User>(order.id)` takes the primary key and checks that a write broadcast a `RecordsChanged` for the record, on its resource's channel and on its own, `private-halogen.{panel}.{resource}.{key}`, which its open edit forms follow;
 - `assert_notification_broadcast(&staff, "Export ready")` checks that a notification reached the user's open panels.
 
 In a panel with tenants, the channels carry the tenant's segment after the panel's, and each tenant's endpoint authorizes them. A test that builds the application with Reverb's settings finds each live prop's channel in the page's metadata, and asks `POST /admin/broadcasting/auth` for it as each user, so that only the users the policy allows subscribe. What the forms tell one another of their fields goes from browser to browser and never reaches the server, so a [browser test](browser-tests.md) checks it.
@@ -149,7 +149,7 @@ A [collaborative field](../realtime-and-collaboration/collaborative-editing.md)'
 - `start_draft::<R>(key, field, &update)` starts the draft from a Yjs update, as the first browser to open the form does, and answers whether the draft took it;
 - `sync_draft::<R>(key, field, &update)` sends a user's edits, and answers whether the draft took them.
 
-The updates are Yjs's first encoding, which the `yrs` crate writes. Each request asks what joining the document asks: the policy's `update`, a form that isn't locked, and a field the user may write. Under `broadcast::fake()`, `CollaborationAssertions` checks what reached the document's channel: `assert_draft_synced::<R, User>(key, field)`, `assert_draft_not_synced::<R, User>(key, field)`, and `assert_attachments_settled::<R, User>(key, field)`, which passes when a save put the stored paths of the images in the document in place of their tokens.
+The request helpers take route keys, such as `order.number`. The broadcast assertions take primary keys, such as `order.id`. The updates are Yjs’s first encoding, which the `yrs` crate writes. Each request asks what joining the document asks: the policy's `update`, a form that isn't locked, and a field the user may write. Under `broadcast::fake()`, `CollaborationAssertions` checks what reached the document's channel: `assert_draft_synced::<R, User>(key, field)`, `assert_draft_not_synced::<R, User>(key, field)`, and `assert_attachments_settled::<R, User>(key, field)`, which passes when a save put the stored paths of the images in the document in place of their tokens.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: Test actions
-description: Run record, bulk, page and form actions as their buttons do, assert on their toasts and outcomes, and test halts, downloads, undo and queued runs.
+description: Run record, bulk, page and form actions, then check outcomes, halts, downloads, undo and queued work.
 type: how-to
 related:
   - actions/write-an-action
@@ -56,9 +56,9 @@ async fn staff_ship_a_pending_order_once(app: Application) -> laravel::Result<()
 }
 ```
 
-When the record doesn't offer the action, because its `authorize`, its `visible` closure or the policy keeps it from the user, the run answers `403`, since no page of the panel would send it. A record that the resource's query scope leaves out answers `404`. Naming an action of another resource, or an action of another kind, doesn't compile, and an input of another type than the action's `Input` doesn't either.
+When the record doesn't offer the action, because its `authorize`, its `visible` closure or the policy keeps it from the user, the run answers `403`, since no page of the panel would send it. A record that the resource's query scope leaves out answers `404`. Naming an action that does not implement this resource’s action trait, or an action of another kind, fails to compile, and an input of another type than the action's `Input` doesn't either.
 
-The built-in actions run the same way: `EditAction`, `ViewAction`, `DeleteAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction` and `ImpersonateAction`.
+An action type that implements the trait but is not registered on this resource answers `404`. The built-in actions run the same way: `EditAction`, `ViewAction`, `DeleteAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction` and `ImpersonateAction`.
 
 ## Check what the page offers
 

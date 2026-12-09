@@ -1,6 +1,6 @@
 ---
 title: Test pages, dashboards and widgets
-description: Open schema pages, record pages, custom pages and dashboards as each role, save their forms, run their header actions, and read each widget's data typed.
+description: Open pages and dashboards, save their forms, run header actions and read typed widget data.
 type: how-to
 related:
   - dashboards-and-widgets/dashboards
@@ -83,7 +83,7 @@ A dashboard's `authorize` comes before everything else: a user it refuses gets `
 A [schema page](../panels/schema-pages.md) is a page that Halogen draws from a form, a table and widgets. Four helpers reach it, at its slug or under its cluster's path when it joins a [cluster](../panels/clusters.md):
 
 - `page::<P>()` opens it, as `Halogen/Pages/Show`;
-- `submit::<P>(input)` saves its form, with `input` a `FormData` of the page's data, as `FormData::new().set(Setting::support_email, "help@example.com")` for the store's settings;
+- `submit::<P>(input)` saves its form, with `input` a `FormData<P::Data>` whose `set` calls name the page data’s typed columns;
 - `call_page_action::<P, A>(input)` runs an action of its header;
 - `call_page_form_action::<P, A>(input)` runs one of its form's own [form actions](actions.md#run-an-action-from-a-header-a-page-or-a-form).
 

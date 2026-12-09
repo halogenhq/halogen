@@ -1,6 +1,6 @@
 ---
 title: Test the MCP server, the API and the assistant
-description: Create access tokens in a test, call the MCP server's tools and the HTTP API with scopes, and script the assistant's provider offline.
+description: Test scoped credentials, MCP tools, HTTP API responses and assistant interactions without a real AI provider.
 type: how-to
 related:
   - ai-and-apis/access
@@ -18,7 +18,7 @@ Before you start: [Set up tests](set-up.md), and a panel with [AI access](../ai-
 
 ## Create an access token
 
-`app.halogen().access_token(&user)`, from `halogen::testing::AccessTokens`, creates a [personal access token](../ai-and-apis/access.md) as the user's profile does, and returns its plain text for a test's `Authorization` header. `scopes` sets its grant, `only::<R>()` narrows it to some resources, and `expires_in` sets its lifetime:
+`app.halogen().access_token(&user)`, from `halogen::testing::AccessTokens`, creates a [personal access token](../ai-and-apis/access.md) as the user's profile does, and returns its plain text for a test’s `Authorization` header. `scopes` sets its grant, `only::<R>()` narrows it to some resources, and `expires_in` sets its lifetime. Enable the panel’s HTTP API and expose `OrderResource` with `ApiAccess::read()` before this test:
 
 ```rust,ignore {title="tests/ai_access.rs"}
 use app::admin::resources::OrderResource;
@@ -40,9 +40,8 @@ async fn a_read_token_reads_the_orders_alone(app: Application) -> laravel::Resul
         .create()
         .await?;
 
-    app.post("/admin/mcp")
+    app.get("/admin/api/orders")
         .header("authorization", format!("Bearer {token}"))
-        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
         .await
         .assert_ok();
     Ok(())
@@ -53,11 +52,11 @@ A request to `/admin/mcp` or the API without a valid credential gets `401` with 
 
 ## Call the MCP server's tools
 
+Expose `MarkAsShipped` with `McpAccess::read().action::<MarkAsShipped>()` on `OrderResource` before running this test. This action has no confirmation requirement. For a destructive action, check `assert_input_required()`, then answer with `accept()` or `decline()` instead.
+
 `app.halogen().mcp(&user).scopes([..])` returns a client over the panel's [MCP server](../ai-and-apis/mcp-server.md), signed in as the user with that grant. `tool(Tool::ListRecords, input)` calls one of its [tools](../ai-and-apis/mcp-tools.md), and the result's assertions read it:
 
 ```rust,ignore {title="tests/mcp.rs"}
-use app::admin::actions::MarkAsShipped;
-use app::admin::resources::OrderResource;
 use app::models::{Order, OrderStatus, User};
 use halogen::ai::Scope;
 use halogen::mcp::Tool;
@@ -66,9 +65,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn an_ai_client_ships_an_order_once_the_user_accepts(
-    app: Application,
-) -> laravel::Result<()> {
+async fn an_ai_client_ships_an_open_order(app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
     let order = create!(Order::factory() { number: "10263" }).await?;
     let client = app
@@ -89,15 +86,13 @@ async fn an_ai_client_ships_an_order_once_the_user_accepts(
         .await
         .assert_ok();
 
-    let input =
-        json!({ "resource": "orders", "action": "mark-as-shipped", "keys": ["10263"] });
-    client
-        .tool(Tool::RunAction, input)
-        .await
-        .assert_input_required()
-        .accept()
-        .await
-        .assert_ok();
+    let input = json!({
+        "resource": "orders",
+        "action": "mark-as-shipped",
+        "keys": ["10263"],
+        "input": {}
+    });
+    client.tool(Tool::RunAction, input).await.assert_ok();
     assert_eq!(
         Order::find_or_fail(order.id).await?.status,
         OrderStatus::Shipped
@@ -149,9 +144,12 @@ async fn a_script_ships_the_orders_it_read(app: Application) -> laravel::Result<
         .await
         .assert_precondition_failed();
 
-    api.action::<MarkSelectedAsShipped>(json!({ "selection": { "keys": ["10263"] } }))
-        .await
-        .assert_ok();
+    api.action::<MarkSelectedAsShipped>(json!({
+        "selection": { "keys": ["10263"] },
+        "input": {}
+    }))
+    .await
+    .assert_ok();
     Ok(())
 }
 ```
@@ -160,7 +158,7 @@ async fn a_script_ships_the_orders_it_read(app: Application) -> laravel::Result<
 - `assert_precondition_failed()` checks a `412` for a write whose `If-Match` names an older version; a write without `If-Match` answers `428`;
 - `assert_accepted()` checks the `202` of a queued action, whose `Location` leads to its run.
 
-Nothing reaches the API until the resource opens it with its `ApiAccess`, so a resource without one answers `404`, reads included.
+Configure the resource’s `ApiAccess` to allow the reads, updates and bulk action in the test. Nothing reaches the API until the resource opens it with its `ApiAccess`, so a resource without one answers `404`, reads included.
 
 ## Script the assistant
 

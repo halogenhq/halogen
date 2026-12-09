@@ -1,6 +1,6 @@
 ---
 title: Testing
-description: Test a panel with feature tests that send requests as each role, typed by your resources, plus one-call checks of resources and boot.
+description: Test panel behavior with typed HTTP helpers, resource smoke tests, schema snapshots and assertions on framework fakes.
 type: concept
 related:
   - testing/set-up
@@ -12,6 +12,16 @@ prerequisites:
 ---
 
 You test a panel as you test the rest of a Laravel for Rust application: a feature test sends a request as some user and asserts on the response. Every page of a panel is an Inertia response and every write an HTTP request, so a test reaches each decision the server makes, from the policy to the transaction. `halogen::testing` adds the panel's half of those tests, typed by your own resources, models and actions.
+
+```mermaid
+flowchart LR
+    Request[Typed test request] --> Policy[Authorization]
+    Policy --> Page[Page props]
+    Policy --> Validation[Write validation]
+    Validation --> Write[Transaction]
+    Page --> Response[Response assertions]
+    Write --> Response
+```
 
 ## A first test
 
@@ -46,13 +56,13 @@ async fn staff_see_the_pending_orders(app: Application) -> laravel::Result<()> {
 
 ## The compiler checks the test
 
-The helpers take your types, not strings: a resource, a model's column, an action, a widget. A test that names a column of another model, an action the resource doesn't have, or a widget whose data has no type doesn't compile, so a renamed column breaks its tests at `cargo build` rather than at run time. A prop renamed on the server fails every test that reads its page, as the renderer's type check does.
+The helpers take your types, not strings: a resource, a model's column, an action, a widget. A test that names another model’s column, an action that does not implement the resource’s action trait, or an unsupported widget data type fails to compile. Compile tests with `cargo test --no-run`. Whether an action is registered on the resource is checked when its request runs. A prop renamed on the server fails every test that reads its page, as the renderer's type check does.
 
 ## Halogen checks the whole, you test the specifics
 
 Three checks cover what every panel needs, in one call each:
 
-- the [boot check](smoke-tests.md#check-that-the-panel-boots), which `halogen:install` puts in `tests/panel_boots.rs`, finds every misconfiguration before a deploy does;
+- the [boot check](smoke-tests.md#check-that-the-panel-boots), which `halogen:install` puts in `tests/panel_boots.rs`, reports configuration problems without serving a request;
 - a [smoke test](smoke-tests.md) per resource walks its list, pages and writes as one user, and checks that the panel refuses each other role exactly what its policy denies;
 - a [schema snapshot](authorization.md#keep-each-roles-view-in-a-snapshot) per role keeps what each role sees of a resource in a file, so a change that widens it shows in review.
 
