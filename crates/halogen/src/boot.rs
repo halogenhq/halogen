@@ -53,7 +53,7 @@ pub(crate) const RESERVED_SLUGS: [&str; 15] = [
     "mcp",
     "oauth",
     "access-tokens",
-    "connected-clients",
+    "ai-clients",
 ];
 
 /// What the panel's builder found as it added each resource, page, dashboard and item.

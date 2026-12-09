@@ -81,9 +81,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
     let social_login = panel.social_login.as_ref().map(|social| social.routes);
     let slugs = panel.auth_slugs.clone();
     let has_database_notifications = panel.database_notifications.is_some();
+    let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.oauth.is_some();
     let ai = AiRoutes {
-        has_access_tokens: panel.mcp.is_some() && panel.access_tokens.is_some(),
-        has_oauth: panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth) && panel.oauth.is_some(),
+        has_account: panel.mcp.is_some() && (panel.access_tokens.is_some() || has_oauth),
+        has_oauth,
         has_registration: panel
             .mcp
             .as_ref()
@@ -371,19 +372,15 @@ fn account_routes<U: PanelUser, I: PanelId>(
     }
     // Creating a token and revoking a client's access ask for a recent confirmation, which the panel's
     // `RequirePasswordConfirmation` leads to.
-    if ai.has_access_tokens {
-        route.post("/access-tokens", access_tokens::store::<U, I>);
-        route.delete("/access-tokens/{id}", access_tokens::destroy::<U, I>);
-    }
-    if ai.has_oauth {
-        route.delete("/connected-clients/{client}", access_tokens::clients::destroy::<U, I>);
+    if ai.has_account {
+        access_tokens::routes::<U, I>(route);
     }
 }
 
 /// Which AI credentials the panel's MCP server takes, whose routes it registers.
 #[derive(Clone, Copy)]
 struct AiRoutes {
-    has_access_tokens: bool,
+    has_account: bool,
     has_oauth: bool,
     has_registration: bool,
 }
@@ -645,6 +642,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         "/{resource}/{key}/relations/{relation}/fields/{field}/options",
         relation_managers::field_options::index::<U, I>,
     );
+    access_tokens::record_routes::<U, I>(route);
     route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
     route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
     route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);
