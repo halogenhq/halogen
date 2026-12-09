@@ -14,12 +14,11 @@ use serde_json::Value;
 #[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
-use crate::Panel;
-#[cfg(feature = "custom-components")]
-use crate::PanelId;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema;
 pub use crate::schema::RenderHook;
+#[cfg(feature = "custom-components")]
+use crate::{Panel, PanelId};
 
 /// A component of an asset module that renders in a [`RenderHook`], by the name that the module
 /// registers it under with `registerHalogenComponent`. The component receives `Props` as `props`:
