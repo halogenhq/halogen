@@ -1,6 +1,6 @@
 ---
 title: Run realtime in production
-description: Connect a broadcasting panel to a production Reverb server, deliver its broadcasts through a queue worker, and know what happens when the connection is missing.
+description: Connect a panel to production Reverb, run its broadcast queue and configure browser access and fallback polling.
 type: how-to
 related:
   - realtime-and-collaboration/set-up
@@ -66,19 +66,21 @@ On a record's edit page, each form tells the others which field its user is in, 
 
 ## What the panel broadcasts
 
-The panel broadcasts IDs, never values. After each write commits, it sends `RecordsChanged` with the panel, the tenant, the resource and the record's key to everyone but the tab that wrote it, and each browser that shows the record reloads what it shows under its own user's query scope and policy. So a broadcast can't show a user a record or a field they may not see, whatever channel it reaches.
+After each write commits, Halogen sends `RecordsChanged` to every subscriber except the tab that wrote it. The event carries the panel, tenant, resource, record and actor keys, and a deletion flag. It carries no record field values. Browsers reload the record under their own user’s query scope and policy.
+
+Other realtime features carry the data they need. Notifications send their message content on the recipient’s private channel. Presence shares each participant’s key, name and avatar. Collaborative fields synchronize their content over separate private channels.
 
 | Channel | Who may subscribe |
 |---|---|
 | `halogen.{panel}.{resource}` | A user whom the resource's policy lets `view_any` |
-| `halogen.{panel}.{resource}.{key}`, and its presence channel | A user who may open the record's View page, or edit it when it has none |
+| `halogen.{panel}.{resource}.{key}`, and its presence channel | A user who may open the record’s View page or its Edit page, within the resource’s query scope |
 | `halogen-user.{key}` | The user whose key it is, for their notifications |
 
-`{panel}` is the panel's path without its slashes, such as `admin`, after its domain when it has one, so two panels on two hosts that share a path broadcast apart. In a panel with tenants it is followed by the tenant's slug, so a tenant's browsers hear only their own tenant's writes. A list gathers the changes that arrive for 2 seconds before it refreshes or counts them, so a bulk action's burst refreshes it once.
+`{panel}` trims the path’s outer slashes and replaces inner slashes with `;`. It is `admin` for `/admin` and `root` for `/`. A panel on its own domain includes that domain, such as `admin.shop.example.com;admin`, so panels on different hosts use separate channels. In a panel with tenants it is followed by the tenant's slug, so a tenant's browsers hear only their own tenant's writes. A list gathers the changes that arrive for 2 seconds before it refreshes or counts them, so a bulk action's burst refreshes it once.
 
 ## When there is no Reverb connection
 
-Without a Reverb connection, as with `BROADCAST_CONNECTION=log`, `discard` or an empty key, the panel broadcasts nothing and starts no websocket. Each live list polls its records every 15 seconds instead, the user's notifications poll on their own interval, and presence and field focus are off. A deploy that loses its Reverb credentials keeps working, more slowly.
+With `BROADCAST_CONNECTION=log`, `discard` or an empty Reverb key, the panel starts no WebSocket connection. Live lists poll every 15 seconds. Notifications use their configured polling interval. Presence and field focus are off. This fallback applies when the server has no usable Reverb configuration. If credentials remain configured but the WebSocket server becomes unreachable, repair the connection; the server still sends live-channel props.
 
 ## Troubleshooting
 

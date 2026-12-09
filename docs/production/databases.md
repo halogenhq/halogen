@@ -1,6 +1,6 @@
 ---
 title: Databases
-description: The database engines and versions Halogen runs on, the driver feature and setup each needs, and how search, sorting and concurrent saves behave on each.
+description: Database drivers, tested versions, setup requirements, search modes, sorting and concurrent saves on each supported engine.
 type: reference
 related:
   - tables/search
@@ -16,9 +16,9 @@ Halogen runs on PostgreSQL, MySQL, MariaDB and SQLite, and a list searches, sort
 
 | Engine | Versions tested | laravel-rust feature | `DATABASE_URL` |
 |---|---|---|---|
-| PostgreSQL | 15 to 19 | `database-postgres` | `postgres://shop:secret@db.internal/shop` |
-| MySQL | 8.4 and 9.7, the LTS releases | `database-mysql` | `mysql://shop:secret@db.internal/shop` |
-| MariaDB | 10.11 to 12.3, the LTS releases | `database-mysql` | `mariadb://shop:secret@db.internal/shop` |
+| PostgreSQL | 15 and 19 | `database-postgres` | `postgres://shop:secret@db.internal/shop` |
+| MySQL | 8.4 and 9.7 | `database-mysql` | `mysql://shop:secret@db.internal/shop` |
+| MariaDB | 10.11 and 12.3 | `database-mysql` | `mariadb://shop:secret@db.internal/shop` |
 | SQLite | The version laravel-rust compiles in, through `rusqlite`'s bundled build | `database-sqlite` | `sqlite://storage/app/database.sqlite?mode=rwc&journal_mode=wal` |
 
 CI runs Halogen's whole feature suite and a browser smoke test on the oldest and newest version of each, and a failure on any engine fails the build. One driver serves MySQL and MariaDB, and the `DATABASE_URL`'s scheme tells the query builder which it talks to.
@@ -31,11 +31,9 @@ The `halogen` crate names no database driver. Your application enables laravel-r
 
 The search ignores accents through the `unaccent` extension, which a migration creates:
 
-```rust,standalone_crate {title="database/migrations/0001_01_01_000002_create_unaccent_extension.rs"}
+```rust,standalone_crate {title="database/migrations/000002_create_unaccent_extension.rs"}
 use laravel::db::{Driver, Transaction};
 
-/// The panel's search ignores accents on Postgres through `unaccent`. MySQL, MariaDB and SQLite
-/// need no extension for it.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     if tx.driver() == Driver::Postgres {
         tx.query("CREATE EXTENSION IF NOT EXISTS unaccent").statement().await?;
@@ -77,21 +75,21 @@ A column such as a SKU or a path, where `ab-12` and `AB-12` differ, opts out wit
 | `FullText` | `db::search` with `websearch_to_tsquery` | `MATCH .. AGAINST` in boolean mode | An FTS5 table |
 | `Engine` | The model's search engine, behind Halogen's `search` feature | The same | The same |
 
-No mode falls back to an unbounded `like '%…%'` on a large table: SQLite's large-table search is FTS5. The search's text is bound as a parameter, or escaped as a literal where the engine needs one, and no column name comes from the query string.
+`Contains` remains a substring search regardless of table size; Halogen does not switch it to full-text automatically. Choose `FullText` and create its index for indexed word search on SQLite. Search text is bound as a parameter, or escaped as a literal where the engine needs one. Column names come from the resource’s declared columns.
 
 ## Sorting
 
 Records without a value sort last, in both directions, on every engine. PostgreSQL puts `NULL` last going up and first going down, and the others do the opposite, so Halogen orders by `column IS NULL` first where the engine's own order differs. `TextColumn::sort_nulls(Nulls::First)` puts them first instead.
 
-Text sorts alphabetically with upper and lower case together, by default:
+The default text sort uses the database’s collation on PostgreSQL, MySQL and MariaDB. Configure that collation for the ordering your users need. SQLite explicitly uses `NOCASE`, which folds ASCII case:
 
 | Engine | `Collation::CaseInsensitive`, the default | `Collation::Binary` |
 |---|---|---|
 | PostgreSQL | The database's own collation | `"C"` |
 | MySQL and MariaDB | The database's own collation | `utf8mb4_bin` |
-| SQLite | `NOCASE`, which folds the case of ASCII letters | `BINARY` |
+| SQLite | `NOCASE`, which folds ASCII case | The column’s declared collation |
 
-`TextColumn::sort_collation(Collation::Binary)` sorts by code point, upper case first, as codes and paths read:
+`TextColumn::sort_collation(Collation::Binary)` selects a binary collation on PostgreSQL, MySQL and MariaDB. On SQLite it leaves the column’s declared collation in charge. The example uses it for order numbers:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;

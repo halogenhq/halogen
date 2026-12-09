@@ -1,6 +1,6 @@
 ---
 title: Security
-description: What a panel guards with no code of yours, from the login to the browser's history, where it fails closed, and what stays yours.
+description: Understand the panel’s access checks, data projection, input validation, browser protections and the security choices your application owns.
 type: concept
 related:
   - core-concepts/authorization
@@ -12,15 +12,15 @@ prerequisites:
   - core-concepts/authorization
 ---
 
-A panel holds the records your team works on, so most of its defaults are about who may reach them and what may leave the server. This page follows a request from the login to the browser's history: at each step, what Halogen guards with no code of yours, and what it leaves to you. Each feature's own page has the details.
+A panel controls who may reach your team's records and what leaves the server. Its defaults protect requests, uploads and browser history. Your application supplies the policies and production environment.
 
-Halogen's typed builders hold many of these rules, so a mistake tends to fail the build or the boot before it reaches a user. Where a rule can only be checked as the request runs, such as which tenant a request is under, it fails closed: a request that can't be placed reaches nothing rather than everything.
+Typed builders catch configuration mistakes at compile time or boot. Checks that depend on a user, record or tenant run on each request. A request whose tenant can't be identified reaches no tenant's records.
 
 ## Who gets in
 
 `Panel::new` takes the policy method that decides who may use the panel, and it runs on every request of a logged-in user, so a user whose access is revoked is out at their next click. The `AdminPolicy::view_panel` that `halogen:install` writes admits users only while `APP_ENV` is `local` or `testing`, so a fresh install stays closed in production until you write your own rule. [Decide who may use a panel](../users-and-access/panel-access.md) shows it.
 
-The login gives nothing away and can't be sprayed:
+The login conceals whether an account exists and throttles failed attempts:
 
 - A user the access rule turns away gets the same answer as a wrong password, so the login never tells who has an account. A password reset answers every request alike, and a failure to queue its email goes to your error reporting, not to the page.
 - Failed logins are throttled in two buckets: one login from one address at most five times a minute, and one address at most five times a minute whatever logins it tries. A successful login counts in neither, so colleagues behind one office address never lock each other out.
@@ -38,16 +38,18 @@ Once a user is in, every request is checked again, on its own:
 - **Fields.** A field with `visible_to` or `editable_by` is left out of the page, or shown read-only, for any other user, and a save neither validates nor writes it.
 - **Tenants.** In a panel with tenants, a tenant that doesn't exist and one the user doesn't belong to both answer `404`. Every query of a resource carries the tenant's condition before your `query` hook, a create writes the tenant itself, and a resource that doesn't say whose its records are keeps the panel from booting. [Multi-tenancy](../panels/tenancy.md) covers the rest.
 
-Everything you hand a builder is trusted configuration: a URL action's closure, a custom component's props, a custom block's HTML, a brand color. When part of such a value comes from a user, validate it before the builder sees it.
+Values you hand a builder are application configuration: a URL action's closure, a custom component's props, a custom block's HTML, a brand color. When part of such a value comes from a user, validate it before the builder sees it.
 
 ## What leaves the server
 
-No page receives a model as it is. `#[halogen::resource]` generates a struct of the route key, the record's title and the columns the resource shows, and pages receive their records as that struct, so a column the resource doesn't declare can't leak. Passwords and the model's `#[serde(skip)]` fields never enter it. `without_projection` sends whole records, and `halogen:doctor` reports it.
+Resource pages receive projected records by default. `#[halogen::resource]` generates a struct of the route key, the record's title and the columns the resource shows, and pages receive their records as that struct, so a column the resource doesn't declare can't leak. Passwords and the model's `#[serde(skip)]` fields never enter it. `without_projection` sends whole records, and `halogen:doctor` reports it.
 
 - **History.** Browsers keep every Inertia page in their history, props included. The panel encrypts that history and drops the key at logout, so the records a page showed can't be brought back afterwards. Browsers encrypt only over HTTPS or on `localhost`.
 - **Files.** Private files are shown through signed URLs that last 30 minutes, and the panel's own files, uploads waiting for a save and the files of exports and imports, sit on a private disk that the boot checks. [Store uploads and files](files.md) explains the disks.
 - **Exports.** An export picks its records as the list does, within the scope, the tenant and the export ability. A streamed export's link works once, for five minutes, for the user who started it. A queued export's file is reachable only by its user, while the ability still allows it, and expires after the panel's retention. Every cell a spreadsheet would read as a formula gets a leading quote.
 - **Errors.** A failed write's toast shows the error's message and its place in the code only while `APP_DEBUG` is on.
+
+Panel pages carry a strict [Content Security Policy](csp.md). Scripts need the request's nonce or must be loaded by a nonced script. Stylesheets may come from the panel's origin; inline style elements need the nonce. The policy has no `'unsafe-eval'`, and allows framing by the panel's own origin alone. The panel evaluates its forms' conditions with an interpreter, never as code. Your own sources join through `content_security_policy`, which refuses to weaken the script policy.
 
 ## What comes in
 
@@ -55,13 +57,9 @@ The server validates every write with the typed fields' rules, and each field de
 
 - **HTML.** The rich editor's content is sanitized on every save, against an allow-list of what the editor itself writes: no `<script>`, no event attribute, no `javascript:` link survives. `rich_content::render` applies the same list to stored content before a page of yours shows it, and notifications' Markdown goes through it too.
 - **URLs.** Every URL the panel turns into a link passes an allow-list of schemes, in Rust and again in the browser: relative URLs, `http`, `https`, `mailto` and `tel`. A `javascript:` URL disguised with spaces, tabs or capitals is still refused.
-- **Uploads.** A file goes to the panel before the form is submitted, and only for a field the user sees and may change, on a page they may write. The panel checks it by its content, not its name, refuses SVG for images, and answers with an encrypted token tied to the session, the form and the field. A save takes only its own tokens, so nobody can make it keep another user's upload or point a field at an arbitrary file.
-- **Caps.** One request can ask for only so much work: 1,000 records for a bulk action, 100 records a page, 500 values for a multiple select or a repeater, a 1,000-character search, 20 MiB and 10,000 rows for an import, and a workbook refused before it unpacks past ten times its size.
-- **Forgery and throttles.** Every write passes the framework's CSRF check, so nothing that writes or starts work answers a `GET`, an export included. Live validation, uploads, exports, imports and rate-limited actions each have a per-user throttle.
-
-## What the browser runs
-
-Every response carries a strict [Content Security Policy](csp.md): scripts and style elements run only with the request's nonce, there is no `'unsafe-eval'`, and the panel may be framed by its own origin alone. The panel evaluates its forms' conditions with an interpreter, never as code. Your own sources join through `content_security_policy`, which refuses to weaken the script policy.
+- **Uploads.** A file goes to the panel before the form is submitted, and only for a field the user sees and may change, on a page they may write. The panel checks its content against the field’s rules and refuses SVG for images. It returns an encrypted token bound to the session, form and field. An authorized save takes only matching tokens. Collaborative rich-editor attachments bind to the shared record instead, so an authorized participant’s save can keep them.
+- **Caps.** Default limits bound work per request: 1,000 records for a bulk action, 100 records a page, 500 values for a multiple select or a repeater, a 1,000-character search, 20 MiB and 10,000 rows for an import, and a workbook refused before it unpacks past ten times its size.
+- **Forgery and throttles.** Browser form submissions pass the framework’s CSRF check. Starting an export requires a protected `POST`; its signed download uses `GET`. CSP reports have a separate route without a session or CSRF token. Live validation, uploads, exports, imports and rate-limited actions have per-user throttles.
 
 ## AI clients and the API
 
@@ -80,7 +78,7 @@ The panel's checks hold on the panel's own routes. Your application's own code d
 
 ## Why it works this way
 
-Filament closes its panels in production until `canAccessPanel` opens them, as Halogen does, but elsewhere it trusts by default. A missing policy or policy method allows the operation unless you turn on its strict mode, inline editable columns check no policy, caps on list inputs are validation rules you write, and the Content Security Policy header is yours to send. Halogen makes the strict choice the default because a Rust type system and a boot check make strictness cheap: a missing policy method is a compile error, an unscoped relationship or an ownerless tenant resource is a boot error, and a public files disk refuses to start rather than being quietly swapped for another. A loud failure in CI costs a minute; a quiet leak in production costs the records.
+Halogen puts checks in the compiler and at boot where their inputs are known. A missing policy method is a compile error. An unscoped relationship or an ownerless tenant resource is a boot error. A public files disk refuses to start unless you opt out. Checks that depend on the user or record run on the request instead.
 
 The trade-off is that a panel asks more of you up front: a complete policy, an owner for every tenant resource, a private disk. The doctor and the boot check name each, with the fix.
 

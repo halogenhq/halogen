@@ -1,6 +1,6 @@
 ---
 title: Production checklist
-description: What a panel needs before it takes real users, from proxies, hosts and HTTPS to workers and private disks, and what halogen:doctor checks.
+description: Check panel access, HTTPS, workers, storage and database settings before a release takes traffic.
 type: reference
 related:
   - production/deployment
@@ -52,7 +52,7 @@ Go through this list before a panel takes real users, and again when its infrast
 |---|---|---|
 | A private files disk | The default disk or `Panel::files_disk(..)` private, and each export's and import's `file_disk(..)` | The boot check refuses a public one; `halogen:doctor` reports `allow_public_files_disk` |
 | A writable files disk | Credentials and permissions that let the panel write | `halogen:doctor` writes a file and deletes it |
-| Shared storage | Every disk on a bucket, not on a server's `storage/` | You |
+| Shared storage | Durable storage reachable by the server and every worker, such as a private bucket | You |
 | Private buckets | An S3 bucket's policy keeps the panel's files private; the panel can't read it | You |
 
 [Store uploads and files](files.md) covers each.
@@ -62,10 +62,10 @@ Go through this list before a panel takes real users, and again when its infrast
 | Item | What to set | Checked by |
 |---|---|---|
 | Migrations | `migrate --force` on every deploy, from one server | `halogen:doctor` reports a missing table or column |
-| Nullability | Each `Option` field over a nullable column, and each other field over a `NOT NULL` one | `halogen:doctor` |
+| Nullability | Form-bound model fields agree with their columns: `Option` for nullable columns | `halogen:doctor` |
 | Unique indexes | A unique index for each `.unique()` field | `halogen:doctor` |
 | Indexes for lists | An index for each relation's key and each sorted column | `halogen:doctor` |
-| Large tables | A trigram or full-text index for searched columns, and a count mode, from 100,000 rows on | `halogen:doctor` |
+| Large tables | Indexed search and a bounded count or count-free pagination from 100,000 rows on | `halogen:doctor` warns about searchable columns and default pagination; inspect search indexes yourself |
 | The panel's tables | The tables of notifications, saved views, the activity log and discussions, for each that the panel turns on | `halogen:doctor` |
 | `unaccent` | The extension on PostgreSQL, for searches that ignore accents | You |
 | Projection | No `without_projection()` on a model that holds secrets | `halogen:doctor` |
@@ -77,8 +77,8 @@ Go through this list before a panel takes real users, and again when its infrast
 | Item | What to set | Checked by |
 |---|---|---|
 | Content Security Policy | `Directive` sources for what your content loads from other origins, such as a CDN | `add` panics on an unsafe source; the browser reports the rest |
-| Violation reports | `report_to_panel()` or `report_to(..)`, and report-only mode before a stricter policy | You |
-| Reverb | `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of a managed server, for a panel that broadcasts | You; without them, lists poll |
+| Violation reports | `report_to_panel()` or `report_to(..)`; test policy changes in report-only mode | You |
+| Reverb | `BROADCAST_CONNECTION=reverb` and the `REVERB_*` variables of a managed server, for a panel that broadcasts | You; a missing connection selects polling, but an unreachable configured server needs repair |
 
 [Content Security Policy](csp.md) and [Run realtime in production](realtime.md) cover each.
 
@@ -87,8 +87,8 @@ Go through this list before a panel takes real users, and again when its infrast
 | Item | What to set | Checked by |
 |---|---|---|
 | The boot check in CI | The `panel_boots` test that `halogen:install` writes, under `cargo test` | The boot check, before the deploy |
-| The doctor in the deploy | `./shop halogen:doctor --strict` after the migrations, with the production environment | Fails the step on any problem |
-| A readiness probe | `Panel::readiness_route()`, and the probe pointed at `{panel}/ready` | `503` on any problem |
+| The doctor in the deploy | `./halogen-shop halogen:doctor --strict` after the migrations, with the production environment | Fails the step on any problem |
+| A readiness probe | `Panel::readiness_route()`, and the probe pointed at `{panel}/ready` | `503` for reported findings; inspection errors can fail the request |
 | Health checks | The load balancer's health check on `/up` | The framework |
 | A trail | A listener for the security events you alert on, and spans exported to your tracing tool | You |
 

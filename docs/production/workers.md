@@ -1,6 +1,6 @@
 ---
 title: Run queue workers, the scheduler and pruning
-description: Run the queue worker that emails, queued actions, exports, imports and broadcasts need, schedule halogen:prune, and keep imports' workflows recoverable.
+description: Run background jobs, schedule file and record pruning, and recover durable imports after worker failures.
 type: how-to
 related:
   - production/deployment
@@ -19,7 +19,7 @@ Before you start: the server runs as [Deploy a panel](deployment.md) describes. 
 ## Run a queue worker
 
 ```shell
-./shop queue:work
+./halogen-shop queue:work
 ```
 
 Run at least one worker under your process manager, beside the server, with a queue connection that isn't `sync`, such as `QUEUE_CONNECTION=database`. A panel needs one when it uses any of these:
@@ -36,7 +36,7 @@ On a `sync` default queue that work runs inside the request instead, holding the
 
 ## What a job checks before it runs
 
-Each job carries the panel and the tenant of the request that queued it, and runs under them. Before it reads or writes anything, a job of a queued action, an export or an import checks again that the panel lets its user in and, in a panel with tenants, that they still belong to the tenant. A user who lost either while the job waited writes nothing more. A queued action's job also authorizes each record again, and skips the records the user has lost the right to run it on.
+Each job carries the panel and the tenant of the request that queued it, and runs under them. Before it reads or writes anything, a job of a queued action, an export or an import checks again that the panel lets its user in and, in a panel with tenants, that they still belong to the tenant. A job whose user lost either while it waited is refused before it starts its work. A queued action's job also authorizes each record again, and skips the records the user has lost the right to run it on.
 
 An export freezes the keys of its records as it starts, in files of 10,000 keys on the panel's files disk, so each job writes its part of the file from records that no later write moves between parts. An Excel workbook is then written through the system's temporary directory, `TMPDIR` or `/tmp`, before it goes to the files disk, so a worker needs room there for the largest workbook its users export.
 
@@ -68,12 +68,12 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 Each resource's imports run as the workflow `halogen.import.{Resource}`. The framework's workflow commands manage them:
 
 ```shell
-./shop workflow:list --name=halogen.import.ProductResource
-./shop workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
-./shop workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
+./halogen-shop workflow:list --name=halogen.import.ProductResource
+./halogen-shop workflow:cancel 01K7XRWX0E4CMFRGZ8F5T0XFJN
+./halogen-shop workflow:retry 01K7XRWX0E4CMFRGZ8F5T0XFJN
 ```
 
-A run that failed keeps its file and the record of the rows it wrote, so `workflow:retry` resumes it from the step that failed without writing a row twice. `workflow:cancel` stops a run and its jobs.
+A run that failed keeps its file and the record of the rows it wrote, so `workflow:retry` resumes it from the step that failed without writing a row twice. `workflow:cancel` prevents further workflow steps. Import jobs check cancellation before each chunk; a chunk already running can finish.
 
 ## Schedule `halogen:prune`
 
@@ -101,11 +101,7 @@ fn schedule(schedule: &mut Schedule) {
 - the [personal access tokens](../ai-and-apis/access.md) of AI clients that expired more than a day before;
 - the [assistant](../ai-and-apis/assistant.md)'s conversations older than its retention.
 
-It prints what it deleted:
-
-```text
-Deleted 0 stale files.
-```
+For each panel it prints the number of stale files deleted. Enabled activity logs, discussions and collaborative drafts add their own counts.
 
 A file or an entry that can't be deleted is reported to the error log, the rest is deleted, and the command exits with `1`, so the scheduler records the failure. The next run tries again. A failed deletion never fails a user's request.
 

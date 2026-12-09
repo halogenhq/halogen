@@ -1,6 +1,6 @@
 ---
 title: Deploy a panel
-description: Build one release binary that serves the whole panel, give it a production environment, trust its proxies and hosts, and run its workers.
+description: Build and deploy a panel binary with production settings, trusted proxies and hosts, workers and readiness checks.
 type: how-to
 related:
   - production/checklist
@@ -22,16 +22,16 @@ Before you start: the panel works on your machine, and its tests pass. [Ship it]
 cargo build --release
 ```
 
-Cargo writes the binary to `target/release/`, named after your package, such as `target/release/shop`. It holds every panel of the application whole:
+Cargo writes the binary to the target directory’s `release/` folder. Shop’s package produces `halogen-shop`; deploy that binary with the commands below. It holds every panel of the application whole:
 
 - the renderer's crate, `halogen-react`, embeds the bundle that draws the pages, with its stylesheets, fonts and icons, and the panel serves them from the binary under `/vendor/halogen-react/`;
 - `halogen` embeds the panel's views and its translations;
 - a plugin's crate embeds the plugin's [asset module](../extending/asset-modules.md);
 - your resources, pages, dashboards and widgets are Rust types, registered in code, so there is nothing to discover or index when the server starts.
 
-A panel needs no Node, in development or in production. Your application builds its own frontend with `npm run build` as before, and that build includes a [custom theme](../extending/themes.md) or an asset module of your own when you have one.
+The embedded renderer needs no Node installation or asset build in your application. Build your application’s own frontend separately if it has one. A [custom theme](../extending/themes.md) or an asset module of your own also needs its documented build step.
 
-The `halogen` crate's [Cargo features](../reference/cargo-features.md) that bring dependencies of their own are on by default. An application that writes no Excel file, renders no custom component and runs no generator can turn them off and compile fewer crates.
+The `halogen` crate's [Cargo features](../reference/cargo-features.md) that bring dependencies of their own are on by default. Disable features your application doesn't use to compile fewer crates. The defaults are `xlsx`, `custom-components`, `generators` and `passkeys`.
 
 ## Put the files beside it
 
@@ -62,13 +62,13 @@ CACHE_STORE=database
 |---|---|
 | `APP_NAME` | Names the panel unless `Panel::brand_name` gives another name. Every page's title ends with it, and the brand shows it when there is no logo. |
 | `APP_ENV`, `APP_DEBUG` | Set them to `production` and `false`. The installed `AdminPolicy::view_panel` admits nobody outside `local` and `testing` until you write your own rule. With `APP_DEBUG` on, the toast of a failed write shows the error's message and the place in the code it came from. |
-| `APP_KEY` | Encrypts the panel's cookies, its upload tokens and the secrets of its users' authenticator apps, and signs the URLs of private files. Changing it logs every user out, voids the uploads no save has taken, and makes each user set their authenticator app up again. |
+| `APP_KEY` | Encrypts the panel's cookies, its upload tokens and the secrets of its users' authenticator apps, and signs the application's temporary URLs. An S3 presigned URL uses the bucket's credentials instead. Changing it logs every user out, voids the uploads no save has taken, and makes each user set their authenticator app up again. |
 | `APP_URL` | Builds the links of the password reset and verification emails and of the notifications of queued work. Its host is the relying party of the users' passkeys, so a panel moved to another host leaves their passkeys unusable. |
 | `QUEUE_CONNECTION` | A queue that a worker runs. `halogen:doctor` reports a `sync` default queue outside `local` and `testing`. |
 | `CACHE_STORE` | A store every server shares, such as `database` or `redis`, once you run more than one: the login throttle, the upload quota and the one-time links of streamed exports live there. |
 | `SESSION_DOMAIN` | With [tenant domains](../panels/tenant-domains.md), the parent domain of the panel's host and the tenants' hosts, such as `.example.com`, so that a login holds on every tenant's host. |
 | `BROADCAST_CONNECTION`, `REVERB_*` | Connect a panel that broadcasts to its Reverb server: [Run realtime in production](realtime.md). |
-| A plugin's config section, such as `REDIRECTS_POST_PATH` | A panel refuses to start while one of its plugins' sections is unset. |
+| A plugin’s required config section | A panel refuses to start while one of its plugins' sections is unset. |
 
 [Configuration and environment](../reference/configuration.md) lists every variable and setting.
 
@@ -96,16 +96,22 @@ Serve the panel over HTTPS. The session cookie is `Secure` when `APP_URL` starts
 
 ## Deploy a release
 
-Each deploy runs the migrations once, checks the release, then restarts the server and the workers:
+Run the migrations and doctor with the release binary and production environment before it takes traffic:
 
 ```shell
-./shop migrate --force
-./shop halogen:doctor --strict
+./halogen-shop migrate --force
+./halogen-shop halogen:doctor --strict
 ```
 
 `halogen:doctor` reads the production database with the production settings and fails the step on any problem it finds, as [Check a release with `halogen:doctor`](doctor.md) describes. Run the migrations from one server only when you run several.
 
-Replace the binary and restart the server and every queue worker, since a worker runs the code it was compiled with. Pages that are open when the release starts reload on their next visit, because the panel's Inertia version is the hash of its assets, and a release that changes them changes it.
+Start the server from the application's directory, or set `APP_BASE_PATH` to that directory:
+
+```shell
+./halogen-shop
+```
+
+Restart every queue worker with the server. A worker runs the code it was compiled with. Pages that are open when the release starts reload on their next visit, because the panel's Inertia version is the hash of its assets, and a release that changes them changes it.
 
 Point the load balancer's health check at the application's `/up`, which answers once the server has started. A readiness probe that should also check the database can read `GET /admin/ready`, a route the panel adds when you ask for it, as [Probe a release before it takes traffic](doctor.md#probe-a-release-before-it-takes-traffic) shows.
 
@@ -113,8 +119,8 @@ Point the load balancer's health check at the application's `/up`, which answers
 
 | Process | Needed when | Page |
 |---|---|---|
-| A queue worker, `./shop queue:work` | Password resets and verification emails, queued actions, queued and Excel exports, imports, broadcasts, discussion notifications | [Run queue workers, the scheduler and pruning](workers.md#run-a-queue-worker) |
-| The scheduler, `./shop schedule:run` every minute | Always: `halogen:prune` deletes stale uploads, expired export files and old log entries | [Schedule `halogen:prune`](workers.md#schedule-halogenprune) |
+| A queue worker, `./halogen-shop queue:work` | Password resets and verification emails, queued actions, queued and Excel exports, imports, broadcasts, discussion notifications | [Run queue workers, the scheduler and pruning](workers.md#run-a-queue-worker) |
+| The scheduler, `./halogen-shop schedule:run` every minute | Always: `halogen:prune` deletes stale uploads, expired export files and old log entries | [Schedule `halogen:prune`](workers.md#schedule-halogenprune) |
 | A Reverb server | A panel built with `broadcasting()` | [Run realtime in production](realtime.md) |
 
 Run the server and the workers under a process manager, such as systemd or your container platform, so each starts with the machine and restarts when it stops.

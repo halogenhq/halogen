@@ -40,7 +40,7 @@ Each request's trace then shows its queries. Every resource shares the panel's r
 | `halogen.query` | The read of a list's page or its count, of a record, or of each batch of an export |
 | `halogen.mcp` | A call of the [MCP server](../ai-and-apis/mcp-server.md)'s tools, with the tool and the resource |
 
-The four stages of a resource's request carry two attributes: `halogen.resource`, the resource's slug, such as `orders`, and `halogen.action`, which is `index`, `view`, `edit`, `store`, `update`, `delete`, `export` or `import`, or the name of the action that runs, such as `mark-as-shipped`. A tracing tool groups the time by both, so "orders, index, `halogen.query`" is the time Shop's order list spends reading.
+The four resource spans carry two attributes: `halogen.resource`, the resource's slug, such as `orders`, and `halogen.action`, which names the operation, such as `index`, `view`, `edit`, `store`, `update`, `delete`, `restore`, `force-delete`, `global_search`, `export` or `import`, or the action’s wire ID. A tracing tool groups the time by both, so "orders, index, `halogen.query`" is the time Shop's order list spends reading.
 
 No span carries a record's values, a tool call's arguments or its results. The framework replaces every literal in a query's SQL with `?`.
 
@@ -90,13 +90,13 @@ pub async fn report_lockout(event: Event<Lockout>) {
 # fn main() {}
 ```
 
-The panel dispatches each event as it happens, outside any transaction. A listener that fails is reported, and the request carries on, so a broken audit never locks users out. Laravel for Rust dispatches no authentication events of its own, so the panel dispatches these from its own handlers.
+The panel logs each security event before dispatching it. A listener that fails is reported, and the request carries on, so a broken audit never locks users out. Laravel for Rust dispatches no authentication events of its own, so the panel dispatches these from its own handlers.
 
-The [activity log](../realtime-and-collaboration/activity-log.md) records every security event that has an actor beside the writes, so the panel's own Activity page shows who logged in and who was refused, filtered like any list. [Content Security Policy](csp.md#collect-violation-reports) logs the browsers' reports of what the policy refused, at `warn`.
+The [activity log](../realtime-and-collaboration/activity-log.md) records `LoggedIn`, `LoggedOut`, `PasswordReset`, `AuthorizationDenied`, `ExportDownloaded` and `ImportStarted` when they have an actor, subject to the log’s filters. Use listeners to retain the other events. [Content Security Policy](csp.md#collect-violation-reports) logs the browsers' reports of what the policy refused, at `warn`.
 
 ## Test the trail
 
-`halogen::testing::assert_security_event` asserts that a request dispatched an event, over the framework's event fake, as `assert_security_event::<LoginFailed>(&events, |event| event.login == "sam@example.com")`. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the whole test.
+`halogen::testing::assert_security_event` asserts that a request dispatched an event, over the framework's event fake, as `assert_security_event::<LoginFailed>(&events, |event| event.login == "staff@example.com")`. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the whole test.
 
 ## See also
 

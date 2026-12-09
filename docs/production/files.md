@@ -16,14 +16,14 @@ Keep a panel's files where every server reaches them: the files your fields stor
 
 Before you start: the application's disks are configured as the framework's [file storage guide](https://laravel.com/rust/docs/0.x/filesystem.md) describes.
 
-## Know which disk holds what
+## Choose a disk for each kind of file
 
-A panel touches two kinds of disk:
+The panel’s files disk and a field’s storage disk serve different purposes:
 
 | Files | Disk | Who reaches them |
 |---|---|---|
-| What a field stores, such as a product's images | The field's `disk(..)`, or else the default disk | Public URLs on the disk named `public`; signed URLs that last 30 minutes on any other disk |
-| Uploads that wait for the save, the action's run or the page's submit that takes them | The panel's files disk: `Panel::files_disk(..)`, or else the default disk | Only the save that takes them |
+| What a field stores, such as a product's images | The field's `disk(..)`, or else the default disk | Public URLs with `.disk("public")`; otherwise signed URLs lasting 30 minutes, unless `visibility(..)` overrides this |
+| Uploads that wait for the save, the action's run or the page's submit that takes them | The panel's files disk: `Panel::files_disk(..)`, or else the default disk | The authorized save or action that takes the upload token |
 | The files of queued exports, and the rows that imports failed on | The export's or import's `file_disk(..)`, or else the panel's files disk | Only the user who asked for them, through the panel's own download |
 
 A [`FileUpload`](../forms/file-upload.md) sends each file to the panel ahead of the form, and the panel keeps it on its files disk. The save that takes it copies it to the field's own disk. From then on, the stored file lives on the disk your field names. Shop's product images go to the `public` disk, so the storefront shows them at plain URLs:
@@ -55,7 +55,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-A field on any other disk shows its files through signed URLs, and its download and open links show only to a user whom the policy lets view the record. `visibility(FileVisibility::Public)` gives a field on another public disk, such as a public bucket, its plain URLs.
+By default, a field without `.disk("public")` previews files through signed URLs. Its download and open links require permission to view the record. `visibility(FileVisibility::Public)` selects plain URLs instead; `FileVisibility::Private` selects signed URLs. This setting controls URL generation, so configure the storage disk’s access separately.
 
 ## Keep files off the server's own disk
 
@@ -101,14 +101,14 @@ pub fn panel() -> Panel<User> {
 
 A disk the `filesystems` configuration doesn't have fails the boot the same way. An export or an import that keeps its files elsewhere names its own disk with `ExportAction::file_disk(..)` or `ImportAction::file_disk(..)`, and the boot checks that disk too.
 
-Who reaches an S3 bucket's files is up to the bucket's policy, which the panel can't read, so the boot leaves S3 alone: keep that bucket private. `Panel::allow_public_files_disk()` lifts the check for a disk whose URLs nobody can guess or list, and `halogen:doctor` reports it. The doctor also writes a file to the files disk and deletes it, and reports a disk it can't write to.
+Who reaches an S3 bucket's files is up to the bucket's policy, which the panel can't read, so the boot leaves S3 alone: keep that bucket private. `Panel::allow_public_files_disk()` bypasses this boot check, and `halogen:doctor` reports the opt-out. An unguessable URL still gives anyone who obtains it access to the file. The doctor also writes a file to the files disk and deletes it, and reports a disk it can't write to.
 
 ## Limit what users upload
 
 | Limit | Default | Set it with |
 |---|---|---|
 | A field's file size | The field's rules | `FileUpload::max_size_kb(..)` |
-| One upload request | 16 MB | The framework's `LimitUploads` middleware |
+| One upload request | 16 MiB | The framework's `LimitUploads` middleware |
 | Uploads a user sends | 60 a minute | Fixed; past it a `429` |
 | The uploads a user has waiting for a save | No cap | `Panel::max_pending_upload_bytes(..)`; past it a `422` on the file |
 
@@ -161,7 +161,7 @@ They were stored on a local disk of a server whose `storage/` the host replaced.
 
 ### An image preview shows a broken image
 
-A private disk's preview is a signed URL that lasts 30 minutes, and a local disk serves its signed URLs only from a mount. Give the local disk a mount path in `src/config/filesystems.rs`, or use a bucket, whose presigned URLs point at the bucket.
+A private file’s preview is a signed URL that lasts 30 minutes. Expired previews need fresh page props. A local disk serves signed URLs only from a mount. Give the local disk a mount path in `src/config/filesystems.rs`, or use a bucket, whose presigned URLs point at the bucket.
 
 ## See also
 

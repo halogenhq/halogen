@@ -22,46 +22,11 @@ Before you start: the panel boots, and its database is migrated. [What the compi
 laravel halogen:doctor
 ```
 
-The doctor reads every panel of the application. For each resource it reads the model's table through the model's connection, prints the policy method behind each ability, and reports what it finds. This is Shop with its seed, before its indexes, under `APP_ENV=production`:
+The doctor reads every panel. For each resource it inspects the model’s table through the model’s connection, prints the policy method behind each ability, and reports findings.
 
-```text
-Panel
-The default queue `sync` is `sync`, so queued exports, imports and notifications run inside the request.
+The doctor prints each panel's findings, then each resource's ability table and findings. A part with no findings reads "No problems found." With several panels, each heading includes the panel's name. The final line gives the total number of problems, or "No problems found."
 
-Resource `orders`
-┌──────────┬───────────────────────┐
-│ Ability  ┆ Policy method         │
-╞══════════╪═══════════════════════╡
-│ view_any ┆ OrderPolicy::view_any │
-│ view     ┆ OrderPolicy::update   │
-│ create   ┆ OrderPolicy::create   │
-│ update   ┆ OrderPolicy::update   │
-│ delete   ┆ OrderPolicy::delete   │
-└──────────┴───────────────────────┘
-`orders.customer_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
-`orders.total` sorts the list with no index, so each sort reads the whole table.
-
-Resource `customers`
-...
-`customers.country` sorts the list with no index, so each sort reads the whole table.
-
-Resource `products`
-...
-`products.category_id` is a relation's key with no index, which its relation managers, filters, counts and cascades look up.
-`products.price` sorts the list with no index, so each sort reads the whole table.
-`products.stock` sorts the list with no index, so each sort reads the whole table.
-`products.status` sorts the list with no index, so each sort reads the whole table.
-
-Resource `categories`
-...
-`categories.name` sorts the list with no index, so each sort reads the whole table.
-
-9 problems found.
-```
-
-A part without a problem reads "No problems found.", and so does the last line when nothing is wrong. With several panels, each panel's heading names it, as ``Panel `admin` ``.
-
-The ability table is worth reading even when nothing is wrong. Here every resource's `view` is decided by the policy's `update`, because no resource sets `view = true`: whoever may edit an order may open its View page. [Policy methods](../users-and-access/policies.md) lists which method decides each ability.
+Read the ability table even when there are no findings. A resource without `view = true` uses its policy’s `update` method for `view`. [Policy methods](../users-and-access/policies.md) lists which method decides each ability.
 
 ## Fix what the doctor reports
 
@@ -115,7 +80,7 @@ The field's check reads the table before the save, so two saves at the same mome
 `orders.notes` allows `NULL`, but the model's field isn't an `Option`, so a record with none fails to load.
 ```
 
-The model and its table disagree. Change whichever is wrong: the column's `nullable()` in a migration, or the field's type in the model.
+The doctor compares nullability for model columns bound to form fields. It does not compare every model field. Where a form field and its column disagree, change whichever is wrong: the column's `nullable()` in a migration, or the field's type in the model.
 
 ### A missing table or column
 
@@ -139,7 +104,7 @@ The release's migrations haven't run against this database, or a column was rena
 `customers` holds 250000 rows, which each page of the list counts: `simple_paginate()` or `cursor_paginate()` skip the count.
 ```
 
-From 100,000 rows on, a search for part of a value reads every row whatever its B-tree index, and an exact count of the list runs on every page. [Tune performance](performance.md) shows the search modes and the count modes that fix each.
+At 100,000 rows, the doctor warns for each searchable model column and for default pagination. It does not inspect whether a trigram or full-text index exists or whether the table uses one. Inspect the query and its search index before acting on the warning. [Tune performance](performance.md) shows the search modes and the count modes that fix each.
 
 ### Whole records sent to the pages
 
@@ -167,10 +132,10 @@ The resource sends each record as the model serializes it. Remove `without_proje
 
 ## Stop a deploy on a problem
 
-The doctor only advises: whatever it finds, it exits with `0`. With `--strict` it exits with `1` when it finds a problem, so a deploy step stops there:
+By default, reported findings leave the exit code at `0`. With `--strict`, findings produce exit code `1`, so a deploy step stops. Errors while inspecting a resource can fail either mode:
 
 ```shell
-./shop halogen:doctor --strict
+./halogen-shop halogen:doctor --strict
 ```
 
 Run it after the migrations and before the release takes traffic, with the production environment, so it reads the production database and settings.
@@ -195,7 +160,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It answers `204 No Content` when the checks find nothing and `503 Service Unavailable` when they find a problem. It doesn't say which problem; only the command does. It takes no session. Each request reads the table of every resource and counts its rows, so the route allows 6 requests a minute: point a deploy's readiness probe at it, and keep the load balancer's frequent health check on `/up`.
+It answers `204 No Content` when the checks find nothing and `503 Service Unavailable` for reported findings. An inspection error propagates as an application error. It doesn't say which problem; only the command does. It takes no session. Each request inspects every resource’s table, counts its rows and probes the files disk with a write and delete. The route allows 6 requests a minute per address: point a deploy's readiness probe at it, and keep the load balancer's frequent health check on `/up`.
 
 ## What the doctor doesn't check
 

@@ -1,6 +1,6 @@
 ---
 title: Content Security Policy
-description: The strict policy every panel response carries, how to allow your content's sources, collect violation reports and roll out a stricter policy.
+description: Allow content sources under the panel’s Content Security Policy, collect violation reports and test policy changes before enforcing them.
 type: how-to
 related:
   - production/security
@@ -16,7 +16,7 @@ Allow what your panel's own content loads, such as images from a CDN, under the 
 
 Before you start: [Security](security.md) explains what the policy protects against.
 
-## Know the policy
+## Inspect the default policy
 
 Every response of the panel carries this policy, with a nonce that changes on each request:
 
@@ -112,7 +112,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The route logs each report at `warn`, as "Panel Content Security Policy violation", with the page's path, the directive, the refused source and the place in the script it came from. It never logs the page's query string or a sample of the refused code. Browsers send reports without cookies or a CSRF token, so the route asks for neither, and it takes at most 60 reports a minute from one address, each of at most 64 KB.
+The route logs violations at `warn` as "Panel Content Security Policy violation". It records the document URL, directive, blocked URL, script location and disposition. It removes query strings and fragments from URLs and omits samples of blocked code. URL paths remain in the log, so keep secrets out of paths and restrict access to these logs.
+
+The route requires neither cookies nor a CSRF token. It accepts at most 60 report requests per minute from one address, each at most 64 KiB. Each request logs at most 20 violations.
 
 `report_to("https://reports.example.com/csp")` sends the reports to a reporting service instead. Either way, the policy names the endpoint twice: in `report-to`, which the `Reporting-Endpoints` header defines, and in `report-uri`, for browsers without the Reporting API.
 
@@ -141,7 +143,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Halogen's own end-to-end tests fail on any violation the browser reports, so the panel's own pages report none.
+Exercise your custom pages and components under the enforced policy too. Include CSP violations in your browser test assertions.
 
 ## Troubleshooting
 
