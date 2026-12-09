@@ -11,13 +11,13 @@ const section = (page: Page, name: string) => page.getByRole('group', { name, ex
 
 /** Opens the edit page of the first record of the list at `list`, whose table is `table`. */
 async function editFirst(page: Page, list: string, table: string) {
-    await page.goto(`/admin/${list}`);
+    await page.goto(`/admin/forge/${list}`);
     await records(page.getByRole('table', { name: table, exact: true }))
         .first()
         .getByRole('link')
         .first()
         .click();
-    await page.waitForURL(/\/admin\/[a-z]+\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/[a-z]+\/\d+\/edit/);
 }
 
 async function box(locator: Locator) {

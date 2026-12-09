@@ -1,5 +1,8 @@
 // What the newsroom sees before the network answers: the panel's shell on a cold load of the posts list, before the
-// bundle runs, and the empty post form at once after New post, before its page arrives.
+// bundle runs, and the empty post form at once after New post, before its page arrives. New post waits for the list's
+// own reloads as its first paint settles (its tabs' counts, the navigation's badges, its widget's data): in Inertia
+// 3.11 one that answers while the instant visit resolves the create page's component takes the page over, and the
+// form then shows only once the server answers (P42's notes, an upstream ask).
 import type { Page, Route } from '@playwright/test';
 
 import { expect, logIn, test } from './support';
@@ -34,6 +37,7 @@ test('New post paints the empty form before the create page arrives', async ({ p
     await logIn(page);
     await page.goto('/admin/forge/posts');
     await page.getByRole('table', { name: 'Posts', exact: true }).waitFor();
+    await page.waitForLoadState('networkidle');
     const release = await hold(page, /\/admin\/forge\/posts\/create$/);
 
     await page.getByRole('main').getByRole('link', { name: 'New post' }).click();

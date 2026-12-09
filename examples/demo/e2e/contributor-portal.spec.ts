@@ -66,7 +66,13 @@ test("a writer finds the month's meetups on the portal's Calendar", async ({ pag
     await expect(page.getByRole('navigation', { name: 'Months' })).toBeVisible();
 });
 
-test('a new freelance writer signs up, verifies their address and waits for an editor', async ({ page, run }) => {
+test('a new freelance writer signs up, verifies their address and waits for an editor', async ({
+    page,
+    errors,
+    run,
+}) => {
+    // The portal answers a writer of no title with a 403, whose page says that they wait for an editor.
+    errors.allow(/status of 403/);
     const email = `freelance-${run}@example.com`;
     const verifyLinks = /https?:\/\/[^\s"'\\]+\/verify-email\/\d+\/[^\s"'\\]+/g;
 
@@ -92,7 +98,10 @@ test('a new freelance writer signs up, verifies their address and waits for an e
     await expect(page.getByText('Bạn chưa thuộc ấn phẩm nào.', { exact: false })).toBeVisible();
 });
 
-test("the sign-up's login link leads a returning writer to the magazine's login", async ({ page }) => {
+test("the sign-up's login link leads a returning writer to the magazine's login", async ({ page, errors }) => {
+    // The link visits the portal, which sends the visit out of the panel to the magazine's login page as an Inertia
+    // location visit, whose 409 the browser reports.
+    errors.allow(/status of 409/);
     await page.goto('/write/register');
     await page.getByRole('link', { name: 'Đăng nhập' }).click();
     await page.waitForURL('/login');
