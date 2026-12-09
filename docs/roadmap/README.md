@@ -1,6 +1,6 @@
 # Halogen roadmap
 
-Status legend: `todo` · `in progress` · `review` · `done` · `blocked`
+Status legend: `todo` · `in progress` · `review` · `done` · `blocked` · `superseded`. A task is `blocked` only while it waits on something outside Halogen: an upstream ask, another library's release or the maintainer's decision; work that isn't built yet is `todo`, whatever it waits for inside Halogen. A phase is `in progress` while any of its tasks is open.
 
 **Releases and the gate (D8, D16, D60):**
 - Halogen publishes 0.x previews of its crates and npm packages from `main`: 0.1.0 on 2026-12-08, 0.2 next (see Releases). Before 1.0 a minor may change the public API, with a section of `upgrade.md` for each.
@@ -28,9 +28,9 @@ P21's spec, not yet written, must include its additions from section 5 of the pa
 | **M2** | Redo: security defaults, schema contract, Filament 6.x vocabulary, controlled form state, typed-relations spike | R1–R4, S5, plus merging P6/P7/P10 | done (2026-12-02) |
 | **M3** | Parity core: resource scoping and View page, fields, layouts, actions, relation managers, table breadth, files, rich text, repeaters, infolists, custom pages, i18n and a11y, navigation | P6–P10, P22–P25, P27–P35 | done (2026-12-03); the v1 audit reopens these phases for its additions in M5 and M6 |
 | **M4** | Platform: widgets, notifications, auth pages, the reference demo app, import/export, hardening, plugin API and the schema corpus | P11, P13, P14, P43, P17, P18, P36 | done (2026-12-04); P19 moves to M7 |
-| **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4–T38.6), P41, P43 (T43.9) | todo |
-| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases, the activity log, the specification's parity apart from its agent and API interfaces (D55, D60), the renderer on shadcn's UI SDK base, a renderer-neutral core (D57), the design system rebuilt container-first (D45) and the plugin platform (D61) | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3, T38.7), P39, P40, P42, P48–P51, P53, P58, P63, P64, P60–P62, P65 | todo |
-| **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | todo |
+| **M5** | Production foundations: the design directions, multiple databases, security and reliability, request efficiency, a shell that holds at every width, type coverage and diagnostics, the benchmark and operability | P44 (T44.1–T44.2), P45, P46, P47, P52, P23 (T23.4–T23.7), P38 (T38.2, T38.4–T38.6), P41, P43 (T43.9) | built in waves G and H; open: T38.5, T41.8–T41.10, T43.9, T45.3 (SQLite, blocked on U23), T45.7, T46.8, T47.2 and T52.5–T52.7, with P23 and P46 in review |
+| **M6** | Complete v1: the design system, the reopened parity phases, the former 1.x phases, the new parity phases, the activity log, the specification's parity apart from its agent and API interfaces (D55, D60), the renderer on shadcn's UI SDK base, a renderer-neutral core (D57), the design system rebuilt container-first (D45) and the plugin platform (D61) | P44 (T44.3–T44.6), P6–P11, P12–P17, P18 (T18.4–T18.5), P22, P24–P35, P37, P38 (T38.1, T38.3, T38.7), P39, P40, P42, P48–P51, P53, P58, P63, P64, P60–P62, P65 | in progress: waves I–R merged; the phases' follow-ups and P65 are open |
+| **M7** | Release candidate: the demo's full coverage, the docs, the schema v1 re-freeze | P43 (T43.10), P19, P18 (T18.6) | in progress: P19's T19.1, T19.2 and T19.4 are done |
 | **Launch** | 1.0, published after the gate | P21 | todo |
 | **After 1.0** | The official plugins, all free (D61); AI and the HTTP API (D53, D60); the Vue and Svelte renderers (D57, Backlog) | P66, P54 (built in wave S), P55, P56, P57, P59 | after the launch |
 
@@ -164,7 +164,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P32](phases/p32-repeater-and-builder.md) | Repeater and Builder | M3, M6 | R4, P22, S5 | in progress |
 | [P33](phases/p33-infolists.md) | Infolists and View entries | M3, M6 | P22, R4 | in progress |
 | [P34](phases/p34-custom-pages-and-extensions.md) | Custom pages and host React extensions | M3, M6 | R2, R4 | in progress |
-| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review; T35.6–T35.7 todo |
+| [P35](phases/p35-localization-and-accessibility.md) | Localization and accessibility, locale formatting, right-to-left layouts | M3, M6 | R2; P48 (T35.6) | review; T35.6–T35.8 todo |
 | [P11](phases/p11-dashboard-widgets.md) | Dashboard widgets with typed aggregates | M4, M6 | M3 | done |
 | [P13](phases/p13-database-notifications.md) | Database notifications | M4, M6 | M3 | done |
 | [P14](phases/p14-auth-pages.md) | Auth pages: password reset, email verification, profile | M4, M6 | M3 | in progress |
@@ -184,7 +184,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P42](phases/p42-spa-speed-and-power-user-ux.md) | SPA speed and power-user UX: drafts, instant create, key bindings, command palette, column manager | M6 | R4, P22, P23, P8, P24, P35 | in progress |
 | [P44](phases/p44-design-system.md) | Design system: three directions for the maintainer to choose, then tokens, components and host theming | M5, M6 | the maintainer's choice (T44.2, D45: Precision); P23 and P35 for the build | in progress |
 | [P45](phases/p45-multiple-databases.md) | Multiple databases: MySQL, MariaDB and SQLite as first-class targets, the full suite and E2E on every engine | M5 | P43, P36, P22 | in progress |
-| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | review |
+| [P46](phases/p46-production-security-and-reliability.md) | Production security and reliability: input caps, edge throttles and authorization, private files, security events, versioned assets, strict CSP | M5 | P17, P30, P14, P36, P18 | review; T46.8 todo |
 | [P47](phases/p47-request-efficiency.md) | Request efficiency: lazy props, lean queries, keyset exports, a static icon set | M5 | P22, P25, P11, P13 | in progress |
 | [P48](phases/p48-table-layouts-and-presentation.md) | Table layouts and presentation: sticky chrome, pinned columns, cards on phones, Split and Stack, column options | M6 | P23, P24, P44, P8 | in progress |
 | [P49](phases/p49-table-query-power-and-custom-data.md) | Table query power and custom data: grouping, query builder, custom and deferred filters, per-column search, multi-sort, `TableSource`, lenses, saved views | M6 | P25, P48, P8, P42 | in progress |
@@ -205,7 +205,7 @@ Phases in one row own disjoint files and run together in one workflow call.
 | [P61](phases/p61-collaborative-rich-text.md) | Collaborative rich text: a shared draft that never publishes, with carets, over a measured transport | M6 | P31, P38, P22, P53 | review; T61.7 todo |
 | [P62](phases/p62-resources-beyond-one-orm.md) | Resources beyond one ORM: replaceable writes and record stores | M6 | P22, P49, P33, P50 | review |
 | [P66](phases/p66-official-plugins.md) | Official plugins, all free: Health, Media library, Roles and permissions, Settings, Translatable, Backup and Tags over Spatie's Rust crates; Operations once its asks ship; Maps and Phone input from community authors | After 1.0 | P65, P35 (T35.8), P30, P53, P41; U9–U11 for Operations | todo |
-| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | todo |
+| [P19](phases/p19-docs-and-agent-skill.md) | Docs and bundled agent skill | M7 | P18; runs after the last M6 phase | in progress |
 | P21 | Launch | Launch | gate | todo |
 
 ## Backlog

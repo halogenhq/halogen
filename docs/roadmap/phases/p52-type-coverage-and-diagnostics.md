@@ -20,7 +20,7 @@
 | T52.7 | **Exact Decimal averages (U44, D38).** laravel-rust's `avg` casts to `double precision` and returns `f64`, so an average of money rounds past about 15 significant digits. `Stat::avg`, `Trend` averages and P26's `Average` summary of a `Decimal` column read the column's exact `sum` and its `count` and divide in `Decimal`, at the column's scale, in one query as today; other numeric types keep `avg`. The upstream fix goes as a bug-fix pull request (U44), and Halogen's way stays either way. Demo: none (The Forge has no `Decimal` column, which its coverage map lists under "Not placed"); a crate test of an average of values past 2^53 cents on every engine. | `crates/halogen/src/widgets/aggregate.rs`, `crates/halogen/src/model_column.rs`, `crates/halogen/src/table/**` (summaries) | todo |
 
 **Design notes**
-- **Breaking changes are free now:** nothing is published (D36), so the string forms (`Rules::field("..")`, the foreign-key `Select::relationship`, `record_title_attribute = ".."`) go rather than gaining typed twins.
+- **Breaking changes are allowed before 1.0:** a minor may change the API, with an `upgrade.md` section (D8, D36), so the string forms (`Rules::field("..")`, the foreign-key `Select::relationship`, `record_title_attribute = ".."`) go rather than gaining typed twins.
 - **The skeleton is the reference newcomer:** its `u64` user id broke the generator's output and the guide (DX-01, DX-03), so CI builds it on every change.
 - **T52.4, as built:**
   - `halogen::macro_support` re-exports what generated code names (`BoxFuture`, `RecordPage`, `HasKey`, `Trace`, the bulk and input helpers, `Inspection`, ..) from crate-private modules, so the crate root and the builder modules hold only what an application names.
