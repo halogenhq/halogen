@@ -64,6 +64,10 @@ pub struct Product {
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// When the product went to the trash, from which an admin restores it.
+    pub deleted_at: Option<Timestamp>,
+    /// The colors the product comes in, as CSS colors such as `#1f2937`.
+    pub colors: Option<Json<Vec<String>>>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
@@ -91,6 +95,14 @@ impl ProductPolicy {
     }
 
     pub fn delete(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn restore(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn force_delete(user: &User, _product: &Product) -> Access {
         keeps_catalog(user)
     }
 }

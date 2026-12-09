@@ -1,8 +1,25 @@
 use laravel::auth::{Access, policy};
+use laravel::db::Json;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Order, User};
+
+/// A way the shop may contact a customer about their orders, which the customer agreed to.
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, halogen::HasLabel, halogen::HasIcon, halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ContactChannel {
+    #[icon(Mail)]
+    Email,
+    #[label("SMS")]
+    #[icon(MessageSquare)]
+    Sms,
+    #[icon(Phone)]
+    Phone,
+}
 
 /// Someone who buys from the shop.
 #[model]
@@ -14,6 +31,8 @@ pub struct Customer {
     pub country: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// How the customer agreed to be contacted about their orders.
+    pub contact_channels: Option<Json<Vec<ContactChannel>>>,
 
     #[has_many]
     pub orders: HasMany<Order>,
