@@ -1,12 +1,12 @@
-use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, Notification};
+use halogen::{Action, ActionDefinition, ActionResult, Color, Icon, ModelResource, Notification};
 use laravel::auth::Access;
 
-use crate::admin::resources::PostResource;
 use crate::models::{Post, PostPolicy, Stage, User};
 
 /// Hands a draft to the editors: its stage moves from Draft to In review, where an editor picks it up. One action of
-/// both panels, written once: writers run it from a draft's row on Posts in `/admin`, and contributors from the
-/// portal. Its rule, its confirmation and its toast are the same wherever it runs.
+/// every resource of the posts, written once: writers run it from a draft's row on Posts in `/admin`, and from the
+/// primary button of a draft's edit page in the portal. Its rule, its confirmation and its toast are the same wherever
+/// it runs.
 #[derive(Action)]
 pub struct SubmitForReview;
 
@@ -23,7 +23,7 @@ impl SubmitForReview {
     }
 }
 
-impl Action<PostResource> for SubmitForReview {
+impl<R: ModelResource<Model = Post, User = User>> Action<R> for SubmitForReview {
     type Input = ();
 
     fn definition(definition: ActionDefinition<Post, ()>) -> ActionDefinition<Post, ()> {

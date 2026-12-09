@@ -1,6 +1,8 @@
 //! The contributors' portal at `/write`, beside the staff's panel: where the magazine's writers, staff and
-//! freelance, pitch and draft their posts, in Vietnamese, and where a new freelance writer signs up.
+//! freelance, pitch and draft their posts for the publications they write for, in Vietnamese, and where a new
+//! freelance writer signs up.
 
+mod drafts;
 mod portal;
 mod sign_up;
 
@@ -8,13 +10,14 @@ use halogen::{Panel, PanelId};
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
+pub use self::drafts::DraftResource;
 pub use self::portal::Portal;
 pub use self::sign_up::SignUpPage;
-use crate::models::User;
+use crate::models::{Publication, User};
 use crate::policies::PortalPolicy;
 
 /// The portal's type, which names it wherever one panel is meant among several:
-/// `PostResource::url_in::<Write>(page)` links into it, and `app.halogen().panel::<Write>()` tests it.
+/// `DraftResource::url_in::<Write>(page)` links into it, and `app.halogen().panel::<Write>()` tests it.
 pub struct Write;
 
 impl PanelId for Write {
@@ -26,6 +29,8 @@ pub const PATH: &str = "/write";
 
 /// The portal, in Vietnamese only, with its own words from the [`Portal`] catalog. It has no login page of its own:
 /// writers log in on the magazine's login page, `/login`, which links new freelance writers to the portal's sign-up.
+/// A writer works under each publication they write for, as `/write/forge`, and a freelance writer whom no editor
+/// added to one yet finds nothing to write for.
 pub fn panel() -> Panel<User, Write> {
     Panel::new(PortalPolicy::view_portal)
         .id::<Write>()
@@ -35,12 +40,15 @@ pub fn panel() -> Panel<User, Write> {
         .without_login()
         .registration::<SignUpPage>()
         .email_verification()
+        .tenant::<Publication>()
         .locale("vi")
         .translations("vi", include_str!("../../resources/lang/halogen/vi.json"))
         .catalog::<Portal>()
         .timezone("Asia/Ho_Chi_Minh")
         // The portal's few pages fit in a row of the topbar.
         .top_navigation()
+        .database_transactions()
+        .resource::<DraftResource>()
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
 }
