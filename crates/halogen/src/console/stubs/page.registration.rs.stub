@@ -1,7 +1,7 @@
 use halogen::auth::{NewAccount, Registration};
 use halogen::json::{Map, Value};
 use laravel::http::Request;
-use laravel::prelude::*;
+use laravel::model::create;
 use laravel::validation::{DatabaseRules, Rule, Rules};
 
 use crate::models::User;

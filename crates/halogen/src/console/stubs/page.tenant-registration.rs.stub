@@ -1,7 +1,7 @@
 use halogen::form::{Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
-use laravel::prelude::*;
+use laravel::model::create;
 use laravel::validation::{DatabaseRules, InvalidInput, Rule, Rules};
 use serde::{Deserialize, Serialize};
 

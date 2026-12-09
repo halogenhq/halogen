@@ -1,6 +1,5 @@
 use halogen::form::{Form, TextInput};
 use halogen::{ActionResult, Input};
-use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::models::{User, {{ tenant }}};
