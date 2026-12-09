@@ -44,7 +44,7 @@ test('an editor creates a read token for Posts and Comments after confirming it 
     const created = page.getByRole('dialog', { name: 'Token created' });
     await expect(created.getByLabel('Token')).toHaveValue(/^halogen_[0-9A-Za-z]{74}$/);
     await expect(created.getByLabel('MCP server URL')).toHaveValue(/\/admin\/mcp$/);
-    await audit(page);
+    await audit(page, 'the created token dialog');
     await created.getByRole('button', { name: 'Done' }).click();
 
     // The list shows it without its plain text, which no later visit shows again.
