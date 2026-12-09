@@ -10,9 +10,12 @@
 //! The page is an Inertia page of the panel's auth layout, behind its CSRF protection, and is served
 //! with `frame-ancestors 'none'`, so that no other site frames it to trick a click.
 
+use laravel::auth::Authenticatable;
+use laravel::cache;
 use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
+use sha2::{Digest, Sha256};
 
 use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OAuthClient, PendingAuthorization, redirect_with};
 use crate::ai::resource_server::mcp_url;
@@ -22,8 +25,13 @@ use crate::panel::AnyPanel;
 use crate::schema::{AiScope, ConsentResource, ConsentScope, OAuthClientInfo, PageComponent};
 use crate::{Panel, PanelId};
 
-/// The session key under which the pending requests wait for the user's answer, by their IDs.
-const PENDING: &str = "halogen.oauth_requests";
+/// The cache key under which a pending request waits for the user's answer. The cache keeps it rather
+/// than the session, which each request writes whole as it ends: a request of the same browser that
+/// started before the consent page and ended after it would drop the pending request.
+const PENDING: &str = "halogen.oauth_request";
+
+/// How long a pending request waits for the user's answer.
+const PENDING_MINUTES: i64 = 10;
 
 /// How many random letters and digits name a pending request.
 const PENDING_ID_LENGTH: usize = 40;
@@ -84,7 +92,8 @@ pub async fn create<U: PanelUser, I: PanelId>(
     }
 
     let id = laravel::str::random(PENDING_ID_LENGTH);
-    request.session()?.put(&key(&id), &pending);
+    let key = key(&panel.path, &user, &request.session()?.id(), &id)?;
+    cache::put(&key, &pending, PENDING_MINUTES.minutes()).await?;
     let scopes: Vec<ConsentScope> = Scope::ALL
         .into_iter()
         .filter(|scope| pending.grant.scopes().any(|asked| asked.scope == *scope))
@@ -135,9 +144,9 @@ pub async fn store<U: PanelUser, I: PanelId>(
     let (mcp, oauth) = server(&panel)?;
     request.load_input().await?;
     let answer: ConsentAnswer = request.parse()?;
-    let pending: PendingAuthorization = request
-        .session()?
-        .pull(&key(&answer.request))
+    let key = key(&panel.path, &user, &request.session()?.id(), &answer.request)?;
+    let pending = take(&key)
+        .await?
         .ok_or_else(|| laravel::abort_with(400, panel.trans("oauth.consent.expired", &[])))?;
     let issuer = panel.root_url("");
     let grant = chosen(
@@ -169,12 +178,31 @@ pub(crate) fn server<U>(panel: &AnyPanel<U>) -> laravel::Result<(&Mcp, &OAuth<U>
     }
 }
 
-/// The session key of the pending request `id`.
-fn key(id: &str) -> String {
-    format!(
-        "{PENDING}.{}",
-        id.chars().filter(char::is_ascii_alphanumeric).collect::<String>()
-    )
+/// The cache key of the pending request `id` that `user` opened in the session `session` on the panel
+/// at `panel`, so that no other user, session or panel answers it: a hash, so that the cache never
+/// holds the session's ID.
+fn key(panel: &str, user: &impl Authenticatable, session: &str, id: &str) -> laravel::Result<String> {
+    let user = serde_json::to_string(&user.auth_id())?;
+    let digest = Sha256::new()
+        .chain_update(panel)
+        .chain_update([0])
+        .chain_update(user)
+        .chain_update([0])
+        .chain_update(session)
+        .chain_update([0])
+        .chain_update(id)
+        .finalize();
+    let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+    Ok(format!("{PENDING}:{hex}"))
+}
+
+/// The pending request under `key`, which it takes, so that a request is answered once.
+async fn take(key: &str) -> laravel::Result<Option<PendingAuthorization>> {
+    let pending = cache::get::<PendingAuthorization>(key).await?;
+    Ok(match cache::forget(key).await? {
+        true => pending,
+        false => None,
+    })
 }
 
 /// The redirect URI with the answer: the code, or the error, then the client's `state` and the
@@ -309,8 +337,40 @@ mod tests {
         assert_eq!(chosen(&asked, &ticked, &[], &allowed).to_string(), "read");
     }
 
+    #[derive(Clone, serde::Serialize)]
+    struct User(i64);
+
+    impl Authenticatable for User {
+        type Id = i64;
+
+        fn auth_id(&self) -> i64 {
+            self.0
+        }
+
+        fn auth_password(&self) -> Option<&laravel::hash::PasswordHash> {
+            None
+        }
+
+        fn remember_token(&self) -> Option<&str> {
+            None
+        }
+    }
+
     #[test]
-    fn a_pending_request_s_key_holds_its_id_alone() {
-        assert_eq!(key("abc.def"), "halogen.oauth_requests.abcdef");
+    fn a_pending_request_s_key_belongs_to_its_panel_user_and_session() -> laravel::Result<()> {
+        let linh = User(1);
+        let pending = key("/admin", &linh, "session", "request")?;
+        assert!(pending.starts_with("halogen.oauth_request:"), "{pending}");
+        assert!(!pending.contains("session"), "the cache never holds the session's ID");
+        assert_eq!(pending, key("/admin", &linh, "session", "request")?);
+        for other in [
+            key("/write", &linh, "session", "request")?,
+            key("/admin", &User(2), "session", "request")?,
+            key("/admin", &linh, "another session", "request")?,
+            key("/admin", &linh, "session", "another request")?,
+        ] {
+            assert_ne!(pending, other);
+        }
+        Ok(())
     }
 }
