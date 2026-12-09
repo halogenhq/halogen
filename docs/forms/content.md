@@ -151,7 +151,7 @@ Use `EmptyState` to explain missing content and the next step the user can take:
 
 This example displays an address prompt while the customer's address list is blank:
 
-```rust,standalone_crate {preview="An empty state in a dashed panel with a map pin icon, the heading No address yet and a prompt to add a primary address."}
+```rust,standalone_crate {preview="An empty state in a bordered panel with a map pin icon, the heading No address yet and a prompt to add a primary address."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Icon;

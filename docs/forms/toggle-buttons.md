@@ -238,7 +238,7 @@ ToggleButtons::new(Customer::newsletters)
 
 `ToggleButtons::disable_option_when` leaves matching buttons visible but disables selection. Its closure receives each value as text. The server rejects disabled choices too.
 
-```rust,standalone_crate {preview="A Status field of five buttons with Shipped chosen and Delivered greyed out and unavailable."}
+```rust,standalone_crate
 # use app::*;
 # use halogen::HasOptions;
 # use halogen::form::{Form, ToggleButtons};
