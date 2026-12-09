@@ -1,0 +1,1 @@
+import{C as e}from"./app-D1A-1trn.js";function t(){return e().props.panel.timezone}function n(){return e().props.panel.locale}export{t as n,n as t};
