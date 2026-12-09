@@ -17,7 +17,24 @@ A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor rel
 
 ## 0.2
 
-In 0.2, what a page holds lays out by the width of its own region rather than the window's, the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them, and lists, headers, modals and forms take one layout at every width. Most applications change a few imports and calls that named a breakpoint, and look over their pages once.
+In 0.2, Halogen runs on Laravel for Rust 0.3, what a page holds lays out by the width of its own region rather than the window's, the panel draws on shadcn/ui's tokens and the registry's components as the registry ships them, and lists, headers, modals and forms take one layout at every width. Most applications upgrade Laravel for Rust as its own guide says, turn on Halogen's `database` feature, change a few imports and calls that named a breakpoint, and look over their pages once.
+
+### Laravel for Rust 0.3
+
+**Likely.** Halogen 0.2 requires `laravel-rust` 0.3.0 or later, below 0.4. Raise it with Halogen and make the changes of the framework's [upgrade guide for 0.3.0](https://github.com/laravel/rust-framework/blob/0.x/docs/upgrade.md#v0-3-0) first: among them, a migration takes `&mut Transaction<'_>` rather than `&mut AnyTransaction<'_>`, and `laravel::db::sqlx` is gone. The migrations that `halogen:install` writes take `Transaction`, and one that it wrote for 0.1 changes as your own do.
+
+**Likely.** The fields, columns and entries over a JSON column, `laravel::db::Json`, sit behind Halogen's `database` feature: a `KeyValue`, a `Repeater`, a `Builder`, a `Slider` over a pair, a multiple `Select`, a `CheckboxList` or `ToggleButtons` over a list, a `TagsInput` or a `FileUpload` over a JSON list, `TextColumn::list`, `ImageColumn::stacked`, a `ColorColumn` or an `IconColumn` over a list, `KeyValueEntry` and `RepeatableEntry::new`. laravel-rust 0.3 builds its JSON type only beside a driver feature, which your application enables, so Halogen leaves the feature to you. An application with such a column adds it, and without it a field on the column fails to compile, saying that the field can't take the column's type (see [Cargo features](installation.md#cargo-features)):
+
+```toml
+[dependencies]
+halogen = { version = "0.2", features = ["database"] }
+```
+
+**Possible.** A column that holds any JSON, such as a `RichEditor`'s TipTap document or a `CodeEditor`'s JSON, is a `serde_json::Value`, which laravel-rust 0.3 stores as it is, where 0.1 took a `Json<Value>`. Change the model's field from `Option<Json<Value>>` to `Option<Value>`, and drop the `Json(..)` around its values and the `.0` that read them.
+
+**Possible.** A request whose CSRF token expired gets laravel-rust 0.3's `403` with an `X-CSRF-Error: token-mismatch` header, where 0.1 got a `419`. During a visit the panel still keeps the page and shows its toast, in Halogen's wording, so an `error_notification` for `419` words nothing and goes; a panel `without_error_notifications()` renders the framework's `403`. A test that asserted a `419` for a request without its token asserts the `403` and the header instead. A policy's `403` never shows the expired page's toast.
+
+**Unlikely.** In debug mode, the framework's error page of a server error goes out under the panel's Content Security Policy, since laravel-rust 0.3 puts the request's nonce on its inline script and styles; in 0.1 it went out without the policy.
 
 ### Layout by container size
 

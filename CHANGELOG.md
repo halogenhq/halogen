@@ -80,6 +80,9 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
+- **Halogen runs on Laravel for Rust 0.3.** It requires `laravel-rust` 0.3.0 or later, below 0.4, and the migrations that `halogen:install` writes take `Transaction`. The fields, columns and entries over `laravel::db::Json` columns sit behind the `database` feature, which the application turns on beside its driver, and a `RichEditor` or a `CodeEditor` that holds any JSON binds to a `serde_json::Value` column.
+- **An expired CSRF token is laravel-rust's `TokenMismatch`,** a `403` with `X-CSRF-Error: token-mismatch`: a visit keeps its page with Halogen's toast, and a policy's `403` never shows it. A collaborative field's sync tries again after one rather than taking it as a refusal.
+- **The framework's debug page of a server error goes out under the panel's Content Security Policy,** since laravel-rust 0.3 puts the request's nonce on it.
 - **A numbered list counts beside its page's query,** and a page that the pager turns to carries the list's total as `total`, which the server takes instead of counting again. The last pages of a list sorted by its columns read from its end.
 - **A search matches a relationship's column through the related records' keys,** and a term that decodes as a column's type matches that column's value exactly, as the key does.
 - **A relation manager deletes its rows as the related resource does,** into the trash when that resource soft-deletes.
@@ -106,6 +109,8 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Removed
 
+- The `sqlx` dependency of `halogen`, and its impls for `sqlx::types::Json`, which `laravel::db::Json` and `serde_json::Value` replace.
+- The `errors.page_expired` and `errors.descriptions.page_expired` messages, which only a `419` showed.
 - `halogen::schema::Breakpoint` and `Breakpoints<T>`, which `ContainerSize`, `Responsive<T>`, `Columns` and `ScreenSize` replace.
 - `useIsMobile` from `@halogenhq/react`, which `useIsBelow` replaces.
 - The `--input-border` token and its `border-input-border` utility.
