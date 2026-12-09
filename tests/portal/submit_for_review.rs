@@ -1,6 +1,7 @@
 //! `SubmitForReview` (T16.9), one action of both panels: a writer sends their draft to the editors from its row on
-//! Posts in `/admin`, and a contributor from the primary button of its edit page in the portal. Its rule turns away
-//! a post that the editors already have in both, and a panel that lists it nowhere doesn't run it.
+//! Posts in `/admin`, and a contributor from the primary button of its edit page in the portal, which words it in
+//! Vietnamese from the `Portal` catalog. Its rule turns away a post that the editors already have in both, and a
+//! panel that lists it nowhere doesn't run it.
 
 use app::admin::actions::SubmitForReview;
 use app::admin::resources::PostResource;
@@ -64,6 +65,7 @@ async fn a_contributor_sends_their_draft_from_its_edit_page_in_the_portal(app: A
         .await
         .assert_halogen()
         .assert_header_action_visible::<SubmitForReview>()
+        .assert_action_has_label::<SubmitForReview>("Gửi biên tập viên duyệt")
         .assert_action_has_color::<SubmitForReview>(Color::Primary);
 
     // The same confirmation and toast as in `/admin`.
