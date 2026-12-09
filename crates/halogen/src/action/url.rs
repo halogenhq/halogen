@@ -1,5 +1,6 @@
 use super::definition::RecordFn;
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
+use crate::i18n::Label;
 use crate::schema;
 use crate::url::is_safe_url;
 
@@ -65,13 +66,19 @@ impl<M> UrlAction<M> {
         self
     }
 
+    /// The trigger's label as the action gives it, which a record action words in each request's
+    /// locale.
+    pub(super) fn trigger_label(&self) -> Option<Label> {
+        self.trigger.label.clone()
+    }
+
     pub(super) fn to_schema(&self) -> schema::Action {
         let mut action = schema::Action {
             name: self.name.clone(),
             should_open_url_in_new_tab: self.open_url_in_new_tab,
             ..schema::Action::default()
         };
-        let label = self.trigger.label.as_ref().map(crate::i18n::Label::text);
+        let label = self.trigger.label.as_ref().map(Label::text);
         self.trigger.apply(&mut action, label.unwrap_or_default());
         action
     }

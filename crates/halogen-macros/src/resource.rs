@@ -6937,6 +6937,13 @@ fn doctor(args: &Args) -> TokenStream {
                     .map(|column| column.name)
                     .collect(),
                 parent_key: #parent_key,
+                tenant_key: match tenant_ownership() {
+                    ::halogen::tenancy::TenantOwnership::Owned {
+                        by: ::halogen::tenancy::OwnedBy::Column(column),
+                        ..
+                    } => ::core::option::Option::Some(column),
+                    _ => ::core::option::Option::None,
+                },
                 columns: columns
                     .into_iter()
                     .map(|column| ::halogen::macro_support::DatabaseColumn {

@@ -680,6 +680,14 @@ impl<M: 'static, I: 'static> ActionDefinition<M, I> {
     }
 }
 
+impl<M, I> ActionDefinition<M, I> {
+    /// The trigger's label as the definition gives it, which [`localized`] words in each request's
+    /// locale.
+    pub(super) fn trigger_label(&self) -> Option<Label> {
+        self.trigger.label.clone()
+    }
+}
+
 impl<M: 'static> ActionDefinition<M, ()> {
     /// Shows the run's outcome in the record's row at once, before the server answers, as
     /// `patch` gives it for the record: what the action writes, such as a comment's status. A
@@ -700,6 +708,15 @@ impl<M: 'static> ActionDefinition<M, ()> {
         self.requires_version = true;
         self
     }
+}
+
+/// `schema`, which an action's definition builds once, as the panel boots, with its trigger's `label`
+/// worded in the request's locale, as a label from a catalog's key is.
+pub(super) fn localized(mut schema: schema::Action, label: Option<&Label>) -> schema::Action {
+    if let Some(label) = label {
+        schema.label = label.text();
+    }
+    schema
 }
 
 /// A kebab-case name as a sentence, as Filament labels an action by its name: `publish-selected`

@@ -7,7 +7,7 @@ use laravel::auth::Access;
 use serde_json::{Map, Value};
 
 use super::builtin::assert_not_builtin;
-use super::definition::RecordFn;
+use super::definition::{self, RecordFn};
 use super::queued::{QueuedRun, assert_queueable};
 use super::record_less::{RecordLessAction, ResourceAction};
 use super::trigger::{Trigger, trigger_methods, trigger_style_methods};
@@ -663,9 +663,9 @@ impl<R: ModelResource> BulkActions<R> {
     pub fn to_schema(&self) -> Vec<schema::ActionItem> {
         self.shown()
             .map(|entry| match entry {
-                BulkEntry::Action(action) => action.schema.clone().into(),
+                BulkEntry::Action(action) => action.localized_schema().into(),
                 BulkEntry::Group(group) => schema::ActionItem::Group(group.to_schema()),
-                BulkEntry::RecordLess(action) => action.schema.clone().into(),
+                BulkEntry::RecordLess(action) => action.localized_schema().into(),
             })
             .collect()
     }
@@ -807,7 +807,11 @@ impl<R: ModelResource> BulkActionGroup<R> {
 
     fn to_schema(&self) -> schema::ActionGroup {
         schema::ActionGroup {
-            group: self.actions.iter().map(|action| action.schema.clone().into()).collect(),
+            group: self
+                .actions
+                .iter()
+                .map(|action| action.localized_schema().into())
+                .collect(),
             ..self.trigger.to_group()
         }
     }
@@ -829,6 +833,8 @@ impl<R: ModelResource> Default for BulkActions<R> {
 /// type erased.
 pub struct BulkRecordAction<R: ModelResource> {
     schema: schema::Action,
+    /// The trigger's label, which each request words in its locale.
+    label: Option<Label>,
     visible: Option<Box<RecordFn<R::Model>>>,
     disabled: Option<Box<RecordFn<R::Model>>>,
     rate_limit: Option<RateLimit>,
@@ -884,6 +890,7 @@ impl<R: ModelResource> BulkRecordAction<R> {
         assert_queueable(&schema.name, &definition);
         Self {
             schema,
+            label: definition.trigger_label(),
             visible: definition.visible,
             disabled: definition.disabled,
             rate_limit: definition.rate_limit,
@@ -901,9 +908,14 @@ impl<R: ModelResource> BulkRecordAction<R> {
         &self.schema.name
     }
 
+    /// The action's schema with its label in the request's locale.
+    fn localized_schema(&self) -> schema::Action {
+        definition::localized(self.schema.clone(), self.label.as_ref())
+    }
+
     /// The action's schema, with its modal as `user` may see it.
     async fn schema_for(&self, user: &R::User) -> laravel::Result<schema::Action> {
-        let mut schema = self.schema.clone();
+        let mut schema = self.localized_schema();
         schema.schema = self.runner.modal_for(user).await?;
         Ok(schema)
     }
