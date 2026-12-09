@@ -68,11 +68,35 @@
         "shipped_at": "2026-11-15T16:05:00Z",
         "shipping_method": "express",
         "gift_wrap": true,
-        "deliver_after": "18:30:00"
+        "deliver_after": "18:30:00",
+        "items": [
+            {
+                "product_id": 1,
+                "quantity": 1,
+                "unit_price": "249.00"
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ],
+        "items_count": 2,
+        "items_sum_quantity": 2
     },
     "props": {
         "optionLabels": {
-            "customer_id": "Ethan Carter"
+            "customer_id": "Ethan Carter",
+            "items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
         }
     },
     "options": {

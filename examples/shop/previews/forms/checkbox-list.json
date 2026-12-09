@@ -75,6 +75,44 @@
         "tags": [
             "wholesale",
             "vip"
+        ],
+        "addresses": [
+            {
+                "label": "Home",
+                "street": "1480 Valencia Street",
+                "postal_code": "94110",
+                "city": "San Francisco",
+                "country": "United States",
+                "primary": true
+            },
+            {
+                "label": "Office",
+                "street": "600 Montgomery Street",
+                "postal_code": "94111",
+                "city": "San Francisco",
+                "country": "United States",
+                "primary": false
+            }
+        ],
+        "orders": [
+            {
+                "values": {
+                    "number": "10263",
+                    "status": "shipped",
+                    "total": "378.00",
+                    "placed_at": "2026-11-14T09:30:00Z"
+                },
+                "urls": {}
+            },
+            {
+                "values": {
+                    "number": "10198",
+                    "status": "delivered",
+                    "total": "129.00",
+                    "placed_at": "2026-10-02T17:41:00Z"
+                },
+                "urls": {}
+            }
         ]
     },
     "props": {

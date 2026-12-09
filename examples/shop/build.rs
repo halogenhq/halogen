@@ -1,14 +1,17 @@
 //! Besides the migrations' rerun, writes the modules of the docs' previews into `OUT_DIR`, which
 //! `tests/docs_previews.rs` compiles: each page of `docs/` whose front matter has `preview` gets a
 //! module that includes the page's first `rust,standalone_crate` sample, with rustdoc's hidden lines
-//! shown, and a `scene` function that calls the sample's own builder.
+//! shown, and a `scene` function that calls the sample's own builder. A sample that shows a resource's
+//! `infolist` as a free function gets it back inside a `#[halogen::resource]` of its model, which
+//! names the relations of its relationship entries as it does in an app.
 
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
-use syn::{ImplItem, Item, Type};
+use quote::{ToTokens, format_ident};
+use syn::{GenericArgument, ImplItem, Item, ItemFn, PathArguments, ReturnType, Type};
 
 fn main() {
     println!("cargo::rerun-if-changed=database/migrations");
@@ -32,10 +35,10 @@ fn main() {
         }
         let sample = first_sample(&markdown)
             .unwrap_or_else(|| panic!("docs/{page}.md has a `preview` but no `rust,standalone_crate` sample"));
-        let call = scene_call(&page, &sample);
+        let (code, call) = preview(&page, &sample);
         let file = samples.join(format!("{page}.rs"));
         fs::create_dir_all(file.parent().unwrap()).unwrap();
-        fs::write(&file, &sample).unwrap();
+        fs::write(&file, code).unwrap();
         let module = page.replace(['/', '-'], "_");
         writeln!(
             modules,
@@ -101,15 +104,23 @@ fn shown(line: &str) -> &str {
     }
 }
 
-/// The expression that makes the scene of `page`'s section from the sample's builder: a resource's
-/// form, list page or infolist, or the sample's free `form`, `table` or `infolist` function.
-fn scene_call(page: &str, sample: &str) -> String {
-    let file = syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{page}.md's sample doesn't parse: {error}"));
-    let (builder, scene) = match page.split('/').next() {
-        Some("forms") => ("form", "form_scene"),
-        Some("tables") => ("table", "list_scene"),
-        Some("infolists") => ("infolist", "infolist_scene"),
+/// The sample's code and the expression that makes the scene of `page`'s section from its builder: a
+/// resource's form, list page or infolist, or the sample's free `form` function. A free `infolist`
+/// function goes into a resource of its model, `Preview`, with the model's policy and an empty form and
+/// table, since only a resource's infolist names the relations of its relationship entries.
+fn preview(page: &str, sample: &str) -> (String, String) {
+    let mut file =
+        syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{page}.md's sample doesn't parse: {error}"));
+    let builder = match page.split('/').next() {
+        Some("forms") => "form",
+        Some("tables") => "table",
+        Some("infolists") => "infolist",
         _ => panic!("docs/{page}.md has a `preview`, which only the forms, tables and infolists pages draw"),
+    };
+    let call = |resource: &str| match builder {
+        "form" => format!("super::form_scene({resource}::form(::halogen::form::Form::new()))"),
+        "table" => format!("super::list_scene::<{resource}>()"),
+        _ => format!("super::infolist_scene::<{resource}>()"),
     };
     let resource = file.items.iter().find_map(|item| match item {
         Item::Impl(block)
@@ -133,19 +144,55 @@ fn scene_call(page: &str, sample: &str) -> String {
         }
         _ => None,
     });
-    let has_free = file
+    let free = file
         .items
         .iter()
-        .any(|item| matches!(item, Item::Fn(function) if function.sig.ident == builder));
-    let new = match builder {
-        "form" => "::halogen::form::Form::new()",
-        "table" => "::halogen::table::Table::new()",
-        _ => "::halogen::entries::Infolist::new()",
-    };
-    match resource {
-        Some((resource, _)) if builder == "table" => format!("super::{scene}::<{resource}>()"),
-        Some((resource, true)) => format!("super::{scene}({resource}::{builder}({new}))"),
-        _ if has_free && builder != "table" => format!("super::{scene}({builder}({new}))"),
+        .position(|item| matches!(item, Item::Fn(function) if function.sig.ident == builder));
+    match (resource, free) {
+        (Some((resource, has_builder)), _) if has_builder || builder == "table" => (sample.to_owned(), call(&resource)),
+        (None, Some(_)) if builder == "form" => (
+            sample.to_owned(),
+            "super::form_scene(form(::halogen::form::Form::new()))".to_owned(),
+        ),
+        (None, Some(index)) if builder == "infolist" => {
+            let Item::Fn(function) = file.items.remove(index) else {
+                unreachable!()
+            };
+            let model = model_of(page, &function);
+            let policy = format_ident!("{}Policy", model.segments.last().unwrap().ident);
+            file.items.push(syn::parse_quote! {
+                #[halogen::resource(model = #model, policy = crate::models::#policy)]
+                impl Preview {
+                    #function
+
+                    fn form(form: ::halogen::form::Form<#model>) -> ::halogen::form::Form<#model> {
+                        form
+                    }
+
+                    fn table(table: ::halogen::table::Table<#model>) -> ::halogen::table::Table<#model> {
+                        table
+                    }
+                }
+            });
+            (file.into_token_stream().to_string(), call("Preview"))
+        }
         _ => panic!("docs/{page}.md's first sample has no `{builder}` to preview, or a list page without its resource"),
+    }
+}
+
+/// The model of a free builder, `Order` in `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>`.
+fn model_of(page: &str, function: &ItemFn) -> syn::Path {
+    let ReturnType::Type(_, output) = &function.sig.output else {
+        panic!("docs/{page}.md's `{}` returns nothing", function.sig.ident)
+    };
+    let Type::Path(path) = &**output else {
+        panic!("docs/{page}.md's `{}` doesn't return a builder", function.sig.ident)
+    };
+    let PathArguments::AngleBracketed(arguments) = &path.path.segments.last().unwrap().arguments else {
+        panic!("docs/{page}.md's `{}` doesn't name its model", function.sig.ident)
+    };
+    match arguments.args.first() {
+        Some(GenericArgument::Type(Type::Path(model))) => model.path.clone(),
+        _ => panic!("docs/{page}.md's `{}` doesn't name its model", function.sig.ident),
     }
 }

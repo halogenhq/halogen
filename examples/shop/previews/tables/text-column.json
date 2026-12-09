@@ -192,7 +192,21 @@
             "shipped_at": "2026-11-15T16:05:00Z",
             "shipping_method": "express",
             "gift_wrap": true,
-            "deliver_after": "18:30:00"
+            "deliver_after": "18:30:00",
+            "items": [
+                {
+                    "product_id": 1,
+                    "quantity": 1,
+                    "unit_price": "249.00"
+                },
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "items_count": 2,
+            "items_sum_quantity": 2
         },
         {
             "id": 264,
@@ -207,7 +221,16 @@
             "shipped_at": null,
             "shipping_method": "standard",
             "gift_wrap": false,
-            "deliver_after": null
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 2,
+                    "quantity": 1,
+                    "unit_price": "129.00"
+                }
+            ],
+            "items_count": 1,
+            "items_sum_quantity": 1
         },
         {
             "id": 265,
@@ -222,7 +245,16 @@
             "shipped_at": null,
             "shipping_method": "pickup",
             "gift_wrap": false,
-            "deliver_after": null
+            "deliver_after": null,
+            "items": [
+                {
+                    "product_id": 3,
+                    "quantity": 3,
+                    "unit_price": "21.50"
+                }
+            ],
+            "items_count": 1,
+            "items_sum_quantity": 3
         }
     ]
 }

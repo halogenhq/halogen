@@ -47,10 +47,40 @@
         "name": "Headphones",
         "slug": "headphones",
         "color": "#1d4ed8",
-        "position": 0
+        "position": 0,
+        "page": [
+            {
+                "type": "banner",
+                "data": {
+                    "heading": "Hear every detail",
+                    "subheading": "Headphones for the commute, the gym and the studio.",
+                    "image": null
+                }
+            },
+            {
+                "type": "text",
+                "data": {
+                    "content": "Every pair ships with a **two-year warranty** and free returns."
+                }
+            },
+            {
+                "type": "product",
+                "data": {
+                    "product_id": 1,
+                    "note": "Our pick for long flights"
+                }
+            }
+        ]
     },
     "props": {
-        "optionLabels": {}
+        "optionLabels": {
+            "page.product.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                }
+            ]
+        }
     },
     "options": {}
 }

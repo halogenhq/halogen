@@ -20,6 +20,7 @@
         "category_id": 5,
         "name": "Aria Wireless Headphones",
         "slug": "aria-wireless-headphones",
+        "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>",
         "sku": "AUD-1001",
         "price": "249.00",
         "stock": 25,

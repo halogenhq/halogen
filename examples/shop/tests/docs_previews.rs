@@ -12,7 +12,6 @@ use std::path::{Path, PathBuf};
 
 // The samples name the shop's models as `crate::models`, as code in its crate does.
 use app::models::{self, Category, Customer, Order, Product, User};
-use halogen::entries::Infolist;
 use halogen::form::Form;
 use halogen::{ModelResource, Resource};
 use serde::Serialize;
@@ -20,9 +19,11 @@ use serde_json::{Value, json};
 
 include!(concat!(env!("OUT_DIR"), "/docs_previews.rs"));
 
-/// The records that a model's previews show, as the page receives them, with the labels of the
-/// records that their relationship fields choose, and the options that those fields load, by field, as
-/// the field's `fields/{field}/options` endpoint answers them, which the preview frame answers for it.
+/// The records that a model's previews show, as the page receives them (a repeatable entry's items as
+/// the entries' states that the View page sends), with the labels of the records that their
+/// relationship fields choose (by path for a select in a list's items), and the options that those
+/// fields load, by field, as the field's `fields/{field}/options` endpoint answers them, which the
+/// preview frame answers for it.
 trait Sample {
     fn records() -> Value;
 
@@ -48,6 +49,44 @@ impl Sample for Customer {
                 "newsletters": ["new_arrivals", "offers"],
                 "discount": 10,
                 "tags": ["wholesale", "vip"],
+                "addresses": [
+                    {
+                        "label": "Home",
+                        "street": "1480 Valencia Street",
+                        "postal_code": "94110",
+                        "city": "San Francisco",
+                        "country": "United States",
+                        "primary": true,
+                    },
+                    {
+                        "label": "Office",
+                        "street": "600 Montgomery Street",
+                        "postal_code": "94111",
+                        "city": "San Francisco",
+                        "country": "United States",
+                        "primary": false,
+                    },
+                ],
+                "orders": [
+                    {
+                        "values": {
+                            "number": "10263",
+                            "status": "shipped",
+                            "total": "378.00",
+                            "placed_at": "2026-11-14T09:30:00Z",
+                        },
+                        "urls": {},
+                    },
+                    {
+                        "values": {
+                            "number": "10198",
+                            "status": "delivered",
+                            "total": "129.00",
+                            "placed_at": "2026-10-02T17:41:00Z",
+                        },
+                        "urls": {},
+                    },
+                ],
             },
             {
                 "id": 3,
@@ -59,6 +98,8 @@ impl Sample for Customer {
                 "newsletters": [],
                 "discount": 0,
                 "tags": [],
+                "addresses": [],
+                "orders": [],
             },
         ])
     }
@@ -72,6 +113,7 @@ impl Sample for Product {
                 "category_id": 5,
                 "name": "Aria Wireless Headphones",
                 "slug": "aria-wireless-headphones",
+                "description": "<p>Over-ear headphones with <strong>active noise cancelling</strong> and 40 hours of battery.</p><ul><li>Folds flat into its case</li><li>USB-C fast charging</li></ul>",
                 "sku": "AUD-1001",
                 "price": "249.00",
                 "stock": 25,
@@ -89,6 +131,7 @@ impl Sample for Product {
                 "category_id": 5,
                 "name": "Pulse Sport Earbuds",
                 "slug": "pulse-sport-earbuds",
+                "description": "<p>Sweat-proof earbuds that stay put on a run.</p>",
                 "sku": "AUD-1002",
                 "price": "129.00",
                 "stock": 64,
@@ -139,6 +182,12 @@ impl Sample for Order {
                 "shipping_method": "express",
                 "gift_wrap": true,
                 "deliver_after": "18:30:00",
+                "items": [
+                    { "product_id": 1, "quantity": 1, "unit_price": "249.00" },
+                    { "product_id": 2, "quantity": 1, "unit_price": "129.00" },
+                ],
+                "items_count": 2,
+                "items_sum_quantity": 2,
             },
             {
                 "id": 264,
@@ -154,6 +203,9 @@ impl Sample for Order {
                 "shipping_method": "standard",
                 "gift_wrap": false,
                 "deliver_after": null,
+                "items": [{ "product_id": 2, "quantity": 1, "unit_price": "129.00" }],
+                "items_count": 1,
+                "items_sum_quantity": 1,
             },
             {
                 "id": 265,
@@ -169,12 +221,21 @@ impl Sample for Order {
                 "shipping_method": "pickup",
                 "gift_wrap": false,
                 "deliver_after": null,
+                "items": [{ "product_id": 3, "quantity": 3, "unit_price": "21.50" }],
+                "items_count": 1,
+                "items_sum_quantity": 3,
             },
         ])
     }
 
     fn option_labels() -> Value {
-        json!({ "customer_id": "Ethan Carter" })
+        json!({
+            "customer_id": "Ethan Carter",
+            "items.product_id": [
+                { "value": "1", "label": "Aria Wireless Headphones" },
+                { "value": "2", "label": "Pulse Sport Earbuds" },
+            ],
+        })
     }
 
     fn options() -> Value {
@@ -197,7 +258,22 @@ impl Sample for Category {
             "slug": "headphones",
             "color": "#1d4ed8",
             "position": 0,
+            "page": [
+                {
+                    "type": "banner",
+                    "data": { "heading": "Hear every detail", "subheading": "Headphones for the commute, the gym and the studio.", "image": null },
+                },
+                {
+                    "type": "text",
+                    "data": { "content": "Every pair ships with a **two-year warranty** and free returns." },
+                },
+                { "type": "product", "data": { "product_id": 1, "note": "Our pick for long flights" } },
+            ],
         }])
+    }
+
+    fn option_labels() -> Value {
+        json!({ "page.product.product_id": [{ "value": "1", "label": "Aria Wireless Headphones" }] })
     }
 }
 
@@ -227,19 +303,25 @@ where
     json!({ "resource": R::default().schema(), "records": R::Model::records() })
 }
 
-/// An infolist on the View page of its model's first sample record.
-fn infolist_scene<M: Sample + 'static>(infolist: Infolist<M>) -> Value {
-    json!({ "infolist": infolist.to_schema(), "record": record::<M>() })
+/// A resource's infolist on the View page of its model's first sample record.
+fn infolist_scene<R>() -> Value
+where
+    R: ModelResource + Resource<User> + Default,
+    R::Model: Sample,
+{
+    json!({ "infolist": R::default().schema().infolist, "record": record::<R::Model>() })
 }
 
-/// The names of the fields, columns and entries that `schema` holds, at any depth.
+/// The names of the fields, columns and entries that `schema` holds, at any depth of its layouts. A
+/// named component's own components, such as a repeater's, read its value rather than the record.
 fn names(schema: &Value, found: &mut Vec<String>) {
     match schema {
         Value::Object(object) => {
             if let (Some(_), Some(Value::String(name))) = (object.get("component"), object.get("name")) {
                 found.push(name.clone());
+            } else {
+                object.values().for_each(|value| names(value, found));
             }
-            object.values().for_each(|value| names(value, found));
         }
         Value::Array(values) => values.iter().for_each(|value| names(value, found)),
         _ => {}
