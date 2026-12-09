@@ -1,10 +1,12 @@
 // The database notifications: a contributor writes drafts, which an editor publishes, and each publish notifies the
-// contributor, who reads the panel in Vietnamese. The bell's unread count, which a poll raises with no visit and never
-// while a write is in flight; the drawer, which marks as read and unread, marks all as read, removes and clears at
-// once and keeps each change across a reload, and restores the list when a change fails; Open the post, which marks
-// its notification as read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and
-// axe on the page with the drawer open, in light and dark mode. The contributor's drafts carry titles unique to the
-// run, and the contributor ends with no notifications, as the seed has them.
+// contributor, who reads the panel in Vietnamese. The contributor's page hears no broadcast, as on a network that drops
+// its realtime connection, where the bell's poll finds what reaches the contributor (the broadcast's toast is
+// `realtime.spec.ts`'s). The bell's unread count, which a poll raises with no visit and never while a write is in
+// flight; the drawer, which marks as read and unread, marks all as read, removes and clears at once and keeps each
+// change across a reload, and restores the list when a change fails; Open the post, which marks its notification as
+// read as it opens; the `Publish` action's persistent toast, which stays until it is closed; and axe on the page with
+// the drawer open, in light and dark mode. The contributor's drafts carry titles unique to the run, and the contributor
+// ends with no notifications, as the seed has them.
 import { readFileSync } from 'node:fs';
 
 import type { Browser, Page, Request } from '@playwright/test';
@@ -79,6 +81,11 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     errors.allow(/status of 500/);
     const titles = [1, 2, 3].map((number) => `Notice ${number} of ${run}`);
     const page = await newPage(browser);
+    // Pusher's connection to Reverb, under `/app/{key}`, which a socket that answers nothing stands in for.
+    await page.routeWebSocket(
+        (url) => url.pathname.startsWith('/app/'),
+        () => {},
+    );
     const polls: Request[] = [];
     // A change asks for the count too, but with its own method.
     const isPoll = (request: Request) =>

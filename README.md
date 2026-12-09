@@ -259,7 +259,7 @@ Forms and their fields:
 | `simple-resources.spec.ts` | A tag created from the Tags list's modal, its edit modal opened again by a reload of its URL, and two sessions saving it, the second asked which name to keep. |
 | `rich-editor.spec.ts`, `markdown-editor.spec.ts` | A post's content: the toolbar, whose Heading menu starts at Heading 2 and whose last groups fold into "More formatting", a link, and an image attached to the private disk and shown again from its signed URL; and a comment's body in Markdown: the toolbar and its shortcut, the textarea's own undo, a block button that prefixes the line, the sanitized preview, and the Markdown saved as the reader wrote it. |
 | `agenda-reorder.spec.ts` | A meetup's agenda, reordered from the keyboard by its rows' handles, with each move announced, and Escape, which puts a slot back. |
-| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password, and two sessions saving the same member of staff. |
+| `passwords.spec.ts`, `conflict-merge.spec.ts` | The Staff form's password, and two sessions saving the same member of staff, which hear nothing of each other's saves over Reverb. |
 | `tabs-and-wizard.spec.ts` | The Staff form's vertical tabs, and the Issue wizard, validated over Precognition. |
 | `autosave.spec.ts` | The post form's action bar, which stays in view at the top of the page and says "Unsaved changes"; the autosave, which says "Saved" without a toast and holds across a reload; and saving with ⌘S or Ctrl+S. |
 | `drafts-and-network.spec.ts` | A post's unsaved draft, which Back restores from another page of the panel and from another site, and which Discard drops; and the Staff form's draft, which keeps no password. Offline: the banner, the Retry toast after a click in the sidebar, and a post's save that reports it wasn't saved and goes through once the browser is online again. |
@@ -281,7 +281,7 @@ Dashboards, toasts and notifications:
 |---|---|
 | `dashboard.spec.ts` | The dashboard's figures against the 30 days before, the pending comments' link to the moderation queue, the widgets that load after the page and the charts once they scroll into view, the New subscribers chart with its table of values, which the From and To days narrow, the pending comments in the queue's own table, the next meetup on its map, which role sees which widget, an end date before the start, which shows its error, and the posts' weekly chart following the list's "My posts". |
 | `toasts.spec.ts` | A reader added by the community team: the create's toast and, beside it, the toast of the subscribers' `after_create` with its Markdown body rendered. |
-| `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes. |
+| `database-notifications.spec.ts` | The bell and its drawer, for a contributor whose drafts an editor publishes and whose page hears no broadcast, so that the bell's poll finds each notification. |
 | `activity.spec.ts` | A post's timeline, which its View page asks for only once the Activity section scrolls into view, with the admin's create and edit; its link to the Activity page filtered by the post; and axe on both. |
 | `notifications-on-a-phone.spec.ts` | The drawer on a 390 px phone, at the screen's full width, for a contributor told of a post whose title is a long URL, which breaks rather than overflowing. |
 
