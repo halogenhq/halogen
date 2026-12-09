@@ -42,23 +42,35 @@ With no issuer set, the grant is off and an ID-JAG is refused. With it on, the s
 
 ## Know what's checked
 
-Every failure answers `invalid_grant` and issues nothing:
+A rejected assertion issues no token. Validation checks:
 
 - the header's `typ` is `oauth-id-jag+jwt`;
-- the signature verifies against the issuer's key set, with one of the allowed algorithms, never `none`. The panel fetches the key set with a dedicated HTTP client and caches it;
+- the signature verifies against the issuer's key set, with one of the allowed algorithms, RS256 and ES256 by default, with asymmetric algorithms alone. The panel fetches the key set with a dedicated HTTP client and caches it;
 - `iss` is the trusted issuer, with its `tenant` claim for an issuer shared by several organizations;
-- `aud` is this panel's authorization server's issuer identifier;
+- `aud` names this panel's authorization server alone;
 - `client_id` is the client that authenticated at the token endpoint, as registered or by its metadata document;
-- `exp` hasn't passed, and each `jti` is accepted once, remembered until its `exp`;
+- `exp` hasn't passed and is at most an hour away; `iat` and `nbf` aren't in the future. Validation allows 60 seconds of clock skew. Each `jti` is accepted once, remembered until its `exp`;
 - `resource`, when present, is this panel's MCP URL; when absent, the grant applies to that MCP server, the panel's one resource.
+
+## Read a refusal
+
+| OAuth error | Cause |
+|---|---|
+| `unsupported_grant_type` | No trusted issuer is configured |
+| `invalid_grant` | An assertion fails signature, claim, audience, expiry or replay checks |
+| `invalid_scope` | None of the supplied scopes is recognized |
+| `access_denied` | No existing verified user matches, or the panel refuses that user |
+| `temporarily_unavailable` | The provider's keys can't be fetched; the endpoint answers `503` |
+
+The other refusals answer `400`. Configure an HTTPS JWK-set URL on a public address. A configuration with an issuer but no JWK set, or a shared-secret signing algorithm, is rejected.
 
 ## Link the user
 
-The issuer and the assertion's `sub` link to an existing user of the panel. The first time, the `email` claim must match a user whose email is verified, and the link is kept from then on. A subject that matches no user is refused, and the panel never creates one. The panel's own entry check then runs, as it does at sign-in, so a user the panel keeps out gets nothing.
+The issuer, tenant and assertion's `sub` link to an existing user of the panel. The first time, the `email` claim must match a user whose email is verified, and the link is kept from then on. A subject that matches no user is refused, and the panel never creates one. The panel's own entry check then runs, as it does at sign-in, so a user the panel keeps out gets nothing.
 
 ## Know what's granted
 
-The ID-JAG's `scope` is read as the panel's scopes, `read`, `write`, `delete` and `actions`, and unknown ones are dropped. The response names what was granted. The access token is short-lived, its audience is the panel's MCP URL, and it comes with no refresh token: the client asks the IdP for a new ID-JAG.
+The ID-JAG's `scope` is read as the panel's scopes, `read`, `write`, `delete` and `actions`, and unknown ones are dropped. An absent scope grants `read`; a scope list containing no known scopes is refused. The response names what was granted. The access token lives one hour, its audience is the panel's MCP URL, and it comes with no refresh token: the client asks the IdP for a new ID-JAG.
 
 The user's policies cap whatever the IdP grants. An ID-JAG that carries `delete` for a member of the staff still can't delete an order, because `OrderPolicy` lets only admins delete.
 

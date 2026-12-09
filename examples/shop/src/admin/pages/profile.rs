@@ -1,4 +1,4 @@
-use halogen::form::{Form, TextInput};
+use halogen::form::{AiAccess, Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::validation::{DatabaseRules, Rule, Rules};
@@ -30,6 +30,7 @@ impl ProfilePage {
                 .password()
                 .current_password()
                 .hint("Needed to change your email address."),
+            AiAccess::new(),
         ))
     }
 

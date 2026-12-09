@@ -9,7 +9,7 @@ related:
   - ai-and-apis/assistant
 prerequisites:
   - ai-and-apis
-roadmap: [P54, P55, P56, P59]
+roadmap: [P55, P56, P59]
 ---
 
 Test what an AI client, a script and the in-panel assistant may reach and change, as the user whose credential they carry, with no network and no real provider.
@@ -18,37 +18,46 @@ Before you start: [Set up tests](set-up.md), and a panel with [AI access](../ai-
 
 ## Create an access token
 
-`app.halogen().access_token(&user)`, from `halogen::testing::AccessTokens`, creates a [personal access token](../ai-and-apis/access.md) as the user's profile does, and returns its plain text for a test’s `Authorization` header. `scopes` sets its grant, `only::<R>()` narrows it to some resources, and `expires_in` sets its lifetime. Enable the panel’s HTTP API and expose `OrderResource` with `ApiAccess::read()` before this test:
+`app.halogen().access_token(&user)` creates a token without the profile's password confirmation. It defaults to Read on every resource for the panel's longest lifetime. `scopes`, `only::<R>()`, `name` and `expires_in` narrow or name it. Register the token store with `Panel::access_tokens::<AccessToken>()` first.
 
-```rust,ignore {title="tests/ai_access.rs"}
+```rust,no_run,test_harness {title="tests/ai_access.rs"}
+use app::admin::pages::ProfilePage;
 use app::admin::resources::OrderResource;
 use app::models::User;
 use halogen::ai::Scope;
+use halogen::events::AccessTokenCreated;
+use halogen::testing::assert_security_event;
+use laravel::event;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use laravel::time::ToSpan;
 
 #[laravel::test]
-async fn a_read_token_reads_the_orders_alone(app: Application) -> laravel::Result<()> {
+async fn a_token_authenticates_as_its_user(app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
-    let token = app
-        .halogen()
-        .access_token(&staff)
+    let events = event::fake();
+    let token = app.halogen().access_token(&staff)
         .scopes([Scope::Read])
         .only::<OrderResource>()
         .expires_in(30.days())
-        .create()
-        .await?;
-
-    app.get("/admin/api/orders")
+        .create().await?;
+    let page = app.halogen().page::<ProfilePage>().acting_as(&staff).await;
+    let access = page.assert_halogen().ai_access().expect("AI access is shown");
+    assert_eq!(access.tokens.len(), 1);
+    assert_security_event::<AccessTokenCreated>(&events, |event| {
+        event.actor == json!(staff.id)
+    });
+    app.post("/admin/mcp")
         .header("authorization", format!("Bearer {token}"))
         .await
-        .assert_ok();
+        .assert_status(501);
     Ok(())
 }
 ```
 
-A request to `/admin/mcp` or the API without a valid credential gets `401` with `WWW-Authenticate`, never the login redirect, and one whose credential lacks a scope gets `403` with `error="insufficient_scope"` and the scope it needs. The panel's session cookie is never a credential there. Creating and revoking a token, authorizing a client and refusing a grant each dispatch a [security event](events-and-notifications.md#assert-a-security-event): `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`, which `assert_security_event` reads.
+The resource server returns `401` for a missing, expired or revoked credential, and `403` for a foreign origin or a user the panel refuses. An authenticated MCP call returns `501`. The panel's session cookie isn't a bearer credential.
+
+`assert_halogen().ai_access()` reads the profile's `AiAccessState`, including tokens and connected clients. The security events `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused` are checked with `assert_security_event` as described in [Test events and notifications](events-and-notifications.md).
 
 ## Call the MCP server's tools
 

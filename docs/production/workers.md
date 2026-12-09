@@ -98,7 +98,8 @@ fn schedule(schedule: &mut Schedule) {
 - the [activity log](../realtime-and-collaboration/activity-log.md)'s entries older than `activity_log_retention`, for a panel that sets one; without it, the log keeps every entry;
 - the discussion messages of deleted records;
 - the drafts of [collaborative fields](../realtime-and-collaboration/collaborative-editing.md) that nobody edited within `collaboration_draft_retention`, 30 days unless set;
-- the [personal access tokens](../ai-and-apis/access.md) of AI clients that expired more than a day before;
+- the [personal access tokens](../ai-and-apis/access.md) of AI clients that expired or were revoked more than a day before, for panels with `access_tokens::<AccessToken>()`;
+- OAuth authorization codes and tokens that expired or were revoked more than a day before, for panels with `oauth_store::<OAuthClient>()` and `Mcp::new().oauth()`;
 - the [assistant](../ai-and-apis/assistant.md)'s conversations older than its retention.
 
 For each panel it prints the number of stale files deleted. Enabled activity logs, discussions and collaborative drafts add their own counts.

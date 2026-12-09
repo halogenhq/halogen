@@ -8,13 +8,13 @@ Shop (`examples/shop`, crate `halogen-shop`, library `app`) is the store used th
 
 The panel registers `OrderResource`, `CustomerResource`, `ProductResource`, `CategoryResource`, `OrderItemResource` and `TagResource`. Categories and tags are simple resources. Orders have a View page with an infolist and an items relation manager. Products have a View page. The orders list carries status tabs and row and bulk shipping actions.
 
-The profile uses `ProfilePage`. Password reset and email-change verification are enabled. Multi-factor authentication is optional, with authenticator apps and recovery codes, email codes and passkeys. `DatabaseNotification` backs the bell. `StockAlerts` embeds a custom element at the sidebar's end and an authenticated CSV download of products that run low.
+The profile uses `ProfilePage` with `AiAccess`. The panel registers `access_tokens::<AccessToken>()` and `oauth_store::<OAuthClient>()` and enables `Mcp::new().oauth()`. Authenticated MCP calls answer `501`. Password reset and email-change verification are enabled. Multi-factor authentication is optional, with authenticator apps and recovery codes, email codes and passkeys. `DatabaseNotification` backs the bell. `StockAlerts` embeds a custom element at the sidebar's end and an authenticated CSV download of products that run low.
 
 The panel has no tenant configured. The tenancy guides declare panels over `Store`, `Coupon`, `Supplier` and `Subscription` using the models below. Activity, discussion and collaborative-draft storage models support those guides' samples.
 
 ## Models and columns
 
-The tables list stored fields. Model sources also declare their relations, policies and factories. `halogen::columns!` exposes typed columns for the catalog, sales and tenancy models. The notification, activity, discussion and collaboration macros implement their storage contracts.
+The tables list stored fields. Model sources also declare their relations, policies and factories. `halogen::columns!` exposes typed columns for the catalog, sales and tenancy models. The notification, activity, discussion and collaboration macros implement their storage contracts. `AccessToken` keeps scoped personal tokens. `OAuthClient`, `OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken` and `OAuthIdentity` keep clients, grants and verified identity-provider links through `#[halogen::oauth_store]`.
 
 ### `ActivityEntry`
 

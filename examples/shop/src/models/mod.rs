@@ -1,3 +1,4 @@
+mod access_token;
 mod activity_entry;
 mod category;
 mod collaboration_draft;
@@ -5,6 +6,11 @@ mod coupon;
 mod customer;
 mod database_notification;
 mod discussion_message;
+mod oauth_authorization_code;
+mod oauth_client;
+mod oauth_consent;
+mod oauth_identity;
+mod oauth_token;
 mod order;
 mod product;
 mod setting;
@@ -14,6 +20,12 @@ mod supplier;
 mod tag;
 mod user;
 
+pub use access_token::AccessToken;
+pub use oauth_authorization_code::OAuthAuthorizationCode;
+pub use oauth_client::OAuthClient;
+pub use oauth_consent::OAuthConsent;
+pub use oauth_identity::OAuthIdentity;
+pub use oauth_token::OAuthToken;
 pub use activity_entry::ActivityEntry;
 pub use category::{
     BannerBlock, Category, CategoryFactory, CategoryPolicy, PageBlock, ProductBlock, TextBlock, keeps_catalog,

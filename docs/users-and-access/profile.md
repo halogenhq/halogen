@@ -11,7 +11,6 @@ related:
 prerequisites:
   - panels/schema-pages
 filament: profile
-roadmap: [P54]
 ---
 
 Give every user of the panel a page where they look after their own account: their name and address, their password, their second factors and the AI clients they let in.
@@ -30,7 +29,7 @@ Shop's profile edits the user's name and email address, and asks for the current
 
 ```rust,standalone_crate {title="src/admin/pages/profile.rs"}
 # use app::*;
-use halogen::form::{Form, TextInput};
+use halogen::form::{AiAccess, Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::validation::{DatabaseRules, Rule, Rules};
@@ -63,6 +62,7 @@ impl ProfilePage {
                 .password()
                 .current_password()
                 .hint("Needed to change your email address."),
+            AiAccess::new(),
         ))
     }
 
@@ -147,8 +147,10 @@ When the panel has [multi-factor authentication](mfa.md), the profile shows a **
 
 The profile is also where a user lets AI clients act for them. `AiAccess::new()` is a component that the profile's form places, and the generator includes it:
 
-```rust,ignore {title="src/admin/pages/profile.rs"}
-use halogen::ai::AiAccess;
+```rust,standalone_crate {title="src/admin/pages/profile.rs"}
+# use app::*;
+# use app::admin::pages::Profile;
+use halogen::form::AiAccess;
 use halogen::form::{Form, TextInput};
 
 fn components(form: Form<Profile>) -> Form<Profile> {
@@ -161,9 +163,10 @@ fn components(form: Form<Profile>) -> Form<Profile> {
         AiAccess::new(),
     ))
 }
+# fn main() {}
 ```
 
-It lists the user's personal access tokens, with their name, scopes, resources, when they were created and last used, and when they expire, and the clients connected through OAuth, each with **Revoke**. **New token** opens a modal:
+With a token store registered on the panel, it lists the user's personal access tokens, with their name, scopes, resources, when they were created and last used, and when they expire, and the clients connected through OAuth, each with **Revoke**. **New token** opens a modal:
 
 - a name;
 - the scopes as checkboxes, **Read** ticked and the others unticked, offering only the scopes that some resource the user reaches allows;

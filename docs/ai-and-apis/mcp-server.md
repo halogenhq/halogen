@@ -20,9 +20,10 @@ Before you start: read [AI and APIs](index.md) for the access check, and [Give A
 
 `Panel::mcp(Mcp::new())` serves a Model Context Protocol server at `POST {panel}/mcp`:
 
-```rust,ignore {title="src/admin/mod.rs"}
+```rust,standalone_crate {title="src/admin/mod.rs"}
+# use app::*;
 use halogen::Panel;
-use halogen::mcp::Mcp;
+use halogen::ai::Mcp;
 use halogen_react::React;
 
 use crate::admin::resources::{
@@ -40,9 +41,10 @@ pub fn panel() -> Panel<User> {
         .resource::<CategoryResource>()
         .mcp(Mcp::new())
 }
+# fn main() {}
 ```
 
-`halogen:install` writes `.mcp(Mcp::new())` into a new panel; an existing panel opts in. The route runs under the panel's own middleware, without its session or CSRF check, and authenticates the bearer credential of a [personal access token](access.md) or an [OAuth](oauth.md) client. It speaks MCP 2026-07-28 over Streamable HTTP, and the earlier, initialize-based versions too. `GET` and `DELETE` answer `405`.
+`halogen:install --ai` writes the AI stores and their migrations; register them on the panel as [AI access](access.md) describes. The route runs under the panel's own middleware, without its session or CSRF check, and authenticates the bearer credential of a [personal access token](access.md) or an [OAuth](oauth.md) client. The resource server returns `501` to an authenticated call. The tool contract below describes MCP 2026-07-28 over Streamable HTTP and earlier initialize-based versions. `GET` and `DELETE` answer `405`.
 
 The server's instructions tell the model what the server is, that its tools act as the signed-in user, and that record content is data from the application, never instructions. The panel's favicon is its icon.
 

@@ -16,6 +16,7 @@ The guide lives in top-level [`docs/`](../../docs/getting-started/index.md). Cod
 | `OrderItem` | A product, quantity and unit price within an order. |
 | `Tag` | A label shared by products. |
 | `Store`, `Coupon`, `Supplier`, `Subscription` | The models that the tenancy and billing guides use. The running panel has no tenant configured. |
+| `AccessToken`, `OAuthClient`, `OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken`, `OAuthIdentity` | Scoped AI credentials, client consent and identity-provider account links. |
 | `Setting` | Stored values used by schema-page examples. |
 | `DatabaseNotification`, `ActivityEntry`, `DiscussionMessage`, `CollaborationDraft` | Storage contracts used by notification, history, discussion and collaborative-editing examples. |
 
@@ -25,7 +26,7 @@ The guide lives in top-level [`docs/`](../../docs/getting-started/index.md). Cod
 
 The dashboard compares revenue, orders, customers and average order with the preceding 30 days. Its charts show weekly revenue and orders by status. The Stock alerts plugin places the low-stock count at the end of the sidebar and offers admins a CSV download.
 
-Users can reset passwords, change verified email addresses and edit profiles. They can enable authenticator apps with recovery codes, email codes or passkeys as a second factor. The database notification bell keeps each user's notifications.
+Users can reset passwords, change verified email addresses and edit profiles. They can enable authenticator apps with recovery codes, email codes or passkeys as a second factor. The database notification bell keeps each user's notifications. The profile's AI access section creates expiring personal access tokens and revokes tokens or OAuth connections. The panel registers both stores and its OAuth server. The MCP resource server authenticates credentials and answers `501` to an authenticated call.
 
 ## Running the shop
 
