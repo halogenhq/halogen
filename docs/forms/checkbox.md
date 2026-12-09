@@ -111,6 +111,8 @@ Checkbox::new(Order::gift_wrap).default(true)
 
 Works the starting state out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns a `bool`.
 
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.default_with)
+
 ## Rules
 
 ### `accepted`
@@ -125,7 +127,7 @@ use laravel::auth::Access;
 use serde::{Deserialize, Serialize};
 
 use crate::admin::resources::OrderResource;
-use crate::models::{Order, OrderPolicy, OrderStatus, User};
+use crate::models::{Order, OrderStatus, User};
 
 /// Cancels an open order, once the team has refunded its payment.
 #[derive(Action)]
@@ -147,8 +149,11 @@ impl Action<OrderResource> for CancelOrder {
             .accepted(),))
     }
 
-    async fn authorize(user: &User, order: &Order) -> laravel::Result<Access> {
-        Ok(OrderPolicy::ship(user, order))
+    async fn authorize(_user: &User, order: &Order) -> laravel::Result<Access> {
+        Ok(match order.status.is_open() {
+            true => Access::allow(),
+            false => Access::deny("Only a pending or processing order is cancelled."),
+        })
     }
 
     async fn handle(
@@ -170,6 +175,8 @@ The modal's **Cancel order** button submits only once the box is checked, and a 
 ### `declined`
 
 Requires the box unchecked, through the `declined` rule. The browser has no constraint for it, so only the server checks.
+
+[`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Checkbox.html#method.declined)
 
 ## Testing
 

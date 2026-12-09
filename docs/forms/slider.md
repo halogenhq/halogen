@@ -87,6 +87,8 @@ error[E0277]: a slider can't write a column of type `String`
 
 The lowest value, 0 unless set, which the server requires too. It is written in the column's own number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. A `Decimal` column takes its bounds as `f64`.
 
+[`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.min_value)
+
 ### `max_value`
 
 The highest value, 100 unless set, which the server requires too.
@@ -109,6 +111,8 @@ Slider::new(Customer::discount).min_value(0).max_value(30)
 
 How far each move carries the thumb, counted from the lowest value, such as `5` for 0, 5, 10 and so on. Only the slider keeps to it: the server checks the bounds, not the step, so a value sent by hand between steps is saved.
 
+[`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.step)
+
 ## Ranges
 
 On a `Json<[T; 2]>` column, the slider picks a range. It has one thumb for the low end and one for the high end, which screen readers announce as the field's low and high ends, and it writes the pair as a JSON array, as `[10, 40]`.
@@ -126,7 +130,7 @@ Slider::new(Product::stock_levels).max_value(200).step(10)
 # fn main() {}
 ```
 
-The server refuses a pair with an end out of bounds, with "The stock levels field must be a range within 0 and 200.", and a pair whose low end lies above its high end, with "The stock levels field's low end must not be above its high end." On a nullable column, an empty value shows the thumbs at the bounds until the user moves one.
+The server refuses a pair with an end out of bounds: "The stock levels field must be a range within 0 and 200." It refuses a pair whose low end lies above its high end too: "The stock levels field's low end must not be above its high end." On a nullable column, an empty value shows the thumbs at the bounds until the user moves one.
 
 ## Testing
 

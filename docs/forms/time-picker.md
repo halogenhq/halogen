@@ -110,17 +110,25 @@ TimePicker::new(Order::deliver_after).default(civil::time(17, 0, 0, 0))
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default)
+
 ### `default_with`
 
 Works the starting time out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns a `civil::Time`.
+
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.default_with)
 
 ### `without_seconds`
 
 Picks hours and minutes only, and writes times without seconds. A picker shows seconds unless the panel's [form defaults](field-basics.md) leave them out, as Shop's do.
 
+[`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.without_seconds)
+
 ### `seconds`
 
 Shows the seconds on a panel whose form defaults leave them out.
+
+[`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.seconds)
 
 ## Bounds
 
@@ -128,9 +136,13 @@ Shows the seconds on a panel whose form defaults leave them out.
 
 Rejects times before this one, which the picker doesn't offer either. Each call adds a bound, so the latest one holds. A time before it fails with "The deliver after field must be a time after or equal to 08:00:00."
 
+[`min_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.min_time)
+
 ### `max_time`
 
 Rejects times after this one, as `min_time` rejects those before it. Each call adds a bound, so the earliest one holds.
+
+[`max_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.max_time)
 
 ### `minutes_step`
 
@@ -148,9 +160,13 @@ TimePicker::new(Order::deliver_after).minutes_step(15)
 # fn main() {}
 ```
 
+[`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.minutes_step)
+
 ### `native`
 
 Puts the browser's own time input in place of the segments, drawn and worded by the browser. It keeps the bounds but not the list of stepped times, which the server still checks.
+
+[`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TimePicker.html#method.native)
 
 ## Testing
 

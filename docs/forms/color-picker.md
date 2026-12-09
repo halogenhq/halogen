@@ -128,6 +128,8 @@ ColorPicker::new(Category::color).format(ColorFormat::Oklch)
 
 Adds a slider that makes the color transparent, which the color's text then carries, as `#1d4ed880` or `rgb(29 78 216 / 0.5)`.
 
+[`alpha` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.alpha)
+
 ### `swatches`
 
 Offers these colors under the picker, each one click away, such as the brand's palette. Each is CSS text in the field's notation.
@@ -143,6 +145,8 @@ ColorPicker::new(Category::color).swatches(["#1d4ed8", "#16a34a", "#ea580c"])
 # }
 # fn main() {}
 ```
+
+[`swatches` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.swatches)
 
 ## Values
 
@@ -162,9 +166,13 @@ ColorPicker::new(Category::color).default("#1d4ed8")
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default)
+
 ### `default_with`
 
 Works the starting color out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns the color's text.
+
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default_with)
 
 ## Testing
 

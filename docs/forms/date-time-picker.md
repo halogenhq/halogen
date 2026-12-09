@@ -142,6 +142,8 @@ DateTimePicker::new(Product::sale_starts_at)
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default)
+
 ### `default_with`
 
 Works the value out when the create page opens, from the user who opens it and from the time.
@@ -162,19 +164,27 @@ DateTimePicker::new(Order::placed_at).default_with(|_: &User| Timestamp::now())
 
 A value the column can't hold is a server error when the page opens.
 
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_with)
+
 ## Time
 
 ### `without_time`
 
 Picks a day only, as [`DatePicker`](#datepicker) does.
 
+[`without_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_time)
+
 ### `without_seconds`
 
 Picks hours and minutes only, and writes times without seconds. A picker shows seconds unless the panel's [form defaults](field-basics.md) leave them out; Shop's panel does, with `FormDefaults::new().without_seconds()`, because its orders are placed and shipped to the minute.
 
+[`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.without_seconds)
+
 ### `seconds`
 
 Shows the seconds on one picker of a panel whose form defaults leave them out.
+
+[`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.seconds)
 
 ### `timezone`
 
@@ -221,9 +231,13 @@ DateTimePicker::new(Order::placed_at).min_date(civil::date(2024, 3, 1))
 
 A day outside the bounds fails with "The placed at field must be a date after or equal to 2024-03-01."
 
+[`min_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.min_date)
+
 ### `max_date`
 
 Rejects days after this one, as `min_date` rejects those before it. Each call adds a bound, so the earliest one holds.
+
+[`max_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.max_date)
 
 ### `after_date`
 
@@ -241,13 +255,19 @@ DateTimePicker::new(Product::sale_starts_at).after_date(Date::Now)
 # fn main() {}
 ```
 
+[`after_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_date)
+
 ### `before_date`
 
 Requires a value before now with `Date::Now`, or before today with `Date::Today`, as `after_date` requires one after.
 
+[`before_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before_date)
+
 ### `after`
 
 Requires a date after another date field's value. The other field must be on the form, so that the input holds its value.
+
+[`after` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after)
 
 ### `after_or_equal`
 
@@ -268,13 +288,19 @@ DateTimePicker::new(Product::sale_ends_at).after_or_equal(Product::sale_starts_a
 
 For a start and an end that the user picks together, a [`DateRangePicker`](date-range-picker.md) does this on one calendar.
 
+[`after_or_equal` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.after_or_equal)
+
 ### `before`
 
 Requires a date before another date field's value.
 
+[`before` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before)
+
 ### `before_or_equal`
 
 Requires a date on or before another date field's value.
+
+[`before_or_equal` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.before_or_equal)
 
 ### `disabled_dates`
 
@@ -295,11 +321,15 @@ DateTimePicker::new(Order::shipped_at)
 # fn main() {}
 ```
 
+[`disabled_dates` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.disabled_dates)
+
 ## Steps
 
 ### `hours_step`
 
 Allows only the times whose hour is a multiple of the step, counted in the picker's zone, from 1 to 23. The time input becomes a list of the times the steps allow, in whole minutes, and still shows a stored time that falls between them until the user changes it.
+
+[`hours_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.hours_step)
 
 ### `minutes_step`
 
@@ -320,9 +350,13 @@ DateTimePicker::new(Product::sale_starts_at).minutes_step(15)
 
 A time off the step fails with "The sale starts at field's minutes must be a multiple of 15." An hours or minutes step asks for whole minutes, so a time with seconds fails with "The sale starts at field must be a time in whole minutes."
 
+[`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.minutes_step)
+
 ### `seconds_step`
 
 Allows only the times whose second is a multiple of the step, from 1 to 59, and shows the seconds. A step outside its range, for any unit, stops the panel's boot.
+
+[`seconds_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.seconds_step)
 
 ## Calendar
 
@@ -343,25 +377,37 @@ DateTimePicker::new(Order::shipped_at).first_day_of_week(Weekday::Monday)
 # fn main() {}
 ```
 
+[`first_day_of_week` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.first_day_of_week)
+
 ### `default_focused_date`
 
 Opens an empty picker's calendar on this date rather than today, such as the first day of a sale most of the products join.
+
+[`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.default_focused_date)
 
 ### `close_on_date_selection`
 
 Whether picking a date closes the calendar. It does unless set to `false`, since the time has an input of its own.
 
+[`close_on_date_selection` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.close_on_date_selection)
+
 ### `native`
 
 Puts the browser's own date and time input in place of the calendar and the time input, drawn and worded by the browser. It keeps the bounds, but neither the calendar's options nor the list of stepped times; the server still checks them all.
+
+[`native` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.native)
 
 ### `prefix_icon`
 
 Shows an icon before the input.
 
+[`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.prefix_icon)
+
 ### `suffix_icon`
 
 Shows an icon after the input, before the calendar button.
+
+[`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateTimePicker.html#method.suffix_icon)
 
 ## Testing
 

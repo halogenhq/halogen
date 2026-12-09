@@ -39,7 +39,6 @@ impl OrderResource {
             TextInput::new(Order::number).required().max_length(20).unique(),
             Select::relationship(Order::customer_id, Customer::name)
                 .label("Customer")
-                .searchable()
                 .required(),
             TextInput::new(Order::total).prefix("$").required().min_value(0.0),
             TextInput::new(Order::shipping_country).required().max_length(100),
@@ -96,7 +95,7 @@ error[E0271]: type mismatch resolving `<Customer as HasKey>::Key == String`
 | [`edit_option_form`](#edit_option_form) | | Edits the chosen record in a modal |
 | [`table_select`](#table_select) | a resource type | Picks the record from the related resource's table |
 
-A relationship select also takes the [search, messages and look](select.md#searching) of a `Select`, such as `searchable`, `search_debounce` and `no_search_results_message`, and `Select::belongs_to_many` takes `min_items`, `max_items` and [`max_items_for_processing`](select.md#max_items_for_processing). Every [field option](field-basics.md) applies as well.
+A relationship select always searches on the server, so it needs no `searchable`. It takes a `Select`'s [`search_debounce`](select.md#search_debounce), its [messages](select.md#messages) and its [look](select.md#look), and `Select::belongs_to_many` takes `min_items`, `max_items` and [`max_items_for_processing`](select.md#max_items_for_processing). Every [field option](field-basics.md) applies as well.
 
 ## Select::relationship
 
@@ -114,7 +113,7 @@ Select::relationship(Order::customer_id, Customer::name).label("Customer")
 # fn main() {}
 ```
 
-The first options load when the user opens the select, 50 records ordered by title. As the user types, the server searches the title column and answers with the first 50 matches, so a list of 100,000 customers never reaches the page. When there are more records than one load brings, the list ends with a line such as "Showing 50 of 1,002, type to search", and scrolling to it loads the next 50, which screen readers hear announced.
+The first options load when the user opens the select, 50 records ordered by title. As the user types, the server searches the title column and answers with the first 50 matches, so a list of 100,000 customers never reaches the page. When there are more records than one load brings, the list ends with a line such as "Showing 50 of 1,002, type to search". Scrolling to it loads the next 50, which screen readers hear announced.
 
 Shown read-only, as on a View page, the select displays the chosen record's title.
 
@@ -200,6 +199,8 @@ A tree takes [`modify_query`](#modify_query), [`ignore_record`](#ignore_record) 
 
 Loads the first options as soon as the select shows, rather than when the user first opens it. Use it for a short list, such as a shop's 20 tags, where the wait on opening would be the only wait.
 
+[`preload` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.preload)
+
 ### `modify_query`
 
 Narrows the records that the select offers, and with them what a write may choose. The closure takes the related model's query, already in its resource's scope, and the panel's user.
@@ -233,12 +234,13 @@ Searches these columns of the related model as the user types, in place of the t
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 Select::relationship(Order::customer_id, Customer::name)
-    .searchable()
     .searchable_columns([Customer::name, Customer::email])
 #     ,))
 # }
 # fn main() {}
 ```
+
+[`searchable_columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searchable_columns)
 
 ### `option_label`
 
@@ -257,6 +259,8 @@ Select::relationship(Order::customer_id, Customer::name)
 # fn main() {}
 ```
 
+[`option_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_label)
+
 ### `option_description`
 
 Adds a line of text under each option's label, from its record.
@@ -273,6 +277,8 @@ Select::relationship(Order::customer_id, Customer::name)
 # }
 # fn main() {}
 ```
+
+[`option_description` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_description)
 
 ### `option_image`
 
@@ -293,9 +299,13 @@ Select::relationship(Product::category_id, Category::name)
 # fn main() {}
 ```
 
+[`option_image` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.option_image)
+
 ### `options_limit`
 
 How many records a load or a search brings, 50 unless set. A static select holds all its options on the page, so the limit applies to relationship selects alone.
+
+[`options_limit` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.options_limit)
 
 ### `ignore_record`
 
@@ -315,9 +325,13 @@ Select::tree(Category::parent_id, Category::name, Category::parent_id)
 # fn main() {}
 ```
 
+[`ignore_record` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.ignore_record)
+
 ### `expanded`
 
 Starts a tree with every branch open, rather than only those above the chosen record.
+
+[`expanded` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TreeSelect.html#method.expanded)
 
 ## Creating and editing the related record
 

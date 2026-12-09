@@ -111,6 +111,8 @@ The range is a component of its own rather than a field, so these are all its op
 
 Names the two inputs together, as words or a key of the application's catalog. Without it, the range takes its start column's label, so `sale_starts_at` reads **Sale starts at**.
 
+[`label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.label)
+
 ### `helper_text`
 
 Shows text below the range's inputs.
@@ -129,23 +131,33 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 # fn main() {}
 ```
 
+[`helper_text` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.helper_text)
+
 ## Values
 
 ### `required`
 
 Requires both ends on every page. A range over a start column that isn't an `Option` is required already.
 
+[`required` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.required)
+
 ### `without_time`
 
 Picks days only, for both ends. On two `Timestamp` columns, each day is stored as midnight UTC.
+
+[`without_time` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_time)
 
 ### `without_seconds`
 
 Picks hours and minutes only. The panel's [form defaults](field-basics.md) may leave seconds out already, as Shop's do.
 
+[`without_seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.without_seconds)
+
 ### `seconds`
 
 Shows the seconds on a panel whose form defaults leave them out.
+
+[`seconds` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds)
 
 ### `timezone`
 
@@ -165,15 +177,21 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 # fn main() {}
 ```
 
+[`timezone` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.timezone)
+
 ## Bounds
 
 ### `min_date`
 
 Rejects days before this one at either end.
 
+[`min_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.min_date)
+
 ### `max_date`
 
 Rejects days after this one at either end.
+
+[`max_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.max_date)
 
 ### `after_date`
 
@@ -192,9 +210,13 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 # fn main() {}
 ```
 
+[`after_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.after_date)
+
 ### `disabled_dates`
 
 Strikes these days out of the calendar at either end, and the server refuses them. Each call adds days.
+
+[`disabled_dates` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.disabled_dates)
 
 ## Steps and calendar
 
@@ -202,21 +224,31 @@ Strikes these days out of the calendar at either end, and the server refuses the
 
 Allows only the times whose hour is a multiple of the step, from 1 to 23, at either end.
 
+[`hours_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hours_step)
+
 ### `minutes_step`
 
 Allows only the times whose minute is a multiple of the step, from 1 to 59. Each time input then lists the times the step allows.
+
+[`minutes_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.minutes_step)
 
 ### `seconds_step`
 
 Allows only the times whose second is a multiple of the step, from 1 to 59, and shows the seconds. A step outside its range stops the panel's boot.
 
+[`seconds_step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.seconds_step)
+
 ### `first_day_of_week`
 
 Starts the calendar's weeks on this day, such as `Weekday::Monday`.
 
+[`first_day_of_week` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.first_day_of_week)
+
 ### `default_focused_date`
 
 Opens an empty range's calendar on this date rather than today.
+
+[`default_focused_date` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.default_focused_date)
 
 ## Place and visibility
 
@@ -224,21 +256,31 @@ Opens an empty range's calendar on this date rather than today.
 
 How many columns of its grid the range spans: a number at every container size, or `Responsive` values.
 
+[`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_span)
+
 ### `column_span_full`
 
 Spans every column of its grid.
+
+[`column_span_full` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_span_full)
 
 ### `column_start`
 
 Starts the range at a column of its grid.
 
+[`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_start)
+
 ### `column_order`
 
 Places the range in its grid's order, as on any field.
 
+[`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.column_order)
+
 ### `hidden_on`
 
 Hides the range, and both its ends, on the create, edit or View page.
+
+[`hidden_on` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hidden_on)
 
 ### `visible_when`
 
@@ -257,11 +299,15 @@ DateRangePicker::new(Product::sale_starts_at, Product::sale_ends_at)
 # fn main() {}
 ```
 
+[`visible_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.visible_when)
+
 ### `hidden_when`
 
 Hides the range while a condition holds, as `visible_when` shows it.
 
 A user who may see only one end, through a field's [authorization](field-authorization.md), sees no range at all: it shows only while they see both.
+
+[`hidden_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.DateRangePicker.html#method.hidden_when)
 
 ## Testing
 

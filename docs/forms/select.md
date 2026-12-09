@@ -185,7 +185,7 @@ A value belongs to one option across all the groups.
 
 ### `boolean`
 
-Offers **Yes** and **No** on a `bool` column and sends them as booleans. The labels are the panel's messages `values.true` and `values.false`, so they follow the request's [language](../panels/languages.md). For words of your own, set the options:
+Offers **Yes** and **No** on a `bool` column and sends them as booleans. The labels are the panel's messages `values.true` and `values.false`, so they follow the request's [language](../panels/languages.md).
 
 ```rust,standalone_crate
 # use app::*;
@@ -193,12 +193,13 @@ Offers **Yes** and **No** on a `bool` column and sends them as booleans. The lab
 # use crate::models::{Product};
 # fn form(form: Form<Product>) -> Form<Product> {
 #     form.components((
-Select::new(Product::featured)
-    .options([(true, "On the home page"), (false, "In the catalog only")])
+Select::new(Product::featured).boolean()
 #     ,))
 # }
 # fn main() {}
 ```
+
+For words of your own, set the options instead: `options([(true, "On the home page"), (false, "In the catalog only")])`.
 
 [`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.boolean)
 
@@ -233,7 +234,7 @@ async fn countries_matching(
 Select::new(Order::shipping_country).search_results_using(countries_matching)
 ```
 
-A write keeps its value only when [`option_label_using`](#option_label_using) labels it, so a value that no search returns is the field's error.
+The page never holds the whole list, so the server checks a written value with [`option_label_using`](#option_label_using): a value that it doesn't label is the field's error.
 
 [`search_results_using` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_results_using)
 
@@ -324,6 +325,8 @@ Select::new(Customer::newsletters).enum_options().multiple()
 
 Requires at least this many options, through the `min_items` rule. Only on a list column.
 
+[`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.min_items)
+
 ### `max_items`
 
 Allows at most this many options, through the `max_items` rule. Once the user has chosen that many, the list offers no more. Only on a list column.
@@ -340,9 +343,11 @@ Select::new(Customer::newsletters).enum_options().min_items(1).max_items(2)
 # fn main() {}
 ```
 
+[`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items)
+
 ### `reorderable`
 
-Lets the user put the chosen options in order with buttons that move each one up or down, and writes them in that order. Only on a list column.
+Lets the user put the chosen options in order with buttons that move each one up or down, and writes them in that order. Only on a list column. A [`Select::belongs_to_many`](relationship-select.md#selectbelongs_to_many) shows no buttons, since its join table keeps no order.
 
 ```rust,standalone_crate
 # use app::*;
@@ -363,19 +368,25 @@ Select::new(Customer::newsletters).enum_options().multiple().reorderable()
 
 A request that sends a multiple select more than 500 values is a `422` on the field before the server reads a single one, so a hostile request can't make the server decode a million values. `max_items_for_processing(n)` moves that cap. It is separate from `max_items`, which validates what the user chose.
 
+[`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.max_items_for_processing)
+
 ### `without_max_items_for_processing`
 
 Removes the cap, for a list whose size another rule already bounds.
+
+[`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_max_items_for_processing)
 
 ### `disable_options_when_selected_in_sibling_repeater_items`
 
 In the items of a [`Repeater`](repeater.md), shows the options that another item chose without letting the user pick them again, and refuses a write that picks one option in two items, with the error on the later item. It makes the field `distinct`.
 
+[`disable_options_when_selected_in_sibling_repeater_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_options_when_selected_in_sibling_repeater_items)
+
 ## Searching
 
 ### `searchable`
 
-Adds a search box to the list, which keeps the options whose label holds what the user types. A static select filters in the browser; a relationship select searches on the server.
+Adds a search box to the list, which keeps the options whose label holds what the user types. The search runs in the browser, over the options the page holds. A relationship select needs no `searchable`: it always searches on the server.
 
 ```rust,standalone_crate
 # use app::*;
@@ -406,12 +417,13 @@ Waits until the user's typing pauses for this long before a search goes to the s
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 Select::relationship(Order::customer_id, Customer::name)
-    .searchable()
     .search_debounce(Duration::from_millis(500))
 #     ,))
 # }
 # fn main() {}
 ```
+
+[`search_debounce` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_debounce)
 
 ## Describing options
 
@@ -436,6 +448,8 @@ Select::new(Customer::newsletters)
 
 Set the options first: a pair whose value isn't among them stops the panel's boot with "a description of the `newsletters` select isn't for one of its options".
 
+[`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.descriptions)
+
 ### `icons`
 
 Shows an icon before the labels of some options, as `(value, Icon)` pairs, such as an enum's `icons()` from `#[derive(halogen::HasIcon)]`. Like `descriptions`, it follows the options.
@@ -454,6 +468,8 @@ Select::new(Order::status)
 # }
 # fn main() {}
 ```
+
+[`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.icons)
 
 ### `disable_option_when`
 
@@ -476,6 +492,8 @@ Select::new(Order::status)
 
 A select whose options come from `options_from` can't disable some, since the server loads them for a parent's value; the panel fails to boot when it tries.
 
+[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.disable_option_when)
+
 ## Messages
 
 Each of these replaces the panel's own words for one select. A relationship select takes them too.
@@ -484,9 +502,13 @@ Each of these replaces the panel's own words for one select. A relationship sele
 
 Shows while the first options load.
 
+[`loading_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.loading_message)
+
 ### `searching_message`
 
 Shows while a search runs.
+
+[`searching_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.searching_message)
 
 ### `no_search_results_message`
 
@@ -499,26 +521,33 @@ Shows when a search finds nothing.
 # fn form(form: Form<Order>) -> Form<Order> {
 #     form.components((
 Select::relationship(Order::customer_id, Customer::name)
-    .searchable()
     .no_search_results_message("No customer by that name. Add them from Customers first.")
 #     ,))
 # }
 # fn main() {}
 ```
 
+[`no_search_results_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_search_results_message)
+
 ### `no_options_message`
 
 Shows when the select has no option at all.
 
+[`no_options_message` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.no_options_message)
+
 ### `search_prompt`
 
 Shows while the search box is empty, inviting the user to type.
+
+[`search_prompt` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.search_prompt)
 
 ## Look
 
 ### `without_selectable_placeholder`
 
 On a nullable column, a select offers an empty choice and a clear button. `without_selectable_placeholder()` takes both away, so once the user chooses an option, the field keeps a value.
+
+[`without_selectable_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_selectable_placeholder)
 
 ### `position`
 
@@ -540,13 +569,19 @@ Select::new(Customer::country)
 # fn main() {}
 ```
 
+[`position` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.position)
+
 ### `without_option_label_wrapping`
 
 Cuts an option's label that is wider than the list short on one line, rather than wrapping it.
 
+[`without_option_label_wrapping` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.without_option_label_wrapping)
+
 ### `prefix`
 
 Text before the select, outside its value, as a text input has.
+
+[`prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix)
 
 ### `suffix`
 
@@ -559,20 +594,26 @@ Text after the select.
 # fn form(form: Form<Customer>) -> Form<Customer> {
 #     form.components((
 Select::new(Customer::discount)
-    .options([(0, "None"), (5, "5"), (10, "10"), (15, "15")])
+    .options([(0, "0"), (5, "5"), (10, "10"), (15, "15")])
     .suffix("% off")
 #     ,))
 # }
 # fn main() {}
 ```
 
+[`suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix)
+
 ### `prefix_icon`
 
 An icon before the select, after its prefix.
 
+[`prefix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.prefix_icon)
+
 ### `suffix_icon`
 
 An icon after the select, before its suffix.
+
+[`suffix_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Select.html#method.suffix_icon)
 
 ## Testing
 

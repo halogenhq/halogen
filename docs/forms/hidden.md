@@ -119,9 +119,13 @@ Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
 # fn main() {}
 ```
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default)
+
 ### `default_with`
 
 Works the create page's value out when the page opens, from the user who opens it. The browser still sends it back, so the user can change it; for a value they must not choose, write `fill_on_create`. A value the column can't hold is a server error when the page opens.
+
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_with)
 
 ## Testing
 

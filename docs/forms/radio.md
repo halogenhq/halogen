@@ -135,6 +135,8 @@ Radio::new(Order::shipping_method).enum_options()
 # fn main() {}
 ```
 
+[`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.enum_options)
+
 ### `boolean`
 
 Offers **Yes** and **No** on a `bool` column, labelled with the panel's messages `values.true` and `values.false` in the request's language. For words of your own, write `options([(true, "…"), (false, "…")])`.
@@ -151,9 +153,13 @@ Radio::new(Order::gift_wrap).boolean().label("Gift wrap").inline()
 # fn main() {}
 ```
 
+[`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.boolean)
+
 ### `default`
 
 The option a create page starts with chosen, which a create also writes when its input leaves the field out. A default the column can't hold stops the panel's boot.
+
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default)
 
 ### `default_with`
 
@@ -177,6 +183,8 @@ Radio::new(Order::shipping_method)
 # fn main() {}
 ```
 
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.default_with)
+
 ## Describing and disabling options
 
 ### `descriptions`
@@ -198,6 +206,8 @@ Radio::new(Order::shipping_method)
 # fn main() {}
 ```
 
+[`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.descriptions)
+
 ### `disable_option_when`
 
 Shows the options for which the closure holds without letting anyone choose them, and the server refuses a write that chooses one with a `422`. The closure gets each option's value as text: `"true"` and `"false"` on a `boolean` radio.
@@ -217,19 +227,27 @@ Radio::new(Order::shipping_method)
 # fn main() {}
 ```
 
+[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.disable_option_when)
+
 ## Layout
 
 ### `inline`
 
 Sets the options side by side in a row, rather than one under the other.
 
+[`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.inline)
+
 ### `columns`
 
 Lays the options out in columns, filled row by row. A number keeps each column at least 14 rem wide, so the field's container shows as many as fit and a narrow container shows one; `Responsive` sets the count by container size, as in `Responsive::new(1).at(ContainerSize::Md, 3)`. [Lay out a form](layout.md) explains container sizes.
 
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.columns)
+
 ### `grid_direction`
 
 Fills the columns down each column in turn with `GridDirection::Column`, rather than across with the default `GridDirection::Row`.
+
+[`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Radio.html#method.grid_direction)
 
 ## Testing
 

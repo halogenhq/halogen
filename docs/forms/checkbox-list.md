@@ -137,6 +137,8 @@ CheckboxList::new(Customer::newsletters).enum_options()
 # fn main() {}
 ```
 
+[`enum_options` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.enum_options)
+
 ### `default`
 
 The boxes a create page starts with checked, which a create also writes when its input leaves the field out.
@@ -157,9 +159,13 @@ CheckboxList::new(Customer::newsletters)
 
 A default the list can't hold stops the panel's boot. Without a default, the list starts empty.
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default)
+
 ### `default_with`
 
 Works the checked boxes out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns the values. A value that the list can't hold is a server error when the page opens.
+
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.default_with)
 
 ## Describing and disabling options
 
@@ -182,6 +188,8 @@ CheckboxList::new(Customer::newsletters)
 # fn main() {}
 ```
 
+[`descriptions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.descriptions)
+
 ### `disable_option_when`
 
 Shows the boxes for which the closure holds without letting anyone check them, and the server refuses a write that checks one. The closure gets each option's value as text.
@@ -201,11 +209,15 @@ CheckboxList::new(Customer::newsletters)
 # fn main() {}
 ```
 
+[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.disable_option_when)
+
 ## Counting
 
 ### `min_items`
 
 Requires at least this many checked boxes once any is checked, through the `min_items` rule. Add `required()` to refuse an empty list as well.
+
+[`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.min_items)
 
 ### `max_items`
 
@@ -223,13 +235,19 @@ CheckboxList::new(Customer::newsletters).enum_options().max_items(2)
 # fn main() {}
 ```
 
+[`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.max_items)
+
 ### `max_items_for_processing`
 
 A request that sends a checkbox list more than 500 values is a `422` on the field before the server reads one. `max_items_for_processing(n)` moves that cap; it is separate from `max_items`, which validates the choice.
 
+[`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.max_items_for_processing)
+
 ### `without_max_items_for_processing`
 
 Removes that cap.
+
+[`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.without_max_items_for_processing)
 
 ## Layout
 
@@ -253,21 +271,29 @@ CheckboxList::new(Customer::newsletters)
 
 [Lay out a form](layout.md) explains container sizes.
 
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.columns)
+
 ### `grid_direction`
 
 Fills the columns down each column in turn with `GridDirection::Column`, which keeps an alphabetical list reading downwards. `GridDirection::Row`, across, is the default.
+
+[`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.grid_direction)
 
 ### `searchable`
 
 Adds a search box above the boxes, which keeps those whose label holds what the user types. The search runs in the browser, over the options the page holds.
 
+[`searchable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.searchable)
+
 ### `bulk_toggleable`
 
 Adds a link above the boxes that checks every box, or unchecks them all once they are checked.
 
+[`bulk_toggleable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CheckboxList.html#method.bulk_toggleable)
+
 ## CheckboxList::belongs_to_many
 
-Shows a box for each record of a `#[belongs_to_many]` relation, labelled by a column of the related model, and links the record to the checked ones when it saves, with the relation's `sync` inside the save's transaction.
+Shows a box for each record of a `#[belongs_to_many]` relation, labelled by a column of the related model. The save links the record to the checked ones with the relation's `sync`, inside the save's transaction.
 
 ```rust,standalone_crate
 # use app::*;

@@ -128,11 +128,15 @@ Toggle::new(Product::featured).default_with(|user: &User| user.is_admin())
 # fn main() {}
 ```
 
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.default_with)
+
 ## Look
 
 ### `on_icon`
 
 Shows an icon in the switch while it is on.
+
+[`on_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_icon)
 
 ### `off_icon`
 
@@ -153,9 +157,13 @@ Toggle::new(Product::featured)
 # fn main() {}
 ```
 
+[`off_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_icon)
+
 ### `on_color`
 
 Colors the switch while it is on: `Color::Primary` unless set.
+
+[`on_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.on_color)
 
 ### `off_color`
 
@@ -174,9 +182,13 @@ Toggle::new(Product::featured).on_color(Color::Success).off_color(Color::Danger)
 # fn main() {}
 ```
 
+[`off_color` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.off_color)
+
 ### `inline`
 
 Whether the label sits beside the switch, as it does unless set, or above it with `inline(false)`, where the form's other fields keep their labels. Use `inline(false)` in a grid of fields whose labels line up.
+
+[`inline` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.inline)
 
 ## Rules
 
@@ -184,9 +196,13 @@ Whether the label sits beside the switch, as it does unless set, or above it wit
 
 Requires the switch on, in the browser and through the `accepted` rule on the server, as for agreeing to terms. A toggle can't be both accepted and declined: the panel fails to boot with "the `featured` toggle can't be both accepted and declined".
 
+[`accepted` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.accepted)
+
 ### `declined`
 
 Requires the switch off, through the `declined` rule. The browser has no constraint for it, so only the server checks.
+
+[`declined` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Toggle.html#method.declined)
 
 ## Testing
 

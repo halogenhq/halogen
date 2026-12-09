@@ -141,13 +141,19 @@ ToggleButtons::new(Order::gift_wrap).boolean().grouped()
 # fn main() {}
 ```
 
+[`boolean` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.boolean)
+
 ### `default`
 
 The option a create page starts with chosen, which a create also writes when its input leaves the field out; on a list column, a list of options. A default the column can't hold stops the panel's boot.
 
+[`default` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default)
+
 ### `default_with`
 
 Works the default out when the create page opens, from the user who opens it. The closure takes the panel's user type; a value the column can't hold is a server error when the page opens.
+
+[`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.default_with)
 
 ### `multiple`
 
@@ -168,6 +174,8 @@ ToggleButtons::new(Customer::newsletters)
 # }
 # fn main() {}
 ```
+
+[`multiple` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.multiple)
 
 ## Look
 
@@ -190,13 +198,19 @@ ToggleButtons::new(Order::status)
 # fn main() {}
 ```
 
+[`colors` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.colors)
+
 ### `icons`
 
 Shows an icon on the buttons of some options, as `(value, Icon)` pairs, most often an enum's `icons()` from `#[derive(halogen::HasIcon)]`. Like `colors`, it follows the options.
 
+[`icons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.icons)
+
 ### `tooltips`
 
 Shows a tooltip on the buttons of some options, as `(value, text)` pairs. It follows the options, and it is what [`hidden_button_labels`](#hidden_button_labels) needs.
+
+[`tooltips` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.tooltips)
 
 ### `hidden_button_labels`
 
@@ -220,6 +234,8 @@ ToggleButtons::new(Customer::newsletters)
 # fn main() {}
 ```
 
+[`hidden_button_labels` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.hidden_button_labels)
+
 ### `disable_option_when`
 
 Shows the buttons of the options for which the closure holds without letting anyone press them, and the server refuses a write that chooses one. The closure gets each option's value as text.
@@ -240,19 +256,27 @@ ToggleButtons::new(Order::status)
 # fn main() {}
 ```
 
+[`disable_option_when` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.disable_option_when)
+
 ## Layout
 
 ### `grouped`
 
 Joins the buttons into one segmented control, rather than spacing them apart.
 
+[`grouped` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grouped)
+
 ### `columns`
 
 Lays the buttons out in columns, rather than in a row that wraps. A number keeps each column at least 14 rem wide, so the field's container shows as many as fit; `Responsive` sets the count by container size, as in `Responsive::new(1).at(ContainerSize::Md, 4)`. Shop's order form stacks the statuses in its narrow aside with `columns(1)`.
 
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.columns)
+
 ### `grid_direction`
 
 Fills the columns down each column in turn with `GridDirection::Column`, rather than across with the default `GridDirection::Row`.
+
+[`grid_direction` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.grid_direction)
 
 ### `size`
 
@@ -274,9 +298,13 @@ ToggleButtons::new(Product::status)
 # fn main() {}
 ```
 
+[`size` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.size)
+
 ### `full_width`
 
 Stretches the buttons to fill the field's width.
+
+[`full_width` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ToggleButtons.html#method.full_width)
 
 ## Testing
 
