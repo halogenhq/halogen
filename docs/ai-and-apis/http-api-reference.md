@@ -64,18 +64,7 @@ A list takes the panel's query string, each value checked against the table's ow
 
 ## Responses
 
-A list's body is the framework's paginator JSON, left as is, with the groups and summaries beside it when asked for. A record's representation is the View page's projection for one record and the table's for a list, narrowed by `visible_to` and `without_fields`, or the type that `representation::<R>()` names:
-
-```json
-{
-  "data": [
-    { "number": "10263", "status": "pending", "total": "129.00", "placed_at": "2026-12-08T14:20:00Z" }
-  ],
-  "current_page": 1,
-  "per_page": 25,
-  "next_page_url": "https://shop.example.com/admin/api/orders?page=2"
-}
-```
+A list's body is the framework's paginator JSON, left as is, with the groups and summaries beside it when asked for. A record's representation is the View page's projection for one record and the table's for a list, narrowed by `visible_to` and `without_fields`, or the type that `representation::<R>()` names. A paginator includes the records under `data` and pagination metadata. The metadata follows the table's pagination mode.
 
 A run of an action answers each record's outcome and the action's data. A [queued action](../actions/queued-actions.md) answers `202 Accepted` with `Location: {panel}/api/runs/{id}`, which reports the batch's status and, once it ends, its outcome.
 
@@ -93,18 +82,7 @@ A record carries its version token as its `ETag`, and a `GET` with `If-None-Matc
 
 ## Errors
 
-Every error is `application/problem+json` (RFC 9457). A validation failure is a `422` whose `errors` list holds one entry per failed input, each with a JSON Pointer to it, or a general entry when no input fits:
-
-```json
-{
-  "type": "about:blank",
-  "title": "Unprocessable Content",
-  "status": 422,
-  "errors": [
-    { "pointer": "/shipping_country", "detail": "The shipping country field is required." }
-  ]
-}
-```
+Every error is `application/problem+json` (RFC 9457). A validation failure is a `422` whose `errors` list holds one entry per failed input. Each entry identifies its input with a JSON Pointer, such as `/shipping_country`, and carries the validation message. A failure that belongs to no input has a general entry.
 
 | Status | When |
 |---|---|

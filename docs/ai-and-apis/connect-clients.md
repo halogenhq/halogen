@@ -28,13 +28,17 @@ Start with **Read**. A client that later needs to write asks for the wider scope
 
 ## Connect Claude
 
-In Claude on the web or the desktop app, open **Settings**, then **Connectors**, and choose **Add custom connector**:
+In Claude, open the **Connectors** directory and choose **Add**, then **Add custom connector**:
 
-1. Name it, such as "Shop", and enter the server's URL.
-2. With OAuth, leave the client ID and secret empty, so Claude registers itself with the panel's authorization server. With a token, add the `Authorization` header with `Bearer` and the token under the dialog's request headers.
-3. Choose **Connect**. With OAuth, the panel's consent page opens: sign in, narrow the scopes and resources, and choose **Allow**.
+1. Enter `https://shop.example.com/admin/mcp` and name the connector **Shop**.
+2. Choose **OAuth** or **Sign in now**. Keep detected settings unless your server requires different ones.
+3. Choose **Add**, then **Connect** if offered. Sign in on the panel's consent page and approve the scopes you need.
 
-On Team and Enterprise plans, an owner adds the connector for the organization, and each member then connects with their own account, so each acts as themselves. A connector's authentication can't be edited after it's added: remove it and add it again. Claude's [custom connectors guide](https://claude.com/docs/connectors/custom/remote-mcp) has the current dialog.
+For a personal token, choose **API key** where offered, or **No sign-in** with a request header. For an `Authorization` request header, enter the complete value `Bearer <token>`. If the dialog instead offers **Send as: Authorization: Bearer**, enter the token alone.
+
+On Team and Enterprise plans, an owner adds the connector in organization settings. Use OAuth so each member signs in as themselves. A fixed header credential is shared by everyone using that connector and acts as the token's owner.
+
+Remove and add a connector again to change its authentication. Anthropic's [custom connector instructions](https://claude.com/docs/connectors/custom/add-unlisted) describe the dialogs.
 
 ## Connect Claude Code
 
@@ -63,27 +67,15 @@ ChatGPT connects to custom MCP servers through OAuth, so the panel's server need
 
 1. Open ChatGPT's [plugins page](https://chatgpt.com/plugins), choose the plus button, then **Add custom MCP server**.
 2. Name it and enter the server's URL under **Connection**.
-3. Choose OAuth. ChatGPT identifies itself with a Client ID Metadata Document, which the panel's server accepts with no setup, or with Dynamic Client Registration where the server offers it.
+3. Choose OAuth, then CIMD for a Client ID Metadata Document. The panel accepts it without pre-registering a client. DCR is another option when enabled on the panel.
 4. Accept the warning and choose **Create as a plugin**, then sign in on the panel's consent page.
+5. Install the resulting plugin and select it with `@` in a conversation.
 
-ChatGPT asks you before each call of a tool that isn't marked read-only. Halogen marks its read tools with `readOnlyHint`, so listing orders runs at once, and shipping one asks you first, in ChatGPT and again through the panel's own confirmation when the action requires it. OpenAI's [developer mode guide](https://developers.openai.com/api/docs/guides/developer-mode) has the current steps and the plans that offer them.
+Workspace permissions govern whether you can add and use the plugin. Halogen still requires its own confirmation for deletes and actions that require it. OpenAI's [custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes installation and authentication.
 
 ## Connect VS Code
 
-GitHub Copilot in VS Code reads MCP servers from `.mcp.json` at the workspace's root. With OAuth, the URL is enough:
-
-```json {title=".mcp.json"}
-{
-  "mcpServers": {
-    "shop": {
-      "type": "http",
-      "url": "https://shop.example.com/admin/mcp"
-    }
-  }
-}
-```
-
-When the server answers that it needs sign-in, choose **Authenticate** among the server's actions, and finish on the panel's consent page. With a token, send it from an environment variable, never as text in a shared file:
+For GitHub Copilot in VS Code, use the portable configuration in `.mcp.json` at the workspace's root. With OAuth, the URL is enough:
 
 ```json {title=".mcp.json"}
 {
@@ -91,17 +83,32 @@ When the server answers that it needs sign-in, choose **Authenticate** among the
     "shop": {
       "type": "http",
       "url": "https://shop.example.com/admin/mcp",
-      "headers": { "Authorization": "Bearer ${SHOP_MCP_TOKEN}" }
+      "tools": ["*"]
     }
   }
 }
 ```
 
-VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) lists the other files and fields.
+Open **MCP: List Servers**, select the server in your session and complete its sign-in flow in the browser. With a token, send it from an environment variable, never as text in a shared file:
+
+```json {title=".mcp.json"}
+{
+  "mcpServers": {
+    "shop": {
+      "type": "http",
+      "url": "https://shop.example.com/admin/mcp",
+      "headers": { "Authorization": "Bearer ${SHOP_MCP_TOKEN}" },
+      "tools": ["*"]
+    }
+  }
+}
+```
+
+The portable format uses `mcpServers` and `${NAME}` variables. Editor-managed `.vscode/mcp.json` uses `servers` and `${env:NAME}` instead. VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) lists the other files and fields.
 
 ## Check the connection
 
-Ask the client what the shop holds. It calls `describe-resources`, which answers with the resources your grant reaches: orders, products and categories in Shop, and never customers, whose `McpAccess` is `none()`. Then ask for "the pending orders, oldest first"; the client calls `list-records` with the orders' `pending` filter and a sort.
+Ask the client what the shop holds. It calls `describe-resources`, which answers with the resources your grant reaches. With the [server guide's configuration](mcp-server.md#choose-what-each-resource-exposes), customers are absent because their `McpAccess` is `none()`. Then ask for "the pending orders, oldest first"; the client calls `list-records` with the `pending` list tab and a sort.
 
 ## Troubleshooting
 

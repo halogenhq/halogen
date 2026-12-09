@@ -20,7 +20,7 @@ Before you start: [Set up broadcasting](set-up.md), so the panel has a Reverb co
 
 A resource's list is live as soon as the panel broadcasts, with no option on the table. When another user creates, updates, deletes or runs an action on one of its records, the list doesn't move its rows: it shows a pill that counts the changes, **3 updated · Refresh**, and **Refresh** reloads the records, their row actions and their groups. The rows stay where they are under the pointer, so nobody marks the wrong order as shipped because the list shifted.
 
-The list gathers changes for two seconds before it counts them, so a bulk action that ships 40 orders adds one burst, not 40 reloads. Each reload is a partial reload of the list's own props, run as the viewing user with the resource's query scope, projection and policies, and it keeps the search, sort, filters, tab and page.
+The pill counts distinct changed records. Reloads are throttled to two seconds, so a bulk action coalesces reloads during the burst. Each reload is a partial reload of the list's own props, run as the viewing user with the resource's query scope, projection and policies, and it keeps the search, sort, filters, tab and page.
 
 ## Refresh a list at once
 
@@ -33,7 +33,11 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Order, OrderPolicy};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((TextInput::new(Order::number).required().max_length(20),))
@@ -45,18 +49,18 @@ impl OrderResource {
                 TextColumn::new(Order::number).prefix("#").searchable(),
                 TextColumn::new(Order::status).badge(),
             ))
-            // The team ships from this list together, so each sees the others' shipments go.
+            // The team ships from this list together, and each sees the others' work go.
             .auto_refresh()
     }
 }
 # fn main() {}
 ```
 
-It takes effect in a panel that broadcasts. Without a Reverb connection, the list polls as below.
+It takes effect in a panel that broadcasts. Without a configured Reverb connection, the list polls as below. A disconnected socket alone does not enable this fallback.
 
 ## Poll where no broadcaster reaches
 
-A live list in a panel that no Reverb server reaches polls its records every 15 seconds, so development with `BROADCAST_CONNECTION=log` still shows others' work. `Table::poll` sets a list's own interval, for data that changes without the panel's writes, such as stock levels that the warehouse's system updates:
+A list in a broadcasting panel without a configured Reverb connection polls its records every 15 seconds, so development with `BROADCAST_CONNECTION=log` still shows others' work. `Table::poll` sets a list's own interval, for data that changes without the panel's writes, such as stock levels that the warehouse's system updates:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -127,7 +131,11 @@ use halogen::{Badge, Color};
 
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
     async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
         let pending = Self::scoped_query(user)?
@@ -154,7 +162,7 @@ Each user's badge counts what their own scope lets them see, since the reload ru
 
 The panel broadcasts only its own writes. Shop's storefront writes orders outside the panel, at checkout, so the Orders list doesn't hear of a new order until it reloads. `Table::live_on::<E>(channel)` makes the list listen on a broadcast event that your application dispatches, on that event's channel, beside the resource's own:
 
-```rust,ignore {title="src/events.rs"}
+```rust,standalone_crate {title="src/events.rs"}
 use laravel::event::Event;
 
 /// A customer placed an order at the storefront's checkout.
@@ -163,15 +171,23 @@ use laravel::event::Event;
 pub struct OrderPlaced {
     pub order_id: i64,
 }
+# fn main() {}
 ```
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
+use halogen::table::{Table, TextColumn};
+
+use crate::events::OrderPlaced;
+use crate::models::Order;
+
 fn table(table: Table<Order>) -> Table<Order> {
     table
         .columns((TextColumn::new(Order::number), TextColumn::new(Order::status).badge()))
         .live_on::<OrderPlaced>("storefront.orders")
 }
 ```
+
+Authorize `storefront.orders` in your application's broadcast channel definitions for the users allowed to read orders.
 
 The `#[halogen::resource]` macro reads the table's `live_on` events, and the list's live props listen on their channels too, so a new order counts in the pill, or refreshes the list with `auto_refresh`. The list still reloads its records as each user, so keep the event to IDs, as the panel's own `RecordsChanged` does: everyone on the channel receives its payload.
 

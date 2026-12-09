@@ -14,7 +14,7 @@ roadmap: [P56]
 
 Give the shop's team a chat beside every page: "which orders from Canada are still pending?" answers with the orders table, and "ship the three oldest" asks for approval before it runs.
 
-Before you start: the assistant calls the [MCP server's tools](mcp-tools.md) in the process, so each resource's `McpAccess` decides what it reaches. Read [Serve an MCP server](mcp-server.md) first.
+Before you start: the assistant calls the [MCP server's tools](mcp-tools.md) in the process, so each resource's `McpAccess` decides what it reaches. Use the resource exposure in [Serve an MCP server](mcp-server.md#choose-what-each-resource-exposes) to allow the order actions.
 
 ## Turn it on with your provider
 
@@ -23,20 +23,28 @@ Before you start: the assistant calls the [MCP server's tools](mcp-tools.md) in 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::assistant::Assistant;
+use halogen_react::React;
+
+use crate::admin::resources::{OrderResource, ProductResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .resource::<OrderResource>()
+        .resource::<ProductResource>()
         .assistant(Assistant::new())
 }
 ```
 
 ```ini {title=".env"}
 HALOGEN_ASSISTANT_PROVIDER=anthropic
-HALOGEN_ASSISTANT_MODEL=claude-sonnet-4-5
+HALOGEN_ASSISTANT_MODEL=<model-id>
 HALOGEN_ASSISTANT_KEY=sk-ant-...
 ```
 
-`HALOGEN_ASSISTANT_PROVIDER` takes `anthropic`, `openai`, `gemini`, `mistral`, `ollama` or `openai-compatible`, and `HALOGEN_ASSISTANT_URL` points at a self-hosted or compatible endpoint. Without a provider and a key, the assistant's route and button don't exist, so an application can ship the call and leave the assistant off where no key is set. Halogen ships no key, no proxy and no service of its own: the provider is yours, and so is its bill.
+Set `HALOGEN_ASSISTANT_MODEL` to a model ID available to your provider account. `HALOGEN_ASSISTANT_PROVIDER` takes `anthropic`, `openai`, `gemini`, `mistral`, `ollama` or `openai-compatible`, and `HALOGEN_ASSISTANT_URL` points at a self-hosted or compatible endpoint. Without a provider and a key, the assistant's route and button don't exist, so an application can ship the call and leave the assistant off where no key is set. Halogen ships no key, no proxy and no service of its own: the provider is yours, and so is its bill.
 
 In a panel with [tenants](../panels/tenancy.md), `Assistant::provider_using(|tenant| ..)` chooses the provider per tenant, so each store can bring its own key.
 
@@ -69,7 +77,7 @@ What you share stays the conversation's as you move on: share five pending order
 The assistant renders what your application declares, never layouts or code of the model's:
 
 - **Tables.** `render-table` names a resource and, from its table's own whitelists, filters, search, sort, group and columns. The server fetches the rows through the table's scoped query for you, and the table in the chat pages, sorts and filters with no further call to the model.
-- **Widgets.** `Assistant::widgets([..])` lists the [widgets](../dashboards-and-widgets/index.md) the chat may show, and `render-widget` names one with its typed filters, validated on the server. A widget not listed, or filters outside its schema, is a tool error. "How did revenue go this quarter?" shows `RevenuePerWeek` with its filters.
+- **Widgets.** `Assistant::widgets([..])` lists the [widgets](../dashboards-and-widgets/index.md) the chat may show, and `render-widget` names one with its typed filters, validated on the server. A widget not listed, or filters outside its schema, is a tool error. "Show weekly revenue" can display Shop's `RevenuePerWeek` widget. Its declared filters determine what the assistant may request.
 - **Prepared data.** `render-data` shows rows or figures that the model computed in the same table and stat components, labelled as prepared by the assistant, with no live link and no actions.
 
 ## Suggest edits to a form
@@ -82,7 +90,7 @@ On an edit page whose form you've shared, `suggest-edits` proposes values for it
 
 In a [discussion](../realtime-and-collaboration/discussions.md), mention the assistant, or turn on **Ask the assistant** in the composer, which shows that the message goes to it before you send. It receives your message and the earlier messages of the thread that you may read, and acts as you, never with another participant's permissions.
 
-A reply it posts in the discussion uses only what the discussion's readers may read: the record's View projection by default. A table it posts resolves for each reader, so each sees only the rows their own scope allows. Anything beyond that, it answers privately in your own sheet.
+A reply it posts in the discussion uses only what the discussion's readers may read: the record's View projection by default, with `Discussion::agent_reads(..)` adding the reads your application permits. A table it posts resolves for each reader, so each sees only the rows their own scope allows. Anything beyond that, it answers privately in your own sheet.
 
 ## Limit cost and abuse
 
@@ -114,7 +122,10 @@ The provider receives Halogen's instructions, the descriptions of the resources 
 
 ```rust,ignore {title="tests/assistant.rs"}
 let assistant = fake_assistant()
-    .reply_with_tool_call("list-records", json!({ "resource": "orders", "filters": { "status": "pending" } }))
+    .reply_with_tool_call(
+        "list-records",
+        json!({ "resource": "orders", "read": "pending" }),
+    )
     .then_text("There are 12 pending orders.");
 ```
 

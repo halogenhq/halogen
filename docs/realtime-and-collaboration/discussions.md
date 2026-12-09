@@ -17,56 +17,21 @@ Before you start: the panel needs [database notifications](../notifications/data
 
 ## Keep the messages
 
-`laravel halogen:install --discussions` writes the discussions' model to `src/models/discussion_message.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_discussion_messages`. The model is marked `#[halogen::discussion(user = User)]`, which implements the store's queries for it and lets `User` receive the discussions' notifications:
+`laravel halogen:install --discussions` writes the discussions' model to `src/models/discussion_message.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_discussion_messages`. The model is marked `#[halogen::discussion(user = User)]`, which implements the store's queries for it and lets `User` receive the discussions' notifications. The generated model stores these columns:
 
-```rust,standalone_crate {title="src/models/discussion_message.rs"}
-# mod models {
-#     use laravel::auth::{Authenticatable, RememberToken};
-#     use laravel::hash::PasswordHash;
-#     use laravel::time::Timestamp;
-#     #[laravel::model::model]
-#     #[derive(Authenticatable)]
-#     pub struct User {
-#         pub id: i64,
-#         pub name: String,
-#         pub email: String,
-#         #[serde(skip)]
-#         pub password: PasswordHash,
-#         #[serde(skip)]
-#         pub remember_token: Option<RememberToken>,
-#         pub created_at: Timestamp,
-#         pub updated_at: Timestamp,
-#     }
-# }
-use halogen::json::Value;
-use laravel::db::Json;
-use laravel::model::model;
-use laravel::str::Ulid;
-use laravel::time::Timestamp;
+| Column | Type | Holds |
+|---|---|---|
+| `id` | `Ulid` | The message's identifier |
+| `user_id` | `Option<i64>` | Its author, using Shop's user key type |
+| `panel` | `String` | The panel's path |
+| `context_type`, `context_key` | `String` | The record or page the thread belongs to |
+| `parent_id` | `Option<Ulid>` | The message it replies to |
+| `body` | `String` | Markdown text |
+| `mentions` | `Json<Vec<Value>>` | Mentioned user keys |
+| `edited_at`, `deleted_at` | `Option<Timestamp>` | Editing and deletion times |
+| `created_at` | `Timestamp` | Posting time |
 
-use crate::models::User;
-
-/// A message of the discussion of a record or a page, in Markdown, which may reply to another and
-/// mention members of the team.
-#[model(table = "halogen_discussion_messages")]
-#[halogen::discussion(user = User)]
-pub struct DiscussionMessage {
-    pub id: Ulid,
-    pub user_id: Option<i64>,
-    pub panel: String,
-    pub context_type: String,
-    pub context_key: String,
-    pub parent_id: Option<Ulid>,
-    pub body: String,
-    pub mentions: Json<Vec<Value>>,
-    pub edited_at: Option<Timestamp>,
-    pub deleted_at: Option<Timestamp>,
-    pub created_at: Timestamp,
-}
-# fn main() {}
-```
-
-The author's key is nullable and set to null when the user is deleted, so a discussion outlives the account and shows the message as a **Former user**'s. The context is the resource's slug and the record's key, or the page's slug and, in a panel with tenants, the key of the tenant it's held under. The macro names a missing column, or an author's key that isn't nullable, as it compiles.
+The author's key is nullable and set to null when the user is deleted, so a discussion outlives the account and shows the message as a **Former user**'s. The context is the resource's slug and the record's primary key, or the page's slug and, in a panel with tenants, the key of the tenant it's held under. The macro names a missing column, or an author's key that isn't nullable, as it compiles.
 
 ## Turn discussions on
 
@@ -75,12 +40,14 @@ The author's key is nullable and set to null when the user is deleted, so a disc
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
+use halogen_react::React;
 
 use crate::models::{DatabaseNotification, DiscussionMessage, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .database_notifications::<DatabaseNotification>()
         .discussions::<DiscussionMessage>()
         .broadcasting()
@@ -193,7 +160,7 @@ pub struct OrderPolicy;
 
 #[policy]
 impl OrderPolicy {
-    /// The whole team talks an order over while it's on its way; a closed order's thread is read-only.
+    /// The team talks an open order over; a closed order's thread is read-only.
     pub fn discuss(_user: &User, order: &Order) -> Access {
         if order.status.is_open() {
             Access::allow()
@@ -227,7 +194,7 @@ The **Discussion** button counts the others' messages that the user hasn't seen 
 
 Typing `@` in the composer opens the mention picker, which offers the users who may read the context, by name, eight at a time, the author aside. Each candidate passes the same policy check as a reader, and in a panel with tenants belongs to the discussion's tenant. A message mentions at most 20 users.
 
-A message notifies the users it mentions, and a reply its thread's participants too, each under that check. A mention of anyone else, typed by hand or forged in the request, notifies nobody, and the author reads why under the composer: **Chi Vo wasn't notified, because they can't see this.** An edit notifies only the mentions it added.
+A message notifies the users it mentions, and a reply its thread's participants too, each under that check. A mention of anyone else, typed by hand or forged in the request, notifies nobody, and the author reads why under the composer: **Sam Rivera wasn't notified, because they can't see this.** An edit notifies only the mentions it added.
 
 A notification reads **Sam Rivera mentioned you in 10263**, quotes the start of the message, and its **Open** action leads each reader to the page they reach the discussion on: the record's View page when they may open it, or else its edit page.
 
@@ -240,12 +207,14 @@ Notifications are queued. As each is delivered, the panel checks the user's acce
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::{DiscussionReason, Panel};
+use halogen_react::React;
 
 use crate::models::{DatabaseNotification, DiscussionMessage, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .database_notifications::<DatabaseNotification>()
         .discussions::<DiscussionMessage>()
         .discussion_mail([DiscussionReason::Mention])
@@ -253,23 +222,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-It comes after `discussions`, and a panel that calls it without them fails to boot. The address comes from the user type, through `From<&User> for Address`, as Shop's `User` gives it:
-
-```rust,standalone_crate {title="src/models/user.rs"}
-use laravel::mail::Address;
-
-pub struct User {
-    pub name: String,
-    pub email: String,
-}
-
-impl From<&User> for Address {
-    fn from(user: &User) -> Self {
-        Address::new(&user.email).with_name(&user.name)
-    }
-}
-# fn main() {}
-```
+It comes after `discussions`, and a panel that calls it without them fails to boot. The address comes from the user type through `From<&User> for Address`, which Shop's `User` implements.
 
 Once a notification is stored, the panel queues a `halogen::discussions::SendDiscussionEmail` for it, which holds the user's key and the delivery, never a rendered email. As a worker runs it, it loads the user again, checks again that they may open the panel and read the discussion, and only then renders the email and sends it through the application's mailer. A user who loses access while the email waits gets none. A failed send tries again, check included, up to three attempts, ten seconds and then a minute apart.
 
@@ -283,7 +236,7 @@ In a panel with [tenants](../panels/tenancy.md), a record's discussion is its te
 
 ## See messages as they're posted
 
-In a panel that [broadcasts](set-up.md), each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, carrying the message's ID alone. Each open sheet reloads the discussion as its own user, back to the oldest message it loaded, so an edit or a deletion of an older message shows too. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls.
+In a panel that [broadcasts](set-up.md), each post, edit and delete broadcasts a `DiscussionChanged` on the context's private channel, carrying the message's ID alone. Each open sheet reloads the discussion as its own user, back to the oldest message it loaded, so an edit or a deletion of an older message shows too. A new message from someone else is announced to screen readers. In a panel that doesn't broadcast, an open sheet polls every 10 seconds.
 
 `halogen:prune` deletes the messages of records that were deleted. Otherwise a record's discussion lasts as long as the record.
 
@@ -300,13 +253,14 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn a_mention_notifies_the_admin(app: Application) -> laravel::Result<()> {
-    let (admin, staff) = (User::factory().create().await?, User::factory().staff().create().await?);
+    let admin = User::factory().create().await?;
+    let staff = User::factory().staff().create().await?;
     let order = Order::factory().create().await?;
     let notifications = notification::fake();
 
     app.halogen()
         .post_message::<OrderResource>(
-            order.id,
+            &order.number,
             MessageInput::new("@Olivia, refund or reship?").mention(&admin),
         )
         .acting_as(&staff)

@@ -47,10 +47,10 @@ Every failure answers `invalid_grant` and issues nothing:
 - the header's `typ` is `oauth-id-jag+jwt`;
 - the signature verifies against the issuer's key set, with one of the allowed algorithms, never `none`. The panel fetches the key set with a dedicated HTTP client and caches it;
 - `iss` is the trusted issuer, with its `tenant` claim for an issuer shared by several organizations;
-- `aud` is this panel's authorization server;
+- `aud` is this panel's authorization server's issuer identifier;
 - `client_id` is the client that authenticated at the token endpoint, as registered or by its metadata document;
 - `exp` hasn't passed, and each `jti` is accepted once, remembered until its `exp`;
-- `resource`, when present, is this panel's MCP URL.
+- `resource`, when present, is this panel's MCP URL; when absent, the grant applies to that MCP server, the panel's one resource.
 
 ## Link the user
 
@@ -60,7 +60,7 @@ The issuer and the assertion's `sub` link to an existing user of the panel. The 
 
 The ID-JAG's `scope` is read as the panel's scopes, `read`, `write`, `delete` and `actions`, and unknown ones are dropped. The response names what was granted. The access token is short-lived, its audience is the panel's MCP URL, and it comes with no refresh token: the client asks the IdP for a new ID-JAG.
 
-The user's policies cap whatever the IdP grants. An ID-JAG that carries `write` for a member of the staff still can't delete an order, because `OrderPolicy` lets only admins delete.
+The user's policies cap whatever the IdP grants. An ID-JAG that carries `delete` for a member of the staff still can't delete an order, because `OrderPolicy` lets only admins delete.
 
 ## Revoke a connection
 

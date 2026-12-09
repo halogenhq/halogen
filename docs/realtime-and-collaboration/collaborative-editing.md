@@ -25,8 +25,8 @@ use laravel::model::model;
 use laravel::str::Ulid;
 use laravel::time::Timestamp;
 
-/// The draft of a collaborative field of a record, which its open forms write together until one
-/// of them saves.
+/// The draft of a collaborative field of a record, which its open forms write together
+/// until one of them saves.
 #[model(table = "halogen_collaboration_drafts")]
 #[halogen::collaboration_draft]
 pub struct CollaborationDraft {
@@ -50,12 +50,14 @@ One row holds one field of one record: its panel, resource and key, the field, t
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
+use halogen_react::React;
 
 use crate::models::{CollaborationDraft, User};
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .broadcasting()
         .collaboration_drafts::<CollaborationDraft>()
 }
@@ -70,16 +72,22 @@ The panel fails to boot with a collaborative field and no drafts.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
-use halogen::form::{Form, RichEditor, TextInput, field};
+use halogen::form::{Form, RichEditor, TextInput, ToggleButtons, field};
+use halogen::HasOptions;
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{Product, ProductPolicy};
+use crate::models::{Product, ProductPolicy, ProductStatus};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn form(form: Form<Product>) -> Form<Product> {
         form.components((
             TextInput::new(Product::name).required().max_length(255),
+            ToggleButtons::new(Product::status).options(ProductStatus::options()),
             // Admins write a description together, until the product is archived.
             RichEditor::new(Product::description)
                 .collaborative()
@@ -109,7 +117,7 @@ A user joins the document only when the resource's policy lets them `update` the
 
 The check runs on every sync, every upload of an attachment, and every subscription to the document's channel, so a user who may only read the record, or who doesn't reach it at all, never sees the draft. A user whom the server refuses edits the field alone, as a plain editor, and their save writes it under the form's own conditions.
 
-In the sample above, a product that someone archives freezes its description: from the next sync, nobody joins its draft until the product is active again. Shop's staff read the catalog without writing it, so `ProductPolicy` keeps them out of every product's draft.
+In the sample above, a product that someone archives freezes its description: from the next sync, nobody joins its draft until its status permits editing again. Shop's staff read the catalog without writing it, so `ProductPolicy` keeps them out of every product's draft.
 
 ## Attach images in a shared document
 
@@ -124,6 +132,7 @@ Once a save stores it, the server settles the draft: each image of that save's u
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
+use halogen_react::React;
 use laravel::time::ToSpan;
 
 use crate::models::{CollaborationDraft, User};
@@ -131,6 +140,7 @@ use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .broadcasting()
         .collaboration_drafts::<CollaborationDraft>()
         .collaboration_draft_retention(7.days())

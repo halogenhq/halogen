@@ -30,7 +30,7 @@ use laravel::time::Timestamp;
 
 use crate::models::User;
 
-/// An entry of the shop's activity log: who did what to which record, and which fields changed.
+/// An entry of the shop's activity log: who did what to which record, and what changed.
 #[model(table = "activity_log")]
 #[halogen::activity_log(user = User)]
 pub struct ActivityEntry {
@@ -64,25 +64,24 @@ The migration indexes the panel, resource, record and time for the timeline, the
 
 ## Turn it on
 
-`Panel::activity_log::<ActivityEntry>()` turns the log on. `activity_log_page` adds the Activity page for the users a policy method allows, and `activity_log_retention` sets how long entries stay:
+`Panel::activity_log::<ActivityEntry>()` turns the log on. `activity_log_page` adds the Activity page for the users a policy method allows. `activity_log_retention` sets how long entries stay.
+
+This example declares an admin-only ability beside the panel configuration. You can put it beside `view_panel` in your application's `AdminPolicy` instead:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::Panel;
+use halogen_react::React;
 use laravel::auth::policy;
 use laravel::time::ToSpan;
 
 use crate::models::{ActivityEntry, User};
+use crate::policies::AdminPolicy;
 
-pub struct AdminPolicy;
+pub struct ActivityPolicy;
 
 #[policy]
-impl AdminPolicy {
-    pub fn view_panel(_user: &User) -> bool {
-        true
-    }
-
-    /// Admins review the team's changes and sign-ins.
+impl ActivityPolicy {
     pub fn view_activity(user: &User) -> bool {
         user.is_admin()
     }
@@ -90,8 +89,9 @@ impl AdminPolicy {
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .activity_log::<ActivityEntry>()
-        .activity_log_page(AdminPolicy::view_activity)
+        .activity_log_page(ActivityPolicy::view_activity)
         .activity_log_retention(1.year())
 }
 # fn main() {}
@@ -117,7 +117,7 @@ A resource marked `#[halogen::resource(.., without_activity_log)]` records nothi
 
 ## Read a record's timeline
 
-A record's View page ends with an **Activity** section: its entries, newest first, each with the user's avatar and name, what happened, and the time since, with the exact time in the user's time zone on hover. Under each entry, each changed field shows its label and its values before and after, formatted as the record's field formats them. A secret reads **changed**, and long or rich text folds behind **Show the change**.
+A record's View page ends with an **Activity** section: its entries, newest first, each with the user's avatar and name, what happened, and the time since, with the exact time in the panel's time zone on hover. Under each entry, each changed field shows its label and its values before and after, formatted with the panel's value formatters. A secret reads **changed**, and long or rich text folds behind **Show the change**.
 
 The section loads as it scrolls into view, then 20 entries at a time as the user scrolls on, so a View page that nobody scrolls reads none of the log.
 
@@ -145,10 +145,10 @@ impl OrderPolicy {
 
 ## List the whole log
 
-`activity_log_page(AdminPolicy::view_activity)` adds the Activity page at `{panel}/activity` and an **Activity** item in the navigation, for the users the policy method allows. The page lists the entries newest first:
+`activity_log_page(ActivityPolicy::view_activity)` adds the Activity page at `{panel}/activity` and an **Activity** item in the navigation, for the users the policy method allows. The page lists the entries newest first:
 
 - the time, the user, what happened, the resource and the record;
-- filters by user, resource, event and a range of dates, each taking several values;
+- filters by user, resource and event, each taking several values, and a date range;
 - a search by record key, **Search by record key**;
 - 25 entries a page, with 50 and 100 to choose from. The page counts no entries, and offers the next page while this one is full.
 
@@ -158,37 +158,30 @@ A row links to its record's View page while the record exists and the user may v
 
 ## Place the Activity page's item
 
-The Activity page's item leads the sidebar in no group unless you place it. `NavigationItem::activity()` is that item, which takes a group and a sort like any other in a navigation that `navigation_using` builds:
+The Activity page's item leads the sidebar in no group unless you place it. `NavigationItem::activity()` is that item. Given to `Panel::navigation_item`, it takes the place of the one the panel adds, with a group and a sort like any other item:
 
 ```rust,ignore {title="src/admin/mod.rs"}
-use halogen::{NavigationGroup, NavigationItem, Panel};
+use halogen::{NavigationItem, Panel};
+use halogen_react::React;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .activity_log::<ActivityEntry>()
-        .activity_log_page(AdminPolicy::view_activity)
-        .navigation_using(|builder, _user: &User| {
-            builder.group(
-                NavigationGroup::new(Department::Sales),
-                [
-                    NavigationItem::resource::<OrderResource>(),
-                    NavigationItem::resource::<CustomerResource>(),
-                    NavigationItem::activity().sort(3),
-                ],
-            )
-        })
+        .activity_log_page(ActivityPolicy::view_activity)
+        .navigation_item(NavigationItem::activity().group(Department::Sales).sort(3))
 }
 ```
 
-The item still shows only to the users whom the page's ability allows.
+In a navigation that `navigation_using` builds, the same item goes into a group's items. It still shows only to the users whom the page's ability allows.
 
 ## Record writes made outside the panel
 
 Only the panel dispatches the write events, so the log records only the panel's own writes. A write of a job, a console command or another route leaves no entry. When such a write belongs in a record's history, write its entry through the model's `ActivityLogStore::record`.
 
-Shop pushes a product's price and stock to the storefront's search index after each save, in a job that the resource's `after_save` dispatches. The job knows who saved, and in which panel, from the request's hidden context, which the panel sets and the queued job inherits:
+A job dispatched by a resource's `after_save` inherits the request's hidden context. It can read who saved and in which panel. This job records that a product needs indexing:
 
-```rust,standalone_crate {title="src/jobs/sync_product.rs"}
+```rust,standalone_crate {title="src/jobs/request_product_index.rs"}
 # use app::*;
 use halogen::activity_log::{ActivityLogStore, NewActivity};
 use halogen::events::{ACTOR, PANEL};
@@ -197,21 +190,21 @@ use laravel::queue::{Queueable, job};
 
 use crate::models::ActivityEntry;
 
-/// Sends a saved product to the storefront's search index, and notes it in the product's history.
+/// Records that the storefront search index needs this product.
 #[derive(Queueable)]
-pub struct SyncProduct {
+pub struct RequestProductIndex {
     pub product_id: i64,
 }
 
 #[job]
-impl SyncProduct {
+impl RequestProductIndex {
     async fn handle(self) -> laravel::Result<()> {
         ActivityEntry::record(NewActivity {
             user: laravel::context::get_hidden::<Value>(ACTOR).unwrap_or_default(),
             panel: laravel::context::get_hidden::<String>(PANEL).unwrap_or_default(),
             resource: Some("products".to_owned()),
             record_key: Some(self.product_id.to_string()),
-            event: "synced".to_owned(),
+            event: "index_requested".to_owned(),
             batch: None,
             tenant: None,
             changes: Vec::new(),
@@ -222,7 +215,7 @@ impl SyncProduct {
 # fn main() {}
 ```
 
-An entry under a name that no action of the resource has reads as the name itself: **Synced**. In a panel with tenants, write the tenant's key as text in `tenant`, read from the context the job inherits, so the Activity page keeps the entry to its tenant once the record is gone.
+An entry under a name that no action of the resource has reads as the name itself: **Index requested**. In a panel with tenants, write the tenant's key as text in `tenant`, read from the context the job inherits, so the Activity page keeps the entry to its tenant once the record is gone.
 
 ## Keep the log under tenants
 
@@ -244,7 +237,7 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
-`halogen:prune` reports how many entries it deleted. When the entries can't be deleted, it reports the error, deletes the stale files it prunes anyway, and fails.
+`halogen:prune` reports how many entries it deleted, beside the stale upload files it deletes too. When the entries can't be deleted, it reports the error to the error log, still deletes the files, and fails.
 
 ## Test it
 
@@ -261,8 +254,9 @@ async fn a_new_country_is_in_the_orders_history(app: Application) -> laravel::Re
     let staff = User::factory().staff().create().await?;
     let order = Order::factory().create().await?;
 
+    let input = FormData::new().set(Order::shipping_country, "Canada");
     app.halogen()
-        .update::<OrderResource>(&order.number, FormData::new().set(Order::shipping_country, "Canada"))
+        .update::<OrderResource>(&order.number, input)
         .acting_as(&staff)
         .await
         .assert_redirect();

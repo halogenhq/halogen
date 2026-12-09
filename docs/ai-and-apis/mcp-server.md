@@ -25,7 +25,9 @@ use halogen::Panel;
 use halogen::mcp::Mcp;
 use halogen_react::React;
 
-use crate::admin::resources::{CategoryResource, CustomerResource, OrderResource, ProductResource};
+use crate::admin::resources::{
+    CategoryResource, CustomerResource, OrderResource, ProductResource,
+};
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
@@ -48,32 +50,31 @@ The server's instructions tell the model what the server is, that its tools act 
 
 The server offers eight generic tools, whatever the number of resources: `describe-resources`, `list-records`, `get-record`, `search-records`, `create-record`, `update-record`, `delete-record` and `run-action`. A model reads each resource's shape from `describe-resources` when it needs it, rather than choosing among dozens of per-resource tools. [MCP tools](mcp-tools.md) lists their inputs, outputs and errors.
 
-`tools/list` holds only the tools that the credential's scopes and the user's policies allow, so a read-only token lists the four read tools.
+`tools/list` holds only the tools that the credential's scopes and the user's policies allow, so a read-only token lists only read tools.
 
 ## Choose what each resource exposes
 
 Every resource reads by default: an AI client can describe, list, read and search it under its policies. A resource's `mcp` returns its `McpAccess`, which opts into writes and actions one by one, by type, and keeps fields out:
 
+In Shop's `OrderResource` implementation, add `mcp` beside `form`, `table` and the action registrations:
+
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::mcp::McpAccess;
 
 use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+use crate::models::Order;
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
-impl OrderResource {
-    fn mcp() -> McpAccess<Self> {
-        McpAccess::read()
-            .description("Customers' orders. Ship the paid ones that are still open.")
-            .update()
-            .action::<MarkAsShipped>()
-            .bulk_action::<MarkSelectedAsShipped>()
-            // The customer's notes hold door codes and phone numbers.
-            .without_fields([Order::notes])
-    }
-
-    // form, table and actions as before
+fn mcp() -> McpAccess<Self> {
+    McpAccess::read()
+        .description("Customers' orders. Ship pending or processing orders.")
+        .update()
+        .action::<MarkAsShipped>()
+        .bulk_action::<MarkSelectedAsShipped>()
+        .without_fields([Order::notes])
 }
 ```
+
+This keeps the customer's delivery notes out of the client's results.
 
 | Method | Opens |
 |---|---|
@@ -114,15 +115,9 @@ A list returns the table's projection and a read the View page's, narrowed by `v
 
 ## Confirm destructive work
 
-A delete, and an action whose definition calls `requires_confirmation()` or `destructive()`, doesn't run on the first call. The server answers that it needs the user's input, with a form that names what will change, **Delete 3 orders: #10263, #10264, #10270?**, and one yes-or-no answer. Only the call retried with the user's acceptance and the same arguments runs, within five minutes, for the same user. A declined or cancelled answer ends the call with "cancelled by the user".
+A delete, and an action whose definition calls `requires_confirmation()` or `destructive()`, doesn't run on the first call. The server answers that it needs the user's input, with a form that names what will change, **Delete 3 orders: #10263, #10264, #10270?**, and one yes-or-no answer. Only the call retried with the user's acceptance and the same arguments runs, within five minutes, for the same user. A declined or cancelled answer ends the call with `cancelled by the user`.
 
 A client that can't show such a form gets a link to the panel's own confirmation modal, and the action runs there. A client that can do neither is refused, with that reason.
-
-```rust,ignore {title="src/admin/actions/cancel_order.rs"}
-fn definition(definition: ActionDefinition<Order, ()>) -> ActionDefinition<Order, ()> {
-    definition.icon(Icon::CircleX).destructive()
-}
-```
 
 A token's scope or an OAuth consent is never this confirmation.
 
@@ -132,12 +127,9 @@ An action that runs [in the background](../actions/queued-actions.md) answers wi
 
 ## Expose actions that belong to no resource
 
-`Mcp::action::<A>()` exposes a page's or the panel's own action through `run-action` with no resource, under its own authorization and confirmation:
+`Mcp::action::<A>()` exposes a page's or the panel's own action through `run-action` with no resource, under its own authorization and confirmation.
 
-```rust,ignore {title="src/admin/mod.rs"}
-Panel::new(AdminPolicy::view_panel)
-    .mcp(Mcp::new().action::<RebuildSearchIndex>())
-```
+## Map an action's input for AI clients
 
 `McpAccess::action_with::<A>(|tool| tool.description("..").input::<T>())` gives a resource's action a tool description of its own and a simpler input type `T` that converts into the action's input, validated as both. The action's handler and authorization stay one.
 
@@ -145,7 +137,7 @@ Panel::new(AdminPolicy::view_panel)
 
 In a panel with [tenants](../panels/tenancy.md), the server is served under the tenant, `{panel}/{tenant}/mcp`, with the panel's membership check, and every tool runs under the tenant, so another store's order is "not found". A consent or a token may be limited to some of the user's tenants, and a call under another one is refused.
 
-A [nested resource](../resources/nested-resources.md) takes a required `parent` key in every tool. The parent's `view` is checked first, and a call without a parent is refused, never read as "every parent".
+A [nested resource](../resources/nested-resources.md) takes a required `parent` key in its list, get, create, update, delete and action calls. The parent's `view` is checked first, and a call without a parent is refused, never read as "every parent".
 
 ## Limit the rate
 
@@ -177,7 +169,10 @@ A result carries `structuredContent` that matches the tool's output schema, and 
 app.halogen()
     .mcp(&staff)
     .scopes([Scope::Read])
-    .tool(Tool::ListRecords, json!({ "resource": "orders", "filters": { "status": "pending" } }))
+    .tool(
+        Tool::ListRecords,
+        json!({ "resource": "orders", "read": "pending" }),
+    )
     .await
     .assert_ok();
 ```

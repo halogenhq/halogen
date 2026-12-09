@@ -12,7 +12,7 @@ prerequisites:
 roadmap: [P59]
 ---
 
-Let the warehouse's label printer list the orders to ship and mark them shipped in one call, and let a price comparison site read the catalog, over a JSON API that runs the panel's own rules.
+Let the warehouse's label printer list the orders to ship and mark a selection shipped, and let a price comparison site read the catalog, over a JSON API that runs the panel's own rules.
 
 Before you start: read [AI and APIs](index.md). A script signs in with a [personal access token](access.md) or an OAuth token, as its user.
 
@@ -23,9 +23,15 @@ Before you start: read [AI and APIs](index.md). A script signs in with a [person
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::api::Api;
+use halogen_react::React;
+
+use crate::admin::resources::{OrderResource, ProductResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .resource::<OrderResource>()
         .resource::<ProductResource>()
         .api(Api::new())
@@ -38,23 +44,22 @@ The routes run under the panel's own middleware, without its session, CSRF check
 
 Nothing reaches the API until a resource opens it: a resource's `api` returns its `ApiAccess`, which is `ApiAccess::none()` unless it says otherwise. MCP reads by default because each client asks its user's consent; an API route has no such step, so it opens nothing on its own, reads included.
 
+In Shop's `OrderResource` implementation, add `api` beside its existing form, table and action registrations:
+
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::api::ApiAccess;
 
 use crate::admin::actions::MarkSelectedAsShipped;
+use crate::models::Order;
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
-impl OrderResource {
-    fn api() -> ApiAccess<Self> {
-        ApiAccess::read()
-            .bulk_action::<MarkSelectedAsShipped>()
-            // The customer's notes hold door codes and phone numbers.
-            .without_fields([Order::notes])
-    }
-
-    // form, table and actions as before
+fn api() -> ApiAccess<Self> {
+    ApiAccess::read()
+        .bulk_action::<MarkSelectedAsShipped>()
+        .without_fields([Order::notes])
 }
 ```
+
+The list and individual reads omit the customer's delivery notes.
 
 | Method | Opens |
 |---|---|
@@ -73,32 +78,13 @@ A resource with `read()` alone refuses `POST`, a resource that doesn't call `api
 
 A record's representation is the View page's projection for one record and the table's for a list, narrowed by `visible_to` and `without_fields`. `representation::<R>()` replaces it with a type of yours, built from the record, so the API keeps a stable shape while the panel's table changes:
 
-```rust,ignore {title="src/api/product_feed_item.rs"}
-use schemars::JsonSchema;
-use serde::Serialize;
-
-/// A product as the price comparison site reads it.
-#[derive(Serialize, JsonSchema)]
-pub struct ProductFeedItem {
-    pub sku: String,
-    pub name: String,
-    pub price: String,
-    pub in_stock: bool,
-}
-
-impl From<Product> for ProductFeedItem {
-    fn from(product: Product) -> Self {
-        Self {
-            sku: product.sku,
-            name: product.name,
-            price: product.price.to_string(),
-            in_stock: product.stock > 0,
-        }
-    }
-}
-```
+Define a `ProductFeedItem` representation implementing `Serialize + JsonSchema`, built from the product. It can expose the SKU, name, price and whether stock is positive. Select it inside the product resource's `api`:
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
+use halogen::api::ApiAccess;
+
+use crate::api::ProductFeedItem;
+
 fn api() -> ApiAccess<Self> {
     ApiAccess::read().representation::<ProductFeedItem>()
 }
@@ -108,13 +94,13 @@ fn api() -> ApiAccess<Self> {
 
 ## Run actions
 
-`POST {panel}/api/{resource}/actions/{action}` runs an exposed action on a selection, `{ "keys": [..] }` or `{ "all": true, "filters": {..}, "search": "..", "except": [..] }`, with its input. The response holds each record's outcome and the action's data. The warehouse's script ships every processing order but two in one call:
+`POST {panel}/api/{resource}/actions/{action}` runs an exposed action on a selection, `{ "keys": [..] }` or `{ "all": true, "filters": {..}, "search": "..", "except": [..] }`, with its input. The response holds each record's outcome and the action's data. The warehouse's script ships two selected orders in one call, using their keys from the list response:
 
 ```shell
 curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-shipped \
   -H "Authorization: Bearer $SHOP_API_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"selection": {"all": true, "filters": {"status": "processing"}, "except": ["10263", "10270"]}}'
+  -d '{"selection": {"keys": [42, 43]}, "input": {}}'
 ```
 
 A [queued action](../actions/queued-actions.md) answers `202 Accepted` with a `Location` at `{panel}/api/runs/{id}`, which the user who started it reads for the batch's status and outcome; anyone else gets `404`.
@@ -127,17 +113,20 @@ Writes need the record's current version. A record's `ETag` is its version token
 
 ## Serve a panel with no pages
 
-`Panel::without_ui()` boots a panel with no pages, login, assets or Inertia: only its API, its MCP server, or both. A partner integration at `/partners` might serve the catalog and nothing else:
+`Panel::without_ui()` boots a panel with no pages, login, assets or Inertia: only its API, its MCP server, or both. For example, serve Shop's exposed resources without panel pages:
 
-```rust,ignore {title="src/partners/mod.rs"}
+```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::api::Api;
 
-pub fn panel() -> Panel<User, Partners> {
-    Panel::new(PartnerPolicy::use_api)
-        .id::<Partners>()
-        .path("/partners")
+use crate::admin::resources::{OrderResource, ProductResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
+
+pub fn panel() -> Panel<User> {
+    Panel::new(AdminPolicy::view_panel)
         .without_ui()
+        .resource::<OrderResource>()
         .resource::<ProductResource>()
         .api(Api::new())
 }

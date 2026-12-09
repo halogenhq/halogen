@@ -23,9 +23,14 @@ Before you start: [Serve an MCP server](mcp-server.md). OAuth signs clients in t
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::mcp::Mcp;
+use halogen_react::React;
+
+use crate::models::User;
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .mcp(Mcp::new().oauth())
 }
 ```

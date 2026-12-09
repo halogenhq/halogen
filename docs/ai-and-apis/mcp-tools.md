@@ -25,7 +25,13 @@ A panel's MCP server offers the same eight tools whatever its resources; `descri
 | [`delete-record`](#delete-record) | `delete` | Deletes a record, after the user confirms | `destructiveHint` |
 | [`run-action`](#run-action) | `actions` | Runs an action on a record, a selection or none | `destructiveHint` on a destructive action |
 
-Every tool carries `openWorldHint: false`, since none reaches outside the application. `tools/list` holds only the tools the credential's scopes and the user's policies allow, in this order. A resource that the [server's](mcp-server.md) `McpAccess` doesn't open for a tool is unknown to it, and a resource whose `McpAccess` is `none()` is unknown to every tool.
+Every tool carries `openWorldHint: false`. `run-action` is neither read-only nor idempotent. `tools/list` holds only the tools the credential's scopes and the user's policies allow, in a fixed order. A resource whose [`McpAccess`](mcp-server.md#choose-what-each-resource-exposes) doesn't open a tool is unknown to that tool, and a resource whose `McpAccess` is `none()` is unknown to every tool.
+
+## Transport
+
+The endpoint is `POST {panel}/mcp`. It supports `server/discover` and the initialize-based protocol versions the SDK serves. `GET` and `DELETE` answer `405`. Every result carries `resultType`; list responses carry `ttlMs` and `cacheScope: private`.
+
+The server checks `MCP-Protocol-Version`, `Mcp-Method` and `Mcp-Name` against the request body. A mismatch answers HTTP `400` with protocol error `-32020`. Authentication failures remain HTTP errors, as described below.
 
 ## Results
 
@@ -41,13 +47,13 @@ A text value longer than 2,000 characters is cut, with `truncated: true` beside 
 
 A failure the model can correct is a tool error, `isError: true`, with a message that names what to change. These come back as tool errors:
 
-| Cause | Message |
+| Cause | Response |
 |---|---|
 | A record outside the user's scope or policy | Not found, as the panel's `404` |
 | A field's validation | Each field with its validation message |
 | A stale version token | The record changed since it was read, with the current values the user may see |
 | A rate limit | When to retry |
-| A declined confirmation | Cancelled by the user |
+| A declined confirmation | `cancelled by the user` |
 
 A credential without the scope a tool needs gets `403` with `error="insufficient_scope"` and that scope, at the HTTP level, so the client can ask the user for it. An expired or revoked credential gets `401`.
 
@@ -87,7 +93,7 @@ One record, as its View page shows it to the user.
 | Input | Type | Notes |
 |---|---|---|
 | `resource` | slug | Required |
-| `key` | key | The record's route key, as an order's number |
+| `key` | key | Required: the record's route key, as an order's number |
 | `field` | text | Optional: one field, read whole |
 | `parent` | key | A nested resource's parent |
 
@@ -150,23 +156,14 @@ Runs an action that the resource's `McpAccess` names: a record action on one key
 | `keys` | keys | The records, for a record or bulk action |
 | `selection` | object | `{ "keys": [..] }`, or `{ "all": true, "filters": {..}, "search": "..", "except": [..] }` |
 | `input` | object | The action's input, validated as in its modal |
-| `versions` | object | Each record's version token, for an action that requires one |
 | `relationship` | text | A relation manager's relationship, for attach and detach |
 | `parent` | key | A nested resource's parent, or the relation manager's owner |
 
-A bulk run reaches at most the action's cap of records. Each record is authorized as in the panel, and the result holds each record's outcome and the action's data, not the toast's words. A stale version runs nothing and answers the current values.
+A bulk run reaches at most the action's cap of records. Each record is authorized as in the panel, and the result holds each record's outcome and the action's data, not the toast's words. An action with `requires_version()` also needs each record's version token from `get-record`. A stale version runs nothing and answers the current values.
 
 ## Confirmation
 
-`delete-record`, and `run-action` on an action whose definition calls `requires_confirmation()` or `destructive()`, first answer `resultType: "input_required"` with a form that names what will change and asks one yes-or-no question:
-
-```json
-{
-  "resultType": "input_required",
-  "message": "Delete 3 orders: #10263, #10264, #10270?",
-  "requestState": "eyJ0b29sIjoiZGVsZXRlLXJlY29yZCIs..."
-}
-```
+`delete-record`, and `run-action` on an action whose definition calls `requires_confirmation()` or `destructive()`, first answer `resultType: "input_required"` with a form elicitation and a `requestState`. The form holds a message that names what will change, such as "Delete 3 orders: #10263, #10264, #10270", and one boolean for the user's answer.
 
 The `requestState` is signed with the application key, bound to the user, the tool and its arguments, and valid for five minutes. Only the call retried with the same arguments, the state and the user's acceptance runs. A forged or expired state, or one sent with other arguments, is refused, and a declined or cancelled answer ends the call. A client that can't show a form gets a link to the panel's own confirmation modal, where the action runs; a client that can do neither is refused.
 

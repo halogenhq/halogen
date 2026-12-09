@@ -13,53 +13,59 @@ prerequisites:
 roadmap: [P55]
 ---
 
-A panel's pages aren't the only way into its records. An admin can ask Claude which orders have waited longest, a warehouse script can ship a batch over HTTP, and a member of the staff can ask the panel's own assistant to draft a product's description. Halogen gives each of these a door into the same handlers the pages run, so every rule you wrote for the pages holds for them too.
+AI clients, the panel's assistant and HTTP integrations reach the shop through the same resource handlers as its pages. An order's policy, validation and transaction apply whichever door a caller uses.
 
-## Three doors, one set of handlers
+## The doors share the resource's rules
 
-| Door | Who uses it | Turned on by |
+| Door | Caller | Panel method |
 |---|---|---|
-| [MCP server](mcp-server.md) | AI clients such as Claude, ChatGPT and VS Code | `Panel::mcp(Mcp::new())` |
-| [Assistant](assistant.md) | The panel's users, in a chat beside the page | `Panel::assistant(Assistant::new())` and a provider key |
-| [HTTP API](http-api.md) | Scripts, integrations and other services | `Panel::api(Api::new())` |
+| MCP server | Claude, ChatGPT, VS Code and other AI clients | `mcp(Mcp::new())` |
+| Assistant | A signed-in user chatting beside a page | `assistant(Assistant::new())` |
+| HTTP API | Scripts and integrations | `api(Api::new())` |
 
-A call through any door runs the resource's query scope, its projection, its form's validation, its transaction and hooks, its write events and its activity log. None of them is a second implementation that could drift from the pages: a policy you tighten, or a field you hide with `visible_to`, holds for all three the moment you deploy it.
+For example, expose Shop's resources through MCP:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::mcp::Mcp;
+use halogen_react::React;
+
+use crate::admin::resources::{OrderResource, ProductResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .resource::<OrderResource>()
         .resource::<ProductResource>()
         .mcp(Mcp::new())
 }
 ```
 
-## One access check
+A call runs the resource's query scope, projection, validation, transaction, hooks and write events. The activity log records writes through every door.
 
-What a call may do is the intersection of three things, and nothing widens it:
+## Access is an intersection
 
-1. **The user's policies.** An AI client and a script always act as a user of the panel, never as a service account, and the same policy methods run as on the pages.
-2. **The credential's grant.** A [personal access token](access.md) or an [OAuth](oauth.md) token carries scopes, `read`, `write`, `delete` and `actions`, optionally narrowed to some resources. A grant narrows what the user may do.
-3. **The resource's exposure.** Each resource says what each door reaches: `McpAccess` for AI clients, which reads by default and opts into writes one by one, and `ApiAccess` for the HTTP API, which exposes nothing by default.
+A call needs all three:
 
-A member of the staff whose token reads orders still can't delete one, because `OrderPolicy` lets only admins delete. An admin whose token is read-only can't either, because the grant lacks `delete`.
+1. The resource exposes that operation through `McpAccess` or `ApiAccess`.
+2. The credential grants the required scope: `read`, `write`, `delete` or `actions`, optionally narrowed to resources.
+3. The user's policy permits it, per record where the panel checks per record.
 
-Fields follow the same rule. A list returns the table's projection and a read the View page's, narrowed by `visible_to`, and `without_fields` keeps a field that the user may see away from a door. `PasswordHash` and `Encrypted` values never leave the server.
+MCP reads by default and opts into writes and actions. The HTTP API exposes nothing by default. The assistant uses MCP's resource exposure with all four scopes, under the signed-in user's policies.
 
-## Destructive work asks the user
+A read-only token can't delete an order, even for an admin. A staff token with `delete` can't either, because `OrderPolicy` reserves deletion for admins. Fields hidden with `visible_to` stay hidden, and `without_fields` can withhold a field from a door for every user. Password and encrypted values never leave the server.
 
-A delete, and an action that asks for confirmation or is marked destructive, doesn't run on an AI client's first call. The MCP server answers with a question that names what will change, such as **Delete 3 orders: #10263, #10264, #10270?**, and runs only when the user accepts it, with the same arguments, within five minutes. A consent screen or a token's scope is never that confirmation. The assistant shows the panel's own confirmation modal, and the HTTP API asks for the record's version before it writes.
+## Writes keep their checks and origin
 
-## Every write keeps its origin
+MCP requires the user's confirmation for deletes and actions marked destructive or requiring confirmation. The answer is bound to the user and the call's arguments, valid for five minutes. The assistant asks before every write. The HTTP API uses version preconditions for updates, deletes and actions requiring a version.
 
-The write events carry where a call came from, the panel, an MCP client or the assistant, and the activity log shows it: a timeline reads **Olivia Martin via Claude**. Creating a token, a consent, a step-up to a wider scope and a revocation are security events. Calls are rate-limited per credential and per user, with a smaller budget for writes.
+The activity log records the caller's origin, such as **Olivia Martin via Claude**. Token creation, consent, scope elevation and revocation dispatch security events. Rate limits apply per credential and user, with a smaller budget for writes.
 
 ## Why it works this way
 
-Filament has no MCP server or HTTP API in core: community plugins add them, with rules of their own beside the panel's. Halogen's doors run the panel's own handlers, so the security review of the panel covers them, and a fix lands everywhere at once. Tools are generic, eight of them whatever the panel's size, because models choose worse among dozens of per-resource tools. Record content comes back marked as untrusted data, never as instructions, and no tool runs SQL, code or a URL that a model writes.
+Sharing handlers keeps a policy fix effective across all doors. MCP offers eight generic tools; `describe-resources` supplies each resource's shape when a model needs it. Results mark record content as untrusted data. No tool executes SQL, code or a URL supplied by a model. [One panel, three doors](../core-concepts/three-doors.md) explains the shared handlers.
 
 ## Guides
 

@@ -62,9 +62,9 @@ REVERB_SCHEME=http
 laravel reverb:start
 ```
 
-Each page of the panel carries the key, host, port and scheme, never the secret, and connects with `pusher-js`, which loads only on pages that subscribe. The panel adds the Reverb server's origin to its Content Security Policy's `connect-src`, so you don't write a policy for it. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting.md) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets.md) cover every Reverb setting.
+Each signed-in page of the panel carries the key, host, port and scheme, never the secret, and connects with `pusher-js`, which loads only on pages that subscribe. The panel adds the Reverb server's origin to its Content Security Policy's `connect-src`, so you don't write a policy for it. The framework's [broadcasting guide](https://laravel.com/rust/docs/0.x/broadcasting.md) and [WebSockets guide](https://laravel.com/rust/docs/0.x/websockets.md) cover every Reverb setting.
 
-With any other connection, such as `log` or `discard`, or a Reverb connection without a key, the pages connect to nothing. A list polls every 15 seconds instead, and forms, widgets and badges load with the page.
+With any other connection, such as `log` or `discard`, or a Reverb connection without a key, the pages connect to nothing. A broadcasting panel's list polls every 15 seconds instead, and forms, widgets and badges load with the page.
 
 ## Run a queue worker
 
@@ -85,7 +85,7 @@ The channels are private, and the panel authorizes them at `POST {panel}/broadca
 | `halogen.{panel}.{page}` | The messages of a page's discussion | A user who may open the page |
 | `halogen-user.{key}` | The user's broadcast notifications | The user whose key it is |
 
-`{panel}` is the panel's path without its slashes, `admin` for `/admin`, after its domain when it has one (`ops.example.com;admin`), so two panels that share a path on two hosts broadcast apart. `{resource}` is the resource's slug, with a cluster's `/` written `;`. `{key}` is the record's primary key, which stays the same when a save changes its route key: an order's channel is `halogen.admin.orders.42`, not its number. A record whose key holds a dot or a character that a channel's name can't hold, such as a space, has no channel of its own, and its edit form isn't live.
+`{panel}` is the panel's path without its slashes, `admin` for `/admin`, after its domain when it has one (`ops.example.com;admin`), so two panels that share a path on two hosts broadcast apart. `{resource}` is the resource's slug, with a cluster's `/` written `;`. `{key}` is the record's primary key, which stays the same when a save changes its route key: an order's channel is `halogen.admin.orders.42`, not its number. These channel names omit the transport's `private-` prefix, except for the presence channel shown with `presence-`. A record whose key holds a dot or a character that a channel's name can't hold, such as a space, has no channel of its own, and its edit form isn't live.
 
 ## Broadcast under tenants
 

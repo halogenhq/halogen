@@ -64,7 +64,7 @@ Creating a token asks the user to [confirm their password](../users-and-access/p
 
 A request for a scope or a resource the modal didn't offer, forged or replayed, is refused.
 
-## Set the token's form and lifetime
+## Set the token's prefix and lifetime
 
 A token reads `{prefix}{id}{secret}{checksum}`: the prefix, the row's ID, 40 random characters, and a CRC32 of both. A secret scanner can match the prefix and check the checksum offline, without calling the panel, so a token pasted into a commit can be caught. The panel reads the ID, loads the row, and compares the hash of the secret in constant time.
 
@@ -73,10 +73,18 @@ A token reads `{prefix}{id}{secret}{checksum}`: the prefix, the row's ID, 40 ran
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
 use halogen::mcp::Mcp;
+use halogen_react::React;
 use laravel::time::ToSpan;
+
+use crate::admin::resources::{OrderResource, ProductResource};
+use crate::models::User;
+use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
+        .resource::<OrderResource>()
+        .resource::<ProductResource>()
         .mcp(
             Mcp::new()
                 .token_prefix("shop_")
@@ -106,6 +114,12 @@ A token that lacks a scope gets `403` with `error="insufficient_scope"` and the 
 **Revoke** on the account page ends a token at once: its next call gets `401`. An admin sees and revokes another user's tokens and connected clients from that user's View page, when the user resource's policy allows `revoke_ai_access`:
 
 ```rust,ignore {title="src/policies/user.rs"}
+use laravel::auth::policy;
+
+use crate::models::User;
+
+pub struct UserPolicy;
+
 #[policy]
 impl UserPolicy {
     /// Admins end any colleague's tokens, such as a forgotten one of someone who left.

@@ -24,12 +24,14 @@ The others see the user as their key, name and avatar, and nothing else. The nam
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
 use halogen::{HasLabel, Panel};
+use halogen_react::React;
 
 use crate::models::User;
 use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
+        .renderer::<React>()
         .broadcasting()
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))
 }
