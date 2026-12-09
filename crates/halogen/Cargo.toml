@@ -87,6 +87,9 @@ crc32fast = "1.5.6"
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
+# Verifies an identity provider's ID-JAG against its JWK set, for enterprise-managed authorization, on the
+# pure-Rust crypto that WebAuthn's passkeys already build.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
 # Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
 # resolver, so that the fetch refuses a private, loopback or link-local address.
 tokio = { version = "1.54.1", default-features = false, features = ["net"] }
@@ -99,3 +102,5 @@ features = ["laravel-rust/database-postgres"]
 # A driver for the crate's own tests, which the host picks in an application.
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
+# The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
+p256 = { version = "0.14.0", features = ["pkcs8"] }

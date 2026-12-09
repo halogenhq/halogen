@@ -2328,6 +2328,12 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 }
 
 impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
+    /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
+    /// environment.
+    fn config(&self, config: &mut laravel::config::Config, env: &laravel::config::Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
     /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
         let mut panel = self.with_plugins(Some(app.config()));
