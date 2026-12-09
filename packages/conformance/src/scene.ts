@@ -4,6 +4,7 @@ import type {
     Form,
     Infolist,
     LiveEndpoint,
+    Notification,
     Operation,
     OptionLabels,
     Paginator,
@@ -108,9 +109,15 @@ export type ResourcePageScene = {
 };
 
 /**
+ * The toasts of the notifications that a request sent, in their order, as the page's flash `toasts` carries them to
+ * the page that the request leads to.
+ */
+export type NotificationScene = { toasts: Notification[] };
+
+/**
  * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
  * corpus renders forms, infolists, lists and widgets, and the element cases those, a render hook's components and a
- * custom page. The docs' previews render those, an action's modal and a resource's whole page.
+ * custom page. The docs' previews render those, an action's modal, a resource's whole page and a notification's toast.
  */
 export type Scene =
     | FormScene
@@ -120,7 +127,8 @@ export type Scene =
     | RenderHookScene
     | CustomPageScene
     | ActionScene
-    | ResourcePageScene;
+    | ResourcePageScene
+    | NotificationScene;
 
 /** Unmounts what a mount rendered. */
 export type Unmount = () => void | Promise<void>;

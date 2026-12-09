@@ -385,7 +385,7 @@ fn fence_attributes(meta: &str) -> Option<Vec<(&str, &str)>> {
 /// A sample's `preview` is the alt text of the live preview that the site draws under it, from the scene
 /// that `examples/shop/tests/docs_previews.rs` writes as `<page>/<n>.json`, `n` the sample's place among
 /// its page's fences. Only a compiled `rust,standalone_crate` sample of a form's, a list's, an
-/// infolist's, an action's, a widget's or a resource's page has one.
+/// infolist's, an action's, a widget's, a resource's or a notification's page has one.
 #[test]
 fn every_preview_has_its_scene() {
     let mut problems = Vec::new();
@@ -418,11 +418,19 @@ fn every_preview_has_its_scene() {
                 ));
             } else if !matches!(
                 section,
-                Some("forms" | "tables" | "infolists" | "actions" | "dashboards-and-widgets" | "resources")
+                Some(
+                    "forms"
+                        | "tables"
+                        | "infolists"
+                        | "actions"
+                        | "dashboards-and-widgets"
+                        | "resources"
+                        | "notifications"
+                )
             ) {
                 problems.push(format!(
-                    "{at}: only a form's, a list's, an infolist's, an action's, a widget's or a resource's page \
-                     has a preview"
+                    "{at}: only a form's, a list's, an infolist's, an action's, a widget's, a resource's or a \
+                     notification's page has a preview"
                 ));
             } else if !scene.is_file() {
                 problems.push(format!("{at}: run `cargo test -p halogen-shop --test docs_previews`"));

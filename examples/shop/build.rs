@@ -12,8 +12,11 @@ use std::path::{Path, PathBuf};
 
 use pulldown_cmark::{CodeBlockKind, Event, Parser, Tag, TagEnd};
 use quote::{ToTokens, format_ident};
-use syn::visit::Visit;
-use syn::{Expr, ExprCall, ExprPath, GenericArgument, ImplItem, Item, ItemFn, PathArguments, ReturnType, Stmt, Type};
+use syn::visit::{self, Visit};
+use syn::{
+    Block, Expr, ExprCall, ExprPath, FnArg, GenericArgument, ImplItem, ImplItemFn, Item, ItemFn, Pat, PathArguments,
+    ReturnType, Signature, Stmt, Type,
+};
 
 fn main() {
     println!("cargo::rerun-if-changed=database/migrations");
@@ -128,8 +131,8 @@ fn shown(line: &str) -> &str {
 
 /// What a page's preview draws, from its section: a resource's form on its Edit page (`forms/`), its
 /// list page (`tables/`), its infolist on its View page (`infolists/`), an action's modal open over its
-/// page's header (`actions/`), a widget (`dashboards-and-widgets/`) or a resource's whole page
-/// (`resources/`).
+/// page's header (`actions/`), a widget (`dashboards-and-widgets/`), a resource's whole page
+/// (`resources/`) or a notification's toast (`notifications/`).
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Form,
@@ -138,6 +141,7 @@ enum Kind {
     Action,
     Widget,
     ResourcePage,
+    Notification,
 }
 
 impl Kind {
@@ -149,9 +153,10 @@ impl Kind {
             Some("actions") => Kind::Action,
             Some("dashboards-and-widgets") => Kind::Widget,
             Some("resources") => Kind::ResourcePage,
+            Some("notifications") => Kind::Notification,
             _ => panic!(
-                "docs/{name} has a `preview`, which only the forms, tables, infolists, actions, widgets and \
-                 resources pages draw"
+                "docs/{name} has a `preview`, which only the forms, tables, infolists, actions, widgets, \
+                 resources and notifications pages draw"
             ),
         }
     }
@@ -162,7 +167,9 @@ impl Kind {
             Kind::Form => "form",
             Kind::List => "table",
             Kind::Infolist => "infolist",
-            Kind::Action | Kind::Widget | Kind::ResourcePage => unreachable!("{} has no builder", self.section()),
+            Kind::Action | Kind::Widget | Kind::ResourcePage | Kind::Notification => {
+                unreachable!("{} has no builder", self.section())
+            }
         }
     }
 
@@ -172,7 +179,9 @@ impl Kind {
             Kind::Form => format!("super::form_scene({resource}::form(::halogen::form::Form::new()))"),
             Kind::List => format!("super::list_scene::<{resource}>()"),
             Kind::Infolist => format!("super::infolist_scene::<{resource}>()"),
-            Kind::Action | Kind::Widget | Kind::ResourcePage => unreachable!("{} has no builder", self.section()),
+            Kind::Action | Kind::Widget | Kind::ResourcePage | Kind::Notification => {
+                unreachable!("{} has no builder", self.section())
+            }
         }
     }
 
@@ -184,6 +193,7 @@ impl Kind {
             Kind::Action => "actions",
             Kind::Widget => "dashboards-and-widgets",
             Kind::ResourcePage => "resources",
+            Kind::Notification => "notifications",
         }
     }
 }
@@ -209,6 +219,7 @@ fn preview(name: &str, sample: &str) -> (String, String) {
         Kind::Action => Some(action_call(name, &file)),
         Kind::Widget => Some(widget_call(name, &file)),
         Kind::ResourcePage => Some(resource_page_call(name, &file)),
+        Kind::Notification => Some(notification_call(name, &file)),
         _ => None,
     };
     if let Some(call) = call {
@@ -370,6 +381,125 @@ fn resource_page_call(name: &str, file: &syn::File) -> String {
     format!(
         "super::resource_page_scene::<{resource}>({page:?}, |record| {resource}::form(::halogen::form::Form::new()).format_states(record).unwrap())"
     )
+}
+
+/// The methods that deliver a notification: as a toast on the next page, to a user's stored notifications
+/// or to their open pages.
+const DELIVERIES: &[&str] = &["send", "send_to_database", "broadcast"];
+
+/// The types of a function's parameters that a notification's preview gives their default, as the URL of
+/// an action, which its toast doesn't show.
+const PLAIN: &[&str] = &[
+    "String",
+    "& str",
+    "& 'static str",
+    "i32",
+    "i64",
+    "u32",
+    "u64",
+    "usize",
+    "bool",
+];
+
+/// The scene of the toast of the first notification that the sample builds: `Notification::new(..)` and
+/// its builder's calls, up to the call that delivers it. The notification may read its function's
+/// parameters of plain types, which take their default; one that reads a record, a user, `self` or a
+/// value that its function computes, such as a resource's URL, needs a request or the database, and has
+/// no preview.
+fn notification_call(name: &str, file: &syn::File) -> String {
+    #[derive(Default)]
+    struct First<'a> {
+        function: Option<(&'a Signature, &'a Block)>,
+        found: Option<(&'a Expr, Option<(&'a Signature, &'a Block)>)>,
+    }
+
+    impl<'a> Visit<'a> for First<'a> {
+        fn visit_item_fn(&mut self, function: &'a ItemFn) {
+            let outer = self.function.replace((&function.sig, &function.block));
+            visit::visit_item_fn(self, function);
+            self.function = outer;
+        }
+
+        fn visit_impl_item_fn(&mut self, function: &'a ImplItemFn) {
+            let outer = self.function.replace((&function.sig, &function.block));
+            visit::visit_impl_item_fn(self, function);
+            self.function = outer;
+        }
+
+        fn visit_expr(&mut self, expr: &'a Expr) {
+            if self.found.is_some() {
+                return;
+            }
+            if is_notification(expr) {
+                self.found = Some((expr, self.function));
+                return;
+            }
+            visit::visit_expr(self, expr);
+        }
+    }
+
+    let mut first = First::default();
+    first.visit_file(file);
+    let (notification, function) = first
+        .found
+        .unwrap_or_else(|| panic!("docs/{name}'s sample builds no `Notification::new(..)` to preview"));
+    let notification = notification.to_token_stream().to_string();
+    let reads = |name: &str| {
+        notification
+            .split(|char: char| !char.is_alphanumeric() && char != '_')
+            .any(|word| word == name)
+    };
+    let mut bindings = String::new();
+    if let Some((signature, block)) = function {
+        for statement in &block.stmts {
+            let Stmt::Local(local) = statement else { continue };
+            let pattern = match &local.pat {
+                Pat::Type(typed) => &*typed.pat,
+                pattern => pattern,
+            };
+            if let Pat::Ident(local) = pattern
+                && reads(&local.ident.to_string())
+            {
+                panic!(
+                    "docs/{name}'s notification reads `{}`, which its function computes, and has no preview",
+                    local.ident
+                );
+            }
+        }
+        for input in &signature.inputs {
+            let (parameter, ty) = match input {
+                FnArg::Receiver(_) => ("self".to_owned(), "Self".to_owned()),
+                FnArg::Typed(typed) => match &*typed.pat {
+                    Pat::Ident(pattern) => (pattern.ident.to_string(), typed.ty.to_token_stream().to_string()),
+                    _ => continue,
+                },
+            };
+            if !reads(&parameter) {
+                continue;
+            }
+            assert!(
+                PLAIN.contains(&ty.as_str()),
+                "docs/{name}'s notification reads `{parameter}`, a `{ty}`, which a preview has no value for"
+            );
+            writeln!(bindings, "let {parameter}: {ty} = ::std::default::Default::default();").unwrap();
+        }
+    }
+    format!("{bindings}super::notification_scene({notification})")
+}
+
+/// Whether `expr` builds a notification: `Notification::new(..)`, and its builder's calls before the one
+/// that delivers it.
+fn is_notification(expr: &Expr) -> bool {
+    match expr {
+        Expr::MethodCall(call) => {
+            !DELIVERIES.contains(&call.method.to_string().as_str()) && is_notification(&call.receiver)
+        }
+        Expr::Call(call) => matches!(&*call.func, Expr::Path(path) if {
+            let segments: Vec<String> = path.path.segments.iter().map(|segment| segment.ident.to_string()).collect();
+            segments.ends_with(&["Notification".to_owned(), "new".to_owned()])
+        }),
+        _ => false,
+    }
 }
 
 /// The name of the sample's `#[halogen::resource]` that draws `kind`: one with the kind's builder, or

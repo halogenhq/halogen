@@ -2,8 +2,8 @@
 //! from the pages' own samples: `build.rs` includes each sample whose fence has a `preview`, the `n`th
 //! fenced code block of its page, and its `scene` calls the sample's builder. A scene is what
 //! `@halogenhq/conformance` mounts without a server: a resource's form on its Edit page, its list page,
-//! its infolist, an action's modal open over its page's header, a widget, or a resource's whole page,
-//! over a few of the seed's records, which the site draws with the React renderer under the sample. A
+//! its infolist, an action's modal open over its page's header, a widget, a resource's whole page, or a
+//! notification's toast, over a few of the seed's records, which the site draws with the React renderer under the sample. A
 //! list shows as the server answers it: as it first opens, or once the user sorts or groups it where the
 //! sample's option shows only then.
 //!
@@ -21,7 +21,7 @@ use app::models::{self, Category, Customer, Order, Product, User};
 use halogen::action::Actions;
 use halogen::form::Form;
 use halogen::widgets::{ChartWidget, Stat, StatsOverviewWidget, WidgetContent};
-use halogen::{ModelResource, Resource};
+use halogen::{ModelResource, Notification, Resource, schema};
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 
@@ -672,6 +672,12 @@ fn widget_scene(content: impl Content) -> Value {
     })
 }
 
+/// A notification's toast, as the page's flash `toasts` carries it to the page that the request that sent it
+/// leads to.
+fn notification_scene(notification: Notification) -> Value {
+    json!({ "toasts": [schema::Notification::from(notification)] })
+}
+
 /// A resource's whole `page`, `index`, `create`, `edit` or `view`, with the actions of its header: its list
 /// over its model's sample records, its Edit page of the last, or its View page of the first, which fills
 /// every entry, with the form's states that `form_states` formats.
@@ -754,8 +760,10 @@ fn missing(scene: &Value) -> Vec<String> {
         _ if scene["operation"] == "create" => return Vec::new(),
         _ if scene.get("form").is_some() => (&scene["form"], &scene["record"]),
         _ if scene.get("infolist").is_some() => (&scene["infolist"], &scene["record"]),
-        // An action's modal holds its input's fields, which start empty, and a widget names no record.
-        _ if scene.get("actions").is_some() || scene.get("widgets").is_some() => return Vec::new(),
+        // An action's modal holds its input's fields, which start empty, and a widget and a toast name no record.
+        _ if scene.get("actions").is_some() || scene.get("widgets").is_some() || scene.get("toasts").is_some() => {
+            return Vec::new();
+        }
         _ if scene["resourcePage"] == "create" => return Vec::new(),
         _ if scene["resourcePage"] == "view" && !scene["resource"]["infolist"].is_null() => {
             (&scene["resource"]["infolist"], &scene["record"])

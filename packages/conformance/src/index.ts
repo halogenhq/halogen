@@ -16,6 +16,7 @@ export type {
     InfolistScene,
     ListScene,
     Mount,
+    NotificationScene,
     RenderHookScene,
     ResourcePageScene,
     Scene,

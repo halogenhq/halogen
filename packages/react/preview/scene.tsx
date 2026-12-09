@@ -15,6 +15,7 @@ import type {
     CustomPageScene,
     FormScene,
     ListScene,
+    NotificationScene,
     ResourcePageScene,
     Scene,
 } from '@halogenhq/conformance';
@@ -32,10 +33,12 @@ import { HostElement } from '@/components/host-element';
 import { InfolistRenderer } from '@/components/infolist-renderer';
 import { RelationManagerTable, managerProp } from '@/components/relation-managers/relation-manager-table';
 import { RenderHook } from '@/components/render-hook';
+import { Toaster, toaster } from '@/components/toaster';
 import { Widgets } from '@/components/widgets/widget';
 import AppLayout from '@/layouts/app-layout';
 import { useFormStore } from '@/lib/form-store';
 import { useTranslator } from '@/lib/i18n';
+import { toast } from '@/lib/toast';
 import Create from '@/pages/Resources/Create';
 import Edit from '@/pages/Resources/Edit';
 import Index from '@/pages/Resources/Index';
@@ -90,6 +93,7 @@ export function scenePage(scene: Scene): ScenePage {
 
 /** Draws `scene` on the page that `scenePage` gives it. */
 export function SceneView({ scene }: { scene: Scene }) {
+    if ('toasts' in scene) return <Toasts scene={scene} />;
     if ('actions' in scene) return <ActionPage scene={scene} />;
     if ('resourcePage' in scene) return <ResourcePage scene={scene} />;
     if ('form' in scene) return <FormPage scene={scene} />;
@@ -342,5 +346,36 @@ function ResourcePage({ scene }: { scene: ResourcePageScene }) {
         <AppLayout {...Page.layout(props as never)}>
             <Page {...props} />
         </AppLayout>
+    );
+}
+
+/** The gap between a toast and the edge of the window, `bottom-4` and `top-4` in the toaster's region. */
+const TOAST_INSET = 16;
+
+/**
+ * The scene's toasts, as the page shows those that its flash carries, where the panel places them, over a box as tall
+ * as their stack: the toaster's region is fixed to the window, which is the frame, as tall as what it draws. A preview
+ * shows a toast at rest, so each stays until the reader closes it.
+ */
+function Toasts({ scene: { toasts } }: { scene: NotificationScene }) {
+    const [height, setHeight] = useState(0);
+    useEffect(() => {
+        toasts.forEach((notification) => void toast({ ...notification, duration: 'persistent' }));
+        return () => toaster.dismiss();
+    }, []);
+    useEffect(() => {
+        const measure = () => {
+            const shown = [...document.querySelectorAll<HTMLElement>('[data-slot="toast-content"]')];
+            const tallest = Math.max(0, ...shown.map((content) => content.offsetHeight));
+            setHeight(tallest && tallest + (shown.length - 1) * 12 + 2 * TOAST_INSET);
+        };
+        const observer = new MutationObserver(measure);
+        observer.observe(document.body, { childList: true, subtree: true });
+        return () => observer.disconnect();
+    }, []);
+    return (
+        <div style={{ height }}>
+            <Toaster />
+        </div>
     );
 }
