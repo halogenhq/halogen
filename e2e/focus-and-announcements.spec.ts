@@ -149,8 +149,9 @@ test("a tab's name tells its errors apart from its label", async ({ page, errors
         page.getByRole('tab', { name: 'Profile, 1 error', exact: true }),
         "the tab's name separates its error count",
     ).toBeVisible();
+    // Beats' badge counts the sections that the staff member covers, none yet.
     await expect(
-        page.getByRole('tab', { name: 'Beats', exact: true }),
-        'a tab without errors keeps its label',
+        page.getByRole('tab', { name: 'Beats 0', exact: true }),
+        'a tab without errors keeps its label and its badge',
     ).toBeVisible();
 });
