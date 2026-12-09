@@ -14,7 +14,7 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
     // The browser reports the submit's 403, which the scenario causes.
     errors.allow(/403/);
     await logIn(page, 'viewer@example.com');
-    await page.goto('/admin/website/settings');
+    await page.goto('/admin/forge/website/settings');
 
     await expect(page.getByRole('note'), 'the reason shows above the form').toContainText(
         'Only editors change the settings.',
@@ -28,7 +28,7 @@ test("a viewer reads the settings under the submit policy's reason", async ({ pa
             .split('; ')
             .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
             ?.slice('XSRF-TOKEN='.length);
-        const response = await fetch('/admin/website/settings', {
+        const response = await fetch('/admin/forge/website/settings', {
             method: 'PATCH',
             headers: {
                 Accept: 'application/json',
@@ -53,7 +53,7 @@ test("a host page whose module is missing is the panel's error page", { tag: '@r
         window.e2eDocument = 'kept';
     });
     await sidebar.getByRole('link', { name: 'Calendar' }).click();
-    await page.waitForURL('/admin/calendar');
+    await page.waitForURL('/admin/forge/calendar');
 
     await expect(
         page.getByRole('heading', { name: 'Not found', level: 1 }),

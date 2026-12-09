@@ -1,10 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::User;
+use crate::models::{Publication, User};
 
 /// Where an issue is on its way to the readers.
 #[derive(
@@ -59,6 +59,8 @@ pub enum IssueSection {
 #[model]
 pub struct Issue {
     pub id: i64,
+    /// The title that the issue belongs to.
+    pub publication_id: i64,
     /// The issue's number, which it keeps once created.
     pub number: i32,
     pub subject: String,
@@ -79,6 +81,9 @@ pub struct Issue {
     pub sent_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
 }
 
 halogen::columns!(Issue);
@@ -131,6 +136,7 @@ pub struct IssueFactory;
 impl IssueFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Issue> {
         create!(Issue {
+            publication: Publication::factory(),
             number: fake.unique().number(1..=100_000),
             subject: fake.sentence(),
         })

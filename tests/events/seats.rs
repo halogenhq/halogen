@@ -12,20 +12,23 @@ use laravel::time::{Dates, ToSpan};
 use serde_json::json;
 
 use crate::input;
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn a_capacity_asks_how_many_of_its_seats_the_sponsors_hold(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&organiser)
         .await
         .assert_halogen();
     assert_eq!(create.form_field("reserved_seats")["required"], json!(true));
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "capacity": 40, "reserved_seats": null })))
         .acting_as_staff(&organiser)
         .await
@@ -36,9 +39,11 @@ async fn a_capacity_asks_how_many_of_its_seats_the_sponsors_hold(app: Applicatio
 
 #[laravel::test]
 async fn a_callout_warns_once_the_reserved_seats_reach_the_capacity(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&organiser)
         .await
@@ -63,6 +68,7 @@ async fn a_callout_warns_once_the_reserved_seats_reach_the_capacity(app: Applica
 
 #[laravel::test]
 async fn the_list_colors_a_meetups_capacity_as_the_sponsors_take_its_seats(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let soon = laravel::now().plus(1.day()).timestamp();
     for (title, capacity, reserved_seats) in [
@@ -76,6 +82,7 @@ async fn the_list_colors_a_meetups_capacity_as_the_sponsors_take_its_seats(app: 
     }
 
     app.halogen()
+        .tenant(&forge)
         .sort(Meetup::title, SortDirection::Asc)
         .index::<MeetupResource>()
         .acting_as_staff(&viewer)

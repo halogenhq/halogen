@@ -13,12 +13,14 @@ use serde_json::json;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, draft, new_post, staff};
+use crate::support::{Masthead, draft, forge, new_post, staff};
 
 /// Retitles `post` from the post form, as `editor`.
 async fn retitle(app: &Application, editor: &app::models::User, post: &Post, title: &str) -> laravel::Result<()> {
+    let forge = forge().await?;
     let post = Post::find_or_fail(post.id).await?;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title))
         .acting_as_staff(editor)
         .follow_redirects()
@@ -114,6 +116,7 @@ async fn the_longest_headline_keeps_its_link(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let renamed = draft(&masthead.editor, "Old take").await?;
     retitle(&app, &masthead.editor, &renamed, "New take").await?;
@@ -125,8 +128,9 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
         let slug = title.to_lowercase().replace(' ', "-");
         let refusal =
             format!("The address \"/posts/{slug}\" is an old link that leads to {leads_to}. Choose another title.");
-        let edit = app.halogen().edit_url::<PostResource>(mine.id);
+        let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(mine.id);
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(mine.id, edit_of(&mine).set(Post::title, title))
             .acting_as_staff(&masthead.contributor)
             .from(&edit)
@@ -135,9 +139,10 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
             .assert_halogen()
             .assert_notified(Status::Danger, &refusal);
         app.halogen()
+            .tenant(&forge)
             .store::<PostResource>(new_post(&masthead.contributor, title))
             .acting_as_staff(&masthead.contributor)
-            .from("/admin/posts/create")
+            .from("/admin/forge/posts/create")
             .follow_redirects()
             .await
             .assert_halogen()
@@ -152,11 +157,17 @@ async fn a_writer_takes_no_link_that_leads_elsewhere(app: Application) -> larave
 
 #[laravel::test]
 async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
 
     for (role, user) in masthead.members() {
-        let list = app.halogen().index::<RedirectResource>().acting_as_staff(user).await;
+        let list = app
+            .halogen()
+            .tenant(&forge)
+            .index::<RedirectResource>()
+            .acting_as_staff(user)
+            .await;
         match role {
             Role::Admin | Role::Editor | Role::Viewer => {
                 list.assert_halogen()
@@ -171,6 +182,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     }
 
     app.halogen()
+        .tenant(&forge)
         .store::<RedirectResource>(
             FormData::new()
                 .set(Redirect::from_path, "https://theforge.example/about-us/?ref=footer")
@@ -190,6 +202,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
 
     // An old link is kept as Check a link reads one, by its path, and one path leads one way.
     app.halogen()
+        .tenant(&forge)
         .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput {
             link: "/about-us/".to_owned(),
         })
@@ -201,6 +214,7 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
     for from in ["about-us/", "/rss"] {
         let refused = app
             .halogen()
+            .tenant(&forge)
             .store::<RedirectResource>(
                 FormData::new()
                     .set(Redirect::from_path, from)
@@ -213,13 +227,14 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
         assert!(refused.json()["errors"].get("from_path").is_some(), "{from}");
     }
     app.halogen()
+        .tenant(&forge)
         .store::<RedirectResource>(
             FormData::new()
                 .set(Redirect::from_path, "/sponsors")
                 .set(Redirect::to_path, "/about"),
         )
         .acting_as_staff(&masthead.viewer)
-        .from("/admin/website/redirects")
+        .from("/admin/forge/website/redirects")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -231,10 +246,12 @@ async fn editors_keep_the_links_and_viewers_read_them(app: Application) -> larav
 
 #[laravel::test]
 async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     create!(Redirect::factory() { from_path: "/posts/rust-in-2026", to_path: "/posts/rust-in-2027" }).await?;
     let check = |link: &str, user| {
         app.halogen()
+            .tenant(&forge)
             .call_page_action::<CheckLinkPage, CheckLink>(CheckLinkInput { link: link.to_owned() })
             .acting_as_staff(user)
     };
@@ -260,6 +277,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         );
 
     app.halogen()
+        .tenant(&forge)
         .page::<CheckLinkPage>()
         .acting_as_staff(&masthead.editor)
         .await
@@ -268,6 +286,7 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
         .equals("record.kept", 1);
     for user in [&masthead.author, &masthead.moderator] {
         app.halogen()
+            .tenant(&forge)
             .page::<CheckLinkPage>()
             .acting_as_staff(user)
             .await
@@ -279,12 +298,14 @@ async fn a_readers_link_is_checked_by_its_path(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let lower = create!(Redirect::factory() { from_path: "/posts/pho_bo", to_path: "/posts/beef-noodles" }).await?;
     let upper = create!(Redirect::factory() { from_path: "/Posts/PHO", to_path: "/posts/noodles" }).await?;
     let accented = create!(Redirect::factory() { from_path: "/posts/phở", to_path: "/posts/noodle-soup" }).await?;
     let found = |search: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .index::<RedirectResource>()
             .acting_as_staff(&editor)
@@ -315,6 +336,7 @@ async fn the_old_links_are_searched_and_sorted_as_written(app: Application) -> l
     // By code point: upper case first, and an accented letter after every unaccented one.
     let sorted = app
         .halogen()
+        .tenant(&forge)
         .sort(Redirect::from_path, SortDirection::Asc)
         .index::<RedirectResource>()
         .acting_as_staff(&editor)

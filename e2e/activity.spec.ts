@@ -9,10 +9,10 @@ test.use({ viewport: { width: 1280, height: 640 } });
 test("a post's timeline loads as its section scrolls into view", async ({ page, run }) => {
     await logIn(page);
     const title = `Activity log ${run}`;
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(title);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
     const edit = page.url().split('?')[0];
     await page.getByLabel('Title', { exact: true }).fill(`${title}, revised`);
     await page.getByRole('button', { name: 'Save changes', exact: true }).click();
@@ -37,7 +37,7 @@ test("a post's timeline loads as its section scrolls into view", async ({ page, 
     await audit(page, "the post's timeline");
 
     await logLink.click();
-    await page.waitForURL(/\/admin\/activity\?/);
+    await page.waitForURL(/\/admin\/forge\/activity\?/);
     const entries = records(page.getByRole('table', { name: 'Activity', exact: true }));
     await expect(entries.filter({ hasText: 'Updated' })).toHaveCount(1);
     await expect(entries.filter({ hasText: 'Created' })).toHaveCount(1);

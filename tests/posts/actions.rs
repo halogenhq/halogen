@@ -27,12 +27,14 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -51,14 +53,18 @@ async fn the_list_offers_the_record_actions(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Draft" })
+        .recycle(&forge)
+        .await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
         .acting_as_staff(&editor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -89,14 +95,22 @@ async fn publishing_a_draft_writes_it_and_dispatches_action_ran(app: Application
 
 #[laravel::test]
 async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &author, title: "Reviewed" })
+        .recycle(&forge)
+        .await?;
     let events = event::fake();
 
     // The editor reviews the post in the list, whose row carries the version that Publish sends.
     let list = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -109,21 +123,23 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
 
     // The writer saves a change after the editor opened the post.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post).set(Post::title, "Rewritten").version(reviewed.clone()),
         )
         .acting_as_staff(&author)
-        .from(&app.halogen().edit_url::<PostResource>(post.id))
+        .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(post.id))
         .await
         .assert_redirect();
 
     let publish = |version: Value| {
         app.halogen()
+            .tenant(&forge)
             .versions([(post.id, version)])
             .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
             .acting_as_staff(&editor)
-            .from("/admin/posts")
+            .from("/admin/forge/posts")
             .follow_redirects()
     };
     publish(reviewed)
@@ -149,9 +165,10 @@ async fn publishing_a_post_that_its_writer_changed_since_writes_nothing(app: App
 
 #[laravel::test]
 async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
-    let url = format!("/admin/posts/{}/actions/publish", post.id);
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
+    let url = format!("/admin/forge/posts/{}/actions/publish", post.id);
 
     // Neither a phrase nor a day before the magazine was founded is a time to publish at.
     for published_at in ["next week", "2018-12-31T10:00:00Z"] {
@@ -166,6 +183,7 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
 
     let at: Timestamp = "2026-12-02T10:30:00Z".parse().unwrap();
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: Some(at) })
         .acting_as_staff(&editor)
         .await
@@ -176,15 +194,23 @@ async fn the_modal_input_is_validated_and_typed(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn a_record_that_does_not_offer_the_action_forbids_it(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let contributor = User::factory().contributor().create().await?;
-    let pitched = create!(Post::factory() { user: &contributor }).await?;
-    let published = create!(Post::factory().published() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let pitched = create!(Post::factory() { user: &contributor }).recycle(&forge).await?;
+    let published = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
+        .await?;
     let events = event::fake();
 
     // An editor publishes a contributor's post, and the action hides itself on a published one.
     for (user, key) in [(&contributor, pitched.id), (&editor, published.id)] {
         app.halogen()
+            .tenant(&forge)
             .call_action::<PostResource, Publish>(key, PublishInput { published_at: None })
             .acting_as_staff(user)
             .await
@@ -197,17 +223,23 @@ async fn a_record_that_does_not_offer_the_action_forbids_it(app: Application) ->
 
 #[laravel::test]
 async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let mine = create!(Post::factory() { user: &author }).await?;
-    let theirs = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
+    let theirs = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
-    app.post(format!("/admin/posts/{}/actions/unpublish", mine.id))
+    app.post(format!("/admin/forge/posts/{}/actions/unpublish", mine.id))
         .json(json!({}))
         .acting_as_staff(&author)
         .await
         .assert_not_found();
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, Publish>(theirs.id, PublishInput { published_at: None })
         .acting_as_staff(&author)
         .await
@@ -217,11 +249,13 @@ async fn an_unknown_action_or_a_record_outside_the_scope_is_missing(app: Applica
 
 #[laravel::test]
 async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let editorial = "resource.table.recordActions.2.group.0";
     let change_author = "resource.table.recordActions.2.group.0.group.1";
     let open_original = "resource.table.recordActions.2.group.1";
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -251,14 +285,26 @@ async fn the_row_menu_groups_the_editorial_actions_and_open_original(app: Applic
 
 #[laravel::test]
 async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let contributor = User::factory().contributor().create().await?;
-    let syndicated = create!(Post::factory() { user: &author, canonical_url: "https://example.com/hello" }).await?;
-    let pitched = create!(Post::factory() { user: &contributor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let syndicated = create!(Post::factory() { user: &author, canonical_url: "https://example.com/hello" })
+        .recycle(&forge)
+        .await?;
+    let pitched = create!(Post::factory() { user: &contributor }).recycle(&forge).await?;
 
     // An editor publishes and hands over any post; the original opens only where there is one.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -272,6 +318,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
 
     // An author publishes their own post and hands it to nobody; a contributor waits for an editor.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -279,6 +326,7 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
         .assert_record_action_visible::<Publish>(syndicated.id)
         .assert_record_action_hidden::<ChangeAuthor>(syndicated.id);
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&contributor)
         .await
@@ -290,13 +338,19 @@ async fn each_row_carries_the_states_of_its_actions(app: Application) -> laravel
 
 #[laravel::test]
 async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory().published() { user: &editor, title: "Rust 2027" }).await?;
-    let pinned = create!(Post::factory().published() { user: &editor, featured: true }).await?;
-    let draft = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory().published() { user: &editor, title: "Rust 2027" })
+        .recycle(&forge)
+        .await?;
+    let pinned = create!(Post::factory().published() { user: &editor, featured: true })
+        .recycle(&forge)
+        .await?;
+    let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
     // The trigger reads, draws and colors itself by the post, and a draft has nothing to feature.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -317,9 +371,10 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
         (&pinned, false, "Taken off the home page."),
     ] {
         app.halogen()
+            .tenant(&forge)
             .call_action::<PostResource, Feature>(post.id, ())
             .acting_as_staff(&editor)
-            .from("/admin/posts")
+            .from("/admin/forge/posts")
             .follow_redirects()
             .await
             .assert_halogen()
@@ -331,11 +386,19 @@ async fn one_action_features_a_post_or_unfeatures_it(app: Application) -> larave
 
 #[laravel::test]
 async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory().published() { user: &author }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory().published() { user: &author })
+        .recycle(&forge)
+        .await?;
 
     // The policy's `false` has no words of its own, so the action's fallback tells the writer.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -345,6 +408,7 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
             "An editor features posts on the home page.",
         );
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, Feature>(post.id, ())
         .acting_as_staff(&author)
         .await
@@ -355,15 +419,21 @@ async fn a_writer_learns_who_features_posts(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
         .acting_as_staff(&editor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -384,15 +454,17 @@ async fn changing_the_author_writes_it_and_dispatches_action_ran(app: Applicatio
 
 #[laravel::test]
 async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = create!(User::factory().author() { name: "An Pham" }).await?;
-    let post = create!(Post::factory() { user: &author }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
+    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(post.id, ChangeAuthorInput { user_id: author.id })
         .acting_as_staff(&editor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -404,11 +476,16 @@ async fn handing_a_post_to_the_writer_who_has_it_halts(app: Application) -> lara
 
 #[laravel::test]
 async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
-    app.post(format!("/admin/posts/{}/actions/change-author", post.id))
+    app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
         .json(json!({ "user_id": author.id.to_string() }))
         .acting_as_staff(&editor)
         .await
@@ -419,9 +496,10 @@ async fn the_select_sends_the_users_key_as_text(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn the_new_author_is_one_the_post_forms_author_select_offers(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
-    let url = format!("/admin/posts/{}/actions/change-author", post.id);
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
+    let url = format!("/admin/forge/posts/{}/actions/change-author", post.id);
     let events = event::fake();
 
     app.post(&url)
@@ -443,11 +521,17 @@ async fn the_new_author_is_one_the_post_forms_author_select_offers(app: Applicat
 
 #[laravel::test]
 async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let mine = create!(Post::factory() { user: &author }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, ChangeAuthor>(mine.id, ChangeAuthorInput { user_id: editor.id })
         .acting_as_staff(&author)
         .await
@@ -459,7 +543,7 @@ async fn only_an_editor_hands_a_post_over(app: Application) -> laravel::Result<(
 /// The modal of `action` on the post `key`, as the list asks for it when the modal opens: a partial
 /// reload of its `actionModal` prop, with a footer action's parent `input`.
 fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, input: Option<Value>) -> TestRequest {
-    let mut url = format!("/admin/posts?action={action}&record={key}");
+    let mut url = format!("/admin/forge/posts?action={action}&record={key}");
     if let Some(input) = input {
         let encoded: String = input
             .to_string()
@@ -481,9 +565,10 @@ fn modal(app: &Application, user: &User, version: &str, action: &str, key: i64, 
 
 #[laravel::test]
 async fn change_author_opens_on_the_posts_current_author(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = create!(User::factory().author() { name: "An Pham" }).await?;
-    let post = create!(Post::factory() { user: &author }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
+    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let version = version(&app, &editor).await;
 
     let page = modal(&app, &editor, &version, "change-author", post.id, None).await;
@@ -498,7 +583,7 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
     );
 
     // The modal is the run's: a writer who may not hand the post over gets the run's refusal.
-    let mine = create!(Post::factory() { user: &author }).await?;
+    let mine = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     let version = self::version(&app, &author).await;
     modal(&app, &author, &version, "change-author", mine.id, None)
         .await
@@ -518,12 +603,17 @@ async fn change_author_opens_on_the_posts_current_author(app: Application) -> la
 
 #[laravel::test]
 async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let events = event::fake();
     let precognition = |input: Value| {
-        app.post(format!("/admin/posts/{}/actions/change-author", post.id))
+        app.post(format!("/admin/forge/posts/{}/actions/change-author", post.id))
             .json(input)
             .acting_as_staff(&editor)
             .header("accept", "application/json")
@@ -546,12 +636,16 @@ async fn a_precognition_request_validates_the_input_and_runs_nothing(app: Applic
 
 #[laravel::test]
 async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Draft" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Draft" })
+        .recycle(&forge)
+        .await?;
     let version = version(&app, &editor).await;
     let next_year = Timestamp::now() + (24 * 365).hours();
 
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -591,7 +685,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     .assert_redirect()
     .assert_invalid(&["published_at"]);
 
-    let url = format!("/admin/posts/{}/actions/publish.schedule-post", post.id);
+    let url = format!("/admin/forge/posts/{}/actions/publish.schedule-post", post.id);
     app.post(&url)
         .json(json!({ "publish_on": Timestamp::now() }))
         .acting_as_staff(&editor)
@@ -601,7 +695,7 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
     app.post(&url)
         .json(json!({ "publish_on": next_year }))
         .acting_as_staff(&editor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -615,10 +709,13 @@ async fn schedule_instead_opens_on_publishs_time_and_plans_the_post(app: Applica
 
 #[laravel::test]
 async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, canonical_url: "https://example.com/hello" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, canonical_url: "https://example.com/hello" })
+        .recycle(&forge)
+        .await?;
 
-    app.post(format!("/admin/posts/{}/actions/open-original", post.id))
+    app.post(format!("/admin/forge/posts/{}/actions/open-original", post.id))
         .json(json!({}))
         .acting_as_staff(&editor)
         .await
@@ -630,7 +727,7 @@ async fn a_url_action_has_no_endpoint(app: Application) -> laravel::Result<()> {
 fn visit(request: TestRequest, user: &User, version: &str) -> TestRequest {
     request
         .acting_as_staff(user)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("accept", "text/html, application/xhtml+xml")
@@ -638,7 +735,7 @@ fn visit(request: TestRequest, user: &User, version: &str) -> TestRequest {
 
 /// The panel's asset version, which an Inertia visit sends.
 async fn version(app: &Application, user: &User) -> String {
-    let page = app.get("/admin").acting_as_staff(user).await;
+    let page = app.get("/admin/forge").acting_as_staff(user).await;
     page.assert_inertia().page().version.clone()
 }
 
@@ -662,15 +759,22 @@ fn assert_throttled(response: &TestResponse) {
 
 #[laravel::test]
 async fn a_record_action_over_its_rate_limit_is_a_429_with_a_toast(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
-    let other = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
+    let other = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let version = version(&app, &editor).await;
     let change_author = |post: &Post, to: &User| {
         let input = ChangeAuthorInput { user_id: to.id };
         visit(
-            app.halogen().call_action::<PostResource, ChangeAuthor>(post.id, input),
+            app.halogen()
+                .tenant(&forge)
+                .call_action::<PostResource, ChangeAuthor>(post.id, input),
             &editor,
             &version,
         )
@@ -692,12 +796,14 @@ async fn a_record_action_over_its_rate_limit_is_a_429_with_a_toast(app: Applicat
 
 #[laravel::test]
 async fn a_bulk_action_over_its_rate_limit_is_a_429_with_a_toast(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let draft = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let draft = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
     let version = version(&app, &editor).await;
     let publish = || {
         visit(
             app.halogen()
+                .tenant(&forge)
                 .call_bulk_action::<PostResource, PublishSelected>([draft.id], ()),
             &editor,
             &version,
@@ -727,7 +833,7 @@ pub struct HandOverInput {
     pub user_id: i64,
 }
 
-#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "handed-posts")]
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "handed-posts")]
 impl HandedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((Select::relationship(Post::user_id, User::name).required(),))
@@ -795,9 +901,14 @@ async fn run_handover(user: &User, post: &Post, action: &str, input: Value) -> l
 
 #[laravel::test]
 async fn a_modal_select_checks_the_value_its_default_and_dehydration_give(_app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &editor }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &editor }).recycle(&forge).await?;
 
     // The default stands in for the choice that the input leaves out, and `dehydrate_state` for the
     // one it sends: neither is a user that the form's author select offers.
@@ -828,7 +939,7 @@ async fn a_modal_select_checks_the_value_its_default_and_dehydration_give(_app: 
 // run reads its record again, locked, inside its transaction, and checks it again there, so the
 // post stays with its new author.
 
-#[halogen::resource(model = Post, policy = PostPolicy, user = User, slug = "contested-posts")]
+#[halogen::resource(model = Post, policy = PostPolicy, without_tenant_scope, user = User, slug = "contested-posts")]
 impl ContestedPostResource {
     fn form(form: Form<Post>) -> Form<Post> {
         form.components((TextInput::new(Post::title).required(),))
@@ -901,9 +1012,14 @@ impl BulkAction<ContestedPostResource> for PublishContestedSelected {
 
 /// An author who publishes their own post, and the editor whom a concurrent write hands it to.
 async fn contested() -> laravel::Result<(User, User, Post)> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &author }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &author }).recycle(&forge).await?;
     Ok((author, editor, post))
 }
 
@@ -957,16 +1073,38 @@ async fn a_bulk_action_skips_a_record_that_no_longer_allows_it_once_locked(_app:
 async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_users_scope(
     app: Application,
 ) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let other = User::factory().author().create().await?;
-    let rust = Category::create().name("Rust").slug("rust").await?;
-    let source = create!(Post::factory() { user: &author, title: "Series", category_id: rust.id }).await?;
-    let mine = create!(Post::factory() { user: &author, title: "Part two" }).await?;
-    let unselected = create!(Post::factory() { user: &author, title: "Elsewhere" }).await?;
-    let theirs = create!(Post::factory() { user: &other, title: "Not mine" }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let other = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let rust = Category::create()
+        .publication_id(forge.id)
+        .name("Rust")
+        .slug("rust")
+        .await?;
+    let source = create!(Post::factory() { user: &author, title: "Series", category_id: rust.id })
+        .recycle(&forge)
+        .await?;
+    let mine = create!(Post::factory() { user: &author, title: "Part two" })
+        .recycle(&forge)
+        .await?;
+    let unselected = create!(Post::factory() { user: &author, title: "Elsewhere" })
+        .recycle(&forge)
+        .await?;
+    let theirs = create!(Post::factory() { user: &other, title: "Not mine" })
+        .recycle(&forge)
+        .await?;
 
     // The list offers it with the field that the selection fills, and selection without a bulk action.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -983,6 +1121,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
 
     // Another writer's post is outside the author's scope, so its forged key reaches nothing.
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, CopyCategoryToSelected>(
             source.id,
             CopyCategoryInput {
@@ -990,7 +1129,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
             },
         )
         .acting_as_staff(&author)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -1001,6 +1140,7 @@ async fn copy_category_to_selected_writes_only_the_selected_posts_within_the_use
 
     // A selection beyond the table's cap is refused whole.
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, CopyCategoryToSelected>(
             source.id,
             CopyCategoryInput {

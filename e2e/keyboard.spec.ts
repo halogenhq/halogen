@@ -12,7 +12,7 @@ const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' 
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(name);
@@ -23,7 +23,7 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
 test('the palette offers the pages a moderator may list, and the records opened until a logout', async ({
@@ -42,14 +42,14 @@ test('the palette offers the pages a moderator may list, and the records opened 
     await palette(moderator).getByRole('combobox').fill('comm');
     await moderator.keyboard.press('Enter');
     // The queue opens on the moderator's default view.
-    await moderator.waitForURL('/admin/comments?group=&tab=spam');
+    await moderator.waitForURL('/admin/forge/comments?group=&tab=spam');
 
     const reader = `Keyboard reader ${run}`;
     await logIn(page);
     await filePending(page, reader);
     await page.keyboard.press('ControlOrMeta+k');
     await palette(page).getByRole('option', { name: new RegExp(`^${reader}`) }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 
     await page.getByRole('button', { name: 'Linh Tran' }).click();
     await page.getByRole('menuitem', { name: 'Log out' }).click();
@@ -72,7 +72,7 @@ test('a moderator approves the focused comment with A, until they turn single-ke
     await filePending(page, first);
     await filePending(page, second);
 
-    await page.goto(`/admin/comments?search=${encodeURIComponent(run)}`);
+    await page.goto(`/admin/forge/comments?search=${encodeURIComponent(run)}`);
     await expect(rows(page)).toHaveCount(2);
     const row = rows(page).filter({ hasText: first });
     await row.getByRole('checkbox').focus();
@@ -109,7 +109,7 @@ test('a moderator moves along the queue by keyboard and selects rows with Space 
     await filePending(page, first);
     await filePending(page, second);
 
-    await page.goto(`/admin/comments?search=${encodeURIComponent(run)}`);
+    await page.goto(`/admin/forge/comments?search=${encodeURIComponent(run)}`);
     await expect(rows(page)).toHaveCount(2);
     await rows(page).first().getByRole('checkbox').focus();
     await page.keyboard.press('ArrowDown');

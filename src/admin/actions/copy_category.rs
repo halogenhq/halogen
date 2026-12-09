@@ -37,7 +37,11 @@ impl Action<PostResource> for CopyCategoryToSelected {
     }
 
     async fn handle(post: &mut Post, user: &User, input: CopyCategoryInput) -> laravel::Result<ActionResult> {
-        let selected = Post::query().filter(Post::id.is_in(input.posts)).get().await?;
+        let selected = Post::query()
+            .filter(Post::publication_id.eq(post.publication_id))
+            .filter(Post::id.is_in(input.posts))
+            .get()
+            .await?;
         let (mut copied, mut skipped) = (0, 0);
         for mut other in selected.into_iter().filter(|other| other.id != post.id) {
             if !PostPolicy::update(user, &other).allowed() {

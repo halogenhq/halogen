@@ -24,11 +24,11 @@ async function openDiscussion(page: Page) {
 
 test("a writer's message reaches his editor's open sheet without a reload", async ({ browser, run }) => {
     const bao = await staffPage(browser, 'contributor@example.com');
-    await bao.goto('/admin/posts/create');
+    await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(`Review thread ${run}`);
     // Bao reads the panel in Vietnamese; the discussion's own words have no Vietnamese yet, so they show in English.
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await bao.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = bao.url().split('?')[0];
 
     const minh = await staffPage(browser, 'editor@example.com');
@@ -67,11 +67,11 @@ test("a writer's message reaches his editor's open sheet without a reload", asyn
 
 test("a message's script shows as text, and its javascript: link is dropped", async ({ browser, run }) => {
     const bao = await staffPage(browser, 'contributor@example.com');
-    await bao.goto('/admin/posts/create');
+    await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(`Hostile thread ${run}`);
     // Bao reads the panel in Vietnamese; the discussion's own words have no Vietnamese yet, so they show in English.
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await bao.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
 
     const sheet = await openDiscussion(bao);
     await sheet
@@ -89,7 +89,7 @@ test("a message's script shows as text, and its javascript: link is dropped", as
 test('the editors plan the next issue in its thread, which the seed starts', async ({ browser }) => {
     const minh = await staffPage(browser, 'editor@example.com');
     // The seed's next issue, #5, which is scheduled.
-    await minh.goto('/admin/issues/5/edit');
+    await minh.goto('/admin/forge/issues/5/edit');
 
     const sheet = await openDiscussion(minh);
     await expect(sheet.getByRole('article', { name: 'Linh Tran' })).toContainText('The Hanoi meetup is confirmed.');

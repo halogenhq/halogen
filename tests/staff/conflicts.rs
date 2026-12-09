@@ -1,7 +1,7 @@
 //! Stale saves of a staff record (D24), whose version is its `updated_at`: the save that another
 //! overtook writes nothing, and the edit page receives what it shows of the current record.
 
-use crate::support::ActingAsStaff;
+use crate::support::{ActingAsStaff, forge};
 use app::admin::resources::StaffResource;
 use app::models::{Role, User};
 use halogen::testing::prelude::*;
@@ -10,11 +10,15 @@ use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let tess = create!(User::factory().author() { name: "Tess", api_token: "tok_secret" }).await?;
-    let edit = app.halogen().edit_url::<StaffResource>(tess.id);
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let tess =
+        create!(User::factory().has(User::publications, &forge).author() { name: "Tess", api_token: "tok_secret" })
+            .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<StaffResource>(tess.id);
     let opened = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(tess.id)
         .acting_as_staff(&editor)
         .await
@@ -31,6 +35,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
     };
 
     app.halogen()
+        .tenant(&forge)
         .update::<StaffResource>(tess.id, save("Tessa"))
         .acting_as_staff(&editor)
         .await
@@ -38,6 +43,7 @@ async fn a_conflict_holds_only_what_the_edit_page_shows(app: Application) -> lar
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .update::<StaffResource>(tess.id, save("Tess Two"))
         .acting_as_staff(&editor)
         .from(&edit)

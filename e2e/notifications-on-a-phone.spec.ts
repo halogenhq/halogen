@@ -20,15 +20,15 @@ test('the drawer fills a phone and breaks a long title', async ({ browser, run }
     const writer = await browser.newContext();
     const writing = await writer.newPage();
     await logIn(writing, contributor);
-    await writing.goto('/admin/posts/create');
+    await writing.goto('/admin/forge/posts/create');
     await writing.getByLabel('Title', { exact: true }).fill(title);
     await writing.getByRole('button', { name: vi['resources.form.create'], exact: true }).click();
-    await writing.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await writing.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     await writer.close();
     const editor = await browser.newContext();
     const editing = await editor.newPage();
     await logIn(editing);
-    await editing.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
+    await editing.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     const posts = editing.getByRole('table', { name: 'Posts', exact: true });
     await records(posts).first().getByRole('button', { name: 'Publish', exact: true }).click();
     await editing

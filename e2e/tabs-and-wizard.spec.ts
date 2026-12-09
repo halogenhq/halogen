@@ -21,7 +21,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await logIn(page);
 
     // Tabs: the open tab follows the URL, and a field that fails to save marks its tab.
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await expect(
         page.getByRole('tablist').filter({ has: tab(page, 'Profile') }),
         "a person's settings read down a vertical list of tabs",
@@ -33,7 +33,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await page.keyboard.press('ArrowUp');
     await expect(tab(page, 'Profile'), 'and ArrowUp back up it').toBeFocused();
     await tab(page, 'Beats').click();
-    await page.waitForURL('/admin/staff/create?tab=beats');
+    await page.waitForURL('/admin/forge/staff/create?tab=beats');
     await expect(
         page.getByRole('checkbox', { name: 'News', exact: true }),
         'a tab shows its fields and the URL names it',
@@ -63,7 +63,7 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     // The wizard: a step with invalid input sends one Precognition request, writes nothing, and stays.
     const precognition: Request[] = [];
     page.on('request', (request) => request.headers()['precognition'] === 'true' && precognition.push(request));
-    await page.goto('/admin/issues/create');
+    await page.goto('/admin/forge/issues/create');
     await expect(page.getByRole('button', { name: 'Create', exact: true }), 'only the last step submits').toBeHidden();
     const rejected = await validate(page);
     expect(rejected.status(), 'the server rejects the step').toBe(422);
@@ -92,6 +92,6 @@ test("the staff form's tabs and the issue wizard", async ({ page, errors, run })
     await page.getByRole('group', { name: 'Track opens' }).getByRole('button', { name: 'Yes' }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // The last step saves the issue.
-    await page.waitForURL(/\/admin\/issues\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/issues\/\d+\/edit/);
     expect(precognition, 'the save itself is no Precognition request').toHaveLength(4);
 });

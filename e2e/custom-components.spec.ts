@@ -24,7 +24,7 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
 
     const notice = page.getByText(NOTICE, { exact: true });
     await expect(notice, 'the banner is on the edit pages of posts alone').toHaveCount(0);
-    await page.goto('/admin/posts/1/edit');
+    await page.goto('/admin/forge/posts/1/edit');
     await expect(notice, "the plugin's render hook shows its banner with its props").toBeVisible();
     expect(
         await notice.evaluate(
@@ -44,13 +44,13 @@ test("the plugin's custom element, the host's icon and the panel's hooks", async
         'the layout and its navigation',
     ).toHaveCount(1);
 
-    await page.goto('/admin/website/redirects');
+    await page.goto('/admin/forge/website/redirects');
     await expect(page.locator('[data-halogen-page-header]'), 'the page header').toContainText('Redirects');
     await expect(page.locator('[data-halogen-table]'), 'the table').toHaveCount(1);
     await expect(notice, 'the banner stays off the lists').toHaveCount(0);
     await audit(page, "the Redirects plugin's list");
 
-    await page.goto('/admin/venues/create');
+    await page.goto('/admin/forge/venues/create');
     await expect(page.locator('[data-halogen-form]'), 'the form').toHaveCount(1);
 });
 
@@ -65,7 +65,7 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
         window.e2eDocument = 'kept';
     });
     await sidebar.getByRole('link', { name: 'Calendar' }).click();
-    await page.waitForURL('/admin/calendar');
+    await page.waitForURL('/admin/forge/calendar');
     const calendar = page.getByRole('table', { name: /^Posts and meetups in / });
     await calendar.waitFor();
     expect(await page.evaluate(() => window.e2eDocument), 'the host page renders with no document swap').toBe('kept');
@@ -105,7 +105,7 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     expect(sheets, 'only the theme has the utility').toEqual(['/build/halogen/theme.css']);
 
     // The host field gets its props from the server, and its value round-trips through a save.
-    await page.goto('/admin/venues/create');
+    await page.goto('/admin/forge/venues/create');
     await page.getByLabel('Name', { exact: true }).fill(venue);
     await page.getByLabel('Capacity', { exact: true }).fill('60');
     await page.getByLabel('Address', { exact: true }).fill('12 Hang Bac');
@@ -124,14 +124,14 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await expect(longitude, 'the center comes from the typed props').toHaveValue('105.8542');
     await longitude.fill('105.85');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/venues\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/venues\/\d+\/edit$/);
     const edit = page.url();
     await expect(latitude, 'the saved location comes back into the picker').toHaveValue('21.0285');
     await expect(longitude, 'the saved location comes back into the picker').toHaveValue('105.85');
 
     // The host column shows the location as a link to the map, at the zoom of its own props, in the venue card's
     // collapsed panel.
-    await page.goto(`/admin/venues?search=${run}`);
+    await page.goto(`/admin/forge/venues?search=${run}`);
     const card = cards(page, 'Venues').filter({ hasText: venue });
     await card.getByRole('button', { name: 'Show details' }).click();
     const link = card.getByRole('link', { name: '21.0285, 105.8500' }).last();

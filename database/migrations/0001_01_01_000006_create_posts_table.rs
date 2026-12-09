@@ -4,6 +4,7 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("posts", |table| {
             table.id();
+            table.foreign_id("publication_id").constrained().cascade_on_delete();
             table.foreign_id("user_id").constrained().cascade_on_delete();
             table
                 .foreign_id("reviewer_id")
@@ -40,6 +41,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("lock_version").default(0);
             table.timestamps();
 
+            // A title's posts, which every list of the panel starts from.
+            table.index(["publication_id", "created_at"]);
             // A writer's posts and drafts.
             table.index(["user_id", "published"]);
             // The other keys: a reviewer's posts, and a section's and a subsection's, which the

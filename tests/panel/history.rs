@@ -10,14 +10,16 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{pass_challenge, staff};
+use crate::support::{forge, pass_challenge, staff};
 
 #[laravel::test]
 async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let tess =
-        create!(User::factory().author() { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;
+        create!(User::factory().has(User::publications, &forge).author() { name: "Tess", email: "tess@example.com", api_token: "tok_secret" }).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&tess)
         .await
@@ -35,13 +37,20 @@ async fn pages_share_only_the_panel_user(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn panel_pages_are_encrypted_in_the_history(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let colleague = staff(Role::Editor).await?;
 
-    let index = app.halogen().index::<StaffResource>().acting_as_staff(&admin).await;
+    let index = app
+        .halogen()
+        .tenant(&forge)
+        .index::<StaffResource>()
+        .acting_as_staff(&admin)
+        .await;
     assert!(index.assert_inertia().page().encrypt_history);
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(colleague.id)
         .acting_as_staff(&admin)
         .await;
@@ -59,14 +68,14 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
         .await;
     let session = pass_challenge(&app, &login, &editor).await;
     session.assert_redirect_to("/admin");
-    let dashboard = app.get("/admin").with_cookies_from(&session).await;
+    let dashboard = app.get("/admin/forge").with_cookies_from(&session).await;
     assert!(!dashboard.assert_inertia().page().clear_history);
 
     let logout = app.post("/admin/logout").with_cookies_from(&session).await;
     logout.assert_redirect_to("/admin/login");
     let page = app.get("/admin/login").with_cookies_from(&logout).await;
     assert!(page.assert_inertia().page().clear_history);
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&logout)
         .await
         .assert_redirect_to("/admin/login");
@@ -75,10 +84,12 @@ async fn logging_out_clears_the_history(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let colleague = staff(Role::Editor).await?;
 
     app.halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(colleague.id)
         .acting_as_staff(&admin)
         .await
@@ -88,6 +99,7 @@ async fn the_edit_page_offers_delete_where_the_policy_allows(app: Application) -
         .assert_record_action_visible::<DeleteAction>(colleague.id);
     // Nobody deletes themselves.
     app.halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(admin.id)
         .acting_as_staff(&admin)
         .await

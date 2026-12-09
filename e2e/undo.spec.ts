@@ -10,7 +10,7 @@ const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' 
 
 /** Files a pending comment from `name` on a seeded post, which leads to its edit page. */
 async function filePending(page: Page, name: string) {
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(name);
@@ -21,14 +21,14 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
 test('a moderator approves the selected comments, then undoes it from the toast', async ({ page, run }) => {
     await logIn(page, 'moderator@example.com');
     await filePending(page, `Undo reader one ${run}`);
     await filePending(page, `Undo reader two ${run}`);
-    await page.goto(`/admin/comments?tab=pending&search=${run}`);
+    await page.goto(`/admin/forge/comments?tab=pending&search=${run}`);
     await expect(rows(page), 'the Pending tab holds both comments').toHaveCount(2);
 
     await page.getByRole('checkbox', { name: 'Chọn cả trang' }).click();

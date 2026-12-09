@@ -35,6 +35,7 @@ impl Action<IssueResource> for SendIssue {
 
     async fn handle(issue: &mut Issue, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
         let readers = Subscriber::query()
+            .filter(Subscriber::publication_id.eq(issue.publication_id))
             .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
             .get()
             .await?;

@@ -14,13 +14,13 @@ const rows = (page: Page) => records(panel(page).getByRole('table'));
 
 /** Opens the edit page of the staff member whose email is `email`, and returns their key. */
 async function editStaff(page: Page, email: string) {
-    await page.goto(`/admin/staff?search=${encodeURIComponent(email)}`);
+    await page.goto(`/admin/forge/staff?search=${encodeURIComponent(email)}`);
     await records(page.getByRole('table', { name: 'Staff', exact: true }))
         .first()
         .getByRole('link')
         .first()
         .click();
-    await page.waitForURL(/\/admin\/staff\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
     // The tabs load as they scroll into view, below the form.
     await managers(page).scrollIntoViewIfNeeded();
     return page.url().match(/staff\/(\d+)\/edit/)![1];
@@ -102,17 +102,17 @@ test('relation managers on staff and posts', async ({ page, run }) => {
     await expect(rows(page), 'a dissociated post leaves the table').toHaveCount(0);
 
     // Tags: a post's tags attach and detach, and the tags themselves stay.
-    await page.goto(`/admin/posts?search=${run}`);
+    await page.goto(`/admin/forge/posts?search=${run}`);
     await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .getByRole('link')
         .first()
         .click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit/);
     // The post's tags are a page of their own, which the post's sub-navigation leads to.
     partials.length = 0;
     await page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Tags' }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/tags/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/tags/);
     await expect(page.getByRole('heading', { level: 1, name: 'Tags' })).toBeVisible();
     const tags = page.getByRole('main');
     await tags.getByRole('button', { name: 'Attach' }).click();
@@ -143,7 +143,7 @@ test('relation managers on staff and posts', async ({ page, run }) => {
 
     // A link to the editor's Reviews tab opens it, with its table in the first response.
     partials.length = 0;
-    await page.goto(`/admin/staff/${editor}/edit?relation=reviewed_posts`);
+    await page.goto(`/admin/forge/staff/${editor}/edit?relation=reviewed_posts`);
     await panel(page).getByRole('button', { name: 'Associate' }).waitFor();
     expect(partials, 'a link to a tab sends its table with the page').not.toContain('relationManager:reviewed_posts');
 });

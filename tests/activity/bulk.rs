@@ -9,28 +9,31 @@ use app::models::{ActivityEntry, Post, Role};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, pending_comment, staff};
+use crate::support::{ActingAsStaff, forge, pending_comment, staff};
 
 #[laravel::test]
 async fn a_bulk_approve_of_twenty_comments_records_twenty_entries_with_one_batch(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let post = Post::factory().create().await?;
+    let post = Post::factory().recycle(&forge).create().await?;
     let mut comments = Vec::new();
     for _ in 0..20 {
         comments.push(pending_comment(&post).await?.id);
     }
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
 
     for comment in &comments {
         app.halogen()
+            .tenant(&forge)
             .assert_activity_logged::<CommentResource>(comment, |entry| {
                 entry.event == ActivityEvent::bulk_action::<ApproveSelected>()
                     && entry.actor.as_ref().is_some_and(|actor| actor.id == moderator.id)

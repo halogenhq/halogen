@@ -11,11 +11,13 @@ use laravel::db::Json;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 async fn views(app: &Application, user: &User) -> AssertableHalogenPage {
+    let forge = forge().await.expect("The Forge");
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(user)
         .await
@@ -26,11 +28,15 @@ async fn views(app: &Application, user: &User) -> AssertableHalogenPage {
 async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_cannot_change_it(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let colleague = staff(Role::Editor).await?;
-    let tutorials = create!(Category::factory() { name: "Tutorials" }).await?;
+    let tutorials = create!(Category::factory() { name: "Tutorials" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .filter_relationship(Post::category, tutorials.id)
         .query([("group", "stage")])
         .save_view::<PostResource>(SavedViewChoice::new("This week's tutorials").shared())
@@ -49,6 +55,7 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
 
     // The colleague's copy is theirs, with the shared view's state.
     app.halogen()
+        .tenant(&forge)
         .filter_relationship(Post::category, tutorials.id)
         .query([("group", "stage")])
         .save_view::<PostResource>(SavedViewChoice::new("My tutorials"))
@@ -64,11 +71,13 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
         ..SavedViewChanges::default()
     };
     app.halogen()
+        .tenant(&forge)
         .update_view::<PostResource>(&shared.id, rename)
         .acting_as_staff(&colleague)
         .await
         .assert_status(404);
     app.halogen()
+        .tenant(&forge)
         .delete_view::<PostResource>(&shared.id)
         .acting_as_staff(&colleague)
         .await
@@ -79,10 +88,12 @@ async fn an_editors_shared_view_applies_for_another_editor_who_copies_it_but_can
 
 #[laravel::test]
 async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let colleague = staff(Role::Editor).await?;
 
     app.halogen()
+        .tenant(&forge)
         .filter(Post::stage, [Stage::Draft])
         .save_view::<PostResource>(SavedViewChoice::new("My drafts"))
         .acting_as_staff(&editor)
@@ -96,11 +107,13 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
         ..SavedViewChanges::default()
     };
     app.halogen()
+        .tenant(&forge)
         .update_view::<PostResource>(&mine.id, share.clone())
         .acting_as_staff(&colleague)
         .await
         .assert_status(404);
     app.halogen()
+        .tenant(&forge)
         .delete_view::<PostResource>(&mine.id)
         .acting_as_staff(&colleague)
         .await
@@ -108,12 +121,14 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
 
     // Its owner renames it, shares it and deletes it.
     app.halogen()
+        .tenant(&forge)
         .update_view::<PostResource>(&mine.id, share)
         .acting_as_staff(&editor)
         .await
         .assert_redirect_back();
     assert!(views(&app, &colleague).await.saved_view("My drafts").shared);
     app.halogen()
+        .tenant(&forge)
         .delete_view::<PostResource>(&mine.id)
         .acting_as_staff(&editor)
         .await
@@ -124,15 +139,18 @@ async fn a_private_view_is_its_owners_alone(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
 
     assert!(!views(&app, &author).await.saved_views().can_share);
     app.halogen()
+        .tenant(&forge)
         .save_view::<PostResource>(SavedViewChoice::new("Mine").shared())
         .acting_as_staff(&author)
         .await
         .assert_status(403);
     app.halogen()
+        .tenant(&forge)
         .save_view::<PostResource>(SavedViewChoice::new("Mine"))
         .acting_as_staff(&author)
         .await
@@ -143,6 +161,7 @@ async fn only_the_policys_roles_share_their_views(app: Application) -> laravel::
         ..SavedViewChanges::default()
     };
     app.halogen()
+        .tenant(&forge)
         .update_view::<PostResource>(&mine.id, share)
         .acting_as_staff(&author)
         .await

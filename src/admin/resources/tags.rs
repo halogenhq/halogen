@@ -2,13 +2,15 @@ use halogen::Icon;
 use halogen::form::{Derive, Form, TextInput};
 use halogen::table::{Table, TextColumn};
 
-use crate::models::{Tag, TagPolicy};
+use crate::models::{Publication, Tag, TagPolicy};
 
 /// The topics posts are tagged with, curated from a post, so the sidebar leaves them out. A tag is a
 /// name and its hashtag, so the list creates and edits them in its modal, with no page of their own.
 #[halogen::resource(
     model = Tag,
     policy = TagPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Tag::publication_id,
     simple,
     navigation = false,
     navigation_icon = Icon::Tags,

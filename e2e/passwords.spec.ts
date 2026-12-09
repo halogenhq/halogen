@@ -31,12 +31,12 @@ async function save(page: Page) {
 test("the staff form's password and its confirmation", async ({ page, browser, run }) => {
     await logIn(page);
 
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await page.getByLabel('Name', { exact: true }).fill(`Password Tester ${run}`);
     await page.getByLabel('Email', { exact: true }).fill(`password-${run}@example.com`);
     await expect(password(page), 'nobody types an invited colleague\'s password').toHaveCount(0);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
+    await page.waitForURL(/\/admin\/forge\/staff\/\d+\/edit(\?|$)/);
     await page.getByRole('tab', { name: 'Security' }).click();
     await expect(password(page), 'the edit page starts with an empty password').toHaveValue('');
     await expect(confirmation(page), 'and an empty confirmation').toHaveValue('');

@@ -17,6 +17,7 @@ use laravel::testing::{TestRequest, TestResponse};
 use laravel::time::ToSpan;
 
 use crate::report::{Case, Failed, Scale, thousands};
+use crate::seed::forge;
 use crate::{HEAP, QUERIES, Settings};
 
 /// The keys that one bulk delete selects: a page of the subscribers list, which selects the current page only.
@@ -29,8 +30,9 @@ const QUEUED_EXPORT_HEAP_KB: usize = 16 * 1024;
 pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds: f64) -> laravel::Result<Scale> {
     let admin = staff(Role::Admin).await?;
     let moderator = staff(Role::Moderator).await?;
+    let forge = forge().await?;
     let version = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as(&admin)
         .with_multi_factor_challenge_passed(&admin)
         .await
@@ -43,7 +45,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
             .header("x-inertia", "true")
             .header("x-inertia-version", &version)
     };
-    let panel = || app.halogen::<User>();
+    let panel = || app.halogen::<User>().tenant(&forge);
     let mut run = Run {
         settings,
         scale: Scale {
@@ -138,6 +140,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
         let first: i64 = Subscriber::query().max(Subscriber::id).await?.unwrap_or_default();
         Subscriber::insert((0..BULK_KEYS).map(|index| {
             row!(Subscriber {
+                publication_id: forge.id,
                 email: format!("leaving.{sample}.{index}.{first}@bench.example.org"),
                 first_name: "Leaving",
             })
@@ -300,7 +303,7 @@ pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds
     // The dashboard, whose widgets aggregate the posts, the comments and the subscribers.
     run.measure("dashboard", async |_| {
         Ok(visit(
-            app.get("/admin")
+            app.get("/admin/forge")
                 .acting_as(&admin)
                 .with_multi_factor_challenge_passed(&admin),
         ))

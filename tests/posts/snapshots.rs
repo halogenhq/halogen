@@ -7,9 +7,16 @@ use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
+use crate::support::forge;
+
 /// Asserts the snapshot of the posts' schema as a staff member with `role` sees it.
 async fn assert_snapshot(role: Role) -> laravel::Result<()> {
-    let user = User::factory().role(role).create().await?;
+    let forge = forge().await?;
+    let user = User::factory()
+        .has(User::publications, &forge)
+        .role(role)
+        .create()
+        .await?;
     assert_schema_snapshot::<PostResource>(&user, role).await
 }
 

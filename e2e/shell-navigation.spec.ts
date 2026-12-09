@@ -52,7 +52,7 @@ test("a viewer's 403 renders inside the panel's layout", async ({ browser, error
     const context = await browser.newContext();
     const page = await context.newPage();
     await logIn(page, 'viewer@example.com');
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     const view = await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .getByRole('link')

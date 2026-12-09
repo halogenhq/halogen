@@ -44,11 +44,11 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     // An admin invites the staff member, whose email isn't verified, and who sets their password themselves.
     const admin = await browser.newPage();
     await logIn(admin);
-    await admin.goto('/admin/staff/create');
+    await admin.goto('/admin/forge/staff/create');
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);
     await admin.getByRole('button', { name: 'Create', exact: true }).click();
-    await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
+    await admin.waitForURL(/\/admin\/forge\/staff\/\d+\/edit(\?|$)/);
 
     // The invited user has no password yet: the login page links to the request for a reset link.
     await page.goto('/admin/login');
@@ -90,7 +90,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await page.getByRole('heading', { name: 'Verify your email address' }).waitFor();
     await audit(page, 'the verification prompt');
     // Every panel page leads an unverified user to the prompt.
-    await page.goto('/admin/posts?page=2');
+    await page.goto('/admin/forge/posts?page=2');
     await page.waitForURL('/admin/verify-email');
     const sentVerifications = links(verifyLinks).length;
     await page.getByRole('button', { name: 'Resend verification email' }).click();
@@ -101,13 +101,13 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
 
     // The link verifies the address and brings the user back to the page they asked for.
     await page.goto(await nextLink(verifyLinks, sentVerifications));
-    await page.waitForURL('/admin/posts?page=2');
+    await page.waitForURL('/admin/forge/posts?page=2');
 
     // The profile leads the user menu, with the password form below it.
-    await page.goto('/admin');
+    await page.goto('/admin/forge');
     await page.getByRole('button', { name: new RegExp(name) }).click();
     await page.getByRole('menuitem', { name: 'Profile' }).click();
-    await page.waitForURL('/admin/profile');
+    await page.waitForURL('/admin/forge/profile');
     const passwordForm = page.getByRole('group', { name: 'Update password' });
     await passwordForm.getByLabel('Current password').fill('wrong-password');
     await passwordForm.getByLabel('New password').fill('third-password');
@@ -120,7 +120,7 @@ test("a new staff member's reset, verification and profile", async ({ page, brow
     await passwordForm.getByLabel('Confirm password').fill('third-password');
     await passwordForm.getByRole('button', { name: 'Update password' }).click();
     await toast(page, 'Password updated.').waitFor();
-    await expect(page, 'an update stays on the profile').toHaveURL('/admin/profile');
+    await expect(page, 'an update stays on the profile').toHaveURL('/admin/forge/profile');
 
     // A new email needs the current password, and waits aside for the link that it sends to the new address, whose
     // opening makes the address the user's.

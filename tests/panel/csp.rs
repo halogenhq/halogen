@@ -8,9 +8,9 @@ use serde_json::json;
 fn reporting_api_report() -> String {
     json!([{
         "type": "csp-violation",
-        "url": "http://localhost/admin/posts",
+        "url": "http://localhost/admin/forge/posts",
         "body": {
-            "documentURL": "http://localhost/admin/posts?search=draft",
+            "documentURL": "http://localhost/admin/forge/posts?search=draft",
             "effectiveDirective": "style-src-elem",
             "blockedURL": "inline",
             "sourceFile": "http://localhost/build/halogen-extensions.js",

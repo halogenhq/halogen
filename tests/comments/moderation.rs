@@ -11,16 +11,18 @@ use halogen::{Color, Notification, NotificationAction, Status, schema};
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{draft, forge, pending_comment, staff};
 
 #[laravel::test]
 async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let kind = pending_comment(&post).await?;
     let rude = pending_comment(&post).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -54,7 +56,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
 
     // The modal shows the comment that the list's row cuts short, under the run's authorization.
-    app.get(format!("/admin/comments?action=approve&record={}", kind.id))
+    app.get(format!("/admin/forge/comments?action=approve&record={}", kind.id))
         .acting_as_staff(&moderator)
         .await
         .assert_halogen()
@@ -67,17 +69,19 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .equals("actionModal.content.values.body", kind.body.clone());
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, Approve>(kind.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Success, "Comment approved.");
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(rude.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -87,6 +91,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
 
     // Each tab offers the actions that move a comment out of it.
     app.halogen()
+        .tenant(&forge)
         .query([("tab", "approved")])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -95,6 +100,7 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
         .assert_record_action_hidden::<Approve>(kind.id)
         .assert_record_action_visible::<MarkAsSpam>(kind.id);
     app.halogen()
+        .tenant(&forge)
         .query([("tab", "spam")])
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
@@ -107,12 +113,14 @@ async fn a_moderator_approves_a_comment_they_read_or_marks_it_in_one_click(app: 
 
 #[laravel::test]
 async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
     for role in [Role::Viewer, Role::Author] {
         let member = staff(role).await?;
         app.halogen()
+            .tenant(&forge)
             .index::<CommentResource>()
             .acting_as_staff(&member)
             .await
@@ -123,6 +131,7 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
                 Some("Only moderators and editors moderate comments."),
             );
         app.halogen()
+            .tenant(&forge)
             .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
             .acting_as_staff(&member)
             .await
@@ -134,6 +143,7 @@ async fn others_see_mark_as_spam_disabled_with_the_reason(app: Application) -> l
 
 #[laravel::test]
 async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comments = [
@@ -144,6 +154,7 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
     let [first, second, third] = comments.map(|comment| comment.id);
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&editor)
         .await
@@ -156,15 +167,17 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
         .assert_bulk_action_visible::<DeleteBulkAction>();
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>([first, second], ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, MarkSelectedAsSpam>([second, third], ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
     let status = |id| async move { Ok::<_, laravel::Error>(Comment::find_or_fail(id).await?.status) };
@@ -173,9 +186,10 @@ async fn the_bulk_group_moderates_the_selection(app: Application) -> laravel::Re
     assert_eq!(status(third).await?, CommentStatus::Spam);
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>([second, third], ())
         .acting_as_staff(&editor)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -200,7 +214,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
     let url = toast.actions[0].run_url.clone().unwrap_or_default();
     assert_eq!(
         url,
-        format!("http://localhost/admin/comments/{}/actions/approve", comment.id)
+        format!("http://localhost/admin/forge/comments/{}/actions/approve", comment.id)
     );
     assert!(toast.actions[0].should_close);
 
@@ -217,7 +231,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
     app.post(&url)
         .acting_as_staff(&moderator)
         .json(json!({}))
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect_back();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Approved);
@@ -226,6 +240,7 @@ async fn a_toasts_button_runs_approve_under_its_policy(app: Application) -> lara
 
 #[laravel::test]
 async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mut moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
@@ -235,6 +250,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
     // runs carry the row's version.
     let queue = app
         .halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await;
@@ -255,15 +271,17 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
     // A colleague marked the comment as spam since: the approval is refused, and the row shows the
     // comment as the colleague left it.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
         .acting_as_staff(&staff(Role::Editor).await?)
         .await
         .assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .versions([(comment.id, version)])
         .call_action::<CommentResource, Approve>(comment.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -274,6 +292,7 @@ async fn the_row_shows_a_moderation_at_once_unless_the_run_is_refused(app: Appli
     // refusal as the toast of the row that rolls back.
     moderator.update().role(Role::Author).await?;
     app.halogen()
+        .tenant(&forge)
         .versions([(other.id, other_version)])
         .call_action::<CommentResource, Approve>(other.id, ())
         .acting_as_staff(&moderator)

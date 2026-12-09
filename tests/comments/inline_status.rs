@@ -12,11 +12,13 @@ use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{draft, forge, pending_comment, staff};
 
 /// The comment's version as its row in the queue carries it, which the status's write sends.
 async fn row_version(app: &Application, moderator: &app::models::User, comment: &Comment) -> Value {
+    let forge = forge().await.expect("The Forge");
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(moderator)
         .await
@@ -28,11 +30,13 @@ async fn row_version(app: &Application, moderator: &app::models::User, comment: 
 
 #[laravel::test]
 async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -51,10 +55,11 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
     let version = row_version(&app, &moderator, &comment).await;
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .versions([(comment.id, version)])
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -74,17 +79,20 @@ async fn a_moderator_changes_a_comments_status_in_its_row(app: Application) -> l
 async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let writer = staff(Role::Author).await?;
     let post = draft(&writer, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
     // The cell rolls back on the refusal, which the page shows as a toast.
     app.halogen()
+        .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
         .acting_as_staff(&writer)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::status, "deleted")
         .acting_as_staff(&staff(Role::Moderator).await?)
         .header("accept", "application/json")
@@ -92,6 +100,7 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
         .assert_unprocessable()
         .assert_invalid(&["status"]);
     app.halogen()
+        .tenant(&forge)
         .update_column::<CommentResource, _>(comment.id, Comment::author_name, "Spammer")
         .acting_as_staff(&staff(Role::Moderator).await?)
         .await
@@ -102,6 +111,7 @@ async fn a_writer_may_not_change_a_status_nor_a_moderator_choose_another_value(
 
 #[laravel::test]
 async fn a_status_changed_since_the_queue_loaded_is_kept(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Editor).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
@@ -109,16 +119,18 @@ async fn a_status_changed_since_the_queue_loaded_is_kept(app: Application) -> la
     let version = row_version(&app, &moderator, &comment).await;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(comment.id, ())
         .acting_as_staff(&colleague)
         .await
         .assert_redirect();
 
     app.halogen()
+        .tenant(&forge)
         .versions([(comment.id, version)])
         .update_column::<CommentResource, _>(comment.id, Comment::status, CommentStatus::Approved)
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()

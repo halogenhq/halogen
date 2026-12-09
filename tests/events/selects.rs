@@ -12,8 +12,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{input, saved};
 
 /// A venue's input, as the venue form's modal sends it.
@@ -28,9 +28,11 @@ fn venue(name: &str, city: &str) -> FormData<Venue> {
 
 #[laravel::test]
 async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -43,9 +45,10 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
 
     // The new venue saves through the venue resource and comes back labelled as the select labels it.
     app.halogen()
+        .tenant(&forge)
         .create_option::<MeetupResource, Venue>("venue_id", venue("Toong Hoàn Kiếm", "Hà Nội"))
         .acting_as_staff(&moderator)
-        .from("/admin/meetups/create")
+        .from("/admin/forge/meetups/create")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -57,6 +60,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     // The edit modal starts from the venue, and its save relabels the choice.
     let modal = app
         .halogen()
+        .tenant(&forge)
         .edit_option_form::<MeetupResource>("venue_id", booked.id)
         .acting_as_staff(&moderator)
         .await
@@ -65,9 +69,10 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
     assert_eq!(modal["heading"], "Edit venue");
     assert_eq!(modal["record"]["name"], "Toong Hoàn Kiếm");
     app.halogen()
+        .tenant(&forge)
         .update_option::<MeetupResource, Venue>("venue_id", booked.id, venue("Toong Hoàn Kiếm", "Hanoi"))
         .acting_as_staff(&moderator)
-        .from("/admin/meetups/create")
+        .from("/admin/forge/meetups/create")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -79,6 +84,7 @@ async fn a_moderator_books_a_venue_from_the_meetup_and_fixes_its_details(app: Ap
 
 #[laravel::test]
 async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() {
@@ -91,6 +97,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
     // An editor may fix the venue, but its modal carries neither the details' field nor their values.
     let modal = app
         .halogen()
+        .tenant(&forge)
         .edit_option_form::<MeetupResource>("venue_id", loft.id)
         .acting_as_staff(&editor)
         .await
@@ -111,6 +118,7 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
 
     let modal = app
         .halogen()
+        .tenant(&forge)
         .edit_option_form::<MeetupResource>("venue_id", loft.id)
         .acting_as_staff(&moderator)
         .await
@@ -122,34 +130,40 @@ async fn the_venue_modal_keeps_the_door_code_with_the_community_team(app: Applic
 
 #[laravel::test]
 async fn a_viewer_books_no_venue_from_the_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let place = create!(Venue::factory() { name: "Dreamplex" }).await?;
     app.halogen()
+        .tenant(&forge)
         .create_option::<MeetupResource, Venue>("venue_id", venue("Elsewhere", "Huế"))
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     // The edit modal opens under the venue policy's `update`, and its save goes back with the denial.
     app.halogen()
+        .tenant(&forge)
         .edit_option_form::<MeetupResource>("venue_id", place.id)
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .update_option::<MeetupResource, Venue>("venue_id", place.id, venue("Elsewhere", "Huế"))
         .acting_as_staff(&viewer)
-        .from("/admin/meetups")
+        .from("/admin/forge/meetups")
         .await
-        .assert_redirect_to("/admin/meetups");
+        .assert_redirect_to("/admin/forge/meetups");
     assert_eq!(Venue::find_or_fail(place.id).await?.name, "Dreamplex");
     Ok(())
 }
 
 #[laravel::test]
 async fn the_languages_keep_the_order_the_meetup_speaks_them_in(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -157,6 +171,7 @@ async fn the_languages_keep_the_order_the_meetup_speaks_them_in(app: Application
     assert_eq!(create.form_field("languages")["reorderable"], true);
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Bilingual", json!({ "languages": ["en", "vi"] })))
         .acting_as_staff(&moderator)
         .await

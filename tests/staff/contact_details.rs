@@ -11,8 +11,8 @@ use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 fn contact(email: &str, timezone: Option<&str>) -> FormData<Contact> {
     FormData::new()
@@ -22,11 +22,13 @@ fn contact(email: &str, timezone: Option<&str>) -> FormData<Contact> {
 
 #[laravel::test]
 async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let author = staff(Role::Author).await?;
 
     let shown = app
         .halogen()
+        .tenant(&forge)
         .record_page::<ContactDetailsPage>(author.id)
         .acting_as_staff(&editor)
         .await
@@ -46,6 +48,7 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
     assert_eq!(labels, ["View", "Edit", "Contact details"]);
 
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact("desk@theforge.dev", Some("Asia/Tokyo")))
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -62,18 +65,21 @@ async fn an_editor_keeps_a_colleagues_contact_details_current(app: Application) 
 
 #[laravel::test]
 async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let author = staff(Role::Author).await?;
     let colleague = staff(Role::Viewer).await?;
 
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact(&colleague.email, None))
         .acting_as_staff(&editor)
-        .submitted_from(&format!("/admin/staff/{}/contact-details", author.id))
+        .submitted_from(&format!("/admin/forge/staff/{}/contact-details", author.id))
         .await
         .assert_redirect_back_with_errors(&["email"]);
     // Their own address, unchanged, is no colleague's.
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact(&author.email, None))
         .acting_as_staff(&editor)
         .await
@@ -84,10 +90,12 @@ async fn a_colleagues_address_is_refused(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let colleague = staff(Role::Author).await?;
 
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact("me@theforge.dev", Some("Europe/Berlin")))
         .acting_as_staff(&author)
         .await
@@ -96,11 +104,13 @@ async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Applic
 
     // A colleague's record is outside a writer's staff list, so it isn't there to open.
     app.halogen()
+        .tenant(&forge)
         .record_page::<ContactDetailsPage>(colleague.id)
         .acting_as_staff(&author)
         .await
         .assert_not_found();
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(colleague.id, contact("taken@theforge.dev", None))
         .acting_as_staff(&author)
         .await
@@ -111,11 +121,13 @@ async fn a_writer_changes_their_own_details_and_reaches_no_one_elses(app: Applic
 
 #[laravel::test]
 async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
 
     // A viewer reads them read-only, under the staff policy's reason, and can't save them.
     let viewer = staff(Role::Viewer).await?;
     app.halogen()
+        .tenant(&forge)
         .record_page::<ContactDetailsPage>(author.id)
         .acting_as_staff(&viewer)
         .await
@@ -123,6 +135,7 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
         .missing("page.hasSubmit")
         .equals("page.submitDenial", "You can't edit staff.");
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(author.id, contact("viewer@theforge.dev", None))
         .acting_as_staff(&viewer)
         .await
@@ -130,6 +143,7 @@ async fn a_viewer_reads_the_details_and_a_moderator_opens_none(app: Application)
 
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .record_page::<ContactDetailsPage>(author.id)
         .acting_as_staff(&moderator)
         .await
@@ -152,16 +166,28 @@ async fn version_on(user: &User, page: TestRequest) -> Value {
 async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let colleague = staff(Role::Editor).await?;
     let author = staff(Role::Author).await?;
-    let page = format!("/admin/staff/{}/contact-details", author.id);
-    let opened = version_on(&editor, app.halogen().record_page::<ContactDetailsPage>(author.id)).await;
-    let profile = version_on(&colleague, app.halogen().edit::<StaffResource>(author.id)).await;
+    let page = format!("/admin/forge/staff/{}/contact-details", author.id);
+    let opened = version_on(
+        &editor,
+        app.halogen()
+            .tenant(&forge)
+            .record_page::<ContactDetailsPage>(author.id),
+    )
+    .await;
+    let profile = version_on(
+        &colleague,
+        app.halogen().tenant(&forge).edit::<StaffResource>(author.id),
+    )
+    .await;
     assert_eq!(opened, profile, "both pages show the record's one version");
 
     // A colleague moves the writer to another address on the profile first.
     app.halogen()
+        .tenant(&forge)
         .update::<StaffResource>(
             author.id,
             FormData::new()
@@ -175,8 +201,15 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
         .assert_redirect();
 
     // The editor's save from the page that opened before writes nothing, and the page merges the address.
-    let current = version_on(&editor, app.halogen().record_page::<ContactDetailsPage>(author.id)).await;
+    let current = version_on(
+        &editor,
+        app.halogen()
+            .tenant(&forge)
+            .record_page::<ContactDetailsPage>(author.id),
+    )
+    .await;
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(
             author.id,
             contact("desk@theforge.dev", Some("Asia/Tokyo")).version(opened),
@@ -198,6 +231,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
 
     // The merged save, from the current version, goes through, which leaves the profile opened before it stale.
     app.halogen()
+        .tenant(&forge)
         .submit_record_page::<ContactDetailsPage>(
             author.id,
             contact("moved@theforge.dev", Some("Asia/Tokyo")).version(current.clone()),
@@ -210,6 +244,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
         Some("Asia/Tokyo")
     );
     app.halogen()
+        .tenant(&forge)
         .update::<StaffResource>(
             author.id,
             FormData::new()
@@ -219,7 +254,7 @@ async fn the_contact_details_and_the_profile_never_overwrite_each_others_saves(
                 .version(current),
         )
         .acting_as_staff(&colleague)
-        .from(&app.halogen().edit_url::<StaffResource>(author.id))
+        .from(&app.halogen().tenant(&forge).edit_url::<StaffResource>(author.id))
         .follow_redirects()
         .await
         .assert_halogen()

@@ -13,7 +13,7 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, draft, pending_comment, staff};
+use crate::support::{Masthead, draft, forge, pending_comment, staff};
 
 /// The labels of the items of a page's sub-navigation, and the one that is active.
 fn pages(page: &AssertableHalogenPage) -> (Vec<String>, Option<String>) {
@@ -30,6 +30,7 @@ fn pages(page: &AssertableHalogenPage) -> (Vec<String>, Option<String>) {
 
 #[laravel::test]
 async fn each_member_sees_the_post_pages_they_may_open(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let staff = Masthead::hire().await?;
 
     // Writers reach their own posts alone, so each opens one of theirs, and the others an author's.
@@ -46,8 +47,8 @@ async fn each_member_sees_the_post_pages_they_may_open(app: Application) -> lara
             Role::Moderator | Role::Viewer => &["View", "Comments", "Tags", "SEO preview"],
         };
         let page = match role {
-            Role::Contributor => app.halogen().edit::<PostResource>(post.id),
-            _ => app.halogen().record_page::<SeoPreviewPage>(post.id),
+            Role::Contributor => app.halogen().tenant(&forge).edit::<PostResource>(post.id),
+            _ => app.halogen().tenant(&forge).record_page::<SeoPreviewPage>(post.id),
         }
         .acting_as_staff(member)
         .await
@@ -69,12 +70,12 @@ async fn a_page_the_member_may_not_open_is_refused(app: Application) -> laravel:
     let post = draft(&contributor, "Ownership in practice").await?;
 
     for page in ["comments", "tags", "seo-preview"] {
-        app.get(format!("/admin/posts/{}/{page}", post.id))
+        app.get(format!("/admin/forge/posts/{}/{page}", post.id))
             .acting_as_staff(&contributor)
             .await
             .assert_forbidden();
     }
-    app.get(format!("/admin/posts/{}/nothing-here", post.id))
+    app.get(format!("/admin/forge/posts/{}/nothing-here", post.id))
         .acting_as_staff(&staff(Role::Editor).await?)
         .await
         .assert_not_found();
@@ -83,10 +84,12 @@ async fn a_page_the_member_may_not_open_is_refused(app: Application) -> laravel:
 
 #[laravel::test]
 async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&editor, "Ownership in practice").await?;
 
     app.halogen()
+        .tenant(&forge)
         .record_page::<SeoPreviewPage>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -97,7 +100,7 @@ async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) 
         .equals("record.title", "Ownership in practice")
         .equals("record.slug", post.slug.as_str())
         .equals("breadcrumbs.2", serde_json::json!({ "title": "SEO preview" }));
-    app.patch(format!("/admin/posts/{}/seo-preview", post.id))
+    app.patch(format!("/admin/forge/posts/{}/seo-preview", post.id))
         .json(serde_json::json!({ "title": "Rewritten" }))
         .acting_as_staff(&editor)
         .await
@@ -108,6 +111,7 @@ async fn the_seo_preview_shows_the_listing_and_writes_nothing(app: Application) 
 
 #[laravel::test]
 async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
     let comment = pending_comment(&post).await?;
@@ -115,8 +119,9 @@ async fn a_moderator_works_through_a_posts_comments_on_its_page(app: Application
     let elsewhere = pending_comment(&draft(&moderator, "Another post").await?).await?;
     let comments = app
         .halogen()
+        .tenant(&forge)
         .relation_manager::<PostResource, CommentsRelationManager>(post.id);
-    assert_eq!(comments.page_url(), format!("/admin/posts/{}/comments", post.id));
+    assert_eq!(comments.page_url(), format!("/admin/forge/posts/{}/comments", post.id));
 
     let page = comments.page().acting_as_staff(&moderator).await.assert_halogen();
     page.component("Halogen/Resources/Related")

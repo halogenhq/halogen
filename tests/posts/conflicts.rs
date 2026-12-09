@@ -14,12 +14,14 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::ActingAsStaff;
+use crate::support::{ActingAsStaff, forge};
 
 /// The version of the post that the edit page shows.
 async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
+    let forge = forge().await.expect("The Forge");
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(user)
         .await
@@ -31,15 +33,23 @@ async fn version_on_edit(app: &Application, user: &User, post: &Post) -> Value {
 
 #[laravel::test]
 async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
     assert_eq!(opened, json!(0), "the version is the save counter");
 
     // The editor saves first, from the same version.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post).set(Post::title, "Theirs").version(opened.clone()),
@@ -55,6 +65,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
     // The writer's save goes back to its edit page, never as a 409 or a 423.
     let stale = || {
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(
                 post.id,
                 edit_of(&post)
@@ -87,6 +98,7 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
 
     // The merged save, with their title and the writer's excerpt, carries the current version.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -114,14 +126,18 @@ async fn a_save_that_another_save_overtook_writes_nothing(app: Application) -> l
 
 #[laravel::test]
 async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Hello" }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Hello" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     app.freeze_time();
     let opened = version_on_edit(&app, &editor, &post).await;
 
     let save = |title: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
             .acting_as_staff(&editor)
             .from(&edit)
@@ -143,39 +159,53 @@ async fn saves_in_the_same_second_still_conflict(app: Application) -> laravel::R
 
 #[laravel::test]
 async fn a_save_without_a_version_is_not_checked(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &editor, title: "Mine" }).await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &editor, title: "Mine" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(app.halogen().edit_url::<PostResource>(post.id));
+        .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<PostResource>(post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Edited");
     Ok(())
 }
 
 #[laravel::test]
 async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" })
+        .recycle(&forge)
+        .await?;
     let rust = create!(Tag {
+        publication: &forge,
         name: "Rust",
         handle: "rust"
     })
     .await?;
     let react = create!(Tag {
+        publication: &forge,
         name: "React",
         handle: "react"
     })
     .await?;
     post.tags().attach([&rust]).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
 
     // The editor retitles the post and swaps its tag.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -192,6 +222,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
     // The writer changed the excerpt alone, so the merge takes the editor's tags rather than sending
     // back the tag the writer opened with.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -208,6 +239,7 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
         .flash("conflict.theirs.title", "Theirs")
         .flash("conflict.theirs.tags", json!([react.id.to_string()]));
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -236,10 +268,17 @@ async fn a_conflict_holds_the_tags_that_another_save_linked(app: Application) ->
 
 #[laravel::test]
 async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     let opened = version_on_edit(&app, &author, &post).await;
 
     // Both saves start from the version they opened, at once. On every engine, SQLite included,
@@ -247,6 +286,7 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
     // finds the post changed, never a server error.
     let save = |user: &User, title: &str| {
         app.halogen()
+            .tenant(&forge)
             .update::<PostResource>(post.id, edit_of(&post).set(Post::title, title).version(opened.clone()))
             .acting_as_staff(user)
             .from(&edit)
@@ -273,11 +313,19 @@ async fn two_saves_side_by_side_end_in_one_save_and_one_conflict(app: Applicatio
 
 #[laravel::test]
 async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine", excerpt: "Original" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&author)
         .await
@@ -289,12 +337,13 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     // The autosave stays on the edit page without a toast, since the form's bar says it saved.
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .autosave::<PostResource>(
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(opened.clone()),
         )
         .acting_as_staff(&author)
-        .from(&app.halogen().index_url::<PostResource>())
+        .from(&app.halogen().tenant(&forge).index_url::<PostResource>())
         .follow_redirects()
         .await
         .assert_halogen()
@@ -309,6 +358,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     // An autosave that changes nothing writes no event.
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .autosave::<PostResource>(
             post.id,
             edit_of(&post).set(Post::excerpt, "Half").version(saved.clone()),
@@ -322,6 +372,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
     // Once the editor saves, the writer's next autosave conflicts, as a save would.
     let mine = version_on_edit(&app, &author, &post).await;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -336,6 +387,7 @@ async fn a_post_saves_on_its_own_quietly_and_under_its_version(app: Application)
         .assert_halogen()
         .assert_notified(Status::Success, "Post saved");
     app.halogen()
+        .tenant(&forge)
         .autosave::<PostResource>(post.id, edit_of(&post).set(Post::excerpt, "Whole").version(mine))
         .acting_as_staff(&author)
         .from(&edit)

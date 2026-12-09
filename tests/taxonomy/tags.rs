@@ -9,10 +9,10 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
-const LIST: &str = "/admin/tags";
+const LIST: &str = "/admin/forge/tags";
 
 fn tag(name: &str, handle: &str) -> FormData<Tag> {
     FormData::new().set(Tag::name, name).set(Tag::handle, handle)
@@ -20,24 +20,35 @@ fn tag(name: &str, handle: &str) -> FormData<Tag> {
 
 #[laravel::test]
 async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
+    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" })
+        .recycle(&forge)
+        .await?;
 
     // There is no create or edit page: the list's URL opens its modal, where `create` and `edit` go.
-    app.get("/admin/tags/create")
+    app.get("/admin/forge/tags/create")
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
-    app.get(format!("/admin/tags/{}/edit", rust.id))
+    app.get(format!("/admin/forge/tags/{}/edit", rust.id))
         .acting_as_staff(&editor)
         .await
         .assert_not_found();
-    assert_eq!(app.halogen().create_url::<TagResource>(), "/admin/tags?create=1");
     assert_eq!(
-        app.halogen().edit_url::<TagResource>(rust.id),
-        format!("/admin/tags?edit={}", rust.id)
+        app.halogen().tenant(&forge).create_url::<TagResource>(),
+        "/admin/forge/tags?create=1"
     );
-    let list = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
+    assert_eq!(
+        app.halogen().tenant(&forge).edit_url::<TagResource>(rust.id),
+        format!("/admin/forge/tags?edit={}", rust.id)
+    );
+    let list = app
+        .halogen()
+        .tenant(&forge)
+        .index::<TagResource>()
+        .acting_as_staff(&editor)
+        .await;
     let page = list.assert_halogen();
     page.equals("simple", true).missing("recordModal");
     page.reload_only(&["recordModal"])
@@ -45,6 +56,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .has("recordModal")
         .missing("recordModal.record");
     app.halogen()
+        .tenant(&forge)
         .create::<TagResource>()
         .acting_as_staff(&editor)
         .await
@@ -52,6 +64,7 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
         .has("recordModal")
         .missing("recordModal.record");
     app.halogen()
+        .tenant(&forge)
         .edit::<TagResource>(rust.id)
         .acting_as_staff(&editor)
         .await
@@ -62,12 +75,14 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
 
     // A save goes back to the list, which reloads its records.
     app.halogen()
+        .tenant(&forge)
         .store::<TagResource>(tag("WebAssembly", "webassembly"))
         .acting_as_staff(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
+        .tenant(&forge)
         .update::<TagResource>(rust.id, tag("Rust", "rustlang"))
         .acting_as_staff(&editor)
         .from(LIST)
@@ -85,10 +100,14 @@ async fn the_list_creates_and_edits_tags_in_its_modal(app: Application) -> larav
 
 #[laravel::test]
 async fn a_save_from_the_modal_that_another_overtook_writes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
+    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" })
+        .recycle(&forge)
+        .await?;
     let opened = app
         .halogen()
+        .tenant(&forge)
         .edit::<TagResource>(rust.id)
         .acting_as_staff(&editor)
         .await
@@ -98,12 +117,14 @@ async fn a_save_from_the_modal_that_another_overtook_writes_nothing(app: Applica
         .expect("the modal's record has a version");
 
     app.halogen()
+        .tenant(&forge)
         .update::<TagResource>(rust.id, tag("Rust lang", "rust").version(opened.clone()))
         .acting_as_staff(&editor)
         .from(LIST)
         .await
         .assert_redirect_to(LIST);
     app.halogen()
+        .tenant(&forge)
         .update::<TagResource>(rust.id, tag("Rustacean", "rust").version(opened))
         .acting_as_staff(&editor)
         .from(LIST)
@@ -119,10 +140,18 @@ async fn a_save_from_the_modal_that_another_overtook_writes_nothing(app: Applica
 
 #[laravel::test]
 async fn a_handle_is_a_lowercase_hashtag(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
+    create!(Tag::factory() { name: "Rust", handle: "rust" })
+        .recycle(&forge)
+        .await?;
 
-    let list = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
+    let list = app
+        .halogen()
+        .tenant(&forge)
+        .index::<TagResource>()
+        .acting_as_staff(&editor)
+        .await;
     let page = list.assert_halogen();
     let handle = page.form_field("handle");
     assert_eq!(handle["deriveFrom"], json!({ "field": "name", "using": "lowercase" }));
@@ -134,6 +163,7 @@ async fn a_handle_is_a_lowercase_hashtag(app: Application) -> laravel::Result<()
         ("Rust", "rustlang", "name"),
     ] {
         app.halogen()
+            .tenant(&forge)
             .store::<TagResource>(tag(name, handle))
             .acting_as_staff(&editor)
             .header("accept", "application/json")
@@ -146,10 +176,18 @@ async fn a_handle_is_a_lowercase_hashtag(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn the_list_shows_hashtags_to_copy_and_counts_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
+    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" })
+        .recycle(&forge)
+        .await?;
 
-    let index = app.halogen().index::<TagResource>().acting_as_staff(&editor).await;
+    let index = app
+        .halogen()
+        .tenant(&forge)
+        .index::<TagResource>()
+        .acting_as_staff(&editor)
+        .await;
     index
         .assert_halogen()
         .equals("resource.table.columns.1.name", "handle")
@@ -163,11 +201,15 @@ async fn the_list_shows_hashtags_to_copy_and_counts_posts(app: Application) -> l
 
 #[laravel::test]
 async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let contributor = staff(Role::Contributor).await?;
-    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" }).await?;
+    let rust = create!(Tag::factory() { name: "Rust", handle: "rust" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<TagResource>()
         .acting_as_staff(&author)
         .await
@@ -175,16 +217,19 @@ async fn the_editors_curate_the_tags(app: Application) -> laravel::Result<()> {
         .equals("canCreate", false);
     // Neither modal opens for them.
     app.halogen()
+        .tenant(&forge)
         .create::<TagResource>()
         .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .edit::<TagResource>(rust.id)
         .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .index::<TagResource>()
         .acting_as_staff(&contributor)
         .await

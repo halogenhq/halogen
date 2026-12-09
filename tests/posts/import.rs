@@ -13,8 +13,8 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{event, notification};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 async fn syndicated(url: &str) -> laravel::Result<Vec<Post>> {
     Post::query().filter(Post::canonical_url.eq(url)).get().await
@@ -24,8 +24,11 @@ async fn syndicated(url: &str) -> laravel::Result<Vec<Post>> {
 async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_import_updates_by(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let rust = create!(Category::factory() { name: "Rust", slug: "rust" }).await?;
+    let rust = create!(Category::factory() { name: "Rust", slug: "rust" })
+        .recycle(&forge)
+        .await?;
     let notifications = notification::fake();
     let events = event::fake();
     let feed = "Headline,Original URL,Teaser,Section\r\n\
@@ -34,6 +37,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
 
     // The Original URL column is the import column's label; the others are mapped in the dialog.
     app.halogen()
+        .tenant(&forge)
         .import::<PostResource>(
             feed,
             ImportMapping::new()
@@ -74,6 +78,7 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
 
     let feed = "Title,Original URL\r\nAsync traits are stable,https://partner.example/async-traits\r\n";
     app.halogen()
+        .tenant(&forge)
         .import::<PostResource>(feed, ImportMapping::new())
         .acting_as_staff(&editor)
         .await
@@ -93,13 +98,17 @@ async fn syndicated_posts_are_filed_under_their_original_url_which_a_second_impo
 async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news_until_its_licence_ends(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let news = create!(Category::factory() { name: "News", slug: "news" }).await?;
+    let news = create!(Category::factory() { name: "News", slug: "news" })
+        .recycle(&forge)
+        .await?;
     let feed = "Title,Original URL,Category,Licence ends\r\n\
                 Gardening for coders,https://partner.example/gardening,Gardening,31/12/2026\r\n\
                 No licence date,https://partner.example/undated,,\r\n";
 
     app.halogen()
+        .tenant(&forge)
         .import::<PostResource>(feed, ImportMapping::new())
         .acting_as_staff(&editor)
         .await
@@ -124,6 +133,7 @@ async fn a_partners_section_that_the_magazine_lacks_files_the_article_under_news
 async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let other = staff(Role::Editor).await?;
     let notifications = notification::fake();
@@ -133,6 +143,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
                 \"=HYPERLINK(\"\"https://evil.example\"\")\",https://partner.example/formula,Gardening\r\n";
 
     app.halogen()
+        .tenant(&forge)
         .import::<PostResource>(feed, ImportMapping::new())
         .acting_as_staff(&editor)
         .await
@@ -152,7 +163,7 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
             && action.should_open_url_in_new_tab
     });
     let url = failures.into_inner().unwrap();
-    assert!(url.contains("/admin/posts/imports/"), "{url}");
+    assert!(url.contains("/admin/forge/posts/imports/"), "{url}");
 
     let file = app.get(url.as_str()).acting_as_staff(&editor).await;
     file.assert_ok()
@@ -181,10 +192,12 @@ async fn a_row_the_form_refuses_comes_back_with_why_and_the_others_are_written(
 
 #[laravel::test]
 async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
 
     let response = app
         .halogen()
+        .tenant(&forge)
         .import::<PostResource>(
             "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
             ImportMapping::new(),
@@ -203,10 +216,12 @@ async fn a_file_without_a_column_that_the_import_requires_is_refused(app: Applic
 
 #[laravel::test]
 async fn a_viewer_who_writes_no_post_imports_none(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .import::<PostResource>(
             "Title,Original URL\r\nOrphan,https://partner.example/orphan\r\n",
             ImportMapping::new().column(Post::title, "Title"),
@@ -222,9 +237,11 @@ async fn a_viewer_who_writes_no_post_imports_none(app: Application) -> laravel::
 
 #[laravel::test]
 async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let import = || {
         app.halogen()
+            .tenant(&forge)
             .import::<PostResource>(
                 "Title,Link\r\nOrphan,https://partner.example/orphan\r\n",
                 ImportMapping::new(),
@@ -241,6 +258,7 @@ async fn an_editor_starts_at_most_five_imports_a_minute(app: Application) -> lar
 
 #[laravel::test]
 async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let viewer = staff(Role::Viewer).await?;
     let row = |url| [("Headline", "Async traits land"), ("Original URL", url)];
@@ -248,6 +266,7 @@ async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Applic
 
     let imported = app
         .halogen()
+        .tenant(&forge)
         .import_row::<PostResource>(&editor, row("https://partner.example/async-traits"), mapping())
         .await?;
     assert_eq!(imported, ImportOutcome::Imported);
@@ -258,6 +277,7 @@ async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Applic
 
     let broken = app
         .halogen()
+        .tenant(&forge)
         .import_row::<PostResource>(&editor, row("not a link"), mapping())
         .await?;
     assert_eq!(
@@ -267,6 +287,7 @@ async fn each_row_is_written_or_refused_as_the_imports_jobs_write_it(app: Applic
     // A viewer writes no post, so the policy refuses their import before any row.
     let refused = app
         .halogen()
+        .tenant(&forge)
         .import_row::<PostResource>(&viewer, row("https://partner.example/leaked"), mapping())
         .await;
     assert_eq!(refused.map_err(|error| error.status().as_u16()), Err(403));

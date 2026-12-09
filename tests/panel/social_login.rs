@@ -32,7 +32,7 @@ async fn a_staff_member_signs_in_with_the_github_account_of_their_address(app: A
     let callback = app.get(CALLBACK).await;
     let session = pass_challenge(&app, &callback, &editor).await;
     session.assert_redirect_to("/admin");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&session)
         .await
         .assert_halogen()
@@ -56,7 +56,7 @@ async fn github_finds_no_staff_member_for_a_stranger(app: Application) -> larave
         .await
         .assert_halogen()
         .assert_notified(Status::Danger, "No account matches this login.");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&refused)
         .await
         .assert_redirect_to("/admin/login");

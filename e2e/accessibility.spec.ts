@@ -28,11 +28,11 @@ const focused = (page: Page) =>
     });
 
 async function createCategory(page: Page, name: string) {
-    await page.goto('/admin/categories?create=1');
+    await page.goto('/admin/forge/categories?create=1');
     await page.getByLabel('Name', { exact: true }).fill(name);
     await page.getByLabel('Slug', { exact: true }).fill(name.toLowerCase().replace(/\W+/g, '-'));
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL('/admin/categories');
+    await page.waitForURL('/admin/forge/categories');
 }
 
 /** Fills the Issue wizard's first step, which the server finds valid, and opens the next. */
@@ -50,16 +50,16 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.goto('/admin/login');
             await audit(page, 'the login page');
             await logIn(page);
-            await page.goto('/admin/posts');
+            await page.goto('/admin/forge/posts');
             await audit(page, 'the list');
             const edit = await editLink(page, 'Posts');
-            await page.goto('/admin/posts/create');
+            await page.goto('/admin/forge/posts/create');
             await audit(page, 'the create page');
             await page.goto(edit);
             await audit(page, 'the edit page');
             await page.goto(edit.replace(/\/edit$/, ''));
             await audit(page, 'the View page');
-            await page.goto('/admin/comments');
+            await page.goto('/admin/forge/comments');
             await audit(page, 'the Comments queue');
             for (const resource of ['Venues', 'Subscribers']) {
                 await page.goto(`/admin/${resource.toLowerCase()}`);
@@ -67,12 +67,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
                 await page.goto(view.replace(/\/edit$/, ''));
                 await audit(page, `a ${resource.slice(0, -1).toLowerCase()}'s View page`);
             }
-            await page.goto('/admin/website/settings');
+            await page.goto('/admin/forge/website/settings');
             await audit(page, 'the Settings page');
-            await page.goto('/admin/calendar');
+            await page.goto('/admin/forge/calendar');
             await audit(page, 'the Calendar');
             // The wizard's steps, each opened once the server finds the step before valid; the issue isn't created.
-            await page.goto('/admin/issues/create');
+            await page.goto('/admin/forge/issues/create');
             await audit(page, "the Issue wizard's Compose step");
             await compose(page, run);
             await page.getByRole('button', { name: 'Add a section' }).click();
@@ -80,7 +80,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
             await page.getByRole('menu').waitFor({ state: 'detached' });
             await audit(page, "the Issue wizard's Sections step with a story");
             // The empty story would fail its step, so the Schedule step opens from a new form.
-            await page.goto('/admin/issues/create');
+            await page.goto('/admin/forge/issues/create');
             await compose(page, run);
             await page.getByRole('button', { name: 'Add a section' }).waitFor();
             await page.getByRole('button', { name: 'Next' }).click();
@@ -96,7 +96,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     await logIn(page);
 
     // The skip link is the first stop, and leads past the sidebar to the page's heading.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .waitFor();
@@ -111,7 +111,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     // A visit moves the focus to the new page's heading, and announces its title.
     const heading = page.getByRole('heading', { level: 1 });
     await navigation(page).getByRole('link', { name: 'Categories', exact: true }).click();
-    await page.waitForURL('/admin/categories');
+    await page.waitForURL('/admin/forge/categories');
     await expect(heading, 'a visit focuses the new heading').toBeFocused();
     await expect(heading).toHaveText('Categories');
     await expect(
@@ -119,7 +119,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
         "a visit announces the new page's title",
     ).toBeVisible();
     await page.goBack();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await expect(heading, 'going back focuses the heading too').toBeFocused();
     await expect(heading).toHaveText('Posts');
 
@@ -137,7 +137,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     ).toBeGreaterThan(0);
 
     // A save that the server rejects, here for a slug that the seeded "News" has, focuses the first invalid field.
-    await page.goto('/admin/categories?create=1');
+    await page.goto('/admin/forge/categories?create=1');
     await page.getByLabel('Name', { exact: true }).fill('A11y');
     await page.getByLabel('Slug', { exact: true }).fill('news');
     await page.getByRole('button', { name: 'Create', exact: true }).click();
@@ -152,7 +152,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     // A delete redirects to the list without its query, so this list has none.
     const prefix = `a11y${run}`;
     for (const suffix of ['a', 'b', 'c']) await createCategory(page, `${prefix}${suffix}`);
-    await page.goto('/admin/categories');
+    await page.goto('/admin/forge/categories');
     const categories = page.getByRole('table', { name: 'Categories', exact: true });
     await records(categories).first().waitFor();
     const names = async () =>
@@ -179,7 +179,7 @@ test('the focus follows visits, saves, dialogs and deletes', async ({ page, erro
     ).toBeFocused();
 
     // A bulk delete that leaves the list empty focuses its caption.
-    await page.goto(`/admin/categories?search=${prefix}`);
+    await page.goto(`/admin/forge/categories?search=${prefix}`);
     await records(categories).nth(1).waitFor();
     await page.getByRole('checkbox', { name: 'Select page' }).click();
     await page.getByRole('button', { name: 'Delete selected' }).click();
@@ -353,9 +353,9 @@ async function faintFocusRings(page: Page, stops = 40) {
  * the Staff form's tabs and its Role select's options, and the Settings page. `check` measures each view.
  */
 async function walkControls(page: Page, check: (view: string) => Promise<void>) {
-    await page.goto('/admin');
+    await page.goto('/admin/forge');
     await check('the dashboard');
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     // A phone shows the posts as cards.
     const posts = records(page.getByRole('table', { name: 'Posts', exact: true })).or(cards(page, 'Posts'));
     await posts.first().waitFor();
@@ -371,15 +371,15 @@ async function walkControls(page: Page, check: (view: string) => Promise<void>) 
     await check('the Publish dialog');
     await page.keyboard.press('Escape');
     await page.getByRole('dialog').waitFor({ state: 'detached' });
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await check('the post form');
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
     await check('the Staff form');
     await page.getByRole('combobox', { name: 'Role', exact: true }).click();
     await page.getByRole('listbox').waitFor();
     await check("the Role select's options");
     await page.keyboard.press('Escape');
-    await page.goto('/admin/website/settings');
+    await page.goto('/admin/forge/website/settings');
     await check('the Settings page');
 }
 
@@ -441,7 +441,7 @@ test.describe('with reduced motion', () => {
 
     test('dialogs, menus and sheets neither slide nor zoom', async ({ page }) => {
         await logIn(page);
-        await page.goto('/admin/posts');
+        await page.goto('/admin/forge/posts');
         const posts = records(page.getByRole('table', { name: 'Posts', exact: true }));
         await posts.first().waitFor();
         const draft = posts.filter({ has: page.getByRole('button', { name: 'Publish', exact: true }) }).first();
@@ -457,14 +457,14 @@ test.describe('with reduced motion', () => {
         await page.keyboard.press('Escape');
         await page.getByRole('alertdialog').waitFor({ state: 'detached' });
 
-        await page.goto('/admin/website/settings');
+        await page.goto('/admin/forge/website/settings');
         await page.getByRole('button', { name: 'Tools' }).click();
         await page.getByRole('menuitem', { name: 'Invite staff' }).click();
         const sheet = await motion(page.getByRole('dialog'));
         expect(sheet.transition, 'the sheet only fades').toBe('opacity');
 
         // The charts draw at once: no animation runs on the dashboard once it has loaded.
-        await page.goto('/admin');
+        await page.goto('/admin/forge');
         // A chart loads once it scrolls into view.
         for (const name of ['New subscribers', 'Published posts by section']) {
             const chart = page.getByRole('region', { name });

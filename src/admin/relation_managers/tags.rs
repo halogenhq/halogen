@@ -5,7 +5,7 @@ use halogen::relation_manager::HeaderActions;
 use halogen::table::{Table, TextColumn};
 use laravel::model::create;
 
-use crate::models::{Post, Tag, User};
+use crate::models::{Post, Publication, Tag, User};
 
 /// A post's tags, which its edit page attaches, picked by handle or name, creates and detaches, one by
 /// one or several at once when a post is retagged, keeping the tags themselves. A tag typed here that
@@ -34,18 +34,25 @@ impl TagsRelationManager {
             .add_with::<AttachAction>(|attach| attach.preload().search_columns([Tag::handle, Tag::name]))
     }
 
-    /// An editor retagging a post types the tag they mean: one that the magazine has by that handle, or
+    /// An editor retagging a post types the tag they mean: one that the post's title has by that handle, or
     /// else by that name, is the tag they get, rather than a second one.
     async fn reuse_tag(data: FormData<Tag>, _user: &User) -> laravel::Result<Tag> {
+        let publication = halogen::tenancy::key::<Publication>()?;
         let name = data.get(Tag::name).unwrap_or_default();
         let handle = data.get(Tag::handle).unwrap_or_default().to_lowercase();
-        if let Some(tag) = Tag::first_where(Tag::handle.eq(handle.as_str())).await? {
+        let ours = || Tag::query().filter(Tag::publication_id.eq(publication));
+        if let Some(tag) = ours().filter(Tag::handle.eq(handle.as_str())).first().await? {
             return Ok(tag);
         }
-        if let Some(tag) = Tag::first_where(Tag::name.eq(name.as_str())).await? {
+        if let Some(tag) = ours().filter(Tag::name.eq(name.as_str())).first().await? {
             return Ok(tag);
         }
-        create!(Tag { name, handle }).await
+        create!(Tag {
+            publication_id: publication,
+            name,
+            handle
+        })
+        .await
     }
 
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {

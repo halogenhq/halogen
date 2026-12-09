@@ -11,6 +11,8 @@ use crate::models::Publication;
 /// section editor, the community manager and the board serve both, and the admins run every title without a row.
 #[seeder]
 pub async fn publications() -> laravel::Result<()> {
+    super::staff().await?;
+
     storage::disk("public")?
         .put("publications/forge.svg", include_bytes!("../../public/logo-mark.svg"))
         .await?;
@@ -47,4 +49,12 @@ pub async fn publications() -> laravel::Result<()> {
     }
 
     Ok(())
+}
+
+/// The seeded title whose slug is `slug`, `forge` or `anvil`.
+pub(super) async fn title(slug: &str) -> laravel::Result<Publication> {
+    Publication::query()
+        .filter(Publication::slug.eq(slug))
+        .first_or_fail()
+        .await
 }

@@ -6,7 +6,7 @@ use laravel::str::Str;
 use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Comment, Role, Tag, User};
+use crate::models::{Category, Comment, Publication, Role, Tag, User};
 
 /// Where a post is in the editorial workflow, before it's published. Its label, color and icon are
 /// the same in the form's buttons, the list's badges and the View page's.
@@ -81,6 +81,8 @@ pub enum Visibility {
 #[model(hooks)]
 pub struct Post {
     pub id: i64,
+    /// The title that the post belongs to.
+    pub publication_id: i64,
     /// The writer.
     pub user_id: i64,
     /// The staff member who reviews the post before it's published.
@@ -131,6 +133,8 @@ pub struct Post {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
     #[belongs_to]
     pub user: BelongsTo<User>,
     #[belongs_to(foreign_key = "reviewer_id")]
@@ -318,6 +322,7 @@ pub struct PostFactory;
 impl PostFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Post> {
         create!(Post {
+            publication: Publication::factory(),
             user: User::factory(),
             title: fake.sentence(),
             excerpt: fake.sentence(),

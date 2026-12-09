@@ -14,7 +14,7 @@ use laravel::testing::prelude::*;
 use laravel::{event, mail};
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, new_post, pass_challenge, staff};
+use crate::support::{draft, forge, new_post, pass_challenge, staff};
 
 #[laravel::test]
 async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Result<()> {
@@ -57,9 +57,10 @@ async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn a_reset_link_request_and_a_reset_are_security_events(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let events = event::fake();
     let mail = mail::fake();
-    let ada = create!(User::factory() { email: "ada@example.test" }).await?;
+    let ada = create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
 
     app.post("/admin/forgot-password")
         .json(json!({ "email": "ada@example.test" }))
@@ -95,6 +96,7 @@ async fn a_reset_link_request_and_a_reset_are_security_events(app: Application) 
 
 #[laravel::test]
 async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let events = event::fake();
     let viewer = staff(Role::Viewer).await?;
     let author = staff(Role::Author).await?;
@@ -108,36 +110,40 @@ async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Resu
     };
 
     app.halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
-    assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/posts/create".into()));
+    assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/forge/posts/create".into()));
 
     // A denied save goes back to its form with the denial as a toast, and is still on the trail.
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&viewer, "Not mine to write"))
         .acting_as_staff(&viewer)
-        .from("/admin/posts/create")
+        .from("/admin/forge/posts/create")
         .await
-        .assert_redirect_to("/admin/posts/create");
-    assert_security_event::<AuthorizationDenied>(&events, denied("POST", "/admin/posts".into()));
-    let edit = format!("/admin/posts/{}/edit", post.id);
+        .assert_redirect_to("/admin/forge/posts/create");
+    assert_security_event::<AuthorizationDenied>(&events, denied("POST", "/admin/forge/posts".into()));
+    let edit = format!("/admin/forge/posts/{}/edit", post.id);
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, FormData::new().set(Post::title, "Not mine to edit"))
         .acting_as_staff(&viewer)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
-    assert_security_event::<AuthorizationDenied>(&events, denied("PATCH", format!("/admin/posts/{}", post.id)));
+    assert_security_event::<AuthorizationDenied>(&events, denied("PATCH", format!("/admin/forge/posts/{}", post.id)));
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     assert_security_event::<AuthorizationDenied>(
         &events,
-        denied("POST", format!("/admin/posts/{}/actions/publish", post.id)),
+        denied("POST", format!("/admin/forge/posts/{}/actions/publish", post.id)),
     );
     events.assert_dispatched_times::<AuthorizationDenied>(4);
     Ok(())

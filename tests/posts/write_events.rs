@@ -1,5 +1,5 @@
 //! The write events of a post's saves, the activity log's entries that commit with them, and the
-//! reindex that a save starts, which knows who saved.
+//! reindex that a save starts, which knows who saved and under which title.
 
 use app::admin::resources::PostResource;
 use app::models::{Post, Tag, User};
@@ -13,7 +13,7 @@ use serde_json::Value;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{draft, new_post};
+use crate::support::{draft, forge, new_post};
 
 fn change(field: &str, old: Value, new: Value) -> FieldChange {
     FieldChange {
@@ -25,10 +25,12 @@ fn change(field: &str, old: Value, new: Value) -> FieldChange {
 
 #[laravel::test]
 async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Hello"))
         .acting_as_staff(&editor)
         .await
@@ -43,6 +45,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     });
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -57,6 +60,7 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
     });
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
         .acting_as_staff(&editor)
         .await
@@ -70,11 +74,13 @@ async fn each_write_dispatches_its_event(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let post = draft(&editor, "Same").await?;
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Same"))
         .acting_as_staff(&editor)
         .await
@@ -85,15 +91,18 @@ async fn an_update_that_changes_nothing_dispatches_no_event(app: Application) ->
 
 #[laravel::test]
 async fn a_save_leaves_its_entry_in_the_activity_log(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let post = draft(&editor, "Mine").await?;
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
         .acting_as_staff(&editor)
         .await
         .assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .assert_activity_logged::<PostResource>(&post.id, |entry| {
             entry.event == ActivityEvent::Updated
                 && entry.actor.as_ref().is_some_and(|actor| actor.id == editor.id)
@@ -105,36 +114,46 @@ async fn a_save_leaves_its_entry_in_the_activity_log(app: Application) -> larave
 
 #[laravel::test]
 async fn a_save_that_rolls_back_leaves_no_entry(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     draft(&editor, "Taken").await?;
     let post = draft(&editor, "Mine").await?;
 
     // `after_save` finds the slug taken, and the write, its entry and its reindex roll back.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
         .acting_as_staff(&editor)
         .await
         .assert_redirect();
     assert_eq!(Post::find_or_fail(post.id).await?.title, "Mine");
-    app.halogen().assert_activity_not_logged::<PostResource>(&post.id).await;
+    app.halogen()
+        .tenant(&forge)
+        .assert_activity_not_logged::<PostResource>(&post.id)
+        .await;
     Ok(())
 }
 
 #[laravel::test]
-async fn the_reindex_that_a_save_starts_knows_who_saved(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+async fn the_reindex_that_a_save_starts_knows_who_saved_and_under_which_title(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let post = draft(&editor, "Mine").await?;
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Edited"))
         .acting_as_staff(&editor)
         .await
         .assert_redirect();
-    // The job writes its own entry, under its own name, as the staff member who saved.
+    // The job writes its own entry, under its own name, as the staff member who saved, under the title that
+    // the save ran under, which it reads with `halogen::tenancy::key`.
     app.halogen()
+        .tenant(&forge)
         .assert_activity_logged::<PostResource>(&post.id, |entry| {
             entry.event == ActivityEvent::Action("reindexed".into())
                 && entry.actor.as_ref().is_some_and(|actor| actor.id == editor.id)
+                && entry.tenant == Some(forge.id.to_string())
         })
         .await;
     Ok(())
@@ -142,13 +161,16 @@ async fn the_reindex_that_a_save_starts_knows_who_saved(app: Application) -> lar
 
 #[laravel::test]
 async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     let rust = create!(Tag {
+        publication: &forge,
         name: "Rust",
         handle: "rust"
     })
     .await?;
     let react = create!(Tag {
+        publication: &forge,
         name: "React",
         handle: "react"
     })
@@ -156,6 +178,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
     let events = event::fake();
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Tagged").set_relationship(Post::tags, [rust.id]))
         .acting_as_staff(&editor)
         .await
@@ -167,6 +190,7 @@ async fn the_tags_that_a_save_links_are_in_its_changes(app: Application) -> lara
 
     // An update that changes only the links is a change, with their keys before and after.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set_relationship(Post::tags, [react.id]))
         .acting_as_staff(&editor)
         .await

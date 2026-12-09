@@ -153,8 +153,8 @@ export async function logIn(page: Page, email = 'test@example.com') {
     const cookies = sessions.get(email);
     if (cookies) {
         await page.context().addCookies(cookies);
-        await page.goto('/admin');
-        if (new URL(page.url()).pathname === '/admin') return;
+        await page.goto('/admin/forge');
+        if (new URL(page.url()).pathname === '/admin/forge') return;
         await page.context().clearCookies();
     }
     await page.goto('/admin/login');
@@ -162,7 +162,7 @@ export async function logIn(page: Page, email = 'test@example.com') {
     await page.getByLabel('Password', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Log in' }).click();
     if (SECRETS[email]) await passChallenge(page, email);
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     sessions.set(email, await page.context().cookies());
 }
 

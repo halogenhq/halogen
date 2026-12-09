@@ -11,17 +11,19 @@ use laravel::notification;
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{draft, forge, pending_comment, staff};
 
 const VIETNAMESE: &str = "vi-VN,vi;q=0.9,en;q=0.8";
 
 #[laravel::test]
 async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()> {
-    let minh = create!(User::factory().editor() { locale: "vi" }).await?;
-    let linh = create!(User::factory().editor() { locale: "en" }).await?;
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).editor() { locale: "vi" }).await?;
+    let linh = create!(User::factory().has(User::publications, &forge).editor() { locale: "en" }).await?;
     let section = |name: &str, slug: &str| FormData::new().set(Category::name, name).set(Category::slug, slug);
 
     app.halogen()
+        .tenant(&forge)
         .store::<CategoryResource>(section("Tin tức", "tin-tuc"))
         .acting_as_staff(&minh)
         .follow_redirects()
@@ -29,6 +31,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
         .assert_halogen()
         .assert_notified(Status::Success, "Đã tạo category");
     app.halogen()
+        .tenant(&forge)
         .update::<CategoryResource>("tin-tuc", section("Tin mới", "tin-tuc"))
         .acting_as_staff(&minh)
         .follow_redirects()
@@ -38,6 +41,7 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
 
     // The staff member's language wins over the browser's.
     app.halogen()
+        .tenant(&forge)
         .store::<CategoryResource>(section("News", "news"))
         .acting_as_staff(&linh)
         .header("accept-language", VIETNAMESE)
@@ -50,13 +54,15 @@ async fn a_vi_override_changes_the_toast(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn a_bulk_delete_reports_its_counts_in_the_language(app: Application) -> laravel::Result<()> {
-    let moderator = create!(User::factory().moderator() { locale: "vi" }).await?;
+    let forge = forge().await?;
+    let moderator = create!(User::factory().has(User::publications, &forge).moderator() { locale: "vi" }).await?;
     let post = draft(&staff(Role::Author).await?, "Bài viết").await?;
     let comments: Vec<Comment> = vec![pending_comment(&post).await?, pending_comment(&post).await?];
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, DeleteBulkAction>(comments.iter().map(|comment| comment.id), ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -66,9 +72,11 @@ async fn a_bulk_delete_reports_its_counts_in_the_language(app: Application) -> l
 
 #[laravel::test]
 async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Result<()> {
-    let minh = create!(User::factory().admin() { locale: "vi" }).await?;
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&minh)
         .await
@@ -84,8 +92,9 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
         "{once:?}"
     );
 
-    let linh = create!(User::factory().admin() { locale: "en" }).await?;
+    let linh = create!(User::factory().has(User::publications, &forge).admin() { locale: "en" }).await?;
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&linh)
         .header("accept-language", VIETNAMESE)
@@ -97,6 +106,7 @@ async fn a_page_shares_its_locale_and_catalog(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let html = app
         .get("/admin/login")
         .header("accept-language", VIETNAMESE)
@@ -108,7 +118,11 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
     let html = app.get("/admin/login").await.text();
     assert!(html.contains(r#"<html lang="en" dir="ltr""#), "{html}");
 
-    let editor = User::factory().role(Role::Editor).create().await?;
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Editor)
+        .create()
+        .await?;
     let response = app
         .post("/admin/login")
         .header("accept-language", "vi")
@@ -124,10 +138,12 @@ async fn a_guest_gets_the_browsers_language(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn a_sign_up_sheet_imported_in_vietnamese_reports_in_it(app: Application) -> laravel::Result<()> {
-    let moderator = create!(User::factory().moderator() { locale: "vi" }).await?;
+    let forge = forge().await?;
+    let moderator = create!(User::factory().has(User::publications, &forge).moderator() { locale: "vi" }).await?;
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>("Email,First name\r\nlan@example.com,Lan\r\n", ImportMapping::new())
         .acting_as_staff(&moderator)
         .follow_redirects()

@@ -141,7 +141,7 @@ impl CustomPage for CalendarPage {
             .and_then(|month| civil::Date::strptime("%Y-%m-%d", format!("{month}-01")).ok())
             .unwrap_or_else(|| today(&zone).first_of_month());
         let (from, to) = (start(first, &zone)?, start(first.plus(1.month()), &zone)?);
-        let posts = PostResource::query(Post::query(), user)
+        let posts = PostResource::scoped_query(user)?
             .filter(Post::published.eq(true))
             .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
             .get()

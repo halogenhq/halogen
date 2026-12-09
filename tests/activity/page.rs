@@ -1,10 +1,11 @@
 //! The Activity page, where admins review the day's changes and the board reads them: its filters by
-//! actor, resource, event and date, and the entries that it leaves out of the records a viewer may
-//! not see.
+//! actor, resource, event and date, the entries that it leaves out of the records a viewer may not
+//! see, and those of another title.
 
 use app::admin::actions::Approve;
 use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
-use app::models::{Post, Subscriber, User};
+use app::models::{Post, Role, Subscriber, User};
+use halogen::action::DeleteAction;
 use halogen::testing::prelude::*;
 use laravel::mail;
 use laravel::model::create;
@@ -13,7 +14,7 @@ use laravel::time::{Dates, ToSpan};
 use serde_json::Value;
 
 use crate::edit_of;
-use crate::support::{ActingAsStaff, Masthead, draft, pending_comment};
+use crate::support::{ActingAsStaff, Masthead, anvil, draft, forge, pending_comment, staff};
 
 /// The Activity page as `member` sees it with the query `pairs`, whose brackets the URL encodes.
 async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) -> AssertableHalogenPage {
@@ -21,7 +22,7 @@ async fn activity(app: &Application, member: &User, pairs: &[(&str, String)]) ->
         .iter()
         .map(|(key, value)| format!("{}={value}", key.replace('[', "%5B").replace(']', "%5D")))
         .collect();
-    app.get(format!("/admin/activity?{}", query.join("&")))
+    app.get(format!("/admin/forge/activity?{}", query.join("&")))
         .acting_as_staff(member)
         .await
         .assert_halogen()
@@ -53,6 +54,7 @@ fn row(resource: &str, event: &str) -> (String, String) {
 
 #[laravel::test]
 async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let staff = Masthead::hire().await?;
     let _mail = mail::fake();
     let post = draft(&staff.author, "Lifetimes in practice").await?;
@@ -60,11 +62,13 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
 
     // Ten days ago, an editor edited a post, and a moderator added a reader.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Lifetimes, in practice"))
         .acting_as_staff(&staff.editor)
         .await
         .assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .store::<SubscriberResource>(
             FormData::new()
                 .set(Subscriber::email, "mai@example.com")
@@ -76,9 +80,10 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
     app.travel(10.days());
     // Today, the moderator approved a comment.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
         .acting_as_staff(&staff.moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .await
         .assert_redirect();
 
@@ -129,15 +134,18 @@ async fn the_activity_page_filters_by_actor_resource_event_and_date(app: Applica
 
 #[laravel::test]
 async fn the_board_reads_the_activity_without_the_records_it_may_not_see(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let staff = Masthead::hire().await?;
     let _mail = mail::fake();
-    let post = create!(Post::factory() { user: &staff.author }).await?;
+    let post = create!(Post::factory() { user: &staff.author }).recycle(&forge).await?;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::fee, 900_000))
         .acting_as_staff(&staff.admin)
         .await
         .assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .store::<SubscriberResource>(
             FormData::new()
                 .set(Subscriber::email, "lan@example.com")
@@ -163,10 +171,45 @@ async fn the_board_reads_the_activity_without_the_records_it_may_not_see(app: Ap
 
     // Writers and moderators have no Activity page.
     for member in [&staff.author, &staff.moderator, &staff.editor] {
-        app.get("/admin/activity")
+        app.get("/admin/forge/activity")
             .acting_as_staff(member)
             .await
             .assert_forbidden();
     }
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_forge_never_lists_a_deleted_post_of_the_anvil(app: Application) -> laravel::Result<()> {
+    let (forge, anvil) = (forge().await?, anvil().await?);
+    let admin = staff(Role::Admin).await?;
+    let ours = create!(Post::factory() { user: &admin, title: "Ours" })
+        .recycle(&forge)
+        .await?;
+    let theirs = create!(Post::factory() { user: &admin, title: "Theirs" })
+        .recycle(&anvil)
+        .await?;
+    for (title, post) in [(&forge, &ours), (&anvil, &theirs)] {
+        app.halogen()
+            .tenant(title)
+            .call_action::<PostResource, DeleteAction>(post.id, ())
+            .acting_as_staff(&admin)
+            .await
+            .assert_redirect();
+    }
+
+    // Each post is gone, with no record left to check its title against: an entry keeps the title that it
+    // was written under, and The Forge's page lists The Forge's alone.
+    let page = activity(&app, &admin, &[]).await;
+    let mut keys: Vec<&str> = page
+        .prop("records.data")
+        .and_then(Value::as_array)
+        .expect("the page lists its rows")
+        .iter()
+        .filter_map(|row| row["record_key"].as_str())
+        .collect();
+    keys.dedup();
+    assert_eq!(keys, [ours.id.to_string()]);
+    assert_eq!(sorted(rows(&page)), [row("posts", "delete"), row("posts", "deleted")]);
     Ok(())
 }

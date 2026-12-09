@@ -2,7 +2,7 @@
 //! posts that the user may list in weeks stacked by section, follows the list's "My posts" toggle,
 //! and shows on the list alone.
 
-use crate::support::ActingAsStaff;
+use crate::support::{ActingAsStaff, forge};
 use app::admin::resources::PostResource;
 use app::admin::widgets::PostsPerWeek;
 use app::models::{Category, Post, User};
@@ -18,21 +18,34 @@ fn published(chart: &Chart) -> f64 {
 
 #[laravel::test]
 async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let author = User::factory().author().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
     let news = create!(Category {
+        publication: &forge,
         name: "News",
         slug: "news"
     })
     .await?;
-    create!(Post::factory().published() { user: &editor, category_id: news.id }).await?;
-    create!(Post::factory().published() { user: &author }).await?;
-    create!(Post::factory() { user: &author }).await?;
+    create!(Post::factory().published() { user: &editor, category_id: news.id })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory().published() { user: &author })
+        .recycle(&forge)
+        .await?;
+    create!(Post::factory() { user: &author }).recycle(&forge).await?;
     // Unpublished since: it keeps its publication time, but is no longer out.
-    create!(Post::factory() { user: &author, published_at: laravel::now() }).await?;
+    create!(Post::factory() { user: &author, published_at: laravel::now() })
+        .recycle(&forge)
+        .await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -57,6 +70,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
     // The "My posts" toggle narrows the chart as it narrows the list.
     let mine = app
         .halogen()
+        .tenant(&forge)
         .filter_named("mine", true)
         .index::<PostResource>()
         .acting_as_staff(&editor)
@@ -67,6 +81,7 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
     // A writer's chart counts their own posts alone.
     let theirs = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -77,9 +92,12 @@ async fn the_chart_counts_the_posts_the_list_shows(app: Application) -> laravel:
 
 #[laravel::test]
 async fn the_chart_stays_above_the_list(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
-    let post = create!(Post::factory().published() { user: &editor }).await?;
-    let panel = app.halogen::<User>();
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let post = create!(Post::factory().published() { user: &editor })
+        .recycle(&forge)
+        .await?;
+    let panel = app.halogen::<User>().tenant(&forge);
 
     // A post's own pages are about the post: they neither list the chart nor compute it, even when a
     // reload asks for it.

@@ -15,7 +15,7 @@ use crate::support::staff;
 async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let html = app.get("/admin").acting_as_staff(&editor).await.text();
+    let html = app.get("/admin/forge").acting_as_staff(&editor).await.text();
     let fonts = html
         .find("/vendor/halogen-react/fonts.css?id=")
         .expect("the page loads Halogen's fonts");
@@ -35,7 +35,7 @@ async fn the_theme_replaces_the_panels_stylesheet(app: Application) -> laravel::
 async fn the_dashboards_navigation_item_shows_the_forges_anvil(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_halogen()

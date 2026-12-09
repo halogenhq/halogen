@@ -14,13 +14,13 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{input, saved};
 
 /// Uploads `file` as an image of the meetup form's description, as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, file: Attachment) -> TestResponse {
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "meetups"), ("field", "description")])
@@ -60,6 +60,7 @@ fn description(meetup: &Meetup) -> Option<Value> {
 
 #[laravel::test]
 async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let payload = json!({ "type": "doc", "content": [
         { "type": "paragraph", "attrs": { "onclick": "steal()" }, "content": [
@@ -70,6 +71,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
     ] });
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Rust night", json!({ "description": payload })))
         .acting_as_staff(&moderator)
         .await
@@ -85,6 +87,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
         ] }))
     );
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&moderator)
         .await
@@ -97,10 +100,11 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
         json!({ "type": "doc", "content": [{ "type": "paragraph" }] }),
     ] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": empty })))
             .acting_as_staff(&moderator)
             .await
-            .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+            .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
         assert_eq!(Meetup::find_or_fail(saved.id).await?.description, None);
     }
     Ok(())
@@ -108,6 +112,7 @@ async fn a_script_or_an_unsafe_link_posted_directly_is_stored_stripped(app: Appl
 
 #[laravel::test]
 async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
 
@@ -118,6 +123,7 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
         image(json!({ "src": "blob:preview", "alt": "Stage", "id": token })),
     ]));
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Rust night", json!({ "description": content })))
         .acting_as_staff(&moderator)
         .with_cookies_from(&uploaded)
@@ -136,6 +142,7 @@ async fn an_attached_image_uploads_then_saves_with_its_public_url(app: Applicati
 
 #[laravel::test]
 async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     public.put("meetups/theirs.png", "theirs").await?;
@@ -149,6 +156,7 @@ async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> lara
     for id in ["meetups/theirs.png", "forged"] {
         let content = paragraph(json!([text("Mine"), image(json!({ "id": id }))]));
         app.halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(mine.id, input("Mine", json!({ "description": content })))
             .acting_as_staff(&moderator)
             .header("accept", "application/json")
@@ -156,6 +164,7 @@ async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> lara
             .assert_unprocessable()
             .assert_invalid_messages(&[("description", "The selected description is invalid.")]);
         app.halogen()
+            .tenant(&forge)
             .store_raw::<MeetupResource>(input("New", json!({ "description": content })))
             .acting_as_staff(&moderator)
             .header("accept", "application/json")
@@ -173,6 +182,7 @@ async fn a_foreign_or_forged_attachment_id_is_rejected(app: Application) -> lara
 
 #[laravel::test]
 async fn an_image_the_content_drops_is_deleted(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     public.put("meetups/old.png", "old").await?;
@@ -185,18 +195,20 @@ async fn an_image_the_content_drops_is_deleted(app: Application) -> laravel::Res
     // Keeping the stored image, with another change, keeps the file.
     let kept = paragraph(json!([text("Kept"), image(json!({ "id": "meetups/old.png" }))]));
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": kept })))
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     public.assert_exists("meetups/old.png").await;
 
     let gone = paragraph(json!([text("Gone")]));
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(saved.id, input("Rust night", json!({ "description": gone })))
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     public.assert_missing("meetups/old.png").await;
     assert!(stored_images(&public).await?.is_empty());
     Ok(())

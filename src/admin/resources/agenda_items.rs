@@ -11,6 +11,7 @@ use crate::models::{AgendaItem, AgendaItemPolicy};
 #[halogen::resource(
     model = AgendaItem,
     policy = AgendaItemPolicy,
+    without_tenant_scope,
     parent = MeetupResource,
     parent_relationship = AgendaItem::meetup,
     navigation_label = "Agenda",

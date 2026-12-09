@@ -17,11 +17,11 @@ use laravel::testing::{TestRequest, TestResponse};
 use serde_json::Value;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, staff};
+use crate::support::{draft, forge, staff};
 
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
-    let page = app.get("/admin").acting_as_staff(user).await;
+    let page = app.get("/admin/forge").acting_as_staff(user).await;
     page.assert_inertia().page().version.clone()
 }
 
@@ -44,6 +44,7 @@ async fn review(writer: &User, reviewer: &User, title: &str) -> laravel::Result<
 
 #[laravel::test]
 async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let owner = staff(Role::Author).await?;
     let other = staff(Role::Author).await?;
     draft(&owner, "First").await?;
@@ -51,11 +52,13 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
     draft(&other, "Someone else's").await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
 
     // The first response lists the tabs, without their tables.
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(owner.id)
         .acting_as_staff(&owner)
         .await;
@@ -108,13 +111,23 @@ async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> la
 
 #[laravel::test]
 async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let owner = staff(Role::Author).await?;
-    let rust = Tag::create().name("Rust").handle("rust").await?;
-    let react = Tag::create().name("React").handle("react").await?;
+    let rust = Tag::create()
+        .publication_id(forge.id)
+        .name("Rust")
+        .handle("rust")
+        .await?;
+    let react = Tag::create()
+        .publication_id(forge.id)
+        .name("React")
+        .handle("react")
+        .await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
-    let from = format!("/admin/staff/{}/edit?relation=posts", owner.id);
+    let from = format!("/admin/forge/staff/{}/edit?relation=posts", owner.id);
 
     let tags = posts.options("tags", "r").acting_as_staff(&owner).await.json();
     assert_eq!(tags.as_array().map(Vec::len), Some(2), "{tags}");
@@ -177,14 +190,20 @@ async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Appli
 
 #[laravel::test]
 async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // Contributors list no categories, so a category that their Posts manager's select would never
     // offer them is refused, as one outside its scope is.
     let contributor = staff(Role::Contributor).await?;
-    let news = Category::create().name("News").slug("news").await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(contributor.id);
-    let from = format!("/admin/staff/{}/edit?relation=posts", contributor.id);
+    let from = format!("/admin/forge/staff/{}/edit?relation=posts", contributor.id);
 
     posts
         .options("category_id", "")
@@ -214,11 +233,13 @@ async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Applicati
 
 #[laravel::test]
 async fn a_staff_record_the_user_cant_update_is_forbidden(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let admin = staff(Role::Admin).await?;
     let theirs = draft(&admin, "The admin's").await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(admin.id);
 
     posts.page().acting_as_staff(&editor).await.assert_status(403);
@@ -241,11 +262,13 @@ async fn a_staff_record_the_user_cant_update_is_forbidden(app: Application) -> l
 async fn a_partial_reload_by_a_user_who_lost_access_to_the_record_is_forbidden(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let mut owner = staff(Role::Author).await?;
     draft(&owner, "Mine").await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
     let version = version(&app, &editor).await;
     posts.reload(&version).acting_as_staff(&editor).await.assert_ok();
@@ -258,6 +281,7 @@ async fn a_partial_reload_by_a_user_who_lost_access_to_the_record_is_forbidden(
 
 #[laravel::test]
 async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // Authors reach only their own posts through the post resource, and only their own record.
     let author = staff(Role::Author).await?;
     let other = staff(Role::Author).await?;
@@ -266,6 +290,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
     draft(&author, "Unreviewed").await?;
     let reviews = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
 
     let page = reviews.page().acting_as_staff(&author).await.assert_halogen();
@@ -308,6 +333,7 @@ async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) 
 
 #[laravel::test]
 async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // An author edits their own staff record and their own posts, but an editor chooses reviewers.
     let author = staff(Role::Author).await?;
     let editor = staff(Role::Editor).await?;
@@ -315,6 +341,7 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
     let unreviewed = draft(&author, "Unreviewed").await?;
     let reviews = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
 
     for request in [
@@ -351,12 +378,14 @@ async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> larave
 
 #[laravel::test]
 async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let reviewer = staff(Role::Editor).await?;
     for n in 1..=11 {
         review(&reviewer, &reviewer, &format!("Review {n:02}")).await?;
     }
     let reviews = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(reviewer.id);
     let prop = reviews.prop();
 
@@ -388,12 +417,13 @@ async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let writer = staff(Role::Author).await?;
     let post = draft(&writer, "Read only").await?;
 
     let view = app
-        .get(format!("/admin/staff/{}?relation=posts", writer.id))
+        .get(format!("/admin/forge/staff/{}?relation=posts", writer.id))
         .acting_as_staff(&viewer)
         .await
         .assert_halogen();
@@ -404,6 +434,7 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
 
     // The viewer may view the staff member but not update them, so the manager's writes are forbidden.
     app.halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(writer.id)
         .call_action::<DeleteAction>(post.id, ())
         .acting_as_staff(&viewer)
@@ -414,11 +445,13 @@ async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let editor = staff(Role::Editor).await?;
     let post = draft(&author, "Ready").await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(author.id);
 
     // The row offers the posts' own Publish, whose modal opens on the staff record.
@@ -452,6 +485,7 @@ async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) 
 async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_scope(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let author = staff(Role::Author).await?;
     let other = staff(Role::Author).await?;
@@ -460,6 +494,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
     let post = draft(&admin, "The admin's").await?;
     let manager = |owner: &User| {
         app.halogen::<User>()
+            .tenant(&forge)
             .relation_manager::<StaffResource, PostsRelationManager>(owner.id)
     };
     let now = || PublishInput { published_at: None };
@@ -498,6 +533,7 @@ async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_sco
 
 #[laravel::test]
 async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let editor = staff(Role::Editor).await?;
     let viewer = staff(Role::Viewer).await?;
@@ -505,6 +541,7 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
     post.update().excerpt(Some("Why borrowing matters.".to_owned())).await?;
     let reviews = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
 
     let view = reviews.view(post.id).acting_as_staff(&editor).await.json();
@@ -515,7 +552,7 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
 
     // The View page's tab keeps the View modal, and only it.
     let page = app
-        .get(format!("/admin/staff/{}?relation=reviewed_posts", editor.id))
+        .get(format!("/admin/forge/staff/{}?relation=reviewed_posts", editor.id))
         .acting_as_staff(&viewer)
         .await
         .assert_halogen();
@@ -542,12 +579,19 @@ async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel
 
 #[laravel::test]
 async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let author = staff(Role::Author).await?;
     draft(&author, "Awaiting review").await?;
-    let published = Post::factory().for_(Post::user, &author).published().create().await?;
+    let published = Post::factory()
+        .for_(Post::user, &author)
+        .published()
+        .recycle(&forge)
+        .create()
+        .await?;
     let reviews = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
 
     let options = reviews
@@ -573,6 +617,7 @@ async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> lara
 
 #[laravel::test]
 async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let other = staff(Role::Author).await?;
     for n in 1..=12 {
@@ -585,6 +630,7 @@ async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Applicat
     // The first response lists the tabs without their badges, which load once the page shows.
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(author.id)
         .acting_as_staff(&author)
         .await
@@ -606,10 +652,12 @@ async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Applicat
 
 #[laravel::test]
 async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let moderator = staff(Role::Moderator).await?;
 
     app.halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(moderator.id)
         .acting_as_staff(&admin)
         .await
@@ -621,6 +669,7 @@ async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Resu
         .missing("relationManager:posts");
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(moderator.id);
     posts
         .store(FormData::new().set(Post::title, "Ghost-written"))
@@ -654,10 +703,12 @@ fn assert_step(response: &TestResponse, invalid: &[&str]) {
 
 #[laravel::test]
 async fn a_managers_modal_validates_without_writing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let owner = staff(Role::Author).await?;
     let post = draft(&owner, "Before").await?;
     let posts = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
     let events = event::fake();
 

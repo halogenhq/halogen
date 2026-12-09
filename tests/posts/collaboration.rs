@@ -24,7 +24,7 @@ use yrs::{
     XmlTextPrelim,
 };
 
-use crate::support::{ActingAsStaff, staff};
+use crate::support::{ActingAsStaff, forge, staff};
 
 /// The application as it runs with Reverb, which relays the draft's updates.
 fn with_reverb() -> Application {
@@ -43,8 +43,10 @@ fn with_reverb() -> Application {
 
 /// A contributor's post in review, with the editor who reviews it.
 async fn in_review() -> laravel::Result<(User, User, Post)> {
+    let forge = forge().await?;
     let (writer, editor) = (staff(Role::Contributor).await?, staff(Role::Editor).await?);
     let post = create!(Post::factory() { user: &writer, reviewer_id: Some(editor.id), content: "<p>Begin small.</p>" })
+        .recycle(&forge)
         .await?;
     Ok((writer, editor, post))
 }
@@ -60,8 +62,10 @@ fn started(text: &str) -> (Doc, Vec<u8>) {
 
 /// The draft's state, as a browser that joins loads it.
 async fn draft(app: &Application, user: &User, post: &Post) -> laravel::Result<Update> {
+    let forge = forge().await?;
     let response = app
         .halogen()
+        .tenant(&forge)
         .collaboration_draft::<PostResource>(post.id, Post::content)
         .acting_as_staff(user)
         .await;
@@ -117,7 +121,7 @@ async fn draft_images(app: &Application, user: &User, post: &Post) -> laravel::R
 
 /// Uploads an image for the post's article as `user`, on its edit page, in a session of their own.
 async fn attach(app: &Application, user: &User, post: &Post) -> TestResponse {
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([
@@ -131,17 +135,20 @@ async fn attach(app: &Application, user: &User, post: &Post) -> TestResponse {
 
 #[laravel::test(app = with_reverb)]
 async fn the_writer_and_the_editor_meet_in_a_draft_that_changes_no_post(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, editor, post) = in_review().await?;
     let broadcasts = broadcast::fake();
 
     let (doc, first) = started("Begin small.");
     app.halogen()
+        .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
         .acting_as_staff(&writer)
         .await
         .assert_json_path("accepted", true);
     // A second browser that opens the form meanwhile finds the draft started, and loads it instead.
     app.halogen()
+        .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
         .acting_as_staff(&editor)
         .await
@@ -152,6 +159,7 @@ async fn the_writer_and_the_editor_meet_in_a_draft_that_changes_no_post(app: App
         .insert(&mut doc.transact_mut(), 12, " Measure first.");
     let edit = doc.transact().encode_state_as_update_v1(&before);
     app.halogen()
+        .tenant(&forge)
         .sync_draft::<PostResource>(post.id, Post::content, &edit)
         .acting_as_staff(&editor)
         .await
@@ -171,6 +179,7 @@ async fn the_writer_and_the_editor_meet_in_a_draft_that_changes_no_post(app: App
 
 #[laravel::test(app = with_reverb)]
 async fn only_those_who_may_edit_the_post_join_its_document(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
     let (viewer, colleague) = (staff(Role::Viewer).await?, staff(Role::Contributor).await?);
     let broadcasts = broadcast::fake();
@@ -179,11 +188,13 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
     // The board reads the post but edits none, and another writer doesn't reach it at all.
     for (reader, refused) in [(&viewer, 403), (&colleague, 404)] {
         app.halogen()
+            .tenant(&forge)
             .collaboration_draft::<PostResource>(post.id, Post::content)
             .acting_as_staff(reader)
             .await
             .assert_status(refused);
         app.halogen()
+            .tenant(&forge)
             .start_draft::<PostResource>(post.id, Post::content, &first)
             .acting_as_staff(reader)
             .await
@@ -205,9 +216,11 @@ async fn only_those_who_may_edit_the_post_join_its_document(app: Application) ->
 
 #[laravel::test]
 async fn halogen_prune_deletes_a_draft_left_idle_for_a_month(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
     let (_, first) = started("Begin small.");
     app.halogen()
+        .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &first)
         .acting_as_staff(&writer)
         .await
@@ -233,6 +246,7 @@ async fn halogen_prune_deletes_a_draft_left_idle_for_a_month(app: Application) -
 async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in_the_draft(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
     let (writer, editor, post) = in_review().await?;
     let broadcasts = broadcast::fake();
@@ -245,6 +259,7 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
         .expect("the upload's token")
         .to_owned();
     app.halogen()
+        .tenant(&forge)
         .start_draft::<PostResource>(post.id, Post::content, &illustrated(&token))
         .acting_as_staff(&writer)
         .await
@@ -253,6 +268,7 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
     // Minh saves the article from his own session, the diagram's token in it.
     let saved = |user: &User, image: &str| {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(
                 post.id,
                 json!({
@@ -264,7 +280,7 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
     };
     saved(&editor, &token)
         .await
-        .assert_redirect_contains(&format!("/admin/posts/{}", post.id));
+        .assert_redirect_contains(&format!("/admin/forge/posts/{}", post.id));
     let content = Post::find_or_fail(post.id).await?.content.expect("the article");
     let path = content
         .split("data-id=\"")
@@ -287,13 +303,14 @@ async fn an_image_that_the_writer_attaches_is_the_editors_to_save_and_settles_in
     // So Bao's next save sends the stored path, which the post keeps.
     saved(&writer, &path)
         .await
-        .assert_redirect_contains(&format!("/admin/posts/{}", post.id));
+        .assert_redirect_contains(&format!("/admin/forge/posts/{}", post.id));
     local.assert_exists(&path).await;
     Ok(())
 }
 
 #[laravel::test(app = with_reverb)]
 async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let _local = storage::fake("local")?;
     let (writer, editor, post) = in_review().await?;
     let mut ready = post.clone();
@@ -303,6 +320,7 @@ async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> 
     // joins its draft or attaches an image to it.
     for user in [&editor, &writer] {
         app.halogen()
+            .tenant(&forge)
             .collaboration_draft::<PostResource>(post.id, Post::content)
             .acting_as_staff(user)
             .await
@@ -313,6 +331,7 @@ async fn a_ready_posts_frozen_article_has_no_draft_to_join(app: Application) -> 
     // Taken back to review, the article opens again.
     update!(ready { stage: Stage::InReview }).await?;
     app.halogen()
+        .tenant(&forge)
         .collaboration_draft::<PostResource>(post.id, Post::content)
         .acting_as_staff(&editor)
         .await

@@ -14,7 +14,7 @@ test("a meetup's callout warns once the reserved seats reach the capacity", asyn
   );
   await logIn(page, "moderator@example.com");
 
-  await page.goto("/admin/meetups/create");
+  await page.goto("/admin/forge/meetups/create");
   const capacity = page.getByLabel("Capacity", { exact: true });
   const reserved = page.getByLabel("Reserved seats", { exact: true });
   // The heading starts with its status, which screen readers read in the moderator's language.

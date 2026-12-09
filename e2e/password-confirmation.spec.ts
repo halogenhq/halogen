@@ -10,7 +10,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     const modal = page.getByRole('dialog', { name: 'Change their role' });
     const role = modal.getByRole('combobox', { name: 'Role' });
     await logIn(page);
-    await page.goto('/admin/staff?search=An%20Pham');
+    await page.goto('/admin/forge/staff?search=An%20Pham');
 
     await row.getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Change role' }).click();
@@ -25,7 +25,7 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, SECRETS['test@example.com']));
 
     // The confirmation resumes on the list, with the modal open again on An Pham.
-    await page.waitForURL((url) => url.pathname === '/admin/staff');
+    await page.waitForURL((url) => url.pathname === '/admin/forge/staff');
     await expect(role, 'the modal opens again on her role, which the first run left as it was').toHaveValue('Author');
     await role.click();
     await page.getByRole('option', { name: 'Editor', exact: true }).click();
@@ -40,6 +40,6 @@ test('a role change waits for the admin to confirm it is them, then resumes', as
     await page.getByRole('option', { name: 'Author', exact: true }).click();
     await modal.getByRole('button', { name: 'Change role' }).click();
     await toast(page, 'Role changed.').waitFor();
-    await expect(page).toHaveURL(/\/admin\/staff/);
+    await expect(page).toHaveURL(/\/admin\/forge\/staff/);
     await expect(row).toContainText('Author');
 });

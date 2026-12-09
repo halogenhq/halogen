@@ -14,7 +14,7 @@ test("a post's rich content", async ({ page, run }) => {
     const toolbar = page.getByRole('toolbar', { name: 'Formatting of Content' });
     await logIn(page);
 
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Rich post ${run}`);
 
     // The title is the page's `h1`, so the toolbar's Heading menu offers headings from the second level.
@@ -73,7 +73,7 @@ test("a post's rich content", async ({ page, run }) => {
     await expect(editor.getByRole('img'), 'the attached image shows in the editor').toBeVisible();
 
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
     const image = editor.getByRole('img');
     await expect(image, 'the saved image is stored under the post').toHaveAttribute('data-id', /^posts\//);
     await expect(image, 'the saved image shows through a signed URL').toHaveAttribute('src', /signature=/);

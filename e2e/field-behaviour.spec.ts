@@ -9,7 +9,7 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await logIn(page);
 
     // The slug follows the name as the user types it, until the user edits the slug.
-    await page.goto('/admin/categories?create=1');
+    await page.goto('/admin/forge/categories?create=1');
     await name.pressSequentially(`Rust News ${run}`);
     await expect(slug, 'the slug follows the name').toHaveValue(`rust-news-${run}`);
     await expect(
@@ -21,23 +21,23 @@ test("a category's slug follows its name, and a disabled field submits nothing",
     await expect(slug, 'an edited slug no longer follows the name').toHaveValue(`rust-${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     // The category saves with the edited slug, and the modal closes on the list.
-    await page.waitForURL('/admin/categories');
+    await page.waitForURL('/admin/forge/categories');
 
     // In the edit modal, a slug that isn't the name's starts edited, and one that is follows it.
-    await page.goto(`/admin/categories?edit=rust-${run}`);
+    await page.goto(`/admin/forge/categories?edit=rust-${run}`);
     await name.fill(`Renamed ${run}`);
     await expect(slug, "a stored slug that isn't the name's stays").toHaveValue(`rust-${run}`);
-    await page.goto('/admin/categories?create=1');
+    await page.goto('/admin/forge/categories?create=1');
     await name.fill(`Go ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL('/admin/categories');
-    await page.goto(`/admin/categories?edit=go-${run}`);
+    await page.waitForURL('/admin/forge/categories');
+    await page.goto(`/admin/forge/categories?edit=go-${run}`);
     await name.fill(`Go Weekly ${run}`);
     await expect(slug, "a stored slug that is the name's follows it").toHaveValue(`go-weekly-${run}`);
 
     // A disabled field shows its hint, and the form never submits it: a syndicated post's canonical URL, which
     // only the posts import sets, in the collapsed "Search engines" section.
-    await page.goto('/admin/posts?search=accessible-forms-in-practice');
+    await page.goto('/admin/forge/posts?search=accessible-forms-in-practice');
     const edit = await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .getByRole('link')

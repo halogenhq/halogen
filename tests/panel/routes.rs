@@ -7,13 +7,15 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn guests_are_sent_to_the_admin_login(app: Application) {
-    app.get("/admin").await.assert_redirect_to("/admin/login");
+    let forge = forge().await.expect("The Forge");
+    app.get("/admin/forge").await.assert_redirect_to("/admin/login");
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .header("accept", "application/json")
         .await
@@ -143,8 +145,9 @@ async fn the_panel_and_its_stylesheet_are_compressed(app: Application) {
 
 #[laravel::test]
 async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let first = app.get("/admin").acting_as_staff(&admin).await;
+    let first = app.get("/admin/forge").acting_as_staff(&admin).await;
     let version = first.assert_inertia().page().version.clone();
     // The content hashes of Halogen's bundle and of the asset modules alone, with no origin, so that
     // every host name of the magazine agrees on it.
@@ -155,6 +158,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
 
     let visit = app
         .halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&admin)
         .header("x-inertia", "true")
@@ -164,7 +168,7 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
     let page = visit.assert_halogen();
     page.component("Halogen/Resources/Index")
         .resource::<StaffResource>()
-        .equals("panel.navigation.1.items.0.url", "/admin/posts")
+        .equals("panel.navigation.1.items.0.url", "/admin/forge/posts")
         .equals("panel.loginField", "email")
         .equals("resource.v", 1)
         .equals("auth.user.id", admin.id)
@@ -174,20 +178,20 @@ async fn inertia_visits_use_the_panel_version(app: Application) -> laravel::Resu
 
     // A page opened before a deploy that changed a module's hash carries the earlier version, and
     // reloads in full.
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&admin)
         .header("x-inertia", "true")
         .header("x-inertia-version", "0123456789abcdef")
         .await
         .assert_status(409)
-        .assert_header("x-inertia-location", "http://localhost/admin");
+        .assert_header("x-inertia-location", "http://localhost/admin/forge");
     Ok(())
 }
 
 #[laravel::test]
 async fn each_asset_module_loads_at_its_content_hash(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
-    let page = app.get("/admin").acting_as_staff(&editor).await;
+    let page = app.get("/admin/forge").acting_as_staff(&editor).await;
     let modules = page
         .assert_halogen()
         .prop("panel.assetModules")
@@ -240,7 +244,7 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
     }
 
     let admin = staff(Role::Admin).await?;
-    let dashboard = app.get("/admin").acting_as_staff(&admin).await;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&admin).await;
     let page = dashboard.assert_inertia();
     let shared = &page.page().metadata.shared_props;
     assert!(shared.contains(&"panel".to_owned()), "{shared:?}");
@@ -258,8 +262,14 @@ async fn shared_props_carry_no_form_or_table(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let index = app.halogen().index::<CategoryResource>().acting_as_staff(&editor).await;
+    let index = app
+        .halogen()
+        .tenant(&forge)
+        .index::<CategoryResource>()
+        .acting_as_staff(&editor)
+        .await;
     let page = index.assert_halogen();
     let once = &page.page().metadata.once_props;
     let (key, state) = once
@@ -270,6 +280,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<CategoryResource>()
         .acting_as_staff(&editor)
         .header("x-inertia", "true")
@@ -282,6 +293,7 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
     assert!(create.page().metadata.once_props.contains_key(key));
 
     app.halogen()
+        .tenant(&forge)
         .create::<CategoryResource>()
         .acting_as_staff(&editor)
         .header("x-inertia", "true")
@@ -295,8 +307,10 @@ async fn a_visit_skips_the_schema_the_browser_already_has(app: Application) -> l
 
 #[laravel::test]
 async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     app.halogen()
+        .tenant(&forge)
         .store::<StaffResource>(FormData::new())
         .acting_as_staff(&admin)
         .header("sec-fetch-site", "cross-site")
@@ -307,10 +321,15 @@ async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    app.get("/admin/nope").acting_as_staff(&admin).await.assert_status(404);
+    app.get("/admin/forge/nope")
+        .acting_as_staff(&admin)
+        .await
+        .assert_status(404);
     let missing = app
         .halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(424242)
         .acting_as_staff(&admin)
         .await;
@@ -319,7 +338,7 @@ async fn unknown_resources_are_not_found(app: Application) -> laravel::Result<()
         .assert_halogen()
         .component("Halogen/Error")
         .equals("error.status", 404);
-    app.get("/admin/a/b/c/d")
+    app.get("/admin/forge/a/b/c/d")
         .acting_as_staff(&admin)
         .await
         .assert_status(404);
