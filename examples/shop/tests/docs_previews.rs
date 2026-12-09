@@ -20,8 +20,7 @@ use serde_json::{Value, json};
 
 include!(concat!(env!("OUT_DIR"), "/docs_previews.rs"));
 
-/// The records that a model's previews show, as the page receives them (a repeatable entry's items as
-/// the entries' states that the View page sends), with the labels of the records that their
+/// The records that a model's previews show, as the page receives them, with the labels of the records that their
 /// relationship fields choose (by path for a select in a list's items), and the options that those
 /// fields load, by field, as the field's `fields/{field}/options` endpoint answers them, which the
 /// preview frame answers for it. A sample's own input struct has no records, and its form shows on a
@@ -53,6 +52,13 @@ impl Sample for Customer {
                 "newsletters": ["new_arrivals", "offers"],
                 "discount": 10,
                 "tags": ["wholesale", "vip"],
+                "birthday": "1988-04-12",
+                "created_at": "2025-11-03T10:15:00Z",
+                "contact_channels": ["email", "sms"],
+                "orders_count": 7,
+                "orders_sum_total": "1149.00",
+                "orders_avg_total": "164.14",
+                "orders_exists": true,
                 "addresses": [
                     {
                         "label": "Home",
@@ -72,25 +78,15 @@ impl Sample for Customer {
                     },
                 ],
                 "orders": [
-                    {
-                        "values": {
-                            "number": "10263",
-                            "status": "shipped",
-                            "total": "378.00",
-                            "placed_at": "2026-11-14T09:30:00Z",
-                        },
-                        "urls": {},
-                    },
-                    {
-                        "values": {
-                            "number": "10198",
-                            "status": "delivered",
-                            "total": "129.00",
-                            "placed_at": "2026-10-02T17:41:00Z",
-                        },
-                        "urls": {},
-                    },
+                    { "number": "10263", "status": "shipped", "total": "378.00", "placed_at": "2026-11-14T09:30:00Z" },
+                    { "number": "10198", "status": "delivered", "total": "129.00", "placed_at": "2026-10-02T17:41:00Z" },
+                    { "number": "10154", "status": "delivered", "total": "64.50", "placed_at": "2026-08-21T11:02:00Z" },
+                    { "number": "10121", "status": "delivered", "total": "249.00", "placed_at": "2026-07-09T15:26:00Z" },
+                    { "number": "10087", "status": "delivered", "total": "42.00", "placed_at": "2026-05-30T10:13:00Z" },
+                    { "number": "10042", "status": "delivered", "total": "199.00", "placed_at": "2026-03-12T19:48:00Z" },
+                    { "number": "10013", "status": "delivered", "total": "87.50", "placed_at": "2026-01-18T08:55:00Z" },
                 ],
+                "orders__number": ["10263", "10198", "10154", "10121", "10087", "10042", "10013"],
             },
             {
                 "id": 3,
@@ -102,8 +98,18 @@ impl Sample for Customer {
                 "newsletters": [],
                 "discount": 0,
                 "tags": [],
+                "birthday": null,
+                "created_at": "2025-11-18T16:40:00Z",
+                "contact_channels": ["email"],
+                "orders_count": 1,
+                "orders_sum_total": "129.00",
+                "orders_avg_total": "129.00",
+                "orders_exists": true,
                 "addresses": [],
-                "orders": [],
+                "orders": [
+                    { "number": "10264", "status": "processing", "total": "129.00", "placed_at": "2026-11-20T14:12:00Z" },
+                ],
+                "orders__number": ["10264"],
             },
         ])
     }
@@ -129,6 +135,13 @@ impl Sample for Product {
                 "sale_price": "199.00",
                 "sale_starts_at": "2026-11-27T00:00:00Z",
                 "sale_ends_at": "2026-11-30T23:45:00Z",
+                "cost": "118.50",
+                "keywords": "over-ear,noise cancelling,bluetooth,travel",
+                "category__name": "Headphones",
+                "tags": [1, 2, 3, 5],
+                "stock_levels": [10, 60],
+                "images": ["products/aria-front.jpg", "products/aria-side.jpg", "products/aria-case.jpg"],
+                "order_items_exists": true,
             },
             {
                 "id": 2,
@@ -147,12 +160,27 @@ impl Sample for Product {
                 "sale_price": null,
                 "sale_starts_at": null,
                 "sale_ends_at": null,
+                "cost": "58.00",
+                "keywords": "earbuds,running,sweat-proof",
+                "category__name": "Headphones",
+                "tags": [1, 6],
+                "stock_levels": [20, 120],
+                "images": ["products/pulse-front.jpg"],
+                "order_items_exists": true,
             },
         ])
     }
 
     fn option_labels() -> Value {
-        json!({ "category_id": "Headphones" })
+        json!({
+            "category_id": "Headphones",
+            "tags": [
+                { "value": "1", "label": "Wireless" },
+                { "value": "2", "label": "Noise cancelling" },
+                { "value": "3", "label": "Bestseller" },
+                { "value": "5", "label": "Travel" },
+            ],
+        })
     }
 
     fn options() -> Value {
@@ -164,6 +192,14 @@ impl Sample for Product {
                 { "value": "2", "label": "Kitchen" },
                 { "value": "7", "label": "Coffee", "parent": "2" },
                 { "value": "8", "label": "Cookware", "parent": "2" },
+            ],
+            "tags": [
+                { "value": "1", "label": "Wireless" },
+                { "value": "2", "label": "Noise cancelling" },
+                { "value": "3", "label": "Bestseller" },
+                { "value": "4", "label": "Gift idea" },
+                { "value": "5", "label": "Travel" },
+                { "value": "6", "label": "Sport" },
             ],
         })
     }
@@ -180,7 +216,7 @@ impl Sample for Order {
                 "status": "shipped",
                 "total": "378.00",
                 "shipping_country": "United States",
-                "notes": "Leave the parcel with the building's front desk.",
+                "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
                 "placed_at": "2026-11-14T09:30:00Z",
                 "shipped_at": "2026-11-15T16:05:00Z",
                 "shipping_method": "express",
@@ -317,7 +353,28 @@ where
     R: ModelResource + Resource<User> + Default,
     R::Model: Sample,
 {
-    json!({ "infolist": R::default().schema().infolist, "record": record::<R::Model>() })
+    let infolist = serde_json::to_value(R::default().schema().infolist).unwrap();
+    let mut record = record::<R::Model>();
+    entry_states(&infolist, &mut record);
+    json!({ "infolist": infolist, "record": record })
+}
+
+/// The items of the record's repeatable entries as the View page sends them, each item's values with
+/// the URLs of its entries: `{ "values": …, "urls": {} }`.
+fn entry_states(schema: &Value, record: &mut Value) {
+    match schema {
+        Value::Object(object) if object.get("component") == Some(&json!("RepeatableEntry")) => {
+            let name = object["name"].as_str().unwrap();
+            if let Some(Value::Array(items)) = record.get_mut(name) {
+                for item in items {
+                    *item = json!({ "values": item.take(), "urls": {} });
+                }
+            }
+        }
+        Value::Object(object) => object.values().for_each(|value| entry_states(value, record)),
+        Value::Array(values) => values.iter().for_each(|value| entry_states(value, record)),
+        _ => {}
+    }
 }
 
 /// The names of the fields, columns and entries that `schema` holds, at any depth of its layouts. A

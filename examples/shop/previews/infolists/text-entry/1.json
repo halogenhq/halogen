@@ -107,7 +107,7 @@
         "status": "shipped",
         "total": "378.00",
         "shipping_country": "United States",
-        "notes": "Leave the parcel with the building's front desk.",
+        "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
         "placed_at": "2026-11-14T09:30:00Z",
         "shipped_at": "2026-11-15T16:05:00Z",
         "shipping_method": "express",

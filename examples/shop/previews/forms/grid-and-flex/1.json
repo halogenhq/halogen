@@ -95,11 +95,48 @@
         "structured_data": "{\n  \"@context\": \"https://schema.org\",\n  \"@type\": \"Product\",\n  \"brand\": { \"@type\": \"Brand\", \"name\": \"Aria\" },\n  \"gtin13\": \"4006381333931\"\n}",
         "sale_price": "199.00",
         "sale_starts_at": "2026-11-27T00:00:00Z",
-        "sale_ends_at": "2026-11-30T23:45:00Z"
+        "sale_ends_at": "2026-11-30T23:45:00Z",
+        "cost": "118.50",
+        "keywords": "over-ear,noise cancelling,bluetooth,travel",
+        "category__name": "Headphones",
+        "tags": [
+            1,
+            2,
+            3,
+            5
+        ],
+        "stock_levels": [
+            10,
+            60
+        ],
+        "images": [
+            "products/aria-front.jpg",
+            "products/aria-side.jpg",
+            "products/aria-case.jpg"
+        ],
+        "order_items_exists": true
     },
     "props": {
         "optionLabels": {
-            "category_id": "Headphones"
+            "category_id": "Headphones",
+            "tags": [
+                {
+                    "value": "1",
+                    "label": "Wireless"
+                },
+                {
+                    "value": "2",
+                    "label": "Noise cancelling"
+                },
+                {
+                    "value": "3",
+                    "label": "Bestseller"
+                },
+                {
+                    "value": "5",
+                    "label": "Travel"
+                }
+            ]
         }
     },
     "options": {
@@ -131,6 +168,32 @@
                 "value": "8",
                 "label": "Cookware",
                 "parent": "2"
+            }
+        ],
+        "tags": [
+            {
+                "value": "1",
+                "label": "Wireless"
+            },
+            {
+                "value": "2",
+                "label": "Noise cancelling"
+            },
+            {
+                "value": "3",
+                "label": "Bestseller"
+            },
+            {
+                "value": "4",
+                "label": "Gift idea"
+            },
+            {
+                "value": "5",
+                "label": "Travel"
+            },
+            {
+                "value": "6",
+                "label": "Sport"
             }
         ]
     }
