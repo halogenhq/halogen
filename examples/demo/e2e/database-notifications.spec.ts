@@ -153,7 +153,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     // A failed change restores the list and the count, and says so.
     let fail!: () => void;
     const failing = new Promise<void>((resolve) => (fail = resolve));
-    await page.route('**/admin/database-notifications/**', async (route) => {
+    await page.route('**/admin/forge/database-notifications/**', async (route) => {
         await failing;
         await route.fulfill({ status: 500, body: 'failed' });
     });
@@ -165,12 +165,12 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
         1,
     );
     await expect(label, 'and the count').toHaveAttribute('aria-label', unread(0));
-    await page.unroute('**/admin/database-notifications/**');
+    await page.unroute('**/admin/forge/database-notifications/**');
 
     // No poll starts while a change is in flight; the poll resumes once it lands.
     let release!: () => void;
     const held = new Promise<void>((resolve) => (release = resolve));
-    await page.route('**/admin/database-notifications/**', async (route) => {
+    await page.route('**/admin/forge/database-notifications/**', async (route) => {
         await held;
         await route.continue();
     });
@@ -185,7 +185,7 @@ test('the bell and its drawer, for a contributor whose drafts an editor publishe
     expect(polls.length, 'no poll starts while a change is in flight').toBe(before);
     release();
     await page.waitForResponse((response) => response.request().headers()['x-inertia-partial-data'] === COUNT);
-    await page.unroute('**/admin/database-notifications/**');
+    await page.unroute('**/admin/forge/database-notifications/**');
     await page.clock.fastForward(31_000);
     await expect
         .poll(() => polls.length, { message: 'the poll resumes once the change lands' })

@@ -111,12 +111,12 @@ test("the dashboard's widgets and filters", async ({ page, browser }) => {
     await expect(author.getByRole('region', { name: 'New subscribers' }), 'and no subscribers').toHaveCount(0);
 
     // The filters narrow the charts to their days, and an end before the start is an error.
-    await page.goto(`/admin?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
+    await page.goto(`/admin/forge?filters[from]=${day(-6)}&filters[to]=${day(0)}`);
     const week = page.getByRole('region', { name: 'New subscribers' });
     await drawCharts(page);
     await week.getByText('Show the data').click();
     await expect(week.getByRole('table').getByRole('row'), 'From and To narrow the chart to their days').toHaveCount(8);
-    await page.goto(`/admin?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
+    await page.goto(`/admin/forge?filters[from]=${day(0)}&filters[to]=${day(-6)}`);
     const filters = page.getByRole('form', { name: 'Filters' });
     const to = filters.getByRole('textbox', { name: 'To' });
     await page.getByRole('region', { name: 'New subscribers' }).waitFor();

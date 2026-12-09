@@ -34,15 +34,20 @@ async function titles(page: Page) {
     return texts.map((text) => text.split('\n')[0].trim());
 }
 
-/** Whether the cell shows its timestamp as a date and time in the viewer's locale and time zone. */
+/**
+ * Whether the cell shows its timestamp as a date and time in the browser's locale and in the time zone of the seeded
+ * admin, who keeps the newsroom's, Hanoi's, whatever the zone of the machine that runs the browser.
+ */
 function showsDateTime(cell: Locator) {
-    return cell
-        .getByRole('time')
-        .evaluate(
-            (time: HTMLTimeElement) =>
-                time.textContent ===
-                new Date(time.dateTime).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
-        );
+    return cell.getByRole('time').evaluate(
+        (time: HTMLTimeElement) =>
+            time.textContent ===
+            new Date(time.dateTime).toLocaleString(undefined, {
+                dateStyle: 'medium',
+                timeStyle: 'short',
+                timeZone: 'Asia/Ho_Chi_Minh',
+            }),
+    );
 }
 
 /** Runs `action` and waits for the Inertia visit whose URL matches `pattern` to render. */
