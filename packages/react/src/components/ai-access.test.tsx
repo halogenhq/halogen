@@ -93,6 +93,24 @@ describe('AiAccess', () => {
         expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
     });
 
+    it("creates a token from inside the profile's own form without submitting that form", async () => {
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        const profile = vi.fn((event: { preventDefault: () => void }) => event.preventDefault());
+        render(
+            <form onSubmit={profile}>
+                <AiAccess state={state()} />
+            </form>,
+        );
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Claude Code' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Token created' })).toBeTruthy());
+        expect(request).toHaveBeenCalledOnce();
+        expect(profile).not.toHaveBeenCalled();
+    });
+
     it('sends a user who has not confirmed it is them recently to the confirm page', async () => {
         const failure = new HttpResponseError('Locked', { status: 423, data: '{}', headers: {} });
         vi.spyOn(http, 'getClient').mockReturnValue({
