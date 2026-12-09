@@ -20,8 +20,8 @@ export type RecordChange = {
  * Follows the saves that other browsers make of the record that `store` edits, of the resource `resource`. The form
  * holds back the reload that Inertia would make, and reloads the record itself once no request of the page's is in
  * flight, from the values it has as the reload begins: `mergeRecord` takes their changes into the fields the user left
- * alone and lists the conflicts, and the text typed while the reload runs stays. A deleted record isn't reloaded. It
- * returns the last change, with its writer among `presence`'s members.
+ * alone and lists the conflicts, and the text typed while the reload runs stays. A deleted record isn't reloaded, nor
+ * is any other prop of its page from then on, and the change that deleted it stays the last. It returns the last change, with its writer among `presence`'s members.
  */
 export function useLiveRecord(store: FormStore, resource: string, presence: Presence): RecordChange | null {
     const [change, setChange] = useState<RecordChange | null>(null);
@@ -29,6 +29,7 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
     const requesting = useIsRequesting();
     const latest = useRef(store);
     const members = useRef(presence);
+    const gone = useRef(false);
     useEffect(() => {
         latest.current = store;
         members.current = presence;
@@ -41,11 +42,25 @@ export function useLiveRecord(store: FormStore, resource: string, presence: Pres
             if (detail.event !== RECORDS_CHANGED || !detail.props.includes('record')) return;
             const written = detail.payload as Partial<RecordsChanged>;
             if (written.resource !== resource) return;
+            // The delete stands for the rest of the page, past what comes after it, such as the run of the action
+            // that deleted the record, which tells the record's channel too.
+            if (gone.current) return false;
             setChange({ by: members.current.member(written.actor), deleted: written.deleted === true });
-            if (!written.deleted) setStale(true);
+            if (written.deleted) gone.current = true;
+            else setStale(true);
             return false;
         });
     }, [merges, resource]);
+
+    // Once the record is gone, so is its page: a reload of any of the page's props, such as the navigation's badges,
+    // which the same delete makes live, or a poll, would answer 404 and take the form's place with the error page.
+    useEffect(() => {
+        if (!merges) return;
+        return router.on('before', ({ detail: { visit } }) => {
+            const partial = visit.only.length > 0 || visit.except.length > 0;
+            if (gone.current && partial && visit.url.pathname === window.location.pathname) return false;
+        });
+    }, [merges]);
 
     useEffect(() => {
         if (!stale || requesting || store.processing) return;

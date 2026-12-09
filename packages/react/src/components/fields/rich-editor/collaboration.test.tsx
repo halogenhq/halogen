@@ -302,7 +302,7 @@ describe('a collaborative field in a form that autosaves', () => {
             modelLabel: 'post',
             recordRouteKeyName: 'id',
             recordTitleAttribute: 'title',
-            autosave: 50,
+            autosave: 1000,
             form: {
                 columns: {},
                 components: [
@@ -313,8 +313,10 @@ describe('a collaborative field in a form that autosaves', () => {
             table: {},
         } as unknown as Resource;
 
-        // Ann writes in the post's edit form, and Bob in the post's shared document beside her.
+        // Ann writes in the post's edit form, and Bob in the post's shared document beside her, both within the delay
+        // since her form opened.
         page(1, 'Ann');
+        const opened = Date.now();
         const ann = render(<ResourceForm resource={posts} record={{ id: 7, title: 'Spring', body: '<p>Saved</p>' }} />);
         const annEditor = () => within(ann.container).getByRole('textbox', { name: 'Body' });
         await waitFor(() => expect(annEditor().getAttribute('contenteditable')).toBe('true'));
@@ -337,12 +339,12 @@ describe('a collaborative field in a form that autosaves', () => {
 
         fireEvent.click(within(bob.container).getByRole('button', { name: 'Horizontal rule' }));
         await waitFor(() => expect(annEditor().innerHTML.match(/<hr>/g)).toHaveLength(2));
-        await new Promise((resolve) => setTimeout(resolve, 200));
-        expect(autosaves(), 'the shared edits stay in the draft').toEqual([]);
+        await new Promise((resolve) => setTimeout(resolve, Math.max(0, opened + 1300 - Date.now())));
+        expect(autosaves(), 'the shared edits stay in the draft, past the delay since the form opened').toEqual([]);
 
         fireEvent.change(within(ann.container).getByRole('textbox', { name: 'Title' }), {
             target: { value: 'Spring issue' },
         });
-        await waitFor(() => expect(autosaves()).toHaveLength(1));
+        await waitFor(() => expect(autosaves()).toHaveLength(1), { timeout: 2000 });
     });
 });

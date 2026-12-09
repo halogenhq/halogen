@@ -197,8 +197,10 @@ function DraftedForm({
             setChanges((count) => count + 1);
         }
     }, [store.values]);
+    // Only a change on the page starts the delay: neither the form as it opens, a draft that it restored among them,
+    // nor a shared document's edits, which would otherwise reach the record once the delay since the form opened ends.
     useEffect(() => {
-        if (delay === undefined) return;
+        if (delay === undefined || changes === 0) return;
         const timer = setTimeout(() => {
             const now = latest.current;
             if (!now.autosave || !now.isDirty || now.processing || now.uploading || now.conflicts.length > 0) return;
