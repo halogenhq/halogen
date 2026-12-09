@@ -1,8 +1,8 @@
 pub mod actions;
 pub mod dashboard;
-pub mod relation_managers;
 pub mod pages;
 pub mod plugins;
+pub mod relation_managers;
 pub mod resources;
 pub mod widgets;
 

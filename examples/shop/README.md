@@ -1,29 +1,31 @@
 # Shop, the app of Halogen's guide
 
-Shop is a small online store's admin panel: its team takes and ships the orders, looks after the customers, and keeps the catalog of products in its categories. Halogen's documentation is written over it. Every Rust sample in the guide names Shop's models and compiles against this crate, each component's preview is drawn from its page's own sample, the website's screenshots are taken from it, and the tutorial builds this same app chapter by chapter, so the code here is the tutorial's finished app.
+Shop is an online store's admin panel. Its team takes and ships orders, looks after customers and keeps a catalog of products in categories. The tutorial builds the store, and the documentation's examples compile against its models. The app uses Laravel for Rust's application layout and path dependencies on `halogen` and `halogen-react` from the same commit.
 
-The app is built on [Laravel for Rust](https://laravel.com/rust), in the skeleton's layout, without the skeleton's Vite frontend. It mounts one `halogen::Panel` at `/admin`, which the React renderer of the `halogen-react` crate draws, and takes `halogen` and `halogen-react` by path, so the guide's samples always compile against the Halogen of the same commit.
+The guide lives in top-level [`docs/`](../../docs/getting-started/index.md). Coding agents read the same text through the site's `llms.txt` index and per-page Markdown. The Forge (`examples/demo`) holds the framework's feature tests, browser scenarios, benchmarks and public demo.
 
-## What belongs here
+## The store
 
-Shop holds only what the guide and the tutorial need: its models and migrations, its resources, its panel with its dashboard, widgets and actions, a small deterministic seed, a test that the panel boots, a smoke test of each resource, and the guide's compile harness. It grows when a page of the guide needs a model, a column or a component that it doesn't have yet, and it stays the plain, idiomatic code that a newcomer reads to learn Halogen.
-
-Everything else lives in The Forge (`examples/demo`), Halogen's reference app and test bed, which uses every feature: the feature tests, the browser scenarios, the benchmark and the public demo.
-
-## The domain
-
-| Model | Holds |
+| Model | Purpose |
 |---|---|
-| `User` | A member of the team, who logs in to the panel. Their `role` is `Admin`, who runs the whole shop, or `Staff`, who ship the orders and look after the customers. |
-| `Customer` | Someone who buys from the shop, with the country their orders ship to. |
-| `Category` | A shelf of the catalog, such as Audio, with Headphones and Speakers under it. |
-| `Product` | Something the shop sells: its name and slug, a rich-text description, a price as an exact `Decimal`, its stock, its status (`Draft`, `Active` or `Archived`), its category and its photos. |
-| `Order` | A customer's order, found by its number: its status (`Pending`, `Processing`, `Shipped`, `Delivered` or `Cancelled`, each with its color and icon), its total, the country it ships to, and when it was placed and shipped. |
-| `OrderItem` | A line of an order: a product, how many, and the price paid for each. |
+| `User` | An admin who runs the shop or a member of staff who ships orders and looks after customers. Locale, time zone and optional second factors belong to the account. |
+| `Customer` | A buyer, with addresses, contact preferences, newsletter choices, a birthday and a discount. Deleted customers remain available to the trash examples. |
+| `Category` | A shelf in the catalog's tree, with its ordering, accent, image and page blocks. |
+| `Product` | An item with price, cost, stock, status, photos, manual, sale dates, tags, colors and specifications. |
+| `Order` | A buyer's order, found by number, with status, delivery preferences, shipment time and a lock version for concurrent editing examples. |
+| `OrderItem` | A product, quantity and unit price within an order. |
+| `Tag` | A label shared by products. |
+| `Store`, `Coupon`, `Supplier`, `Subscription` | The models that the tenancy and billing guides use. The running panel has no tenant configured. |
+| `Setting` | Stored values used by schema-page examples. |
+| `DatabaseNotification`, `ActivityEntry`, `DiscussionMessage`, `CollaborationDraft` | Storage contracts used by notification, history, discussion and collaborative-editing examples. |
 
-Each model keeps its policy in its own file. The staff read the catalog, while only an admin changes it, and only an admin deletes an order or a customer. An order ships only while it is pending or processing.
+## The panel
 
-The panel's sidebar has two groups. **Sales** holds Orders, with a tab for each status, the pending and processing orders counted, "Mark as shipped" on each open order's row and for a selection, and Customers. **Catalog** holds Products, whose form sets a wide column of details, pricing and photos beside an aside for the status and the category, and Categories, which the list edits in a modal. The dashboard shows the last 30 days' revenue, orders, new customers and average order against the 30 days before, each with its daily trend, the revenue of each of the last 16 weeks, and the last 30 days' orders by status.
+`src/admin/mod.rs` mounts the panel at `/admin`. **Sales** holds Orders and Customers. Order items appear under their order rather than in the sidebar. **Catalog** holds Products, Categories and Tags. Categories and tags edit in modals. Orders have status tabs, row and bulk **Mark as shipped** actions, a View page and an items relation manager. Products have a View page. Policies allow staff to read the catalog and work with orders and customers; admins keep the catalog and may delete orders and customers.
+
+The dashboard compares revenue, orders, customers and average order with the preceding 30 days. Its charts show weekly revenue and orders by status. The Stock alerts plugin places the low-stock count at the end of the sidebar and offers admins a CSV download.
+
+Users can reset passwords, change verified email addresses and edit profiles. They can enable authenticator apps with recovery codes, email codes or passkeys as a second factor. The database notification bell keeps each user's notifications.
 
 ## Running the shop
 
@@ -50,35 +52,31 @@ The seed gives each role one member of the team, who both log in with the passwo
 
 The seed is deterministic, with no fake data and no SQL file. Each run writes the same rows from the tables in `database/seeders`, and dates them at fixed distances from the moment it runs: eight categories two levels deep, eighteen products, sixty customers who joined over the last year and a few more each month, and 320 orders over the last six months, more of them each week. The last two days' orders are pending, the two days before them processing, the rest of the week's shipped and the older ones delivered, with one in seventeen cancelled. It runs in well under a second.
 
-## Tests
+## Tests and compiled samples
 
 ```shell
 cargo test -p halogen-shop
 ```
 
-`DATABASE_URL` names a PostgreSQL server unless a feature chooses another driver, as `--no-default-features --features sqlite` with `DATABASE_URL=sqlite::memory:` does. `refresh_database` gives each test a database of its own, so the database user needs the right to create databases.
+Set `DATABASE_URL` for your own PostgreSQL database. `refresh_database` gives each test a database copy; the database user needs permission to create databases. Select MySQL or SQLite with `--no-default-features --features mysql` or `--features sqlite` and the corresponding URL.
 
-- `tests/panel_boots.rs` runs the panel's boot check.
-- `tests/smoke.rs` walks each resource through its list, pages and writes as an admin, and checks that the panel refuses the staff what each policy keeps from them.
+The boot test checks panel configuration. Smoke tests walk each registered resource and its policy denials. The tutorial's shipping-action and schema-snapshot tests verify the examples it teaches. Framework feature tests belong to The Forge.
 
-Shop has no feature tests: what each field, column and action does is tested in The Forge.
+`src/docs.rs` attaches every documentation page to a module in `src/docs/`. The library is named `app`, so doctests resolve Shop's models and resources. Application samples use `rust,standalone_crate` with hidden setup; test samples use `rust,no_run,test_harness`. An unbuilt API's sample uses `rust,ignore` and its page names the owning phase in `roadmap` front matter.
 
-## The guide's samples
+```shell
+cargo test -p halogen-shop --doc
+cargo test -p halogen-shop --doc forms::TextInput
+cargo test -p halogen --test docs
+```
 
-The guide lives in `docs/` at the repository's root, and every page of it compiles its Rust samples as doctests of this crate, whose library is `app`. `src/docs.rs` holds the harness, and each section of the guide has its module in `src/docs/`, such as `src/docs/forms.rs` for `docs/forms/`, so that writers of different sections never edit the same file. A page joins its section's `pages!` with a line such as `TextInput = "docs/forms/text-input.md",`, and each of its samples is then a crate of its own:
-
-- a sample of the reader's code opens its fence with `rust,standalone_crate` and starts with a hidden `# use app::*;`, so that a path such as `crate::models::Product` resolves; a sample that only declares items ends with a hidden `# fn main() {}`;
-- a sample that is a test opens its fence with `rust,no_run,test_harness` and imports from `app::`, as a file under `tests/` does;
-- a sample of an API that Halogen doesn't build yet opens its fence with `rust,ignore`, and its page's front matter names the roadmap phases it waits on.
-
-A fence names its file in rustdoc's attribute block, as `rust,standalone_crate {title="src/admin/resources/products.rs"}`. `cargo test -p halogen-shop --doc` compiles every page's samples, a filter such as `--doc forms::` one section's, and `--doc forms::TextInput` one page's. `cargo test -p halogen --test docs` checks that every page is attached and that only samples of unbuilt phases are ignored.
+The last command checks the documentation's navigation, front matter, links, prose and sample attachments. The READMEs compile in Shop too.
 
 ## Layout
 
-- `src/models/`: the models, each with its enums, its policy and its factory.
-- `src/policies/`: `AdminPolicy`, who may enter the panel.
-- `src/admin/`: the panel (`mod.rs`), its dashboard, and its `resources/`, `actions/` and `widgets/`.
-- `database/migrations/` and `database/seeders/`: the schema and the seed.
-- `public/`: the brand's logo, in light and dark, and its favicon.
-- `src/testing.rs`: the tests' setup.
-- `src/docs.rs` and `src/docs/`: the guide's compile harness, one module per section of `docs/`.
+- `src/models/` holds models, value types, policies and factories.
+- `src/admin/` holds the panel, resources, actions, relation managers, profile, widgets and plugin.
+- `database/migrations/` and `database/seeders/` define the schema and deterministic data.
+- `public/` holds light and dark logos and a favicon.
+- `src/testing.rs` configures the tests.
+- `src/docs.rs` and `src/docs/` compile the documentation's samples.

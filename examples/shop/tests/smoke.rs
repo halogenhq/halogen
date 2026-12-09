@@ -1,7 +1,9 @@
 //! Each resource walked through its list, pages and writes by an admin, who holds every ability, and
 //! refused to the staff where its policy keeps them out: the catalog's writes and every delete.
 
-use app::admin::resources::{CategoryResource, CustomerResource, OrderItemResource, OrderResource, ProductResource, TagResource};
+use app::admin::resources::{
+    CategoryResource, CustomerResource, OrderItemResource, OrderResource, ProductResource, TagResource,
+};
 use app::models::{Category, Customer, Order, OrderItem, Product, Tag, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;

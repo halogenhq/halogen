@@ -50,7 +50,16 @@
                 "maxLength": 100,
                 "name": "shipping_country",
                 "label": "Shipping country",
-                "required": true
+                "required": true,
+                "suffixActions": [
+                  {
+                    "name": "use-customer-country",
+                    "label": "Use the customer's country",
+                    "icon": "map-pin",
+                    "view": "iconButton",
+                    "requiresConfirmation": false
+                  }
+                ]
               },
               {
                 "component": "DateTimePicker",
