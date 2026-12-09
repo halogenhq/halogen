@@ -2094,7 +2094,6 @@ use app::admin::actions::{LocateOnMap, RegenerateApiToken};
 use app::admin::resources::{StaffResource, VenueResource};
 use app::models::{User, Venue};
 use halogen::testing::prelude::*;
-use laravel::db::Json;
 use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -2145,7 +2144,7 @@ async fn locate_on_map_pins_the_address(app: Application) -> laravel::Result<()>
         )
         .acting_as(&organiser)
         .await
-        .assert_set(Venue::location, Some(Json(json!({ "lat": 21.0245, "lng": 105.8532 }))));
+        .assert_set(Venue::location, Some(json!({ "lat": 21.0245, "lng": 105.8532 })));
     http.assert_sent(|request| request.url().contains("city=Hanoi"));
     Ok(())
 }

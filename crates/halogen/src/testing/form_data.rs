@@ -1,9 +1,10 @@
 use std::fmt::{self, Debug, Display};
 use std::marker::PhantomData;
 
+#[cfg(any(feature = "database", test))]
+use laravel::db::Json;
 use laravel::hash::Password;
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use crate::form::{FormValue, relation_name};
 use crate::{HasRelation, ModelColumn};
@@ -97,6 +98,7 @@ impl<T> IntoInput<Option<T>> for T {
     }
 }
 
+#[cfg(any(feature = "database", test))]
 impl<T> IntoInput<Json<T>> for T {
     fn into_input(self) -> Json<T> {
         Json(self)

@@ -3255,7 +3255,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 columns: &[&str],
                 terms: &[::std::string::String],
             ) -> ::laravel::Result<::core::option::Option<::laravel::db::Condition>> {
-                use ::laravel::db::{Driver, raw, sqlx::AssertSqlSafe};
+                use ::laravel::db::{Driver, raw, AssertSqlSafe};
                 if columns.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
                 }
@@ -3328,7 +3328,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 texts: &[&str],
                 search: &str,
             ) -> ::laravel::Result<::core::option::Option<(::laravel::db::Expr, ::laravel::db::Direction)>> {
-                use ::laravel::db::{Direction, Driver, raw, sqlx::AssertSqlSafe};
+                use ::laravel::db::{Direction, Driver, raw, AssertSqlSafe};
                 let terms = table.search_terms(search);
                 if texts.is_empty() || terms.is_empty() {
                     return ::core::result::Result::Ok(::core::option::Option::None);
@@ -3929,7 +3929,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                     return col(column);
                 }
                 let quoted = quote(driver, column);
-                ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::sqlx::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
+                ::laravel::db::Expr::from(::laravel::db::raw!(::laravel::db::AssertSqlSafe(::std::format!("{quoted} collate {collate}"))))
             }
 
             /// Page `page` of the `matching` records in `sort`'s order, the table's own, or the first
@@ -4367,7 +4367,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
             }
 
             /// The model's connection, whose driver decides the SQL that differs between engines.
-            fn connection() -> ::laravel::Result<::laravel::db::AnyConnection> {
+            fn connection() -> ::laravel::Result<::laravel::db::Connection> {
                 match <ResourceModel as ::laravel::model::Model>::META.connection {
                     ::core::option::Option::Some(name) => ::laravel::db::connection(name),
                     ::core::option::Option::None => ::laravel::db::default_connection(),
@@ -4915,7 +4915,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
                 folded: bool,
                 mode: ::halogen::table::SearchMode,
             ) -> ::laravel::Result<::laravel::db::Condition> {
-                use ::laravel::db::{Driver, Expr, col, raw, sqlx::AssertSqlSafe};
+                use ::laravel::db::{Driver, Expr, col, raw, AssertSqlSafe};
                 let connection = connection()?;
                 let driver = connection.driver();
                 let quoted = quote(driver, column);

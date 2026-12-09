@@ -56,12 +56,12 @@ use halogen::{
     RecordAbility, SoftDeletes, Status, Width,
 };
 use laravel::auth::{Access, Authenticatable};
+use laravel::db::Json;
 use laravel::hash::PasswordHash;
 use laravel::pagination::Paginator;
 use laravel::time::{Timestamp, Weekday, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use sqlx::types::Json;
 
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Credit {
@@ -125,7 +125,7 @@ support::model!(Post {
     sponsored: bool,
     launch_party_at: Option<civil::DateTime>,
     fee_range: Option<Json<[f64; 2]>>,
-    schema_markup: Option<Json<Value>>,
+    schema_markup: Option<Value>,
 });
 
 support::model!(Staff {

@@ -296,12 +296,6 @@ impl RichContentSource for Value {
     }
 }
 
-impl RichContentSource for sqlx::types::Json<Value> {
-    fn rich_content(&self) -> Option<Source<'_>> {
-        Some(Source::Json(&self.0))
-    }
-}
-
 impl<T: RichContentSource> RichContentSource for Option<T> {
     fn rich_content(&self) -> Option<Source<'_>> {
         self.as_ref()?.rich_content()

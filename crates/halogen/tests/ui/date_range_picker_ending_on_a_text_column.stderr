@@ -10,7 +10,7 @@ help: the following other types implement trait `halogen::DateTime`
  --> src/model_column.rs
   |
   | impl DateTime for Timestamp {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Timestamp`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::Timestamp`
 ...
   | impl DateTime for civil::Date {
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::Date`
@@ -19,7 +19,7 @@ help: the following other types implement trait `halogen::DateTime`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::time::civil::DateTime`
 ...
   | impl<T: DateTime> DateTime for Option<T> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::option::Option<T>`
 note: required by a bound in `halogen::form::DateRangePicker::<M, S, E>::new`
  --> src/form/fields/date_range_picker.rs
   |

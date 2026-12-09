@@ -2,7 +2,7 @@ mod support;
 
 use halogen::form::{Form, Repeater, TextInput};
 use serde::{Deserialize, Serialize};
-use sqlx::types::Json;
+use laravel::db::Json;
 
 #[derive(halogen::Input, Serialize, Deserialize)]
 pub struct Member {

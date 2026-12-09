@@ -2,10 +2,11 @@
 //! inputs offer with `enum_options()` and a column labels with `labels(Status::options())`, as
 //! Filament's `HasLabel` enums do.
 
+#[cfg(any(feature = "database", test))]
+use laravel::db::Json;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use sqlx::types::Json;
 
 use crate::form::FormValue;
 use crate::schema::{Color, Icon};
@@ -160,10 +161,12 @@ impl<E: HasOptions + Serialize> EnumColumn for Vec<E> {
     type Enum = E;
 }
 
+#[cfg(any(feature = "database", test))]
 impl<E: HasOptions + Serialize> EnumColumn for Json<Vec<E>> {
     type Enum = E;
 }
 
+#[cfg(any(feature = "database", test))]
 impl<E: HasOptions + Serialize> EnumColumn for Option<Json<Vec<E>>> {
     type Enum = E;
 }

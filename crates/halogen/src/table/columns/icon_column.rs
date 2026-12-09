@@ -1,7 +1,8 @@
 use std::marker::PhantomData;
 
+#[cfg(any(feature = "database", test))]
+use laravel::db::Json;
 use serde::Serialize;
-use sqlx::types::Json;
 
 use super::CellStates;
 use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};
@@ -52,6 +53,7 @@ impl<T> ListItems for Vec<T> {
     type Item = T;
 }
 
+#[cfg(any(feature = "database", test))]
 impl<T> ListItems for Json<Vec<T>> {
     type Item = T;
 }

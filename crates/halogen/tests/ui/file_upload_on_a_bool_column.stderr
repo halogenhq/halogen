@@ -13,10 +13,12 @@ help: the following other types implement trait `FilePath`
   | ^^^^^^^^^^^^^^^^^^^^^^^^ `String`
   | impl FilePath for Option<String> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<String>`
+  | #[cfg(any(feature = "database", test))]
   | impl FilePath for Json<Vec<String>> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<String>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<String>>`
+  | #[cfg(any(feature = "database", test))]
   | impl FilePath for Option<Json<Vec<String>>> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<String>>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<Vec<String>>>`
 note: required by a bound in `halogen::form::FileUpload::<M, V>::new`
  --> src/form/fields/file_upload.rs
   |

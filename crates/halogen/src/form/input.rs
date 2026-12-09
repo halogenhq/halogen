@@ -1,10 +1,13 @@
 //! The write path of a form: which values an operation may write, and how each decodes into its
 //! column's type. `#[halogen::resource]` calls the model's typed setter with each decoded value.
 
+#[cfg(any(feature = "database", test))]
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+#[cfg(any(feature = "database", test))]
+use laravel::db::Json;
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::numeric::Decimal;
 use laravel::str::{Ulid, Uuid};
@@ -12,7 +15,6 @@ use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
@@ -344,6 +346,7 @@ fn is_time(text: &str) -> bool {
 }
 
 /// A JSON column that holds text by key, sent as a JSON object of strings.
+#[cfg(any(feature = "database", test))]
 impl FormValue for Json<BTreeMap<String, String>> {
     type Input = Json<BTreeMap<String, String>>;
 
@@ -363,15 +366,15 @@ impl FormValue for Json<BTreeMap<String, String>> {
 }
 
 /// A JSON column of any JSON, such as a rich editor's TipTap document.
-impl FormValue for Json<Value> {
-    type Input = Json<Value>;
+impl FormValue for Value {
+    type Input = Value;
 
     fn decode(value: Value) -> Option<Self::Input> {
-        Some(Json(value))
+        Some(value)
     }
 
     fn encode(input: Self::Input) -> Value {
-        input.0
+        input
     }
 }
 
@@ -431,6 +434,7 @@ impl<T: FormValue> FormValue for Vec<T> {
 }
 
 /// A JSON column that holds a list, as laravel-rust stores one.
+#[cfg(any(feature = "database", test))]
 impl<T: FormValue> FormValue for Json<Vec<T>> {
     type Input = Json<Vec<T::Input>>;
 
@@ -451,6 +455,7 @@ impl<T: FormValue> FormValue for Json<Vec<T>> {
 
 /// A JSON column that holds a pair, such as a range slider's low and high ends, sent as a JSON array
 /// of two values.
+#[cfg(any(feature = "database", test))]
 impl<T: FormValue> FormValue for Json<[T; 2]> {
     type Input = Json<[T::Input; 2]>;
 
@@ -466,6 +471,7 @@ impl<T: FormValue> FormValue for Json<[T; 2]> {
 }
 
 impl<T: FormValue> List for Vec<T> {}
+#[cfg(any(feature = "database", test))]
 impl<T: FormValue> List for Json<Vec<T>> {}
 impl<T: List> List for Option<T> {}
 

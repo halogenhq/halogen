@@ -3,9 +3,10 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 
+#[cfg(any(feature = "database", test))]
+use laravel::db::Json;
 use laravel::validation::{InvalidInput, Rule, Rules, ValidationError};
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::file_upload::uploads;
 use super::repeater_relationship::{HasMany, Relation};
@@ -620,12 +621,14 @@ pub trait ItemList {
     const NULLABLE: bool;
 }
 
+#[cfg(any(feature = "database", test))]
 impl<T: Input + FormValue<Input = T>> ItemList for Json<Vec<T>> {
     type Item = T;
 
     const NULLABLE: bool = false;
 }
 
+#[cfg(any(feature = "database", test))]
 impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
     type Item = T;
 

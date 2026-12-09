@@ -2,14 +2,13 @@ use std::marker::PhantomData;
 
 use laravel::validation::Rule;
 use serde_json::Value;
-use sqlx::types::Json;
 
 use crate::form::{Field, RuleKind, field};
 use crate::model_column::{Code, ModelColumn};
 use crate::schema::{self, Language};
 
 /// An editor of code, bound to a text column, which it writes the code into as written, or to a
-/// `Json<serde_json::Value>` column, or an `Option` of either. It numbers its lines and highlights
+/// `serde_json::Value` column, or an `Option` of either. It numbers its lines and highlights
 /// its [`language`](Self::language).
 ///
 /// On a JSON column, the editor shows the column's JSON as indented text, the server rejects text
@@ -45,7 +44,7 @@ impl<M> CodeEditor<M> {
                 value => serde_json::to_string_pretty(&value).map_or(Value::Null, Value::String),
             });
             if <C::Value as Code>::NULLABLE {
-                field.add_mutate_dehydrated_state(|value: Option<Json<Value>>| value.map(parse));
+                field.add_mutate_dehydrated_state(|value: Option<Value>| value.map(parse));
             } else {
                 field.add_mutate_dehydrated_state(parse);
             }
@@ -86,10 +85,10 @@ impl<M> CodeEditor<M> {
 field!(CodeEditor);
 
 /// The JSON that the validated text holds.
-fn parse(Json(value): Json<Value>) -> Json<Value> {
+fn parse(value: Value) -> Value {
     match value {
-        Value::String(text) => Json(serde_json::from_str(&text).unwrap_or(Value::String(text))),
-        value => Json(value),
+        Value::String(text) => serde_json::from_str(&text).unwrap_or(Value::String(text)),
+        value => value,
     }
 }
 
@@ -158,6 +157,6 @@ mod tests {
             field.mutate_dehydrated_state(json!("{\"a\": 1}")).ok(),
             Some(json!({ "a": 1 }))
         );
-        assert_eq!(parse(Json(json!("\"text\""))).0, json!("text"));
+        assert_eq!(parse(json!("\"text\"")), json!("text"));
     }
 }

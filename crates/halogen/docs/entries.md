@@ -120,6 +120,8 @@ The stage's badge and the visibility's icon both come from their enums. An enum 
 | `RepeatableEntry::relationship(Post::comments)` | The records of a relation to many | `schema`, `columns`, `grid`, `table`, `without_container`, `max_items_for_processing`, `without_max_items_for_processing` |
 | `RepeatableEntry::new(Meetup::speakers)` | The items of a `Json<Vec<T>>` column | Those of `RepeatableEntry::relationship` |
 
+An entry over a JSON column, `laravel::db::Json`, such as `KeyValueEntry` or `RepeatableEntry::new`, needs Halogen's [`database` feature](installation.md#cargo-features), since laravel-rust builds that type only beside the application's driver.
+
 For a value that none of these entries presents as you need, write a [custom entry](plugins.md#custom-fields-columns-and-entries). Its Rust type names a component and types the props that the component receives, and the application's asset module draws it: either as a component of the panel's [renderer](renderers.md), a React component when the renderer is `halogen-react`, or as a custom element, which depends on no framework and therefore draws under any renderer.
 
 ## Options of every entry

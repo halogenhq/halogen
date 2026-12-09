@@ -12,10 +12,10 @@ help: the following other types implement trait `ItemList`
  --> src/form/fields/repeater.rs
   |
   | impl<T: Input + FormValue<Input = T>> ItemList for Json<Vec<T>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<T>>`
 ...
   | impl<T: Input + FormValue<Input = T>> ItemList for Option<Json<Vec<T>>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<T>>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<Vec<T>>>`
 note: required by a bound in `halogen::form::Repeater::<M, I>::new`
  --> src/form/fields/repeater.rs
   |

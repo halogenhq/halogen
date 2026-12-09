@@ -16,8 +16,9 @@ help: the following other types implement trait `halogen::form::List`
   |
   | impl<T: FormValue> List for Vec<T> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<T>`
+  | #[cfg(any(feature = "database", test))]
   | impl<T: FormValue> List for Json<Vec<T>> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<T>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<T>>`
   | impl<T: List> List for Option<T> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<T>`
 note: required by a bound in `halogen::form::CheckboxList::<M, V>::new`

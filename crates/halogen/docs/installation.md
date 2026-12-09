@@ -21,7 +21,7 @@
 
 ## Requirements
 
-- **Laravel for Rust**: `laravel-rust` from 0.2.0 up to, but not including, 0.3, built with the feature of one of the supported databases, PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres` for PostgreSQL. This guide starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) describes it: a library crate named `app`, with a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`.
+- **Laravel for Rust**: `laravel-rust` from 0.3.0 up to, but not including, 0.4, built with the feature of one of the supported databases, PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres` for PostgreSQL. This guide starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) describes it: a library crate named `app`, with a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`.
 - **Rust 1.99** or later, the version that Laravel for Rust itself needs, and **rustfmt**, which every Rust installation includes and which formats the code that the generators write.
 - **PostgreSQL's `unaccent` extension**, on PostgreSQL. A list's search uses it to match text regardless of its accents, and a migration of the application creates it, as [Case and accents](columns.md#case-and-accents) shows. A list that searches through a trigram or a full-text index needs that index too, which [Search modes](columns.md#search-modes) describes.
 - **Node, only to build frontend code of your own.** The panel's frontend comes prebuilt inside its renderer's crate, so the panel needs no Vite and no frontend build. Node builds a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and components written in TypeScript. A component written as a [custom element](plugins.md#custom-elements) in plain JavaScript needs no build.
@@ -34,8 +34,11 @@ A panel is made of two crates, both on crates.io:
 - a [renderer](renderers.md), which draws the panel in the browser. Halogen's renderer is `halogen-react`, which carries the panel's React bundle inside the crate, so that the application's own binary serves it.
 
 ```shell
-cargo add halogen halogen-react
+cargo add halogen --features database
+cargo add halogen-react
 ```
+
+The `database` feature lets the panel's fields, columns and entries work on the application's JSON columns, as the [Cargo features](#cargo-features) below describe.
 
 Halogen's releases are 0.x, and before 1.0 a minor release, such as 0.2, may change Halogen's public API. A requirement such as `"0.1"` keeps the application on its minor release until you raise it, and the [upgrade guide](upgrade.md) lists the changes that each minor release asks for.
 
@@ -68,13 +71,14 @@ Some parts of the `halogen` crate bring dependencies or generated code of their 
 | `custom-components` | On | The [fields, columns, entries, pages, widgets and render hooks](plugins.md) whose components are your own, and `halogen::TS`, which types their props |
 | `generators` | On | `halogen:install`, `halogen:stubs` and every `make:halogen-*` command |
 | `passkeys` | On | `PasskeyAuthentication`, which lets users pass the panel's [multi-factor authentication](panel.md#multi-factor-authentication) with a passkey, on WebAuthn |
+| `database` | Off | The fields, columns, entries and filters over JSON columns, `laravel::db::Json`, such as a `Repeater`, a `Builder`, a `KeyValue`, a multiple `Select` or a `RepeatableEntry`. It turns on laravel-rust's `database` feature, whose types compile only beside the driver feature that the application enables, which is why it is off until the application turns it on with its driver |
 | `search` | Off | `SearchMode::Engine`, which hands a list's [search](columns.md#search-modes) to the search engine of a `#[model(searchable)]` model. It works with laravel-rust's own `search` feature, which the application enables beside it |
 
-An application that wants fewer crates to compile turns the defaults off and names the features it uses. One whose lists search through a search engine adds `search`. `halogen-react` has no features of its own:
+An application that wants fewer crates to compile turns the defaults off and names the features it uses. One with JSON columns in its forms, tables or View pages keeps `database`, and one whose lists search through a search engine adds `search`. `halogen-react` has no features of its own:
 
 ```toml
 [dependencies]
-halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
+halogen = { version = "0.1", default-features = false, features = ["database", "xlsx"] }
 halogen-react = "0.1"
 ```
 

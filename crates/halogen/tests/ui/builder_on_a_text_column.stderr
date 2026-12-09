@@ -12,10 +12,10 @@ help: the following other types implement trait `BlockList`
  --> src/form/fields/builder.rs
   |
   | impl<E: Blocks> BlockList for Json<Vec<E>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<E>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<E>>`
 ...
   | impl<E: Blocks> BlockList for Option<Json<Vec<E>>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<E>>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<Vec<E>>>`
 note: required by a bound in `halogen::form::Builder::<M, E>::new`
  --> src/form/fields/builder.rs
   |
