@@ -152,6 +152,9 @@ test("on a phone, the selection bar takes the toolbar's row, and selecting moves
     // A phone shows the queue as cards.
     const queue = cards(page, 'Comments');
     await queue.nth(2).waitFor();
+    // Measured once the cards have their fonts and their controls' chunks, which change their height as they load.
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => document.fonts.ready);
     const before = await queue.nth(2).boundingBox();
     await queue.first().getByRole('checkbox', { name: 'Select row' }).check();
     const bar = page.getByRole('region', { name: 'Selected comments' });
