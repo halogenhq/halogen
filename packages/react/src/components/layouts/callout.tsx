@@ -1,4 +1,5 @@
 import { colorClass, type Callout, type MessageKey, type Status } from '@halogenhq/core';
+import { cn } from 'cn';
 import { CircleAlertIcon, CircleCheckIcon, CircleXIcon, InfoIcon, type LucideIcon } from 'lucide-react';
 import { ActionsRow } from '@/components/fields/form-actions';
 import { Icon } from '@/components/icon';
@@ -32,7 +33,12 @@ export function CalloutView({ component }: { component: Callout }) {
     const color = component.color ?? status ?? 'gray';
     const StatusIcon = status ? statusIcons[status] : undefined;
     return (
-        <Alert role="note" className={colorClass(color, 'surface')}>
+        // The control actions' small buttons (h-7) sit over the heading's row, so the callout keeps their height
+        // between its insets (py-2) when the heading alone would be shorter.
+        <Alert
+            role="note"
+            className={cn(colorClass(color, 'surface'), !!component.controlActions?.length && 'min-h-11')}
+        >
             {component.icon ? (
                 <Icon name={component.icon} aria-hidden="true" />
             ) : (
