@@ -103,7 +103,7 @@ jobs:
         working-directory: ${{ runner.temp }}/host
         run: >
           npm install --save-dev "$RUNNER_TEMP"/halogenhq-core-*.tgz "$RUNNER_TEMP"/halogenhq-react-*.tgz
-          vite @vitejs/plugin-react typescript @types/react @types/react-dom
+          vite @vitejs/plugin-react typescript @types/react @types/react-dom leaflet @types/leaflet
       - run: npx tsc
         working-directory: ${{ runner.temp }}/host
       - run: npx vite build --config vite.halogen.config.ts
