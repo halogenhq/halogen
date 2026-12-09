@@ -268,7 +268,7 @@ frame-ancestors 'self'
 
 A component of an asset module that adds a `<style>` element of its own must give it the same nonce, `document.querySelector('meta[property="csp-nonce"]').nonce`, or the browser drops it.
 
-In debug mode, the framework's error page for a server error goes out without the policy, because its inline script and styles carry no nonce. A server error during a visit still opens Inertia's error dialog under the page's policy, so read its details in the log, or on a full page load.
+The framework's own error pages, its debug page for a server error included, carry the request's nonce on their inline script and styles, so they go out under the policy as every other page does. A server error during a visit opens Inertia's error dialog under the page's policy, so read its details in the log, or on a full page load.
 
 `content_security_policy` allows the sources that the application's own content needs, such as a CDN that serves the users' avatars:
 
