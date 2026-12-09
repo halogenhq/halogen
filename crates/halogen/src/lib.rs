@@ -7,6 +7,7 @@
 
 pub mod action;
 pub mod activity_log;
+pub mod ai;
 pub mod auth;
 mod boot;
 mod branding;
@@ -67,8 +68,8 @@ pub use dashboard::Dashboard;
 pub use database_notifications::{Database, DatabaseNotificationPage, DatabaseNotificationStore, NotifiableKey};
 pub use discussions::{DiscussionChannel, DiscussionReason, DiscussionStore};
 pub use halogen_macros::{
-    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, activity_log, cluster,
-    collaboration_draft, database_notification, discussion, page, relation_manager, resource, saved_view,
+    Action, Blocks, HasColor, HasDescription, HasIcon, HasLabel, HasOptions, Input, Row, access_token, activity_log,
+    cluster, collaboration_draft, database_notification, discussion, page, relation_manager, resource, saved_view,
 };
 pub use halogen_schema as schema;
 pub use halogen_schema::{

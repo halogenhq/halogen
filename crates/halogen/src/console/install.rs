@@ -32,6 +32,8 @@ const DISCUSSION_MODEL: &str = "src/models/discussion_message.rs";
 const DISCUSSION_MIGRATION: &str = "_create_halogen_discussion_messages_table.rs";
 const COLLABORATION_MODEL: &str = "src/models/collaboration_draft.rs";
 const COLLABORATION_MIGRATION: &str = "_create_halogen_collaboration_drafts_table.rs";
+const ACCESS_TOKEN_MODEL: &str = "src/models/access_token.rs";
+const ACCESS_TOKENS_MIGRATION: &str = "_create_halogen_access_tokens_table.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -102,6 +104,10 @@ pub async fn install(
     /// Also write the model and the migration of the collaborative fields' drafts.
     #[arg(long)]
     collaboration: bool,
+    /// Also write the model and the migration of the users' personal access tokens, with which AI
+    /// clients act as them.
+    #[arg(long)]
+    ai: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -115,6 +121,7 @@ pub async fn install(
         activity_log,
         discussions,
         collaboration,
+        ai,
         agents,
     };
     report(console, scaffold(&base, &renderer, options))
@@ -133,6 +140,8 @@ pub(crate) struct Options {
     pub(crate) discussions: bool,
     /// The table of the collaborative fields' drafts.
     pub(crate) collaboration: bool,
+    /// The table of the users' personal access tokens.
+    pub(crate) ai: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -168,6 +177,9 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.collaboration {
         project.collaboration(&mut notes)?;
+    }
+    if options.ai {
+        project.access_tokens(user.as_deref(), &mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -436,6 +448,40 @@ impl Project<'_> {
                 ),
                 "use crate::models::DiscussionMessage;\n\nPanel::new(AdminPolicy::view_panel)\n    \
                  .database_notifications::<DatabaseNotification>()\n    .discussions::<DiscussionMessage>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the users' personal access tokens and the migration of its table, and
+    /// exports the model from `crate::models`.
+    fn access_tokens(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the access tokens' `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(ACCESS_TOKEN_MODEL) {
+            self.write(ACCESS_TOKEN_MODEL, &access_token_model(&key))?;
+            notes.push(Note::Done(format!("Created {ACCESS_TOKEN_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "access_token", "AccessToken");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `AccessToken` from {MODELS}.")));
+        }
+        self.migration(ACCESS_TOKENS_MIGRATION, &access_tokens_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".access_tokens::<") {
+            notes.push(Note::Snippet(
+                format!("Keep the users' personal access tokens, in {PANEL}"),
+                "use crate::models::AccessToken;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .access_tokens::<AccessToken>()"
                     .to_owned(),
             ));
         }
@@ -723,6 +769,70 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .await
 }
 ";
+
+/// The model of the users' personal access tokens, whose hash its JSON leaves out.
+fn access_token_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A personal access token, with which an AI client acts as its user, within the token's grant.
+#[model(table = \"halogen_access_tokens\")]
+#[halogen::access_token(user = User)]
+pub struct AccessToken {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub name: String,
+    #[serde(skip)]
+    pub token_hash: String,
+    pub scopes: Json<Grant>,
+    pub expires_at: Timestamp,
+    pub last_used_at: Option<Timestamp>,
+    pub revoked_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the users' personal access tokens, whose rows go with their user. The guard
+/// finds a token by its key, and the account page lists a user's newest first.
+fn access_tokens_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"halogen_access_tokens\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.string(\"name\");
+            table.string(\"token_hash\").length(64);
+            table.json(\"scopes\");
+            table.timestamp(\"expires_at\");
+            table.timestamp(\"last_used_at\").nullable();
+            table.timestamp(\"revoked_at\").nullable();
+            table.timestamp(\"created_at\");
+
+            table.index([\"token_hash\"]);
+            table.index([\"user_id\", \"created_at\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
 
 /// The model of the users' saved views.
 fn saved_view_model(key: &UserKey) -> String {
@@ -1473,6 +1583,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1482,6 +1593,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1491,6 +1603,7 @@ pub struct User {
         activity_log: true,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1500,6 +1613,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: true,
     };
 
@@ -1509,6 +1623,17 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: true,
+        ai: false,
+        agents: false,
+    };
+
+    const AI: Options = Options {
+        notifications: false,
+        saved_views: false,
+        activity_log: false,
+        discussions: false,
+        collaboration: false,
+        ai: true,
         agents: false,
     };
 
@@ -1595,6 +1720,44 @@ pub struct User {
         scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(SAVED_VIEW_MODEL), model);
+    }
+
+    #[test]
+    fn writes_the_access_tokens_model_and_migration_once() {
+        let project = Scratch::new("access-tokens");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+        project.write(USER_MODEL, "pub struct User {\n    pub id: Uuid,\n}\n");
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AI).unwrap();
+        let model = project.read(ACCESS_TOKEN_MODEL);
+        assert!(model.contains("#[halogen::access_token(user = User)]\npub struct AccessToken {"));
+        assert!(model.contains("    pub user_id: Uuid,\n"));
+        assert!(model.contains("use laravel::str::{Ulid, Uuid};\n"));
+        assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
+        assert!(model.contains("    pub scopes: Json<Grant>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod access_token;\nmod user;\n\npub use access_token::AccessToken;\npub use user::User;\n"
+        );
+        let [migration] = &migrations(&project)[..] else {
+            panic!("expected one migration");
+        };
+        assert!(migration.ends_with(ACCESS_TOKENS_MIGRATION), "{migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{migration}"));
+        assert!(migration.contains("table.foreign_uuid(\"user_id\").constrained().cascade_on_delete();"));
+        assert!(migration.contains("table.timestamp(\"expires_at\");"));
+        assert!(migration.contains("table.index([\"token_hash\"]);"));
+        assert!(migration.contains("table.index([\"user_id\", \"created_at\"]);"));
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".access_tokens::<AccessToken>()")))
+        );
+
+        let installed = migrations(&project);
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AI).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(ACCESS_TOKEN_MODEL), model);
     }
 
     #[test]
