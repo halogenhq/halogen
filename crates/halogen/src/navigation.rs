@@ -1327,8 +1327,14 @@ pub(crate) async fn badges<U: PanelUser>(
 
 /// The `navigationBadges` prop of `user`, a user who may be shown a badge: the badges load once the
 /// page shows and asks for them, and in a panel that broadcasts, a write of a record of a resource
-/// whose badge the user may see reloads them, throttled, in place of the next page's reload.
-pub(crate) async fn badges_prop<U: PanelUser>(panel: Arc<AnyPanel<U>>, user: U) -> laravel::Result<inertia::Prop> {
+/// whose badge the user may see reloads them, throttled, in place of the next page's reload. The page's
+/// channels are those of the tenant whose segment is `tenant`, which the route names before
+/// `IdentifyTenant` runs.
+pub(crate) async fn badges_prop<U: PanelUser>(
+    panel: Arc<AnyPanel<U>>,
+    user: U,
+    tenant: Option<&str>,
+) -> laravel::Result<inertia::Prop> {
     let mut listeners = Vec::new();
     if crate::broadcast::is_connected(&panel) {
         for resource in &panel.resources {
@@ -1336,7 +1342,11 @@ pub(crate) async fn badges_prop<U: PanelUser>(panel: Arc<AnyPanel<U>>, user: U) 
                 && resource.navigation_badge(&user).is_some()
                 && resource.can_view_any(Some(&user)).await?
             {
-                listeners.extend(crate::broadcast::records_listeners(&panel.path, resource.slug())?);
+                listeners.extend(crate::broadcast::records_listeners(
+                    &panel.path,
+                    tenant,
+                    resource.slug(),
+                )?);
             }
         }
     }

@@ -260,6 +260,22 @@ fn routing() -> Option<Routing> {
     Context::current().and_then(|_| context::get_hidden::<Routing>(ROUTING))
 }
 
+/// The key of the request's tenant, or of the tenant of the request that dispatched the job, as
+/// text, which the activity log and the discussions keep without the tenant's type: `None` outside a
+/// tenant.
+pub(crate) fn current_key() -> Option<String> {
+    Context::current()
+        .and_then(|_| context::get_hidden::<Value>(KEY))
+        .filter(|key| !key.is_null())
+        .map(|key| crate::activity_log::key_text(&key))
+}
+
+/// The segment of the request's tenant, its slug in the panel's URLs, which names its broadcasts'
+/// channels: `None` outside a tenant.
+pub(crate) fn current_segment() -> Option<String> {
+    current().map(|current| current.segment)
+}
+
 /// The absolute URL of the request's tenant's home, `{panel}/{tenant}` or on the tenant's host, or of
 /// the tenant of the request that dispatched the job, when it has one.
 pub(crate) fn current_url() -> Option<String> {
@@ -577,6 +593,11 @@ pub(crate) trait Members<U>: Send + Sync {
 
     /// The tenants that `user` belongs to, in their order.
     fn memberships<'a>(&'a self, user: &'a U, attribute: Option<&'a str>) -> BoxFuture<'a, Vec<Membership>>;
+
+    /// The segment of the tenant whose key, as text, is `key`, when `user` belongs to it and may open
+    /// it now: what a discussion's delivery under that tenant checks again before it reaches them.
+    fn segment_of<'a>(&'a self, user: &'a U, key: &'a str, attribute: Option<&'a str>)
+    -> BoxFuture<'a, Option<String>>;
 }
 
 /// The tenants of the type `T`, whose users implement [`HasTenants<T>`].
@@ -641,6 +662,28 @@ impl<U: PanelUser + HasTenants<T>, T: Tenant> Members<U> for TenantsOf<T> {
                     })
                 })
                 .collect()
+        })
+    }
+
+    fn segment_of<'a>(
+        &'a self,
+        user: &'a U,
+        key: &'a str,
+        attribute: Option<&'a str>,
+    ) -> BoxFuture<'a, Option<String>> {
+        Box::pin(async move {
+            for tenant in user.tenants().await? {
+                let found = serde_json::to_value(&tenant)?
+                    .get(<T as HasKey>::KEY_COLUMN)
+                    .is_some_and(|candidate| crate::activity_log::key_text(candidate) == key);
+                if found {
+                    return match user.can_access_tenant(&tenant).await? {
+                        true => Ok(Some(segment(&tenant, attribute)?)),
+                        false => Ok(None),
+                    };
+                }
+            }
+            Ok(None)
         })
     }
 }

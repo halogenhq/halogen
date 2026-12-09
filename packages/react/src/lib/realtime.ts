@@ -2,7 +2,7 @@
 // list's records live on its resource's channel and the user's unread count live on their own; Inertia subscribes to
 // the channels of the page shown and reloads the props that an event feeds. pusher-js loads only in a panel that
 // broadcasts, once its first page has painted.
-import type { Broadcasting, Notification } from '@halogenhq/core';
+import type { Broadcasting, Notification, SharedProps } from '@halogenhq/core';
 import { configureLive, http } from '@inertiajs/core';
 import { pusher } from '@inertiajs/core/pusher';
 import { router } from '@inertiajs/react';
@@ -21,6 +21,7 @@ const NOTIFICATION = 'halogen.notification';
  */
 export type RecordsChanged = {
     panel: string;
+    tenant: string | null;
     resource: string;
     key: string | number;
     actor: string | number;
@@ -30,11 +31,20 @@ export type RecordsChanged = {
 let connected: Promise<Pusher> | undefined;
 
 /**
+ * The route that authorizes the channels of the page shown: the panel's, or in a panel with tenants the tenant's,
+ * whose channels the panel's own route refuses.
+ */
+let authEndpoint = '';
+
+/**
  * Connects the page to the panel's Reverb server and hands Inertia the client as its live transport, once: a later
- * call returns the first connection, whose client a form also subscribes to its record's presence channel with. Each private channel is authorized by the panel's own route, through Inertia's
- * client, which sends the XSRF token. A notification broadcast to the user shows as a toast.
+ * call returns the first connection, whose client a form also subscribes to its record's presence channel with. Each
+ * private channel is authorized by the route of the page shown, through Inertia's client, which sends the XSRF token.
+ * A visit's page names its route before Inertia subscribes to the page's channels, so a visit to another tenant asks
+ * that tenant's. A notification broadcast to the user shows as a toast.
  */
 export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
+    authEndpoint = broadcasting.authEndpoint;
     connected ??= import('pusher-js').then(({ default: Pusher }) => {
         const client = new Pusher(broadcasting.key, {
             cluster: '',
@@ -48,7 +58,7 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
                     http.getClient()
                         .request({
                             method: 'post',
-                            url: broadcasting.authEndpoint,
+                            url: authEndpoint,
                             data: JSON.stringify({ socket_id: socketId, channel_name: channelName }),
                             headers: { Accept: 'application/json', 'content-type': 'application/json' },
                         })
@@ -61,6 +71,10 @@ export function connectRealtime(broadcasting: Broadcasting): Promise<Pusher> {
         });
         router.on('live', ({ detail }) => {
             if (detail.event === NOTIFICATION) void toast(detail.payload as Notification);
+        });
+        router.on('beforeUpdate', ({ detail }) => {
+            const next = (detail.page.props as Partial<SharedProps>).panel?.broadcasting?.authEndpoint;
+            if (next) authEndpoint = next;
         });
         configureLive(pusher({ client }));
         return client;

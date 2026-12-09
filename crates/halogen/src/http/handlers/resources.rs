@@ -107,7 +107,11 @@ async fn list<U: PanelUser>(
     // scrolls infinitely merges its rows, which a live prop can't, so its counts alone are live, and the page
     // reloads its rows from the first page on the event they bring.
     let listeners = match crate::broadcast::is_connected(panel) {
-        true => crate::broadcast::records_listeners(&panel.path, resource.slug())?,
+        true => crate::broadcast::records_listeners(
+            &panel.path,
+            crate::tenancy::current_segment().as_deref(),
+            resource.slug(),
+        )?,
         false => Vec::new(),
     };
     // A list that scrolls infinitely appends each page's records, and what goes with them, to the

@@ -284,8 +284,7 @@ async fn post<U: PanelUser>(
             let key = mentions::key_of(&participant)?;
             if key != author
                 && !notified.contains(&key)
-                && crate::discussions::notifications::may_read(panel, &participant, &context.context_type, &context.key)
-                    .await?
+                && crate::discussions::notifications::may_read(panel, &participant, context).await?
             {
                 replied.push(participant);
             }
@@ -451,11 +450,14 @@ async fn notify<U: PanelUser>(
     let notification = Notification::new(title)
         .body(excerpt(body))
         .icon(schema::Icon::MessageCircle)
-        .actions([NotificationAction::new(panel.trans("discussions.notifications.open", &[])).url(&context.link)]);
+        .actions([
+            NotificationAction::new(panel.trans("discussions.notifications.open", &[])).url(context.link(panel)),
+        ]);
     let delivery = DiscussionDelivery {
         panel: crate::discussions::notifications::name(panel),
         context_type: context.context_type.clone(),
         context_key: context.key.clone(),
+        tenant: context.tenant.clone(),
         reason,
         notification: notification.into(),
     };

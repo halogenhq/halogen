@@ -2088,8 +2088,8 @@ wsPort: number,
  */
 forceTls: boolean,
 /**
- * The URL that authorizes a subscription to a private channel, the panel's
- * `{panel}/broadcasting/auth`.
+ * The URL that authorizes a subscription to a private channel of the page shown, the panel's
+ * `{panel}/broadcasting/auth`, or under a tenant the tenant's `{panel}/{tenant}/broadcasting/auth`.
  */
 authEndpoint: string, };
 

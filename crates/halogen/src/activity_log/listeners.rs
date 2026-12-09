@@ -66,7 +66,7 @@ pub(crate) fn listen<U: 'static>(
                             record_key: Some(key_text(&$e.key)),
                             event: $name,
                             batch: $batch,
-                            tenant: super::tenant_key(),
+                            tenant: crate::tenancy::current_key(),
                             changes: $e.changes.clone(),
                         };
                         log.store.record(activity).await
@@ -101,7 +101,7 @@ pub(crate) fn listen<U: 'static>(
                             record_key: None,
                             event: $name.to_owned(),
                             batch: None,
-                            tenant: super::tenant_key(),
+                            tenant: crate::tenancy::current_key(),
                             changes: vec![$($detail),*],
                         };
                         log.store.record(activity).await

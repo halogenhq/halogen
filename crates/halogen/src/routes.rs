@@ -230,8 +230,8 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                 if let Some(impersonation) = impersonation {
                     (impersonation.start)(route);
                 }
-                if let Some(channels) = channels {
-                    route.post("/broadcasting/auth", channels);
+                if let Some(channels) = &channels {
+                    route.post("/broadcasting/auth", channels.clone());
                 }
                 for register in &authenticated_routes {
                     register(route);
@@ -307,6 +307,10 @@ fn mount<U: PanelUser, I: PanelId>(route: &mut Router, panel: &Panel<U, I>) {
                                 });
                                 // The renderer posts these under the page's path, which is the tenant's.
                                 route.post("/logout", auth::logout::<U, I>);
+                                // The tenant's channels, which a user hears under a tenant that they belong to alone.
+                                if let Some(channels) = &channels {
+                                    route.post("/broadcasting/auth", channels.clone());
+                                }
                                 if let Some(multi_factor_authentication) = multi_factor_authentication {
                                     multi_factor_authentication.routes::<U, I>(route);
                                 }

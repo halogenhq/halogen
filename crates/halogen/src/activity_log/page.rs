@@ -173,7 +173,7 @@ impl<U: PanelUser> TableSource<U> for ActivitySource<U> {
             query.without_record = false;
         }
 
-        let tenant = super::tenant_key();
+        let tenant = crate::tenancy::current_key();
         let mut narrowings: BTreeMap<String, Narrowing> = BTreeMap::new();
         let (mut skipped, mut rows) = (0, Vec::new());
         loop {

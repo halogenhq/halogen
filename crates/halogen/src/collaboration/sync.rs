@@ -25,7 +25,7 @@ use yrs::{Any, Doc, Out, ReadTxn, Transact, Update, Xml, XmlFragment, XmlOut};
 
 use super::drafts::{Document, PanelDrafts};
 use crate::PanelId;
-use crate::broadcast::{is_connected, key_text, panel_segment, segment};
+use crate::broadcast::{ChannelTenant, is_connected, key_text, panel_segment, segment};
 use crate::form::{Field, FieldAccess, FieldStates};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
@@ -143,7 +143,14 @@ async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
     let relayed = CollaborationUpdated {
         update: (update.len() <= MAX_RELAYED).then(|| STANDARD.encode(update)),
     };
-    let channel = channel(document.panel, document.resource, document.key, document.field);
+    let tenant = crate::tenancy::current_segment();
+    let channel = channel(
+        document.panel,
+        tenant.as_deref(),
+        document.resource,
+        document.key,
+        document.field,
+    );
     let pending = broadcast::private(channel).send_now(UPDATED, relayed);
     let sent = match to_others {
         true => pending.to_others().await,
@@ -154,22 +161,27 @@ async fn relay(document: &Document<'_>, update: &[u8], to_others: bool) {
     }
 }
 
-/// The name of the document's channel, without its `private-` prefix.
-pub(crate) fn channel(panel: &str, resource: &str, key: &str, field: &str) -> String {
+/// The name of the document's channel under the tenant whose segment is `tenant`, without its `private-`
+/// prefix.
+pub(crate) fn channel(panel: &str, tenant: Option<&str>, resource: &str, key: &str, field: &str) -> String {
     format!(
         "halogen-collaboration.{}.{}.{key}.{field}",
-        panel_segment(panel),
+        panel_segment(panel, tenant),
         segment(resource)
     )
 }
 
 /// Whether the user may subscribe to the channel of a document, which its record's primary key
-/// names: when they may join the document.
+/// names: when it is under the endpoint's tenant and they may join the document.
 pub(crate) async fn channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
+    Params(tenant): Params<ChannelTenant>,
     Params(Segments((resource, key, field))): Params<Segments<(String, String, String)>>,
 ) -> laravel::Result<bool> {
+    if !tenant.is_current() {
+        return Ok(false);
+    }
     let Some(found) = panel
         .resources
         .iter()
@@ -381,12 +393,16 @@ mod tests {
     #[test]
     fn a_documents_channel_names_the_panel_the_resource_the_record_and_the_field() {
         assert_eq!(
-            channel("/admin", "posts", "42", "content"),
+            channel("/admin", None, "posts", "42", "content"),
             "halogen-collaboration.admin.posts.42.content"
         );
         assert_eq!(
-            channel("/", "website/pages", "7", "body"),
+            channel("/", None, "website/pages", "7", "body"),
             "halogen-collaboration.root.website;pages.7.body"
+        );
+        assert_eq!(
+            channel("/admin", Some("forge"), "posts", "42", "content"),
+            "halogen-collaboration.admin.forge.posts.42.content"
         );
     }
 

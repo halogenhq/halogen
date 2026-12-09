@@ -52,6 +52,9 @@ pub struct DiscussionDelivery {
     pub context_type: String,
     /// The record's primary key, as text, or for a page the key of its tenant, empty without one.
     pub context_key: String,
+    /// The key of the tenant that the message was posted under, as text, in a panel with tenants:
+    /// the delivery reaches a user who still belongs to that tenant alone, and links under it.
+    pub tenant: Option<String>,
     /// Why the message notifies the user.
     pub reason: DiscussionReason,
     /// The notification that the user's notifications store.
@@ -208,8 +211,8 @@ fn mailed<U>(panel: &AnyPanel<U>, reason: DiscussionReason) -> Option<&super::Di
 }
 
 /// The user of `key`, and the notification of `delivery` as they receive it now, with its actions
-/// leading to the page they reach the discussion through, when the user still exists and may open
-/// the panel and read the discussion.
+/// leading to the page they reach the discussion through, under the delivery's tenant, when the user
+/// still exists, may open the panel, still belongs to the tenant and may read the discussion.
 async fn reached<U: PanelUser>(
     panel: &AnyPanel<U>,
     store: &dyn UserDiscussions<U>,
@@ -220,13 +223,25 @@ async fn reached<U: PanelUser>(
     let Some(recipient) = store.users(std::slice::from_ref(&key)).await?.into_iter().next() else {
         return Ok(None);
     };
-    let Some(context) = reachable(panel, &recipient, &delivery.context_type, &delivery.context_key).await? else {
+    let reach = reachable(
+        panel,
+        &recipient,
+        &delivery.context_type,
+        &delivery.context_key,
+        delivery.tenant.as_deref(),
+    )
+    .await?;
+    let Some((context, segment)) = reach else {
         return Ok(None);
     };
+    // The queue may run the delivery outside the request's tenant, whose segment the membership gave.
+    let link = segment
+        .and_then(|segment| panel.tenant_url(&segment, &context.path))
+        .unwrap_or_else(|| context.link(panel));
     // The author reaches the record through their page, and the recipient perhaps through another.
     let mut notification = delivery.notification.clone();
     for action in &mut notification.actions {
-        action.url = Some(context.link.clone());
+        action.url = Some(link.clone());
     }
     Ok(Some((recipient, notification)))
 }
@@ -242,29 +257,52 @@ fn email(notification: &schema::Notification) -> DiscussionEmail {
     }
 }
 
-/// Whether `user` may open the panel and read the discussion that the table keys as
-/// `context_type` and `key`, which a mention and a reply ask.
+/// Whether `user` may open the panel, belongs to the discussion's tenant and may read `context`,
+/// which a mention and a reply ask.
 pub(crate) async fn may_read<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
-    context_type: &str,
-    key: &str,
+    context: &context::Context,
 ) -> laravel::Result<bool> {
-    Ok(reachable(panel, user, context_type, key).await?.is_some())
+    let reach = reachable(
+        panel,
+        user,
+        &context.context_type,
+        &context.key,
+        context.tenant.as_deref(),
+    )
+    .await?;
+    Ok(reach.is_some())
 }
 
-/// The discussion that the table keys as `context_type` and `key`, as `user` reaches it now, when
-/// they may open the panel and read it, which a delivery asks.
+/// The discussion that the table keys as `context_type` and `key` under the tenant whose key is
+/// `tenant`, as `user` reaches it now, and the tenant's segment, when they may open the panel, belong
+/// to the tenant in a panel with tenants, and may read the discussion. A panel with tenants reaches
+/// nobody with a discussion under no tenant.
 async fn reachable<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
     context_type: &str,
     key: &str,
-) -> laravel::Result<Option<context::Context>> {
+    tenant: Option<&str>,
+) -> laravel::Result<Option<(context::Context, Option<String>)>> {
     if !panel.access.check(user).await?.allowed() {
         return Ok(None);
     }
-    context::stored(panel, user, context_type, key).await
+    let segment = match panel.tenancy.members() {
+        Some(members) => {
+            let Some(tenant) = tenant else {
+                return Ok(None);
+            };
+            let Some(segment) = members.segment_of(user, tenant, panel.tenancy.attribute()).await? else {
+                return Ok(None);
+            };
+            Some(segment)
+        }
+        None => None,
+    };
+    let context = context::stored(panel, user, context_type, key).await?;
+    Ok(context.map(|context| (context, segment)))
 }
 
 #[cfg(test)]
@@ -280,6 +318,7 @@ mod tests {
             panel: "admin@app::User".into(),
             context_type: "posts".into(),
             context_key: "1".into(),
+            tenant: None,
             reason: DiscussionReason::Mention,
             notification: Notification::new("Ann mentioned you")
                 .actions([NotificationAction::new("Open").url(url)])
@@ -486,7 +525,15 @@ mod tests {
     #[test]
     fn nobody_reads_a_context_that_the_panel_lacks_nor_a_user_who_lost_the_panel() {
         let panel = Panel::new(is_staff);
-        assert!(!block_on(may_read(&panel, &Member(2), "posts", "1")).unwrap());
-        assert!(!block_on(may_read(&panel, &Member(1), "posts", "1")).unwrap());
+        assert!(
+            block_on(reachable(&panel, &Member(2), "posts", "1", None))
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            block_on(reachable(&panel, &Member(1), "posts", "1", None))
+                .unwrap()
+                .is_none()
+        );
     }
 }

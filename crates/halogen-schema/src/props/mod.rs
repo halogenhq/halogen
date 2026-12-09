@@ -181,8 +181,8 @@ pub struct Broadcasting {
     pub ws_port: u16,
     /// Whether the connection is encrypted, `wss`.
     pub force_tls: bool,
-    /// The URL that authorizes a subscription to a private channel, the panel's
-    /// `{panel}/broadcasting/auth`.
+    /// The URL that authorizes a subscription to a private channel of the page shown, the panel's
+    /// `{panel}/broadcasting/auth`, or under a tenant the tenant's `{panel}/{tenant}/broadcasting/auth`.
     pub auth_endpoint: String,
 }
 

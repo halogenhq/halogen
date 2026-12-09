@@ -81,6 +81,15 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             .and_then(|route| route.param("tenant"))
             .filter(|_| self.0.tenancy.is_enabled());
         let outside_tenant = self.0.tenancy.is_enabled() && tenant_segment.is_none();
+        // A tenant's channels are authorized under the tenant's path, or on its host past the panel's.
+        let channels_path = match (tenant_segment, &self.0.tenancy.domain) {
+            (Some(segment), None) => format!(
+                "{}{}",
+                self.0.path,
+                crate::tenancy::tenant_path(self.0.tenancy.route_prefix.as_deref(), segment)
+            ),
+            _ => self.0.path.to_string(),
+        };
         let has_badges = member
             .as_ref()
             .is_some_and(|user| navigation::has_badges(&self.0, user, !outside_tenant));
@@ -118,7 +127,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
             broadcasting: member
                 .as_ref()
                 .filter(|_| self.0.broadcasting)
-                .and_then(|_| crate::broadcast::connection(&laravel::config(), &self.0.path)),
+                .and_then(|_| crate::broadcast::connection(&laravel::config(), &channels_path)),
             database_notifications: self
                 .0
                 .database_notifications
@@ -150,7 +159,7 @@ impl<U: PanelUser, P: PanelId> inertia::Middleware for HandleInertiaRequests<U, 
         // The sidebar asks for the badges once the page shows and no save is in flight, which a deferred
         // prop's request would race for the save's flashed toast.
         let badges = match member.clone().filter(|_| has_badges) {
-            Some(user) => Some(navigation::badges_prop(self.0.erased(), user).await?),
+            Some(user) => Some(navigation::badges_prop(self.0.erased(), user, tenant_segment).await?),
             None => None,
         };
         let mut panel = panel.into_props()?;

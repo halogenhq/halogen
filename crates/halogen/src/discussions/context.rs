@@ -55,10 +55,14 @@ pub(crate) struct Context {
     pub(crate) context_type: String,
     /// The record's primary key, as text, or for a page the current tenant's key, empty without one.
     pub(crate) key: String,
+    /// The key of the tenant that the discussion is under, as text, in a panel with tenants: the
+    /// request's for a record, and the key's for a page.
+    pub(crate) tenant: Option<String>,
     /// The record's title, or the page's.
     pub(crate) title: String,
-    /// The page that the user reaches the discussion on, which a notification to them links to.
-    pub(crate) link: String,
+    /// The path, under the panel or its tenant, of the page that the user reaches the discussion on,
+    /// which a notification to them links to.
+    pub(crate) path: String,
     /// The discussion's own URL.
     pub(crate) url: String,
     /// The name of the context's private channel, without its `private-` prefix.
@@ -68,6 +72,11 @@ pub(crate) struct Context {
 }
 
 impl Context {
+    /// The URL of the page that the user reaches the discussion on, under the request's tenant.
+    pub(crate) fn link<U: PanelUser>(&self, panel: &AnyPanel<U>) -> String {
+        panel.url(&self.path)
+    }
+
     /// The context as the table keys it.
     pub(crate) fn as_ref<'a>(&'a self, panel: &'a str) -> ContextRef<'a> {
         ContextRef {
@@ -94,16 +103,23 @@ pub(crate) async fn record<U: PanelUser>(
     };
     let slug = resource.slug();
     let route_key = key_segment(&record.route_key);
+    let tenant = crate::tenancy::current_key();
     Ok(Some(Context {
         context_type: slug.to_owned(),
         url: panel.url(&format!("/{slug}/{route_key}/discussion")),
-        link: panel.url(&if record.can_view {
+        path: if record.can_view {
             format!("/{slug}/{route_key}")
         } else {
             format!("/{slug}/{route_key}/edit")
-        }),
-        channel: broadcast::record_channel(&panel.path, slug, &Value::String(record.key.clone())),
+        },
+        channel: broadcast::record_channel(
+            &panel.path,
+            crate::tenancy::current_segment().as_deref(),
+            slug,
+            &Value::String(record.key.clone()),
+        ),
         key: record.key,
+        tenant,
         title: record.title,
         can_post: record.can_post,
         can_moderate: record.can_moderate,
@@ -118,7 +134,7 @@ pub(crate) async fn page<U: PanelUser>(
     user: &U,
     page: &dyn AnyPage<U>,
 ) -> laravel::Result<Option<Context>> {
-    let tenant = crate::activity_log::tenant_key().unwrap_or_default();
+    let tenant = crate::tenancy::current_key().unwrap_or_default();
     page_under(panel, user, page, tenant).await
 }
 
@@ -133,15 +149,17 @@ async fn page_under<U: PanelUser>(
         return Ok(None);
     }
     let slug = page.slug();
+    let under = (!tenant.is_empty()).then(|| tenant.clone());
     Ok(Some(Context {
         context_type: slug.to_owned(),
-        key: tenant,
         title: page
             .navigation()
             .map_or_else(|| slug.to_owned(), |navigation| navigation.label.to_owned()),
-        link: panel.url(&format!("/{slug}")),
+        path: format!("/{slug}"),
         url: panel.url(&format!("/{slug}/discussion")),
-        channel: broadcast::resource_channel(&panel.path, slug),
+        channel: broadcast::resource_channel(&panel.path, crate::tenancy::current_segment().as_deref(), slug),
+        key: tenant,
+        tenant: under,
         can_post: true,
         can_moderate: page.can_moderate_discussion(user).await?,
     }))

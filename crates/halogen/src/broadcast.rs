@@ -7,7 +7,8 @@
 //! [`RecordDeleted`], [`ActionRan`] and [`BulkActionRan`], once the write commits, and broadcast a
 //! [`RecordsChanged`], which carries the IDs of the record and of its writer alone, to the browsers
 //! of everyone but the tab that wrote it. The channels are private, and the panel authorizes them at
-//! `POST {panel}/broadcasting/auth`, under its own middleware:
+//! `POST {panel}/broadcasting/auth`, under its own middleware, and in a panel with tenants at
+//! `POST {panel}/{tenant}/broadcasting/auth`, under the tenant that the endpoint identifies:
 //!
 //! | Channel | Who may subscribe |
 //! |---|---|
@@ -19,8 +20,11 @@
 //! which the same users join from the record's edit page, as the [`PresenceMember`] that the others
 //! see, and on which each form tells the others the field its user is in
 //! ([`FieldFocus`](crate::schema::props::FieldFocus)). `{panel}` is the panel's path without its
-//! slashes, as `admin`, `{resource}` the resource's slug, a cluster's `/` written `;`, and a
-//! record's `{key}` its primary key, which stays the same when a save changes its route key.
+//! slashes, as `admin`, followed in a panel with tenants by the segment of the tenant that the write
+//! was under, its slug in the panel's URLs, as `admin.forge`, so that a tenant's browsers hear their
+//! own tenant's writes alone, and a user subscribes under a tenant that they belong to alone.
+//! `{resource}` is the resource's slug, a cluster's `/` written `;`, and a record's `{key}` its
+//! primary key, which stays the same when a save changes its route key.
 
 use std::sync::Arc;
 
@@ -33,13 +37,13 @@ use laravel::prelude::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::PanelId;
 use crate::events::{ActionRan, BulkActionRan, RecordCreated, RecordDeleted, RecordUpdated};
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::RecordPage;
 use crate::schema::props::PresenceMember;
-use crate::{Panel, Resource, schema};
+use crate::tenancy::Segments;
+use crate::{Panel, PanelId, Resource, schema};
 
 /// The name that a database notification broadcast to its user arrives under, on their
 /// [user channel](user_channel).
@@ -54,12 +58,16 @@ const RECORDS_THROTTLE: std::time::Duration = std::time::Duration::from_secs(2);
 /// channel receives it, and each browser that shows the record reloads it under its user's policy.
 ///
 /// It broadcasts on the resource's channel, `halogen.{panel}.{resource}`, and on the record's,
-/// `halogen.{panel}.{resource}.{key}`, unless the key holds a character that a channel can't.
+/// `halogen.{panel}.{resource}.{key}`, unless the key holds a character that a channel can't, each
+/// under the write's tenant in a panel with tenants.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, laravel::event::Event)]
 #[event(broadcast)]
 pub struct RecordsChanged {
     /// The path of the panel, such as `/admin`.
     pub panel: String,
+    /// The segment of the tenant that the write was under, its slug in the panel's URLs, such as
+    /// `forge`, in a panel with tenants.
+    pub tenant: Option<String>,
     /// The resource's slug, such as `posts`.
     pub resource: String,
     /// The record's key, such as `42`.
@@ -73,22 +81,24 @@ pub struct RecordsChanged {
 
 impl Broadcast for RecordsChanged {
     fn broadcast_on(&self) -> laravel::Result<Vec<Channel>> {
-        let mut channels = vec![Channel::private(resource_channel(&self.panel, &self.resource))?];
-        if let Ok(record) = Channel::private(record_channel(&self.panel, &self.resource, &self.key)) {
+        let tenant = self.tenant.as_deref();
+        let mut channels = vec![Channel::private(resource_channel(&self.panel, tenant, &self.resource))?];
+        if let Ok(record) = Channel::private(record_channel(&self.panel, tenant, &self.resource, &self.key)) {
             channels.push(record);
         }
         Ok(channels)
     }
 }
 
-/// The name of the resource `slug`'s channel in the panel at `path`, without its `private-` prefix.
-pub(crate) fn resource_channel(path: &str, slug: &str) -> String {
-    format!("halogen.{}.{}", panel_segment(path), segment(slug))
+/// The name of the resource `slug`'s channel in the panel at `path`, under the tenant whose segment
+/// is `tenant`, without its `private-` prefix.
+pub(crate) fn resource_channel(path: &str, tenant: Option<&str>, slug: &str) -> String {
+    format!("halogen.{}.{}", panel_segment(path, tenant), segment(slug))
 }
 
 /// The name of the channel of the record whose key is `key`.
-pub(crate) fn record_channel(path: &str, slug: &str, key: &Value) -> String {
-    format!("{}.{}", resource_channel(path, slug), key_text(key))
+pub(crate) fn record_channel(path: &str, tenant: Option<&str>, slug: &str, key: &Value) -> String {
+    format!("{}.{}", resource_channel(path, tenant, slug), key_text(key))
 }
 
 /// The name of the channel of the notifications of the user whose key is `key`, which every panel
@@ -97,12 +107,16 @@ pub(crate) fn user_channel(key: &Value) -> String {
     format!("halogen-user.{}", key_text(key))
 }
 
-/// The panel's segment of its channels: its path without its slashes, `admin` for `/admin`, and
-/// `root` for a panel at `/`.
-pub(crate) fn panel_segment(path: &str) -> String {
-    match segment(path) {
+/// The panel's part of its channels' names: its path without its slashes, `admin` for `/admin`, and
+/// `root` for a panel at `/`, then under a tenant the tenant's segment, `admin.forge`.
+pub(crate) fn panel_segment(path: &str, tenant: Option<&str>) -> String {
+    let panel = match segment(path) {
         segment if segment.is_empty() => "root".to_owned(),
         segment => segment,
+    };
+    match tenant {
+        Some(tenant) => format!("{panel}.{tenant}"),
+        None => panel,
     }
 }
 
@@ -120,11 +134,11 @@ pub(crate) fn key_text(key: &Value) -> String {
     }
 }
 
-/// The listeners of a list's live props for the panel at `path`: the resource's channel, on which
-/// each write of its records arrives.
-pub(crate) fn records_listeners(path: &str, slug: &str) -> laravel::Result<Vec<LiveListener>> {
+/// The listeners of a list's live props for the panel at `path`: the resource's channel under the
+/// tenant whose segment is `tenant`, on which each write of its records arrives.
+pub(crate) fn records_listeners(path: &str, tenant: Option<&str>, slug: &str) -> laravel::Result<Vec<LiveListener>> {
     Ok(inertia::on_channel::<RecordsChanged>(Channel::private(
-        resource_channel(path, slug),
+        resource_channel(path, tenant, slug),
     )?))
 }
 
@@ -141,12 +155,12 @@ pub(crate) fn notifications_listener(user: &Value) -> LiveListener {
 
 /// The edit page's `record` prop, live on the channel of the record whose primary key is `key` in a
 /// panel that broadcasts, and the name of the record's presence channel, which the page's `presence`
-/// prop carries. The channel is named by the primary key that the write events carry, rather than
-/// by the route key of the page's URL, which a save may change. The form reloads the record itself
-/// on each write that another browser makes, so the prop has no throttle.
+/// prop carries, under the request's tenant. The channel is named by the primary key that the write
+/// events carry, rather than by the route key of the page's URL, which a save may change. The form
+/// reloads the record itself on each write that another browser makes, so the prop has no throttle.
 pub(crate) fn edit_record<U>(panel: &AnyPanel<U>, slug: &str, key: &Value, record: Value) -> (Prop, Option<String>) {
     let prop = Prop::value(record);
-    let name = record_channel(&panel.path, slug, key);
+    let name = record_channel(&panel.path, crate::tenancy::current_segment().as_deref(), slug, key);
     match Channel::private(name.clone()) {
         Ok(channel) if is_connected(panel) => (prop.live(inertia::on_channel::<RecordsChanged>(channel)), Some(name)),
         // A key that a channel can't hold, which no broadcast reaches either.
@@ -155,7 +169,7 @@ pub(crate) fn edit_record<U>(panel: &AnyPanel<U>, slug: &str, key: &Value, recor
 }
 
 /// Registers the panel's listeners, which broadcast a [`RecordsChanged`] for each write of the
-/// panel at `path` once it commits.
+/// panel at `path` once it commits, under the tenant of the request that wrote it.
 pub(crate) fn listen(app: &mut Registrar, path: &str) {
     let path: Arc<str> = path.into();
     macro_rules! announce {
@@ -165,6 +179,7 @@ pub(crate) fn listen(app: &mut Registrar, path: &str) {
                 app.events().listen(move |event: Event<$event>| {
                     let changed = (event.panel == *path).then(|| RecordsChanged {
                         panel: event.panel.clone(),
+                        tenant: crate::tenancy::current_segment(),
                         resource: event.resource.clone(),
                         key: event.key.clone(),
                         actor: event.actor.clone(),
@@ -196,19 +211,37 @@ async fn announce(changed: Option<RecordsChanged>) {
 }
 
 /// The handler of the panel's `POST {panel}/broadcasting/auth`, which authorizes the panel's
-/// channels.
+/// channels, and in a panel with tenants of `POST {panel}/{tenant}/broadcasting/auth` too, which
+/// authorizes the channels of the tenant that it identified.
 pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channels {
     let mut channels = Channels::default();
-    let prefix = format!("halogen.{}", panel_segment(&panel.path));
+    let tenant = panel.tenancy.is_enabled().then_some("{tenant}");
+    let prefix = format!("halogen.{}", panel_segment(&panel.path, tenant));
     channels.private(&format!("{prefix}.{{resource}}"), resource_channel_access::<U, I>);
     channels.private(&format!("{prefix}.{{resource}}.{{key}}"), record_channel_access::<U, I>);
     channels.presence(&format!("{prefix}.{{resource}}.{{key}}"), record_presence::<U, I>);
     channels.private("halogen-user.{user}", user_channel_access::<U>);
     channels.private(
-        &crate::collaboration::sync::channel(&panel.path, "{resource}", "{key}", "{field}"),
+        &crate::collaboration::sync::channel(&panel.path, tenant, "{resource}", "{key}", "{field}"),
         crate::collaboration::sync::channel_access::<U, I>,
     );
     channels
+}
+
+/// The tenant whose segment a channel's name holds, `{tenant}`, in a panel with tenants.
+#[derive(Debug, Deserialize)]
+pub(crate) struct ChannelTenant {
+    #[serde(default)]
+    tenant: Option<String>,
+}
+
+impl ChannelTenant {
+    /// Whether the channel is under the tenant that the endpoint's `{panel}/{tenant}` identified, which
+    /// the user belongs to, or under none in a panel without tenants. The panel's own endpoint
+    /// identifies no tenant, so it authorizes no tenant's channel.
+    pub(crate) fn is_current(&self) -> bool {
+        self.tenant == crate::tenancy::current_segment()
+    }
 }
 
 /// Whether the user may subscribe to the channel of the resource whose segment is `resource`: when
@@ -217,8 +250,12 @@ pub(crate) fn channels<U: PanelUser, I: PanelId>(panel: &Panel<U, I>) -> Channel
 async fn resource_channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params(resource): Params<String>,
+    Params(tenant): Params<ChannelTenant>,
+    Params(Segments(resource)): Params<Segments<String>>,
 ) -> laravel::Result<bool> {
+    if !tenant.is_current() {
+        return Ok(false);
+    }
     if let Some(resource) = find(&panel, &resource) {
         return resource.can_view_any(Some(&user)).await;
     }
@@ -233,9 +270,10 @@ async fn resource_channel_access<U: PanelUser, I: PanelId>(
 async fn record_channel_access<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((resource, key)): Params<(String, String)>,
+    Params(tenant): Params<ChannelTenant>,
+    Params(Segments((resource, key))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<bool> {
-    may_open(&panel, &user, &resource, &key).await
+    Ok(tenant.is_current() && may_open(&panel, &user, &resource, &key).await?)
 }
 
 /// The user as the others on a record's presence channel see them, when they may subscribe to the
@@ -243,9 +281,10 @@ async fn record_channel_access<U: PanelUser, I: PanelId>(
 async fn record_presence<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
-    Params((resource, key)): Params<(String, String)>,
+    Params(tenant): Params<ChannelTenant>,
+    Params(Segments((resource, key))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Option<Member>> {
-    if !may_open(&panel, &user, &resource, &key).await? {
+    if !tenant.is_current() || !may_open(&panel, &user, &resource, &key).await? {
         return Ok(None);
     }
     let shown = crate::http::middleware::panel_user(&panel, &user, &serde_json::to_value(&user)?)?;
@@ -355,13 +394,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn channels_name_the_panel_the_resource_and_the_record() {
-        assert_eq!(resource_channel("/admin", "posts"), "halogen.admin.posts");
+    fn channels_name_the_panel_the_tenant_the_resource_and_the_record() {
+        assert_eq!(resource_channel("/admin", None, "posts"), "halogen.admin.posts");
         assert_eq!(
-            record_channel("/admin", "website/redirects", &json!(7)),
+            record_channel("/admin", None, "website/redirects", &json!(7)),
             "halogen.admin.website;redirects.7"
         );
-        assert_eq!(record_channel("/", "posts", &json!("a1b2")), "halogen.root.posts.a1b2");
+        assert_eq!(
+            record_channel("/", None, "posts", &json!("a1b2")),
+            "halogen.root.posts.a1b2"
+        );
+        assert_eq!(
+            record_channel("/admin", Some("forge"), "posts", &json!(42)),
+            "halogen.admin.forge.posts.42"
+        );
         assert_eq!(user_channel(&json!(42)), "halogen-user.42");
     }
 
@@ -369,6 +415,7 @@ mod tests {
     fn a_change_broadcasts_on_the_resource_and_on_the_record() {
         let changed = RecordsChanged {
             panel: "/admin".into(),
+            tenant: None,
             resource: "posts".into(),
             key: json!(42),
             actor: json!(7),
@@ -386,6 +433,11 @@ mod tests {
             ..changed
         };
         assert_eq!(spaced.broadcast_on().unwrap().len(), 1, "a key a channel can't hold");
+        let under = RecordsChanged {
+            tenant: Some("forge".into()),
+            ..spaced
+        };
+        assert_eq!(under.broadcast_on().unwrap()[0].name(), "halogen.admin.forge.posts");
     }
 
     #[test]

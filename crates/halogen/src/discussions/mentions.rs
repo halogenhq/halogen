@@ -55,7 +55,7 @@ pub(crate) async fn candidates<U: PanelUser>(
         if offered.len() == PICKER_LIMIT {
             break;
         }
-        if key_of(&user)? != author && may_read(panel, &user, &context.context_type, &context.key).await? {
+        if key_of(&user)? != author && may_read(panel, &user, context).await? {
             offered.push(shown(panel, &user)?);
         }
     }
@@ -75,7 +75,7 @@ pub(crate) async fn readers<U: PanelUser>(
     let keys = distinct(keys, &key_of(author)?);
     let mut readers = Vec::new();
     for user in discussions.store.users(&keys).await? {
-        if may_read(panel, &user, &context.context_type, &context.key).await? {
+        if may_read(panel, &user, context).await? {
             readers.push(user);
         }
     }
