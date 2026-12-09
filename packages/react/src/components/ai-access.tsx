@@ -68,7 +68,7 @@ function scopeText(t: Translator, scope: string, part: 0 | 1 = 0) {
 
 /**
  * The `AiAccess` component of a page's form: the user's AI access that the page sends as its `aiAccess` prop, or
- * nothing on a page that sends none, as in a panel that keeps no personal access tokens.
+ * nothing on a page that sends none, as in a panel that keeps no personal access tokens and has no OAuth server.
  */
 export function AiAccessContent() {
     const { aiAccess } = usePage<{ aiAccess?: AiAccessState | null }>().props;
@@ -76,14 +76,15 @@ export function AiAccessContent() {
 }
 
 /**
- * A user's AI access: their personal access tokens and the AI clients that they connected, each with what it may do
- * and Revoke. On the user's own page, New token creates a token, after a recent confirmation, and shows it once with
- * the panel's MCP URL; on another user's View page, an admin sees and revokes them.
+ * A user's AI access: their personal access tokens, in a panel that keeps them, and the AI clients connected to them,
+ * in a panel with an OAuth server, each with what it may do and Revoke. On the user's own page, New token creates a
+ * token, after a recent confirmation, and shows it once with the panel's MCP URL; on another user's View page, an
+ * admin sees and revokes them.
  */
 export function AiAccess({ state }: { state: AiAccessState }) {
     const t = useTranslator();
     const id = useId();
-    const own = !!state.newToken;
+    const own = state.isOwn;
     // A region named by its title, which a page reaches among its others.
     return (
         <div role="region" aria-labelledby={id}>
@@ -92,8 +93,8 @@ export function AiAccess({ state }: { state: AiAccessState }) {
                 description={t(own ? 'ai.description' : 'ai.record_description')}
             >
                 <div className="flex flex-col gap-sections">
-                    <Tokens state={state} />
-                    <Clients state={state} />
+                    {state.tokensUrl && <Tokens state={state} url={state.tokensUrl} />}
+                    {state.clientsUrl && <Clients state={state} url={state.clientsUrl} />}
                 </div>
             </Section>
         </div>
@@ -113,8 +114,8 @@ function grantText(t: Translator, grant: AiGrantSummary) {
     return { scopes, resources };
 }
 
-/** The user's tokens, with New token on their own page. */
-function Tokens({ state }: { state: AiAccessState }) {
+/** The user's tokens, kept at `url`, with New token on their own page. */
+function Tokens({ state, url: tokensUrl }: { state: AiAccessState; url: string }) {
     const t = useTranslator();
     const date = useDate();
     const { url } = usePage();
@@ -176,11 +177,7 @@ function Tokens({ state }: { state: AiAccessState }) {
                 <ResponsiveDialog open={creating} onOpenChange={setCreating}>
                     <ResponsiveDialogContent>
                         {creating && (
-                            <NewToken
-                                url={state.tokensUrl}
-                                options={state.newToken}
-                                onDone={() => setCreating(false)}
-                            />
+                            <NewToken url={tokensUrl} options={state.newToken} onDone={() => setCreating(false)} />
                         )}
                     </ResponsiveDialogContent>
                 </ResponsiveDialog>
@@ -190,14 +187,16 @@ function Tokens({ state }: { state: AiAccessState }) {
                 onClose={() => setRevoking(null)}
                 title={t('ai.tokens.revoke_title')}
                 description={t('ai.tokens.revoke_description', { name: revoking?.name ?? '' })}
-                url={revoking && `${state.tokensUrl}/${encodeURIComponent(revoking.id)}`}
+                url={revoking && `${tokensUrl}/${encodeURIComponent(revoking.id)}`}
             />
         </FieldSet>
     );
 }
 
-/** The AI clients that the user connected, each marked with the identity provider that manages it, if one does. */
-function Clients({ state }: { state: AiAccessState }) {
+/**
+ * The AI clients connected to the user, at `url`, each marked with the identity provider that manages it, if one does.
+ */
+function Clients({ state, url }: { state: AiAccessState; url: string }) {
     const t = useTranslator();
     const date = useDate();
     const [revoking, setRevoking] = useState<AiClientItem | null>(null);
@@ -251,7 +250,7 @@ function Clients({ state }: { state: AiAccessState }) {
                 onClose={() => setRevoking(null)}
                 title={t('ai.clients.revoke_title')}
                 description={t('ai.clients.revoke_description', { name: revoking?.name ?? '' })}
-                url={revoking && `${state.clientsUrl}/${encodeURIComponent(revoking.id)}`}
+                url={revoking && `${url}/${encodeURIComponent(revoking.id)}`}
             />
         </FieldSet>
     );

@@ -17,10 +17,17 @@ pub struct AiAccessState {
     /// The AI clients that the user connected, newest first.
     pub clients: Vec<AiClientItem>,
     /// The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
-    pub tokens_url: String,
-    /// The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`.
-    pub clients_url: String,
-    /// What New token offers: none where the page shows another user's access.
+    /// None in a panel that keeps no personal access tokens, whose page lists no tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_url: Option<String>,
+    /// The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
+    /// panel without an OAuth server, whose page lists no clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clients_url: Option<String>,
+    /// Whether the page is the user's own, rather than a user's View page that an admin sees.
+    pub is_own: bool,
+    /// What New token offers: none where the page shows another user's access, or the panel keeps
+    /// no personal access tokens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new_token: Option<NewAccessTokenOptions>,
     /// The panel's MCP server, which a client connects to with a token.

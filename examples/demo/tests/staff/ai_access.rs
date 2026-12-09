@@ -221,7 +221,7 @@ async fn an_admin_revokes_a_contributor_s_forgotten_token_from_his_staff_page(ap
     assert_eq!(access.tokens[0].name, "Old laptop script");
     assert_eq!(access.tokens[0].grant.resources, Some(vec!["Posts".to_owned()]));
     assert!(access.new_token.is_none());
-    let url = format!("{}/{}", access.tokens_url, token.id);
+    let url = format!("{}/{}", access.tokens_url.unwrap(), token.id);
     assert_eq!(
         url,
         format!(

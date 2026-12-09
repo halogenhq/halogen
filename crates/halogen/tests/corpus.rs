@@ -2104,6 +2104,7 @@ fn ai_access() -> Vec<Value> {
                 }],
                 "tokensUrl": "/admin/access-tokens",
                 "clientsUrl": "/admin/ai-clients",
+                "isOwn": true,
                 "newToken": {
                     "scopes": ["read", "write", "delete", "actions"],
                     "resources": [{ "value": "posts", "label": "Posts" }, { "value": "comments", "label": "Comments" }],

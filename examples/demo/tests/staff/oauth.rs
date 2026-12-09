@@ -527,7 +527,7 @@ async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Applica
     assert_eq!(claude.name, "Claude");
     assert_eq!(claude.host.as_deref(), Some("127.0.0.1"));
     assert_eq!(claude.grant.scopes, ["read"]);
-    app.delete(format!("{}/{}", access.clients_url, claude.id))
+    app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
         .acting_as_staff(&linh)
         .from("http://localhost/admin/forge/profile")
         .await

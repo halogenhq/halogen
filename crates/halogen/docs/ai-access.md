@@ -174,7 +174,7 @@ impl EditProfilePage {
 # fn main() {}
 ```
 
-The section lists the user's tokens, each with its scopes, the resources it covers, when it was created, when it was last used and when it expires, and the AI clients connected to them through the panel's OAuth server, each with the host that vouches for it, what it may do and, for a connection that an identity provider granted, that provider. Each has Revoke, which stops it at its next request. A panel that keeps no tokens sends the section no state, and it shows nothing.
+The section lists the user's tokens, each with its scopes, the resources it covers, when it was created, when it was last used and when it expires, and the AI clients connected to them through the panel's OAuth server, each with the host that vouches for it, what it may do and, for a connection that an identity provider granted, that provider. Each has Revoke, which stops it at its next request. A panel that keeps no tokens lists its connected clients alone, and a panel with neither tokens nor an OAuth server sends the section no state, and it shows nothing.
 
 New token opens a modal that asks for:
 

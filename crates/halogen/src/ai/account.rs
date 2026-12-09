@@ -168,8 +168,9 @@ fn lifetimes(now: &ZonedDateTime, longest: laravel::time::Span) -> laravel::Resu
     Ok(offered)
 }
 
-/// The AI access of `user` as the page at `place` shows it, or none in a panel that keeps no
-/// personal access tokens.
+/// The AI access of `user` as the page at `place` shows it: their tokens in a panel that keeps
+/// personal access tokens, and their connected clients in a panel with an OAuth server, or none in
+/// a panel with neither.
 ///
 /// # Errors
 ///
@@ -179,34 +180,41 @@ pub(crate) async fn state<U: PanelUser>(
     user: &U,
     place: Place<'_>,
 ) -> laravel::Result<Option<AiAccessState>> {
-    let Some(store) = &panel.access_tokens else {
+    let oauth = oauth(panel);
+    if panel.access_tokens.is_none() && oauth.is_none() {
         return Ok(None);
-    };
+    }
     let now = laravel::now().timestamp();
-    let tokens = store.tokens(user).await?;
-    let clients = match &panel.oauth {
-        Some(oauth) => oauth.connected_clients(user).await?,
-        None => Vec::new(),
-    };
     let base = match place {
         Place::Own => String::new(),
         Place::Record { resource, key } => format!("/{resource}/{}", key_segment(key)),
     };
-    let new_token = match place {
-        Place::Own => {
-            let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
-            Some(Offer::of(panel, user).await?.options(confirm_url))
-        }
-        Place::Record { .. } => None,
-    };
-    Ok(Some(AiAccessState {
-        tokens: tokens.iter().map(|token| item(panel, token, now)).collect(),
-        clients: clients.iter().map(|client| client_item(panel, client)).collect(),
-        tokens_url: panel.url(&format!("{base}{TOKENS}")),
-        clients_url: panel.url(&format!("{base}{CLIENTS}")),
-        new_token,
+    let mut state = AiAccessState {
+        is_own: matches!(place, Place::Own),
         mcp_url: mcp_url(panel),
-    }))
+        ..AiAccessState::default()
+    };
+    if let Some(store) = &panel.access_tokens {
+        let tokens = store.tokens(user).await?;
+        state.tokens = tokens.iter().map(|token| item(panel, token, now)).collect();
+        state.tokens_url = Some(panel.url(&format!("{base}{TOKENS}")));
+        if let Place::Own = place {
+            let confirm_url = panel.root_url(crate::auth::confirmation::PATH);
+            state.new_token = Some(Offer::of(panel, user).await?.options(confirm_url));
+        }
+    }
+    if let Some(oauth) = oauth {
+        let clients = oauth.connected_clients(user).await?;
+        state.clients = clients.iter().map(|client| client_item(panel, client)).collect();
+        state.clients_url = Some(panel.url(&format!("{base}{CLIENTS}")));
+    }
+    Ok(Some(state))
+}
+
+/// The panel's OAuth server, when its MCP server takes OAuth's tokens.
+fn oauth<U>(panel: &AnyPanel<U>) -> Option<&super::OAuth<U>> {
+    let has_oauth = panel.mcp.as_ref().is_some_and(|mcp| mcp.has_oauth);
+    panel.oauth.as_ref().filter(|_| has_oauth)
 }
 
 /// The URL of the panel's MCP server, which every client connects to.
@@ -274,7 +282,8 @@ pub(crate) fn own_prop<U: PanelUser>(panel: &AnyPanel<U>, user: &U) -> inertia::
 
 /// The View page's props with `aiAccess`, the AI access of the user whom the record is, for an
 /// admin whom the policy's `revoke_ai_access` allows, and null for anyone else. A resource whose
-/// records aren't the panel's users, or a panel that keeps no tokens, adds nothing.
+/// records aren't the panel's users, or a panel that keeps no tokens and has no OAuth server, adds
+/// nothing.
 pub(crate) fn record_props<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -282,7 +291,7 @@ pub(crate) fn record_props<U: PanelUser>(
     key: &str,
     props: Props,
 ) -> Props {
-    if resource.model() != TypeId::of::<U>() || panel.access_tokens.is_none() {
+    if resource.model() != TypeId::of::<U>() || (panel.access_tokens.is_none() && oauth(panel).is_none()) {
         return props;
     }
     let (panel, user, resource, key) = (panel.clone(), user.clone(), Arc::clone(resource), key.to_owned());

@@ -89,6 +89,7 @@
                     ],
                     "tokensUrl": "/admin/access-tokens",
                     "clientsUrl": "/admin/ai-clients",
+                    "isOwn": true,
                     "newToken": {
                         "scopes": [
                             "read",

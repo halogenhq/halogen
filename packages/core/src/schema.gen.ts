@@ -462,14 +462,21 @@ tokens: Array<AccessTokenItem>,
 clients: Array<AiClientItem>,
 /**
  * The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
+ * None in a panel that keeps no personal access tokens, whose page lists no tokens.
  */
-tokensUrl: string,
+tokensUrl?: string | null,
 /**
- * The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`.
+ * The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
+ * panel without an OAuth server, whose page lists no clients.
  */
-clientsUrl: string,
+clientsUrl?: string | null,
 /**
- * What New token offers: none where the page shows another user's access.
+ * Whether the page is the user's own, rather than a user's View page that an admin sees.
+ */
+isOwn: boolean,
+/**
+ * What New token offers: none where the page shows another user's access, or the panel keeps
+ * no personal access tokens.
  */
 newToken?: NewAccessTokenOptions | null,
 /**

@@ -35,6 +35,7 @@ const state = (overrides: Partial<AiAccessState> = {}): AiAccessState => ({
     clients: [],
     tokensUrl: '/admin/forge/access-tokens',
     clientsUrl: '/admin/forge/ai-clients',
+    isOwn: true,
     newToken: {
         scopes: ['read'],
         resources: [
@@ -115,6 +116,7 @@ describe('AiAccess', () => {
             <AiAccess
                 state={state({
                     tokens: [{ ...created.token, name: 'Old laptop script', isExpired: true }],
+                    isOwn: false,
                     newToken: null,
                     tokensUrl: '/admin/forge/staff/4/access-tokens',
                 })}
@@ -127,6 +129,29 @@ describe('AiAccess', () => {
         await waitFor(() =>
             expect(router.delete).toHaveBeenCalledWith(
                 '/admin/forge/staff/4/access-tokens/01KC0Z3J1T6Q9M8V7X5N4B2A0R',
+                expect.anything(),
+            ),
+        );
+    });
+
+    it('lists the connected clients alone in a panel that keeps no tokens, and revokes one once confirmed', async () => {
+        const claude = {
+            id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
+            name: 'Claude',
+            host: 'claude.ai',
+            grant: { scopes: ['read'], resources: null },
+            issuer: 'https://idp.example.com',
+            connectedAt: '2026-12-09T03:00:00Z',
+        };
+        render(<AiAccess state={state({ tokensUrl: null, newToken: null, clients: [claude] })} />);
+        expect(screen.queryByText('Personal access tokens')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+        expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke Claude' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+        await waitFor(() =>
+            expect(router.delete).toHaveBeenCalledWith(
+                '/admin/forge/ai-clients/01KC0Z3J1T6Q9M8V7X5N4B2A0S',
                 expect.anything(),
             ),
         );

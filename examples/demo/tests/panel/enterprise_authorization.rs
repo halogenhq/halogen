@@ -292,7 +292,7 @@ async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revo
     let claude = access.clients.first().expect("the profile lists Claude");
     assert_eq!(claude.name, "Claude");
     assert_eq!(claude.issuer.as_deref(), Some(ISSUER));
-    app.delete(format!("{}/{}", access.clients_url, claude.id))
+    app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
         .acting_as_staff(&minh)
         .from("http://localhost/admin/forge/profile")
         .await
