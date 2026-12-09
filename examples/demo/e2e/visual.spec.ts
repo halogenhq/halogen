@@ -236,8 +236,8 @@ for (const { width, height, touch, density, colorScheme } of VARIANTS) {
             await logIn(tab);
             await tab.goto('/admin/forge/posts/999999999');
             await page(tab, 'not-found');
-            // Below the sidebar's breakpoint the toggle opens it over the page instead.
-            if (touch && width < 768) return;
+            // Below the sidebar's breakpoint, lg's 1024 px, the toggle opens it over the page instead.
+            if (width < 1024) return;
             await tab.goto('/admin/forge');
             await tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' }).click();
             await expect(tab.getByRole('main').getByRole('button', { name: 'Toggle Sidebar' })).toHaveAttribute(
