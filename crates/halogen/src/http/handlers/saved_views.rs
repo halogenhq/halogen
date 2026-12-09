@@ -2,7 +2,8 @@
 //! updates, shares and deletes. Each view's state goes through the table's whitelist as it is saved
 //! and each time it is applied, so a view that names a column, a filter or a sort that the table no
 //! longer has applies without it. Each change is filtered by the user's key, so another user's view,
-//! shared or not, is a `404`.
+//! shared or not, is a `404`. A panel with tenants keeps each tenant's views apart, since a view
+//! names the tenant's own records, such as a category of its own.
 
 use std::sync::Arc;
 
@@ -84,7 +85,7 @@ pub async fn store<U: PanelUser, I: PanelId>(
         shared: input.shared,
         is_default: input.is_default,
     };
-    store.create(&user, &panel.path, &slug, view).await?;
+    store.create(&user, &scope(&panel), &slug, view).await?;
     notify(&panel, "saved_views.saved")?;
     Ok(Redirect::back())
 }
@@ -116,7 +117,7 @@ pub async fn update<U: PanelUser, I: PanelId>(
         shared,
         is_default: input.is_default.present().copied(),
     };
-    store.update(&user, &panel.path, &slug, &id, changes).await?;
+    store.update(&user, &scope(&panel), &slug, &id, changes).await?;
     notify(&panel, "saved_views.updated")?;
     Ok(Redirect::back())
 }
@@ -128,7 +129,7 @@ pub async fn destroy<U: PanelUser, I: PanelId>(
     Params(Segments((slug, id))): Params<Segments<(String, String)>>,
 ) -> laravel::Result<Redirect> {
     let (store, _, _) = list(&panel, &user, &slug).await?;
-    store.delete(&user, &panel.path, &slug, &id).await?;
+    store.delete(&user, &scope(&panel), &slug, &id).await?;
     notify(&panel, "saved_views.deleted")?;
     Ok(Redirect::back())
 }
@@ -145,9 +146,9 @@ pub(crate) fn prop<U: PanelUser>(
     let Some(store) = panel.saved_views.clone().filter(|_| !table.without_saved_views) else {
         return inertia::null();
     };
-    let (path, user, resource, table) = (panel.path.clone(), user.clone(), Arc::clone(resource), table.clone());
+    let (scope, user, resource, table) = (scope(panel), user.clone(), Arc::clone(resource), table.clone());
     inertia::lazy(async move || -> laravel::Result<SavedViews> {
-        let views = store.views(&user, &path, resource.slug()).await?;
+        let views = store.views(&user, &scope, resource.slug()).await?;
         Ok(SavedViews {
             views: views.into_iter().map(|view| applied_view(view, &table)).collect(),
             can_share: resource.can_share_views(&user).await?,
@@ -172,11 +173,21 @@ pub(crate) async fn default_view<U: PanelUser>(
     if request.uri().query().is_some_and(|query| !query.is_empty()) || request.header(PARTIAL_COMPONENT).is_some() {
         return Ok(None);
     }
-    let Some(view) = store.default_view(user, &panel.path, resource.slug()).await? else {
+    let Some(view) = store.default_view(user, &scope(panel), resource.slug()).await? else {
         return Ok(None);
     };
     let query = applied_view(view, table).state.query;
     Ok((!query.is_empty()).then(|| Redirect::to(format!("{}/{}?{query}", panel.base_path(), resource.slug()))))
+}
+
+/// The lists whose views the store keeps together: the panel's, by its path, and in a panel with
+/// tenants the request's tenant's, by the tenant's key after the path, as `/admin/1`, which stays
+/// when the tenant's slug changes.
+fn scope<U: PanelUser>(panel: &AnyPanel<U>) -> String {
+    match crate::tenancy::current_key().filter(|_| panel.tenancy.is_enabled()) {
+        Some(key) => format!("{}/{key}", panel.path),
+        None => panel.path.to_string(),
+    }
 }
 
 /// The panel's store and the resource's list as the user may see it, after the policy's

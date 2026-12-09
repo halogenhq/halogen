@@ -7,7 +7,9 @@ use crate::schema::props::{SavedView, TableState};
 
 /// The table of the users' saved views, which the host's model implements with
 /// `#[halogen::saved_view(user = User)]`: typed queries of one list, the resource `resource` of the
-/// panel at `panel`, each filtered by the user's key or by the view's sharing.
+/// panel at `panel`, each filtered by the user's key or by the view's sharing. In a panel with
+/// tenants, `panel` is the panel's path and the tenant's key, as `/admin/1`, so each tenant's lists
+/// keep views of their own.
 ///
 /// A view is the user's own, or shared with the team. Each query that changes one view, by its
 /// `id`, fails with a `404` when the user owns no view of the list with that `id`, as when it is
