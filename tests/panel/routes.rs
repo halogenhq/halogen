@@ -315,7 +315,8 @@ async fn cross_site_writes_need_a_csrf_token(app: Application) -> laravel::Resul
         .acting_as_staff(&admin)
         .header("sec-fetch-site", "cross-site")
         .await
-        .assert_status(419);
+        .assert_status(403)
+        .assert_header("x-csrf-error", "token-mismatch");
     Ok(())
 }
 

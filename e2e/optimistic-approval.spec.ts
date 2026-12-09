@@ -5,7 +5,7 @@
 // words are the demo's `vi` catalog's.
 import type { Browser, Page } from '@playwright/test';
 
-import { expect, logIn, records, test, toast } from './support';
+import { SECRETS, expect, freshCode, logIn, records, test, toast } from './support';
 
 const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' }));
 
@@ -25,21 +25,35 @@ async function filePending(page: Page, name: string) {
     await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
-/** Gives the seeded moderator `role`, as an admin does on their staff page. */
+/**
+ * Gives the seeded moderator `role`, as an admin does with Change role on the Staff list. The first change in a while
+ * asks the admin to confirm it's them with their app's code, then opens the modal again for the change.
+ */
 async function assignModeratorRole(browser: Browser, role: string) {
     const admin = await browser.newPage();
     await logIn(admin);
     await admin.goto(`/admin/forge/staff?search=${encodeURIComponent('moderator@example.com')}`);
+    const modal = admin.getByRole('dialog', { name: 'Change their role' });
+    const change = async () => {
+        await modal.getByRole('combobox', { name: 'Role' }).click();
+        await admin.getByRole('option', { name: role, exact: true }).click();
+        await modal.getByRole('button', { name: 'Change role' }).click();
+    };
     await records(admin.getByRole('table', { name: 'Staff', exact: true }))
         .first()
-        .getByRole('link')
-        .first()
+        .getByRole('button', { name: 'Open actions' })
         .click();
-    await admin.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
-    await admin.getByRole('combobox', { name: 'Role', exact: true }).click();
-    await admin.getByRole('option', { name: role, exact: true }).click();
-    await admin.getByRole('button', { name: 'Save changes', exact: true }).click();
-    await toast(admin, 'Staff member saved').first().waitFor();
+    await admin.getByRole('menuitem', { name: 'Change role' }).click();
+    await change();
+    const changed = toast(admin, 'Role changed.');
+    const confirm = admin.getByRole('heading', { name: "Confirm it's you" });
+    await changed.or(confirm).first().waitFor();
+    if (await confirm.isVisible()) {
+        await admin.getByLabel('Code', { exact: true }).fill(await freshCode(admin, SECRETS['test@example.com']));
+        await admin.waitForURL((url) => url.pathname === '/admin/forge/staff');
+        await change();
+    }
+    await changed.waitFor();
     await admin.close();
 }
 

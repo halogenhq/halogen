@@ -3,10 +3,11 @@
 // `<html lang="vi">` and a Vietnamese login page; Minh Nguyen, the seeded editor, works in Vietnamese, with the demo's
 // `vi` override of the create toast; the admin works in English on the same browser; and a visit after the editor
 // switches to English on their profile follows it. It creates an approved comment from a reader named for the run,
-// and switches the editor's language to English and back.
+// and switches the editor's language to English and back. The editor and the admin answer their second factor's
+// challenge with their authenticator app.
 import type { Page } from '@playwright/test';
 
-import { expect, test, toast } from './support';
+import { expect, passChallenge, test, toast } from './support';
 
 test.use({ locale: 'vi-VN' });
 
@@ -27,6 +28,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByLabel('Địa chỉ email').fill('editor@example.com');
     await page.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
+    await passChallenge(page, 'editor@example.com');
     await page.waitForURL('/admin/forge');
     await expect(
         page.getByRole('heading', { name: 'Bảng điều khiển' }),
@@ -57,6 +59,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await admin.getByLabel('Địa chỉ email').fill('test@example.com');
     await admin.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await admin.getByRole('button', { name: 'Đăng nhập' }).click();
+    await passChallenge(admin, 'test@example.com');
     await admin.getByRole('heading', { name: 'Dashboard' }).waitFor();
     await expect(admin.getByRole('document'), "the admin's English beats the Vietnamese browser").toHaveAttribute(
         'lang',

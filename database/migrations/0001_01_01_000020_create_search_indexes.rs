@@ -1,4 +1,4 @@
-use laravel::db::{AnyTransaction, Driver};
+use laravel::db::{Transaction, Driver};
 
 /// The indexes that the lists' searches read, which find a word among a million rows without
 /// reading each one.
@@ -18,7 +18,7 @@ use laravel::db::{AnyTransaction, Driver};
 ///
 /// Dropping the tables leaves the configuration and the function behind, so the migration replaces
 /// them when it runs again on a fresh database.
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     match tx.driver() {
         Driver::Postgres => {
             for statement in [

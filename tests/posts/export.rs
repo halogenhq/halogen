@@ -587,7 +587,8 @@ async fn an_export_starts_with_a_post_and_streams_through_a_one_time_link(app: A
         .acting_as_staff(&editor)
         .header("sec-fetch-site", "cross-site")
         .await
-        .assert_status(419);
+        .assert_status(403)
+        .assert_header("x-csrf-error", "token-mismatch");
     queue.assert_nothing_pushed();
 
     // An Inertia visit leaves the list for the link, which the browser downloads.

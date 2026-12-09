@@ -2,7 +2,6 @@ use halogen::action::FormAction;
 use halogen::form::FormState;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Notification, Status};
 use laravel::auth::Access;
-use laravel::db::Json;
 use laravel::http::client;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -83,7 +82,7 @@ impl FormAction<Venue> for LocateOnMap {
                     .status(Status::Warning),
             ));
         };
-        state.set(Venue::location, Some(Json(json!({ "lat": lat, "lng": lng }))));
+        state.set(Venue::location, Some(json!({ "lat": lat, "lng": lng })));
         Ok(ActionResult::none())
     }
 }

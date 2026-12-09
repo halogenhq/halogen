@@ -1,18 +1,21 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("halogen_collaboration_drafts", |table| {
             table.ulid("id").primary();
-            table.string("panel");
-            table.string("resource");
+            // MySQL and MariaDB index a key of 3072 bytes and name an index in 64 characters at most.
+            table.string("panel").length(64);
+            table.string("resource").length(128);
             table.string("record_key");
             table.string("field");
             table.binary("state");
             table.big_integer("version");
             table.timestamps();
 
-            table.unique(["panel", "resource", "record_key", "field"]);
+            table
+                .unique(["panel", "resource", "record_key", "field"])
+                .name("halogen_collaboration_drafts_record_field_unique");
             table.index(["panel", "updated_at"]);
         })
         .await

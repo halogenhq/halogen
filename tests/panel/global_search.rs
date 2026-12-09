@@ -180,6 +180,8 @@ async fn an_empty_search_finds_nothing_without_a_query(app: Application) -> lara
 
 #[laravel::test]
 async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> laravel::Result<()> {
+    // The minute stays still, however long a loaded machine takes for the sixty searches.
+    app.freeze_time();
     let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     for _ in 0..60 {

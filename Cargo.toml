@@ -22,7 +22,7 @@ sqlite = ["laravel-rust/database-sqlite"]
 csv = "1.4.0"
 halogen = { path = "../../crates/halogen" }
 halogen-react = { path = "../../crates/halogen-react" }
-laravel-rust.workspace = true
+laravel-rust = { workspace = true, features = ["reverb"] }
 mimalloc = "0.1"
 serde.workspace = true
 serde_json.workspace = true
