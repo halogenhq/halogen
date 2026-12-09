@@ -12,10 +12,10 @@ help: the following other types implement trait `TextMap`
  --> src/model_column.rs
   |
   | impl TextMap for Json<BTreeMap<String, String>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<BTreeMap<String, String>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<BTreeMap<String, String>>`
 ...
   | impl TextMap for Option<Json<BTreeMap<String, String>>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<BTreeMap<String, String>>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<BTreeMap<String, String>>>`
 note: required by a bound in `halogen::form::KeyValue::<M>::new`
  --> src/form/fields/key_value.rs
   |

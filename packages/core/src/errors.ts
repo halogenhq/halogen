@@ -8,7 +8,6 @@ const statuses: Record<number, { title: MessageKey; description: MessageKey }> =
     410: { title: 'errors.gone', description: 'errors.descriptions.gone' },
     405: { title: 'errors.method_not_allowed', description: 'errors.descriptions.method_not_allowed' },
     413: { title: 'errors.content_too_large', description: 'errors.descriptions.content_too_large' },
-    419: { title: 'errors.page_expired', description: 'errors.descriptions.page_expired' },
     429: { title: 'errors.too_many_requests', description: 'errors.descriptions.too_many_requests' },
     500: { title: 'errors.server_error', description: 'errors.descriptions.server_error' },
     503: { title: 'errors.service_unavailable', description: 'errors.descriptions.service_unavailable' },

@@ -16,10 +16,10 @@ help: the following other types implement trait `EnumColumn`
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<E>`
 ...
   | impl<E: HasOptions + Serialize> EnumColumn for Json<Vec<E>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<E>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<E>>`
 ...
   | impl<E: HasOptions + Serialize> EnumColumn for Option<Json<Vec<E>>> {
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx_core::types::json::Json<Vec<E>>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<laravel::db::json::Json<Vec<E>>>`
   = note: required for `String` to implement `EnumColumn`
 note: required by a bound in `halogen::form::Select::<M, V>::enum_options`
  --> src/form/fields/select.rs

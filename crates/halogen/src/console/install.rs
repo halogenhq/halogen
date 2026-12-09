@@ -659,9 +659,9 @@ pub struct DatabaseNotification {{
 /// The migration of the users' database notifications, whose rows go with their user.
 fn notifications_migration(key: &UserKey) -> String {
     format!(
-        "use laravel::db::AnyTransaction;
+        "use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
     tx.schema()
         .create(\"notifications\", |table| {{
             table.ulid(\"id\").primary();
@@ -702,9 +702,9 @@ pub struct CollaborationDraft {
 ";
 
 /// The migration of the collaborative fields' drafts, one per field of a record.
-const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::AnyTransaction;
+const COLLABORATION_MIGRATION_STUB: &str = "use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create(\"halogen_collaboration_drafts\", |table| {
             table.ulid(\"id\").primary();
@@ -764,9 +764,9 @@ pub struct SavedView {{
 /// The migration of the users' saved views, whose rows go with their user.
 fn saved_views_migration(key: &UserKey) -> String {
     format!(
-        "use laravel::db::AnyTransaction;
+        "use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
     tx.schema()
         .create(\"saved_views\", |table| {{
             table.ulid(\"id\").primary();
@@ -826,9 +826,9 @@ pub struct ActivityEntry {{
 /// The migration of the panel's activity log, whose entries outlive their user and their record.
 fn activity_migration(key: &UserKey) -> String {
     format!(
-        "use laravel::db::AnyTransaction;
+        "use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
     tx.schema()
         .create(\"activity_log\", |table| {{
             table.ulid(\"id\").primary();
@@ -892,9 +892,9 @@ pub struct DiscussionMessage {{
 /// its place in its thread, and `halogen:prune` deletes those of the records that no longer exist.
 fn discussion_migration(key: &UserKey) -> String {
     format!(
-        "use laravel::db::AnyTransaction;
+        "use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {{
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
     tx.schema()
         .create(\"halogen_discussion_messages\", |table| {{
             table.ulid(\"id\").primary();

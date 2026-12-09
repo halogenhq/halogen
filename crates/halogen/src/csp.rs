@@ -272,9 +272,6 @@ impl Middleware for SendContentSecurityPolicy {
         let nonce = laravel::str::random(32);
         laravel::view::use_csp_nonce(&nonce);
         let mut response = next.run(request).await;
-        if is_exempt(laravel::config().app.debug, response.status()) {
-            return Ok(response);
-        }
         let report_url = self.0.report_url(&self.1);
         let policy = HeaderValue::from_str(&self.0.header(&nonce, report_url.as_deref()))?;
         let headers = response.headers_mut();
@@ -285,12 +282,6 @@ impl Middleware for SendContentSecurityPolicy {
         }
         Ok(response)
     }
-}
-
-/// Whether a response goes without the policy: in debug mode, a server error is the framework's
-/// debug page, whose inline script and styles carry no nonce.
-fn is_exempt(debug: bool, status: StatusCode) -> bool {
-    debug && status.is_server_error()
 }
 
 /// Logs the browsers' reports of what the panel's policy refused: `POST {panel}/csp-reports`, which
@@ -447,13 +438,6 @@ mod tests {
         assert!(ContentSecurityPolicy::default().report_to_panel().reports_to_panel());
         let report_only = ContentSecurityPolicy::default().report_only();
         assert_eq!(report_only.header_name(), CONTENT_SECURITY_POLICY_REPORT_ONLY);
-    }
-
-    #[test]
-    fn the_debug_page_of_a_server_error_goes_without_the_policy() {
-        assert!(is_exempt(true, StatusCode::INTERNAL_SERVER_ERROR));
-        assert!(!is_exempt(true, StatusCode::NOT_FOUND));
-        assert!(!is_exempt(false, StatusCode::INTERNAL_SERVER_ERROR));
     }
 
     #[test]

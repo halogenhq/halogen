@@ -7,7 +7,7 @@ description: Builds models, relationships, typed queries, migrations, schema cha
 
 > Vendored from the Laravel for Rust skeleton (MIT, Laravel Holdings Inc.). In this repo the application these skills describe is the demo host app in `examples/demo`. For package code in `crates/halogen`, also load `writing-laravel-rust-packages`.
 
-Consult the installed framework docs (locate via `.agents/skills/writing-laravel-rust-apps/scripts/docs-path.sh`) for full API details: `models.md`, `model-relationships.md`, `migrations.md`, `schema.md`, `queries.md`, `pagination.md`, `factories.md`, and `database.md`.
+Consult the installed framework docs (locate via `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`) for full API details: `models.md`, `model-relationships.md`, `migrations.md`, `schema.md`, `queries.md`, `pagination.md`, `factories.md`, and `database.md`.
 
 ## Models & Relationships
 
@@ -29,9 +29,10 @@ use crate::models::{Comment, User};
 
 #[model]
 pub struct Post {
-    pub id: i64,
-    pub user_id: i64,
+    pub id: u64,
+    pub user_id: u64,
     pub title: String,
+    pub body: String,
     #[default]
     pub votes: i64,
     pub published_at: Option<Timestamp>,
@@ -63,6 +64,8 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.id();
             table.foreign_id("user_id").constrained().cascade_on_delete();
             table.string("title");
+            table.text("body");
+            table.integer("votes").default(0);
             table.timestamp("published_at").nullable();
             table.timestamps();
 

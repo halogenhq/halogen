@@ -12,10 +12,10 @@ help: the following other types implement trait `EntryItems`
   --> src/entries/repeatable_entry.rs
    |
    | impl<T> EntryItems for Json<Vec<T>> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx::types::Json<Vec<T>>`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::Json<Vec<T>>`
 ...
    | impl<T> EntryItems for Option<Json<Vec<T>>> {
-   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Option<sqlx::types::Json<Vec<T>>>`
+   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `std::option::Option<laravel::db::Json<Vec<T>>>`
 note: required by a bound in `halogen::entries::RepeatableEntry::<M, N>::new`
   --> src/entries/repeatable_entry.rs
    |

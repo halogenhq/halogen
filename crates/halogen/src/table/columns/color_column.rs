@@ -1,6 +1,6 @@
 use std::marker::PhantomData;
 
-use sqlx::types::Json;
+use laravel::db::Json;
 
 use crate::form::List;
 use crate::model_column::{ModelColumn, Searchable};

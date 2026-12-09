@@ -1,5 +1,5 @@
 import { HttpResponseError } from '@inertiajs/core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 import {
     AWARENESS,
@@ -218,6 +218,30 @@ describe('a collaborative document', () => {
 
         expect(provider.refused).toBe(true);
         expect(sent).toEqual([]);
+    });
+
+    it('tries again after the CSRF check refused a sync, which lets everyone join', async () => {
+        vi.useFakeTimers();
+        const expired = new HttpResponseError('Forbidden', {
+            status: 403,
+            data: '',
+            headers: { 'x-csrf-error': 'token-mismatch' },
+        });
+        let attempts = 0;
+        const provider = new CollaborationProvider(
+            new Y.Doc(),
+            {
+                fetch: () => (++attempts === 1 ? Promise.reject(expired) : Promise.resolve(null)),
+                send: () => Promise.resolve(true),
+            },
+            { seed: (fragment) => fragment.insert(0, [new Y.XmlText('Hello')]) },
+        );
+        await vi.advanceTimersByTimeAsync(2_000);
+        await provider.ready;
+        vi.useRealTimers();
+
+        expect(provider.refused).toBe(false);
+        expect(attempts).toBe(2);
     });
 });
 

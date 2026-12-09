@@ -1,7 +1,7 @@
 use std::marker::PhantomData;
 
+use laravel::db::Json;
 use serde::Serialize;
-use sqlx::types::Json;
 
 use super::CellStates;
 use crate::model_column::{Boolean, HasRelation, ModelColumn, RelationSource, RelationValue};

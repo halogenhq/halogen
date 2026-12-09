@@ -21,7 +21,7 @@
 
 ## Requirements
 
-- **Laravel for Rust**: `laravel-rust` from 0.2.0 up to, but not including, 0.3, built with the feature of one of the supported databases, PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres` for PostgreSQL. This guide starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) describes it: a library crate named `app`, with a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`.
+- **Laravel for Rust**: `laravel-rust` from 0.3.0 up to, but not including, 0.4, built with the feature of one of the supported databases, PostgreSQL, MySQL, MariaDB or SQLite, such as `database-postgres` for PostgreSQL. This guide starts from the application that `laravel new example-app --rust` creates, as the [Laravel for Rust installation guide](https://github.com/laravel/rust-framework/blob/0.x/docs/installation.md) describes it: a library crate named `app`, with a `User` model in `src/models/user.rs` and session authentication configured in `src/app.rs`.
 - **Rust 1.99** or later, the version that Laravel for Rust itself needs, and **rustfmt**, which every Rust installation includes and which formats the code that the generators write.
 - **PostgreSQL's `unaccent` extension**, on PostgreSQL. A list's search uses it to match text regardless of its accents, and a migration of the application creates it, as [Case and accents](columns.md#case-and-accents) shows. A list that searches through a trigram or a full-text index needs that index too, which [Search modes](columns.md#search-modes) describes.
 - **Node, only to build frontend code of your own.** The panel's frontend comes prebuilt inside its renderer's crate, so the panel needs no Vite and no frontend build. Node builds a [custom theme](panel.md#custom-theme), which the Tailwind CLI compiles, and components written in TypeScript. A component written as a [custom element](plugins.md#custom-elements) in plain JavaScript needs no build.
@@ -36,6 +36,8 @@ A panel is made of two crates, both on crates.io:
 ```shell
 cargo add halogen halogen-react
 ```
+
+`halogen` enables laravel-rust's `database` feature and names no driver: the driver feature that the application already enables, such as `database-postgres`, completes it, as the framework's [packages guide](https://github.com/laravel/rust-framework/blob/0.x/docs/packages.md) describes.
 
 Halogen's releases are 0.x, and before 1.0 a minor release, such as 0.2, may change Halogen's public API. A requirement such as `"0.1"` keeps the application on its minor release until you raise it, and the [upgrade guide](upgrade.md) lists the changes that each minor release asks for.
 

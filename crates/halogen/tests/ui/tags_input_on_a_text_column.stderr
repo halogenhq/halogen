@@ -12,7 +12,7 @@ help: the following other types implement trait `TextList`
  --> src/model_column.rs
   |
   | impl TextList for Json<Vec<String>> {}
-  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `sqlx_core::types::json::Json<Vec<String>>`
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `laravel::db::json::Json<Vec<String>>`
   | impl TextList for Vec<String> {}
   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Vec<String>`
   | impl<T: TextList> TextList for Option<T> {}

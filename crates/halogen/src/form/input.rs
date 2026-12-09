@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::marker::PhantomData;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use laravel::db::Json;
 use laravel::hash::{MAX_PASSWORD_BYTES, Password, PasswordHash};
 use laravel::numeric::Decimal;
 use laravel::str::{Ulid, Uuid};
@@ -12,7 +13,6 @@ use laravel::time::{Timestamp, civil};
 use laravel::validation::{InvalidInput, Rule, Rules};
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
-use sqlx::types::Json;
 
 use super::fields::file_upload::{StoredFiles, UploadTarget, store_files};
 use super::fields::relation::{add_invalid_choice, attached};
@@ -363,15 +363,15 @@ impl FormValue for Json<BTreeMap<String, String>> {
 }
 
 /// A JSON column of any JSON, such as a rich editor's TipTap document.
-impl FormValue for Json<Value> {
-    type Input = Json<Value>;
+impl FormValue for Value {
+    type Input = Value;
 
     fn decode(value: Value) -> Option<Self::Input> {
-        Some(Json(value))
+        Some(value)
     }
 
     fn encode(input: Self::Input) -> Value {
-        input.0
+        input
     }
 }
 

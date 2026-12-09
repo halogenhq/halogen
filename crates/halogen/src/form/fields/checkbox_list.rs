@@ -332,9 +332,9 @@ mod tests {
     use std::pin::pin;
     use std::task::{Context, Poll, Waker};
 
+    use laravel::db::Json;
     use laravel::validation::{Rule, ValidationError};
     use serde_json::{Map, json};
-    use sqlx::types::Json;
 
     use super::*;
     use crate::form::{Form, FormComponent, Operation};

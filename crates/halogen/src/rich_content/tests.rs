@@ -80,11 +80,7 @@ async fn a_json_document_renders_as_its_html() {
         { "type": "customBlock", "attrs": { "id": "quote", "config": { "source": "Ada", "year": 1843 } } },
         { "type": "bulletList", "content": [{ "type": "listItem", "content": [{ "type": "paragraph", "content": [{ "type": "text", "text": "one" }] }] }] },
     ] });
-    let html = render(&sqlx::types::Json(document))
-        .custom_block::<Quote>()
-        .to_html()
-        .await
-        .unwrap();
+    let html = render(&document).custom_block::<Quote>().to_html().await.unwrap();
     assert_eq!(
         html.as_str(),
         concat!(

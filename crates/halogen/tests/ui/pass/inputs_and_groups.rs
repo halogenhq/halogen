@@ -9,7 +9,7 @@ use halogen::form::{
 };
 use halogen::{Color, Icon, Status};
 use laravel::time::civil;
-use sqlx::types::Json;
+use laravel::db::Json;
 
 support::model!(Meetup {
     id: i64,
