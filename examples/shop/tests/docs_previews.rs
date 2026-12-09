@@ -3,11 +3,13 @@
 //! fenced code block of its page, and its `scene` calls the sample's builder. A scene is what
 //! `@halogenhq/conformance` mounts without a server: a resource's form on its Edit page, its list page or
 //! its infolist, over a few of the seed's records, which the site draws with the React renderer under
-//! the sample.
+//! the sample. A list shows as the server answers it: as it first opens, or once the user sorts or
+//! groups it where the sample's option shows only then.
 //!
 //! As the schema corpus does, the test rewrites a stale file and fails, so that a sample's change shows
 //! in the committed scene, and removes the scene of a sample that no longer asks for a preview.
 
+use std::cmp::Ordering;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -16,7 +18,7 @@ use app::models::{self, Category, Customer, Order, Product, User};
 use halogen::form::Form;
 use halogen::{ModelResource, Resource};
 use serde::Serialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 include!(concat!(env!("OUT_DIR"), "/docs_previews.rs"));
 
@@ -338,13 +340,231 @@ fn form_scene<M: Sample + 'static>(form: Form<M>) -> Value {
     })
 }
 
-/// A resource's list page over its model's sample records.
+/// A resource's list page over its model's sample records, or over none when the table words its empty state, which
+/// only an empty list shows. The test then puts the list in the state that the user sees, with `list_state`.
 fn list_scene<R>() -> Value
 where
     R: ModelResource + Resource<User> + Default,
     R::Model: Sample,
 {
-    json!({ "resource": R::default().schema(), "records": R::Model::records() })
+    let resource = R::default().schema();
+    let table = &resource.table;
+    let words_empty_state = table.empty_state_heading.is_some()
+        || table.empty_state_description.is_some()
+        || table.empty_state_icon.is_some();
+    let records = match words_empty_state {
+        true => json!([]),
+        false => R::Model::records(),
+    };
+    json!({ "resource": resource, "records": records })
+}
+
+/// Puts the list scene `name` in the state that its sample's option shows in, as the server answers it: the list as it
+/// first opens, sorted, grouped and filtered by the table's defaults, or as the user leaves it once they sort it or
+/// group it. The records follow the query as the server's read does: those that the filters keep, by the group's
+/// values, then the sort's levels, then the record's key in the last level's direction.
+fn list_state(name: &str, scene: &mut Value) {
+    let table = scene["resource"]["table"].clone();
+    let level = |level: &Value| Level {
+        column: level["column"].as_str().unwrap().to_owned(),
+        descending: level["descending"] == true,
+    };
+    let mut query = Query {
+        sort: std::iter::once(&table["defaultSort"])
+            .filter(|level| level.is_object())
+            .chain(table["defaultSortThen"].as_array().into_iter().flatten())
+            .map(level)
+            .collect(),
+        group: table["defaultGroup"].as_object().map(|_| level(&table["defaultGroup"])),
+        nulls_first: false,
+    };
+    if let Some(chosen) = chosen_query(name) {
+        query = chosen;
+    }
+    let filters: Map<String, Value> = table["filters"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|filter| !filter["default"].is_null())
+        .map(|filter| (filter["name"].as_str().unwrap().to_owned(), filter["default"].clone()))
+        .collect();
+    let counted: Vec<&str> = (table["tabs"].as_array().into_iter().flatten())
+        .filter(|tab| tab["badgeCount"] == true)
+        .map(|tab| tab["name"].as_str().unwrap())
+        .collect();
+    if query.sort.is_empty() && query.group.is_none() && filters.is_empty() && counted.is_empty() {
+        return;
+    }
+
+    let records = scene["records"].as_array_mut().unwrap();
+    for filter in table["filters"].as_array().into_iter().flatten() {
+        let Some(value) = filters.get(filter["name"].as_str().unwrap()) else {
+            continue;
+        };
+        let keeps = keeps(name, filter, value);
+        records.retain(|record| keeps(record));
+    }
+    let mut levels: Vec<Level> = query.group.iter().chain(&query.sort).cloned().collect();
+    levels.push(Level {
+        column: "id".to_owned(),
+        descending: levels.last().is_some_and(|level| level.descending),
+    });
+    records.sort_by(|a, b| {
+        levels
+            .iter()
+            .map(|level| {
+                compare(
+                    &a[&level.column],
+                    &b[&level.column],
+                    level.descending,
+                    query.nulls_first,
+                )
+            })
+            .find(|order| order.is_ne())
+            .unwrap_or(Ordering::Equal)
+    });
+
+    let sort: Vec<Value> = query
+        .sort
+        .iter()
+        .map(|level| json!({ "name": level.column, "descending": level.descending }))
+        .collect();
+    let mut props = json!({ "query": { "sort": sort, "filters": filters } });
+    if let Some(group) = &query.group {
+        let is_date = table["groups"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|offered| offered["name"] == group.column.as_str() && offered["date"] == true);
+        assert!(
+            is_date,
+            "{name} groups by `{}`, and a preview titles a date group's days alone",
+            group.column
+        );
+        let mut groups: Vec<Value> = Vec::new();
+        for (index, record) in records.iter().enumerate() {
+            let day = record[&group.column].as_str().map(|at| at[..10].to_owned());
+            match groups.last_mut() {
+                Some(last) if last["key"].as_str() == day.as_deref() => {
+                    last["count"] = json!(last["count"].as_u64().unwrap() + 1);
+                }
+                _ => groups.push(json!({ "key": day, "title": day, "start": index, "count": 1 })),
+            }
+        }
+        props["query"]["group"] = json!({ "name": group.column, "descending": group.descending });
+        props["groups"] = json!(groups);
+    }
+    if !counted.is_empty() {
+        let counts: Map<String, Value> = counted
+            .into_iter()
+            .map(|tab| {
+                (
+                    tab.to_owned(),
+                    json!(records.iter().filter(|record| in_tab(name, tab, record)).count()),
+                )
+            })
+            .collect();
+        props["tabCounts"] = json!(counts);
+    }
+    scene["props"] = props;
+}
+
+/// Whether `record` is among the records that the tab `tab` of the list scene `name` keeps, which the tab's own filter
+/// tells the server, for the count on its badge.
+fn in_tab(name: &str, tab: &str, record: &Value) -> bool {
+    match name {
+        // Each status's tab keeps the orders of that status.
+        "tables/tabs/1" => record["status"] == tab,
+        _ => panic!("{name}: which records the tab `{tab}` counts is the server's"),
+    }
+}
+
+/// What a user does to a list at rest before a sample's option shows: the header they click to sort it, or the group
+/// they choose in View.
+fn chosen_query(name: &str) -> Option<Query> {
+    let level = |column: &str, descending| Level {
+        column: column.to_owned(),
+        descending,
+    };
+    match name {
+        "tables/grouping/1" => Some(Query {
+            group: Some(level("placed_at", true)),
+            ..Query::default()
+        }),
+        "tables/sort/4" => Some(Query {
+            sort: vec![level("shipped_at", false)],
+            nulls_first: true,
+            ..Query::default()
+        }),
+        _ => None,
+    }
+}
+
+/// Which records a filter of the list scene `name` keeps at `value`: a select filter, those whose column holds one of
+/// its values, and a query filter, those that the sample's own method keeps, which the server runs.
+fn keeps(name: &str, filter: &Value, value: &Value) -> Box<dyn Fn(&Value) -> bool> {
+    let column = filter["name"].as_str().unwrap().to_owned();
+    match (filter["component"].as_str().unwrap(), name) {
+        ("SelectFilter", _) => {
+            let values: Vec<Value> = match value {
+                Value::Array(values) => values.clone(),
+                value => vec![value.clone()],
+            };
+            let name = name.to_owned();
+            Box::new(move |record| {
+                let value = (record.get(&column))
+                    .unwrap_or_else(|| panic!("{name}: the records hold no `{column}` that its select filter reads"));
+                values.contains(value)
+            })
+        }
+        // `open`, the orders to ship.
+        ("QueryFilter", "tables/query-filter/4") => {
+            Box::new(|order| ["pending", "processing"].contains(&order["status"].as_str().unwrap()))
+        }
+        (component, _) => panic!("{name}: which records the {component} `{column}` keeps by default is the server's"),
+    }
+}
+
+/// A column that a list's records are sorted or grouped by, from its highest value down when `descending`.
+#[derive(Clone)]
+struct Level {
+    column: String,
+    descending: bool,
+}
+
+/// The sort and the group of a list, with the records without a value first rather than last when `nulls_first`.
+#[derive(Default)]
+struct Query {
+    sort: Vec<Level>,
+    group: Option<Level>,
+    nulls_first: bool,
+}
+
+/// The order of two records' values of a column: numbers by their value, whether JSON numbers or decimal strings, and
+/// other values as text, with a missing value last, or first with `nulls_first`, in either direction.
+fn compare(a: &Value, b: &Value, descending: bool, nulls_first: bool) -> Ordering {
+    let number = |value: &Value| match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => text.parse::<f64>().ok(),
+        _ => None,
+    };
+    let missing = match nulls_first {
+        true => Ordering::Less,
+        false => Ordering::Greater,
+    };
+    let order = match (a.is_null(), b.is_null()) {
+        (true, true) => return Ordering::Equal,
+        (true, false) => return missing,
+        (false, true) => return missing.reverse(),
+        _ => match (number(a), number(b)) {
+            (Some(a), Some(b)) => a.total_cmp(&b),
+            _ => a.as_str().unwrap_or_default().cmp(b.as_str().unwrap_or_default()),
+        },
+    };
+    match descending {
+        true => order.reverse(),
+        false => order,
+    }
 }
 
 /// A resource's infolist on the View page of its model's first sample record.
@@ -400,6 +620,7 @@ fn missing(scene: &Value) -> Vec<String> {
         _ if scene["operation"] == "create" => return Vec::new(),
         _ if scene.get("form").is_some() => (&scene["form"], &scene["record"]),
         _ if scene.get("infolist").is_some() => (&scene["infolist"], &scene["record"]),
+        _ if scene["records"] == json!([]) => return Vec::new(),
         _ => (&scene["resource"]["table"]["columns"], &scene["records"][0]),
     };
     let mut found = Vec::new();
@@ -435,7 +656,10 @@ fn committed(directory: &Path, files: &mut Vec<PathBuf>) {
 fn the_previews_are_what_the_docs_samples_produce() {
     let directory = directory();
     let (mut stale, mut empty, mut written) = (Vec::new(), Vec::new(), Vec::new());
-    for (name, scene) in scenes() {
+    for (name, mut scene) in scenes() {
+        if scene.get("resource").is_some() {
+            list_state(name, &mut scene);
+        }
         let missing = missing(&scene);
         if !missing.is_empty() {
             empty.push(format!("{name}: {missing:?}"));
