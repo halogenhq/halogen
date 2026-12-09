@@ -248,11 +248,30 @@ impl<M, V, S> TextEntry<M, V, S> {
         V: Numeric,
     {
         assert!(
-            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            crate::i18n::is_currency(currency),
             "the currency of the `{}` entry is an ISO 4217 code, such as \"EUR\", not {currency:?}",
             self.entry.name(),
         );
         self.builtin.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Writes the number in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than in the
+    /// page's formatting locale, as for an amount that its readers know in one country's form.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to
+    /// boot.
+    #[track_caller]
+    pub fn locale(mut self, locale: &str) -> Self
+    where
+        V: Numeric,
+    {
+        if let Some(problem) = crate::i18n::tag_problem(locale) {
+            panic!("the locale of the `{}` entry: {problem}", self.entry.name());
+        }
+        self.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
         self
     }
 
@@ -655,6 +674,18 @@ mod tests {
             (&tags["bulleted"], &tags["limitList"], tags.get("list")),
             (&json!(true), &json!(2), None)
         );
+    }
+
+    #[test]
+    fn an_entry_pins_its_numbers_locale() {
+        let fee = schema(&TextEntry::new(Post::VIEWS).money("VND").locale("vi-VN"));
+        assert_eq!(fee["numeric"], json!({ "currency": "VND", "locale": "vi-VN" }));
+    }
+
+    #[test]
+    #[should_panic(expected = "the locale of the `views` entry: \"vi_VN\" isn't a BCP 47 language tag")]
+    fn an_entrys_locale_is_a_language_tag() {
+        let _ = TextEntry::new(Post::VIEWS).locale("vi_VN");
     }
 
     #[test]

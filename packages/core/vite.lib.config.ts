@@ -18,6 +18,8 @@ import pkg from './package.json' with { type: 'json' };
 // `@halogenhq/core/heading`, `src/record-modal.ts`, the URLs that open a simple resource's modal on its list, as
 // `@halogenhq/core/record-modal`, `src/page-cards.ts`, the cards of a page's form or infolist, as
 // `@halogenhq/core/page-cards`, `src/tenant-menu.ts`, the search of the tenant menu, as `@halogenhq/core/tenant-menu`,
+// `src/number-input.ts`, how a number input reads and shows a number in the page's locale, as
+// `@halogenhq/core/number-input`,
 // `src/discussions/index.ts`, a page's discussion, its threads, mentions and unread messages, as
 // `@halogenhq/core/discussions`, and `src/collaboration/index.ts`, how a collaborative field's document syncs, as
 // `@halogenhq/core/collaboration`. Every renderer's panel bundle compiles core from its sources instead.
@@ -81,6 +83,7 @@ export default defineConfig({
                 'record-modal': 'src/record-modal.ts',
                 'page-cards': 'src/page-cards.ts',
                 'tenant-menu': 'src/tenant-menu.ts',
+                'number-input': 'src/number-input.ts',
                 discussions: 'src/discussions/index.ts',
                 collaboration: 'src/collaboration/index.ts',
             },

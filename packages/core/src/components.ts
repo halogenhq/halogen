@@ -56,6 +56,7 @@ const builtins: Record<BuiltinComponent['component'], true> = {
     ColorEntry: true,
     CodeEntry: true,
     OneTimeCodeInput: true,
+    AiAccess: true,
 };
 
 export function isBuiltin(component: AnyComponent): component is BuiltinComponent {
@@ -100,12 +101,12 @@ export type EntryComponent = Extract<
 >;
 
 /**
- * A built-in that shows content of its own, such as a callout, a row of actions, a placeholder or a prime (text, an
- * icon, an image or a list), and writes nothing.
+ * A built-in that shows content of its own, such as a callout, a row of actions, a placeholder, a prime (text, an
+ * icon, an image or a list) or the user's AI access, and writes nothing.
  */
 export type ContentComponent = Extract<
     BuiltinComponent,
-    { component: 'Callout' | 'Actions' | 'EmptyState' | 'Text' | 'Icon' | 'Image' | 'UnorderedList' }
+    { component: 'Callout' | 'Actions' | 'EmptyState' | 'Text' | 'Icon' | 'Image' | 'UnorderedList' | 'AiAccess' }
 >;
 
 /** A built-in field, which writes the column `name`. */
@@ -151,6 +152,7 @@ const contents: Record<ContentComponent['component'], true> = {
     Icon: true,
     Image: true,
     UnorderedList: true,
+    AiAccess: true,
 };
 
 export function isContent(component: BuiltinComponent): component is ContentComponent {

@@ -2,6 +2,7 @@
 
 #![warn(missing_docs)]
 
+mod access_token;
 mod action;
 mod activity_log;
 mod args;
@@ -15,6 +16,7 @@ mod discussion;
 mod import;
 mod input;
 mod multi_factor_authentication;
+mod oauth_store;
 mod options;
 mod page;
 mod relation_manager;
@@ -723,6 +725,87 @@ pub fn collaboration_draft(args: TokenStream, item: TokenStream) -> TokenStream 
 #[proc_macro_attribute]
 pub fn saved_view(args: TokenStream, item: TokenStream) -> TokenStream {
     saved_view::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the users' personal access tokens, with which AI clients act as
+/// them, which `halogen:install --ai` writes with its migration:
+///
+/// ```ignore
+/// #[model(table = "halogen_access_tokens")]
+/// #[halogen::access_token(user = User)]
+/// pub struct AccessToken {
+///     pub id: Ulid,
+///     pub user_id: i64,
+///     pub name: String,
+///     #[serde(skip)]
+///     pub token_hash: String,
+///     pub scopes: Json<halogen::ai::Grant>,
+///     pub expires_at: Timestamp,
+///     pub last_used_at: Option<Timestamp>,
+///     pub revoked_at: Option<Timestamp>,
+///     pub created_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel).access_tokens::<AccessToken>()
+/// ```
+///
+/// The macro implements `halogen::ai::AccessTokenStore<User>` for the model, with typed queries that
+/// each filter a user's tokens by the user's key, so that revoking another user's token is a `404`,
+/// and that load a token by its key, with its user, for the guard.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+#[proc_macro_attribute]
+pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
+    access_token::expand(args.into(), item.into())
+        .unwrap_or_else(syn::Error::into_compile_error)
+        .into()
+}
+
+/// Makes a `#[model]` the table of the clients of a panel's OAuth 2.1 authorization server, and
+/// implements the server's store over it and the models of the users' consents, the authorization
+/// codes, the tokens and the identity provider's users linked to the panel's, which
+/// `halogen:install --ai` writes with their migration:
+///
+/// ```ignore
+/// #[model(table = "halogen_oauth_clients")]
+/// #[halogen::oauth_store(user = User)]
+/// pub struct OAuthClient {
+///     pub id: Ulid,
+///     pub client_id: String,
+///     pub name: String,
+///     pub client_uri: Option<String>,
+///     pub logo_uri: Option<String>,
+///     pub redirect_uris: Json<Vec<String>>,
+///     pub is_registered: bool,
+///     pub created_at: Timestamp,
+///     pub updated_at: Timestamp,
+/// }
+///
+/// Panel::new(AdminPolicy::view_panel)
+///     .mcp(Mcp::new().oauth())
+///     .oauth_store::<OAuthClient>()
+/// ```
+///
+/// The macro implements `halogen::ai::oauth::OAuthStore<User>` for the model, with typed queries
+/// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone,
+/// and that rotate a refresh token in one transaction on the tokens model's connection, and
+/// `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
+/// identity provider's subject by its link, or the first time by a verified email address: the user
+/// model needs an `email` column and `MustVerifyEmail`.
+///
+/// Arguments:
+///
+/// - `user`: the panel's user model, `crate::models::User` by default.
+/// - `consents`, `codes`, `tokens` and `identities`: the models of the other tables,
+///   `crate::models::OAuthConsent`, `OAuthAuthorizationCode`, `OAuthToken` and `OAuthIdentity` by
+///   default.
+#[proc_macro_attribute]
+pub fn oauth_store(args: TokenStream, item: TokenStream) -> TokenStream {
+    oauth_store::expand(args.into(), item.into())
         .unwrap_or_else(syn::Error::into_compile_error)
         .into()
 }

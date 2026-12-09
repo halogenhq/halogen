@@ -95,6 +95,9 @@ pub struct PagesShowProps {
     /// The profile's section of the user's multi-factor authentication, when the panel has it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub multi_factor_authentication: Option<super::MultiFactorAuthenticationState>,
+    /// The user's AI access, which the form's `AiAccess` component shows, when it places one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_access: Option<super::AiAccessState>,
     /// The labels of the records that the form's relationship selects hold, by field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub option_labels: Option<OptionLabels>,

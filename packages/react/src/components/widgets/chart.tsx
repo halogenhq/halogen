@@ -1,6 +1,6 @@
 import { afterWrites, chartColor, formatNumber, type Chart, type ChartDataset, type Curve } from '@halogenhq/core';
 import { CHART_LABELS_HOOK, formatBucket, isChartEmpty, isPartialBucket } from '@halogenhq/core/chart';
-import { router, usePage } from '@inertiajs/react';
+import { router } from '@inertiajs/react';
 import { ChevronDownIcon } from 'lucide-react';
 import { useState, type CSSProperties } from 'react';
 import {
@@ -37,8 +37,8 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { WidgetEmptyStateView } from '@/components/widgets/stats-overview';
-import { useTimeZone } from '@/lib/format';
-import { useTranslator } from '@/lib/i18n';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
+import { useDirection, useTranslator } from '@/lib/i18n';
 
 type Props = {
     data: Chart;
@@ -146,10 +146,11 @@ function Filter({ data, name, prop, heading }: Props) {
 
 /**
  * The chart's formatters: of its bucket labels, short on the axis and long elsewhere, of its values, in its `yAxis`
- * format, and of a scatter's other coordinates, in the page's locale.
+ * format, and of a scatter's other coordinates, in the chart's own locale or else the page's formatting locale.
  */
 function useFormats(data: Chart) {
-    const locale = usePage().props.panel.locale;
+    const pageLocale = useFormattingLocale();
+    const locale = data.locale ?? pageLocale;
     const timeZone = useTimeZone();
     return {
         label: (label: unknown) => formatBucket(String(label), data.interval, { locale, timeZone }),
@@ -196,12 +197,26 @@ const curves: Record<Curve, 'linear' | 'monotone' | 'step'> = { linear: 'linear'
 const categoryTick: TextProps & { [CHART_LABELS_HOOK]: string } = { [CHART_LABELS_HOOK]: '' };
 
 /** The drawing's box: as tall as the chart's `maxHeight`, or its kind's own height. */
+/**
+ * Where a chart's axes sit in the page's direction: the value axis at the inline start, and the other axis read from
+ * it, so a right-to-left page draws its first bucket on the right. Recharts takes physical sides.
+ */
+function useAxisSides() {
+    const rtl = useDirection() === 'rtl';
+    return {
+        reversed: rtl,
+        orientation: rtl ? ('right' as const) : ('left' as const),
+        margin: rtl ? { left: 8, right: 0 } : { left: 0, right: 8 },
+    };
+}
+
 function box(data: Chart, height: number): CSSProperties {
     return { blockSize: `${Math.min(data.maxHeight ?? height, height)}px` };
 }
 
 function Drawing({ data }: { data: Chart }) {
     const format = useFormats(data);
+    const sides = useAxisSides();
     switch (data.type) {
         case 'pie':
         case 'doughnut':
@@ -284,18 +299,18 @@ function Drawing({ data }: { data: Chart }) {
                 data={rows}
                 layout={horizontal ? 'vertical' : 'horizontal'}
                 accessibilityLayer={false}
-                margin={{ left: 0, right: 8 }}
+                margin={sides.margin}
             >
                 <CartesianGrid vertical={horizontal} horizontal={!horizontal} />
                 {horizontal ? (
                     <>
-                        <XAxis type="number" {...values} />
-                        <YAxis type="category" {...categories} width={96} />
+                        <XAxis type="number" {...values} reversed={sides.reversed} />
+                        <YAxis type="category" {...categories} width={96} orientation={sides.orientation} />
                     </>
                 ) : (
                     <>
-                        <XAxis {...categories} tickMargin={8} minTickGap={24} />
-                        <YAxis {...values} width={48} />
+                        <XAxis {...categories} tickMargin={8} minTickGap={24} reversed={sides.reversed} />
+                        <YAxis {...values} width={48} orientation={sides.orientation} />
                     </>
                 )}
                 <ChartTooltip
@@ -455,6 +470,7 @@ function RadarDrawing({ data }: { data: Chart }) {
 /** A scatter chart of each dataset's points, or a bubble chart, whose points are as large as their size. */
 function Points({ data }: { data: Chart }) {
     const format = useFormats(data);
+    const sides = useAxisSides();
     const config = seriesConfig(data.datasets);
     const coordinate = (entry: TooltipEntry) =>
         entry.dataKey === 'y' ? format.value(entry.value) : format.number(entry.value);
@@ -464,15 +480,16 @@ function Points({ data }: { data: Chart }) {
             className="aspect-auto w-full"
             style={{ ...box(data, 256), ...seriesColors(data.datasets) }}
         >
-            <ScatterChart accessibilityLayer={false} margin={{ left: 0, right: 8 }}>
+            <ScatterChart accessibilityLayer={false} margin={sides.margin}>
                 <CartesianGrid />
-                <XAxis type="number" dataKey="x" tickLine={false} axisLine={false} />
+                <XAxis type="number" dataKey="x" tickLine={false} axisLine={false} reversed={sides.reversed} />
                 <YAxis
                     type="number"
                     dataKey="y"
                     tickLine={false}
                     axisLine={false}
                     width={48}
+                    orientation={sides.orientation}
                     tickFormatter={format.value}
                 />
                 {data.type === 'bubble' && <ZAxis type="number" dataKey="r" range={[40, 640]} />}

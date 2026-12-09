@@ -56,6 +56,7 @@ macro_rules! keyed_props_ts {
     };
 }
 
+mod ai_access;
 mod auth;
 mod pages;
 mod resources;
@@ -69,6 +70,10 @@ use serde_json::{Map, Value};
 #[cfg(test)]
 use ts_rs::TS;
 
+pub use ai_access::{
+    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, CreatedAccessToken,
+    NewAccessTokenOptions,
+};
 pub use auth::{
     AppAuthenticationSecret, AppAuthenticationState, AuthConfirmPasswordProps, AuthEmailVerificationPromptProps,
     AuthLoginProps, AuthMultiFactorChallengeProps, AuthRegisterProps, AuthRequestPasswordResetProps,
@@ -352,7 +357,7 @@ mod tests {
     fn a_page_reads_its_shared_props_and_denies_any_other() {
         let props = json!({
             "panel": { "path": "/admin", "brandName": "The Forge", "loginField": "email", "locale": "en",
-                "timezone": "UTC", "navigation": [] },
+                "timezone": "UTC", "formattingLocale": "en", "navigation": [] },
             "auth": { "user": null },
             "requestPasswordResetUrl": "/admin/forgot-password",
         });

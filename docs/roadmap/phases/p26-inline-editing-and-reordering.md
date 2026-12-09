@@ -23,6 +23,7 @@
 - **T26.1 (TBL-65):** add Filament 6's `SelectColumn` option search, relationship and disabled options (`F6/packages/tables/docs/02-columns/06-select.md:44-400`) and `TextInputColumn` type, input mode, step and affixes (`08-text-input.md:28-112`).
 - **T26.2 (TBL-66):** add a direction, a condition, keyboard reordering and typed before and after hooks (`F6/packages/tables/docs/01-overview.md:432-541`).
 - **T26.3 (TBL-67):** add page and all-records summaries, date and text ranges, icon counts, custom summarizers over a typed aggregate, and group summaries once P49 groups rows.
+- **T26.3's locale (P35 T35.6):** a summary formats its value in the request's formatting locale, and `locale("vi-VN")` pins one, as `TextColumn::locale` does, with the column's `NumberFormat`. Place: the posts table's fee summary for admins (the demo README's planned P26 row).
 
 **Acceptance of the v1 audit additions**
 - Approving a comment shows at once and rolls back with a toast when the policy denies (E2E).

@@ -1,0 +1,178 @@
+//! A user's AI access, which the profile's `AiAccess` component shows to its user and a user's View
+//! page to an admin: the personal access tokens with which AI clients act as them, and the clients
+//! that they connected.
+
+use serde::{Deserialize, Serialize};
+#[cfg(test)]
+use ts_rs::TS;
+
+/// A user's AI access as one page shows it: their tokens and connected clients, with New token on
+/// their own profile, and Revoke wherever the page shows it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiAccessState {
+    /// The user's tokens that aren't revoked, newest first, the expired ones included.
+    pub tokens: Vec<AccessTokenItem>,
+    /// The AI clients that the user connected, newest first.
+    pub clients: Vec<AiClientItem>,
+    /// The URL of the user's tokens: New token posts to it, and Revoke deletes `{tokensUrl}/{id}`.
+    /// None in a panel that keeps no personal access tokens, whose page lists no tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tokens_url: Option<String>,
+    /// The URL of the user's connected clients, whose Revoke deletes `{clientsUrl}/{id}`. None in a
+    /// panel without an OAuth server, whose page lists no clients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clients_url: Option<String>,
+    /// Whether the page is the user's own, rather than a user's View page that an admin sees.
+    pub is_own: bool,
+    /// What New token offers: none where the page shows another user's access, or the panel keeps
+    /// no personal access tokens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub new_token: Option<NewAccessTokenOptions>,
+    /// The panel's MCP server, which a client connects to with a token.
+    pub mcp_url: String,
+}
+
+/// A personal access token as the account page lists it, without its plain text or its hash.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AccessTokenItem {
+    /// The token's ID, which Revoke names.
+    pub id: String,
+    /// The name its user gave it, such as the client it's for.
+    pub name: String,
+    /// What the token lets a client do.
+    pub grant: AiGrantSummary,
+    /// When it was created, as an RFC 3339 instant.
+    pub created_at: String,
+    /// When it last authenticated a request, to the minute.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
+    /// When it stops working.
+    pub expires_at: String,
+    /// Whether it stopped working already.
+    #[serde(default)]
+    pub is_expired: bool,
+}
+
+/// An AI client that the user connected through OAuth, or that their organization's identity
+/// provider granted access.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiClientItem {
+    /// The client's ID, which Revoke names.
+    pub id: String,
+    /// The client's name, from its metadata.
+    pub name: String,
+    /// The host that the client's metadata names, such as `claude.ai`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub host: Option<String>,
+    /// The URL of the client's logo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_url: Option<String>,
+    /// What the client may do.
+    pub grant: AiGrantSummary,
+    /// The identity provider that granted the access, for a connection that the organization
+    /// manages, or none for the user's own consent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issuer: Option<String>,
+    /// When the user, or the identity provider, first granted it access, as an RFC 3339 instant.
+    pub connected_at: String,
+    /// When it last called the panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
+}
+
+/// What a credential's grant lets a client do, as a list shows it: its scopes, and the resources
+/// they cover.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiGrantSummary {
+    /// The scopes, `read`, `write`, `delete` and `actions`, from the least to the most privileged.
+    pub scopes: Vec<String>,
+    /// The labels of the resources that the scopes cover, or none for every resource of the panel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resources: Option<Vec<String>>,
+}
+
+/// What New token offers the user: the scopes and resources that they reach, and the lifetimes that
+/// the panel allows.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct NewAccessTokenOptions {
+    /// The scopes that some resource the user reaches allows, from the least privileged: `read`
+    /// alone for a user who only reads.
+    pub scopes: Vec<String>,
+    /// The resources that the user reaches, which the token covers all of unless the user picks some.
+    pub resources: Vec<AiResourceOption>,
+    /// The lifetimes that the user picks from, in days, the shortest first. Every token expires.
+    pub expires_in_days: Vec<u16>,
+    /// The lifetime that the modal starts on, in days.
+    pub default_expires_in_days: u16,
+    /// The confirm page, which a user who hasn't confirmed it's them recently passes first.
+    pub confirm_url: String,
+}
+
+/// A resource that a token may be narrowed to.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AiResourceOption {
+    /// The resource's slug, which the token's scopes name.
+    pub value: String,
+    /// The resource's label, such as `Posts`.
+    pub label: String,
+}
+
+/// The answer to New token, which alone holds the token's plain text: the response is
+/// `Cache-Control: no-store`, and the modal shows it once.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(TS))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreatedAccessToken {
+    /// The token, which the client sends as `Authorization: Bearer ..`.
+    pub plain_text: String,
+    /// The token as the list shows it.
+    pub token: AccessTokenItem,
+    /// The panel's MCP server, which the client connects to with the token.
+    pub mcp_url: String,
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn a_token_lists_its_grant_and_dates_without_its_secret() {
+        let token = AccessTokenItem {
+            id: "01KC0Z3J1T6Q9M8V7X5N4B2A0R".into(),
+            name: "Claude Code".into(),
+            grant: AiGrantSummary {
+                scopes: vec!["read".into()],
+                resources: Some(vec!["Posts".into(), "Comments".into()]),
+            },
+            created_at: "2026-12-09T03:00:00Z".into(),
+            last_used_at: None,
+            expires_at: "2027-01-08T03:00:00Z".into(),
+            is_expired: false,
+        };
+        assert_eq!(
+            serde_json::to_value(&token).unwrap(),
+            json!({
+                "id": "01KC0Z3J1T6Q9M8V7X5N4B2A0R",
+                "name": "Claude Code",
+                "grant": { "scopes": ["read"], "resources": ["Posts", "Comments"] },
+                "createdAt": "2026-12-09T03:00:00Z",
+                "expiresAt": "2027-01-08T03:00:00Z",
+                "isExpired": false,
+            })
+        );
+    }
+}

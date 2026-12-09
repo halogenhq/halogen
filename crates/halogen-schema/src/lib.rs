@@ -35,6 +35,7 @@ use ts_rs::TS;
 
 mod action;
 mod activity;
+mod ai;
 mod color;
 mod components;
 #[cfg(test)]
@@ -59,6 +60,7 @@ pub use action::{
     DropdownPlacement, IconPosition, Outcome, RecordActionState, RecordOutcome, SlideOverPosition,
 };
 pub use activity::{ActivityChange, ActivityEntry, ActivityKind, ActivityPage};
+pub use ai::{AiScope, ConsentResource, ConsentScope, OAuthAuthorizeProps, OAuthClientInfo};
 pub use color::Color;
 pub use components::*;
 pub use discussion::{Discussion, DiscussionMessage, DiscussionPosted, DiscussionThread, DiscussionUser};
@@ -136,6 +138,10 @@ pub struct Panel {
     /// The IANA name of the time zone that the page shows dates in and its pickers read them in,
     /// such as `Asia/Ho_Chi_Minh`, whatever the browser's.
     pub timezone: String,
+    /// The BCP 47 tag of the locale that the page writes its numbers, amounts of money and dates in,
+    /// and its number inputs read typed numbers in, such as `vi` or `en-GB`: the page's `locale`
+    /// unless the panel sets another, whatever the browser's.
+    pub formatting_locale: String,
     /// The sidebar: the links to the resources the current user can view, in groups. The browser
     /// keeps it from page to page, so a visit from a page that has it leaves it out.
     #[serde(default)]
@@ -1478,6 +1484,7 @@ mod tests {
             login_field: "email".into(),
             locale: "pt-BR".into(),
             timezone: "Asia/Ho_Chi_Minh".into(),
+            formatting_locale: "vi-VN".into(),
             navigation: vec![NavigationGroup {
                 items: vec![NavigationItem {
                     label: "Users".into(),
@@ -1496,6 +1503,7 @@ mod tests {
         assert_eq!(panel["loginField"], json!("email"));
         assert_eq!(panel["locale"], json!("pt-BR"));
         assert_eq!(panel["timezone"], json!("Asia/Ho_Chi_Minh"));
+        assert_eq!(panel["formattingLocale"], json!("vi-VN"));
         assert_eq!(panel["navigation"][0]["items"][0]["icon"], json!("users"));
         assert!(panel.get("userMenu").is_none() && panel.get("unsavedChangesAlerts").is_none());
         assert!(panel.get("defaultThemeMode").is_none() && panel.get("withoutThemeSwitcher").is_none());

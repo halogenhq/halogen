@@ -694,6 +694,24 @@ pub fn navigation_group(group: Expr) -> syn::Result<Expr> {
     Ok(group)
 }
 
+/// The `user = User` argument of a store macro on a host model, `crate::models::User` without it.
+/// `usage` is how the macro takes it, as `#[halogen::access_token(user = User)]`.
+pub fn user(args: TokenStream, usage: &str) -> syn::Result<Path> {
+    let mut user = None;
+    syn::meta::parser(|meta: ParseNestedMeta| {
+        if !meta.path.is_ident("user") {
+            return Err(meta.error(format!("expected `{usage}`")));
+        }
+        if user.is_some() {
+            return Err(meta.error("duplicate argument"));
+        }
+        user = Some(meta.value()?.parse()?);
+        Ok(())
+    })
+    .parse2(args)?;
+    Ok(user.unwrap_or_else(|| syn::parse_quote!(crate::models::User)))
+}
+
 /// The arguments of `#[halogen::resource(store = MediaStore, ..)]`, a resource over a record store
 /// rather than a model.
 pub struct StoreArgs {

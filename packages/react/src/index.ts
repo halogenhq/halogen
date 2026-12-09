@@ -145,7 +145,7 @@ export { useRouteFocus } from '@/hooks/use-route-focus';
 export { useUnsavedChanges } from '@/hooks/use-unsaved-changes';
 export { default as AppLayout } from '@/layouts/app-layout';
 export { useFormStore } from '@/lib/form-store';
-export { useTimeZone } from '@/lib/format';
+export { useFormattingLocale, useTimeZone } from '@/lib/format';
 export { useTranslator } from '@/lib/i18n';
 export { useIsRequesting } from '@/lib/writes';
 export type { CustomPage } from '@/lib/registry';

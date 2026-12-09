@@ -1,6 +1,7 @@
 import { breadcrumbItems, recordTitle, translator, type SharedProps, type ResourcesViewProps } from '@halogenhq/core';
 import { withHeading } from '@halogenhq/core/heading';
 import { cn } from 'cn';
+import { lazy, Suspense } from 'react';
 import { HeaderActions } from '@/components/actions/header-actions';
 import { DiscussionButton } from '@/components/discussions/discussion-button';
 import { ActivitySection } from '@/components/activity-timeline';
@@ -15,11 +16,15 @@ import type { LayoutProps } from '@/types';
 
 type Props = ResourcesViewProps;
 
+// Only a user's View page, for an admin who may revoke their AI access, draws it.
+const AiAccess = lazy(() => import('@/components/ai-access').then((module) => ({ default: module.AiAccess })));
+
 /**
  * The record's infolist, or its form read-only, above its relation managers, or as the first of their tabs when the
  * resource combines them, beside the record's sub-navigation when it has one. A lazy section of the infolist loads
  * its entries into `lazyEntries` once it shows. Below them, the record's timeline of the panel's activity log loads
- * into `activity` as its section scrolls into view, for a user who may see it.
+ * into `activity` as its section scrolls into view, for a user who may see it, after the AI access of the user whom
+ * the record is, for an admin whom the resource's policy lets revoke it.
  */
 export default function View({
     resource,
@@ -35,6 +40,7 @@ export default function View({
     subNavigation,
     hasActivity,
     activityUrl,
+    aiAccess,
 }: Props) {
     const t = useTranslator();
     const view = (
@@ -70,6 +76,11 @@ export default function View({
                         />
                         <RenderHook hook="relationManagerAfter" />
                     </>
+                )}
+                {aiAccess && (
+                    <Suspense fallback={null}>
+                        <AiAccess state={aiAccess} />
+                    </Suspense>
                 )}
                 {hasActivity && <ActivitySection url={activityUrl} />}
                 <RenderHook hook="pageFooterWidgetsBefore" />

@@ -305,23 +305,16 @@
               },
               {
                 "component": "TextInput",
-                "suffix": "₫",
+                "minValue": 0,
                 "name": "fee",
                 "label": "Fee",
                 "required": false,
                 "helperText": "What the magazine pays a freelance writer.",
                 "visibleTo": true,
                 "type": "number",
-                "mask": {
-                  "money": {
-                    "thousands": ",",
-                    "decimal": ".",
-                    "precision": 0
-                  }
-                },
+                "currency": "VND",
                 "nullable": true,
-                "inputMode": "numeric",
-                "minValue": 0
+                "inputMode": "numeric"
               },
               {
                 "component": "TextEntry",
@@ -895,8 +888,7 @@
         "toggleable": false,
         "alignment": "end",
         "numeric": {
-          "currency": "VND",
-          "locale": "vi-VN"
+          "currency": "VND"
         },
         "default": 0
       },

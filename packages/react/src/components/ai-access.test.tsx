@@ -1,0 +1,159 @@
+// @vitest-environment jsdom
+import type { AiAccessState } from '@halogenhq/core';
+import { HttpResponseError } from '@inertiajs/core';
+import { http, router } from '@inertiajs/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import translations from '../../../../crates/halogen/resources/lang/en.json';
+import { AiAccess } from '@/components/ai-access';
+
+const page = vi.hoisted(() => ({ url: '/admin/forge/profile' }));
+
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => ({
+        component: 'Halogen/Pages/Show',
+        url: page.url,
+        props: { panel: { locale: 'en', path: '/admin/forge', timezone: 'UTC' }, translations },
+    }),
+}));
+
+beforeEach(() => {
+    for (const visit of ['visit', 'reload', 'delete'] as const) {
+        vi.spyOn(router, visit).mockImplementation(() => {});
+    }
+});
+
+afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+    page.url = '/admin/forge/profile';
+});
+
+const state = (overrides: Partial<AiAccessState> = {}): AiAccessState => ({
+    tokens: [],
+    clients: [],
+    tokensUrl: '/admin/forge/access-tokens',
+    clientsUrl: '/admin/forge/ai-clients',
+    isOwn: true,
+    newToken: {
+        scopes: ['read'],
+        resources: [
+            { value: 'posts', label: 'Posts' },
+            { value: 'comments', label: 'Comments' },
+        ],
+        expiresInDays: [7, 30, 90],
+        defaultExpiresInDays: 30,
+        confirmUrl: '/admin/confirm-password',
+    },
+    mcpUrl: 'http://localhost/admin/mcp',
+    ...overrides,
+});
+
+const created = {
+    plainText: 'halogen_01KC0Z3J1T6Q9M8V7X5N4B2A0Rsecret',
+    token: {
+        id: '01KC0Z3J1T6Q9M8V7X5N4B2A0R',
+        name: 'Claude Code',
+        grant: { scopes: ['read'], resources: ['Posts', 'Comments'] },
+        createdAt: '2026-12-09T03:00:00Z',
+        expiresAt: '2027-01-08T03:00:00Z',
+        isExpired: false,
+    },
+    mcpUrl: 'http://localhost/admin/mcp',
+};
+
+describe('AiAccess', () => {
+    it('offers New token only the scopes that the user reaches, Read ticked, and shows the token once', async () => {
+        const request = vi.fn(() => Promise.resolve({ data: JSON.stringify(created) }));
+        vi.spyOn(http, 'getClient').mockReturnValue({ request } as unknown as ReturnType<typeof http.getClient>);
+        render(<AiAccess state={state()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+
+        expect((screen.getByRole('checkbox', { name: 'Read' }) as HTMLButtonElement).getAttribute('aria-checked')).toBe(
+            'true',
+        );
+        expect(screen.queryByRole('checkbox', { name: 'Write' })).toBeNull();
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Claude Code' } });
+        fireEvent.click(screen.getByRole('radio', { name: 'Chosen resources' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Posts' }));
+        fireEvent.click(screen.getByRole('checkbox', { name: 'Comments' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+
+        await waitFor(() => expect(screen.getByRole('heading', { name: 'Token created' })).toBeTruthy());
+        expect(request).toHaveBeenCalledWith(
+            expect.objectContaining({
+                method: 'post',
+                url: '/admin/forge/access-tokens',
+                data: { name: 'Claude Code', scopes: ['read'], resources: ['posts', 'comments'], expiresInDays: 30 },
+            }),
+        );
+        expect((screen.getByLabelText('Token') as HTMLInputElement).value).toBe(created.plainText);
+        expect((screen.getByLabelText('MCP server URL') as HTMLInputElement).value).toBe(created.mcpUrl);
+        expect(router.reload).toHaveBeenCalledWith({ only: ['aiAccess'] });
+    });
+
+    it('sends a user who has not confirmed it is them recently to the confirm page', async () => {
+        const failure = new HttpResponseError('Locked', { status: 423, data: '{}', headers: {} });
+        vi.spyOn(http, 'getClient').mockReturnValue({
+            request: () => Promise.reject(failure),
+        } as unknown as ReturnType<typeof http.getClient>);
+        render(<AiAccess state={state()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'New token' }));
+        fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'CI' } });
+        fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+        await waitFor(() => expect(router.visit).toHaveBeenCalledWith('/admin/confirm-password'));
+    });
+
+    it('opens New token again on the page that the confirm page returns to', () => {
+        page.url = '/admin/forge/profile?new_token=1';
+        render(<AiAccess state={state()} />);
+        expect(screen.getByRole('heading', { name: 'New token' })).toBeTruthy();
+    });
+
+    it("lists another user's tokens without New token, and revokes one once confirmed", async () => {
+        render(
+            <AiAccess
+                state={state({
+                    tokens: [{ ...created.token, name: 'Old laptop script', isExpired: true }],
+                    isOwn: false,
+                    newToken: null,
+                    tokensUrl: '/admin/forge/staff/4/access-tokens',
+                })}
+            />,
+        );
+        expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+        expect(screen.getByText('Expired')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke Old laptop script' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+        await waitFor(() =>
+            expect(router.delete).toHaveBeenCalledWith(
+                '/admin/forge/staff/4/access-tokens/01KC0Z3J1T6Q9M8V7X5N4B2A0R',
+                expect.anything(),
+            ),
+        );
+    });
+
+    it('lists the connected clients alone in a panel that keeps no tokens, and revokes one once confirmed', async () => {
+        const claude = {
+            id: '01KC0Z3J1T6Q9M8V7X5N4B2A0S',
+            name: 'Claude',
+            host: 'claude.ai',
+            grant: { scopes: ['read'], resources: null },
+            issuer: 'https://idp.example.com',
+            connectedAt: '2026-12-09T03:00:00Z',
+        };
+        render(<AiAccess state={state({ tokensUrl: null, newToken: null, clients: [claude] })} />);
+        expect(screen.queryByText('Personal access tokens')).toBeNull();
+        expect(screen.queryByRole('button', { name: 'New token' })).toBeNull();
+        expect(screen.getByText('Managed by https://idp.example.com')).toBeTruthy();
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke Claude' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+        await waitFor(() =>
+            expect(router.delete).toHaveBeenCalledWith(
+                '/admin/forge/ai-clients/01KC0Z3J1T6Q9M8V7X5N4B2A0S',
+                expect.anything(),
+            ),
+        );
+    });
+});

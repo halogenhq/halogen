@@ -118,7 +118,7 @@ A breakpoint measured the window, and a container size measures a region that is
 
 **Possible.** A number input over a column that isn't an `Option`, of an integer, a float or a `Decimal`, is required wherever its page writes it without a default, since an empty input can't write it. A form that left such a field optional and relied on a database default gives the field a `default` instead.
 
-**Possible.** Numbers, in columns, entries, fields and widgets, are written in the panel's locale rather than the viewer's browser's. A column's `locale("vi-VN")` still wins.
+**Possible.** Numbers and dates, in columns, entries, fields, widgets and notifications, are written in the request's formatting locale, its own locale unless `formatting_locale` sets another, rather than the viewer's browser's, and a number column's input reads the locale's separators as a text input rather than the browser's number input. A column's, an entry's, a stat's or a chart's `locale("vi-VN")` still wins (see [Numbers and dates](panel.md#numbers-and-dates)). A browser test that typed "1.5" into a number input of a panel in a language with a decimal comma types "1,5". An amount of money that a `Money` mask and a currency's sign in a `suffix` wrote in one country's form reads in each user's with `TextInput::money("VND")` (see [Masks, suggestions and copying](fields.md#masks-suggestions-and-copying)).
 
 **Unlikely.** A page's form and its View page draw each section as a card and put the fields between sections in a card of their own. Read-only and disabled inputs look apart: a read-only one on a clear surface in a dashed edge, a disabled one on the inset surface.
 

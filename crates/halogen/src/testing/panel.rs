@@ -21,7 +21,7 @@ use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
 use crate::origin::Origin;
 use crate::page::relation_slug;
-use crate::panel::Panels;
+use crate::panel::{AnyPanel, Panels};
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
@@ -1175,12 +1175,17 @@ impl<U: PanelUser, T> TestPanel<'_, U, T> {
             .await
     }
 
-    /// The panel and the tenant of the requests, as a request of the panel keeps them.
-    async fn origin(&self) -> laravel::Result<Origin> {
-        let panel = laravel::resolve::<Panels>()
+    /// The registered panel of the requests.
+    pub(super) async fn registered(&self) -> laravel::Result<Arc<AnyPanel<U>>> {
+        laravel::resolve::<Panels>()
             .await?
             .find::<U>(Some(self.panel))
-            .ok_or_else(|| laravel::Error::msg(format!("the panel `{}` isn't registered", self.panel)))?;
+            .ok_or_else(|| laravel::Error::msg(format!("the panel `{}` isn't registered", self.panel)))
+    }
+
+    /// The panel and the tenant of the requests, as a request of the panel keeps them.
+    async fn origin(&self) -> laravel::Result<Origin> {
+        let panel = self.registered().await?;
         let tenant = self
             .tenant
             .as_ref()

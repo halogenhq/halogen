@@ -624,6 +624,15 @@ pub trait Resource<U>: Send + Sync {
         ability: RecordAbility,
     ) -> BoxFuture<'a, Access>;
 
+    /// What the policy's optional `revoke_ai_access` says of `user` seeing and revoking the AI access
+    /// of `record`, a user of the panel, as an admin does from that user's View page: their personal
+    /// access tokens and connected AI clients. Denied without the method, and for a record of
+    /// another model than the resource's, which is a `500`.
+    fn revoke_ai_access<'a>(&'a self, user: &'a U, record: &'a (dyn Any + Send + Sync)) -> BoxFuture<'a, Access> {
+        let _ = (user, record);
+        Box::pin(async { Ok(Access::from(false)) })
+    }
+
     /// The pages of the sub-navigation of the resource's records, in order. None by default.
     fn sub_navigation(&self) -> &[SubNavigationPage<U>] {
         &[]

@@ -17,7 +17,6 @@ use laravel::db::{Builder, Direction, expr};
 use laravel::time::{Dates, Timestamp, ToSpan};
 use laravel::validation::Rule;
 
-use crate::admin::DONG;
 use crate::admin::actions::{AddSpeakers, AddSpeakersToSelected, TestStream, UploadSlides};
 use crate::admin::navigation::Desk;
 use crate::admin::resources::AgendaItemResource;
@@ -152,10 +151,9 @@ impl MeetupResource {
                     .column_span_full(),
                 Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
                 TextInput::new(Meetup::price)
-                    .mask(DONG)
+                    .money("VND")
                     .min_value(10_000)
                     .multiple_of(1_000)
-                    .suffix("₫")
                     .required_when(field(Meetup::paid).is_true())
                     .disabled_when(field(Meetup::paid).is_true().not())
                     .prohibited_unless(Meetup::paid, true),

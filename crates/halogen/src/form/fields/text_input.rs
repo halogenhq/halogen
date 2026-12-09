@@ -38,6 +38,7 @@ pub struct TextInput<M, V, S = Unmasked> {
     autocapitalize: Option<Autocapitalize>,
     datalist: Vec<String>,
     mask: Option<schema::Mask>,
+    currency: Option<String>,
     is_copyable: bool,
     min_value: Option<Number>,
     max_value: Option<Number>,
@@ -110,6 +111,7 @@ impl<M, V> TextInput<M, V> {
             autocapitalize: None,
             datalist: Vec::new(),
             mask: None,
+            currency: None,
             is_copyable: false,
             min_value: None,
             max_value: None,
@@ -143,6 +145,7 @@ impl<M, V> TextInput<M, V, Unmasked> {
             autocapitalize: self.autocapitalize,
             datalist: self.datalist,
             mask: self.mask,
+            currency: self.currency,
             is_copyable: self.is_copyable,
             min_value: self.min_value,
             max_value: self.max_value,
@@ -195,8 +198,9 @@ pub trait InputMask<V> {
     fn into_mask(self) -> schema::Mask;
 }
 
-/// An amount of money, which the input groups as it is typed, such as `1,250,000`, while the form
-/// keeps the number that it reads.
+/// An amount of money with fixed separators, which the input groups as it is typed, such as
+/// `1,250,000`, while the form keeps the number that it reads, whatever the page's locale.
+/// [`TextInput::money`] reads and groups an amount in the page's formatting locale instead.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Money {
     /// The character between groups of thousands, such as `,`.
@@ -259,8 +263,9 @@ impl<M, V, S> TextInput<M, V, S> {
         self
     }
 
-    /// Writes what is typed through `mask`: a [`Money`] amount on a number column, which keeps its
-    /// number, or a [`Pattern`] on a text column, which the server requires too.
+    /// Writes what is typed through `mask`: a [`Money`] amount with fixed separators on a number
+    /// column, which keeps its number, or a [`Pattern`] on a text column, which the server requires
+    /// too. An amount in the page's own separators takes [`money`](Self::money) instead.
     pub fn mask(mut self, mask: impl InputMask<V>) -> Self {
         let mask = mask.into_mask();
         if let schema::Mask::Pattern(pattern) = &mask {
@@ -300,14 +305,38 @@ impl<M, V, S> TextInput<M, V, S> {
         self
     }
 
-    /// Requires a number, and shows a keyboard for one. A number column always does; text keeps the
-    /// number as it was typed.
+    /// Requires a number, and shows a keyboard for one. A number column always does, and its input
+    /// reads what is typed in the page's formatting locale, with its decimal and grouping
+    /// separators, and submits the number; text keeps the number as it was typed.
     pub fn numeric(mut self) -> Self {
         if self.number.is_none() {
             self.number = Some(NumberRule::Decimal);
             self.field.rules_mut().numeric();
         }
         self
+    }
+
+    /// Takes an amount of `currency`, an ISO 4217 code such as `"VND"`: the input reads what is
+    /// typed in the page's formatting locale, with its decimal and grouping separators, as
+    /// "2.500.000" in Vietnamese or "2,500,000" in English, groups it once the input loses focus,
+    /// shows the currency's symbol where the locale writes it, and submits the number, which the
+    /// server validates as any other. Text that the locale can't read is a field error, never a zero.
+    ///
+    /// # Panics
+    ///
+    /// When `currency` isn't three ASCII letters, so that the panel fails to boot.
+    #[track_caller]
+    pub fn money(mut self, currency: &str) -> Self
+    where
+        V: Numeric,
+    {
+        assert!(
+            crate::i18n::is_currency(currency),
+            "the currency of the `{}` field is an ISO 4217 code, such as \"EUR\", not {currency:?}",
+            self.field.name(),
+        );
+        self.currency = Some(currency.to_ascii_uppercase());
+        self.numeric()
     }
 
     /// Requires a whole number, and shows a keyboard for one, as an integer column always does. A
@@ -494,6 +523,7 @@ impl<M, V, S> TextInput<M, V, S> {
             autocapitalize: self.autocapitalize,
             datalist: self.datalist.clone(),
             mask: self.mask.clone(),
+            currency: self.currency.clone(),
             copyable: self.is_copyable,
             nullable: self.field.is_nullable(),
             max_length: rules.max_length_hint(),
@@ -854,6 +884,21 @@ mod tests {
         let form = Form::<Post>::new().components((TextInput::new(Post::VIEWS).mask(money),));
         assert!(accepts(&form, "views", json!(1_250_000)));
         assert!(!accepts(&form, "views", json!("1,250,000")));
+    }
+
+    #[test]
+    fn money_keeps_the_number_that_the_column_reads() {
+        let views = schema(TextInput::new(Post::VIEWS).money("vnd"));
+        assert_eq!((&views["currency"], &views["type"]), (&json!("VND"), &json!("number")));
+        let form = Form::<Post>::new().components((TextInput::new(Post::VIEWS).money("VND"),));
+        assert!(accepts(&form, "views", json!(1_250_000)));
+        assert!(!accepts(&form, "views", json!("1.250.000")));
+    }
+
+    #[test]
+    #[should_panic(expected = "the currency of the `views` field is an ISO 4217 code")]
+    fn moneys_currency_is_an_iso_code() {
+        let _ = TextInput::new(Post::VIEWS).money("dong");
     }
 
     #[test]

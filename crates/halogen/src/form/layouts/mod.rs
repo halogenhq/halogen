@@ -7,6 +7,7 @@
 //! that its `visible_to` allows, so that a page leaves it out for anyone else and the server neither
 //! validates nor writes its fields.
 
+pub(super) mod ai_access;
 pub(super) mod callout;
 pub(super) mod empty_state;
 pub(super) mod fieldset;

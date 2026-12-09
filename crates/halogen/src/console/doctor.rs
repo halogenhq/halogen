@@ -340,6 +340,16 @@ async fn panel_findings<U: PanelUser>(panel: &AnyPanel<U>) -> Vec<String> {
             Err(error) => findings.push(format!("The table of notifications can't be read: {error}")),
         }
     }
+    if let Some(tokens) = &panel.access_tokens {
+        match tokens.has_table().await {
+            Ok(true) => {}
+            Ok(false) => findings.push(
+                "The database has no table of personal access tokens, which the MCP server checks: run its migration."
+                    .to_owned(),
+            ),
+            Err(error) => findings.push(format!("The table of personal access tokens can't be read: {error}")),
+        }
+    }
     if let Some(store) = &panel.saved_views {
         match store.has_table().await {
             Ok(true) => {}

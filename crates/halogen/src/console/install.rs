@@ -32,6 +32,9 @@ const DISCUSSION_MODEL: &str = "src/models/discussion_message.rs";
 const DISCUSSION_MIGRATION: &str = "_create_halogen_discussion_messages_table.rs";
 const COLLABORATION_MODEL: &str = "src/models/collaboration_draft.rs";
 const COLLABORATION_MIGRATION: &str = "_create_halogen_collaboration_drafts_table.rs";
+const ACCESS_TOKEN_MODEL: &str = "src/models/access_token.rs";
+const ACCESS_TOKENS_MIGRATION: &str = "_create_halogen_access_tokens_table.rs";
+const OAUTH_MIGRATION: &str = "_create_halogen_oauth_tables.rs";
 const CONSOLE: &str = "src/console/mod.rs";
 const USER_COMMAND: &str = "src/console/make_halogen_user.rs";
 const PANEL_TEST: &str = "tests/panel_boots.rs";
@@ -102,6 +105,10 @@ pub async fn install(
     /// Also write the model and the migration of the collaborative fields' drafts.
     #[arg(long)]
     collaboration: bool,
+    /// Also write the models and the migrations of the users' personal access tokens and of the
+    /// panel's OAuth server, with which AI clients act as them.
+    #[arg(long)]
+    ai: bool,
     /// Also write the `halogen` agent skill to `.agents/skills/halogen`, with the script that finds
     /// the docs of the installed Halogen.
     #[arg(long)]
@@ -115,6 +122,7 @@ pub async fn install(
         activity_log,
         discussions,
         collaboration,
+        ai,
         agents,
     };
     report(console, scaffold(&base, &renderer, options))
@@ -133,6 +141,8 @@ pub(crate) struct Options {
     pub(crate) discussions: bool,
     /// The table of the collaborative fields' drafts.
     pub(crate) collaboration: bool,
+    /// The tables of the users' personal access tokens and of the panel's OAuth server.
+    pub(crate) ai: bool,
     /// The agent skill.
     pub(crate) agents: bool,
 }
@@ -168,6 +178,10 @@ pub(crate) fn scaffold(base: &Path, renderer: &PanelRenderer, options: Options) 
     }
     if options.collaboration {
         project.collaboration(&mut notes)?;
+    }
+    if options.ai {
+        project.access_tokens(user.as_deref(), &mut notes)?;
+        project.oauth(user.as_deref(), &mut notes)?;
     }
     if options.agents {
         project.agents(&mut notes)?;
@@ -436,6 +450,74 @@ impl Project<'_> {
                 ),
                 "use crate::models::DiscussionMessage;\n\nPanel::new(AdminPolicy::view_panel)\n    \
                  .database_notifications::<DatabaseNotification>()\n    .discussions::<DiscussionMessage>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the model of the users' personal access tokens and the migration of its table, and
+    /// exports the model from `crate::models`.
+    fn access_tokens(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => {
+                notes.push(Note::Warn(format!(
+                    "Can't read {USER_MODEL}, so the access tokens' `user_id` is an `i64`."
+                )));
+                UserKey::INTEGER
+            }
+        };
+        if !self.exists(ACCESS_TOKEN_MODEL) {
+            self.write(ACCESS_TOKEN_MODEL, &access_token_model(&key))?;
+            notes.push(Note::Done(format!("Created {ACCESS_TOKEN_MODEL}.")));
+        }
+        let source = self.read(MODELS).unwrap_or_default();
+        let edited = edit::add_module(&source, "access_token", "AccessToken");
+        if edited != source {
+            self.write(MODELS, &edited)?;
+            notes.push(Note::Done(format!("Exported `AccessToken` from {MODELS}.")));
+        }
+        self.migration(ACCESS_TOKENS_MIGRATION, &access_tokens_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".access_tokens::<") {
+            notes.push(Note::Snippet(
+                format!("Keep the users' personal access tokens, in {PANEL}"),
+                "use crate::models::AccessToken;\n\nPanel::new(AdminPolicy::view_panel)\n    \
+                 .access_tokens::<AccessToken>()"
+                    .to_owned(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Writes the models of the panel's OAuth server, its clients, the users' consents, the
+    /// authorization codes and the tokens, and the migration of their tables, and exports the models
+    /// from `crate::models`.
+    fn oauth(&self, user: Option<&str>, notes: &mut Vec<Note>) -> Result<(), String> {
+        let key = match user {
+            Some(source) => UserKey::of(source)?,
+            None => UserKey::INTEGER,
+        };
+        let mut models = self.read(MODELS).unwrap_or_default();
+        for (module, model, source) in oauth_models(&key) {
+            let file = format!("src/models/{module}.rs");
+            if !self.exists(&file) {
+                self.write(&file, &source)?;
+                notes.push(Note::Done(format!("Created {file}.")));
+            }
+            models = edit::add_module(&models, module, model);
+        }
+        if models != self.read(MODELS).unwrap_or_default() {
+            self.write(MODELS, &models)?;
+            notes.push(Note::Done(format!("Exported the OAuth server's models from {MODELS}.")));
+        }
+        self.migration(OAUTH_MIGRATION, &oauth_migration(&key), notes)?;
+        if !self.read(PANEL).unwrap_or_default().contains(".oauth_store::<") {
+            notes.push(Note::Snippet(
+                format!("Serve the MCP server with OAuth, in {PANEL}"),
+                "use crate::models::{AccessToken, OAuthClient};\nuse halogen::ai::Mcp;\n\n\
+                 Panel::new(AdminPolicy::view_panel)\n    .mcp(Mcp::new().oauth())\n    \
+                 .access_tokens::<AccessToken>()\n    .oauth_store::<OAuthClient>()"
                     .to_owned(),
             ));
         }
@@ -723,6 +805,296 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
         .await
 }
 ";
+
+/// The model of the users' personal access tokens, whose hash its JSON leaves out.
+fn access_token_model(key: &UserKey) -> String {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    format!(
+        "use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A personal access token, with which an AI client acts as its user, within the token's grant.
+#[model(table = \"halogen_access_tokens\")]
+#[halogen::access_token(user = User)]
+pub struct AccessToken {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub name: String,
+    #[serde(skip)]
+    pub token_hash: String,
+    pub scopes: Json<Grant>,
+    pub expires_at: Timestamp,
+    pub last_used_at: Option<Timestamp>,
+    pub revoked_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}}
+",
+        ty = key.ty,
+    )
+}
+
+/// The migration of the users' personal access tokens, whose rows go with their user. The guard
+/// finds a token by its key, and the account page lists a user's newest first.
+fn access_tokens_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"halogen_access_tokens\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.string(\"name\");
+            table.string(\"token_hash\").length(64);
+            table.json(\"scopes\");
+            table.timestamp(\"expires_at\");
+            table.timestamp(\"last_used_at\").nullable();
+            table.timestamp(\"revoked_at\").nullable();
+            table.timestamp(\"created_at\");
+
+            table.index([\"token_hash\"]);
+            table.index([\"user_id\", \"created_at\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
+
+/// The models of the panel's OAuth server, by their module and name: the clients, which carry the
+/// store, the users' consents, the authorization codes and the tokens, whose hashes their JSON leaves
+/// out, and the identity provider's users linked to the panel's.
+fn oauth_models(key: &UserKey) -> [(&'static str, &'static str, String); 5] {
+    let ids = match key.ty {
+        "Uuid" => "{Ulid, Uuid}",
+        _ => "Ulid",
+    };
+    let ty = key.ty;
+    [
+        (
+            "oauth_client",
+            "OAuthClient",
+            "use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::Ulid;
+use laravel::time::Timestamp;
+
+use crate::models::User;
+
+/// A client of the panel's OAuth server, known by its metadata document or registered, which holds
+/// the server's store.
+#[model(table = \"halogen_oauth_clients\")]
+#[halogen::oauth_store(user = User)]
+pub struct OAuthClient {
+    pub id: Ulid,
+    pub client_id: String,
+    pub name: String,
+    pub client_uri: Option<String>,
+    pub logo_uri: Option<String>,
+    pub redirect_uris: Json<Vec<String>>,
+    pub is_registered: bool,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+"
+            .to_owned(),
+        ),
+        (
+            "oauth_consent",
+            "OAuthConsent",
+            format!(
+                "use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+/// What a user, or their organization's identity provider, lets an OAuth client do as them.
+#[model(table = \"halogen_oauth_consents\")]
+pub struct OAuthConsent {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub oauth_client_id: Ulid,
+    pub scopes: Json<Grant>,
+    pub issuer: Option<String>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}}
+"
+            ),
+        ),
+        (
+            "oauth_authorization_code",
+            "OAuthAuthorizationCode",
+            format!(
+                "use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+/// An authorization code, which its client exchanges once for tokens.
+#[model(table = \"halogen_oauth_authorization_codes\")]
+pub struct OAuthAuthorizationCode {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub oauth_client_id: Ulid,
+    #[serde(skip)]
+    pub code_hash: String,
+    pub redirect_uri: String,
+    pub code_challenge: String,
+    pub scopes: Json<Grant>,
+    pub resource: String,
+    pub expires_at: Timestamp,
+    pub created_at: Timestamp,
+}}
+"
+            ),
+        ),
+        (
+            "oauth_token",
+            "OAuthToken",
+            format!(
+                "use halogen::ai::Grant;
+use laravel::db::Json;
+use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+/// An OAuth access token and its refresh token, with which a client acts as its user.
+#[model(table = \"halogen_oauth_tokens\")]
+pub struct OAuthToken {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub oauth_client_id: Ulid,
+    #[serde(skip)]
+    pub token_hash: String,
+    #[serde(skip)]
+    pub refresh_token_hash: Option<String>,
+    pub scopes: Json<Grant>,
+    pub resource: String,
+    pub expires_at: Timestamp,
+    pub refresh_expires_at: Option<Timestamp>,
+    pub revoked_at: Option<Timestamp>,
+    pub created_at: Timestamp,
+}}
+"
+            ),
+        ),
+        (
+            "oauth_identity",
+            "OAuthIdentity",
+            format!(
+                "use laravel::model::model;
+use laravel::str::{ids};
+use laravel::time::Timestamp;
+
+/// A user of an organization's identity provider, by its issuer, tenant and subject, linked to the
+/// panel's user whom its grants act as.
+#[model(table = \"halogen_oauth_identities\")]
+pub struct OAuthIdentity {{
+    pub id: Ulid,
+    pub user_id: {ty},
+    pub issuer: String,
+    pub tenant: Option<String>,
+    pub subject: String,
+    pub created_at: Timestamp,
+}}
+"
+            ),
+        ),
+    ]
+}
+
+/// The migration of the OAuth server's tables. A client's consents, codes and tokens go with it, and
+/// a user's with the user, their identity provider's links included. The server finds a code or a
+/// token by its hash, a user's consent to a client is one row, and so is an identity's link.
+fn oauth_migration(key: &UserKey) -> String {
+    format!(
+        "use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
+    tx.schema()
+        .create(\"halogen_oauth_clients\", |table| {{
+            table.ulid(\"id\").primary();
+            table.string(\"client_id\").unique();
+            table.string(\"name\");
+            table.text(\"client_uri\").nullable();
+            table.text(\"logo_uri\").nullable();
+            table.json(\"redirect_uris\");
+            table.boolean(\"is_registered\");
+            table.timestamps();
+        }})
+        .await?;
+    tx.schema()
+        .create(\"halogen_oauth_consents\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.foreign_ulid(\"oauth_client_id\").references(\"halogen_oauth_clients\").cascade_on_delete();
+            table.json(\"scopes\");
+            table.string(\"issuer\").nullable();
+            table.timestamps();
+
+            table.unique([\"user_id\", \"oauth_client_id\"]);
+        }})
+        .await?;
+    tx.schema()
+        .create(\"halogen_oauth_authorization_codes\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.foreign_ulid(\"oauth_client_id\").references(\"halogen_oauth_clients\").cascade_on_delete();
+            table.string(\"code_hash\").length(64).unique();
+            table.text(\"redirect_uri\");
+            table.string(\"code_challenge\").length(128);
+            table.json(\"scopes\");
+            table.string(\"resource\");
+            table.timestamp(\"expires_at\");
+            table.timestamp(\"created_at\");
+        }})
+        .await?;
+    tx.schema()
+        .create(\"halogen_oauth_tokens\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.foreign_ulid(\"oauth_client_id\").references(\"halogen_oauth_clients\").cascade_on_delete();
+            table.string(\"token_hash\").length(64).unique();
+            table.string(\"refresh_token_hash\").length(64).nullable().unique();
+            table.json(\"scopes\");
+            table.string(\"resource\");
+            table.timestamp(\"expires_at\");
+            table.timestamp(\"refresh_expires_at\").nullable();
+            table.timestamp(\"revoked_at\").nullable();
+            table.timestamp(\"created_at\");
+
+            table.index([\"user_id\", \"oauth_client_id\"]);
+        }})
+        .await?;
+    tx.schema()
+        .create(\"halogen_oauth_identities\", |table| {{
+            table.ulid(\"id\").primary();
+            table.{column}(\"user_id\").constrained().cascade_on_delete();
+            table.string(\"issuer\");
+            table.string(\"tenant\").nullable();
+            table.string(\"subject\");
+            table.timestamp(\"created_at\");
+
+            table.unique([\"issuer\", \"tenant\", \"subject\"]);
+        }})
+        .await
+}}
+",
+        column = key.column,
+    )
+}
 
 /// The model of the users' saved views.
 fn saved_view_model(key: &UserKey) -> String {
@@ -1473,6 +1845,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1482,6 +1855,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1491,6 +1865,7 @@ pub struct User {
         activity_log: true,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: false,
     };
 
@@ -1500,6 +1875,7 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: false,
+        ai: false,
         agents: true,
     };
 
@@ -1509,6 +1885,17 @@ pub struct User {
         activity_log: false,
         discussions: false,
         collaboration: true,
+        ai: false,
+        agents: false,
+    };
+
+    const AI: Options = Options {
+        notifications: false,
+        saved_views: false,
+        activity_log: false,
+        discussions: false,
+        collaboration: false,
+        ai: true,
         agents: false,
     };
 
@@ -1595,6 +1982,69 @@ pub struct User {
         scaffold(&project.0, &PanelRenderer::of::<Fixture>(), SAVED_VIEWS).unwrap();
         assert_eq!(migrations(&project), installed);
         assert_eq!(project.read(SAVED_VIEW_MODEL), model);
+    }
+
+    #[test]
+    fn writes_the_access_tokens_model_and_migration_once() {
+        let project = Scratch::new("access-tokens");
+        project.write(MODELS, "mod user;\n\npub use user::User;\n");
+        project.write(USER_MODEL, "pub struct User {\n    pub id: Uuid,\n}\n");
+
+        let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AI).unwrap();
+        let model = project.read(ACCESS_TOKEN_MODEL);
+        assert!(model.contains("#[halogen::access_token(user = User)]\npub struct AccessToken {"));
+        assert!(model.contains("    pub user_id: Uuid,\n"));
+        assert!(model.contains("use laravel::str::{Ulid, Uuid};\n"));
+        assert!(model.contains("    #[serde(skip)]\n    pub token_hash: String,\n"));
+        assert!(model.contains("    pub scopes: Json<Grant>,\n"));
+        let clients = project.read("src/models/oauth_client.rs");
+        assert!(clients.contains("#[halogen::oauth_store(user = User)]\npub struct OAuthClient {"));
+        assert!(clients.contains("    pub redirect_uris: Json<Vec<String>>,\n"));
+        let tokens = project.read("src/models/oauth_token.rs");
+        assert!(tokens.contains("    pub user_id: Uuid,\n"));
+        assert!(tokens.contains("    #[serde(skip)]\n    pub refresh_token_hash: Option<String>,\n"));
+        assert_eq!(
+            project.read(MODELS),
+            "mod access_token;\nmod oauth_authorization_code;\nmod oauth_client;\nmod oauth_consent;\nmod oauth_identity;\n\
+             mod oauth_token;\nmod user;\n\npub use access_token::AccessToken;\n\
+             pub use oauth_authorization_code::OAuthAuthorizationCode;\npub use oauth_client::OAuthClient;\n\
+             pub use oauth_consent::OAuthConsent;\npub use oauth_identity::OAuthIdentity;\npub use oauth_token::OAuthToken;\n\
+             pub use user::User;\n"
+        );
+        let [tokens_migration, oauth_migration] = &migrations(&project)[..] else {
+            panic!("expected two migrations");
+        };
+        assert!(
+            tokens_migration.ends_with(ACCESS_TOKENS_MIGRATION),
+            "{tokens_migration}"
+        );
+        assert!(oauth_migration.ends_with(OAUTH_MIGRATION), "{oauth_migration}");
+        let migration = project.read(&format!("{MIGRATIONS}/{tokens_migration}"));
+        assert!(migration.contains("table.foreign_uuid(\"user_id\").constrained().cascade_on_delete();"));
+        assert!(migration.contains("table.timestamp(\"expires_at\");"));
+        assert!(migration.contains("table.index([\"token_hash\"]);"));
+        assert!(migration.contains("table.index([\"user_id\", \"created_at\"]);"));
+        let migration = project.read(&format!("{MIGRATIONS}/{oauth_migration}"));
+        assert!(migration.contains(".create(\"halogen_oauth_consents\""));
+        assert!(migration.contains("table.unique([\"user_id\", \"oauth_client_id\"]);"));
+        assert!(migration.contains("table.string(\"refresh_token_hash\").length(64).nullable().unique();"));
+        assert!(migration.contains("table.unique([\"issuer\", \"tenant\", \"subject\"]);"));
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".access_tokens::<AccessToken>()")))
+        );
+        assert!(
+            notes
+                .iter()
+                .any(|note| matches!(note, Note::Snippet(_, code) if code.contains(".oauth_store::<OAuthClient>()")))
+        );
+
+        let installed = migrations(&project);
+        scaffold(&project.0, &PanelRenderer::of::<Fixture>(), AI).unwrap();
+        assert_eq!(migrations(&project), installed);
+        assert_eq!(project.read(ACCESS_TOKEN_MODEL), model);
+        assert_eq!(project.read("src/models/oauth_client.rs"), clients);
     }
 
     #[test]

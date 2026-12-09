@@ -62,6 +62,7 @@ pub async fn show<P: Page, I: PanelId>(
         )),
         None => None,
     };
+    let places_ai_access = crate::form::places_ai_access(&form);
     let schema = schema::Page {
         title,
         subheading: P::subheading(&user, mounted.as_ref()),
@@ -113,6 +114,9 @@ pub async fn show<P: Page, I: PanelId>(
         && panel.is_profile(TypeId::of::<P>())
     {
         props.insert("multiFactorAuthentication", mfa.state(&user).await?);
+    }
+    if places_ai_access {
+        props.insert("aiAccess", crate::ai::account::own_prop(&panel, &user));
     }
     if let Some((breadcrumbs, sub_navigation)) = cluster {
         props.insert("breadcrumbs", breadcrumbs);

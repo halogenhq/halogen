@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useInitials } from '@/hooks/use-initials';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -31,7 +31,10 @@ export function DiscussionMessage({
     children?: ReactNode;
 }) {
     const t = useTranslator();
-    const date = formatDate('since', message.createdAt, { timeZone: useTimeZone() });
+    const date = formatDate('since', message.createdAt, {
+        locale: useFormattingLocale(),
+        timeZone: useTimeZone(),
+    });
     const html = useMemo(() => DOMPurify.sanitize(message.bodyHtml), [message.bodyHtml]);
     const [confirming, setConfirming] = useState(false);
     const name = message.isOwn ? t('discussions.you') : (message.author?.name ?? t('discussions.former_user'));

@@ -26,6 +26,7 @@ import { FieldHeading } from '@/components/fields/field-label';
 import { Button } from '@/components/ui/button';
 import { CalendarMonths } from '@/components/patterns/calendar-months';
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from '@/components/ui/field';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /** One end of a range: the picker of its column, with the props that write the column. */
@@ -53,7 +54,8 @@ export function DateRangePickerField({
     const zone = usePickerZone(start.component);
     const [startParts, changeStart] = usePickerParts(start.component, start.value, start.onChange, zone);
     const [endParts, changeEnd] = usePickerParts(end.component, end.value, end.onChange, zone);
-    const offset = zoneNote(start.component, startParts, zone);
+    const locale = useFormattingLocale();
+    const offset = zoneNote(start.component, startParts, zone, locale);
     const zoneId = offset ? `${start.id}-time-zone` : undefined;
     const helperId = component.helperText ? `${start.id}-range-description` : undefined;
     const legendId = `${start.id}-range`;
@@ -70,6 +72,7 @@ export function DateRangePickerField({
                 {component.label}
             </FieldLegend>
             <DatePicker
+                locale={locale}
                 mode="range"
                 value={range as [string, string] | null}
                 onValueChange={(next) => {

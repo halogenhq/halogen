@@ -191,6 +191,28 @@ async fn each_post_shows_its_authors_name_its_category_and_its_comment_count(app
 }
 
 #[laravel::test]
+async fn a_vietnamese_admin_reads_the_fees_in_vietnamese(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
+    create!(Post::factory() { fee: 2_500_000 }).recycle(&forge).await?;
+
+    // The column carries no locale of its own, so the renderer writes the fee in the page's
+    // formatting locale, the staff member's, as "2.500.000 ₫".
+    let index = app
+        .halogen()
+        .tenant(&forge)
+        .index::<PostResource>()
+        .acting_as_staff(&minh)
+        .await
+        .assert_halogen();
+    index.equals("panel.formattingLocale", "vi");
+    let fee = column(&index, "fee").expect("the fee column");
+    assert_eq!(fee["numeric"], json!({ "currency": "VND" }));
+    index.equals("records.data.0.fee", 2_500_000);
+    Ok(())
+}
+
+#[laravel::test]
 async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: Application) -> laravel::Result<()> {
     let forge = forge().await?;
     let admin = User::factory().has(User::publications, &forge).admin().create().await?;
@@ -216,9 +238,10 @@ async fn only_admins_see_the_fees_which_staff_writers_posts_carry_none_of(app: A
         .assert_halogen();
     let fee = column(&admins, "fee").expect("the fee column");
     assert_eq!(
-        (&fee["numeric"]["currency"], &fee["default"]),
-        (&json!("VND"), &json!(0))
+        (&fee["numeric"], &fee["default"]),
+        (&json!({ "currency": "VND" }), &json!(0))
     );
+    admins.equals("panel.formattingLocale", "en");
     admins
         .assert_can_see_table_records([paid.id])
         .equals("records.data.0.fee", 1_500_000)

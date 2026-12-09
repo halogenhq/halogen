@@ -364,12 +364,13 @@ A text `prefix` or `suffix`, such as `/categories/` ahead of a slug or `₫` aft
 
 ### Masks, suggestions and copying
 
-A mask shapes text while the user types it, and the server validates whatever arrives all the same:
+An amount of money and a shaped text help the user type them, and the server validates whatever arrives all the same:
 
-- `mask(Money { thousands: ',', decimal: '.', precision: 0 })`, on a number column, groups the thousands once the input loses focus, as in `1,250,000`, keeps `precision` digits after the decimal separator, and opens a phone's number keyboard. The input writes the JSON number behind the text, so the column's rules check a number, and the text `"1,250,000"` sent as it is fails as any text in a number field does.
+- `money("VND")`, on a number column, takes an amount of an ISO 4217 currency in the page's formatting locale (see [Panel](panel.md#numbers-and-dates)): the input reads the locale's decimal and grouping separators, as "2.500.000" in Vietnamese or "2,500,000" in English, groups the amount once the input loses focus, shows the currency's symbol where the locale writes it, and opens a phone's number keyboard. It writes the JSON number behind the text, so the column's rules check a number, and text that the locale can't read reaches the server as it was typed and fails as any text in a number field does. Every number input reads the locale's separators the same way.
+- `mask(Money { thousands: ',', decimal: '.', precision: 0 })`, on a number column, groups the thousands with the separators it names whatever the page's locale, once the input loses focus, as in `1,250,000`, and keeps `precision` digits after the decimal separator. It writes the JSON number behind the text, and the text `"1,250,000"` sent as it is fails as any text in a number field does.
 - `mask(Pattern::new("ISSN 9999-9999"))`, on a text column, types the pattern's fixed characters for the user and refuses a character that doesn't fit its place: `9` stands for a digit, `a` for a letter and `*` for either. The server requires the whole text to match.
 
-A mask of the wrong kind fails to compile, since `Money` takes a number column and `Pattern` a text one.
+Each fails to compile on a column of the wrong kind, since `money` and a `Money` mask take a number column and a `Pattern` a text one.
 
 Three more options help the user fill in a text input:
 
@@ -2232,7 +2233,7 @@ A post's fee, grouped as the magazine's invoices write đồng, shows to admins 
 
 ```rust,standalone_crate
 # use app::*;
-use halogen::form::{Checkbox, Form, Money, Select, TextInput, Toggle};
+use halogen::form::{Checkbox, Form, Select, TextInput, Toggle};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, CategoryPolicy, Post, PostPolicy};
@@ -2247,13 +2248,8 @@ impl PostResource {
                 .label("Category")
                 .editable_by(CategoryPolicy::view_any),
             TextInput::new(Post::fee)
-                .mask(Money {
-                    thousands: ',',
-                    decimal: '.',
-                    precision: 0,
-                })
+                .money("VND")
                 .min_value(0)
-                .suffix("₫")
                 .helper_text("What the magazine pays a freelance writer.")
                 .visible_to(PostPolicy::view_fee),
             Toggle::new(Post::published).editable_by(PostPolicy::publish_posts),
@@ -2310,7 +2306,7 @@ A condition on a layout shows and hides every component inside it, as the `Group
 ```rust,standalone_crate
 # use app::*;
 use halogen::Status;
-use halogen::form::{Callout, Form, Group, Money, Select, TextInput, Toggle, field};
+use halogen::form::{Callout, Form, Group, Select, TextInput, Toggle, field};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Meetup, MeetupPolicy, Venue};
@@ -2361,14 +2357,9 @@ impl MeetupResource {
             Select::new(Meetup::paid).boolean().label("Paid entry").default(false),
             // Only a paid meetup has a price, a whole number of thousands of đồng.
             TextInput::new(Meetup::price)
-                .mask(Money {
-                    thousands: ',',
-                    decimal: '.',
-                    precision: 0,
-                })
+                .money("VND")
                 .min_value(10_000)
                 .multiple_of(1_000)
-                .suffix("₫")
                 .required_when(field(Meetup::paid).is_true())
                 .disabled_when(field(Meetup::paid).is_true().not())
                 .prohibited_unless(Meetup::paid, true),

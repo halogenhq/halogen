@@ -145,6 +145,22 @@ impl ChartWidget {
         self
     }
 
+    /// Writes the buckets' dates and the values in the BCP 47 locale `locale`, such as `"vi-VN"`,
+    /// rather than in the page's formatting locale, as for figures that their readers know in one
+    /// country's form. A [`y_axis`](Self::y_axis) format's own `locale` comes first for the values.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`.
+    #[track_caller]
+    pub fn locale(mut self, locale: &str) -> Self {
+        if let Some(problem) = crate::i18n::tag_problem(locale) {
+            panic!("the chart's locale: {problem}");
+        }
+        self.0.locale = Some(locale.to_owned());
+        self
+    }
+
     /// Lets the drawing grow no taller than `pixels`.
     pub fn max_height(mut self, pixels: u32) -> Self {
         self.0.max_height = Some(pixels);
@@ -384,5 +400,17 @@ mod tests {
                 "horizontal": true,
             })
         );
+    }
+
+    #[test]
+    fn a_chart_pins_its_locale() {
+        assert_eq!(data(ChartWidget::line().locale("vi-VN"))["locale"], json!("vi-VN"));
+        assert!(data(ChartWidget::line()).get("locale").is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "the chart's locale: \"vi_VN\" isn't a BCP 47 language tag")]
+    fn a_charts_locale_is_a_language_tag() {
+        let _ = ChartWidget::line().locale("vi_VN");
     }
 }

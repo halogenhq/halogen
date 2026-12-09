@@ -1,4 +1,4 @@
-use halogen::form::{Form, TextInput};
+use halogen::form::{AiAccess, Form, TextInput};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::time::Timestamp;
@@ -19,7 +19,9 @@ pub struct Profile {
 }
 
 /// The logged-in user's profile, which leads the user menu, with the form that changes their password
-/// below it. Add any other column of the user to `Profile`, the form and the update.
+/// below it, and their AI access: the personal access tokens and AI clients that act as them, once
+/// the panel keeps tokens with `.access_tokens::<AccessToken>()`. Add any other column of the user
+/// to `Profile`, the form and the update.
 #[halogen::page(slug = "profile", title = "Profile", policy = AdminPolicy::view_panel)]
 impl {{ page }} {
     fn components(form: Form<Profile>) -> Form<Profile> {
@@ -30,6 +32,7 @@ impl {{ page }} {
                 .label("Current password")
                 .password()
                 .hint("Needed to change your email address."),
+            AiAccess::new(),
         ))
     }
 

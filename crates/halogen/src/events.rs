@@ -46,14 +46,23 @@
 //! | [`EmailChangeReverted`] | The old address's link that undid or blocked a change | `warn` |
 //! | [`ImpersonationStarted`] | A user who began to act as another | `warn` |
 //! | [`ImpersonationStopped`] | A user who stopped acting as another | `info` |
+//! | [`AccessTokenCreated`] | A user created a personal access token | `info` |
+//! | [`AccessTokenRevoked`] | A user, or an admin, revoked a personal access token | `info` |
+//! | [`AiClientAuthorized`] | A user, or an organization's identity provider, granted an AI client access | `info` |
+//! | [`AiClientRevoked`] | A user, or an admin, revoked an AI client's access | `info` |
+//! | [`AiScopeElevated`] | A user granted an AI client scopes it didn't have | `info` |
+//! | [`AiGrantRefused`] | The authorization server refused an identity provider's grant | `warn` |
 //!
 //! They run their listeners as they are dispatched, outside any transaction. A listener that fails
 //! is reported, and the request goes on.
 
 use laravel::event::Event;
 use laravel::queue::Queueable;
+use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+
+use crate::ai::Grant;
 
 /// The hidden [context](laravel::context) value that holds the key of the user a panel request is
 /// for, as JSON. `Authenticate` adds it, so the jobs and workflows that a resource's hooks start
@@ -511,6 +520,172 @@ pub struct PasswordConfirmationFailed {
 impl SecurityEvent for PasswordConfirmationFailed {
     fn log(&self) {
         tracing::warn!(panel = %self.panel, actor = %self.actor, ip = %self.ip, "Panel password confirmation failed");
+    }
+}
+
+/// A user created a personal access token, whose plain text the event never holds. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AccessTokenCreated {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who created the token, and whose it is.
+    pub actor: Value,
+    /// The token's ID.
+    pub token: String,
+    /// The token's name, such as `Claude Code`.
+    pub name: String,
+    /// What the token lets an AI client do.
+    pub grant: Grant,
+    /// When the token stops working.
+    pub expires_at: Timestamp,
+}
+
+impl SecurityEvent for AccessTokenCreated {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            token = %self.token,
+            grant = %self.grant,
+            expires_at = %self.expires_at,
+            "Panel access token created"
+        );
+    }
+}
+
+/// A user revoked one of their personal access tokens, or an admin revoked another user's. Logged at
+/// `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AccessTokenRevoked {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who revoked the token.
+    pub actor: Value,
+    /// The key of the user whose token it was.
+    pub user: Value,
+    /// The token's ID.
+    pub token: String,
+}
+
+impl SecurityEvent for AccessTokenRevoked {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            user = %self.user,
+            token = %self.token,
+            "Panel access token revoked"
+        );
+    }
+}
+
+/// An AI client gained access to a user's account: the user allowed it on the consent page, or an
+/// organization's identity provider granted it, which `issuer` names. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AiClientAuthorized {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user whom the client acts as.
+    pub actor: Value,
+    /// The client's ID, such as the URL of its metadata document.
+    pub client: String,
+    /// What the client may do.
+    pub grant: Grant,
+    /// The identity provider that granted the access, or `None` for the user's consent.
+    pub issuer: Option<String>,
+}
+
+impl SecurityEvent for AiClientAuthorized {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            client = %self.client,
+            grant = %self.grant,
+            issuer = self.issuer.as_deref(),
+            "Panel AI client authorized"
+        );
+    }
+}
+
+/// A user revoked an AI client's access to their account, or an admin revoked it, which revoked the
+/// client's tokens. Logged at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AiClientRevoked {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user who revoked the access.
+    pub actor: Value,
+    /// The key of the user whom the client acted as.
+    pub user: Value,
+    /// The client's ID.
+    pub client: String,
+}
+
+impl SecurityEvent for AiClientRevoked {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            user = %self.user,
+            client = %self.client,
+            "Panel AI client revoked"
+        );
+    }
+}
+
+/// A user granted an AI client scopes that its earlier consent left out, as a step-up asks. Logged
+/// at `info`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AiScopeElevated {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The key of the user whom the client acts as.
+    pub actor: Value,
+    /// The client's ID.
+    pub client: String,
+    /// The scopes that the step-up added.
+    pub added: Grant,
+}
+
+impl SecurityEvent for AiScopeElevated {
+    fn log(&self) {
+        tracing::info!(
+            panel = %self.panel,
+            actor = %self.actor,
+            client = %self.client,
+            added = %self.added,
+            "Panel AI scope elevated"
+        );
+    }
+}
+
+/// The panel's authorization server refused an identity provider's grant for an AI client, and
+/// issued nothing. It carries the reason, never the assertion. Logged at `warn`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Event, Queueable)]
+pub struct AiGrantRefused {
+    /// The path of the panel, such as `/admin`.
+    pub panel: String,
+    /// The issuer that the assertion named, if it could be read.
+    pub issuer: Option<String>,
+    /// The client that presented the assertion.
+    pub client: String,
+    /// Why the grant was refused, such as `the assertion expired`.
+    pub reason: String,
+    /// The client's IP address.
+    pub ip: String,
+}
+
+impl SecurityEvent for AiGrantRefused {
+    fn log(&self) {
+        tracing::warn!(
+            panel = %self.panel,
+            issuer = self.issuer.as_deref(),
+            client = %self.client,
+            reason = %self.reason,
+            ip = %self.ip,
+            "Panel AI grant refused"
+        );
     }
 }
 
