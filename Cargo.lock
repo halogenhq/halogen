@@ -1826,6 +1826,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "halogen-shop"
+version = "0.0.0"
+dependencies = [
+ "halogen",
+ "halogen-react",
+ "laravel-rust",
+ "serde",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
