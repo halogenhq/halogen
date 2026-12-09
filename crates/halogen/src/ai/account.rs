@@ -237,7 +237,7 @@ fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -
         host: (!host.is_empty()).then_some(host),
         logo_url: client.logo_uri.clone(),
         grant: summary(panel, &connected.grant),
-        issuer: None,
+        issuer: connected.issuer.clone(),
         connected_at: connected.connected_at.to_string(),
         last_used_at: None,
     }

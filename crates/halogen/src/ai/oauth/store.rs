@@ -59,14 +59,27 @@ pub struct OAuthClientRow {
     pub is_registered: bool,
 }
 
-/// A client that a user let act as them, as the account page lists it.
+/// What a user lets a client do as them: the scopes that they allowed on the consent page, or that
+/// their organization's identity provider granted the client for them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Consent {
+    /// What the client may do.
+    pub grant: Grant,
+    /// The identity provider that granted it, for a connection that the organization manages, or
+    /// none for the user's own consent.
+    pub issuer: Option<String>,
+}
+
+/// A client connected to a user, as the account page lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConnectedClient {
     /// The client.
     pub client: OAuthClient,
-    /// What the user let it do.
+    /// What the user, or their identity provider, let it do.
     pub grant: Grant,
-    /// When the user first let it in.
+    /// The identity provider that granted it, for a connection that the organization manages.
+    pub issuer: Option<String>,
+    /// When the client was first connected.
     pub connected_at: Timestamp,
 }
 
@@ -187,17 +200,18 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
     /// ID of a new one.
     fn save_client(row: OAuthClientRow) -> impl Future<Output = laravel::Result<OAuthClient>> + Send;
 
-    /// What the user let the client whose row's ID is `client` do, if they let it in.
-    fn consent(user: &U, client: &str) -> impl Future<Output = laravel::Result<Option<Grant>>> + Send;
+    /// What the user lets the client whose row's ID is `client` do, if it is connected to them.
+    fn consent(user: &U, client: &str) -> impl Future<Output = laravel::Result<Option<Consent>>> + Send;
 
-    /// Keeps `grant` as what the user lets the client do, in place of any earlier consent.
-    fn save_consent(user: &U, client: &str, grant: Grant) -> impl Future<Output = laravel::Result<()>> + Send;
+    /// Keeps `consent` as what the user lets the client do, in place of any earlier one.
+    fn save_consent(user: &U, client: &str, consent: Consent) -> impl Future<Output = laravel::Result<()>> + Send;
 
-    /// The clients that the user let in, the newest first.
+    /// The clients connected to the user, the newest first.
     fn consents(user: &U) -> impl Future<Output = laravel::Result<Vec<ConnectedClient>>> + Send;
 
-    /// Forgets the user's consent to the client and revokes the client's tokens of the user. A `404`
-    /// when the user has no consent to the client.
+    /// Forgets the user's consent to the client, then revokes the client's tokens of the user. A
+    /// `404` when the user has no consent to the client. The consent goes first: a token issued
+    /// meanwhile is then either among those revoked or finds no consent once stored, which revokes it.
     fn revoke_consent(user: &U, client: &str) -> impl Future<Output = laravel::Result<()>> + Send;
 
     /// Stores an authorization code of `user`.
@@ -223,6 +237,16 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
     /// Revokes the token whose row's ID is `id`, and returns whether it was active.
     fn revoke_token(id: &str) -> impl Future<Output = laravel::Result<bool>> + Send;
 
+    /// Rotates a refresh token in one transaction: revokes the token whose row's ID is `id` and
+    /// stores `row` as its replacement, of `user`. None, storing nothing, when the token was revoked
+    /// already. Of two requests with one refresh token, one rotates it, and the other's revocation
+    /// of the client's tokens, as a replay asks, always finds the replacement.
+    fn rotate_token(
+        id: &str,
+        user: &U,
+        row: OAuthTokenRow,
+    ) -> impl Future<Output = laravel::Result<Option<OAuthToken>>> + Send;
+
     /// Revokes every token that the client whose row's ID is `client` holds of `user`, as a replayed
     /// refresh token asks.
     fn revoke_tokens(user: &U, client: &str) -> impl Future<Output = laravel::Result<()>> + Send;
@@ -236,8 +260,8 @@ pub trait OAuthStore<U>: Send + Sync + 'static {
 pub(crate) trait UserOAuthStore<U>: Send + Sync {
     fn client<'a>(&self, client_id: &'a str) -> BoxFuture<'a, Option<OAuthClient>>;
     fn save_client(&self, row: OAuthClientRow) -> BoxFuture<'static, OAuthClient>;
-    fn consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, Option<Grant>>;
-    fn save_consent<'a>(&self, user: &'a U, client: &'a str, grant: Grant) -> BoxFuture<'a, ()>;
+    fn consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, Option<Consent>>;
+    fn save_consent<'a>(&self, user: &'a U, client: &'a str, consent: Consent) -> BoxFuture<'a, ()>;
     fn consents<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<ConnectedClient>>;
     fn revoke_consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
     fn create_code<'a>(&self, user: &'a U, row: AuthorizationCodeRow) -> BoxFuture<'a, ()>;
@@ -246,6 +270,7 @@ pub(crate) trait UserOAuthStore<U>: Send + Sync {
     fn find_token<'a>(&self, token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>>;
     fn find_refresh_token<'a>(&self, refresh_token_hash: &'a str) -> BoxFuture<'a, Option<OAuthCredential<U>>>;
     fn revoke_token<'a>(&self, id: &'a str) -> BoxFuture<'a, bool>;
+    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, Option<OAuthToken>>;
     fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()>;
     fn prune(&self, before: Timestamp) -> BoxFuture<'static, u64>;
 }
@@ -261,12 +286,12 @@ impl<S: OAuthStore<U>, U: Sync + 'static> UserOAuthStore<U> for Store<S, U> {
         Box::pin(S::save_client(row))
     }
 
-    fn consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, Option<Grant>> {
+    fn consent<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, Option<Consent>> {
         Box::pin(S::consent(user, client))
     }
 
-    fn save_consent<'a>(&self, user: &'a U, client: &'a str, grant: Grant) -> BoxFuture<'a, ()> {
-        Box::pin(S::save_consent(user, client, grant))
+    fn save_consent<'a>(&self, user: &'a U, client: &'a str, consent: Consent) -> BoxFuture<'a, ()> {
+        Box::pin(S::save_consent(user, client, consent))
     }
 
     fn consents<'a>(&self, user: &'a U) -> BoxFuture<'a, Vec<ConnectedClient>> {
@@ -299,6 +324,10 @@ impl<S: OAuthStore<U>, U: Sync + 'static> UserOAuthStore<U> for Store<S, U> {
 
     fn revoke_token<'a>(&self, id: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(S::revoke_token(id))
+    }
+
+    fn rotate_token<'a>(&self, id: &'a str, user: &'a U, row: OAuthTokenRow) -> BoxFuture<'a, Option<OAuthToken>> {
+        Box::pin(S::rotate_token(id, user, row))
     }
 
     fn revoke_tokens<'a>(&self, user: &'a U, client: &'a str) -> BoxFuture<'a, ()> {

@@ -45,7 +45,14 @@ pub async fn store<U: PanelUser, I: PanelId>(
             .insert(header::RETRY_AFTER, HeaderValue::from(too_many.retry_after().as_secs()));
         return Ok(response);
     }
-    let client = match oauth.known_client(mcp, client_id).await {
+    // An identity provider's grant needs no browser, so a client known by its metadata document may
+    // come to the token endpoint first, which then fetches the document as the authorization
+    // endpoint does.
+    let client = match params.get("grant_type") {
+        Some(JWT_BEARER) => oauth.client(mcp, client_id).await,
+        _ => oauth.known_client(mcp, client_id).await,
+    };
+    let client = match client {
         Ok(client) => client,
         Err(error) => return Ok(error.into_response()),
     };
@@ -97,9 +104,17 @@ pub async fn store<U: PanelUser, I: PanelId>(
                     resource: &resource,
                 };
                 match enterprise::exchange(&panel, oauth.identities(), &asked, &request.ip().to_string()).await? {
-                    Ok(granted) => Ok(oauth
-                        .issue(&granted.user, &client, granted.grant, &granted.resource, true)
-                        .await?),
+                    Ok(granted) => {
+                        oauth
+                            .issue_for_issuer(
+                                &granted.user,
+                                &client,
+                                granted.grant,
+                                &granted.issuer,
+                                &granted.resource,
+                            )
+                            .await
+                    }
                     Err(refusal) => Err(OAuthError::new(refusal.error.as_str(), refusal.reason)),
                 }
             }

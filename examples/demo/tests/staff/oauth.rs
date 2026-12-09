@@ -4,8 +4,10 @@
 //! revocations that stop a client's token at its next call.
 
 use app::admin::profile::ProfilePage;
-use app::models::{OAuthClient, Role, User};
-use halogen::ai::oauth::OAuthStore;
+use std::time::Duration;
+
+use app::models::{OAuthClient, OAuthToken, Role, User};
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OAuthStore, OAuthTokenRow};
 use halogen::ai::{Grant, OAuth};
 use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated};
 use halogen::testing::assert_security_event;
@@ -14,6 +16,7 @@ use laravel::event;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
+use tokio::sync::Notify;
 
 use crate::support::{ActingAsStaff, forge, staff};
 
@@ -407,6 +410,64 @@ async fn a_refresh_token_rotates_and_a_replayed_one_revokes_the_client(app: Appl
         .await
         .assert_status(400)
         .assert_json_path("error", "invalid_scope");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
+    app: Application,
+) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    let original = OAuthToken::first_where(OAuthToken::user_id.eq(linh.id))
+        .await?
+        .expect("the token that the code gave");
+    let rotated = Notify::new();
+
+    // One request rotates the refresh token and holds its transaction open, its replacement stored,
+    // while the same refresh token comes again.
+    let rotation = laravel::db::transaction(async |_| {
+        let replacement = OAuthTokenRow {
+            client: original.oauth_client_id.to_string(),
+            token_hash: "a".repeat(64),
+            refresh_token_hash: Some("b".repeat(64)),
+            grant: original.scopes.0.clone(),
+            resource: MCP.to_owned(),
+            expires_at: laravel::now().timestamp() + ACCESS_TOKEN_LIFETIME,
+            refresh_expires_at: None,
+        };
+        let replacement = <OAuthClient as OAuthStore<User>>::rotate_token(&original.id.to_string(), &linh, replacement)
+            .await?
+            .expect("the first rotation");
+        rotated.notify_one();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        Ok(replacement)
+    });
+    let replay = async {
+        rotated.notified().await;
+        app.post("/admin/oauth/token")
+            .form(json!({
+                "grant_type": "refresh_token",
+                "client_id": client_id,
+                "refresh_token": tokens["refresh_token"],
+                "resource": MCP,
+            }))
+            .await
+    };
+    let (replacement, replay) = tokio::join!(rotation, replay);
+
+    replay.assert_status(400).assert_json_path("error", "invalid_grant");
+    replacement?;
+    let replacement = OAuthToken::first_where(OAuthToken::token_hash.eq("a".repeat(64)))
+        .await?
+        .expect("the replacement's row");
+    assert!(
+        replacement.revoked_at.is_some(),
+        "the replay revokes the replacement that the rotation stored"
+    );
+    call(&app, tokens["access_token"].as_str().unwrap())
+        .await
+        .assert_status(401);
     Ok(())
 }
 

@@ -176,19 +176,20 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
             async fn consent(
                 user: &#user,
                 client: &str,
-            ) -> ::laravel::Result<::core::option::Option<::halogen::ai::Grant>> {
+            ) -> ::laravel::Result<::core::option::Option<#oauth::Consent>> {
                 let consent = #consent_of.first().await?;
-                #ok(consent.map(|consent| consent.scopes.0))
+                #ok(consent.map(|consent| #oauth::Consent { grant: consent.scopes.0, issuer: consent.issuer }))
             }
 
-            async fn save_consent(user: &#user, client: &str, grant: ::halogen::ai::Grant) -> ::laravel::Result<()> {
-                let scopes = ::laravel::db::Json(grant);
+            async fn save_consent(user: &#user, client: &str, consent: #oauth::Consent) -> ::laravel::Result<()> {
+                let scopes = ::laravel::db::Json(consent.grant);
+                let issuer = consent.issuer;
                 if #consent_of.first().await?.is_some() {
-                    ::laravel::model::update!(#consent_of { scopes: scopes }).await?;
+                    ::laravel::model::update!(#consent_of { scopes: scopes, issuer: issuer }).await?;
                 } else {
                     let user_id = #user_key;
                     let oauth_client_id = #client_key;
-                    ::laravel::model::create!(#consents { user_id, oauth_client_id, scopes }).await?;
+                    ::laravel::model::create!(#consents { user_id, oauth_client_id, scopes, issuer }).await?;
                 }
                 #ok(())
             }
@@ -210,6 +211,7 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                         connected.push(#oauth::ConnectedClient {
                             client: to_client(client),
                             grant: row.scopes.0,
+                            issuer: row.issuer,
                             connected_at: row.created_at,
                         });
                     }
@@ -323,6 +325,36 @@ pub fn expand(args: TokenStream, item: TokenStream) -> syn::Result<TokenStream> 
                 )
                 .await?;
                 #ok(revoked > 0)
+            }
+
+            async fn rotate_token(
+                id: &str,
+                user: &#user,
+                row: #oauth::OAuthTokenRow,
+            ) -> ::laravel::Result<::core::option::Option<#oauth::OAuthToken>> {
+                let key = ::halogen::macro_support::parse_key::<<#tokens as ::laravel::model::Model>::Key>(id)?;
+                let meta = <#tokens as ::laravel::model::Model>::META;
+                let connection = match meta.connection {
+                    #some(name) => ::laravel::db::connection(name)?,
+                    #none => ::laravel::db::default_connection()?,
+                };
+                // The revocation's row lock holds a concurrent rotation until the replacement is
+                // committed, which then finds the token revoked.
+                connection
+                    .transaction(async |_| {
+                        let revoked = ::laravel::model::update!(
+                            #tokens::query().filter(#tokens::id.eq(key)).filter(#tokens::revoked_at.is_null()) {
+                                revoked_at: ::laravel::now()
+                            }
+                        )
+                        .await?;
+                        if revoked == 0 {
+                            return #ok(#none);
+                        }
+                        let created = <Self as #oauth::OAuthStore<#user>>::create_token(user, row).await?;
+                        #ok(#some(created))
+                    })
+                    .await
             }
 
             async fn revoke_tokens(user: &#user, client: &str) -> ::laravel::Result<()> {

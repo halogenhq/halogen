@@ -19,6 +19,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("user_id").constrained().cascade_on_delete();
             table.foreign_ulid("oauth_client_id").references("halogen_oauth_clients").cascade_on_delete();
             table.json("scopes");
+            table.string("issuer").nullable();
             table.timestamps();
 
             table.unique(["user_id", "oauth_client_id"]);

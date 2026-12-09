@@ -13,7 +13,12 @@
 //!   bound to the panel's MCP URL, the RFC 8707 `resource` that every request names.
 //! - **Consent:** the panel's consent page, where the user may untick scopes and narrow them to some
 //!   resources. A consent is kept per user and client, so a client asks again only for a scope it
-//!   didn't have, and the account page revokes it with the client's tokens.
+//!   didn't have, and the account page revokes it with the client's tokens. An identity provider's
+//!   grant keeps a consent marked with its issuer, which the account page lists and revokes alike.
+//! - **Revocations hold:** every token stands on a consent. A token is stored first and then checked
+//!   against its consent, which a revocation deletes before it revokes the tokens, and a refresh
+//!   token rotates in one transaction, so that no token issued while a user revokes a client, or
+//!   while a replayed refresh token revokes the client's tokens, stays active.
 //!
 //! The server stands on laravel-rust's public API until the framework ships its own (U37), when the
 //! panel moves to it and this module goes.
@@ -37,8 +42,8 @@ use sha2::{Digest, Sha256};
 pub(crate) use authorization::{AuthorizationError, AuthorizationRequest, PendingAuthorization, redirect_with};
 pub(crate) use metadata::{authorization_server_metadata, protected_resource_metadata};
 pub use store::{
-    AuthorizationCode, AuthorizationCodeRow, ConnectedClient, OAuthClient, OAuthClientRow, OAuthCredential, OAuthStore,
-    OAuthToken, OAuthTokenRow,
+    AuthorizationCode, AuthorizationCodeRow, ConnectedClient, Consent, OAuthClient, OAuthClientRow, OAuthCredential,
+    OAuthStore, OAuthToken, OAuthTokenRow,
 };
 
 use self::client_metadata::ClientMetadataError;
@@ -259,7 +264,8 @@ impl<U: Authenticatable> OAuth<U> {
     }
 
     /// Issues an access token of `user` to `client` for `grant`, bound to `resource`, with a refresh
-    /// token unless `without_refresh_token`, as an identity provider's grant asks.
+    /// token unless `without_refresh_token`. It neither keeps nor checks a consent: the caller, such
+    /// as a test, answers for the connection.
     ///
     /// # Errors
     ///
@@ -272,39 +278,58 @@ impl<U: Authenticatable> OAuth<U> {
         resource: &str,
         without_refresh_token: bool,
     ) -> laravel::Result<TokenResponse> {
-        let now = laravel::now();
-        let access_token = laravel::str::random(SECRET_LENGTH);
-        let refresh_token = (!without_refresh_token).then(|| laravel::str::random(SECRET_LENGTH));
-        let refresh_expires_at = match refresh_token {
-            Some(_) => Some(
-                now.checked_add(REFRESH_TOKEN_DAYS.days())
-                    .map_err(|error| laravel::Error::msg(format!("a refresh token's expiry: {error}")))?
-                    .timestamp(),
-            ),
-            None => None,
-        };
-        let scope = grant.to_string();
-        self.store
-            .create_token(
-                user,
-                OAuthTokenRow {
-                    client: client.id.clone(),
-                    token_hash: hash(&access_token),
-                    refresh_token_hash: refresh_token.as_deref().map(hash),
-                    grant,
-                    resource: resource.to_owned(),
-                    expires_at: now.timestamp() + ACCESS_TOKEN_LIFETIME,
-                    refresh_expires_at,
-                },
-            )
-            .await?;
-        Ok(TokenResponse {
-            access_token,
-            token_type: "Bearer",
-            expires_in: ACCESS_TOKEN_LIFETIME.as_secs(),
-            refresh_token,
-            scope,
-        })
+        let (row, response) = mint(client, grant, resource, without_refresh_token)?;
+        self.store.create_token(user, row).await?;
+        Ok(response)
+    }
+
+    /// Issues an access token of `user` to `client` for an identity provider's grant, without a
+    /// refresh token, and keeps the connection that the account page lists, marked with `issuer`.
+    /// A consent of the user's own to the client stays as it is.
+    pub(crate) async fn issue_for_issuer(
+        &self,
+        user: &U,
+        client: &OAuthClient,
+        grant: Grant,
+        issuer: &str,
+        resource: &str,
+    ) -> Result<TokenResponse, OAuthError> {
+        let earlier = self.store.consent(user, &client.id).await.map_err(server_error)?;
+        if earlier.is_none_or(|earlier| earlier.issuer.is_some()) {
+            let consent = Consent {
+                grant: grant.clone(),
+                issuer: Some(issuer.to_owned()),
+            };
+            self.store
+                .save_consent(user, &client.id, consent)
+                .await
+                .map_err(server_error)?;
+        }
+        let (row, response) = mint(client, grant, resource, true).map_err(server_error)?;
+        let token = self.store.create_token(user, row).await.map_err(server_error)?;
+        self.held(user, client, &token, response).await
+    }
+
+    /// `response`, the answer that issued `token`, once the token is stored: when the consent that
+    /// it stands on is gone, revoked while the token was issued, the token is revoked too.
+    async fn held(
+        &self,
+        user: &U,
+        client: &OAuthClient,
+        token: &OAuthToken,
+        response: TokenResponse,
+    ) -> Result<TokenResponse, OAuthError> {
+        if self
+            .store
+            .consent(user, &client.id)
+            .await
+            .map_err(server_error)?
+            .is_some()
+        {
+            return Ok(response);
+        }
+        self.store.revoke_token(&token.id).await.map_err(server_error)?;
+        Err(OAuthError::invalid_grant("the user revoked the client's access"))
     }
 
     /// The client whose `client_id` a request sends: one known by its metadata document, which the
@@ -353,20 +378,25 @@ impl<U: Authenticatable> OAuth<U> {
         self.store.save_client(row).await
     }
 
-    /// What `user` let the client do before, if they let it in.
+    /// What `user` let the client do before on the consent page, if they let it in. An identity
+    /// provider's grant is no consent of the user's, who still sees the page.
     pub(crate) async fn consent(&self, user: &U, client: &OAuthClient) -> laravel::Result<Option<Grant>> {
-        self.store.consent(user, &client.id).await
+        let consent = self.store.consent(user, &client.id).await?;
+        Ok(consent
+            .filter(|consent| consent.issuer.is_none())
+            .map(|consent| consent.grant))
     }
 
     /// Keeps `grant` among what `user` lets the client do, beside what they let it do before, and
     /// dispatches [`AiClientAuthorized`] for a first consent or [`AiScopeElevated`] for the scopes
-    /// that a step-up adds.
+    /// that a step-up adds. The user's consent takes the place of an identity provider's grant.
     pub(crate) async fn allow(&self, user: &U, client: &OAuthClient, grant: &Grant) -> laravel::Result<()> {
-        let earlier = self.store.consent(user, &client.id).await?;
+        let earlier = self.consent(user, client).await?;
         let actor = serde_json::to_value(user.auth_id())?;
+        let own = |grant: Grant| Consent { grant, issuer: None };
         match earlier {
             None => {
-                self.store.save_consent(user, &client.id, grant.clone()).await?;
+                self.store.save_consent(user, &client.id, own(grant.clone())).await?;
                 events::dispatch_security(AiClientAuthorized {
                     panel: panel(),
                     actor,
@@ -386,7 +416,7 @@ impl<U: Authenticatable> OAuth<U> {
                     return Ok(());
                 }
                 let merged: Grant = earlier.scopes().chain(added.scopes()).cloned().collect();
-                self.store.save_consent(user, &client.id, merged).await?;
+                self.store.save_consent(user, &client.id, own(merged)).await?;
                 events::dispatch_security(AiScopeElevated {
                     panel: panel(),
                     actor,
@@ -458,9 +488,9 @@ impl<U: Authenticatable> OAuth<U> {
                 "the resource isn't the authorization request's",
             ));
         }
-        self.issue(&user, client, row.grant, resource, false)
-            .await
-            .map_err(server_error)
+        let (row, response) = mint(client, row.grant, resource, false).map_err(server_error)?;
+        let token = self.store.create_token(&user, row).await.map_err(server_error)?;
+        self.held(&user, client, &token, response).await
     }
 
     /// Exchanges a refresh token (RFC 6749, section 6), which rotates: the old one stops, and a
@@ -509,16 +539,21 @@ impl<U: Authenticatable> OAuth<U> {
             Some(scope) if !scope.is_empty() => scope,
             _ => token.grant.clone(),
         };
-        if !self.store.revoke_token(&token.id).await.map_err(server_error)? {
+        let (row, response) = mint(client, grant, resource, false).map_err(server_error)?;
+        let Some(rotated) = self
+            .store
+            .rotate_token(&token.id, &user, row)
+            .await
+            .map_err(server_error)?
+        else {
+            // Another request rotated it first, so one of the two replays it.
             self.store
                 .revoke_tokens(&user, &client.id)
                 .await
                 .map_err(server_error)?;
             return Err(OAuthError::invalid_grant("the refresh token was used already"));
-        }
-        self.issue(&user, client, grant, resource, false)
-            .await
-            .map_err(server_error)
+        };
+        self.held(&user, client, &rotated, response).await
     }
 
     /// Revokes the access or refresh token `token` of `client` (RFC 7009). An unknown token, or
@@ -534,6 +569,46 @@ impl<U: Authenticatable> OAuth<U> {
         }
         Ok(())
     }
+}
+
+/// A new token of `client` for `grant`, bound to `resource`: its row to store, which holds its
+/// secrets' hashes alone, and the answer that hands the client the secrets, with a refresh token
+/// unless `without_refresh_token`.
+fn mint(
+    client: &OAuthClient,
+    grant: Grant,
+    resource: &str,
+    without_refresh_token: bool,
+) -> laravel::Result<(OAuthTokenRow, TokenResponse)> {
+    let now = laravel::now();
+    let access_token = laravel::str::random(SECRET_LENGTH);
+    let refresh_token = (!without_refresh_token).then(|| laravel::str::random(SECRET_LENGTH));
+    let refresh_expires_at = match refresh_token {
+        Some(_) => Some(
+            now.checked_add(REFRESH_TOKEN_DAYS.days())
+                .map_err(|error| laravel::Error::msg(format!("a refresh token's expiry: {error}")))?
+                .timestamp(),
+        ),
+        None => None,
+    };
+    let scope = grant.to_string();
+    let row = OAuthTokenRow {
+        client: client.id.clone(),
+        token_hash: hash(&access_token),
+        refresh_token_hash: refresh_token.as_deref().map(hash),
+        grant,
+        resource: resource.to_owned(),
+        expires_at: now.timestamp() + ACCESS_TOKEN_LIFETIME,
+        refresh_expires_at,
+    };
+    let response = TokenResponse {
+        access_token,
+        token_type: "Bearer",
+        expires_in: ACCESS_TOKEN_LIFETIME.as_secs(),
+        refresh_token,
+        scope,
+    };
+    Ok((row, response))
 }
 
 /// The path of the panel that the request is for, which the security events carry.

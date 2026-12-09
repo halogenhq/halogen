@@ -1,26 +1,28 @@
 //! Enterprise-managed authorization, which The Forge doesn't place: its staff and freelancers sign in
 //! with their own passwords or GitHub, and no workforce identity provider decides which AI clients
 //! the newsroom may use. These tests turn it on for their own application through its config section,
-//! with a fixture identity provider whose JWK set the HTTP fakes serve, and exchange its ID-JAGs for
-//! the seeded staff.
+//! with a fixture identity provider whose JWK set the HTTP fakes serve, beside Claude's metadata
+//! document, and exchange its ID-JAGs for the seeded staff, through the OAuth store's links and at the
+//! panel's token endpoint.
 
 use app::admin;
-use app::models::{Role, User};
+use app::admin::profile::ProfilePage;
+use app::models::{OAuthClient, Role, User};
+use halogen::ai::oauth::OAuthStore;
 use halogen::ai::oauth::enterprise::{
-    AssertionRequest, EnterpriseGrant, EnterpriseIdentities, EnterpriseIdentity, EnterpriseIdentityStore, Refusal,
-    RefusalError, exchange,
+    AssertionRequest, EnterpriseGrant, EnterpriseIdentities, JWT_BEARER, Refusal, RefusalError, exchange,
 };
 use halogen::events::{AiClientAuthorized, AiGrantRefused};
 use halogen::testing::prelude::*;
 use jsonwebtoken::jwk::Jwk;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
+use laravel::event;
 use laravel::http::client;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::time::ToSpan;
-use laravel::{cache, event};
 use p256::pkcs8::EncodePrivateKey;
 
-use crate::support::staff;
+use crate::support::{ActingAsStaff, forge, staff};
 
 const ISSUER: &str = "https://forge.okta.example";
 const JWKS_URI: &str = "https://forge.okta.example/oauth2/v1/keys";
@@ -61,10 +63,19 @@ impl IdentityProvider {
         Self { key, jwk }
     }
 
-    /// Serves the identity provider's JWK set, and nothing else.
+    /// Serves the identity provider's JWK set and Claude's metadata document, and nothing else.
     fn serve(&self) -> client::HttpFake {
+        let claude = json!({
+            "client_id": CLAUDE,
+            "client_name": "Claude",
+            "client_uri": "https://claude.ai",
+            "redirect_uris": ["https://claude.ai/api/mcp/auth_callback"],
+            "grant_types": ["authorization_code", "refresh_token", JWT_BEARER],
+            "token_endpoint_auth_method": "none",
+        });
         client::fake()
             .with(JWKS_URI, json!({ "keys": [self.jwk] }))
+            .with(CLAUDE, claude)
             .prevent_stray_requests()
     }
 
@@ -90,36 +101,6 @@ impl IdentityProvider {
     }
 }
 
-/// The links between the identity provider's users and The Forge's, kept in the cache for the test
-/// in place of the OAuth store's table.
-struct Links;
-
-fn link_key(identity: &EnterpriseIdentity) -> String {
-    format!(
-        "enterprise-link:{}|{:?}|{}",
-        identity.issuer, identity.tenant, identity.subject
-    )
-}
-
-impl EnterpriseIdentityStore<User> for Links {
-    async fn find(identity: &EnterpriseIdentity) -> laravel::Result<Option<User>> {
-        match cache::get::<i64>(&link_key(identity)).await? {
-            Some(id) => User::find(id).await,
-            None => Ok(None),
-        }
-    }
-
-    async fn find_verified(email: &str) -> laravel::Result<Option<User>> {
-        Ok(User::first_where(User::email.eq(email))
-            .await?
-            .filter(|user| user.email_verified_at.is_some()))
-    }
-
-    async fn link(identity: &EnterpriseIdentity, user: &User) -> laravel::Result<()> {
-        cache::put(&link_key(identity), user.id, 1.day()).await
-    }
-}
-
 /// Presents `assertion` as Claude at the admin panel's token endpoint.
 async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User>, Refusal>> {
     let request = AssertionRequest {
@@ -130,11 +111,19 @@ async fn present(assertion: &str) -> laravel::Result<Result<EnterpriseGrant<User
     };
     exchange(
         &admin::panel(),
-        &EnterpriseIdentities::of::<Links>(),
+        &EnterpriseIdentities::of::<OAuthClient>(),
         &request,
         "10.0.4.1",
     )
     .await
+}
+
+/// Calls the MCP server with `token`.
+async fn call(app: &Application, token: &str) -> TestResponse {
+    app.post("/admin/mcp")
+        .token(token)
+        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
 }
 
 #[laravel::test(app = with_identity_provider)]
@@ -248,12 +237,66 @@ async fn an_id_jag_for_another_client_is_refused(_app: Application) -> laravel::
     };
     let refusal = exchange(
         &admin::panel(),
-        &EnterpriseIdentities::of::<Links>(),
+        &EnterpriseIdentities::of::<OAuthClient>(),
         &request,
         "10.0.4.1",
     )
     .await?
     .unwrap_err();
     assert_eq!(refusal.reason, "the assertion is for another client");
+    Ok(())
+}
+
+#[laravel::test(app = with_identity_provider)]
+async fn claude_s_first_id_jag_at_the_token_endpoint_connects_it_until_minh_revokes_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let idp = IdentityProvider::new();
+    let _http = idp.serve();
+    let minh = staff(Role::Editor).await?;
+    assert!(<OAuthClient as OAuthStore<User>>::client(CLAUDE).await?.is_none());
+
+    // Claude has never been to the consent page: the token endpoint reads its metadata document.
+    let tokens = app
+        .post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": JWT_BEARER,
+            "client_id": CLAUDE,
+            "assertion": idp.id_jag("1", "00u-minh", &minh.email, "read write:posts"),
+        }))
+        .await;
+    tokens
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_json_path("token_type", "Bearer")
+        .assert_json_path("scope", "read write:posts");
+    let tokens = tokens.json();
+    assert!(
+        tokens.get("refresh_token").is_none(),
+        "the client asks the IdP again instead"
+    );
+    let access_token = tokens["access_token"].as_str().unwrap();
+    call(&app, access_token).await.assert_status(501);
+
+    // Minh's profile lists the connection, marked with the identity provider, and Revoke stops it.
+    let access = app
+        .halogen()
+        .tenant(&forge)
+        .page::<ProfilePage>()
+        .acting_as_staff(&minh)
+        .await
+        .assert_halogen()
+        .ai_access()
+        .expect("the profile shows the AI access");
+    let claude = access.clients.first().expect("the profile lists Claude");
+    assert_eq!(claude.name, "Claude");
+    assert_eq!(claude.issuer.as_deref(), Some(ISSUER));
+    app.delete(format!("{}/{}", access.clients_url, claude.id))
+        .acting_as_staff(&minh)
+        .from("http://localhost/admin/forge/profile")
+        .await
+        .assert_redirect_back();
+    call(&app, access_token).await.assert_status(401);
     Ok(())
 }

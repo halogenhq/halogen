@@ -918,13 +918,14 @@ use laravel::model::model;
 use laravel::str::{ids};
 use laravel::time::Timestamp;
 
-/// What a user lets an OAuth client do as them.
+/// What a user, or their organization's identity provider, lets an OAuth client do as them.
 #[model(table = \"halogen_oauth_consents\")]
 pub struct OAuthConsent {{
     pub id: Ulid,
     pub user_id: {ty},
     pub oauth_client_id: Ulid,
     pub scopes: Json<Grant>,
+    pub issuer: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }}
@@ -1040,6 +1041,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {{
             table.{column}(\"user_id\").constrained().cascade_on_delete();
             table.foreign_ulid(\"oauth_client_id\").references(\"halogen_oauth_clients\").cascade_on_delete();
             table.json(\"scopes\");
+            table.string(\"issuer\").nullable();
             table.timestamps();
 
             table.unique([\"user_id\", \"oauth_client_id\"]);

@@ -792,7 +792,8 @@ pub fn access_token(args: TokenStream, item: TokenStream) -> TokenStream {
 ///
 /// The macro implements `halogen::ai::oauth::OAuthStore<User>` for the model, with typed queries
 /// that filter a user's consents by the user's key and find a code or a token by its SHA-256 alone,
-/// and `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
+/// and that rotate a refresh token in one transaction on the tokens model's connection, and
+/// `halogen::ai::oauth::enterprise::EnterpriseIdentityStore<User>`, which finds the user of an
 /// identity provider's subject by its link, or the first time by a verified email address: the user
 /// model needs an `email` column and `MustVerifyEmail`.
 ///
