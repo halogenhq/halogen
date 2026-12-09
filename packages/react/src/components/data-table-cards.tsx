@@ -126,7 +126,8 @@ export function DataTableCards(props: Props) {
 }
 
 /**
- * A card by the places that its columns take: the title, with its own description on one line, beside the badge, then
+ * A card by the places that its columns take: the title, which breaks a word too long for the card, such as an
+ * uploaded file's name, with its own description on one line, beside the badge, then
  * the description on one line, and the meta on a line of label and value pairs that wraps. A column without a place
  * stays off the card, but the one that holds the record's link, which titles a card whose columns name no title, or
  * else shows among the meta.
@@ -155,7 +156,7 @@ function Placed({
                     {title && (
                         <div
                             data-column={title.name}
-                            className="min-w-0 flex-1 font-medium [&_[data-cell-description]]:line-clamp-1"
+                            className="min-w-0 flex-1 font-medium wrap-anywhere [&_[data-cell-description]]:line-clamp-1"
                         >
                             {cell(title, record)}
                         </div>
