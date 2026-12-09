@@ -65,12 +65,13 @@ Shop has no feature tests: what each field, column and action does is tested in 
 
 ## The guide's samples
 
-`src/docs.rs` lists the pages whose Rust samples compile as doctests of this crate, whose library is `app`. A page joins with a line in its `pages!`, such as `Resources = "crates/halogen/docs/resources.md",`, and each of its samples is then a crate of its own:
+The guide lives in `docs/` at the repository's root, and every page of it compiles its Rust samples as doctests of this crate, whose library is `app`. `src/docs.rs` holds the harness, and each section of the guide has its module in `src/docs/`, such as `src/docs/forms.rs` for `docs/forms/`, so that writers of different sections never edit the same file. A page joins its section's `pages!` with a line such as `TextInput = "docs/forms/text-input.md",`, and each of its samples is then a crate of its own:
 
 - a sample of the reader's code opens its fence with `rust,standalone_crate` and starts with a hidden `# use app::*;`, so that a path such as `crate::models::Product` resolves; a sample that only declares items ends with a hidden `# fn main() {}`;
-- a sample that is a test opens its fence with `rust,no_run,test_harness` and imports from `app::`, as a file under `tests/` does.
+- a sample that is a test opens its fence with `rust,no_run,test_harness` and imports from `app::`, as a file under `tests/` does;
+- a sample of an API that Halogen doesn't build yet opens its fence with `rust,ignore`, and its page's front matter names the roadmap phases it waits on.
 
-`cargo test -p halogen-shop --doc` compiles every listed page's samples, and a filter such as `--doc Resources` one page's.
+A fence names its file in rustdoc's attribute block, as `rust,standalone_crate {title="src/admin/resources/products.rs"}`. `cargo test -p halogen-shop --doc` compiles every page's samples, a filter such as `--doc forms::` one section's, and `--doc forms::TextInput` one page's. `cargo test -p halogen --test docs` checks that every page is attached and that only samples of unbuilt phases are ignored.
 
 ## Layout
 
@@ -80,4 +81,4 @@ Shop has no feature tests: what each field, column and action does is tested in 
 - `database/migrations/` and `database/seeders/`: the schema and the seed.
 - `public/`: the brand's logo, in light and dark, and its favicon.
 - `src/testing.rs`: the tests' setup.
-- `src/docs.rs`: the guide's compile harness.
+- `src/docs.rs` and `src/docs/`: the guide's compile harness, one module per section of `docs/`.
