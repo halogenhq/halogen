@@ -200,7 +200,8 @@ Each run cleans every panel of the application, and deletes:
 - the uploads that nothing took within a day;
 - the files of exports and imports older than the exports retention, with the record of the rows that those imports wrote;
 - the [activity log](activity-log.md#retention)'s entries older than its retention, for a panel that sets one with `activity_log_retention`. Without it, the log keeps every entry;
-- the drafts of [collaborative fields](panel.md#working-together) that nobody edited for a while.
+- the drafts of [collaborative fields](panel.md#working-together) that nobody edited for a while;
+- the personal access tokens that expired or were revoked more than a day ago, for a panel that keeps them with `access_tokens::<AccessToken>()`, whose model and migration `halogen:install --ai` writes.
 
 A file that can't be deleted is reported, and the next run tries it again.
 

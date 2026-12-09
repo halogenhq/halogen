@@ -75,8 +75,14 @@ imagesize = { version = "0.15.0", default-features = false, features = ["bmp", "
 totp-rs = { version = "6.0.0", default-features = false, features = ["std", "otpauth", "gen_secret"] }
 # Email authentication's codes, from the OS's secure random source.
 getrandom = "0.4.4"
-# Hashes the session's ID into the cache keys of a challenge's state, so the cache never holds it.
+# Hashes the session's ID into the cache keys of a challenge's state, so the cache never holds it, and the secret
+# of a personal access token, which its table holds as the hash's hex.
 sha2 = "0.11.3"
+hex = "0.4.3"
+# Compares a personal access token's hash with the stored one in constant time.
+subtle = "2.6.1"
+# The CRC32 that ends a personal access token, which secret scanners check offline.
+crc32fast = "1.5.6"
 # Passkeys (WebAuthn): the ceremonies' state lives in the cache between their two requests.
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.

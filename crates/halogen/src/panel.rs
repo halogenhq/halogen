@@ -20,6 +20,7 @@ use serde::Serialize;
 use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
+use crate::ai::{AccessTokenStore, AccessTokens};
 use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
@@ -212,6 +213,8 @@ pub struct AnyPanel<U> {
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
     /// The collaborative fields' drafts, which [`collaboration_drafts`](Panel::collaboration_drafts) keeps.
     pub(crate) collaboration_drafts: Option<Drafts>,
+    /// The users' personal access tokens, which [`access_tokens`](Panel::access_tokens) keeps.
+    pub(crate) access_tokens: Option<AccessTokens<U>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -372,6 +375,7 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
             collaboration_drafts: None,
+            access_tokens: None,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -1608,6 +1612,14 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Keeps the users' personal access tokens, with which AI clients act as them, in the table of the
+    /// model `S`, which `#[halogen::access_token]` declares and `halogen:install --ai` writes.
+    /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.
+    pub fn access_tokens<S: AccessTokenStore<U>>(mut self) -> Self {
+        self.access_tokens = Some(AccessTokens::of::<S>());
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -2444,6 +2456,7 @@ impl<U> Clone for AnyPanel<U> {
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
             collaboration_drafts: self.collaboration_drafts.clone(),
+            access_tokens: self.access_tokens.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),
