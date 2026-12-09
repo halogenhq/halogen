@@ -1,7 +1,7 @@
 use laravel::auth::{Access, policy};
 use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
-use laravel::time::{Timestamp, ToSpan};
+use laravel::time::{Timestamp, ToSpan, civil};
 use serde::{Deserialize, Serialize};
 
 use crate::models::{Customer, Product, User};
@@ -50,6 +50,34 @@ impl OrderStatus {
     }
 }
 
+/// How an order reaches its customer.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasIcon,
+    halogen::HasDescription,
+    halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ShippingMethod {
+    #[icon(Truck)]
+    #[description("3 to 5 business days.")]
+    Standard,
+    #[icon(Zap)]
+    #[description("The next business day, for orders placed by 2 pm.")]
+    Express,
+    #[icon(Store)]
+    #[description("The customer collects it from the shop's counter.")]
+    Pickup,
+}
+
 /// A customer's order, found by its number in URLs, as in `/admin/orders/10263/edit`.
 #[model(route_key = "number")]
 pub struct Order {
@@ -70,11 +98,22 @@ pub struct Order {
     /// Counts the order's saves, so that two of the team saving it within the same second conflict.
     #[default]
     pub lock_version: i64,
+    #[default]
+    pub shipping_method: ShippingMethod,
+    /// Whether the order ships wrapped, without its prices on the packing slip.
+    #[default]
+    pub gift_wrap: bool,
+    /// The time of day the customer asked the courier to come after.
+    pub deliver_after: Option<civil::Time>,
+    /// The member of the team who took the order by phone, or none for an order from the store.
+    pub user_id: Option<i64>,
 
     #[belongs_to]
     pub customer: BelongsTo<Customer>,
     #[has_many]
     pub items: HasMany<OrderItem>,
+    #[belongs_to]
+    pub user: BelongsTo<Option<User>>,
 }
 
 halogen::columns!(Order);

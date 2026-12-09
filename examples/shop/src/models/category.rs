@@ -14,6 +14,10 @@ pub struct Category {
     pub slug: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// The shelf's accent on the store, as CSS hex.
+    pub color: Option<String>,
+    /// The path of the shelf's banner on the `public` disk.
+    pub image: Option<String>,
 
     #[belongs_to(foreign_key = "parent_id")]
     pub parent: BelongsTo<Option<Category>>,

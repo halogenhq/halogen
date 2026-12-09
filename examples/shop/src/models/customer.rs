@@ -1,8 +1,38 @@
 use laravel::auth::{Access, policy};
+use laravel::db::Json;
 use laravel::model::{Faker, HasMany, IntoCreate, create, factory, model};
-use laravel::time::Timestamp;
+use laravel::time::{Timestamp, civil};
+use serde::{Deserialize, Serialize};
 
 use crate::models::{Order, User};
+
+/// An email that the shop sends to the customers who asked for it.
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    PartialEq,
+    Eq,
+    Serialize,
+    Deserialize,
+    laravel::Enum,
+    halogen::HasLabel,
+    halogen::HasIcon,
+    halogen::HasDescription,
+    halogen::HasOptions,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum Newsletter {
+    #[icon(Sparkles)]
+    #[description("The products added to the catalog each week.")]
+    NewArrivals,
+    #[icon(BadgePercent)]
+    #[description("Sales and coupons, a few times a month.")]
+    Offers,
+    #[icon(PackageCheck)]
+    #[description("A product the customer looked at is in stock again.")]
+    BackInStock,
+}
 
 /// Someone who buys from the shop.
 #[model]
@@ -18,6 +48,13 @@ pub struct Customer {
     pub updated_at: Timestamp,
     /// When an admin deleted the customer, who stays in the trash, with their orders, until restored.
     pub deleted_at: Option<Timestamp>,
+    /// The day the shop sends the customer a birthday coupon.
+    pub birthday: Option<civil::Date>,
+    /// The emails the customer asked for.
+    pub newsletters: Option<Json<Vec<Newsletter>>>,
+    /// The percentage off every order, for a loyal customer.
+    #[default]
+    pub discount: i32,
 
     #[has_many]
     pub orders: HasMany<Order>,
