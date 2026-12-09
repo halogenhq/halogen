@@ -267,6 +267,30 @@ async fn an_export_writes_the_columns_that_the_user_sees_as_the_list_shows_them(
 }
 
 #[laravel::test]
+async fn a_vietnamese_admins_export_keeps_the_fee_a_number(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let minh = create!(User::factory().has(User::publications, &forge).admin() { locale: "vi" }).await?;
+    create!(Post::factory() { fee: Some(2_500_000) })
+        .recycle(&forge)
+        .await?;
+
+    // The list writes the fee as "2.500.000 ₫" for Minh, and the file as the number, which a
+    // spreadsheet shows in its own locale.
+    let file = rows(
+        &app.halogen()
+            .tenant(&forge)
+            .export::<PostResource>()
+            .acting_as_staff(&minh)
+            .follow_redirects()
+            .await
+            .assert_ok()
+            .text(),
+    );
+    assert_eq!(column(&file, "Fee (VND)"), ["2500000"]);
+    Ok(())
+}
+
+#[laravel::test]
 async fn a_partner_picks_the_columns_of_their_file_with_the_author_tags_and_comment_count(
     app: Application,
 ) -> laravel::Result<()> {

@@ -61,6 +61,7 @@ beforeEach(() => {
         panel: {
             path: '/admin',
             locale: 'en',
+            formattingLocale: 'en',
             timezone: 'UTC',
             brandName: 'The Forge',
             loginField: 'email',

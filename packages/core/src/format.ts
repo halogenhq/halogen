@@ -11,7 +11,7 @@ const units: [Intl.RelativeTimeFormatUnit, number][] = [
 ];
 
 /**
- * A number in `panelLocale`, the panel's, or in the format's own `locale`, with `decimalPlaces` digits after the
+ * A number in `panelLocale`, the page's formatting locale (`panel.formattingLocale`), or in the format's own `locale`, with `decimalPlaces` digits after the
  * separator, or an amount of money in `currency`, as in "€1,234.50", after it is divided by `divideBy`, as an amount in
  * cents is by 100. A `compact` number shows in its short form, as in "1.2K". A decimal column's value may arrive as a
  * string. Null when the value isn't a number. Every number of the panel goes through it, so that a form, a card, a
@@ -53,21 +53,28 @@ function shifted(text: string, divisor: number): string | null {
 export type FormattedDate = { text: string; machine: string; full: string };
 
 /**
- * Where and how a date shows: in the IANA `timeZone`, or else the browser's; its date and its time at the lengths of
- * `dateStyle`, medium unless told otherwise, and `timeStyle`, short unless told otherwise; and how long ago from `now`.
+ * Where and how a date shows: in the BCP 47 `locale`, or else the browser's; in the IANA `timeZone`, or else the
+ * browser's; its date and its time at the lengths of `dateStyle`, medium unless told otherwise, and `timeStyle`, short
+ * unless told otherwise; and how long ago from `now`.
  */
-export type DateOptions = { timeZone?: string; now?: number; dateStyle?: DateStyle; timeStyle?: DateStyle };
+export type DateOptions = {
+    locale?: string;
+    timeZone?: string;
+    now?: number;
+    dateStyle?: DateStyle;
+    timeStyle?: DateStyle;
+};
 
 /**
- * A timestamp, a calendar date such as `2026-03-04`, or a wall time such as `2026-03-04T09:30:00`, in `format`, in the
- * viewer's locale. A timestamp shows in `timeZone`: pass the panel's, its own or the user's, which the shared
- * `panel.timezone` holds, so that a host's component shows a moment as the panel's columns do. Null when the text isn't
- * one.
+ * A timestamp, a calendar date such as `2026-03-04`, or a wall time such as `2026-03-04T09:30:00`, in `format`, in
+ * `locale`. Pass the page's formatting locale, `panel.formattingLocale`, and its time zone, `panel.timezone`, the
+ * panel's, a column's own or the user's, so that a host's component shows a moment as the panel's columns do. Null when
+ * the text isn't one.
  */
 export function formatDate(
     format: DateFormat,
     text: string,
-    { timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions = {},
+    { locale, timeZone, now = Date.now(), dateStyle = 'medium', timeStyle = 'short' }: DateOptions = {},
 ): FormattedDate | null {
     // A calendar date and a wall time have no time zone: they show the day and the time they name, which they hold as
     // UTC and show in UTC, whatever the browser's zone and the panel's.
@@ -81,13 +88,13 @@ export function formatDate(
         dateTime: { dateStyle, timeStyle },
         time: { timeStyle },
     } satisfies Record<Exclude<DateFormat, 'since'>, Intl.DateTimeFormatOptions>;
-    const full = date.toLocaleString(undefined, {
+    const full = date.toLocaleString(locale, {
         ...(calendar ? { dateStyle: 'medium' } : { dateStyle: 'medium', timeStyle: 'short' }),
         ...zone,
     });
     const machine = calendar || wall ? text : date.toISOString();
-    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now), machine, full };
-    return { text: date.toLocaleString(undefined, { ...styles[format], ...zone }), machine, full };
+    if (format === 'since') return { text: since(wall ? inZone(date, timeZone) : date, now, locale), machine, full };
+    return { text: date.toLocaleString(locale, { ...styles[format], ...zone }), machine, full };
 }
 
 /**
@@ -103,11 +110,11 @@ function inZone(wall: Date, timeZone?: string): Date {
     return new Date(wall.getTime() - offset * 60_000);
 }
 
-/** "3 days ago" or "in 2 hours", in the largest unit that fits. */
-function since(date: Date, now: number) {
+/** "3 days ago" or "in 2 hours", in the largest unit that fits, in `locale`. */
+function since(date: Date, now: number, locale?: string) {
     const seconds = Math.round((date.getTime() - now) / 1000);
     const [unit, size] = units.find(([, size]) => Math.abs(seconds) >= size) ?? units[units.length - 1];
-    return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(Math.round(seconds / size), unit);
 }
 
 /**

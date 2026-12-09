@@ -112,6 +112,11 @@ All notable changes to this project are documented in this file. The format foll
   - The tenant menu heads the sidebar: the current tenant, a switcher loaded on open and searchable from 10 tenants, the host's items, the profile, Billing and registration links, and the `TenantMenuBefore` and `TenantMenuAfter` render hooks. The schema carries `panel.tenant` and the optional `tenants` shared prop, and `@halogenhq/core/tenant-menu` holds the menu's logic. A link to another origin, such as another tenant's host with a tenant domain, loads its page in full, and `GET {panel}` sends an Inertia visit to the default tenant's host through `inertia::location`.
   - Realtime keeps to the tenant: a panel with tenants names its channels after the tenant's segment, as `halogen.admin.forge.posts`, broadcasts each write on its tenant's channels alone (`RecordsChanged::tenant`), and authorizes them at `POST {panel}/{tenant}/broadcasting/auth`, under the tenant that the path identifies and that the user belongs to. The panel's own endpoint authorizes the user's channel alone.
   - A discussion's notification and its email reach a user who still belongs to the tenant that the message was posted under (`DiscussionDelivery::tenant`), and lead under it; mentions and replies offer that tenant's members alone.
+- **Locale-aware numbers and right-to-left layouts (P35)**
+  - `Panel::formatting_locale("vi-VN")` and `formatting_locale_using(|request, user| ..)` write numbers, amounts of money and dates in a BCP 47 locale apart from the catalog's, the request's locale unless set; the page shares it as `panel.formattingLocale`, `halogen::i18n::formatting_locale()` reads it and `@halogenhq/react` exports `useFormattingLocale`. A malformed tag fails the boot.
+  - `locale(..)` on `TextEntry`, `Stat` and `ChartWidget`, as on `TextColumn`, pins one value's locale wherever it shows.
+  - `TextInput::money("VND")` takes an amount of money in the formatting locale, with its separators and the currency's symbol where the locale writes it, and a number column's input reads the locale's separators too; text that the locale can't read reaches the server as typed and fails as a field error.
+  - A catalog whose `layout.direction` is `rtl` lays the panel out from right to left: the sidebar at the inline start, menus, popovers and toasts on logical sides, and mirrored arrows and chevrons. The renderer's `components/ui` come from shadcn's CLI with `rtl: true`.
 
 ### Changed
 
@@ -134,7 +139,7 @@ All notable changes to this project are documented in this file. The format foll
 - **A page's header fills one primary action** and outlines the others, which move into a "More" menu as they stop fitting, with destructive actions at its end.
 - **An action's modal takes its width from the schema,** medium for a confirmation or a slide-over and twice extra large with fields, content or footer actions, and shows as a bottom sheet below the window's `sm`. `modal_icon` defaults to a warning on a danger action alone, and `modal_icon_color` to the action's color.
 - **A number input over a column that isn't an `Option` is required** wherever its page writes it without a default.
-- **Numbers show in the panel's locale** rather than the browser's.
+- **Numbers and dates show in the request's formatting locale** rather than the browser's, and a number column's input is a text input that reads the locale's separators.
 - **A page's form and View page draw in cards,** a section on its own and the fields between sections together, the table of contents marks the section in view, and read-only and disabled inputs look apart.
 - **The panel is comfortable by default,** with 36 px controls, and the user menu is the avatar at the end of the bar above the page unless `user_menu_position(UserMenuPosition::Sidebar)`.
 - **The column manager, the filters' modal, the export and import dialogs, the saved view's dialog, the shortcut sheet and a relation manager's form** show as a bottom sheet below the window's `sm`, as an action's modal does.

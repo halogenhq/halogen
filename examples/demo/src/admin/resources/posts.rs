@@ -28,7 +28,6 @@ use laravel::time::{Timestamp, civil};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::admin::DONG;
 use crate::admin::actions::{
     ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SubmitForReview,
     SyncPartnerFeed, add_comment, open_original, preview_post,
@@ -357,10 +356,10 @@ impl PostResource {
                         .min_value(1)
                         .max_value(600)
                         .suffix("min"),
+                    // Đồng, read and grouped as the staff member's language writes them.
                     TextInput::new(Post::fee)
-                        .mask(DONG)
+                        .money("VND")
                         .min_value(0)
-                        .suffix("₫")
                         .helper_text("What the magazine pays a freelance writer.")
                         .visible_to(PostPolicy::view_fee),
                     TextEntry::new(Post::created_at)
@@ -570,11 +569,10 @@ impl PostResource {
                     .tooltip("Counted from the content")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
-                // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
-                // the fee reads as its writers' invoices write it.
+                // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
+                // language writes đồng.
                 TextColumn::new(Post::fee)
                     .money("VND")
-                    .locale("vi-VN")
                     .default(0)
                     .visible_when(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),

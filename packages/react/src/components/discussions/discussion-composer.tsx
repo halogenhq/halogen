@@ -149,7 +149,7 @@ export function DiscussionComposer({
                     id={listId}
                     role="listbox"
                     aria-label={t('discussions.mentions.label')}
-                    className="absolute bottom-full left-0 z-10 mb-1 max-h-56 w-full overflow-y-auto rounded-md border bg-popover p-1 text-sm shadow-md"
+                    className="absolute bottom-full start-0 z-10 mb-1 max-h-56 w-full overflow-y-auto rounded-md border bg-popover p-1 text-sm shadow-md"
                 >
                     {options.length === 0 ? (
                         <li

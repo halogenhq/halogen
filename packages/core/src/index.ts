@@ -15,8 +15,9 @@
  * `@halogenhq/core/sortable`, a table's filters and their form are `@halogenhq/core/filters`, a date filter's presets
  * and range ends are `@halogenhq/core/date-filter`, the rules of a table's query builder are
  * `@halogenhq/core/query-builder`, the cards of a page's form or infolist are `@halogenhq/core/page-cards`, the search
- * of the tenant menu is `@halogenhq/core/tenant-menu`, and a page's discussion, its threads, mentions and unread
- * messages, is `@halogenhq/core/discussions`.
+ * of the tenant menu is `@halogenhq/core/tenant-menu`, how a number input reads and shows a number in the page's
+ * locale is `@halogenhq/core/number-input`, and a page's discussion, its threads, mentions and unread messages, is
+ * `@halogenhq/core/discussions`.
  */
 
 export * from './schema.gen';

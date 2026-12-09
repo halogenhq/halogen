@@ -1550,6 +1550,12 @@ locale: string,
  */
 timezone: string,
 /**
+ * The BCP 47 tag of the locale that the page writes its numbers, amounts of money and dates in,
+ * and its number inputs read typed numbers in, such as `vi` or `en-GB`: the page's `locale`
+ * unless the panel sets another, whatever the browser's.
+ */
+formattingLocale: string,
+/**
  * The sidebar: the links to the resources the current user can view, in groups. The browser
  * keeps it from page to page, so a visit from a page that has it leaves it out.
  */
@@ -2833,6 +2839,11 @@ horizontal?: boolean,
  */
 yAxis?: NumberFormat | null,
 /**
+ * The BCP 47 locale that writes the buckets' dates and the values, as in `"vi-VN"`, rather
+ * than the page's formatting locale. The value axis's own `locale` comes first.
+ */
+locale?: string | null,
+/**
  * The tallest the drawing grows, in pixels.
  */
 maxHeight?: number | null,
@@ -3605,6 +3616,12 @@ datalist?: Array<string>,
  * The mask that the input shows its value through, which the value itself doesn't hold.
  */
 mask?: Mask | null,
+/**
+ * The ISO 4217 code of the currency of a money input, as in `"VND"`. The input reads and
+ * groups the amount in the page's formatting locale, with the currency's decimal places, shows
+ * the currency's symbol where the locale writes it, and keeps a JSON number.
+ */
+currency?: string | null,
 /**
  * Whether a button beside the input copies its value to the clipboard.
  */

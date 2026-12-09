@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDatabaseNotifications } from '@/hooks/use-database-notifications';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 import { useIsWriting } from '@/lib/writes';
 
@@ -116,7 +116,10 @@ function Item({ stored, panelPath, onMark, onRemove, onAction, onClose }: ItemPr
     const t = useTranslator();
     const title = useId();
     const { notification, readAt } = stored;
-    const date = formatDate('since', stored.createdAt, { timeZone: useTimeZone() });
+    const date = formatDate('since', stored.createdAt, {
+        locale: useFormattingLocale(),
+        timeZone: useTimeZone(),
+    });
 
     return (
         <li className={cn('flex gap-3 border-b px-4 py-3', !readAt && 'bg-muted/50')}>

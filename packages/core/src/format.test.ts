@@ -66,6 +66,15 @@ describe('formatNumber', () => {
 });
 
 describe('formatDate', () => {
+    it('writes a date in the locale it is given, whatever the browser’s', () => {
+        const date = formatDate('date', '2026-03-04', { locale: 'vi' });
+        expect(date?.text).toBe(new Date('2026-03-04').toLocaleString('vi', { dateStyle: 'medium', timeZone: 'UTC' }));
+        const now = Date.parse('2026-03-04T12:00:00Z');
+        expect(formatDate('since', '2026-03-01T12:00:00Z', { locale: 'vi', now })?.text).toBe(
+            new Intl.RelativeTimeFormat('vi', { numeric: 'auto' }).format(-3, 'day'),
+        );
+    });
+
     it('shows a calendar date as the day it names', () => {
         const date = formatDate('date', '2026-03-04');
         expect(date?.machine).toBe('2026-03-04');

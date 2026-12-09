@@ -228,6 +228,10 @@ pub struct AnyPanel<U> {
     /// [`timezone`](Panel::timezone) sets.
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
+    /// The BCP 47 locale that numbers and dates are written in, apart from the catalog's, which
+    /// [`formatting_locale`](Panel::formatting_locale) sets.
+    pub(crate) formatting_locale: Option<Cow<'static, str>>,
+    pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
     /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Panel::login_rate_limit) sets.
@@ -385,6 +389,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
             timezone_resolver: None,
+            formatting_locale: None,
+            formatting_locale_resolver: None,
             checks: BootChecks::default(),
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
@@ -983,6 +989,41 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
         self.timezone_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Writes numbers, amounts of money and dates in the BCP 47 locale `locale`, such as `vi-VN`,
+    /// apart from the locale of the panel's messages, as for a panel in English whose staff read
+    /// Vietnamese numbers. Without it, a request writes them in its own locale, so that a `vi`
+    /// request shows a fee as "2.500.000 ₫" and an `en` one as "₫2,500,000". The renderer passes it
+    /// to every `Intl.NumberFormat` and `Intl.DateTimeFormat`, the number inputs read typed numbers
+    /// in it, and a column, an entry, a stat or a chart may pin its own with `locale(..)`. Dates keep
+    /// the panel's [`timezone`](Self::timezone). A host's code reads the request's with
+    /// [`halogen::i18n::formatting_locale()`](crate::i18n::formatting_locale).
+    ///
+    /// The panel fails to boot when `locale` isn't a BCP 47 language tag, such as `vi_VN`.
+    pub fn formatting_locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        let locale = locale.into();
+        if let Some(problem) = i18n::tag_problem(&locale) {
+            self.checks.problem(format!("the panel's formatting locale: {problem}"));
+        }
+        self.formatting_locale = Some(locale);
+        self
+    }
+
+    /// Picks each request's formatting locale, such as from the user's settings. A request whose
+    /// locale is `None`, or isn't a BCP 47 language tag, gets the panel's
+    /// [`formatting_locale`](Self::formatting_locale), or else the request's locale.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .formatting_locale_using(|_request, user: Option<&User>| user.and_then(|user| user.number_locale.clone()))
+    /// ```
+    pub fn formatting_locale_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
+    {
+        self.formatting_locale_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -2002,6 +2043,19 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         Ok(self.timezone.to_string())
     }
 
+    /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
+    /// [`formatting_locale_using`](Self::formatting_locale_using) picks, when it is a language tag,
+    /// or else the panel's, or else `locale`.
+    pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
+        if let Some(resolve) = &self.formatting_locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(tag) = resolve(request, user.as_ref()).filter(|tag| i18n::tag_problem(tag).is_none()) {
+                return Ok(tag);
+            }
+        }
+        Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
+    }
+
     /// The panel's name, which its registration gives it.
     /// The asset modules that the page loads: those of the panel's renderer, and the custom-element
     /// modules. A plugin's module for another renderer is left out, and so is a host's, which fails
@@ -2466,6 +2520,8 @@ impl<U> Clone for AnyPanel<U> {
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),
             timezone_resolver: self.timezone_resolver.clone(),
+            formatting_locale: self.formatting_locale.clone(),
+            formatting_locale_resolver: self.formatting_locale_resolver.clone(),
             checks: self.checks.clone(),
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,

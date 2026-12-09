@@ -67,11 +67,11 @@ export function groupId(group: RecordGroup): string {
 }
 
 /**
- * What a group's row says: its title, a day of a date group in the viewer's locale, or the catalog's word for the
- * records without a value.
+ * What a group's row says: its title, a day of a date group in `locale`, the page's formatting locale, or the
+ * catalog's word for the records without a value.
  */
-export function groupTitle(group: RecordGroup, spec: TableGroup | undefined, t: Translator): string {
+export function groupTitle(group: RecordGroup, spec: TableGroup | undefined, t: Translator, locale: string): string {
     if (group.title === null) return t('table.group.blank');
     if (!spec?.date) return group.title;
-    return formatDate('date', group.title, { dateStyle: 'full' })?.text ?? group.title;
+    return formatDate('date', group.title, { locale, dateStyle: 'full' })?.text ?? group.title;
 }

@@ -15,7 +15,7 @@ import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { copyText } from '@/lib/clipboard';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -35,6 +35,7 @@ const instant = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 export function TextEntryContent({ component, value }: { component: TextEntry; value: unknown }) {
     const t = useTranslator();
     const timeZone = useTimeZone();
+    const locale = useFormattingLocale();
     const [expanded, setExpanded] = useState(false);
     const items = (
         typeof value === 'string' && component.separator
@@ -115,6 +116,7 @@ export function TextEntryContent({ component, value }: { component: TextEntry; v
     const moment = component.dateTooltip && typeof items[0] === 'string' ? items[0] : undefined;
     const dateTooltip = moment
         ? formatDate(component.dateTooltip!, moment, {
+              locale,
               timeZone: component.timezone ?? timeZone,
               dateStyle: component.dateStyle ?? undefined,
               timeStyle: component.timeStyle ?? undefined,

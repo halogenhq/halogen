@@ -8,13 +8,13 @@ import {
     type WidgetEmptyState,
 } from '@halogenhq/core';
 import { comparisonChange } from '@halogenhq/core/chart';
-import { Link, usePage } from '@inertiajs/react';
+import { Link } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChartNoAxesColumnIcon } from 'lucide-react';
 import { Icon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { useLocale } from '@/lib/format';
+import { useFormattingLocale } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -33,7 +33,7 @@ export function StatsOverviewWidget({ data }: { data: StatsOverview }) {
 }
 
 function StatCard({ stat }: { stat: Stat }) {
-    const locale = useLocale();
+    const locale = useFormattingLocale();
     const value = typeof stat.value === 'number' ? formatNumber(stat.value, stat.numeric ?? {}, locale) : stat.value;
     const descriptionColor = stat.descriptionColor ?? stat.color;
     const content = (
@@ -79,7 +79,7 @@ function StatCard({ stat }: { stat: Stat }) {
 /** How the stat compares with its previous period, as "+12% vs the previous 30 days", colored by which way it went. */
 function Comparison({ comparison }: { comparison: StatComparison }) {
     const t = useTranslator();
-    const change = comparisonChange(comparison, usePage().props.panel.locale);
+    const change = comparisonChange(comparison, useFormattingLocale());
     if (!change) return null;
     const color = { up: 'success', down: 'danger', flat: null } as const;
     const icon = { up: 'trending-up', down: 'trending-down', flat: null } as const;

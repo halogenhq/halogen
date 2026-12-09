@@ -237,10 +237,3 @@ pub fn panel() -> Panel<User> {
         // checks of `halogen:doctor`.
         .readiness_route()
 }
-
-/// How the forms show đồng: grouped by thousands and without a fraction, as the magazine's invoices write them.
-pub const DONG: halogen::form::Money = halogen::form::Money {
-    thousands: ',',
-    decimal: '.',
-    precision: 0,
-};

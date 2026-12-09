@@ -178,11 +178,10 @@ impl PostResource {
                     .tooltip("Counted from the content")
                     .visible_from(ContainerSize::Xl3)
                     .toggleable_hidden_by_default(),
-                // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
-                // the fee reads as its writers' invoices write it. Only admins see pay.
+                // Staff writers' posts carry no fee, and show 0 ₫, written as the staff member's
+                // language writes đồng. Only admins see pay.
                 TextColumn::new(Post::fee)
                     .money("VND")
-                    .locale("vi-VN")
                     .default(0)
                     .visible_when(PostPolicy::view_fee),
                 TextColumn::count(Post::comments).label("Comments").numeric(0),
@@ -214,7 +213,7 @@ A calendar date or a wall time, `civil::Date` or `civil::DateTime`, has no zone 
 `numeric(2)` shows a number with that many decimals in the panel's locale (see [Languages](panel.md#languages)), so a number reads alike in a form, a column, a card and a widget, whatever the viewer's browser. `money("VND")` shows it as an amount of that ISO 4217 currency, with as many decimals as the currency uses unless `numeric` sets another number. A currency code that isn't three letters stops the panel's boot. Without one of them, a number shows as it is stored.
 
 - `divide_by(100)` divides the number before it shows, for amounts stored in cents. Exports divide it the same way. A division by 0 stops the panel's boot.
-- `locale("vi-VN")` formats the number by that BCP 47 locale rather than the panel's, for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
+- `locale("vi-VN")` formats the number by that BCP 47 locale rather than the page's formatting locale (see [Numbers and dates](panel.md#numbers-and-dates)), for figures that readers expect in one country's notation. A value that isn't a language tag stops the panel's boot.
 - `compact()` shortens the number, as "1.2K" or "₫12M", for figures that matter for their size rather than their digits.
 
 A formatted number sits at the end of its cell.
