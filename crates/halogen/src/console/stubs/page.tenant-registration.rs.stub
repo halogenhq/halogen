@@ -12,7 +12,7 @@ use crate::policies::{{ tenant }}Policy;
 #[derive(Input, Serialize, Deserialize)]
 pub struct New{{ tenant }} {
     pub name: String,
-    /// The {{ tenant_title }}'s address in the panel, as `/admin/{slug}`.
+    /// The {{ tenant_title }}'s address in the panel, as `/{{ panel_slug }}/{slug}`.
     pub slug: String,
 }
 

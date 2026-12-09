@@ -1,7 +1,6 @@
 //! `{{ page }}` shows its form, filled by `mount`, and saves it.
 
-use app::admin::pages::{{{ name }}, {{ page }}};
-use app::models::User;
+{{ imports }}
 use halogen::Status;
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
@@ -10,7 +9,7 @@ use laravel::testing::prelude::*;
 async fn the_{{ snake }}_page_shows_its_form(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.halogen()
+    app.halogen(){{ in_panel }}
         .page::<{{ page }}>()
         .acting_as(&user)
         .await
@@ -26,7 +25,7 @@ async fn the_{{ snake }}_page_shows_its_form(app: Application) -> laravel::Resul
 async fn the_{{ snake }}_page_saves_its_form(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
-    app.halogen()
+    app.halogen(){{ in_panel }}
         .submit::<{{ page }}>(FormData::new().set({{ name }}::title, "{{ title }}"))
         .acting_as(&user)
         .follow_redirects()

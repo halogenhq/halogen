@@ -1056,19 +1056,24 @@ impl AdminPolicy {{
 }
 
 /// Declares `pub mod module;`, or `mod module;` unless `public`, in order among the file's top-level
-/// modules, or `None` when it has none.
+/// modules, or `None` when it has none. A module under an attribute, such as `#[cfg(doctest)] mod
+/// docs;` at the end of the file, keeps its place: the declaration goes among the plain ones.
 pub(super) fn declare_module(source: &str, module: &str, public: bool) -> Option<String> {
     let mut lines: Vec<String> = source.lines().map(str::to_owned).collect();
     let modules: Vec<usize> = (0..lines.len()).filter(|&i| module_name(&lines[i]).is_some()).collect();
     if modules.iter().any(|&i| module_name(&lines[i]) == Some(module)) {
         return Some(source.to_owned());
     }
-    let at = match modules
+    let plain: Vec<usize> = modules
+        .into_iter()
+        .filter(|&i| !(edit::attached_start(&lines, i)..i).any(|j| lines[j].trim_start().starts_with("#[")))
+        .collect();
+    let at = match plain
         .iter()
         .find(|&&i| module_name(&lines[i]).is_some_and(|name| name > module))
     {
         Some(&next) => edit::attached_start(&lines, next),
-        None => modules.last()? + 1,
+        None => plain.last()? + 1,
     };
     let visibility = if public { "pub " } else { "" };
     lines.insert(at, format!("{visibility}mod {module};"));
@@ -1100,8 +1105,10 @@ pub(super) fn add_provider(source: &str, module: &str) -> Option<String> {
         if !line.ends_with('{') || param.is_empty() || param.contains(['(', ':']) {
             return None;
         }
+        let close = format!("{}}})", indent(line));
+        let end = (at + 1..lines.len()).find(|&i| lines[i].trim_end().starts_with(&close))?;
         let add = format!("{}    {param}.add({module}::panel());", indent(line));
-        lines.insert(at + 1, add);
+        lines.insert(end, add);
     } else {
         let start = lines.iter().position(|line| {
             let line = line.trim_start();
@@ -1378,7 +1385,7 @@ pub struct User {
 
         let notes = scaffold(&project.0, &PanelRenderer::of::<Fixture>(), Options::default()).unwrap();
         assert!(project.read(APP).contains(
-            "        .with_providers(|p| {\n            p.add(admin::panel());\n            p.add(Other);\n"
+            "        .with_providers(|p| {\n            p.add(Other);\n            p.add(admin::panel());\n        })\n"
         ));
         assert_eq!(
             project.read(POLICIES),

@@ -138,7 +138,8 @@ pub fn add_resource(source: &str, resource: &str) -> Option<String> {
 }
 
 /// Adds `call` to the panel: after its last `.resource::<..>()`, `.page::<..>()`, `.custom_page::<..>()`,
-/// `.profile::<..>()` or `.plugin::<..>()`, or else after `Panel::new(..)`. The source as it is when the
+/// `.profile::<..>()` or `.plugin::<..>()`, or else after `Panel::new(..)` and the `.id::<..>()` that
+/// names another panel, whose handlers the call's pages then route with. The source as it is when the
 /// panel has the call already, and none when there is no panel to add it to.
 pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
     if source.contains(call) {
@@ -164,10 +165,13 @@ pub fn add_to_panel(source: &str, call: &str) -> Option<String> {
         .rposition(is_registration)
         .map(|i| (i, indent(lines[i])))
         .or_else(|| {
-            lines
+            let new = lines
                 .iter()
-                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))
-                .map(|i| (i, indent(lines[i]) + "    "))
+                .rposition(|line| line.contains("Panel::new(") && line.trim_end().ends_with(')'))?;
+            let id = (new + 1..lines.len())
+                .take_while(|&i| lines[i].trim_start().starts_with('.'))
+                .find(|&i| lines[i].trim_start().starts_with(".id::<"));
+            Some((id.unwrap_or(new), indent(lines[new]) + "    "))
         })?;
     let anchor = lines[at].trim_end();
     let (anchor, semicolon) = match anchor.strip_suffix(';') {
