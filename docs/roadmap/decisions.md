@@ -418,7 +418,7 @@ On 2026-12-09 the maintainer re-cut v1 around what a team needs to put a panel i
   - P56 whole: the in-panel agent chat (T56.4, T56.5, T56.7–T56.11) as well as the generative UI;
   - P57, dev-time MCP;
   - P59, the HTTP API and API-only panels.
-- **What v1 still needs after wave S:** the 0.2 release, the open follow-up tasks of the phases in progress, the blocked tasks that Halogen can build itself (D38), the plugin platform (P65, D61), hardening (P36's additions), then the demo's coverage, the docs and the schema freeze. The roadmap's README orders them in waves T–Z.
+- **What v1 still needs after wave S:** the 0.2 release, a core cleanup (P67), the plugin platform (P65, D61), the open follow-up tasks of the phases in progress, the blocked tasks that Halogen can build itself (D38), hardening (P36's additions), then the demo's coverage, the docs and the schema freeze. The roadmap's README orders them in waves T–Z.
 - **The specification's parity (D55)** stays v1's contract apart from its agent and API interfaces, which come with P55, P56 and P59.
 - **Releases keep coming:** 0.2 after wave S, then a 0.x minor whenever `main` is green and has something to show (D8).
 
