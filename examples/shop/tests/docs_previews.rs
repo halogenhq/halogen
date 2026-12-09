@@ -326,6 +326,12 @@ fn record<M: Sample>() -> Value {
     M::records()[0].clone()
 }
 
+/// Its model's last sample record, which the actions and the Edit page's header run on: its order waits
+/// to ship, as the actions on an order mostly ask.
+fn last_record<M: Sample>() -> Value {
+    M::records().as_array().unwrap().last().unwrap().clone()
+}
+
 /// A form on the Edit page of its model's first sample record, or on a Create page when the model has
 /// no records.
 fn form_scene<M: Sample + 'static>(form: Form<M>) -> Value {
@@ -363,8 +369,8 @@ where
     json!({ "infolist": infolist, "record": record })
 }
 
-/// The header of the action's page, the first sample record's of its resource, or the resource's list for
-/// an action that runs on no record, with the action's modal open as a click on its trigger opens it.
+/// The header of the action's page, its resource's last sample record's, or the resource's list for an
+/// action that runs on no record, with the action's modal open as a click on its trigger opens it.
 fn action_scene<R>(actions: Actions<R>) -> Value
 where
     R: ModelResource + Resource<User> + Default,
@@ -374,7 +380,7 @@ where
     let action = &actions[0];
     let mut scene = json!({ "actions": actions, "open": action["name"], "resource": R::default().schema() });
     if action["isResourceAction"] != true {
-        scene["record"] = record::<R::Model>();
+        scene["record"] = last_record::<R::Model>();
     }
     scene
 }
@@ -446,7 +452,8 @@ fn widget_scene(content: impl Content) -> Value {
 }
 
 /// A resource's whole `page`, `index`, `create`, `edit` or `view`, with the actions of its header: its list
-/// over its model's sample records, or its page of the first, whose form's states `form_states` formats.
+/// over its model's sample records, its Edit page of the last, or its View page of the first, which fills
+/// every entry, with the form's states that `form_states` formats.
 fn resource_page_scene<R>(page: &str, form_states: impl Fn(Value) -> Value) -> Value
 where
     R: ModelResource + Resource<User> + Default,
@@ -479,6 +486,7 @@ where
             entry_states(&infolist, &mut record);
             scene["record"] = record;
         }
+        "edit" => scene["record"] = form_states(last_record::<R::Model>()),
         _ => scene["record"] = form_states(record::<R::Model>()),
     }
     scene
