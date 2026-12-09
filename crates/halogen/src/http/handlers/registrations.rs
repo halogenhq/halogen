@@ -38,14 +38,16 @@ pub struct NewPassword {
     password: Password,
 }
 
-/// The sign-up page, `GET {panel}/register`, with its form and a link back to the login.
+/// The sign-up page, `GET {panel}/register`, with its form and a link to the login: the panel's, or
+/// with [`without_login`](Panel::without_login) its own path, where the application's login page
+/// takes a returning user.
 pub async fn create<P: Registration, I: PanelId>(panel: Inject<Panel<P::User, I>>) -> Page {
     inertia::render(
         PageComponent::AuthRegister,
         props! {
             form => form::<P>(&panel).to_schema(),
             url => url(&panel),
-            loginUrl => panel.login.map(|_| panel.login_url()),
+            loginUrl => panel.login_url(),
         },
     )
     .without_ssr()

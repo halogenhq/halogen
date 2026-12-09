@@ -2094,12 +2094,13 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
         }
     }
 
-    /// The page where users log in: the panel's, or else the application's.
+    /// The page where users log in: the panel's, or else the panel's own path, where the application's
+    /// login page, marked `#[laravel::auth::page(login)]`, takes a guest and returns them once they log
+    /// in.
     pub(crate) fn login_url(&self) -> String {
-        if self.login.is_some() {
-            self.root_url(&format!("/{}", self.auth_slugs.login))
-        } else {
-            laravel::url::to("/")
+        match self.login {
+            Some(_) => self.root_url(&format!("/{}", self.auth_slugs.login)),
+            None => self.root_url(""),
         }
     }
 

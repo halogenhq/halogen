@@ -191,9 +191,10 @@ form: Form,
  */
 url: string,
 /**
- * The login page, which the page links to for those who have an account, when the panel has one.
+ * Where those who have an account log in, which the page links to: the panel's login page, or the
+ * panel's own path, where the application's login page takes a guest.
  */
-loginUrl?: string | null, };
+loginUrl: string, };
 
 /**
  * A provider that the login page offers a button for, as in "Continue with GitHub".
