@@ -1,6 +1,6 @@
 ---
 title: MarkdownEditor
-description: A textarea under a Markdown toolbar, beside a preview, that stores the Markdown as written and can attach images.
+description: A textarea under a Markdown toolbar, with a preview tab, that stores the Markdown as written and can attach images.
 type: reference
 related:
   - forms/rich-editor
@@ -12,9 +12,9 @@ prerequisites:
 filament: MarkdownEditor
 ---
 
-`MarkdownEditor` is a field that edits Markdown in a textarea under a toolbar that inserts its syntax, beside a preview of the result.
+`MarkdownEditor` is a field that edits Markdown in a textarea under a toolbar that inserts its syntax. Its **Write** and **Preview** tabs switch between the text and the result.
 
-![An order's notes in the Markdown editor: a toolbar above two lines of Markdown, with the rendered preview beside them](/previews/forms/markdown-editor.png)
+![An order's notes in the Markdown editor: the Write and Preview tabs, then a toolbar above two lines of Markdown](/previews/forms/markdown-editor.png)
 
 ## Usage
 
@@ -57,7 +57,7 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The editor stores the Markdown exactly as the user wrote it, raw HTML included. The preview renders it with marked and sanitizes the HTML with DOMPurify. Sanitize it yourself wherever your application renders it, since the column may hold HTML that a request sent around the editor.
+The editor stores the Markdown exactly as the user wrote it, raw HTML included. The **Preview** tab renders it with marked and sanitizes the HTML with DOMPurify. Sanitize it yourself wherever your application renders it, since the column may hold HTML that a request sent around the editor.
 
 **Binds to:** `String` or `Option<String>`.
 

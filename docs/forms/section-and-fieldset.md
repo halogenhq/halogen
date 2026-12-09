@@ -98,7 +98,7 @@ A layout's fields are validated and written as the form's own fields are. `schem
 
 ### `schema`
 
-Sets the layout's components. Call it once; a long form calls `form.components` again to add more.
+Sets the layout's components. A second call adds its components after the first call's, as `Form::components` does.
 
 ## Section
 

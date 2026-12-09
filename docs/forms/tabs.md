@@ -155,7 +155,7 @@ Colors the badge. It's gray unless set.
 
 ### `Tab::badge_count`
 
-Shows after the label how many items the tab's relationship field of a `#[belongs_to_many]` relation holds, and follows it as the user picks them.
+Shows after the label how many items the form's field of a relation holds, a multiple relationship select or a has-many repeater, and follows the count as the user changes them. `badge_count(Order::items)` counts the lines of an order's [`Repeater::has_many`](repeater.md#repeaterhas_many).
 
 ### Visibility
 

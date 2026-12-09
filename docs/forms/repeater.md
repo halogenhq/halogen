@@ -164,9 +164,10 @@ Builds the form each item fills, from an empty form of one column, which the ite
 - **Options that follow other fields.** A select's [dependent options](dependent-options.md) read their parents from the item, so each item's options follow its own values.
 - **Who sees and changes it.** `visible_to` and `editable_by` hold for the field in every item. A JSON list is written whole, so a user whom an item field hides from or locks against sees the whole list read-only, without the hidden field's values.
 - **Values that differ between items.** `distinct()` requires a value no other item holds. The error, such as "The primary field has a duplicate value.", marks the later of two items alike. Blank text, `null` and `false` don't count, so on a `Toggle` or a `Checkbox` one item at most may be on. Outside a list's items, `distinct()` checks nothing.
+- **Fields that answer on the server.** A [live field](live-fields.md) in an item runs its hook on that item: the hook reads and sets the item's fields by the item's path.
 - **Choices that another item took.** A select's `disable_options_when_selected_in_sibling_repeater_items()` shows the options another item chose without letting the user pick them, and is `distinct()` as well.
 
-A few fields work on the form's own state or record, and the panel fails to boot on them in an item form: a `unique` field, a [live field](live-fields.md), a select with `create_option_form` or `edit_option_form`, a [form action](form-actions.md), and item conditions that read one another in a cycle. The boot error names the field, as in:
+A few fields work on the form's own state or record, and the panel fails to boot on them in an item form: a `unique` field, a select with `create_option_form` or `edit_option_form`, a [form action](form-actions.md), and item conditions that read one another in a cycle. The boot error names the field, as in:
 
 ```text
 the `label` field of the `addresses` repeater's items can't be `unique`, which only a model's column can be

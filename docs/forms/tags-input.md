@@ -162,7 +162,7 @@ TagsInput::new(Customer::tags).tag_prefix("#").color(Color::Info)
 
 ### `min_items`
 
-Requires at least that many tags, with the `min_items` rule.
+Requires at least that many tags once the field holds any, with the `min_items` rule. A field that must hold tags is also `required`.
 
 ### `max_items`
 

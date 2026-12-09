@@ -61,7 +61,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The editor writes HTML to a `String` column and TipTap's JSON document to a `serde_json::Value` column. An empty editor writes `null` to a nullable column and an empty string to one that isn't. The page loads the editor in a chunk of its own the first time a form shows one, and below the `md` breakpoint it writes at 16 pixels, so a phone doesn't zoom in.
+The editor writes HTML to a `String` column and TipTap's JSON document to a `serde_json::Value` column. An empty editor writes `null` to a nullable column or a JSON one, and an empty string to a `String` column. The page loads the editor in a chunk of its own the first time a form shows one, and below the `md` breakpoint it writes at 16 pixels, so a phone doesn't zoom in.
 
 **Binds to:** `String`, `serde_json::Value`, or an `Option` of either.
 
@@ -510,7 +510,7 @@ The editor's sanitizer then keeps what the plugin declares, and `rich_content::r
 
 ### `collaborative`
 
-Lets the users who may edit a record write the field together, each seeing the others' carets and selections with their names. The field becomes one shared Yjs document per record and field, which never saves on its own: it is a draft that the panel keeps in a table of your application, and the record changes only when someone saves through the resource's update, with its policy, validation and version check.
+Lets the users who may edit a record write the field together, each seeing the others' carets and selections with their names. The field becomes one shared Yjs document per record and field, which never saves on its own. It is a draft that the panel keeps in a table of your application. The record changes only when someone saves through the resource's update, with its policy, validation and version check.
 
 ```rust,standalone_crate
 # use app::*;
@@ -522,7 +522,7 @@ RichEditor::new(Product::description).collaborative()
 # fn main() {}
 ```
 
-A user joins the document only when the policy lets them `update` the record and the field is theirs to write on the edit page as it opens: not hidden by `visible_to`, not read-only for them, and not hidden or disabled by a condition. Anyone else edits the field alone, as a plain editor. The panel must broadcast through Reverb and keep drafts with `Panel::collaboration_drafts`; without broadcasting, the field is a plain editor. An editor inside a repeater's or a builder's items stays a plain editor. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) covers the setup, attachments, autosave and pruning.
+A user joins the document only when the policy lets them `update` the record. The field must also be theirs to write on the edit page as it opens: not hidden by `visible_to`, not read-only for them, and not hidden or disabled by a condition. Anyone else edits the field alone, as a plain editor. The panel must broadcast through Reverb and keep drafts with `Panel::collaboration_drafts`; without broadcasting, the field is a plain editor. An editor inside a repeater's or a builder's items stays a plain editor. [Write rich text together](../realtime-and-collaboration/collaborative-editing.md) covers the setup, attachments, autosave and pruning.
 
 ## `rich_content::render`
 

@@ -235,7 +235,7 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn a_shipped_order_opens(app: Application) -> laravel::Result<()> {
+async fn an_order_form_opens(app: Application) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
     let order = Order::factory().create().await?;
 
