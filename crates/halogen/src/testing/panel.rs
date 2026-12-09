@@ -2,6 +2,7 @@ use std::any::type_name;
 use std::collections::BTreeMap;
 use std::fmt::Display;
 use std::marker::PhantomData;
+use std::sync::Arc;
 
 use laravel::Application;
 use laravel::auth::Authenticatable;
@@ -16,12 +17,16 @@ use crate::action::{
     Action, ActionName, BulkAction, BulkCollectionAction, FormAction, PageAction, ResourceAction, version_text,
 };
 use crate::form::relation_name;
+use crate::http::PanelUser;
 use crate::http::handlers::dashboard;
+use crate::origin::Origin;
 use crate::page::relation_slug;
+use crate::panel::Panels;
 use crate::relation_manager::{LINKED, ManagerHeaderAction, ManagesRelation, OwnedBy, RELATION, prop_name};
 use crate::resource::key_segment;
 use crate::schema::PageComponent;
 use crate::table::SortDirection;
+use crate::tenancy::{Identified, Tenant};
 use crate::{
     Admin, HasRelation, ModelColumn, ModelResource, Page, PanelId, PanelPage, RecordPage, Resource, SavedViewChanges,
 };
@@ -48,7 +53,28 @@ pub struct TestPanel<'a, U, T = ()> {
     /// The path of the parent record that a nested resource's pages are under, such as
     /// `/meetups/1`, or nothing.
     parent: String,
+    /// The tenant that [`tenant`](Self::tenant) sends the requests under, as its requests identify it
+    /// by the panel's slug attribute, which [`scope`](Self::scope) enters.
+    tenant: Option<KeptTenant>,
     types: PhantomData<fn() -> (U, T)>,
+}
+
+/// A tenant that a [`TestPanel`] keeps, as the panel's slug attribute identifies it.
+type KeptTenant = Arc<dyn Fn(Option<&str>) -> laravel::Result<Identified> + Send + Sync>;
+
+impl<U, T> Clone for TestPanel<'_, U, T> {
+    fn clone(&self) -> Self {
+        Self {
+            app: self.app,
+            panel: self.panel,
+            path: self.path.clone(),
+            query: self.query.clone(),
+            versions: self.versions.clone(),
+            parent: self.parent.clone(),
+            tenant: self.tenant.clone(),
+            types: PhantomData,
+        }
+    }
 }
 
 /// The model `M` whose table a [`TestPanel`]'s query string sorts and filters.
@@ -77,6 +103,7 @@ impl<'a, U: Authenticatable + Serialize> TestPanel<'a, U> {
             query: String::new(),
             versions: BTreeMap::new(),
             parent: String::new(),
+            tenant: None,
             types: PhantomData,
         }
     }
@@ -134,6 +161,13 @@ impl<'a, U, T> TestPanel<'a, U, T> {
     /// [`tenant`](Self::tenant) does to a tenant's.
     pub(super) fn rebase(mut self, path: impl FnOnce(&'a Application, &str) -> String) -> Self {
         self.path = path(self.app, &self.path);
+        self
+    }
+
+    /// Keeps `tenant`, which the requests go under, for the work that [`scope`](Self::scope) runs.
+    pub(super) fn keep_tenant<M: Tenant>(mut self, tenant: &M) -> Self {
+        let tenant = tenant.clone();
+        self.tenant = Some(Arc::new(move |attribute| Identified::of(&tenant, attribute)));
         self
     }
 
@@ -267,6 +301,7 @@ impl<'a, U, T> TestPanel<'a, U, T> {
             query: self.query,
             versions: self.versions,
             parent: self.parent,
+            tenant: self.tenant,
             types: PhantomData,
         }
     }
@@ -1108,5 +1143,49 @@ impl<U, M: ModelResource> TestRelationManager<'_, U, M> {
             true => page,
             false => format!("{page}?{}", query.join("&")),
         }
+    }
+}
+
+impl<U: PanelUser, T> TestPanel<'_, U, T> {
+    /// Runs `callback` in a context of its own as the panel's request runs its code: in the panel,
+    /// and under the tenant that [`tenant`](Self::tenant) names. Work that the test runs itself, rather
+    /// than through a request, reaches the tenant's records and builds its URLs under the tenant this
+    /// way, as a resource's own methods, `PostResource::url(..)`, or a queued import that the test
+    /// stores:
+    ///
+    /// ```ignore
+    /// let outcome = app
+    ///     .halogen()
+    ///     .tenant(&forge)
+    ///     .scope(async || PostResource::new().run_bulk_action(&editor, "delete", &keys, ..).await)
+    ///     .await?;
+    /// ```
+    ///
+    /// Outside it, no tenant was identified, and a tenant-owned resource reaches none of its records.
+    ///
+    /// # Errors
+    ///
+    /// Fails when the panel isn't registered, as `callback` fails.
+    pub async fn scope<R>(&self, callback: impl AsyncFnOnce() -> laravel::Result<R>) -> laravel::Result<R> {
+        self.app
+            .scope(async || {
+                self.origin().await?.enter();
+                callback().await
+            })
+            .await
+    }
+
+    /// The panel and the tenant of the requests, as a request of the panel keeps them.
+    async fn origin(&self) -> laravel::Result<Origin> {
+        let panel = laravel::resolve::<Panels>()
+            .await?
+            .find::<U>(Some(self.panel))
+            .ok_or_else(|| laravel::Error::msg(format!("the panel `{}` isn't registered", self.panel)))?;
+        let tenant = self
+            .tenant
+            .as_ref()
+            .map(|tenant| tenant(panel.tenancy.attribute()))
+            .transpose()?;
+        Ok(Origin::of(&panel, tenant))
     }
 }
