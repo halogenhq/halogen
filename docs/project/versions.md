@@ -1,6 +1,6 @@
 ---
 title: Version support
-description: Which Halogen versions get bug and security fixes, what one version covers, the schema's promise, and the Rust, Laravel for Rust and database versions each supports.
+description: Release compatibility, support windows, package versions, and the schema contract.
 type: reference
 related:
   - project/upgrade
@@ -14,12 +14,16 @@ Halogen follows [Semantic Versioning](https://semver.org): before 1.0, a minor r
 
 ## Supported versions
 
+These compatibility lines describe the requirements used by the upgrade guides. Support windows apply to published releases.
+
 | Version | Rust | Laravel for Rust | Bug fixes until | Security fixes until |
 |---|---|---|---|---|
 | 0.2 | 1.99 or later | 0.3.0 or later, below 0.4 | The release of 0.3 | The release of 0.3 |
 | 0.1 | 1.99 or later | 0.2.0 or later, below 0.3 | The release of 0.2 | The release of 0.2 |
 
-Before 1.0, only the latest minor release gets fixes, so upgrade to it to get them. The [upgrade guide](upgrade/index.md) lists what each minor release asks of your code.
+The local `v0.1.0` tag identifies milestone M1. A local tag does not establish a published release or start a support window. Check the [release history](changelog.md) before selecting a release.
+
+Before 1.0, only the latest published minor release gets fixes, so upgrade to it to get them. The [upgrade guide](upgrade/index.md) lists what each minor release asks of your code.
 
 ## One version for every piece
 
@@ -53,7 +57,7 @@ A supported Halogen version may run on a Rust toolchain or a Laravel for Rust re
 
 ## Rust
 
-`rust-version` in Halogen's `Cargo.toml` names the oldest toolchain a release supports, 1.99 for 0.2. CI builds the workspace on that toolchain and on the latest stable one. Only a minor release raises it.
+`rust-version` in Halogen's `Cargo.toml` names the oldest toolchain a release supports, 1.99 for 0.2. CI checks the workspace on that toolchain and runs tests on stable. The compile-fail snapshots use the pinned toolchain in the test workflow. Only a minor release raises it.
 
 ## Laravel for Rust
 
@@ -69,9 +73,9 @@ Halogen runs on every engine Laravel for Rust drives. CI runs Halogen's whole fe
 
 | Engine | Versions tested | Cargo feature |
 |---|---|---|
-| PostgreSQL | 15 to 19 | `database-postgres` |
+| PostgreSQL | 15 and 19 | `database-postgres` |
 | MySQL | 8.4 and 9.7, the long-term releases | `database-mysql` |
-| MariaDB | 10.11 to 12.3, the long-term releases | `database-mysql` |
+| MariaDB | 10.11 and 12.3, the long-term releases | `database-mysql` |
 | SQLite | The version Laravel for Rust's driver bundles | `database-sqlite` |
 
 `halogen` names no database driver: it enables laravel-rust's `database` feature, and the driver feature your application enables completes it. A version leaves the table when its vendor ends its support. What differs between engines, such as search and ordering, is in [Databases](../production/databases.md).
@@ -85,7 +89,7 @@ The builders produce JSON, the schema, which the panel's renderer and your compo
 - **The keys of version 1 are the contract.** The contract covers each page's props too, which are typed in Rust and generated into `@halogenhq/core`'s TypeScript, and the write events your listeners and plugins receive: `RecordCreated`, `RecordUpdated`, `RecordDeleted`, `ActionRan` and `BulkActionRan`.
 - **Within a version,** a release only adds keys that a payload may leave out, so JSON an older release produced still renders.
 
-CI holds the promise. The builders generate a corpus of every built-in component, layout, column, filter and action, in each of its states, into `packages/conformance/corpus/v{n}`. `@halogenhq/conformance` ships the corpus with the cases each renderer runs, and the React renderer renders the corpus of every version it supports with no unknown component, console error or accessibility violation. Each version's corpus has a checksum file, `v{n}.sha256`, and a test fails when a corpus file changes without its checksum, so every change to the contract is reviewed. See [Schema](../reference/schema.md) and [The renderer contract](../extending/renderer-contract.md).
+CI holds the promise. The builders generate a corpus of every built-in component, layout, column, filter and action, in each of its states, into `packages/conformance/corpus/v{n}`. `@halogenhq/conformance` ships the corpus with the cases each renderer runs, and the React renderer renders the corpus of every version it supports with no unknown component, console error or accessibility violation. Each frozen version has a checksum file, `v{n}.sha256`. CI rejects changed or removed cases. An additional case goes in a separate file with its checksum. See [Schema](../reference/schema.md) and [The renderer contract](../extending/renderer-contract.md).
 
 ## Renames
 

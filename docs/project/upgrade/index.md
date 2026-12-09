@@ -1,6 +1,6 @@
 ---
 title: Upgrade guide
-description: How to move a Halogen application to a later release, and the guide for each minor version with every change it asks of your code.
+description: Choose an upgrade guide, align the crates and npm packages, and verify your application before deploying.
 type: how-to
 related:
   - project/upgrade/0-2
@@ -21,7 +21,7 @@ Each minor release has a guide of its own, which lists every change it asks of a
 |---|---|---|
 | 0.2 | 0.1 | [Upgrading to 0.2 from 0.1](0-2.md) |
 
-0.1 is the first release, so there's nothing to upgrade to it from.
+The guides describe the 0.1 and 0.2 API lines. Confirm the target in the [published release history](../changelog.md) before selecting its version.
 
 A patch release, such as 0.1.1, never asks for a change. Before 1.0, a minor release, such as 0.2, may change Halogen's public API, so Cargo treats it as incompatible: an application that requires `halogen = "0.1"` stays on the newest 0.1 release until you raise the requirement. To skip a minor version, work through each guide between yours and the one you move to, in order.
 
@@ -48,7 +48,7 @@ When your application builds frontend code of its own, such as a [theme](../../e
 }
 ```
 
-Then rebuild that code, as after every Halogen update.
+Update the Cargo and npm lock files, then rebuild your frontend code. Commit the dependency changes and lock files together.
 
 ## Make each version's changes
 
