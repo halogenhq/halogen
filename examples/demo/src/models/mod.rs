@@ -1,3 +1,4 @@
+mod access_token;
 mod activity_entry;
 mod agenda_item;
 mod category;
@@ -17,6 +18,7 @@ mod tag;
 mod user;
 mod venue;
 
+pub use access_token::AccessToken;
 pub use activity_entry::ActivityEntry;
 pub use agenda_item::{AgendaItem, AgendaItemFactory, AgendaItemPolicy};
 pub use category::{Category, CategoryFactory, CategoryPolicy};

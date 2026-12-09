@@ -34,8 +34,8 @@ use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationP
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
 use crate::models::{
-    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication, SavedView,
-    User,
+    AccessToken, ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication,
+    SavedView, User,
 };
 use crate::policies::{AdminPolicy, PortalPolicy};
 use crate::write;
@@ -170,6 +170,10 @@ pub fn panel() -> Panel<User> {
         .activity_log::<ActivityEntry>()
         .activity_log_page(AdminPolicy::view_activity)
         .activity_log_retention(1.year())
+        // Staff let AI clients such as Claude Code work in the newsroom as them, with personal access tokens that
+        // they create on their profile, read-only or narrowed to a few resources, for at most 90 days; an admin
+        // revokes a colleague's from their Staff page, and the schedule's `halogen:prune` clears the expired ones.
+        .access_tokens::<AccessToken>()
         // The browser revalidates the panel's pages, and never stores those of a logged-in user, which
         // set their `Cache-Control` first.
         .middleware(CacheHeaders::new().private().no_cache())

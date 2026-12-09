@@ -1,4 +1,4 @@
-use halogen::form::{FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
+use halogen::form::{AiAccess, FileUpload, FileVisibility, Form, Radio, Section, TextInput, Textarea};
 use halogen::json::{Map, Value};
 use halogen::{ActionResult, Input};
 use laravel::validation::{DatabaseRules, Rule, Rules};
@@ -29,7 +29,8 @@ pub struct Profile {
 /// and writes it in `submit`, below which the panel offers to change the password and, in its
 /// multi-factor authentication section, to set up the second factors that the panel offers: the
 /// authenticator app with its recovery codes, codes by email, and passkeys, such as the admin's
-/// laptop's fingerprint reader.
+/// laptop's fingerprint reader. Their AI access follows: the personal access tokens with which their AI
+/// clients work in the newsroom as them, such as an editor's read-only token for Claude Code.
 #[halogen::page(policy = AdminPolicy::view_panel)]
 impl ProfilePage {
     fn components(form: Form<Profile>) -> Form<Profile> {
@@ -63,6 +64,9 @@ impl ProfilePage {
                     .required()
                     .inline(),
             )),
+            // The tokens with which a staff member's AI clients, such as Claude Code, work in the newsroom as
+            // them, and the clients they connected.
+            AiAccess::new(),
         ))
     }
 
