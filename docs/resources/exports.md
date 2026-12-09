@@ -29,7 +29,11 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn export(action: ExportAction<Product>) -> ExportAction<Product> {
         action
@@ -68,15 +72,22 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Category, OrderItem, Product, ProductPolicy, ProductStatus};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn export(action: ExportAction<Product>) -> ExportAction<Product> {
         action.columns((
             ExportColumn::new(Product::sku).label("SKU"),
-            ExportColumn::relationship(Product::category, Category::name).label("Category"),
+            ExportColumn::relationship(Product::category, Category::name)
+                .label("Category"),
             ExportColumn::new(Product::price).prefix("$"),
-            ExportColumn::new(Product::status).format(|status: ProductStatus| status.label().to_uppercase()),
-            ExportColumn::sum(Product::order_items, OrderItem::quantity).label("Units sold"),
+            ExportColumn::new(Product::status)
+                .format(|status: ProductStatus| status.label().to_uppercase()),
+            ExportColumn::sum(Product::order_items, OrderItem::quantity)
+                .label("Units sold"),
             ExportColumn::new(Product::description).limit(200),
         ))
     }
@@ -232,7 +243,7 @@ For a user the policy refuses, the list leaves out **Export** and `ExportBulkAct
 
 ## Keep the files
 
-A queued export's file lives on the panel's files disk, or on the disk that `file_disk("exports")` names. The panel fails to boot when that disk isn't configured, or is public without `Panel::allow_public_files_disk`. Only the user who asked downloads it.
+A queued export's file lives on the panel's files disk, or on the disk that the export's `.file_disk("exports")` names. The panel fails to boot when that disk isn't configured, or is public without `Panel::allow_public_files_disk`. Only the user who asked downloads it.
 
 Files stay for the panel's `exports_retention`, a week unless `.exports_retention(30.days())` sets another span of fixed length. Past it, the link in the notification answers `410` with a page that says the file expired, even before the scheduled `halogen:prune` deletes it.
 
@@ -243,10 +254,16 @@ Each export is also recorded with who ran it, when, how many rows it wrote, how 
 A [relation manager](relation-managers.md) declares `fn export` as a resource does, and its file holds the owner's related records alone. The team sends a customer the list of their orders:
 
 ```rust,ignore {title="src/admin/relation_managers/orders.rs"}
-#[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
+#[halogen::relation_manager(
+    relationship = Customer::orders,
+    record_title_attribute = Order::number
+)]
 impl OrdersRelationManager {
     fn export(action: ExportAction<Order>) -> ExportAction<Order> {
-        action.columns((ExportColumn::new(Order::placed_at), ExportColumn::new(Order::total)))
+        action.columns((
+            ExportColumn::new(Order::placed_at),
+            ExportColumn::new(Order::total),
+        ))
     }
 
     // ...

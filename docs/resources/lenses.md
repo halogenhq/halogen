@@ -39,7 +39,11 @@ use laravel::db::Builder;
 
 use crate::models::{Category, Product, ProductPolicy, ProductStatus, User};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn lenses() -> Vec<Lens<Product>> {
         vec![

@@ -28,7 +28,11 @@ use laravel::time::Timestamp;
 
 use crate::models::{Customer, Order, OrderPolicy, User};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
     /// An order entered by the team takes the next number, as the store's own orders do.
     async fn create_using(data: FormData<Order>, _user: &User) -> laravel::Result<Order> {
@@ -87,7 +91,11 @@ use laravel::model::update;
 
 use crate::models::{Customer, CustomerPolicy, User};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     /// Erases the customer's personal data and keeps the row that their orders point to.
     async fn delete_using(mut customer: Customer, _user: &User) -> laravel::Result<()> {
@@ -114,7 +122,7 @@ A replacement takes the place of the model's write and of nothing else, so no wr
 
 - The policy authorizes the write. An update checks the [locked form](create-and-edit-pages.md) and the record's [version](stale-saves.md), and the form and the resource's `rules` validate the input.
 - `mutate_before_*` changes the data that the replacement receives, and the `before_*` hook runs.
-- The write runs in a transaction unless the resource sets `database_transactions = false`, so an error from the replacement rolls back everything around it.
+- The write runs in the same transaction as the rest of the save, when the panel's `database_transactions()` or the resource's `database_transactions = true` gives it one, so an error from the replacement rolls back everything around it.
 - On a resource whose records a [tenant](../panels/tenancy.md) owns through a column, the data holds the request's tenant's key in that column, whatever the form sent. Once the replacement returns, the panel checks that the tenant owns the record it wrote, and fails the write with a `403` when it doesn't.
 - Once the replacement returns, the relationships that the form edits are synced with the record it returned, the counter of `version = ..` counts the save, the write's event is dispatched, the [activity log](../realtime-and-collaboration/activity-log.md) records it, and the `after_*` hook runs.
 
@@ -141,7 +149,11 @@ use laravel::model::update;
 
 use crate::models::{Customer, CustomerPolicy, User};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
         actions.group(

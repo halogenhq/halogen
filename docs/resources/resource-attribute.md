@@ -42,12 +42,14 @@ impl OrderResource {
     fn form(form: Form<Order>) -> Form<Order> {
         form.components((
             TextInput::new(Order::number).prefix("#").required().max_length(20).unique(),
-            Select::relationship(Order::customer_id, Customer::name).searchable().required(),
+            Select::relationship(Order::customer_id, Customer::name)
+                .searchable()
+                .required(),
         ))
     }
 
     fn table(table: Table<Order>) -> Table<Order> {
-        table.columns((TextColumn::new(Order::number).prefix("#").sortable().searchable(),))
+        table.columns((TextColumn::new(Order::number).sortable().searchable(),))
     }
 }
 # fn main() {}
@@ -338,12 +340,13 @@ Beside the `Resource` implementation, the macro gives the resource:
 | `url_in::<P>(page)` | The same in the panel whose ID type is `P` |
 | `create_url_with(\|data\| ..)` | The create page's URL with fields filled |
 | `action_url::<A>(&key)` | The list's URL with the action's modal open on a record |
-| `check_create(user)` | The policy's `create` answer for the user, as an `Access` |
-| A struct per page's props | Only what the page shows, never a password's value |
+| `scoped_query(user)` | A query of the records the user reaches through the resource: its `query` scope, the request's tenant, nothing from the trash |
 
-See [Link to a resource's pages](linking.md). A page receives only what it shows: a column the resource doesn't show stays on the server, and so does a model field marked `#[serde(skip)]`.
+`halogen::ModelResource`, which the macro implements too, answers the policy's questions for your own code: `check(user, record, RecordAbility::Update)`, `check_create(user)` and `check_export(user)`, each an `async` function that returns a `laravel::Result<Access>`. See [Link to a resource's pages](linking.md) for the URLs.
 
-With an import, the macro also generates the import's workflow, `OrderResourceImport`, and its jobs, beside the resource in your crate. A queued export, a queued action and the import each get their job generated there too, since a queue job can't be generic.
+The macro also types each page's props from the table's columns and the form's fields, so a page receives only what it shows: a column the resource doesn't show stays on the server, and so does a model field marked `#[serde(skip)]`.
+
+With an import, the macro generates the import's workflow, `OrderResourceImport`, and its jobs, beside the resource in your crate. A queued export, a queued action and the import each get their job generated there too, since a queue job can't be generic.
 
 ## A resource over a store
 

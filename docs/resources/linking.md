@@ -27,7 +27,10 @@ use crate::admin::resources::OrderResource;
 use crate::models::Order;
 
 /// `notification` about `order`, with a link to the order.
-pub fn about_order(notification: Notification, order: &Order) -> laravel::Result<Notification> {
+pub fn about_order(
+    notification: Notification,
+    order: &Order,
+) -> laravel::Result<Notification> {
     let url = OrderResource::url(ResourcePage::Edit(&order.number))?;
     Ok(notification
         .body(format!("Order #{}", order.number))
@@ -88,7 +91,6 @@ use crate::models::Order;
 pub fn in_the_warehouse(order: &Order) -> laravel::Result<String> {
     OrderResource::url_in::<Warehouse>(ResourcePage::Edit(&order.number))
 }
-
 # #[derive(Debug, Default)]
 # pub struct Warehouse;
 # impl halogen::PanelId for Warehouse {

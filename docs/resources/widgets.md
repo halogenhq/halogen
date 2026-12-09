@@ -37,7 +37,9 @@ impl Widget for StockLevels {
     type Filters = ();
     type Content = StatsOverviewWidget;
 
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
+    async fn content(
+        context: &Context<'_, Self>,
+    ) -> laravel::Result<StatsOverviewWidget> {
         let active = || {
             context
                 .scope::<Product>(Product::query())
@@ -61,7 +63,11 @@ impl Widget for StockLevels {
     }
 }
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
         widgets.add_with::<StockLevels>(|widget| widget.on(WidgetPage::Index))
@@ -112,8 +118,11 @@ impl Widget for CustomerOrders {
     type Filters = ();
     type Content = StatsOverviewWidget;
 
-    async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
-        let Some(customer) = context.record_key().and_then(|key| key.parse::<i64>().ok()) else {
+    async fn content(
+        context: &Context<'_, Self>,
+    ) -> laravel::Result<StatsOverviewWidget> {
+        let key = context.record_key().and_then(|key| key.parse::<i64>().ok());
+        let Some(customer) = key else {
             return Ok(StatsOverviewWidget::new([]));
         };
         let paid = || {
@@ -124,19 +133,21 @@ impl Widget for CustomerOrders {
         };
         Ok(StatsOverviewWidget::new([
             Stat::count::<Order>().query(paid()).label("Orders").await?,
-            Stat::sum(Order::total)
-                .query(paid())
-                .label("Spent")
-                .await?
-                .money("USD"),
+            Stat::sum(Order::total).query(paid()).label("Spent").await?.money("USD"),
         ]))
     }
 }
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     fn footer_widgets(widgets: Widgets<User>) -> Widgets<User> {
-        widgets.add_with::<CustomerOrders>(|widget| widget.on(WidgetPage::Edit).on(WidgetPage::View))
+        widgets.add_with::<CustomerOrders>(|widget| {
+            widget.on(WidgetPage::Edit).on(WidgetPage::View)
+        })
     }
 
     fn form(form: Form<Customer>) -> Form<Customer> {
@@ -162,7 +173,7 @@ A widget on the list can also follow the table's state through `context.table_qu
 
 `add_with` takes every option a dashboard's widget does, and they work the same on a resource's pages: `can_view` to show the widget to some users, `poll` and `live` to refresh it, `cache`, `eager` to send its data with the page, `visible_from` for a container size, and `column_span`. [Write a widget](../dashboards-and-widgets/write-a-widget.md) describes each. A widget the user may not view is neither shown nor computed.
 
-Only the admins restock, so the stock levels show to the users whom `ProductPolicy::create` allows, and refresh every minute while the list is open:
+Only the admins restock, so the stock levels show to the users whom `ProductPolicy::create` allows, and refresh every minute while the list is open. In `ProductResource`'s `impl`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;

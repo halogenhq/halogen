@@ -52,7 +52,7 @@ Give the model the field, `#[default] pub lock_version: i64`, and name it in the
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
-use halogen::form::{Form, Textarea, TextInput};
+use halogen::form::{Form, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};
 
 use crate::models::{Order, OrderPolicy};
@@ -113,7 +113,7 @@ A resource over a [record store](record-stores.md) gets its versions from the st
 
 The edit page's props hold the version as `record.version`. Send it back with the update's data through `version`, and the second save from the same version redirects to the edit page with the conflict in its flash:
 
-```rust,no_run,test_harness {title="tests/orders/conflicts.rs"}
+```rust,no_run,test_harness {title="tests/conflicts.rs"}
 use app::admin::resources::OrderResource;
 use app::models::{Order, OrderStatus, User};
 use halogen::testing::prelude::*;
@@ -132,8 +132,11 @@ fn edit_of(order: &Order, notes: &str) -> FormData<Order> {
 }
 
 #[laravel::test]
-async fn a_save_another_save_overtook_writes_nothing(app: Application) -> laravel::Result<()> {
-    let (olivia, sam) = (User::factory().create().await?, User::factory().staff().create().await?);
+async fn a_save_another_save_overtook_writes_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let olivia = User::factory().create().await?;
+    let sam = User::factory().staff().create().await?;
     let order = Order::factory().create().await?;
     let edit = app.halogen::<User>().edit_url::<OrderResource>(&order.number);
     let opened = app
@@ -147,14 +150,20 @@ async fn a_save_another_save_overtook_writes_nothing(app: Application) -> larave
         .expect("the edit page's record has a version");
 
     app.halogen()
-        .update::<OrderResource>(&order.number, edit_of(&order, "Gift wrap").version(opened.clone()))
+        .update::<OrderResource>(
+            &order.number,
+            edit_of(&order, "Gift wrap").version(opened.clone()),
+        )
         .acting_as(&olivia)
         .from(&edit)
         .await
         .assert_redirect_to(&edit);
 
     app.halogen()
-        .update::<OrderResource>(&order.number, edit_of(&order, "Leave at the door").version(opened))
+        .update::<OrderResource>(
+            &order.number,
+            edit_of(&order, "Leave at the door").version(opened),
+        )
         .acting_as(&sam)
         .from(&edit)
         .follow_redirects()

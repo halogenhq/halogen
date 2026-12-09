@@ -90,8 +90,8 @@ Name the column in `soft_deletes`, and give the list the [`TrashedFilter`](../ta
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
 use halogen::action::{
-    ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ForceDeleteAction,
-    ForceDeleteBulkAction, RestoreAction, RestoreBulkAction,
+    ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction,
+    ForceDeleteAction, ForceDeleteBulkAction, RestoreAction, RestoreBulkAction,
 };
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn, TrashedFilter};
@@ -114,7 +114,9 @@ impl CustomerResource {
 
     fn table(table: Table<Customer>) -> Table<Customer> {
         table
-            .columns((TextColumn::new(Customer::name).description(Customer::email).searchable(),))
+            .columns((TextColumn::new(Customer::name)
+                .description(Customer::email)
+                .searchable(),))
             .filters((TrashedFilter::new().label("Deleted customers"),))
     }
 

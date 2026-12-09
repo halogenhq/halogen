@@ -113,7 +113,10 @@ use crate::models::{Customer, Order, OrderPolicy};
     globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]
 )]
 impl OrderResource {
-    fn modify_global_search_query(query: Builder<Order>, _search: &str) -> Builder<Order> {
+    fn modify_global_search_query(
+        query: Builder<Order>,
+        _search: &str,
+    ) -> Builder<Order> {
         query.with(Order::customer)
     }
 
@@ -157,7 +160,7 @@ fn global_search_result_title(order: &Order) -> String {
     format!("Order #{}", order.number)
 }
 
-/// An order opens on the list, searched by its number, where its row's actions are at hand.
+/// An order opens on the list, searched by its number, beside its row's actions.
 fn global_search_result_url(order: &Order) -> Option<String> {
     Some(format!("/admin/orders?search={}", order.number))
 }
@@ -193,7 +196,10 @@ use crate::models::{Customer, CustomerPolicy};
 )]
 impl CustomerResource {
     fn global_search_result_actions() -> Vec<UrlAction<Customer>> {
-        vec![UrlAction::new("Email").url(|customer: &Customer| format!("mailto:{}", customer.email))]
+        vec![
+            UrlAction::new("Email")
+                .url(|customer: &Customer| format!("mailto:{}", customer.email)),
+        ]
     }
 
     fn form(form: Form<Customer>) -> Form<Customer> {
@@ -260,7 +266,7 @@ The search runs as the resource's list would, so it never shows a record that th
 - A searchable column that the table shows only to some users, through `visible_when` or `visible_to`, is searched only for them. Otherwise which records match would tell its value.
 - A result reaches the browser as its title, its details, its URL and its actions' labels and URLs, never as the record.
 
-The search splits the text into terms, each of which a record must match in one of the columns, and matches them in the table's [search mode](../tables/search.md). When the table searches in `SearchMode::FullText` and the global search's text columns are exactly the table's searchable text columns, the search reads the full-text index, most relevant first. Otherwise it finds each term as `SearchMode::Contains` does, alike on every database.
+The search splits the text into terms, each of which a record must match in one of the columns, and matches them in the table's [search mode](../tables/search.md). A text of more than 50 terms is searched as one. When the table searches in `SearchMode::FullText` and the global search's text columns are exactly the table's searchable text columns, the search reads the full-text index, most relevant first. Otherwise it finds each term as `SearchMode::Contains` does, alike on every database.
 
 ## Set the panel's search
 
@@ -278,7 +284,10 @@ use crate::policies::AdminPolicy;
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .global_search_debounce(Duration::from_millis(300))
-        .global_search_key_bindings([KeyBinding::primary(Key::K), KeyBinding::primary(Key::Slash)])
+        .global_search_key_bindings([
+            KeyBinding::primary(Key::K),
+            KeyBinding::primary(Key::Slash),
+        ])
 }
 # fn main() {}
 ```
@@ -321,7 +330,9 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
-async fn the_team_finds_an_order_by_its_customer(app: Application) -> laravel::Result<()> {
+async fn the_team_finds_an_order_by_its_customer(
+    app: Application,
+) -> laravel::Result<()> {
     let staff = User::factory().staff().create().await?;
     let olivia = create!(Customer::factory() { name: "Olivia Martin" }).await?;
     let order = create!(Order::factory() { customer: &olivia }).await?;

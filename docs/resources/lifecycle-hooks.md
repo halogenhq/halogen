@@ -27,7 +27,11 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Customer, CustomerPolicy, Order, OrderStatus, User};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     /// A customer whose order hasn't shipped yet stays, so the order keeps its address.
     async fn before_delete(customer: &Customer, _user: &User) -> laravel::Result<()> {
@@ -39,7 +43,10 @@ impl CustomerResource {
         if open > 0 {
             return Err(laravel::abort_with(
                 409,
-                format!("{} has {open} orders to ship. Ship or cancel them first.", customer.name),
+                format!(
+                    "{} has {open} orders to ship. Ship or cancel them first.",
+                    customer.name
+                ),
             ));
         }
         Ok(())
@@ -56,7 +63,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The user stays where they were, and the message shows in a danger toast. A client error such as `abort_with(409, ..)` returns a create or edit form with the user's input still in place. A bulk delete skips each record whose `before_delete` fails, deletes the others, and its toast counts the records it skipped.
+The user stays where they were, and the message shows in a danger toast. A client error such as `abort_with(409, ..)` returns a create or edit form with the user's input still in place. A bulk delete goes on past a record whose `before_delete` fails: that record stays, the others are deleted, and the toast counts it among the failed.
 
 There is a hook before each kind of write:
 
@@ -80,7 +87,11 @@ use laravel::storage;
 
 use crate::models::{Product, ProductPolicy, User};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     async fn after_delete(product: &Product, _user: &User) -> laravel::Result<()> {
         let disk = storage::disk("public")?;
@@ -122,14 +133,25 @@ use laravel::time::Timestamp;
 
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
-    fn mutate_before_create(data: &mut FormData<Order>, _user: &User) -> laravel::Result<()> {
+    fn mutate_before_create(
+        data: &mut FormData<Order>,
+        _user: &User,
+    ) -> laravel::Result<()> {
         stamp_shipment(data);
         Ok(())
     }
 
-    fn mutate_before_save(data: &mut FormData<Order>, _order: &Order, _user: &User) -> laravel::Result<()> {
+    fn mutate_before_save(
+        data: &mut FormData<Order>,
+        _order: &Order,
+        _user: &User,
+    ) -> laravel::Result<()> {
         stamp_shipment(data);
         Ok(())
     }
@@ -149,7 +171,9 @@ impl OrderResource {
 
 /// Dates an order that the form ships without a time.
 fn stamp_shipment(data: &mut FormData<Order>) {
-    if data.get(Order::status) == Some(OrderStatus::Shipped) && data.get(Order::shipped_at) == Some(None) {
+    if data.get(Order::status) == Some(OrderStatus::Shipped)
+        && data.get(Order::shipped_at) == Some(None)
+    {
         data.set(Order::shipped_at, Some(Timestamp::now()));
     }
 }
@@ -171,9 +195,17 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Order, OrderPolicy, OrderStatus, User};
 
-#[halogen::resource(model = Order, policy = OrderPolicy, record_title_attribute = Order::number)]
+#[halogen::resource(
+    model = Order,
+    policy = OrderPolicy,
+    record_title_attribute = Order::number
+)]
 impl OrderResource {
-    fn mutate_before_fill(data: &mut FormData<Order>, order: &Order, _user: &User) -> laravel::Result<()> {
+    fn mutate_before_fill(
+        data: &mut FormData<Order>,
+        order: &Order,
+        _user: &User,
+    ) -> laravel::Result<()> {
         let left = matches!(order.status, OrderStatus::Shipped | OrderStatus::Delivered);
         if left && order.shipped_at.is_none() {
             data.set(Order::shipped_at, Some(order.placed_at));
@@ -204,7 +236,7 @@ A create or an update goes through these steps, each hook in its own:
 3. `mutate_before_create(data, user)` or `mutate_before_save(data, record, user)` changes the data.
 4. `before_create(user)` runs, or `before_save(record, user)` with the record as it stood before the save.
 5. The model's setters write the record, one per field, so the model's own events run as for any other write. A [replaced write](replacing-writes.md) writes it in their place. A tenant-owned resource writes the request's tenant in and checks that the tenant owns what was written. The relationships the form edits are then synced.
-6. The write's event is dispatched: `RecordCreated` or `RecordUpdated`.
+6. The write's event is dispatched: `RecordCreated`, or `RecordUpdated` when the save changed something.
 7. `after_create(record, user)` or `after_save(record, user)` receives the saved record.
 
 A delete runs `before_delete(record, user)`, deletes the record through the model, a `delete_using` or into the [trash](soft-deletes.md), dispatches `RecordDeleted`, and runs `after_delete(record, user)`.
@@ -229,7 +261,7 @@ On a resource with `input = ..`, the hooks that run around a create or an update
 
 ## Keep a hook's queries to the tenant
 
-A hook's own queries run as you write them, across every tenant. In a panel with [tenants](../panels/tenancy.md), narrow them with `halogen::tenancy::key::<Tenant>()`, or start from the resource's scoped query, so a count or a lookup stays within the request's tenant.
+A hook's own queries run as you write them, across every tenant. In a panel with [tenants](../panels/tenancy.md), narrow them with `halogen::tenancy::key::<Tenant>()`, or start from the resource's `scoped_query(user)`, as in `OrderResource::scoped_query(user)?`, which holds the resource's `query` scope, the request's tenant and nothing from the trash. A count or a lookup then stays within the request's tenant.
 
 ## Use something else when it fits
 

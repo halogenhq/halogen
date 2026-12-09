@@ -29,12 +29,18 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Customer, CustomerPolicy};
 
-#[halogen::resource(model = Customer, policy = CustomerPolicy, record_title_attribute = Customer::name)]
+#[halogen::resource(
+    model = Customer,
+    policy = CustomerPolicy,
+    record_title_attribute = Customer::name
+)]
 impl CustomerResource {
     fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
         action
             .columns([
-                ImportColumn::new(Customer::name).required_mapping().example("Olivia Martin"),
+                ImportColumn::new(Customer::name)
+                    .required_mapping()
+                    .example("Olivia Martin"),
                 ImportColumn::new(Customer::email)
                     .required_mapping()
                     .guess(["E-mail", "Email address"])
@@ -99,15 +105,25 @@ use halogen::table::{Table, TextColumn};
 
 use crate::models::{Product, ProductPolicy};
 
-#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+#[halogen::resource(
+    model = Product,
+    policy = ProductPolicy,
+    record_title_attribute = Product::name
+)]
 impl ProductResource {
     /// The supplier's price list, which writes `1.299,50` for 1,299.50.
     fn import(action: ImportAction<Product>) -> ImportAction<Product> {
         action
             .columns([
-                ImportColumn::new(Product::sku).label("SKU").required_mapping().guess(["Item number"]),
-                ImportColumn::new(Product::price).cast(|cell| Some(cell.replace('.', "").replace(',', "."))),
-                ImportColumn::new(Product::stock).guess(["Available", "Qty"]).ignore_blank_state(),
+                ImportColumn::new(Product::sku)
+                    .label("SKU")
+                    .required_mapping()
+                    .guess(["Item number"]),
+                ImportColumn::new(Product::price)
+                    .cast(|cell| Some(cell.replace('.', "").replace(',', "."))),
+                ImportColumn::new(Product::stock)
+                    .guess(["Available", "Qty"])
+                    .ignore_blank_state(),
             ])
             .resolve_record(Product::sku)
             .update_only()
@@ -197,7 +213,10 @@ The panel doesn't boot when the resource has an import and the panel has no data
 A [relation manager](relation-managers.md) declares `fn import` as a resource does: its rows become the owner's related records. The team loads a customer's past orders from their old account:
 
 ```rust,ignore {title="src/admin/relation_managers/orders.rs"}
-#[halogen::relation_manager(relationship = Customer::orders, record_title_attribute = Order::number)]
+#[halogen::relation_manager(
+    relationship = Customer::orders,
+    record_title_attribute = Order::number
+)]
 impl OrdersRelationManager {
     fn import(action: ImportAction<Order>) -> ImportAction<Order> {
         action.columns([
@@ -217,7 +236,9 @@ impl OrdersRelationManager {
 
 ```rust,ignore {title="src/admin/resources/customers.rs"}
 fn import(action: ImportAction<Customer>) -> ImportAction<Customer> {
-    action.columns([ImportColumn::new(Customer::email).required_mapping()]).options::<CustomerImportOptions>()
+    action
+        .columns([ImportColumn::new(Customer::email).required_mapping()])
+        .options::<CustomerImportOptions>()
 }
 ```
 

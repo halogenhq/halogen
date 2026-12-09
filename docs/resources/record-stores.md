@@ -41,7 +41,7 @@ pub struct ProductPhoto {
     pub size: i64,
 }
 
-/// The photos that the product form's uploads keep in the `public` disk's `products/` folder.
+/// The photos that the product form uploads to the `public` disk's `products/` folder.
 #[derive(Debug, Default)]
 pub struct ProductPhotos;
 
@@ -69,12 +69,17 @@ impl TableSource<User> for ProductPhotos {
     const SORTABLE: &'static [&'static str] = &["name", "size"];
     const SEARCHABLE: bool = true;
 
-    async fn records(&self, query: &SourceQuery, _user: &User) -> laravel::Result<SourcePage<ProductPhoto>> {
+    async fn records(
+        &self,
+        query: &SourceQuery,
+        _user: &User,
+    ) -> laravel::Result<SourcePage<ProductPhoto>> {
         let disk = storage::disk("public")?;
         let paths: Vec<String> = disk.files("products").try_collect().await?;
         let mut photos = Vec::with_capacity(paths.len());
         for path in &paths {
-            if let Some(photo) = photo(&disk, path.trim_start_matches("products/")).await? {
+            let name = path.trim_start_matches("products/");
+            if let Some(photo) = photo(&disk, name).await? {
                 photos.push(photo);
             }
         }
@@ -83,14 +88,18 @@ impl TableSource<User> for ProductPhotos {
             photos.retain(|photo| photo.name.to_lowercase().contains(&search));
         }
         photos.sort_by(|a, b| {
-            let by_levels = query.sort.iter().fold(Ordering::Equal, |order, &(field, direction)| {
+            let mut order = Ordering::Equal;
+            for &(field, direction) in &query.sort {
                 let by = match field {
                     "size" => a.size.cmp(&b.size),
                     _ => a.name.cmp(&b.name),
                 };
-                order.then(if direction == SortDirection::Desc { by.reverse() } else { by })
-            });
-            by_levels.then_with(|| a.name.cmp(&b.name))
+                order = order.then(match direction {
+                    SortDirection::Desc => by.reverse(),
+                    _ => by,
+                });
+            }
+            order.then_with(|| a.name.cmp(&b.name))
         });
         let total = u64::try_from(photos.len())?;
         let rows = photos
@@ -105,7 +114,11 @@ impl TableSource<User> for ProductPhotos {
 impl RecordStore<User> for ProductPhotos {
     const CAPABILITIES: &'static [Capability] = &[Capability::Find, Capability::Delete];
 
-    async fn find(&self, key: &str, _user: &User) -> laravel::Result<Option<ProductPhoto>> {
+    async fn find(
+        &self,
+        key: &str,
+        _user: &User,
+    ) -> laravel::Result<Option<ProductPhoto>> {
         photo(&storage::disk("public")?, key).await
     }
 
@@ -272,8 +285,14 @@ impl ProductPhotoResource {
     fn table(table: Table<ProductPhoto>) -> Table<ProductPhoto> {
         table
             .columns((
-                TextColumn::new(ProductPhoto::name).label("File name").sortable().searchable(),
-                TextColumn::new(ProductPhoto::size).numeric(0).suffix(" bytes").sortable(),
+                TextColumn::new(ProductPhoto::name)
+                    .label("File name")
+                    .sortable()
+                    .searchable(),
+                TextColumn::new(ProductPhoto::size)
+                    .numeric(0)
+                    .suffix(" bytes")
+                    .sortable(),
             ))
             .default_sort(ProductPhoto::size, SortDirection::Desc)
             .paginated([25, 50])
@@ -302,9 +321,14 @@ impl ProductPhotoPolicy {
             return Ok(Access::deny("Only an admin deletes a photo."));
         }
         let path = format!("products/{}", photo.name);
-        let shown = Product::query().filter(Product::images.json_contains(path.as_str())).exists().await?;
+        let shown = Product::query()
+            .filter(Product::images.json_contains(path.as_str()))
+            .exists()
+            .await?;
         Ok(match shown {
-            true => Access::deny("A product shows this photo: remove it from the product first."),
+            true => Access::deny(
+                "A product shows this photo: remove it from the product first.",
+            ),
             false => Access::allow(),
         })
     }
@@ -334,7 +358,7 @@ The resource has a list, and a Create, an edit and a View page unless `without_c
 
 ## What a store's resource can't use
 
-The macro takes the arguments of a model's resource that don't stand on a model: `store`, `policy`, `user`, `slug`, `model_label`, `plural_model_label`, `navigation_label`, `navigation_icon`, `navigation_group`, `navigation_sort`, `navigation`, `record_title_attribute`, `view`, `without_version_check`, `without_activity_log`, `max_content_width`, `without_sticky_form_actions`, `autosave`, `cluster`, `requires_tenant_subscription`, and the three page opt-outs. Its block declares `form` and `table`, and may declare `infolist`, `rules`, `record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`.
+The macro takes the arguments of a model's resource that don't stand on a model, and the three page opt-outs, all listed in [`#[halogen::resource]`](resource-attribute.md#a-resource-over-a-store). Its block declares `form` and `table`, and may declare `infolist`, `rules`, `record_actions`, `toolbar_actions`, `edit_header_actions` and `view_header_actions`.
 
 What stands on a model fails to compile, with an error that says what it needs: `model` beside `store`, `version`, `input`, `parent`, `soft_deletes`, `simple`, `database_transactions`, `without_projection`, `discussions`, the global search's arguments, a `query`, the hooks, the replaced writes, an export or an import, relation managers, a sub-navigation, widgets, a navigation badge, the list's and the create page's header actions, a save's redirects and toasts, and a `#[filter]`, `#[search]` or `#[sort]` method:
 
@@ -474,10 +498,11 @@ async fn the_photo_store_conforms(app: Application) -> laravel::Result<()> {
     public.put("logo.svg", "the shop's logo").await?;
     let admin = User::factory().create().await?;
 
-    let fixtures = StoreFixtures::new(&admin, ["aria-front.jpg", "aria-side.jpg", "nova-front.jpg"])
-        .search("aria", ["aria-front.jpg", "aria-side.jpg"])
-        .sort(ProductPhoto::size)
-        .outside("../logo.svg");
+    let fixtures =
+        StoreFixtures::new(&admin, ["aria-front.jpg", "aria-side.jpg", "nova-front.jpg"])
+            .search("aria", ["aria-front.jpg", "aria-side.jpg"])
+            .sort(ProductPhoto::size)
+            .outside("../logo.svg");
     assert_store_conforms::<ProductPhotos, _>(&app, fixtures).await
 }
 ```
