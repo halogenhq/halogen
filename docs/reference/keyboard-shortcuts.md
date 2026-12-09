@@ -1,6 +1,6 @@
 ---
 title: Keyboard shortcuts
-description: Every key the panel answers, on any page, on a form, in a table's rows and in its controls, and the rules for the keys you bind to actions.
+description: Panel, form, table and control shortcuts, with the rules for bindings you assign to actions.
 type: reference
 related:
   - panels/command-palette
@@ -46,7 +46,7 @@ Screen readers hear each step, such as "Dropped Wireless charger at position 1 o
 
 ## In a table's rows
 
-A table's rows are one stop in the page's tab order, which lands on the row that had the focus last. These keys work while a row has the focus:
+A table's rows share one stop in the page's tab order, which lands on the row that had the focus last. Buttons and links inside rows have their own stops. These keys work while a row has the focus:
 
 | Keys | Does |
 |---|---|
@@ -54,7 +54,7 @@ A table's rows are one stop in the page's tab order, which lands on the row that
 | `Home`, `End` | Moves to the first or the last row |
 | `Enter` | Opens the row's record, as a click does |
 | `Space` | Selects the row, or clears its selection |
-| `x` | Selects the row, or clears it, from anywhere inside it, its buttons included |
+| `x` | Selects the row, or clears it, from anywhere inside it, its buttons included. Fields and open popups keep their own keys. |
 
 A row action with a key binding runs on the row that has the focus: given `alt+shift+s`, Shop's `MarkAsShipped` would ship the focused order.
 

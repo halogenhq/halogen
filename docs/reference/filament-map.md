@@ -18,9 +18,9 @@ Halogen reuses Filament 6's names for the concepts both share and writes them th
 |---|---|
 | `TextInput::make('name')` | `TextInput::new(Product::name)`: constructors are `new`, columns are typed |
 | `->maxLength(255)` | `.max_length(255)`: methods are snake case |
-| `->getLabel()` | `.label()`: no `get_` prefix |
+| `->label('SKU')` | `.label("SKU")`: labels are builder options |
 | `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`: a tuple, so one list mixes types. One item is `(item,)`. |
-| `'user.name'` | `TextColumn::relationship(Order::customer, Customer::name)`: relations are typed too |
+| `'customer.name'` | `TextColumn::relationship(Order::customer, Customer::name)`: relations are typed too |
 | `Action::make('ship')` | `MarkAsShipped`, a type that implements `Action<OrderResource>` |
 | `callAction('ship')` | `call_action::<OrderResource, MarkAsShipped>(..)`: actions are named by type |
 | `fn (Get $get) => $get('featured')` | `field(Product::featured).is_true()`: a typed condition, not a closure |
@@ -47,8 +47,8 @@ Every model a resource names needs one `halogen::columns!(Product);` line after 
 | `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
 | A plugin's skeleton | `make:halogen-plugin`, with `--crate` |
 | Publishing stubs | `halogen:stubs` |
-| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | None: one binary, no asset step, nothing to cache. `cargo update -p halogen -p halogen-react` upgrades. |
-| `filament:check-translations` | The boot check, which refuses a missing or misspelt key |
+| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `cargo update -p halogen -p halogen-react` upgrades. |
+| `filament:check-translations` | The boot check: application catalogs need every key in each panel locale; Halogen translations reject unknown keys and fall back to English for omitted keys |
 
 See [Console commands](commands.md).
 
@@ -64,7 +64,7 @@ See [Console commands](commands.md).
 | `->plugin(...)` | `.plugin::<Reviews>()` |
 | A second `PanelProvider` with `->id('wholesale')` | A `PanelId` type and `.id::<Wholesale>()`, a `Panel<User, Wholesale>` |
 | `->domain('wholesale.example.com')` | `.domain("wholesale.example.com")` |
-| `Filament::getCurrentPanel()` | `halogen::is_panel::<Wholesale>()` |
+| `Filament::getCurrentPanel()->getId() === 'wholesale'` | `halogen::is_panel::<Wholesale>()` |
 | `canAccessPanel()` on the user | The policy method that `Panel::new(AdminPolicy::view_panel)` takes |
 | `->spa()` | Halogen's only mode: the panel is one Inertia app |
 | `->colors(['primary' => Color::Indigo])` | `.colors(Colors::new().primary("#3654d5"))`, any opaque CSS color |
@@ -225,7 +225,7 @@ See [Filters](../tables/filters.md).
 |---|---|
 | `TextEntry::make('total')->money('usd')` | `TextEntry::new(Order::total).money("USD")` |
 | `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
-| `->visible(fn (Order $record) => ..)` | `.visible(\|order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
+| `->visible(fn (Order $record) => ..)` | `.visible(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
 
 See [Infolists](../infolists/index.md).
 

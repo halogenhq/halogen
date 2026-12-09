@@ -56,7 +56,7 @@ laravel halogen:install
 
 Writes the admin panel into an app made by `laravel new example-app --rust`:
 
-- `AdminPolicy` in `src/policies/admin.rs`, the rule of who may enter, which admits verified users only while `APP_ENV` is `local` or `testing`;
+- `AdminPolicy` in `src/policies/admin.rs`, the rule of who may enter, which permits access only while `APP_ENV` is `local` or `testing`. If `User` has `email_verified_at`, it also requires verification;
 - the panel in `src/admin/mod.rs`, with a home dashboard in `src/admin/dashboard.rs` and an empty `src/admin/resources/mod.rs`;
 - the `admin` and `policies` modules in `src/lib.rs`, and `providers.add(admin::panel());` in `src/app.rs`;
 - `tests/panel_boots.rs`, which runs the [boot check](boot-errors.md) under `cargo test`;
@@ -75,7 +75,7 @@ It never overwrites a file that exists, so a second run changes nothing, and it 
 | `--assistant` | The model and the `halogen_conversations` migration of the [assistant's](../ai-and-apis/assistant.md) conversations |
 | `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with the script that finds these docs for your locked version, and prints the command that registers [`halogen:mcp`](#halogenmcp) with your agent |
 
-Each model goes in `src/models/`, exported from `src/models/mod.rs`, with its migration in `database/migrations/`. Its `user_id` has the type of `User`'s key and cascades on delete. Each flag prints the line that turns its feature on in the panel.
+Each model goes in `src/models/`, exported from `src/models/mod.rs`, with its migration in `database/migrations/`. A user-owned store's `user_id` has the type of `User`'s key and cascades on delete. Collaborative drafts belong to a panel, resource, record and field instead. Each flag prints the line that turns its feature on in the panel.
 
 ## `make:halogen-user`
 
@@ -162,7 +162,7 @@ Writes a [schema page](../panels/schema-pages.md) and its test, and adds it to t
 | `--tenant-profile` | The current tenant's profile |
 | `--panel <PANEL>` | Puts the page in another panel's module, by its ID type, such as `Wholesale`. The admin panel by default. |
 
-`--tenant-registration` and `--tenant-profile` take the tenant model with `--model`.
+`--tenant-registration` and `--tenant-profile` take the tenant model with `--model`, or infer it from the page name: `RegisterStore` and `EditStoreProfile` both name `Store`. They refuse `--path` and `--generate`.
 
 ## `make:halogen-panel`
 
@@ -292,7 +292,7 @@ async fn the_shop_passes_the_doctor(app: Application) {
 laravel halogen:prune
 ```
 
-Cleans every panel of the app. It deletes the uploads no save took within a day, the files of exports and imports older than the panel's `exports_retention` (a week unless set) with the record of the rows those imports wrote, the activity log's entries older than its `activity_log_retention`, the discussions' messages of records that were deleted, the collaborative drafts no edit changed within `collaboration_draft_retention` (30 days unless set), personal access tokens expired for a day, and the assistant's conversations older than its retention. A file it can't delete is reported, the rest is deleted, and the command exits with `1`.
+Cleans every panel of the app. It deletes the uploads no save took within a day, the files of exports and imports older than the panel's `exports_retention` (a week unless set) with the record of the rows those imports wrote, the activity log's entries older than its `activity_log_retention` (kept forever unless set), the discussions' messages of records that were deleted, the collaborative drafts no edit changed within `collaboration_draft_retention` (30 days unless set), personal access tokens expired for a day, and the assistant's conversations older than its retention. A file it can't delete is reported, the rest is deleted, and the command exits with `1`.
 
 Schedule it hourly:
 

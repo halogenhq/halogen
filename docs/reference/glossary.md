@@ -19,7 +19,7 @@ Each term is defined once here and used the same way on every page. The Filament
 | asset module | A built JavaScript module that registers your components with the renderer, loaded with `AssetModule` | registered `Js` asset |
 | assistant | The in-panel AI chat that runs on your provider, as the signed-in user | none |
 | boot check | What a panel verifies as the app starts, which refuses to serve a panel that would misbehave | none |
-| bulk action | An action on the records selected in a table, run and authorized one record at a time | `BulkAction` |
+| bulk action | An action on a table's selected records; `BulkAction` handles each record and `BulkCollectionAction` handles the collection | `BulkAction` |
 | catalog | A set of messages by key, Halogen's own (`en.json`) or yours (an enum that derives `Catalog`) | translation files |
 | cluster | Resources and pages that share one navigation item, a URL prefix and a sub-navigation | cluster |
 | column | A table's display of one model column, such as `TextColumn::new(Order::number)` | column |
@@ -34,7 +34,7 @@ Each term is defined once here and used the same way on every page. The Filament
 | doctor | `halogen:doctor`, which checks the panel against its database and configuration | none |
 | editable column | A column whose cell writes the record through the form field of its name, such as `ToggleColumn` | editable column |
 | entry | A component that shows a record's value and writes nothing, on a View page or in a form | entry |
-| field | A form input bound to a model column, such as `TextInput::new(Product::sku)` | field |
+| field | A form input bound to a typed column of a model or input struct, such as `TextInput::new(Product::sku)` | field |
 | filter | A table's control that narrows its records, such as `SelectFilter` | filter |
 | form action | An action of a form's field or layout, which changes the unsaved form on the server | action on a schema component |
 | global search | The search across resources, whose results show in the command palette | global search |
@@ -60,7 +60,7 @@ Each term is defined once here and used the same way on every page. The Filament
 | relation page | A relation manager shown as a page of the record's sub-navigation | `ManageRelatedRecords` page |
 | render hook | A place in the panel's layout where your component renders, such as the end of the sidebar | render hook |
 | renderer | The frontend that draws the schema, chosen as a type: `halogen_react::React` | none; Livewire draws the panel |
-| resource | The pages of a model in the panel, declared by `#[halogen::resource]` on an `impl` block | resource |
+| resource | A panel's pages for records from a model or record store, declared by `#[halogen::resource]` on an `impl` block | resource |
 | resource action | An action that runs on no record, in a list's header or toolbar | header action |
 | saved view | A list's query and column layout that a user keeps under a name | none; a plugin |
 | schema | The versioned JSON the panel sends its renderer | none; Livewire state |

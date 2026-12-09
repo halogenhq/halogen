@@ -9,11 +9,20 @@ related:
   - reference/commands
 ---
 
-This section holds the facts you look up rather than read through: the name of a command's flag, the text of a boot error, the route a form posts to, the payload of an event. Each page is a table or a list of short entries, in a fixed order, so you can scan it or search it.
+This section lists command flags, boot errors, routes and event payloads. Use it when you know what you need to look up. Each page groups related entries into tables or short sections.
 
-The reference for a component lives with its area, not here. `TextInput` is in Forms, `SelectFilter` in Tables, `MarkAsShipped`'s trait in Actions. A reader who looks at a select wants its guide and its options side by side, so each area keeps both.
+Component references live with their guides. `TextInput` is in Forms, `SelectFilter` in Tables, and the `Action` trait that Shop's `MarkAsShipped` implements is in Actions.
 
-## What's in this section
+```mermaid
+flowchart LR
+    Lookup[Reference lookup] --> Guide[Guide in the feature area]
+    Lookup --> API[Rust signatures on docs.rs]
+    Guide --> Component[Component reference in the same area]
+```
+
+A lookup links to its feature guide and Rust signatures. Each feature area holds its component references.
+
+## Reference
 
 | Page | Look here for |
 |---|---|
@@ -36,6 +45,16 @@ The reference for a component lives with its area, not here. `TextInput` is in F
 - **Components.** Each field, column, filter, entry, layout component and widget kind has a reference page in its area, with every option in a table and a section per method: [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md) and [Dashboards and widgets](../dashboards-and-widgets/index.md).
 - **Traits with many methods.** [`Action` and `ActionDefinition`](../actions/reference.md), [`#[halogen::resource]`](../resources/resource-attribute.md), [`Plugin`](../extending/plugin-reference.md), [`halogen::testing`](../testing/reference.md) and the [HTTP API reference](../ai-and-apis/http-api-reference.md).
 - **Signatures.** docs.rs holds every public item of the crates, generated from the code, so it never goes stale on a signature or a trait bound. Each option section in these docs ends with a link to its item there. [Rust API (docs.rs)](rust-api.md) maps the crates' modules.
+
+## A command lookup
+
+To check Shop before a deployment, run:
+
+```shell
+laravel halogen:doctor --strict
+```
+
+[Console commands](commands.md#halogendoctor) lists the flags and exit codes. [Check a release with `halogen:doctor`](../production/doctor.md) explains how to address its findings.
 
 ## How the pages relate
 

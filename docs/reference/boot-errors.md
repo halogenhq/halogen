@@ -1,6 +1,6 @@
 ---
 title: Boot checks and errors
-description: Every message that stops a panel from booting, quoted as Halogen prints it, with its cause and its fix, and the common compile errors.
+description: Panel boot errors and common compiler diagnostics, with their messages, causes and fixes.
 type: reference
 related:
   - core-concepts/type-safety
@@ -13,7 +13,7 @@ As your app starts, each panel checks its renderer, resources, pages, clusters, 
 
 ```text
 the panel at `/admin` can't boot:
-- OrderResource and InvoiceResource share the slug `orders`, so only the first would be reachable: give each its own
+- OrderResource and CustomerResource share the slug `orders`, so only the first would be reachable: give each its own
 - OrderResource: a create could leave out `customer_id`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
@@ -43,6 +43,14 @@ no renderer draws its pages: choose one with `.renderer::<R>()`, where `R` is th
 ```
 
 The panel names no renderer. Add `.renderer::<halogen_react::React>()` to the panel, and `halogen-react` to your dependencies.
+
+### A renderer ID that cannot name its assets
+
+```text
+the renderer React's ID `react/ui` isn't a plain name, such as `fixture`, which its vendor namespace needs
+```
+
+A renderer ID names its vendor directory. Set `Renderer::ID` to a plain name such as `react`.
 
 ### A renderer of another schema version
 
@@ -109,7 +117,7 @@ Allow the origin in the panel's [Content Security Policy](../production/csp.md),
 ### Two resources share a slug
 
 ```text
-OrderResource and InvoiceResource share the slug `orders`, so only the first would be reachable: give each its own
+OrderResource and CustomerResource share the slug `orders`, so only the first would be reachable: give each its own
 ```
 
 Two resources, pages, clusters or dashboards take one path. Set `slug = ".."` on one of them.
@@ -166,6 +174,112 @@ StockReportPage's component `Halogen/StockReport` is in Halogen's own `Halogen/`
 
 Set `COMPONENT` to the name your asset module registers with `registerHalogenPage`, outside `Halogen/`.
 
+## Navigation and clusters
+
+### Shell options that leave no place for navigation
+
+```text
+it has `top_navigation` and `without_topbar`, but the top navigation shows in the topbar
+```
+
+```text
+it has `top_navigation` and `without_navigation`: drop one of them
+```
+
+```text
+it has `without_navigation` and `without_topbar`, which leave its user menu no place: keep one of the sidebar and the topbar
+```
+
+These settings remove the place another setting needs. Keep the topbar for `top_navigation()`, or keep the sidebar when calling `without_topbar()`.
+
+### A navigation item without a URL
+
+```text
+a navigation item has no URL: give it one, as in `NavigationItem::new("Reports").url("/reports")`
+```
+
+A link has no destination. Set `.url("/reports")`, or use `NavigationItem::resource::<ProductResource>()` for a resource.
+
+### A navigation item names an unregistered resource
+
+```text
+a navigation item names `ProductResource`, which the panel doesn't register: add it with `resource` or `page`
+```
+
+Register the destination with `.resource::<ProductResource>()` or the page with `.page::<P>()`.
+
+### Two navigation items name one resource
+
+```text
+two navigation items name `ProductResource`: keep one
+```
+
+The panel has two explicit items for the same resource. Remove one `navigation_item(..)` call.
+
+### An item is its own parent
+
+```text
+the navigation item `ProductResource` is its own parent
+```
+
+Remove its `.parent_item::<ProductResource>()`, or choose another registered item.
+
+### An item's parent is absent
+
+```text
+the parent of the navigation item `ProductResource`, `CategoryResource`, isn't a resource or a page that the panel registers
+```
+
+Register the parent with `.resource::<CategoryResource>()`.
+
+### An item and its parent have different groups
+
+```text
+the navigation item `ProductResource` is in another group than its parent `CategoryResource`: put it in its parent's group
+```
+
+Give both items the same `.group(..)`.
+
+### Navigation nested more than one level
+
+```text
+the parent of the navigation item `ProductResource`, `CategoryResource`, is itself under another item: the navigation nests one level
+```
+
+Remove the parent's `parent_item` setting, or move the child under the top-level item.
+
+### A cluster has an empty label
+
+```text
+the cluster `CatalogCluster` has an empty label: give it a title
+```
+
+Give the cluster's `navigation_label` and `breadcrumb` nonempty text.
+
+### Two clusters share a slug
+
+```text
+the clusters `CatalogCluster` and `SalesCluster` share the slug `catalog`: give one another
+```
+
+Give one cluster another `slug` in its `#[halogen::cluster(..)]` attribute.
+
+### A nested resource joins a cluster
+
+```text
+the resource `order-items` is nested under a parent's records and joins the cluster `SalesCluster`: its pages live under its parent record, so let its parent join the cluster instead
+```
+
+Remove `cluster = SalesCluster` from the nested resource and set it on the parent resource.
+
+### A clustered resource lacks its prefix
+
+```text
+the resource `products` joins the cluster `CatalogCluster`, whose resources' slugs start with `catalog/`
+```
+
+Use the cluster prefix in a hand-written resource's slug, such as `catalog/products`. The resource macro supplies the prefix for you.
+
 ## Relationships
 
 ### A relationship to a model without a resource
@@ -184,6 +298,14 @@ the `customers` resource's relation manager of `orders` manages records of a mod
 
 Add the related model's resource to the panel.
 
+### An action's select has no matching form select
+
+```text
+ProductResource's form has no relationship select of the same column and title as the action `change-category`'s `category_id`: an action's relationship select chooses among the records that the form's does
+```
+
+An action's relationship select needs the resource form's scope and policy. Add the same `Select::relationship(Product::category_id, Category::name)` to the form.
+
 ### A relationship select over a column no relation holds
 
 ```text
@@ -193,6 +315,38 @@ OrderResource's relationship select of `customer_id` writes a related record's k
 Bind the select to the foreign key of a `#[belongs_to]` relation, as `Select::relationship(Order::customer_id, Customer::name)` with `customer: BelongsTo<Customer>` on the model.
 
 ## Forms
+
+### A column the macro cannot project
+
+```text
+ProductResource can't show `sku` on the list page: write its column as `Product::sku` in `table()`
+```
+
+Write `Product::sku` directly in `table()`. The edit-page variant asks for the column in `form()`.
+
+### A unique rule cannot read the column type
+
+```text
+ProductResource can't check that `sku` is unique: `Rule::unique` can't look up its column's type
+```
+
+Use a column type supported by `Rule::unique`, or replace `.unique()` with a custom rule.
+
+### Live fields outside a resource form
+
+```text
+ShopDashboard's filters can't run the `after_state_updated` of `status`: only a resource's create and edit forms send their state
+```
+
+Remove `.after_state_updated(..)` from the dashboard filter. Put the hook on a resource form field.
+
+### The same form action appears twice
+
+```text
+ProductResource's form has the form action `generate-sku` twice: show it once
+```
+
+Keep one `.suffix_action::<GenerateSku>()` placement for that server action in the form.
 
 ### A create could leave out a required column
 
@@ -213,7 +367,10 @@ The macro saves the columns it sees written as `Product::sku` inside `form()`. W
 ### An invalid regex
 
 ```text
-ProductResource: `sku` has an invalid regex `[A-Z`: regex parse error: …
+ProductResource: `sku` has an invalid regex `[A-Z`: regex parse error:
+    [A-Z
+    ^
+error: unclosed character class
 ```
 
 Fix the pattern. The panel compiles each `regex` as it builds the form.
@@ -232,7 +389,7 @@ Break the cycle: let one of the fields show without reading the other. See [Show
 ProductResource: `images` keeps its files' names in `image_names`, which no field of the form writes: add `Hidden::new(..)` of that column beside it
 ```
 
-Add `Hidden::new(Product::image_names)` to the form next to the `FileUpload`.
+Add the file-names column to the model, bind it with `Hidden::new(..)` beside the `FileUpload`, and pass that column to `.store_file_names_in(..)`.
 
 ### A rule for a column the form lacks
 
@@ -268,7 +425,95 @@ OrderResource can't apply `Tab::query("pending")`: add a `#[tab("pending")]` met
 OrderResource's `#[tab("pending")]` method applies nothing: add `Tab::query("pending")` to `table()`
 ```
 
-The table names a method the resource doesn't have, or the resource has a method nothing names. Add the method, or the call. The same pair exists for `Sort::using` and `#[sort]`, `Table::search_using` and `#[search]`, `TernaryFilter::query` and `#[ternary]`, and `QueryFilter::new` and `#[filter]`.
+The table names a method the resource doesn't have, or the resource has a method nothing names. Add the method, or the call. The same pair exists for `Sort::using` and `#[sort]`, `Table::search_using` and `#[search]`, `TernaryFilter::query` and `#[ternary]`, and `QueryFilter::new` and `#[filter]`. An unused `#[filter]` method says "applies no filter" rather than "applies nothing".
+
+### A relation hidden from the macro
+
+```text
+ProductResource can't filter through `category`: write its relation as `Product::category` in `table()`
+```
+
+Write `SelectFilter::relationship(Product::category, Category::name)` directly in `table()`.
+
+### A search column hidden from the macro
+
+```text
+ProductResource can't search `sku`: write its column as `Product::sku` in `table()`
+```
+
+Name `Product::sku` directly in the table definition.
+
+### An engine mode hidden from the macro
+
+```text
+ProductResource searches its search engine only when `table()` names `SearchMode::Engine` itself
+```
+
+Write `.search_mode(SearchMode::Engine)` directly in `table()`.
+
+### A column action absent from the row actions
+
+```text
+OrderResource's `number` column runs `mark-as-shipped` on a click, which isn't among its `record_actions`
+```
+
+Include `MarkAsShipped` in `record_actions`, or remove the column's `.action::<MarkAsShipped>()`.
+
+### An empty-state action absent from the header
+
+```text
+ProductResource's table offers `create` in its empty state, which isn't among its `index_header_actions`
+```
+
+Include `CreateAction` in `index_header_actions`, or remove `.empty_state_action::<CreateAction>()`.
+
+### A filter laid out twice
+
+```text
+ProductResource's filters form lays the `status` filter out twice
+```
+
+Keep `Product::status` in one group of `.filters_form_schema(..)`.
+
+### A layout names an absent filter
+
+```text
+ProductResource's filters form lays out a `status` filter, which isn't among its table's filters
+```
+
+Add the status filter to `.filters((..))`, or remove it from `.filters_form_schema(..)`.
+
+### A polling toggle without polling
+
+```text
+OrderResource's `with_polling_toggle()` toggles nothing: add `poll(..)` to the table
+```
+
+Set `.poll(Duration::from_secs(15))`, or remove `.with_polling_toggle()`.
+
+### A count limit on a list that does not count
+
+```text
+OrderResource counts no records, which `simple_paginate()` pages without: remove `count_limit(500)` or `simple_paginate()`
+```
+
+Keep `.count_limit(500)` with numbered pagination, or remove it. The same check names `cursor_paginate()`, `infinite_scroll()` or `without_pagination()` when used.
+
+### One page combined with a cursor
+
+```text
+OrderResource shows its records on one page, which pages by no cursor: remove `without_pagination()` or `infinite_scroll()`
+```
+
+Keep one pagination mode. Calling `.cursor_paginate()` after `.without_pagination()` gives the same message with `cursor_paginate()`.
+
+### Full-text relevance combined with a cursor
+
+```text
+ProductResource orders what its full-text search finds by relevance, which `cursor_paginate()` can't page by: remove `search_mode(SearchMode::FullText)` or `cursor_paginate()`
+```
+
+Use numbered pagination with `.search_mode(SearchMode::FullText)`, or choose another search mode. The check also applies to `.infinite_scroll()`.
 
 ### An editable column without its form field
 
@@ -286,6 +531,38 @@ OrderResource can't sort by `shipped_at`: a cursor-paginated table can't sort by
 
 A cursor holds the sorted columns' values, which a `NULL` breaks. Sort by a column that holds none, or page by number. The same table also refuses a sort through a method, a sort by a count, a group by a nullable column and groups ordered by `labels(..)`. See [Paginate and count](../tables/pagination.md).
 
+### Cursor groups ordered by labels
+
+```text
+OrderResource can't order its `status` groups by their labels: a cursor-paginated table orders by columns alone. Remove the group's `labels(..)` or `cursor_paginate()`
+```
+
+Remove `.labels(..)` from the group, or use numbered pagination.
+
+### Cursor groups on a nullable column
+
+```text
+OrderResource can't group by `shipped_at`: a cursor-paginated table can't order by a column that holds NULL. Remove the group or `cursor_paginate()`
+```
+
+Group by a non-null column, such as `Order::status`, or use numbered pagination.
+
+### A cursor sort through a method
+
+```text
+OrderResource can't sort by `by_total`: a cursor-paginated table can't sort through a method. Remove `Sort::using("by_total", ..)` or `cursor_paginate()`
+```
+
+Use a column sort or numbered pagination.
+
+### A cursor sort by a count
+
+```text
+CustomerResource can't sort by `orders_count`: a cursor-paginated table can't sort by a count. Remove `sortable()` or `cursor_paginate()`
+```
+
+Remove `.sortable()` from the count column, or use numbered pagination.
+
 ### A page larger than the selection cap
 
 ```text
@@ -299,6 +576,46 @@ CategoryResource can't sort by `products_count` in the browser, which sorts a co
 ```
 
 A [client-side table](../tables/client-side.md) sends every record at once, at most its row cap, and sorts and searches in the browser. It refuses groups, a sort or search through a method, a search of a column it doesn't show, and a selection cap above its row cap.
+
+### A client-side selection above the row cap
+
+```text
+CategoryResource sends its records to the browser at once, at most 1000: lower `max_selectable_records(2000)` or remove `client_side()`
+```
+
+Keep `.max_selectable_records(..)` at or below 1000, or remove `.client_side()`.
+
+### Client-side groups
+
+```text
+CategoryResource can't group its records in the browser: remove `groups(..)` or `client_side()`
+```
+
+Keep server-side grouping, or remove `.groups(..)`.
+
+### Client-side search through a method
+
+```text
+ProductResource can't search through `by_sku` in the browser: remove `search_using("by_sku")` or `client_side()`
+```
+
+Use the browser's column search with `.client_side()`, or keep the search method on a server-side table.
+
+### Client-side search of an absent column
+
+```text
+ProductResource can't search `sku` in the browser, which searches the values that its columns show: show it in a column or remove `client_side()`
+```
+
+Add `TextColumn::new(Product::sku)` to the table, or remove `.client_side()`.
+
+### A search mode on a client-side table
+
+```text
+ProductResource searches in the browser, which leaves its search mode unused: remove `search_mode(SearchMode::FullText)` or `client_side()`
+```
+
+Use the browser's contains search, or keep `.search_mode(SearchMode::FullText)` on a server-side table.
 
 ### A search mode that goes unused
 
@@ -315,6 +632,100 @@ OrderResource's `TrashedFilter` lists the trash, and the resource deletes its re
 ```
 
 Add an `Option<Timestamp>` column and `soft_deletes = Order::deleted_at`, or remove the filter. See [Delete, trash and restore records](../resources/soft-deletes.md).
+
+## Tables backed by a source
+
+These messages name the owner and the full Rust path of its `TableSource`. In these examples, the source is `app::admin::sources::RecentOrders`, with rows keyed by `id`.
+
+### A source cannot sort a column
+
+```text
+RecentOrders sorts by `number`, which its source `app::admin::sources::RecentOrders` doesn't sort by
+```
+
+Include `number` in `TableSource::SORTABLE` and handle it in the source query, or remove `.sortable()` from that column.
+
+### A paginated source cannot sort its key
+
+```text
+RecentOrders pages its rows, but its source `app::admin::sources::RecentOrders` doesn't sort by the row's key `id`, which keeps each row on one page
+```
+
+Include the row's `KEY` in `TableSource::SORTABLE` and apply that final sort in the source query.
+
+### An unpaginated source cannot finish its sort
+
+```text
+RecentOrders's source `app::admin::sources::RecentOrders` sorts, but not by the row's key `id`, with which every sort ends
+```
+
+Include `id` in `TableSource::SORTABLE`, or offer no sorts on the unpaginated table.
+
+### A source cannot search
+
+```text
+RecentOrders searches, which its source `app::admin::sources::RecentOrders` doesn't
+```
+
+Implement the search and set `TableSource::SEARCHABLE = true`, or remove searchable columns.
+
+### A source cannot apply a filter
+
+```text
+RecentOrders has the filter `status`, which its source `app::admin::sources::RecentOrders` doesn't apply
+```
+
+Include `status` in `TableSource::FILTERABLE` and apply it in the query, or remove the filter.
+
+## Imports
+
+### An import without columns
+
+```text
+CustomerResource: the import has no columns: add them with `columns`
+```
+
+Declare the import's `.columns([..])`.
+
+### An imported column without a form field
+
+```text
+CustomerResource: the import writes `email` through the form, which has no field for it: add one
+```
+
+Add `TextInput::new(Customer::email)` to the resource form, or remove the import column or fill.
+
+### Duplicate import columns
+
+```text
+CustomerResource: the import has two `email` columns
+```
+
+Keep one `ImportColumn::new(Customer::email)`.
+
+### A fallback on an ordinary import column
+
+```text
+CustomerResource: the import column `email` has a fallback, which only a relationship column takes
+```
+
+Remove `.fallback(..)` from the ordinary column, or use a relationship import column.
+
+### An update-only import without a resolver
+
+```text
+CustomerResource: the import only updates records, which it finds by `resolve_record`: add it
+```
+
+Set `.resolve_record(Customer::email)` on the import.
+
+### An import resolver absent from its columns
+
+```text
+CustomerResource: the import resolves records by `email`, which it doesn't import: add an `ImportColumn` for it
+```
+
+Add `ImportColumn::new(Customer::email)` to `.columns([..])`.
 
 ## Actions and key bindings
 
@@ -402,11 +813,51 @@ it has multi-factor authentication but no profile, where users turn it on and of
 
 Write a profile with `laravel make:halogen-page EditProfile --profile`. See [Multi-factor authentication](../users-and-access/mfa.md).
 
+### Social login without providers
+
+```text
+its social login has no providers: pass at least one, such as `Provider::github()`
+```
+
+An empty `social_login(..)` has no button to show. Pass a provider such as `Provider::github()`.
+
+### A social login provider listed twice
+
+```text
+its social login offers the provider `github` twice: list each provider once
+```
+
+Remove the duplicate provider from `social_login(..)`.
+
+### Duplicate second-factor provider IDs
+
+```text
+its multi-factor authentication has two providers with the ID `app`, which the challenge can't tell apart: give each its own
+```
+
+List each provider once, and give a custom provider its own `id()` result.
+
 ### Social login without a login page
 
 ```text
 it has a social login and no login page, where its buttons show: drop `without_login()`
 ```
+
+### Database notifications that poll too often
+
+```text
+the database notifications can't poll more often than every millisecond
+```
+
+Set `database_notifications_polling_interval` to at least `Duration::from_millis(1)`.
+
+### An Activity page without an activity log
+
+```text
+the Activity page lists the panel's activity log: call `activity_log::<S>()` first
+```
+
+Register the store with `activity_log::<ActivityEntry>()` before `activity_log_page(..)`.
 
 ### The global search
 
@@ -427,6 +878,38 @@ the retention prunes the panel's activity log: call `activity_log::<S>()` first
 ```
 
 `activity_log_retention` comes after `activity_log::<ActivityEntry>()`. `collaboration_draft_retention` needs `collaboration_drafts::<S>()` the same way.
+
+### Discussions without database notifications
+
+```text
+discussions notify through the panel's database notifications: call `database_notifications::<S>()` first
+```
+
+Call `.database_notifications::<DatabaseNotification>()` before `.discussions::<DiscussionMessage>()`.
+
+### Discussion emails without discussions
+
+```text
+the discussions' mail sends their notifications: call `discussions::<S>()` first
+```
+
+Call `.discussions::<DiscussionMessage>()` before `.discussion_mail([DiscussionReason::Mention])`.
+
+### A user menu item without a URL
+
+```text
+a user menu item has no URL: give it one, as in `MenuItem::new("Billing").url("/billing")`
+```
+
+Set `.url(..)` on each link in `.user_menu_items([..])`.
+
+### Duplicate user menu actions
+
+```text
+the user menu has the action `refresh-account` twice
+```
+
+Keep one occurrence of each typed action in the user menu.
 
 ## Tenancy
 
@@ -452,7 +935,7 @@ A panel with tenants of another model fails with "and the panel's tenants are `W
 OrderResource's form field `store_id` writes the column `store_id`, which holds the record's tenant: the panel writes it from the request's tenant, so remove the field
 ```
 
-The same check refuses a column that searches or sorts the tenant's column and a filter by it, since the list keeps to the request's tenant already.
+The same check refuses an editable column or a searchable column over the tenant's column, and a filter by it. The list already keeps to the request's tenant.
 
 ### Ownership through a parent
 
@@ -480,6 +963,46 @@ it has tenants and guest access, but a guest belongs to no tenant, under which t
 it sets `tenant_menu_items` without tenants: name them with `.tenant::<T>()`
 ```
 
+### A slug attribute of another model
+
+```text
+its tenant slug attribute `name` is a column of `Product`, not of its tenants' `Store`
+```
+
+Pass a column of the tenant model to `.tenant_slug_attribute(..)`.
+
+### A tenant menu item without a URL
+
+```text
+a tenant menu item has no URL: give it one, as in `MenuItem::new("Style guide").url("/style-guide")`
+```
+
+Set `.url(..)` on the tenant menu link.
+
+### Duplicate tenant menu actions
+
+```text
+the tenant menu has the action `switch-store` twice
+```
+
+List each typed action once in `.tenant_menu_items([..])`.
+
+### A tenant route prefix with several segments
+
+```text
+the tenants' route prefix `stores/current` isn't one path segment of letters, digits, `-` and `_`
+```
+
+Set `tenant_route_prefix("stores")` to a single segment.
+
+### An invalid billing slug
+
+```text
+the tenants' billing route slug `account/billing` isn't one path segment of letters, digits, `-` and `_`
+```
+
+Set `tenant_billing_route_slug("billing")` to a single segment.
+
 ### A tenant domain
 
 ```text
@@ -498,7 +1021,23 @@ See [Serve tenants on their own domains](../panels/tenant-domains.md).
 the panel says whether a tenant's subscription is required, which no billing provider confirms: add one with `.tenant_billing_provider(provider)`
 ```
 
-See [Require a subscription](../panels/tenant-billing.md). A provider that bills another model than the tenants', and a billing slug that a resource or page takes, fail as well.
+Register the provider with `.tenant_billing_provider(provider)`. See [Require a subscription](../panels/tenant-billing.md).
+
+### A billing provider for another model
+
+```text
+its billing provider bills `Customer`, not its tenants' `Store`
+```
+
+Implement `BillingProvider<Store>` for the provider passed to `tenant_billing_provider(..)`.
+
+### A billing slug taken by another page
+
+```text
+its billing page is at `orders` under a tenant, which a resource or a page takes too: give the one or the other another slug, as with `tenant_billing_route_slug`
+```
+
+Choose another slug with `tenant_billing_route_slug("billing")`.
 
 ## Files and configuration
 
@@ -557,7 +1096,7 @@ the `ShopText` catalog's `vi` messages name keys that it doesn't declare: `low_s
 ### A time zone the database lacks
 
 ```text
-the panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: …
+the panel's time zone: `Asia/Saigon City` isn't a time zone of the IANA database, such as `Asia/Ho_Chi_Minh`: failed to find time zone `Asia/Saigon City` in time zone database
 ```
 
 ## Plugins
@@ -576,6 +1115,22 @@ the plugins Reviews and ProductReviews share the ID `reviews`: give each its own
 
 Adding one plugin twice fails with "is added twice: add it once".
 
+### A plugin module without a schema declaration
+
+```text
+the `reviews` plugin's asset module `/build/reviews.js` doesn't say which schema version its bundle was built for: list it, as in `.schema(1)`
+```
+
+The module omits its bundle's version. Add `.schema(halogen::schema::VERSION)` when building the plugin's `AssetModule`.
+
+### A plugin module with a different schema declaration
+
+```text
+the `reviews` plugin says its bundle was built for schema version 1, but its asset module `/build/reviews.js` lists version 2: rebuild the bundle with the `@halogenhq/core` of this Halogen, and set the plugin's `SCHEMA` and the module's `schema` to its version
+```
+
+Rebuild the module against the matching core package, then align `Plugin::SCHEMA` and the module's `.schema(..)`.
+
 ### A component the plugin's modules don't list
 
 ```text
@@ -586,21 +1141,147 @@ A plugin's problems start with "the `reviews` plugin:", so you know whose they a
 
 ## Several panels
 
-These stop the app rather than one panel:
+### An invalid panel domain
+
+```text
+its domain `https://shop.example.com` isn't a host, such as `write.example.com`
+```
+
+Pass the host alone: `.domain("shop.example.com")`.
+
+### Duplicate panel IDs
+
+These checks stop the app rather than one panel:
 
 ```text
 two panels of the users `User` have the ID `admin`: give each its own with `.id::<W>()`
 ```
 
+Give each panel its own ID type with `.id::<Wholesale>()`.
+
+### Duplicate paths and domains
+
 ```text
 the panels `admin` and `wholesale` are both at `/admin`: give each its own path or domain
 ```
+
+Give the panels different `.path(..)` or `.domain(..)` values.
+
+### An ID set after its pages
 
 ```text
 `.id::<Wholesale>()` comes right after `Panel::new`, but its pages came before it, bound to the panel `admin`: call `.id` first
 ```
 
-See [Run several panels](../panels/multiple-panels.md).
+Move `.id::<Wholesale>()` directly after `Panel::new(..)`. See [Run several panels](../panels/multiple-panels.md).
+
+## Dashboards and record pages
+
+### A widget restricted to a resource page on a dashboard
+
+```text
+ShopDashboard's widget `shop-overview` is placed on a resource's page with `on`, but a dashboard shows each of its widgets: leave `on` to a resource's header and footer widgets
+```
+
+Remove `.on(..)` from the dashboard widget's configuration.
+
+### A unique dashboard filter
+
+```text
+ShopDashboard's filters can't have `number`: a `unique` rule needs a table
+```
+
+Remove `.unique()` from the filter. A filter narrows records and writes none.
+
+### A record page takes a reserved slug
+
+```text
+PackingSlipPage takes the path of one of the record's own routes: give it another slug
+```
+
+Choose a page slug such as `packing-slip`.
+
+### A record page uploads files
+
+```text
+PackingSlipPage can't show a file field: a record page takes no uploads, so its record's edit page edits the files
+```
+
+Place `FileUpload` on the resource's edit form.
+
+### A record page needs a resource-only field
+
+```text
+PackingSlipPage can't show `customer_id`: a relationship select needs a resource of its records, which a page hasn't
+```
+
+Use the resource's edit form for the relationship select. The same check names "a `unique` rule needs a table" for `.unique()` and `a select whose options follow another field needs a resource to serve them` for dependent options.
+
+### A conditional relation manager used as a page
+
+```text
+CustomerResource's relation page `orders` has `is_visible`, which a page of the record's sub-navigation can't follow: show it as a tab of `relation_managers` instead
+```
+
+Place the manager in `relation_managers` rather than `record_sub_navigation`.
+
+### Duplicate sub-navigation pages
+
+```text
+OrderResource's sub-navigation lists `edit` twice
+```
+
+Keep one entry for each page in `record_sub_navigation`.
+
+## Nested resources
+
+### A nested resource needs live state
+
+```text
+OrderItemResource can't show `quantity`: its `after_state_updated` needs the form's state, which a nested resource's form doesn't send
+```
+
+Remove `.after_state_updated(..)` from the nested resource form.
+
+### A nested resource needs an options route
+
+```text
+OrderItemResource can't show `product_id`: its options need a route of the resource's, which a nested resource hasn't
+```
+
+Use a non-relationship field without dependent options, or place the resource outside its parent's record pages.
+
+### A nested resource runs form actions
+
+```text
+OrderItemResource's form can't run a form action on the server: a nested resource's form doesn't run them
+```
+
+Remove server form actions from the nested resource form.
+
+### A nested resource uploads files
+
+```text
+OrderItemResource can't show a file field: a nested resource takes no uploads
+```
+
+Remove `FileUpload` from the nested resource form.
+
+### A nested resource edits cells
+
+```text
+OrderItemResource can't edit its records in its table: a nested resource's records are edited on their pages
+```
+
+Use `TextColumn` or another display column and edit the record on its edit page.
+
+### A nested slug shadows a record route
+
+```text
+OrderItemResource's slug `create` is one of its parent record's own routes: give it another
+```
+
+Set `slug = "items"` on the nested resource attribute.
 
 ## Common compile errors
 

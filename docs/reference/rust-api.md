@@ -15,7 +15,7 @@ Halogen's Rust API is four crates, published together under one version. docs.rs
 
 | Crate | You use it for | docs.rs |
 |---|---|---|
-| `halogen` | Everything an application writes: panels, resources, forms, tables, actions, widgets, pages, plugins, tests. It re-exports the other three where an application needs them. | [docs.rs/halogen](https://docs.rs/halogen/latest/halogen/) |
+| `halogen` | Everything an application writes: panels, resources, forms, tables, actions, widgets, pages, plugins, tests. It re-exports the schema and macros where an application needs them. | [docs.rs/halogen](https://docs.rs/halogen/latest/halogen/) |
 | `halogen-react` | Its one type, `React`, the renderer that `.renderer::<React>()` chooses. It embeds the React bundle that draws the panel. | [docs.rs/halogen-react](https://docs.rs/halogen-react/latest/halogen_react/) |
 | `halogen-schema` | The versioned schema types that the builders produce and the renderer draws, and the props of each page. `halogen` re-exports it as `halogen::schema`. | [docs.rs/halogen-schema](https://docs.rs/halogen-schema/latest/halogen_schema/) |
 | `halogen-macros` | The attribute and derive macros. `halogen` re-exports each of them, so an application never depends on this crate. | [docs.rs/halogen-macros](https://docs.rs/halogen-macros/latest/halogen_macros/) |
@@ -56,6 +56,7 @@ An application lists `halogen` and `halogen-react` in its `Cargo.toml`, and noth
 | `halogen::ai` | Scopes, personal access tokens and the OAuth server for AI clients. See [Give AI clients access](../ai-and-apis/access.md). |
 | `halogen::mcp` | The panel's MCP server and each resource's AI access. See [Serve an MCP server](../ai-and-apis/mcp-server.md). |
 | `halogen::api` | The panel's HTTP API. See [Serve an HTTP API](../ai-and-apis/http-api.md). |
+| `halogen::composition` | Resolves AI-composed screens from the panel's declared resources and widgets. See [The in-panel assistant](../ai-and-apis/assistant.md). |
 | `halogen::assistant` | The in-panel assistant and its provider. See [Add the in-panel assistant](../ai-and-apis/assistant.md). |
 
 ## The crate root
@@ -65,17 +66,20 @@ The root re-exports what most files name, so a resource's `use` lines stay short
 | Group | Items |
 |---|---|
 | Panels | `Panel`, `PanelId`, `Admin`, `is_panel`, `any_user`, `HalogenServiceProvider` |
-| Resources | `Resource`, `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `CreateUsing`, `SaveUsing`, `DeleteUsing` |
+| Resources | `Resource`, `ModelResource`, `ResourceAbility`, `RecordAbility`, `ResourcePage`, `RedirectPage`, `SoftDeletes`, `ParentRecord`, `HeadingPage`, `CreateUsing`, `CreateWrite`, `SaveUsing`, `SaveWrite`, `DeleteUsing`, `DeleteWrite` |
 | Pages | `Page`, `PanelPage`, `RecordPage`, `NestedResource`, `PageOptions`, `PageTable`, `SubNavigation`, `SubNavigationPage`, `Dashboard`, `Cluster` |
 | Actions | `Action`, `ActionDefinition`, `ActionResult`, `BulkAction`, `BulkCollectionAction`, `Input`, `RowPatch`, `Skip`, `Fail` |
 | Navigation | `NavigationGroup`, `NavigationItem`, `NavigationBuilder`, `MenuItem`, `Badge`, `Sidebar` |
-| Look | `Icon`, `IconAlias`, `Color`, `Colors`, `Font`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition` |
+| Look | `Icon`, `IconAlias`, `Color`, `Colors`, `Font`, `ThemeColor`, `ThemeMode`, `Density`, `Width`, `ScreenSize`, `UserMenuPosition`, `SubNavigationPosition`, `NotificationsPosition`, `DatabaseNotificationsPosition` |
 | Enums | `HasLabel`, `HasColor`, `HasIcon`, `HasDescription`, `HasOptions`, `EnumColumn` |
 | Keys | `Key`, `KeyBinding` |
-| Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationStore` |
+| Notifications | `Notification`, `NotificationAction`, `Status`, `Database`, `DatabaseNotificationStore`, `DatabaseNotificationPage`, `NotifiableKey` |
+| Stores | `SavedViewStore`, `NewSavedView`, `SavedViewChanges`, `DiscussionStore`, `DiscussionChannel`, `DiscussionReason` |
 | Tenancy | `Tenant`, `HasTenants`, `BillingProvider` |
-| Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `Renderer`, `CustomElements`, `TS` |
-| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable` |
+| Extending | `Plugin`, `AssetModule`, `ModuleTarget`, `RenderHook`, `HookComponent`, `HookRegistration`, `Renderer`, `CustomElements`, `TS` |
+| Column kinds | `ModelColumn`, `HasRelation`, `Text`, `Numeric`, `Boolean`, `DateTime`, `Time`, `TextList`, `TextMap`, `FilePath`, `FileNames`, `RichContent`, `Code`, `Searchable`, `TextInputValue`, `SliderValue`, `Ternary`, `IntoModelColumns` |
+
+`TS`, `HookComponent` and `HookRegistration` need the `custom-components` feature.
 
 The column kinds are the traits that decide which builders compile on which column. When the compiler rejects `Toggle::new(Product::name)`, it says "a boolean component can't show a column of type `String`", and its note lists the components that take a `bool`.
 
@@ -101,10 +105,10 @@ The column kinds are the traits that decide which builders compile on which colu
 
 ## Reading docs.rs
 
-- **Start from the type you hold.** A builder's page lists its methods. `TextInput`'s are on [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html), and the methods every field shares are on its `Field` trait.
-- **Methods that compile only on some columns** carry a bound on the column's value, such as `C::Value: Boolean` on `Toggle::new`, or sit in an `impl` block of their own, such as `impl<M, V> TextInput<M, V, Masked>`. The bound names the column kind that takes the method.
-- **Feature gates** show as a note on the item, such as "Available on crate feature `xlsx` only". docs.rs builds `halogen` with its default features and the PostgreSQL driver, so `SearchMode::Engine`, behind `search`, isn't listed there. [Cargo features](cargo-features.md) lists every gate.
-- **Each builder's page links back** to its reference page in these docs, where the option is shown in the panel.
+- **Start from the type you hold.** A builder's page lists its methods. `TextInput`'s are on [`halogen::form::TextInput`](https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html), where shared field options appear alongside the input-specific methods.
+- **Methods that compile only on some columns** carry a bound on the column's value, such as `C::Value: Boolean` on `Toggle::new`, or sit in an `impl` block of their own, such as `TextInput<M, V, Masked>`. The bound names the column kind that takes the method.
+- **Feature gates** control which items the build includes. docs.rs builds `halogen` with its default features and the PostgreSQL driver, so `SearchMode::Engine`, behind `search`, isn't listed there. [Cargo features](cargo-features.md) lists every gate.
+- **Examples in these docs** show the builder in a resource or page. Use its docs.rs method list to check the exact argument and return types.
 
 Run `cargo doc --open -p halogen` to read the version in your `Cargo.lock` offline.
 

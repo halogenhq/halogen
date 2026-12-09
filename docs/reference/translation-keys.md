@@ -36,35 +36,15 @@ The catalog is a flat JSON object from keys to messages:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
-use halogen::form::FormDefaults;
-use halogen::{Colors, Icon, NavigationGroup, Panel};
-use halogen_react::React;
+use halogen::Panel;
 
-use crate::admin::{Department, dashboard, resources};
 use crate::models::User;
-use crate::policies::AdminPolicy;
 
 pub fn panel() -> Panel<User> {
-    Panel::new(AdminPolicy::view_panel)
-        .renderer::<React>()
-        .brand_logo("/logo.svg")
-        .dark_mode_brand_logo("/logo-dark.svg")
-        .brand_logo_height("1.75rem")
-        .favicon("/favicon.svg")
-        .colors(Colors::new().primary("#3654d5"))
-        .navigation_groups([
-            NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart),
-            NavigationGroup::new(Department::Catalog).icon(Icon::Store),
-        ])
-        .form_defaults(FormDefaults::new().without_seconds())
-        .translations("en", r#"{ "resources.created": "Added." }"#) // [!code ++]
-        .translations("vi", r#"{ "resources.created": "Đã tạo." }"#) // [!code ++]
-        .locale("vi") // [!code ++]
-        .dashboard::<dashboard::ShopDashboard>()
-        .resource::<resources::OrderResource>()
-        .resource::<resources::CustomerResource>()
-        .resource::<resources::ProductResource>()
-        .resource::<resources::CategoryResource>()
+    crate::admin::panel()
+        .translations("en", r#"{ "resources.created": "Added." }"#)
+        .translations("vi", r#"{ "resources.created": "Đã tạo." }"#)
+        .locale("vi")
 }
 # fn main() {}
 ```
@@ -119,7 +99,7 @@ export function OutOfStock() {
 }
 ```
 
-`t('table.records', { count: 3, label: 'orders' })` fills placeholders and picks a plural form by `count`. Code where a hook can't run uses core's `translator({ panel, translations })`.
+`t('table.pagination.results', { count: 3 })` returns "Showing 3 results" in English. It fills placeholders and picks a plural form by `count`. Code where a hook can't run uses core's `translator({ panel, translations })`.
 
 ## See also
 

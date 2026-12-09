@@ -27,7 +27,7 @@ These are the variables your app sets anyway. The panel reads them through Larav
 | `QUEUE_CONNECTION` | Where the panel's queued work runs: its emails, queued actions, exports, imports, broadcasts and notifications. A `sync` queue runs it inside the request. |
 | `BROADCAST_CONNECTION`, `REVERB_APP_ID`, `REVERB_APP_KEY`, `REVERB_APP_SECRET`, `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Connect a panel that [broadcasts](../realtime-and-collaboration/set-up.md) to its Reverb server. The browser receives the key, host, port and scheme, never the secret. With `BROADCAST_CONNECTION=log`, or no key, the panel broadcasts nothing and its live lists poll every 15 seconds. |
 | `REVERB_APP_MAX_MESSAGE_SIZE` | The largest message a browser may send Reverb, 10,000 bytes unless set, which bounds each update of a [collaborative field](../realtime-and-collaboration/collaborative-editing.md). |
-| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` and their `_CLIENT_SECRET` | The OAuth apps of [social login](../users-and-access/social-login.md), named after each provider, as Laravel for Rust's social login reads them |
+| `GOOGLE_CLIENT_ID`, `GITHUB_CLIENT_ID`, `MICROSOFT_CLIENT_ID` and their `_CLIENT_SECRET` and `_REDIRECT_URI` | The OAuth apps of [social login](../users-and-access/social-login.md), named after each provider. The redirect URI ends in `{panel}/auth/{provider}/callback`. |
 | `TMPDIR` | Where a queued export writes a workbook before it goes to the files disk |
 
 [Production checklist](../production/checklist.md) gives the values each of these needs in production.

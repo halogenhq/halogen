@@ -17,7 +17,14 @@ Install the release that matches your `halogen` crate, since both carry the same
 npm install --save-dev @halogenhq/core @halogenhq/react
 ```
 
-`@halogenhq/core` needs `@inertiajs/core` 3.11 or later as a peer. `@halogenhq/react` needs `@inertiajs/core`, `@inertiajs/react` 3.11 or later, and `react` and `react-dom` 19.3 or later. The panel's import map shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core` with your asset module, so your code runs on the panel's one copy of each: build with them external, as the `vite.halogen.config.ts` that the generators write does.
+The peer dependency ranges are:
+
+| Package | Peers |
+|---|---|
+| `@halogenhq/core` | `@inertiajs/core`: `^3.11.0` |
+| `@halogenhq/react` | `@inertiajs/core` and `@inertiajs/react`: `^3.11.0`; `react` and `react-dom`: `^19.3.0` |
+
+The panel's import map shares `react`, `react/jsx-runtime`, `react-dom`, `@inertiajs/react`, `@halogenhq/react` and `@tiptap/core` alongside core's neutral specifiers, `@halogenhq/core`, `@halogenhq/core/registry` and `@inertiajs/core`, so your asset module runs on the panel's one copy of each. Build with these imports external, as the generators' `vite.halogen.config.ts` does.
 
 ## A component's props
 
@@ -44,7 +51,7 @@ These types come from `@halogenhq/core`:
 | `RenderHookProps<P>` | `props: P`, the `HookComponent`'s props |
 | `CustomPageProps<P>` | `title`; `maxContentWidth?`; `headerActions`, the actions the user may see; `props: P` |
 | `FieldProps<C>` | What a built-in field receives, with `component: C`. `CustomFieldProps` is `FieldProps` of a custom field. |
-| `LayoutProps` | What a page passes its persistent layout: `title`, `heading?`, `description?`, `breadcrumbs?`, `actions?`, `maxContentWidth?` |
+| `LayoutProps<Node>` | What a page passes its persistent layout: `title`, `heading?`, `description?`, `breadcrumbs?`, `actions?`, `maxContentWidth?` |
 | `BreadcrumbItem` | `{ title, href? }` |
 
 The panel renders a field's label, helper text and error around your control, and an entry's label around your entry.
@@ -61,12 +68,12 @@ The panel renders a field's label, helper text and error around your control, an
 | `registerHalogenIcon(name, icon)` | The icon that `Icon::custom(name)` names, as a lucide icon node |
 | `registerHalogenEditorExtensions(name, load)` | The TipTap extensions of a rich editor plugin whose `NAME` is `name` |
 
-Each throws when its name is a built-in's or is registered already.
+Component registrations reject built-in component names. Page registrations reject the `Halogen/` namespace. Components, pages and elements share a name registry; icons and editor extensions each reject duplicate names in their own registry.
 
 | Type | Is |
 |---|---|
 | `Loader<C>` | `() => Promise<{ default: C }>` |
-| `IconNode` | `[tag, attributes][]`, lucide's icon node |
+| `IconNode` | `[tag: string, attributes: Record<string, string \| number>][]`, lucide's icon node |
 
 ## The custom element contract
 
@@ -105,9 +112,11 @@ The library entry exports what a React component of yours composes, so it looks 
 | Layout | `AppLayout`, the panel's persistent layout; `LayoutProps`; `CustomPage<P>`, a page component whose `layout` property passes the layout its title, breadcrumbs and header actions |
 | Data | `DataTable`, the server-driven table, with `EmbeddedTable`; `FormRenderer`, which renders a schema form; `useFormStore`, the hook of its store |
 | Patterns | `ActionButton`, `Banner`, `DescriptionList`, `EmptyState`, `FilterTrigger`, `PageHeader`, `ResponsiveDialog`, `ResponsiveDialogContent`, `Section`, `SelectionBar`, `StatusBadge`, `StickyActionBar`, `Toolbar`, `useIsBelow` |
-| Primitives | `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip`, each with its parts, such as `CardHeader` and `CardContent` |
+| Primitives | `Alert`, `AlertDialog`, `Avatar`, `Badge`, `Breadcrumb`, `Button`, `Card`, `Checkbox`, `Collapsible`, `Combobox`, `Dialog`, `DropdownMenu`, `Field`, `Input`, `InputGroup`, `Label`, `Popover`, `RadioGroup`, `Select`, `Separator`, `Sheet`, `Skeleton`, `Switch`, `Table`, `Tabs`, `Textarea`, `ToggleGroup`, `Tooltip`, with the parts exported by the library entry, such as `CardHeader` and `CardContent`, and `useComboboxAnchor` |
 | Other components | `Icon`, which draws a schema `Icon`; `UnknownComponent`, what the panel shows for a component no module registers |
 | Hooks | `useTranslator`, the page's `t()`; `useTimeZone`, the panel's or the user's zone, for `formatDate`; `useIsRequesting`; `useAppearance`; `useBulkSelection`; `useFilterLabels`; `useFocusFirstError`; `useInitials`; `useQueryKey`; `useRouteFocus`; `useUnsavedChanges` |
+| Pattern types | `ActionAppearance`, `BannerTone`, `DescriptionItem`, `FilterChip`, `SectionVariant`, `ToolbarItem` |
+| Hook types | `Appearance`, `BulkSelection`, `FilterLabels` |
 | Toasts | `toast(notification)`, which shows a toast in the panel's toaster, as `toast({ status: 'success', title: 'Restocked' })` |
 
 The primitives are shadcn's components on UI SDK, the same that the panel draws with, so compose them rather than adding UI SDK to your app. `@halogenhq/react/app.css` is the renderer's stylesheet, which a [custom theme](../extending/themes.md) imports so Tailwind compiles your components' utilities against the same tokens.

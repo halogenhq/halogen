@@ -9,7 +9,7 @@ related:
   - tables/search
 ---
 
-The `halogen` crate puts each part that brings dependencies or generated code of its own behind a feature. Four are on by default, so a panel works with `cargo add halogen halogen-react` and nothing more.
+The `halogen` crate puts each part that brings dependencies or generated code of its own behind a feature. Four are on by default, so the standard install enables them together. Your application also selects a Laravel for Rust database driver.
 
 ## `halogen`
 
@@ -25,19 +25,19 @@ The `halogen` crate puts each part that brings dependencies or generated code of
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.2", features = ["search"] }
-halogen-react = "0.2"
+halogen = { version = "0.1", features = ["search"] }
+halogen-react = "0.1"
 laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 ```
 
 ## Fewer dependencies
 
-An app that writes no XLSX file, renders no component of its own, runs no generator and offers no passkeys turns the defaults off and names what it uses. Fewer crates then compile, in development and in CI:
+An app that needs XLSX support alone turns the defaults off and enables `xlsx` explicitly. The other optional dependencies stay out of its build:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
-halogen = { version = "0.2", default-features = false, features = ["xlsx"] }
-halogen-react = "0.2"
+halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
+halogen-react = "0.1"
 ```
 
 Turning `generators` off removes the commands from your binary, so keep it on in the app you develop in, or turn it on for development alone. Turning `custom-components` off removes `Panel::custom_page`, `Panel::render_hook` and `render_hook_using` along with `halogen::custom`, since none of them has a component to render.
@@ -64,7 +64,7 @@ Shop picks its engine with features of its own, `postgres` by default, `mysql` a
 
 ## Feature gates on docs.rs
 
-docs.rs builds `halogen` with its default features and the PostgreSQL driver. An item behind a feature carries a note, such as "Available on crate feature `xlsx` only", and `SearchMode::Engine`, behind `search`, isn't listed there. Build the docs with every feature you use to read them all:
+docs.rs builds `halogen` with its default features and the PostgreSQL driver. `SearchMode::Engine`, behind `search`, is absent from that build. Build the docs with every feature you use to read them all:
 
 ```shell
 cargo doc --open -p halogen --features search

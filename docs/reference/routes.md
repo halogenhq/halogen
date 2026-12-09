@@ -1,6 +1,6 @@
 ---
 title: Routes and query strings
-description: Every route a panel registers, the middleware and throttles in front of them, and the query string that a list, a form and a dashboard read.
+description: Panel routes, their middleware and throttles, and the query strings read by lists, forms and dashboards.
 type: reference
 related:
   - core-concepts/request-lifecycle
@@ -9,11 +9,11 @@ related:
   - ai-and-apis/http-api-reference
 ---
 
-A panel registers its routes under its path, `/admin` for Shop, on `APP_URL`'s host or the host its `domain` names. `{panel}` below is that path, `{resource}` a resource's slug, such as `orders`, and `{key}` a record's route key, such as an order's `number` or a product's `slug`. Segments are kebab-case, as Laravel's resource routes are. A route that a feature adds exists only while the panel has that feature.
+A panel registers its routes under its path, `/admin` for Shop, on `APP_URL`'s host or the host its `domain` names. `{panel}` below is that path, `{resource}` a resource's slug, such as `orders`, and `{key}` a record's route key, such as an order's `number` or a product's `slug`. Resource and page slugs use kebab-case. Record keys keep the format your model defines. A route that a feature adds exists only while the panel has that feature.
 
 ## The middleware stack
 
-Every route under `{panel}` runs Halogen's own stack, never your app's `web` group:
+Browser pages and their writes run Halogen's own stack, never your app's `web` group. Assets, probes, CSP reports and bearer-token endpoints have separate stacks:
 
 | Layer | Does |
 |---|---|
@@ -37,11 +37,12 @@ These answer without a session:
 | `GET` | `/vendor/halogen-{renderer}/{path}` | The renderer's embedded bundle, such as `/vendor/halogen-react/app.js`, compressed, at the app's root |
 | `POST` | `{panel}/csp-reports` | The browsers' [Content Security Policy](../production/csp.md) reports, when the panel receives them. 60 a minute, 64 KB each. |
 | `GET` | `{panel}/ready` | With `Panel::readiness_route()`, `204` when [`halogen:doctor`](commands.md#halogendoctor)'s checks pass and `503` when they don't. 6 a minute. |
-| `GET` | `{panel}/manifest.webmanifest` | The web app manifest |
+
+The manifest at `GET {panel}/manifest.webmanifest` runs through the panel stack. Browsers request it without cookies. It returns `404` unless `Panel::manifest()` enables it.
 
 ## Login and account pages
 
-The login pages answer guests; a logged-in user is sent on to the panel. Their slugs are the defaults below unless the panel sets others.
+Login, reset and registration pages answer guests and redirect logged-in users to the panel. Logout and account management require authentication. The challenge also serves a user whose password passed before login completes. Login-page slugs below are the defaults unless the panel sets others.
 
 | Method | Path | Does |
 |---|---|---|
@@ -57,9 +58,14 @@ The login pages answer guests; a logged-in user is sent on to the panel. Their s
 | `DELETE` | `{panel}/impersonation` | Stops [impersonating](../users-and-access/impersonation.md) |
 | `GET`, `POST` | `{panel}/multi-factor-authentication/challenge` | The second step of a login; `POST …/challenge/codes` mails a sign-in code |
 | `GET` | `{panel}/multi-factor-authentication/set-up` | Where a user whom the panel requires a second factor of sets one up |
-| `GET`, `POST`, `DELETE` | `{panel}/multi-factor-authentication/app`, `…/app/create`, `…/app/recovery-codes` | An authenticator app, and its recovery codes |
-| `POST`, `DELETE` | `{panel}/multi-factor-authentication/email`, `…/email/codes` | Codes by email |
-| `GET`, `POST`, `DELETE` | `{panel}/multi-factor-authentication/passkeys`, `…/passkeys/create`, `…/passkeys/{id}` | Passkeys |
+| `GET` | `{panel}/multi-factor-authentication/app/create` | Prepares an authenticator app |
+| `POST`, `DELETE` | `{panel}/multi-factor-authentication/app` | Enables or removes the app |
+| `POST` | `{panel}/multi-factor-authentication/app/recovery-codes` | Regenerates recovery codes |
+| `POST`, `DELETE` | `{panel}/multi-factor-authentication/email` | Enables or removes email authentication |
+| `POST` | `{panel}/multi-factor-authentication/email/codes` | Sends a setup code |
+| `GET` | `{panel}/multi-factor-authentication/passkeys/create` | Prepares passkey registration |
+| `POST` | `{panel}/multi-factor-authentication/passkeys` | Registers a passkey |
+| `DELETE` | `{panel}/multi-factor-authentication/passkeys/{id}` | Removes a passkey |
 | `GET`, `POST` | `{panel}/confirm-password` | [Password confirmation](../users-and-access/password-confirmation.md); `POST …/codes` mails a code |
 | `GET` | `{panel}/email-change/verify` | The new address's link, which makes it the user's |
 | `GET` | `{panel}/impersonation/{user}` | Starts impersonating, from the action's signed link |
@@ -89,10 +95,12 @@ The login pages answer guests; a logged-in user is sent on to the panel. Their s
 | `POST` | `{panel}/{page}/{handler}` | A custom page's handler, such as `{panel}/stock-report/restock` |
 | `GET` | `{panel}/{dashboard}` | A dashboard at a slug of its own |
 | `GET` | `{panel}/{dashboard}/fields/{field}/options` | A relationship select's options among a dashboard's filters |
-| `GET`, `POST`, `PATCH`, `DELETE` | `{panel}/{page}/discussion`, `…/discussion/mentions`, `…/discussion/{message}` | A page's [discussion](../realtime-and-collaboration/discussions.md) |
+| `GET`, `POST` | `{panel}/{page}/discussion` | Reads or posts to a page's [discussion](../realtime-and-collaboration/discussions.md) |
+| `GET` | `{panel}/{page}/discussion/mentions` | Finds users to mention |
+| `PATCH`, `DELETE` | `{panel}/{page}/discussion/{message}` | Edits or deletes a message |
 | `GET` | `{panel}/{cluster}` | A [cluster](../panels/clusters.md), which leads to its first member |
 
-A cluster's resources answer under its prefix, as `{panel}/catalog/products`.
+A cluster's resources answer under its prefix, as `{panel}/catalog/products`. The home dashboard's action and filter endpoints use `{panel}/actions/{action}` and `{panel}/fields/{field}/options`.
 
 ## A resource's routes
 
@@ -112,9 +120,11 @@ A cluster's resources answer under its prefix, as `{panel}/catalog/products`.
 | `POST` | `{panel}/{resource}/form-state` | A [live field](../forms/live-fields.md)'s round trip |
 | `POST` | `{panel}/{resource}/form-actions/{action}` | A [form action](../forms/form-actions.md) |
 | `GET` | `{panel}/{resource}/fields/{field}/options` | A relationship select's options, searched on the server |
-| `GET`, `POST`, `PATCH` | `{panel}/{resource}/fields/{field}/option-form`, `…/option-form/{key}` | A select's create and edit option forms |
+| `GET`, `POST` | `{panel}/{resource}/fields/{field}/option-form` | A select's create option form and save |
+| `GET`, `PATCH` | `{panel}/{resource}/fields/{field}/option-form/{key}` | A select's edit option form and save |
 | `GET` | `{panel}/{resource}/fields/{field}/mentions` | A rich editor's mentions |
-| `GET`, `POST` | `{panel}/{resource}/fields/{field}/blocks/{block}`, `…/blocks/{block}/preview` | A rich editor's custom block form and preview |
+| `GET`, `POST` | `{panel}/{resource}/fields/{field}/blocks/{block}` | A rich editor's custom block form and preview of submitted values |
+| `POST` | `{panel}/{resource}/fields/{field}/blocks/{block}/preview` | A stored block's preview |
 | `GET` | `{panel}/{resource}/filters/{filter}/options` | A select filter's options |
 | `POST` | `{panel}/{resource}/exports` | Starts an [export](../resources/exports.md). 10 a minute. |
 | `GET` | `{panel}/{resource}/exports/{file}` | A queued export's file |
@@ -123,9 +133,12 @@ A cluster's resources answer under its prefix, as `{panel}/catalog/products`.
 | `GET` | `{panel}/{resource}/import/example` | The example CSV |
 | `GET` | `{panel}/{resource}/imports/{import}/failures` | The rows an import failed on |
 | `GET` | `{panel}/{resource}/action-downloads/{token}` | An action's download, by its signed link |
-| `POST`, `PATCH`, `DELETE` | `{panel}/{resource}/saved-views`, `…/saved-views/{id}` | A user's [saved views](../tables/saved-views.md) |
+| `POST` | `{panel}/{resource}/saved-views` | Creates a user's [saved view](../tables/saved-views.md) |
+| `PATCH`, `DELETE` | `{panel}/{resource}/saved-views/{id}` | Updates or deletes a saved view |
 | `GET`, `POST` | `{panel}/{resource}/{key}/fields/{field}/collaboration` | A [collaborative field](../realtime-and-collaboration/collaborative-editing.md)'s updates |
-| `GET`, `POST`, `PATCH`, `DELETE` | `{panel}/{resource}/{key}/discussion`, `…/discussion/mentions`, `…/discussion/{message}` | A record's discussion |
+| `GET`, `POST` | `{panel}/{resource}/{key}/discussion` | Reads or posts to a record's discussion |
+| `GET` | `{panel}/{resource}/{key}/discussion/mentions` | Finds users to mention |
+| `PATCH`, `DELETE` | `{panel}/{resource}/{key}/discussion/{message}` | Edits or deletes a message |
 
 A record's [relation managers](../resources/relation-managers.md), [record pages](../resources/record-pages.md) and [nested resources](../resources/nested-resources.md) answer under the record:
 
@@ -137,13 +150,17 @@ A record's [relation managers](../resources/relation-managers.md), [record pages
 | `POST` | `{panel}/{resource}/{key}/relations/{relation}/actions/{action}` | Attaches or associates |
 | `GET` | `{panel}/{resource}/{key}/relations/{relation}/fields/{field}/options`, `…/actions/{action}/fields/{field}/options` | A manager's select options |
 | `GET`, `PATCH` | `{panel}/{resource}/{key}/{page}` | A record page or a relation page, and its save |
-| `GET`, `POST` | `{panel}/{resource}/{key}/{page}`, `…/{page}/create` | A nested resource's list, create page and store |
-| `GET`, `PATCH` | `{panel}/{resource}/{key}/{page}/{record}`, `…/{record}/edit` | A nested record's View page, edit page and save |
+| `GET`, `POST` | `{panel}/{resource}/{key}/{page}` | A nested resource's list and store |
+| `GET` | `{panel}/{resource}/{key}/{page}/create` | A nested resource's create page |
+| `GET`, `PATCH` | `{panel}/{resource}/{key}/{page}/{record}` | A nested record's View page and save |
+| `GET` | `{panel}/{resource}/{key}/{page}/{record}/edit` | A nested record's edit page |
 | `POST` | `{panel}/{resource}/{key}/{page}/{record}/actions/{action}` | A nested record's action |
+
+Signed export and action-download routes stay directly under the panel or tenant prefix. A clustered resource occupies one encoded segment there, such as `catalog%2Fproducts`.
 
 ## Under a tenant
 
-In a panel with [tenants](../panels/tenancy.md), the pages and resources answer under `{panel}/{tenant}`, such as `/admin/north-shop/orders`, or under the prefix `tenant_route_prefix` sets, or at the panel's path on the tenant's own host with a [tenant domain](../panels/tenant-domains.md). The login pages, the user's account routes and the tenant registration page stay outside any tenant. A tenant adds:
+In a panel with [tenants](../panels/tenancy.md), the pages and resources answer under `{panel}/{tenant}`, such as `/admin/north-shop/orders`, or under the prefix `tenant_route_prefix` sets, or at the panel's path on the tenant's own host with a [tenant domain](../panels/tenant-domains.md). The login pages and tenant registration page stay outside any tenant. Account routes for uploads, queued runs, user-menu actions, passwords and notifications also answer under each tenant. Logout and second-factor management are repeated there. A tenant adds:
 
 | Method | Path | Does |
 |---|---|---|
@@ -161,6 +178,7 @@ In a panel with [tenants](../panels/tenancy.md), the pages and resources answer 
 | `GET` | `/.well-known/oauth-authorization-server{panel}` | The [OAuth server](../ai-and-apis/oauth.md)'s metadata |
 | `GET`, `POST` | `{panel}/oauth/authorize` | The consent screen |
 | `POST` | `{panel}/oauth/token`, `{panel}/oauth/register`, `{panel}/oauth/revoke` | Tokens, client registration and revocation |
+| `GET` | `{panel}/screens/preview`, `{panel}/screens/{id}` | An assistant-composed screen |
 | `POST` | `{panel}/assistant` | The [assistant](../ai-and-apis/assistant.md)'s message stream |
 | `GET`, `POST`, `PATCH`, `DELETE` | `{panel}/api/…` | The [HTTP API](../ai-and-apis/http-api-reference.md), with its OpenAPI document at `{panel}/api/openapi.json` |
 
@@ -193,7 +211,7 @@ A list keeps its whole state in its URL, so a link to it reopens the same view. 
 
 | Key | Example | Does |
 |---|---|---|
-| `search` | `search=aria` | The search, at most 1,000 characters, split into at most 50 words |
+| `search` | `search=aria` | The search, at most 1,000 characters, split into words when there are at most 50; longer searches match as one phrase |
 | `search_columns[col]` | `search_columns[email]=olivia` | A column searched on its own |
 | `sort` | `sort=-placed_at,number` | Up to 5 sort levels; `-` sorts from the highest value down. A level the table doesn't offer is dropped. |
 | `group` | `group=status`, `group=-status` | The group the rows are kept together by; an empty `group=` lists them ungrouped |
@@ -203,7 +221,7 @@ A list keeps its whole state in its URL, so a link to it reopens the same view. 
 | `filter[name][key]` | `filter[placed_at][from]=2026-11-01` | A filter whose form has fields |
 | `filter[builder][..]` | | The [query builder](../tables/query-builder.md)'s rules, at most 100, nested at most 5 deep |
 | `page` | `page=3` | The page |
-| `per_page` | `per_page=50` | The page size, one of the table's options |
+| `per_page` | `per_page=50` | The page size, one of the table's options. An unlisted size uses the default, initially 10; the initial options are 10, 25, 50 and 100. |
 | `cursor` | `cursor=eyJ…` | The page of a cursor-paginated table |
 | `total` | `total=320` | The count the list already made, which the next pages carry so it isn't counted again |
 

@@ -29,12 +29,14 @@ Each carries:
 |---|---|---|
 | `panel` | `String` | The panel's path, such as `/admin` |
 | `resource` | `String` | The resource's slug, such as `orders` |
-| `key` | `Value` | The record's key, such as `10263` |
+| `key` | `Value` | The record's primary key, such as `42`, even when its URL uses a slug |
 | `actor` | `Value` | The key of the user who wrote |
 | `action` | `String` | `ActionRan` and `BulkActionRan` only: the action's wire name, such as `mark-as-shipped` |
 | `changes` | `Vec<FieldChange>` | The form's fields whose columns the write changed |
 
-A `FieldChange` holds `field`, the field's name, and `old` and `new`, its JSON values before and after. A create's `old` values are `null`, and a delete's `new` ones. The value of a `PasswordHash` or `Encrypted` column, or one the model doesn't serialize, reads `[redacted]`, the constant `halogen::events::MASKED`. A `#[belongs_to_many]` field's values are the keys it links, as text. `event.change("status")` returns one field's change.
+A `FieldChange` holds `field`, the field's name, and `old` and `new`, its JSON values before and after. A create's `old` values are `null`, and a delete's `new` ones. A non-null value of a `PasswordHash` or `Encrypted` column, or one the model doesn't serialize, reads `[redacted]`, the constant `halogen::events::MASKED`. A `#[belongs_to_many]` field's values are the keys it links, as text.
+
+`event.change("status")` returns one field's change as `Option<&FieldChange>`.
 
 Only the panel's own writes dispatch these. A write your code makes through the model directly dispatches the model's events, not Halogen's.
 
@@ -51,9 +53,13 @@ use crate::models::Product;
 
 /// Takes a product off the home page once a save in the panel sells its stock out.
 #[listener(at_dispatch)]
-pub async fn unfeature_sold_out_product(event: Event<RecordUpdated>) -> laravel::Result<()> {
+pub async fn unfeature_sold_out(event: Event<RecordUpdated>) -> laravel::Result<()> {
     let sold_out = event.change("stock").is_some_and(|stock| stock.new == 0);
-    let Some(key) = event.key.as_i64().filter(|_| event.resource == "products" && sold_out) else {
+    let Some(key) = event
+        .key
+        .as_i64()
+        .filter(|_| event.resource == "products" && sold_out)
+    else {
         return Ok(());
     };
     let mut product = Product::find_or_fail(key).await?;
@@ -85,6 +91,8 @@ The panel dispatches these at each edge that a security trail records, and logs 
 
 `login` is what the user typed, such as an email address. `ip` is the client's address. `path` is the request's path without its query string. `file` is a queued export's file name, or `None` for a streamed one. `rows` is how many rows the file holds.
 
+The Rust types are `String` for `panel`, `resource`, `login`, `ip`, `method` and `path`; `Value` for `actor`; `Option<String>` for `file`; and `u64` for `rows`.
+
 ## Account events
 
 The account flows dispatch these, logged the same way:
@@ -100,7 +108,7 @@ The account flows dispatch these, logged the same way:
 | `PasswordConfirmed` | A user [confirmed it's them](../users-and-access/password-confirmation.md), with their password or second factor | `panel`, `actor`, `ip` | `info` |
 | `PasswordConfirmationFailed` | A confirmation with a wrong password, code or passkey | `panel`, `actor`, `ip` | `warn` |
 
-`actor` is the user's key; `impersonated` is the key of the user acted as.
+`actor` and `impersonated` are JSON `Value` keys. `panel` and `ip` are `String`.
 
 ## AI events
 
@@ -119,12 +127,16 @@ The [activity log](../realtime-and-collaboration/activity-log.md) records every 
 
 ## Realtime events
 
-A panel that [broadcasts](../realtime-and-collaboration/set-up.md) sends these to the browsers. Each carries IDs alone, since everyone on the channel receives it, and each browser reloads what it shows under its own user's policy.
+A panel that [broadcasts](../realtime-and-collaboration/set-up.md) sends these to the browsers. Each carries identifiers and a deletion flag, since everyone on the channel receives it, and each browser reloads what it shows under its own user's policy.
 
 | Event | Module | Channels | Fields |
 |---|---|---|---|
 | `RecordsChanged` | `halogen::broadcast` | `halogen.{panel}.{resource}`, and the record's own `halogen.{panel}.{resource}.{key}`, each under the write's tenant | `panel`, `tenant`, `resource`, `key`, `actor`, `deleted` |
 | `DiscussionChanged` | `halogen::discussions` | The discussed record's or page's private channel | `message`, the message's ID |
+
+`RecordsChanged` uses `String` for `panel` and `resource`, `Option<String>` for `tenant`, JSON `Value` for `key` and `actor`, and `bool` for `deleted`. `DiscussionChanged::message` is a `String`.
+
+The channel names strip outer slashes from the panel path and replace inner slashes with `;`. A tenant adds its segment before the resource, as `halogen.admin.north-shop.orders`. A record key containing a dot or an invalid channel character has no record channel; the resource channel still receives the event.
 
 A database notification sent with `Notification::broadcast` reaches its user's channel under the name `halogen.notification`.
 

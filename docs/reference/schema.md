@@ -58,7 +58,6 @@ Each Inertia page names one of these components, the variants of `halogen::schem
 | `Halogen/Resources/View` | A record's View page | `ResourcesViewProps` |
 | `Halogen/Resources/Related` | A record's page of one relation manager | `ResourcesRelatedProps` |
 | `Halogen/Activity/Index` | The activity log | `ActivityIndexProps` |
-| `Halogen/OAuth/Authorize` | The OAuth consent screen of an AI client | |
 | `Halogen/Screens/Show` | A screen the assistant composed | |
 
 Every props type holds `SharedProps`, flattened: `panel`, the panel's brand, navigation and user menu; `translations`, the messages of the request's locale; `auth`, the logged-in user; and the props that load after the page, such as `navigationBadges`, `unreadDatabaseNotificationsCount`, `databaseNotifications`, `renderHookProps` and the tenant menu's tenants. A [custom page](../panels/custom-pages.md) renders under a component name of your own, outside `Halogen/`, with props your `CustomPage` types.
