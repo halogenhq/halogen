@@ -4,7 +4,7 @@ The Forge is an independent software magazine and the community around it, and t
 
 The app is built on [Laravel for Rust](https://laravel.com/rust). It mounts two `halogen::Panel`s, the staff's at `/admin` and the contributors' portal at `/write`, which the React renderer of the `halogen-react` crate draws. It started from the Laravel for Rust skeleton (MIT, see `LICENSE.md`) without the skeleton's Vite frontend, so serving it takes no Node. The Forge's own React components are TSX sources under `resources/js/`, and the asset module that Vite builds from them into `public/build/` is committed, together with the compiled theme that styles them.
 
-The Forge has a repository of its own, and Halogen checks it out as the git submodule `examples/demo`, where its feature tests, scenarios and benchmark run. It builds only inside that checkout: it takes the `halogen` and `halogen-react` crates by path and `@halogenhq/react` as a workspace package from the Halogen checkout around it, so the bundle it serves and the packages it builds against always come from the same commit. The links of this README into Halogen's guide resolve inside that checkout; on GitHub, the guide is at [halogenhq/halogen](https://github.com/halogenhq/halogen/tree/main/crates/halogen/docs).
+The Forge lives in Halogen's repository, at `examples/demo`, where its feature tests, scenarios and benchmark run. It takes the `halogen` and `halogen-react` crates by path and `@halogenhq/react` as a workspace package, so the bundle it serves and the packages it builds against always come from the same commit, and a change to Halogen lands with the change to The Forge that uses it, in one pull request.
 
 ## The domain
 
@@ -84,16 +84,14 @@ The seed is deterministic. Each run writes the same rows, and dates them at fixe
 
 ## Getting the app
 
-Clone Halogen with its submodules, which brings The Forge to `examples/demo`:
+Clone Halogen, which holds The Forge in `examples/demo`:
 
 ```sh
-git clone --recurse-submodules https://github.com/halogenhq/halogen
+git clone https://github.com/halogenhq/halogen
 cd halogen
 ```
 
-In a plain clone of Halogen, or in a fresh git worktree of it, which starts without the submodule's files, `git submodule update --init` fetches The Forge. The commands below run from Halogen's root unless they change directory.
-
-A change to The Forge is committed in this repository, on a branch of its own, and the Halogen commit that goes with it records this repository's new commit with `git add examples/demo`. A feature that needs both lands as two pull requests: this repository's merges first, then Halogen's, whose submodule pointer names the merged commit.
+The commands below run from Halogen's root unless they change directory.
 
 ## Serving the app
 
@@ -119,7 +117,7 @@ The panel loads The Forge's theme, `public/build/halogen/theme.css`, in place of
 - it declares UI SDK's `ui-sdk` cascade layer ahead of all the others, so the renderer's classes and The Forge's own win over the components' CSS;
 - its `@source` names the components' sources in `resources/js/halogen/`, and the Tailwind CLI compiles everything in one pass.
 
-The components, with the module that registers them, `resources/js/halogen-extensions.ts`, build into `public/build/halogen-extensions.js` and `public/build/halogen/` through `vite.halogen.config.ts`, the configuration that `make:halogen-component` writes from the renderer's template. Whenever Halogen's `packages/core` or `packages/react` or those components change, rebuild the module and the theme with Node 24 or later, and commit what they write in this repository:
+The components, with the module that registers them, `resources/js/halogen-extensions.ts`, build into `public/build/halogen-extensions.js` and `public/build/halogen/` through `vite.halogen.config.ts`, the configuration that `make:halogen-component` writes from the renderer's template. Whenever Halogen's `packages/core` or `packages/react` or those components change, rebuild the module and the theme with Node 24 or later, and commit what they write:
 
 ```sh
 npm ci                                       # at Halogen's root, which installs every workspace
@@ -127,7 +125,7 @@ npm --prefix examples/demo run build:halogen
 npm --prefix examples/demo run build:theme
 ```
 
-Halogen's root `package.json` lists The Forge among its workspaces, so `@halogenhq/react` and `@halogenhq/core` resolve to `packages/react` and `packages/core` in the Halogen checkout. Halogen's `assets` workflow (`.github/workflows/assets.yml`) builds the theme and the module again inside the checked-out submodule, and fails when `git -C examples/demo status` shows that their output differs from the files committed here. Its `extension` job builds the same sources in a project of their own against the packed packages, as a host installs them from npm.
+Halogen's root `package.json` lists The Forge among its workspaces, so `@halogenhq/react` and `@halogenhq/core` resolve to `packages/react` and `packages/core` of the same checkout. Halogen's `assets` workflow (`.github/workflows/assets.yml`) builds the theme and the module again, and fails when `git status` shows that their output differs from the committed files. Its `extension` job builds the same sources in a project of their own against the packed packages, as a host installs them from npm.
 
 ## Layout
 

@@ -11,15 +11,7 @@ Working on Halogen itself starts here: what lives where in the repository, which
 
 ## The repository
 
-[The repository](https://github.com/halogenhq/halogen) holds the crates and the packages together, and checks out its reference app, The Forge, from [a repository of its own](https://github.com/halogenhq/demo) as a git submodule at `examples/demo`. Clone it with the submodule:
-
-```shell
-git clone --recurse-submodules https://github.com/halogenhq/halogen
-```
-
-After a plain clone, `git submodule update --init` fetches The Forge, and so does a fresh git worktree, which starts without the submodule's files.
-
-The repository is a Cargo workspace and an npm workspace at the same time:
+[The repository](https://github.com/halogenhq/halogen) holds the crates, the packages and the reference app together. It is a Cargo workspace and an npm workspace at the same time:
 
 | Path | Holds |
 |---|---|
@@ -30,10 +22,10 @@ The repository is a Cargo workspace and an npm workspace at the same time:
 | `packages/core` | `@halogenhq/core`, the half of the frontend that no UI framework touches: the generated `schema.gen.ts`, the props of custom components and the element contract, the rules that every renderer runs, the colour map, the registry, and the design system's tokens, Tailwind preset, pattern utilities and fonts. |
 | `packages/react` | `@halogenhq/react`, the React renderer, whose build writes `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the suites that every renderer must pass, with the schema corpus in `corpus/` and the fixture custom elements in `elements/`. |
-| `examples/demo` | The Forge, the reference app, from its own repository, `halogenhq/demo`, checked out as a submodule. The feature tests, the end-to-end scenarios in its `e2e/` and the benchmark run against it. |
+| `examples/demo` | The Forge, the reference app. The feature tests, the end-to-end scenarios in its `e2e/` and the benchmark run against it. |
 | `docs/roadmap` | The roadmap, each phase's specification, and the decisions behind them. |
 
-The Cargo workspace's members are the crates and `examples/demo`. The root `package.json` declares three groups of npm workspaces: `packages/*`, `examples/demo` and `examples/demo/e2e`. All of them install from the single `package-lock.json` at the root, on the Node version that `.node-version` names. The Forge depends on `halogen` and `halogen-react` by path and on `@halogenhq/react` as a workspace package, so it builds only inside a Halogen checkout, and always against the crates and the renderer of the commit around it.
+The Cargo workspace's members are the crates and `examples/demo`. The root `package.json` declares three groups of npm workspaces: `packages/*`, `examples/demo` and `examples/demo/e2e`. All of them install from the single `package-lock.json` at the root, on the Node version that `.node-version` names. The Forge depends on `halogen` and `halogen-react` by path and on `@halogenhq/react` as a workspace package, so it always builds against the crates and the renderer of the same commit.
 
 A UI framework belongs to its renderer and to nothing else. `halogen`, `halogen-schema` and `halogen-macros`, like `@halogenhq/core` and `@halogenhq/conformance`, never import a framework and never name one, whether in code, comments, templates or tests. Whatever needs React goes in `packages/react` or `crates/halogen-react`; whatever doesn't goes in core.
 
@@ -49,7 +41,7 @@ cargo test --workspace
 RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros
 ```
 
-- **Engines.** Besides PostgreSQL, the demo runs on MySQL, MariaDB and SQLite, and a Cargo feature picks each one's driver. CI runs the feature tests on the oldest and the newest supported release of every engine, and The Forge's [README](https://github.com/halogenhq/demo/blob/main/README.md#running-the-tests) gives the command for each.
+- **Engines.** Besides PostgreSQL, the demo runs on MySQL, MariaDB and SQLite, and a Cargo feature picks each one's driver. CI runs the feature tests on the oldest and the newest supported release of every engine, and The Forge's [README](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#running-the-tests) gives the command for each.
 - **What `halogen` builds without.** The macros generate the database code inside the host crate, so `halogen` needs no database driver, and it needs no renderer either: CI fails when `cargo tree -p halogen -e normal` lists a driver or `halogen-react`. The crate enables laravel-rust's `database` feature, which the host's driver feature completes, so a check, the API docs or the package of `halogen` alone take one driver, as `--features laravel-rust/database-postgres`. CI also lints `halogen` without its default features, `xlsx`, `custom-components` and `generators`. The crate's own tests boot their panels with a fixture renderer, a static bundle in `crates/halogen/tests/support/renderer/`, which proves that the panel takes nothing for granted about React.
 - **The renderer contract.** `cargo test -p halogen-react` runs `assert_renderer_conforms::<React>()` against the committed bundle and templates, and fails when the bundle lacks one of the contract's files.
 - **Compile-fail tests.** `crates/*/tests/ui` holds them, and `cargo test -p halogen -p halogen-macros --test ui` runs them. Their snapshots keep the compiler's and the framework's wording, so CI compares them only on its `minimum` leg, which pins one toolchain, and they are blessed with `TRYBUILD=overwrite` on that toolchain and the committed `Cargo.lock`.
@@ -75,22 +67,22 @@ npm run build
 
 Two outputs of `packages/core` and `packages/react` are committed, and CI fails when either differs from what its sources build:
 
-- `crates/halogen-react/dist`, the renderer's bundle, written by `npm run build` and committed in Halogen;
-- the demo's theme, `examples/demo/public/build/halogen/theme.css`, which `npm --prefix examples/demo run build:theme` compiles from the renderer's stylesheet and The Forge's own components, and which is committed in The Forge's repository. CI builds it again inside the checked-out submodule and fails when `git -C examples/demo status` shows a change.
+- `crates/halogen-react/dist`, the renderer's bundle, written by `npm run build`;
+- the demo's theme, `examples/demo/public/build/halogen/theme.css`, which `npm --prefix examples/demo run build:theme` compiles from the renderer's stylesheet and The Forge's own components.
 
 The bundle stays within gzip budgets, which `npm --prefix packages/react run size` checks and CI enforces.
 
 ## The reference app
 
-[The Forge](https://github.com/halogenhq/demo) is a software magazine whose newsroom, events and audience use every feature of Halogen, each where the magazine needs it, and never through a model, field or resource that exists only to show the feature off. Its README lists the seeded logins, the layout of the app and the coverage map. A change that adds, moves or removes a feature updates the map in the same commit.
+[The Forge](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md) is a software magazine whose newsroom, events and audience use every feature of Halogen, each where the magazine needs it, and never through a model, field or resource that exists only to show the feature off. Its README lists the seeded logins, the layout of the app and the coverage map. A change that adds, moves or removes a feature updates the map in the same commit.
 
-The Forge's code, its coverage map, its feature tests and its end-to-end scenarios live in its own repository, and Halogen's repository records which of its commits the checkout uses. A change to the demo is committed inside `examples/demo`, on a branch of The Forge's repository, and the Halogen commit that goes with it records the submodule's new commit with `git add examples/demo`. A feature that needs both lands as two pull requests: The Forge's, on `halogenhq/demo`, merges first, and then Halogen's, whose submodule pointer names The Forge's merged commit.
+A change to Halogen and the change to The Forge that uses it, its code, coverage map, feature tests or end-to-end scenarios, land together in one pull request.
 
 To try a change in the browser, run `migrate:fresh --seed` and serve The Forge on a port of its own. `test@example.com` logs in as the admin, and the seed gives every other role a member of staff.
 
 A feature's HTTP tests belong in the demo, among the tests of the domain area that the feature serves, and unit tests of pure logic belong in the crates and the packages.
 
-The end-to-end scenarios run on that seed, in any order, as one Playwright project per renderer. React's project is `react`, and its screenshot baselines live in `e2e/__screenshots__/react/`, taken at 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse, in light and dark mode. A scenario that tests the React renderer's internals carries the `@react` tag, so it runs in that project alone. The screenshots stay the same from one day to the next even though the seed dates its records from the day of the run: they mask every `<time>`, which `e2e/visual.css` holds at one width, along with the audience's monthly growth and this month's writer fees. The dates along a chart's axis are hidden rather than masked, since a mask's box would follow their width and so the day of the run: `visual.css` sets `visibility: hidden` on the renderer contract's `data-halogen-chart-labels` hook, which every renderer puts on the labels of a chart's category axis. The Forge's [README](https://github.com/halogenhq/demo/blob/main/README.md#running-the-e2e-scenarios) explains how to run the scenarios and take the baselines again.
+The end-to-end scenarios run on that seed, in any order, as one Playwright project per renderer. React's project is `react`, and its screenshot baselines live in `e2e/__screenshots__/react/`, taken at 390 and 768 px with touch and at 1024, 1280, 1440 and 1920 px with a mouse, in light and dark mode. A scenario that tests the React renderer's internals carries the `@react` tag, so it runs in that project alone. The screenshots stay the same from one day to the next even though the seed dates its records from the day of the run: they mask every `<time>`, which `e2e/visual.css` holds at one width, along with the audience's monthly growth and this month's writer fees. The dates along a chart's axis are hidden rather than masked, since a mask's box would follow their width and so the day of the run: `visual.css` sets `visibility: hidden` on the renderer contract's `data-halogen-chart-labels` hook, which every renderer puts on the labels of a chart's category axis. The Forge's [README](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#running-the-e2e-scenarios) explains how to run the scenarios and take the baselines again.
 
 ## Documentation
 
@@ -103,7 +95,7 @@ Every code sample compiles. `halogen` names no database driver and has no models
 
 Neither kind is merged with the others. Under the 2024 edition, rustdoc first compiles every doctest that it can merge as one crate, and compiles them one by one only when that fails. The samples' `crate::` paths can't resolve inside the merged crate, so that compilation is bound to fail, and with the resource macros to expand, rustc took more than an hour to reach the failure before the fallback began.
 
-`cargo test -p halogen --test docs` checks the guide itself, and reads The Forge from the submodule:
+`cargo test -p halogen --test docs` checks the guide itself:
 
 - `src/docs.rs` lists every page, so every page is compiled;
 - no Rust sample is ignored, and every Rust sample is marked as its own crate in one of the two ways above;

@@ -14,14 +14,14 @@ A Worker (`src/index.ts`) fronts one Durable Object, `Forge`, named by the reque
 
 ## Deploying
 
-The app is a release build of `halogen-demo` for x86-64 Linux. It is cross-compiled from a Halogen checkout whose `examples/demo` is the demo commit being deployed. The build runs in Docker, with its target directory in the volume `halogen-xbuild-target`. `git archive` leaves a submodule out, so the demo's files go in as a second archive:
+The app is a release build of `halogen-demo` for x86-64 Linux, cross-compiled from the Halogen commit being deployed. The build runs in Docker, from an archive of that commit, with its target directory in the volume `halogen-xbuild-target`:
 
 ```sh
 cd path/to/halogen
-( git archive --format=tar HEAD; git -C examples/demo archive --format=tar --prefix=examples/demo/ HEAD ) |
+git archive --format=tar HEAD |
   docker run -i --rm -v halogen-xbuild-target:/target -v halogen-xbuild-cargo:/usr/local/cargo/registry rust:1.100-trixie bash -c '
     set -e
-    mkdir -p /src && tar -x -i -C /src
+    mkdir -p /src && tar -x -C /src
     apt-get update -qq && apt-get install -y -qq gcc-x86-64-linux-gnu libc6-dev-amd64-cross
     rustup target add x86_64-unknown-linux-gnu
     cd /src/examples/demo
@@ -37,10 +37,10 @@ Then, in this directory:
 
 ```sh
 npm ci
-DEMO_REF=HEAD ./container/prepare.sh
+./container/prepare.sh
 npx cf deploy --secrets-file .secrets.env
 ```
 
-- `prepare.sh` gathers the image's contents into `container/app`: the binary from the volume, plus this repository's `public`, `resources` and `storage` at `DEMO_REF`.
+- `prepare.sh` gathers the image's contents into `container/app`: the binary from the volume, plus The Forge's `public`, `resources` and `storage` at the checkout's `HEAD`, the commit the build archived.
 - `.secrets.env` holds `APP_KEY` and is never committed.
 - When `docker push` stalls, push the saved image with `crane` instead, after logging in with `cf containers registries credentials generate`. `cf deploy` then skips the push.

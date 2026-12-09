@@ -13,7 +13,7 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/core` | `@halogenhq/core`, the framework-free half of the frontend: the generated `schema.gen.ts` and the hand-written types, the logic every renderer runs, the registry (`./registry`), the custom elements' contract, the colour map, and the design tokens and patterns' CSS (`css/`) |
 | `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
-| `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests. It lives in its own repository, `halogenhq/demo`, checked out here as a git submodule, and builds only inside a Halogen checkout (path and workspace dependencies). |
+| `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
 | `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
 | `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
@@ -24,9 +24,9 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 |---|---|
 | Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `RUSTDOCFLAGS='-D warnings' cargo doc --no-deps -p halogen -p halogen-schema -p halogen-macros` |
 | Frontend | `npm ci` at the root, which installs every workspace (`packages/*`, the demo and its E2E) from the root lock file; then `npm run check` (the neutrality gate, then each workspace's `check`), `types:check`, `test` and `build` at the root, or one workspace's with `--workspace @halogenhq/react` |
-| Demo | `git submodule update --init` after a plain clone or in a fresh worktree, then `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
+| Demo | `cargo test -p halogen-demo` with `DATABASE_URL` pointing at Postgres, or another engine with its feature (`examples/demo/README.md`). `refresh_database` gives each test its own database. |
 
-Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`, committed inside the submodule) whenever `packages/core` or `packages/react` changes; CI fails when they drift.
+Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --prefix examples/demo run build:theme`) whenever `packages/core` or `packages/react` changes; CI fails when they drift.
 
 ## Rules
 
@@ -98,7 +98,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 ## Working on the repo
 
 - Agents work on the branch their task names (`phase/<p>-<lane>`). They never commit to `main`, push, open PRs or publish. The orchestrator lands each phase through a pull request on the private `halogenhq/halogen` repository. It runs the full checks locally first, then merges the PR straight away.
-- A worktree starts without the demo's files: run `git submodule update --init` first. Demo changes are committed inside `examples/demo`, on a branch of the demo with the same name as the Halogen branch, and the Halogen commit records the submodule's new commit (`git add examples/demo`). The orchestrator lands the demo's PR on `halogenhq/demo` before Halogen's, whose submodule pointer then names the demo's merged commit.
+- A change and the demo work that goes with it (code, tests, coverage map, theme) are committed on the same branch and land in the same pull request.
 - Never modify `~/Workspaces/laravel-rust`, run servers from it, or use port 8000 or the `laravel` database: the maintainer uses them. Reading or copying from it is fine. E2E servers run on a free port from 8001 up.
 - One logical change per commit.
 

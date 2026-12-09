@@ -70,7 +70,7 @@ Halogen's whole panel is one Inertia app, which its renderer draws: the list, cr
 
 ## Benchmark
 
-The benchmark, [`benches/panel`][bench] in the repository of The Forge, Halogen's reference app, runs The Forge with 10,000 rows in each of its subscribers, posts and comments tables, and then 1,000,000. Every case sends the request that the panel's page sends:
+The benchmark, [`examples/demo/benches/panel`][bench], runs The Forge, Halogen's reference app, with 10,000 rows in each of its subscribers, posts and comments tables, and then 1,000,000. Every case sends the request that the panel's page sends:
 
 - an Inertia visit to a list, plain, searched, sorted or filtered;
 - a save;
@@ -171,7 +171,7 @@ What the figures show:
 
 ### Running the benchmark
 
-The bench runs in a Halogen checkout with The Forge's submodule, at `examples/demo`. It empties the database it runs on, so `DATABASE_URL` must name a database made for it, with `bench` in its name:
+The bench empties the database it runs on, so `DATABASE_URL` must name a database made for it, with `bench` in its name:
 
 ```shell
 DATABASE_URL=postgres://127.0.0.1/halogen_bench BENCH_ROWS=10000,1000000 \
@@ -198,7 +198,7 @@ Read on 2026-12-04.
 - Filament `6.x` at `b49192be4df782a596381f4437e0b711f5efc7f1`: [composer.json][f6-composer], [docs/01-introduction/01-overview.md][f6-intro], [docs/01-introduction/03-ai.md][f6-ai], [docs/03-resources/01-overview.md][f6-resources], [docs/05-panel-configuration.md][f6-panel], [docs/09-advanced/06-security.md][f6-security], [docs/10-testing/01-overview.md][f6-testing], [docs/13-deployment.md][f6-deploy], [docs/14-upgrade-guide.md][f6-upgrade], [packages/forms/docs/22-custom-fields.md][f6-custom], [packages/schemas/src/Components/Concerns/CanBeHidden.php][f6-hidden].
 - Filament `feat/inertia-pages` at `1efcefcb1c7506f42b09d37d3aae7df3e0f7b977`: [docs/06-navigation/02-custom-pages.md][fip-pages], [packages/panels/src/Pages/Concerns/InteractsWithInertia.php][fip-interacts]; [pull request #20504][fip-pr] and [discussion #20644][fip-discussion].
 - Inertia: [pull request #3259][inertia-pr].
-- Halogen's benchmark: [benches/panel][bench] in The Forge's repository, [.github/workflows/bench.yml][bench-workflow] and [T38.5][bench-task].
+- Halogen's benchmark: [examples/demo/benches/panel][bench], [.github/workflows/bench.yml][bench-workflow] and [T38.5][bench-task].
 
 [lra-readme]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/README.md
 [lra-cargo]: https://docs.rs/crate/laravel-rust-admin/0.1.1/source/Cargo.toml
@@ -220,6 +220,6 @@ Read on 2026-12-04.
 [fip-pr]: https://github.com/filamentphp/filament/pull/20504
 [fip-discussion]: https://github.com/filamentphp/filament/discussions/20644
 [inertia-pr]: https://github.com/inertiajs/inertia/pull/3259
-[bench]: https://github.com/halogenhq/demo/blob/main/benches/panel/main.rs
+[bench]: https://github.com/halogenhq/halogen/blob/main/examples/demo/benches/panel/main.rs
 [bench-workflow]: https://github.com/halogenhq/halogen/blob/main/.github/workflows/bench.yml
 [bench-task]: https://github.com/halogenhq/halogen/blob/main/docs/roadmap/phases/p38-realtime-and-performance.md
