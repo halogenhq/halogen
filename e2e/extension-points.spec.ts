@@ -3,7 +3,7 @@
 // sidebar's navigation, whose count of the redirects that lead nowhere the page asks for once it shows, with the link
 // that downloads their list from the plugin's own route. The scenario adds a redirect to a post link that no post has,
 // named for the run, and deletes it at the end.
-import { audit, expect, logIn, records, test } from './support';
+import { audit, expect, logIn, records, test, toast } from './support';
 
 test("the plugin's stylesheet styles its banner", async ({ page }) => {
     await logIn(page);
@@ -24,6 +24,9 @@ test("the editors' notice counts the redirects that lead nowhere", async ({ page
     await page.getByLabel('Old link', { exact: true }).fill(from);
     await page.getByLabel('Leads to', { exact: true }).fill(`/posts/nowhere-${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
+    // The save waits for the page's other requests, such as its realtime channels' authorizations, and leaving the page
+    // before it lands would cancel it.
+    await toast(page, 'Redirect created').waitFor();
 
     await page.goto('/admin');
     const notice = page
