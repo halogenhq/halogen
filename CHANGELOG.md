@@ -116,7 +116,15 @@ All notable changes to this project are documented in this file. The format foll
   - `Panel::formatting_locale("vi-VN")` and `formatting_locale_using(|request, user| ..)` write numbers, amounts of money and dates in a BCP 47 locale apart from the catalog's, the request's locale unless set; the page shares it as `panel.formattingLocale`, `halogen::i18n::formatting_locale()` reads it and `@halogenhq/react` exports `useFormattingLocale`. A malformed tag fails the boot.
   - `locale(..)` on `TextEntry`, `Stat` and `ChartWidget`, as on `TextColumn`, pins one value's locale wherever it shows.
   - `TextInput::money("VND")` takes an amount of money in the formatting locale, with its separators and the currency's symbol where the locale writes it, and a number column's input reads the locale's separators too; text that the locale can't read reaches the server as typed and fails as a field error.
-  - A catalog whose `layout.direction` is `rtl` lays the panel out from right to left: the sidebar at the inline start, menus, popovers and toasts on logical sides, and mirrored arrows and chevrons. The renderer's `components/ui` come from shadcn's CLI with `rtl: true`.
+  - A catalog whose `layout.direction` is `rtl` lays the panel out from right to left: the sidebar at the inline start, menus, popovers and toasts on logical sides, and mirrored arrows, chevrons and charts. The renderer's `components/ui` come from shadcn's CLI with `rtl: true`.
+- **AI access (P54)**
+  - Scopes (`read`, `write`, `delete`, `actions`, each narrowed to a resource as `read:posts`) and one access check, `halogen::ai::can`, that intersects a credential's grant with the panel's policies.
+  - Personal access tokens: `Panel::access_tokens::<AccessToken>()` over a host model with `#[halogen::access_token(user = User)]`, which `halogen:install --ai` writes with its migration, in the `{prefix}{id}{secret}{crc}` format that secret scanners match; stored as hashes, shown once, and pruned by `halogen:prune`.
+  - The MCP resource server at `POST {panel}/mcp` with `Panel::mcp(Mcp::new())`: the `401` challenge that names the RFC 9728 metadata, the audience check, the `Origin` check and the per-address throttle.
+  - `Mcp::oauth()`, an OAuth 2.1 server profiled for MCP over a host store, `#[halogen::oauth_store(user = User)]`: authorization code with PKCE, Client ID Metadata Documents fetched by an SSRF-hardened client, optional dynamic registration, RFC 8414 metadata, rotating refresh tokens whose replay revokes the client, RFC 7009 revocation, and the panel's consent page with its step-up.
+  - Enterprise-managed authorization: with `HALOGEN_MCP_IDP_ISSUER` set, the token endpoint exchanges an identity provider's ID-JAG for a short-lived token, linking the user by subject or, the first time, by verified email.
+  - `AiAccess::new()` on the profile lists the user's tokens and connected clients, an identity provider's connections marked with it, with New token and Revoke; an admin revokes another user's from their View page under the policy's `revoke_ai_access`.
+  - The security events `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`, and `app.halogen().access_token(&user)` for tests.
 
 ### Changed
 
