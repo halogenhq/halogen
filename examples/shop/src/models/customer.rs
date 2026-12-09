@@ -14,6 +14,8 @@ pub struct Customer {
     pub country: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// When an admin deleted the customer, who stays in the trash, with their orders, until restored.
+    pub deleted_at: Option<Timestamp>,
 
     #[has_many]
     pub orders: HasMany<Order>,
@@ -21,7 +23,8 @@ pub struct Customer {
 
 halogen::columns!(Customer);
 
-/// The whole team looks after the customers, and only an admin deletes one.
+/// The whole team looks after the customers, and only an admin deletes one, restores one from the
+/// trash or deletes one for good.
 pub struct CustomerPolicy;
 
 #[policy]
@@ -42,6 +45,20 @@ impl CustomerPolicy {
         match user.is_admin() {
             true => Access::allow(),
             false => Access::deny("Only an admin deletes a customer."),
+        }
+    }
+
+    pub fn restore(user: &User, _customer: &Customer) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only an admin restores a customer."),
+        }
+    }
+
+    pub fn force_delete(user: &User, _customer: &Customer) -> Access {
+        match user.is_admin() {
+            true => Access::allow(),
+            false => Access::deny("Only an admin deletes a customer for good."),
         }
     }
 }
