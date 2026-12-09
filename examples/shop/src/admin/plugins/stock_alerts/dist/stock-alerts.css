@@ -1,0 +1,19 @@
+/*
+ * The Stock alerts plugin's stylesheet, which the page links after the panel's own, so that its rules read the panel's
+ * design tokens and win over the panel's at equal specificity.
+ */
+.stock-alerts-notice {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    color: var(--muted-foreground);
+}
+
+.stock-alerts-notice a {
+    color: var(--primary-text);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+
+[data-collapsible='icon'] .stock-alerts-notice {
+    display: none;
+}

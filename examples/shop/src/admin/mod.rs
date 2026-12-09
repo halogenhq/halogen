@@ -2,6 +2,7 @@ pub mod actions;
 pub mod dashboard;
 pub mod relation_managers;
 pub mod pages;
+pub mod plugins;
 pub mod resources;
 pub mod widgets;
 
@@ -56,4 +57,5 @@ pub fn panel() -> Panel<User> {
         .resource::<resources::CategoryResource>()
         .resource::<resources::OrderItemResource>()
         .resource::<resources::TagResource>()
+        .plugin::<plugins::StockAlerts>()
 }
