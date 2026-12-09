@@ -4,7 +4,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 import { router, usePage } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import translations from '../../../../crates/halogen/resources/lang/en.json';
 import { TenantMenu } from '@/components/tenant-menu';
 
@@ -99,6 +99,28 @@ describe('the tenant menu', () => {
             rules: { 'color-contrast': { enabled: false } },
         });
         expect(violations.map(({ id, nodes }) => `${id}: ${nodes.map((node) => node.html).join(', ')}`)).toEqual([]);
+    });
+
+    it("visits a tenant on the page's origin, and loads another tenant's host and the panel's own in full", () => {
+        const visit = vi.spyOn(router, 'visit').mockImplementation(() => {});
+        // jsdom loads no other document, which the browser does for a plain link.
+        const stay = (event: Event) => event.preventDefault();
+        document.addEventListener('click', stay);
+        onTestFinished(() => document.removeEventListener('click', stay));
+        const origin = window.location.origin;
+        const here = { name: 'The Anvil', url: `${origin}/admin/anvil/posts` };
+        const elsewhere = { name: 'The Hammer', url: 'https://hammer.example.com/admin/posts' };
+        renderMenu(
+            { ...forge, menu: { ...forge.menu, registration: { label: 'Register publication', url: elsewhere.url } } },
+            { tenants: [here, elsewhere] },
+        );
+
+        fireEvent.click(within(open()).getByRole('link', { name: /The Hammer/ }));
+        expect(visit).not.toHaveBeenCalled();
+        fireEvent.click(within(open()).getByRole('link', { name: 'Register publication' }));
+        expect(visit).not.toHaveBeenCalled();
+        fireEvent.click(within(open()).getByRole('link', { name: /The Anvil/ }));
+        expect(visit).toHaveBeenCalledWith(here.url, expect.anything());
     });
 
     it('searches the tenants from ten on, whatever the case and the accents', () => {

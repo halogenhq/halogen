@@ -14,6 +14,14 @@ export function filterTenants(tenants: readonly TenantItem[], search: string): T
     return wanted === '' ? [...tenants] : tenants.filter((tenant) => normalize(tenant.name).includes(wanted));
 }
 
+/**
+ * Whether `url` is on another origin than the page at `base`, as another tenant's host is with a tenant domain: the
+ * menu leads there with a full page load, since a visit's request can't cross origins.
+ */
+export function isOtherOrigin(url: string, base: string): boolean {
+    return new URL(url, base).origin !== new URL(base).origin;
+}
+
 function normalize(text: string): string {
     return text.normalize('NFD').replace(/\p{M}/gu, '').replace(/\s+/g, '').toLocaleLowerCase();
 }

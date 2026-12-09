@@ -7,11 +7,11 @@ import {
     type TenantItem,
     type TenantMenu as Menu,
 } from '@halogenhq/core';
-import { filterTenants, isTenantSearchable } from '@halogenhq/core/tenant-menu';
+import { filterTenants, isOtherOrigin, isTenantSearchable } from '@halogenhq/core/tenant-menu';
 import { Link, router, usePage } from '@inertiajs/react';
 import { cn } from 'cn';
 import { ChevronsUpDownIcon, CreditCardIcon, PlusIcon, SettingsIcon, type LucideIcon } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useActionRunner } from '@/components/actions/action-runner';
 import { Icon } from '@/components/icon';
 import { RenderHook } from '@/components/render-hook';
@@ -103,9 +103,9 @@ function TenantPopover({
                         {content}
                     </a>
                 ) : (
-                    <Link href={url} className={className} onClick={close}>
+                    <TenantLink href={url} className={className} onClick={close}>
                         {content}
-                    </Link>
+                    </TenantLink>
                 )}
             </li>
         );
@@ -229,15 +229,44 @@ function TenantSwitcher({ open, onVisit }: { open: boolean; onVisit: () => void 
                 <ul aria-labelledby={heading}>
                     {shown.map((tenant) => (
                         <li key={tenant.url}>
-                            <Link href={tenant.url} className={ENTRY} onClick={onVisit}>
+                            <TenantLink href={tenant.url} className={ENTRY} onClick={onVisit}>
                                 <TenantAvatar tenant={tenant} className="size-6" />
                                 <span className="truncate">{tenant.name}</span>
-                            </Link>
+                            </TenantLink>
                         </li>
                     ))}
                 </ul>
             )}
         </div>
+    );
+}
+
+/**
+ * A link of the menu: an Inertia visit on the page's origin, and a plain link with a full page load to another, as
+ * another tenant's host with a tenant domain, or the panel's own host that registers a tenant.
+ */
+function TenantLink({
+    href,
+    className,
+    onClick,
+    children,
+}: {
+    href: string;
+    className: string;
+    onClick: () => void;
+    children: ReactNode;
+}) {
+    if (isOtherOrigin(href, window.location.href)) {
+        return (
+            <a href={href} className={className} onClick={onClick}>
+                {children}
+            </a>
+        );
+    }
+    return (
+        <Link href={href} className={className} onClick={onClick}>
+            {children}
+        </Link>
     );
 }
 

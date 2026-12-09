@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filterTenants, isTenantSearchable } from './tenant-menu';
+import { filterTenants, isOtherOrigin, isTenantSearchable } from './tenant-menu';
 
 const tenant = (name: string) => ({ name, url: `https://example.com/admin/${name.toLowerCase()}` });
 
@@ -16,5 +16,13 @@ describe('the tenant menu', () => {
         expect(filterTenants(tenants, 'tap CHI').map((t) => t.name)).toEqual(['Tạp chí Rèn']);
         expect(filterTenants(tenants, '  ')).toHaveLength(3);
         expect(filterTenants(tenants, 'nothing')).toEqual([]);
+    });
+
+    it("tells another tenant's host from the page's own origin", () => {
+        const page = 'https://forge.example.com/admin/posts';
+        expect(isOtherOrigin('https://anvil.example.com/admin/posts', page)).toBe(true);
+        expect(isOtherOrigin('https://example.com/admin/new', page)).toBe(true);
+        expect(isOtherOrigin('https://forge.example.com/admin/profile', page)).toBe(false);
+        expect(isOtherOrigin('/admin/anvil/posts', page)).toBe(false);
     });
 });

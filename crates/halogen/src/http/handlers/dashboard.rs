@@ -12,7 +12,9 @@ use crate::tenancy::Segments;
 /// The panel's own path, `GET {panel}`: its home page, or in a panel with
 /// [`tenant`](Panel::tenant)s, a redirect to the user's default tenant's home, as Filament's
 /// `RedirectToTenantController`. A user without a tenant goes to the page that registers one when the
-/// panel has it and they may open it, and gets a `403` otherwise.
+/// panel has it and they may open it, and gets a `403` otherwise. With a
+/// [tenant domain](Panel::tenant_domain), the tenant's home is on another host, which an Inertia
+/// visit, such as the login's, reaches through a full page load (`inertia::location`).
 pub async fn show<U: PanelUser, I: PanelId>(
     panel: Inject<Panel<U, I>>,
     Authenticated(user): Authenticated<U>,
@@ -26,7 +28,10 @@ pub async fn show<U: PanelUser, I: PanelId>(
         .await?
         .and_then(|segment| panel.tenant_url(&segment, ""))
     {
-        return Ok(Redirect::to(home).into_response());
+        return match panel.tenancy.domain.is_some() && request.header("x-inertia").is_some() {
+            true => Ok(inertia::location(home)?.into_response()),
+            false => Ok(Redirect::to(home).into_response()),
+        };
     }
     let registration = panel
         .tenancy

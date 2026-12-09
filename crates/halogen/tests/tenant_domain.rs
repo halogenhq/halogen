@@ -257,6 +257,27 @@ async fn the_panels_path_leads_to_the_default_tenants_host(app: Application) {
 }
 
 #[laravel::test(app = create)]
+async fn an_inertia_visit_reaches_the_default_tenants_host_in_full(app: Application) {
+    let version = app
+        .halogen()
+        .tenant(&FORGE)
+        .page::<Masthead>()
+        .acting_as(&EDITOR)
+        .await
+        .assert_halogen()
+        .page()
+        .version
+        .clone();
+    app.get("/admin")
+        .header("x-inertia", "true")
+        .header("x-inertia-version", version)
+        .acting_as(&EDITOR)
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", "http://forge.example.com/admin");
+}
+
+#[laravel::test(app = create)]
 async fn a_guest_logs_in_on_the_panels_own_host(app: Application) {
     app.get("http://forge.example.com/admin/masthead")
         .await
