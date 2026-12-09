@@ -14,9 +14,7 @@ use laravel::http::{StatusCode, header};
 use laravel::inertia::{self, props};
 use laravel::prelude::*;
 
-use crate::ai::oauth::{
-    AuthorizationError, AuthorizationRequest, OAuthClient, PendingAuthorization, host_of, redirect_with,
-};
+use crate::ai::oauth::{AuthorizationError, AuthorizationRequest, OAuthClient, PendingAuthorization, redirect_with};
 use crate::ai::resource_server::mcp_url;
 use crate::ai::{Grant, Mcp, OAuth, Scope};
 use crate::http::PanelUser;
@@ -217,13 +215,9 @@ fn chosen(asked: &Grant, scopes: &[String], resources: &[String], allowed: &[Str
 
 /// The client as the page names it.
 fn client_info(client: &OAuthClient) -> OAuthClientInfo {
-    let host = match client.is_registered {
-        true => client.redirect_uris.first().map(|uri| host_of(uri)).unwrap_or_default(),
-        false => host_of(&client.client_id),
-    };
     OAuthClientInfo {
         name: client.name.clone(),
-        host,
+        host: client.host(),
         logo_uri: client.logo_uri.clone(),
         client_uri: client.client_uri.clone(),
     }

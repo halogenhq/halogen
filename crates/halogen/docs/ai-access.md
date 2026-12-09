@@ -174,7 +174,7 @@ impl EditProfilePage {
 # fn main() {}
 ```
 
-The section lists the user's tokens, each with its scopes, the resources it covers, when it was created, when it was last used and when it expires, and the AI clients that they connected, each with what it may do and, for a connection that their organization manages, the identity provider that manages it. Each has Revoke, which stops it at its next request. A panel that keeps no tokens sends the section no state, and it shows nothing.
+The section lists the user's tokens, each with its scopes, the resources it covers, when it was created, when it was last used and when it expires, and the AI clients that they connected through the panel's OAuth server, each with the host that vouches for it and what it may do. Each has Revoke, which stops it at its next request. A panel that keeps no tokens sends the section no state, and it shows nothing.
 
 New token opens a modal that asks for:
 
@@ -214,7 +214,7 @@ impl StaffPolicy {
 # fn main() {}
 ```
 
-The View page shows the section without New token, and each Revoke goes to `DELETE {panel}/{resource}/{key}/access-tokens/{id}`, which checks the record's View page's policy, then `revoke_ai_access`, and revokes the token on the admin's behalf. A record page of the resource can't take `access-tokens` as its slug.
+The View page shows the section without New token, and each Revoke goes to `DELETE {panel}/{resource}/{key}/access-tokens/{id}` for a token or `DELETE {panel}/{resource}/{key}/ai-clients/{id}` for a client, which checks the record's View page's policy, then `revoke_ai_access`, and revokes it on the admin's behalf. A record page of the resource can't take `access-tokens` or `ai-clients` as its slug.
 
 ## OAuth and the consent screen
 
@@ -245,7 +245,7 @@ The deploy trusts one identity provider, from the `halogen.mcp.enterprise` confi
 
 With the grant on, the server's metadata lists `urn:ietf:params:oauth:grant-type:jwt-bearer` in `grant_types_supported` and `urn:ietf:params:oauth:grant-profile:id-jag` in `authorization_grant_profiles_supported`; with it off, neither.
 
-The token endpoint issues nothing, and answers `invalid_grant`, unless the assertion's `typ` is `oauth-id-jag+jwt`, its signature verifies against the provider's keys with one of the allowed algorithms, its `iss` is the trusted issuer, its `aud` is the panel's authorization server, its `client_id` is the client that authenticated, it hasn't expired, its `jti` hasn't been used, and its `resource`, when present, is the panel's MCP URL. The issuer and the subject link to an existing user, and the first time, the `email` claim to a user whose email is verified; a subject that matches no user is refused and never created, and the panel's access rule runs as it does at login. The assertion's `scope` reads as the panel's scopes, and the user's policies cap it. The access token is short-lived and bound to the panel's MCP URL, with no refresh token: the client asks the provider for a new assertion. The account page lists the connection, marked with its provider, and its Revoke, by the user or an admin, revokes its tokens.
+The token endpoint issues nothing, and answers `invalid_grant`, unless the assertion's `typ` is `oauth-id-jag+jwt`, its signature verifies against the provider's keys with one of the allowed algorithms, its `iss` is the trusted issuer, its `aud` is the panel's authorization server, its `client_id` is the client that authenticated, it hasn't expired, its `jti` hasn't been used, and its `resource`, when present, is the panel's MCP URL. The issuer and the subject link to an existing user, and the first time, the `email` claim to a user whose email is verified; a subject that matches no user is refused and never created, and the panel's access rule runs as it does at login. The assertion's `scope` reads as the panel's scopes, and the user's policies cap it. The access token is short-lived and bound to the panel's MCP URL, with no refresh token: the client asks the provider for a new assertion.
 
 ## Security events
 

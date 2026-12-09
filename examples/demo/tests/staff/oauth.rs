@@ -3,6 +3,7 @@
 //! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, and the
 //! revocations that stop a client's token at its next call.
 
+use app::admin::profile::ProfilePage;
 use app::models::{OAuthClient, Role, User};
 use halogen::ai::oauth::OAuthStore;
 use halogen::ai::{Grant, OAuth};
@@ -14,7 +15,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::{ActingAsStaff, staff};
+use crate::support::{ActingAsStaff, forge, staff};
 
 const MCP: &str = "http://localhost/admin/mcp";
 const ISSUER: &str = "http://localhost/admin";
@@ -443,21 +444,33 @@ async fn a_token_issued_for_another_resource_is_refused(app: Application) -> lar
 
 #[laravel::test]
 async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let events = event::fake();
     let linh = staff(Role::Admin).await?;
     let oauth = OAuth::<User>::of::<OAuthClient>();
 
-    // Linh revokes Claude from her account: its consent and its tokens go.
+    // Linh revokes Claude from her profile: its consent and its tokens go.
     let (client_id, tokens) = connect(&app, &linh, "read").await;
     let access_token = tokens["access_token"].as_str().unwrap();
     call(&app, access_token).await.assert_status(501);
-    let connected = oauth.connected_clients(&linh).await?;
-    let claude = connected
-        .iter()
-        .find(|connected| connected.client.client_id == client_id)
-        .expect("the account lists the client");
-    assert_eq!(claude.grant.to_string(), "read");
-    oauth.revoke_client(&linh, &linh, &claude.client.id).await?;
+    let access = app
+        .halogen()
+        .tenant(&forge)
+        .page::<ProfilePage>()
+        .acting_as_staff(&linh)
+        .await
+        .assert_halogen()
+        .ai_access()
+        .expect("the profile shows the AI access");
+    let claude = access.clients.first().expect("the profile lists the client");
+    assert_eq!(claude.name, "Claude");
+    assert_eq!(claude.host.as_deref(), Some("127.0.0.1"));
+    assert_eq!(claude.grant.scopes, ["read"]);
+    app.delete(format!("{}/{}", access.clients_url, claude.id))
+        .acting_as_staff(&linh)
+        .from("http://localhost/admin/forge/profile")
+        .await
+        .assert_redirect_back();
     assert_security_event::<AiClientRevoked>(&events, |event| {
         event.client == client_id && event.actor == json!(linh.id) && event.user == json!(linh.id)
     });

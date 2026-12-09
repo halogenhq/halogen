@@ -11,13 +11,16 @@ use std::sync::Arc;
 use laravel::inertia::{self, Props};
 use laravel::time::{Timestamp, ToSpan, ZonedDateTime};
 
+use super::oauth::ConnectedClient;
 use super::{Grant, PersonalAccessToken, Scope};
 use crate::Resource;
 use crate::http::PanelUser;
 use crate::panel::AnyPanel;
 use crate::resource::RecordPage;
 use crate::resource::key_segment;
-use crate::schema::props::{AccessTokenItem, AiAccessState, AiGrantSummary, AiResourceOption, NewAccessTokenOptions};
+use crate::schema::props::{
+    AccessTokenItem, AiAccessState, AiClientItem, AiGrantSummary, AiResourceOption, NewAccessTokenOptions,
+};
 
 /// The path of the user's tokens under the page's, and under a user's record.
 pub(crate) const TOKENS: &str = "/access-tokens";
@@ -170,7 +173,7 @@ fn lifetimes(now: &ZonedDateTime, longest: laravel::time::Span) -> laravel::Resu
 ///
 /// # Errors
 ///
-/// Fails when the tokens can't be read, or a policy fails.
+/// Fails when the tokens or the connected clients can't be read, or a policy fails.
 pub(crate) async fn state<U: PanelUser>(
     panel: &AnyPanel<U>,
     user: &U,
@@ -181,6 +184,10 @@ pub(crate) async fn state<U: PanelUser>(
     };
     let now = laravel::now().timestamp();
     let tokens = store.tokens(user).await?;
+    let clients = match &panel.oauth {
+        Some(oauth) => oauth.connected_clients(user).await?,
+        None => Vec::new(),
+    };
     let base = match place {
         Place::Own => String::new(),
         Place::Record { resource, key } => format!("/{resource}/{}", key_segment(key)),
@@ -194,7 +201,7 @@ pub(crate) async fn state<U: PanelUser>(
     };
     Ok(Some(AiAccessState {
         tokens: tokens.iter().map(|token| item(panel, token, now)).collect(),
-        clients: Vec::new(),
+        clients: clients.iter().map(|client| client_item(panel, client)).collect(),
         tokens_url: panel.url(&format!("{base}{TOKENS}")),
         clients_url: panel.url(&format!("{base}{CLIENTS}")),
         new_token,
@@ -217,6 +224,22 @@ pub(crate) fn item<U: PanelUser>(panel: &AnyPanel<U>, token: &PersonalAccessToke
         last_used_at: token.last_used_at.map(|used| used.to_string()),
         expires_at: token.expires_at.to_string(),
         is_expired: !token.is_active(now),
+    }
+}
+
+/// `connected` as the list shows it: the client's name, the host that vouches for it and its logo.
+fn client_item<U: PanelUser>(panel: &AnyPanel<U>, connected: &ConnectedClient) -> AiClientItem {
+    let client = &connected.client;
+    let host = client.host();
+    AiClientItem {
+        id: client.id.clone(),
+        name: client.name.clone(),
+        host: (!host.is_empty()).then_some(host),
+        logo_url: client.logo_uri.clone(),
+        grant: summary(panel, &connected.grant),
+        issuer: None,
+        connected_at: connected.connected_at.to_string(),
+        last_used_at: None,
     }
 }
 

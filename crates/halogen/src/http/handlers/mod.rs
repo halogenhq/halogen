@@ -1,6 +1,7 @@
 pub mod access_tokens;
 pub mod action_runs;
 pub mod activity;
+pub mod ai_clients;
 pub mod app_authentication;
 pub mod assets;
 pub mod auth;

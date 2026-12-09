@@ -4,6 +4,7 @@ use std::marker::PhantomData;
 
 use laravel::time::Timestamp;
 
+use super::host_of;
 use crate::ai::Grant;
 use crate::resource::BoxFuture;
 
@@ -27,6 +28,17 @@ pub struct OAuthClient {
     pub redirect_uris: Vec<String>,
     /// Whether the client registered itself, rather than being known by its metadata document.
     pub is_registered: bool,
+}
+
+impl OAuthClient {
+    /// The host that vouches for the client, which the consent page and the account page show: its
+    /// metadata document's, or for a client that registered itself, its first redirect URI's.
+    pub(crate) fn host(&self) -> String {
+        match self.is_registered {
+            true => self.redirect_uris.first().map(|uri| host_of(uri)).unwrap_or_default(),
+            false => host_of(&self.client_id),
+        }
+    }
 }
 
 /// A client's row to store, which [`OAuthStore::save_client`] inserts or updates by its

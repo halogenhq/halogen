@@ -14,12 +14,12 @@ use crate::cluster::InCluster;
 use crate::collaboration;
 use crate::http::PanelUser;
 use crate::http::handlers::{
-    access_tokens, action_runs, activity, app_authentication, assets, auth, authorization_server, bulk_action_runs,
-    column_updates, dashboard, database_notifications, discussions, email_authentication, email_authentication_codes,
-    exports, field_options, filter_options, form_action_runs, form_states, global_search, imports, manifest,
-    multi_factor_challenge, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens, password_confirmations,
-    passwords, protected_resource, recovery_codes, relation_managers, relation_pages, resource_action_runs, resources,
-    saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
+    access_tokens, action_runs, activity, ai_clients, app_authentication, assets, auth, authorization_server,
+    bulk_action_runs, column_updates, dashboard, database_notifications, discussions, email_authentication,
+    email_authentication_codes, exports, field_options, filter_options, form_action_runs, form_states, global_search,
+    imports, manifest, multi_factor_challenge, multi_factor_set_up, oauth_clients, oauth_consents, oauth_tokens,
+    password_confirmations, passwords, protected_resource, recovery_codes, relation_managers, relation_pages,
+    resource_action_runs, resources, saved_views, tenant_menu_actions, undo, uploads, user_menu_actions,
 };
 use crate::http::middleware::{
     AllowGuests, Authenticate, COOKIE, EnsureMultiFactorAuthenticationIsEnabled, HandleAppearance,
@@ -373,6 +373,9 @@ fn account_routes<U: PanelUser, I: PanelId>(
     if ai.has_account {
         access_tokens::routes::<U, I>(route);
     }
+    if ai.has_account && ai.has_oauth {
+        ai_clients::routes::<U, I>(route);
+    }
 }
 
 /// Which AI credentials the panel's MCP server takes, whose routes it registers.
@@ -641,6 +644,7 @@ fn resource_routes<U: PanelUser, I: PanelId>(route: &mut Router, has_saved_views
         relation_managers::field_options::index::<U, I>,
     );
     access_tokens::record_routes::<U, I>(route);
+    ai_clients::record_routes::<U, I>(route);
     route.get("/{resource}/{key}/discussion", discussions::index::<U, I>);
     route.post("/{resource}/{key}/discussion", discussions::store::<U, I>);
     route.get("/{resource}/{key}/discussion/mentions", discussions::mentions::<U, I>);

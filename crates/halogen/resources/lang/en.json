@@ -1003,5 +1003,6 @@
     "ai.clients.connected_at": "Connected :date",
     "ai.clients.managed_by": "Managed by :issuer",
     "ai.clients.revoke_title": "Disconnect this client?",
-    "ai.clients.revoke_description": "“:name” loses its access at its next request."
+    "ai.clients.revoke_description": "“:name” loses its access at its next request.",
+    "ai.clients.revoked": "Client disconnected"
 }
