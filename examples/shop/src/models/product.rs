@@ -1,3 +1,5 @@
+use std::collections::BTreeMap;
+
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
 use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
@@ -73,6 +75,13 @@ pub struct Product {
     pub manual_name: Option<String>,
     /// The stock the warehouse keeps: it reorders below the low end, up to the high end.
     pub stock_levels: Option<Json<[i32; 2]>>,
+    /// Words the store's search matches besides the name, such as "earbuds" for headphones,
+    /// joined by commas as the page's meta keywords read.
+    pub keywords: Option<String>,
+    /// The specifications table of the store page, as "Weight" and "250 g".
+    pub specifications: Option<Json<BTreeMap<String, String>>>,
+    /// JSON-LD that the store page adds to the product's own for search engines.
+    pub structured_data: Option<String>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,

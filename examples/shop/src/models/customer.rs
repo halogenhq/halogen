@@ -34,6 +34,21 @@ pub enum Newsletter {
     BackInStock,
 }
 
+/// An address that a customer ships to, one of the list on their record.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, halogen::Input)]
+pub struct Address {
+    /// What the customer calls it, such as "Home" or "Office".
+    pub label: String,
+    pub street: String,
+    pub city: String,
+    #[serde(default)]
+    pub postal_code: Option<String>,
+    pub country: String,
+    /// Where an order ships unless the customer picks another.
+    #[serde(default)]
+    pub primary: bool,
+}
+
 /// Someone who buys from the shop.
 #[model]
 pub struct Customer {
@@ -55,6 +70,9 @@ pub struct Customer {
     /// The percentage off every order, for a loyal customer.
     #[default]
     pub discount: i32,
+    /// The team's labels for the customer, such as "wholesale".
+    pub tags: Option<Json<Vec<String>>>,
+    pub addresses: Option<Json<Vec<Address>>>,
 
     #[has_many]
     pub orders: HasMany<Order>,
