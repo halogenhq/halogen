@@ -1,6 +1,6 @@
 ---
 title: ColorEntry
-description: An entry that shows a CSS color as a swatch beside its text, or a swatch for each color of a list.
+description: Display CSS colors as labeled swatches, with copying and wrapping for lists.
 type: reference
 related:
   - infolists/entry-basics
@@ -12,11 +12,11 @@ prerequisites:
 filament: ColorEntry
 ---
 
-`ColorEntry` shows a CSS color as a swatch beside the color's text, or a swatch for each color of a list.
+`ColorEntry` displays each CSS color as a swatch beside its text value.
 
 ## Usage
 
-A product in Shop comes in a few colors, which its View page shows as swatches:
+Show the colors a product comes in through its resource's `infolist`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -33,11 +33,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-in-a-resource)). The text beside each swatch names the color for everyone who can't tell swatches apart, and the swatch itself is hidden from assistive technology.
+**Binds to:** `String`, `Vec<String>`, `Json<Vec<String>>`, or an `Option` of these types. Values can use CSS color syntax such as `#1f2937` or `rgb(31 41 55)`.
 
-**Binds to:** a `String`, a `Vec<String>` or a `Json<Vec<String>>` of CSS colors, such as `#1f2937` or `rgb(31 41 55)`, or an `Option` of any of them. A value that isn't a color shows its text beside an empty swatch.
-
-**Compiles only on text.** A column of another type is a compile error:
+**Compiles only on:** color text or a list of color text.
 
 <details>
 <summary><code>ColorEntry</code> on a number column</summary>
@@ -60,32 +58,36 @@ error[E0277]: a color column or entry can't show a column of type `i32`
 
 </details>
 
+[Infolists](index.md#an-infolist-in-a-resource) shows the resource declaration around this function.
+
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`copyable`](#copyable) | | A button that copies the colors |
-| [`wrap`](#wrap) | | Lets a list's swatches run onto more lines |
+| [`copyable`](#copyable) | — | Adds a copy button |
+| [`wrap`](#wrap) | — | Wraps a list of swatches |
 
-`ColorEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder` and `inline_label`. It can sit among a form's fields too, as a read-only swatch (see [Entries in forms](entry-basics.md#entries-in-forms)).
+`ColorEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
 
 ## Swatches
 
+The text identifies the color for readers who cannot distinguish the swatches. Assistive technology skips the swatch itself. An invalid CSS color leaves an empty swatch beside its text.
+
 ### `copyable`
 
-Adds a button after the swatches that copies the color, or a list's colors joined by commas, and confirms with a toast.
+Add a button that copies the color text and confirms with a toast. Lists copy as comma-separated values.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.copyable)
 
 ### `wrap`
 
-Lets the swatches of a list run onto more lines when they don't fit on one. Only on a list.
+Allow swatches to continue onto another line when the entry is too narrow. This option requires a list column; lists stay on one line by default.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.ColorEntry.html#method.wrap)
 
 ## Testing
 
-The page receives the colors as the record holds them, so `assert_infolist_entry_state("colors", ["#1f2937", "#d6c7a1"])` checks a list. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+Assert the stored color values with `assert_infolist_entry_state`. The response contains the CSS strings that the renderer uses for swatches. [Entry basics](entry-basics.md#testing) explains the helpers; [Test resource pages and writes](../testing/resources.md) covers the resource request.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;
