@@ -34,7 +34,8 @@ impl Widget for RevenuePerWeek {
     type Content = ChartWidget;
 
     const HEADING: Option<&'static str> = Some("Revenue per week");
-    const DESCRIPTION: Option<&'static str> = Some("The last 16 weeks, cancelled orders excluded.");
+    const DESCRIPTION: Option<&'static str> =
+        Some("The last 16 weeks, cancelled orders excluded.");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let paid = context
@@ -124,6 +125,7 @@ impl Widget for OrdersByStatus {
     type Content = ChartWidget;
 
     const HEADING: Option<&'static str> = Some("Orders by status");
+    const DESCRIPTION: Option<&'static str> = Some("Placed in the last 30 days.");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let since = laravel::now() - 30.days();
@@ -162,7 +164,8 @@ Draw the points of their datasets. A scatter chart's datasets come from `Dataset
 # use halogen::widgets::{ChartWidget, Dataset};
 # fn chart() -> ChartWidget {
 // Each product: its price, and the units sold last month.
-ChartWidget::scatter().dataset(Dataset::points("Products", [(49.0, 120.0), (199.0, 31.0)]))
+ChartWidget::scatter()
+    .dataset(Dataset::points("Products", [(49.0, 120.0), (199.0, 31.0)]))
 # }
 # fn main() {}
 ```
@@ -281,7 +284,7 @@ Each trend is a query of its own.
 
 ## Partitions
 
-A `Partition` aggregates a model's records for each related record, in one `GROUP BY` that joins the related model for the groups' labels. Shop charts the units sold of each product:
+A `Partition` aggregates a model's records for each related record, in one `GROUP BY` that joins the related model for the groups' labels. This chart sums the units sold of each product:
 
 ```rust,standalone_crate {title="src/admin/widgets/units_by_product.rs"}
 # use app::*;
@@ -400,7 +403,7 @@ ChartWidget::bar().empty_state(
 
 ### `filter`
 
-Offers a choice above the drawing, such as how far back the chart goes. The choices are a type of yours: an enum that derives `HasLabel` and `HasOptions` and has a `Default`. `context.chart_filter::<F>()` reads the option the viewer picked, or the default when they picked none or one the type lacks, and `filter(&picked)` offers the options with that one picked:
+Offers a choice above the drawing, such as how far back the chart goes. The choices are a type of yours: a unit-only enum that derives `HasLabel`, `HasOptions`, `Serialize` and `Deserialize`, and has a `Default`. `context.chart_filter::<F>()` reads the option the viewer picked, or the default when they picked none or one the type lacks, and `filter(&picked)` offers the options with that one picked:
 
 ```rust,standalone_crate {title="src/admin/widgets/revenue.rs"}
 # use app::*;
@@ -447,7 +450,7 @@ impl Widget for Revenue {
 # fn main() {}
 ```
 
-The query string carries the pick under the widget's name, as `revenue[filter]=year`, in the option's serde name. Picking another option reloads that chart alone, once any save in flight has finished. A type that lacks one of the traits fails to compile with ``` `Period` can't filter a chart ```.
+The query string carries the pick under the widget's name, as `revenue[filter]=year`, in the option's serde name. Picking another option reloads that chart alone, once any save in flight has finished. A type that lacks one of the traits fails to compile with `` `Period` can't filter a chart ``.
 
 [`filter` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ChartWidget.html#method.filter)
 

@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: A widget of figures side by side, each a count, sum, average, minimum or maximum of the user's records, with a trend line and a comparison.
+description: A widget of figures side by side, each a count, sum, average, minimum or maximum of the user's records, with a sparkline and a comparison.
 type: reference
 related:
   - dashboards-and-widgets/write-a-widget
@@ -16,7 +16,7 @@ filament: StatsOverviewWidget
 
 ## Usage
 
-Shop's home page opens on four figures: the last 30 days' revenue, new orders, new customers and average order, each against the 30 days before, with its day-by-day trend. This is the first two of them:
+Shop's home page opens on four figures: the last 30 days' revenue, new orders, new customers and average order, each against the 30 days before, with its day-by-day trend. These are the first two of them:
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
@@ -114,7 +114,7 @@ StatsOverviewWidget::new([Stat::new("Warehouses", 2), Stat::new("Carrier", "Parc
 
 What shows in the stats' place when the overview has none: a heading, and optionally a `description`, an `icon` and an `action` that links to the page the data comes from. Without an empty state, an overview with no stats shows nothing.
 
-A customer's edit page in Shop ends with what the customer spent, or, before their first order, a link to place one:
+This widget, at the foot of a customer's edit page, shows what the customer spent, or, before their first order, a link to place one:
 
 ```rust,standalone_crate {title="src/admin/widgets/customer_spend.rs"}
 # use app::*;
@@ -293,7 +293,7 @@ Two queries run, one for each span of days.
 
 ### `money`
 
-Writes the value as an amount in a currency, an ISO 4217 code, in the panel's locale, as "$1,250.50". A code that isn't three letters panics with ``the currency of the `Revenue` stat is an ISO 4217 code``.
+Writes the value as an amount in a currency, an ISO 4217 code, in the panel's locale, as "$1,250.50". A code that isn't three ASCII letters panics with ``the currency of the `Revenue` stat is an ISO 4217 code, such as "EUR", not "US"``, for `money("US")`.
 
 ```rust,standalone_crate
 # use app::*;

@@ -18,7 +18,7 @@ Before you start: [Dashboards and widgets](index.md) explains how a dashboard an
 
 ## Show widgets on the home page
 
-`halogen:install` writes a home dashboard without widgets into `src/admin/dashboard.rs` and registers it with `.dashboard::<ShopDashboard>()`, so every panel starts with a home page. List the widgets in `fn widgets`, in the order they show:
+`halogen:install` writes a home dashboard without widgets, `AdminDashboard`, into `src/admin/dashboard.rs` and registers it on the panel with `.dashboard::<dashboard::AdminDashboard>()`, so every panel starts with a home page. Shop names its own `ShopDashboard`. List the widgets in `fn widgets`, in the order they show:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -98,7 +98,8 @@ impl Dashboard for ReportsDashboard {
 
     const TITLE: Option<&'static str> = Some("Reports");
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::ChartLine);
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Department::Sales);
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> =
+        Some(&Department::Sales);
     const NAVIGATION_SORT: Option<i32> = Some(3);
 
     async fn authorize(user: &User) -> laravel::Result<Access> {
@@ -130,6 +131,7 @@ Register it beside the home page with `.dashboard::<ReportsDashboard>()`. A pane
 A dashboard's filters are a form above its widgets, such as a range of days, and every widget on the dashboard reads them. Declare them as a struct that derives `halogen::Input`, as an action's input does:
 
 ```rust,standalone_crate {title="src/admin/reports.rs"}
+# use app::*;
 use laravel::time::{ToSpan, civil, today};
 use serde::{Deserialize, Serialize};
 

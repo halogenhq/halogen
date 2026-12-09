@@ -36,7 +36,9 @@ impl Widget for OrdersToPack {
 
     const HEADING: Option<&'static str> = Some("To pack");
 
-    async fn content(_context: &Context<'_, Self>) -> laravel::Result<TableWidget<OrderResource>> {
+    async fn content(
+        _context: &Context<'_, Self>,
+    ) -> laravel::Result<TableWidget<OrderResource>> {
         Ok(TableWidget::new()
             .filter(TAB, "processing")
             .default_sort(Order::placed_at, SortDirection::Asc)
@@ -90,7 +92,8 @@ Shows those columns of the table alone, in that order. A column that the table h
 # use crate::admin::resources::OrderResource;
 # use crate::models::Order;
 # fn table() -> TableWidget<OrderResource> {
-TableWidget::<OrderResource>::new().columns((Order::number, Order::total, Order::placed_at))
+TableWidget::<OrderResource>::new()
+    .columns((Order::number, Order::total, Order::placed_at))
 # }
 # fn main() {}
 ```
@@ -228,8 +231,8 @@ async fn the_paid_orders_wait_to_be_packed(app: Application) -> laravel::Result<
         .acting_as(&staff)
         .await
         .assert_halogen()
-        .assert_can_see_table_records([&paid.number])
-        .assert_can_not_see_table_records([&pending.number]);
+        .assert_can_see_table_records([paid.id])
+        .assert_can_not_see_table_records([pending.id]);
     Ok(())
 }
 ```

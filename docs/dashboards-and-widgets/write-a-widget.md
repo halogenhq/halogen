@@ -1,6 +1,6 @@
 ---
 title: Write a widget
-description: Generate a widget, compute what it shows from the user's own records, and choose who sees it, when it loads, how it reloads and where it shows.
+description: Generate a widget, compute it from the user's own records, and choose who sees it, when it loads, how it reloads and where it shows.
 type: how-to
 related:
   - dashboards-and-widgets/stats
@@ -133,15 +133,12 @@ A widget goes by its type's name in kebab case, `orders-to-ship` for `OrdersToSh
 
 ## Choose who sees it
 
-`can_view` shows a widget only to the users whom a policy method allows. Shop's revenue is for its admins:
+`can_view` shows a widget only to the users whom a policy method allows. To keep the revenue for Shop's admins, write the policy method:
 
-```rust,standalone_crate {title="src/admin/dashboard.rs"}
+```rust,standalone_crate {title="src/policies/report.rs"}
 # use app::*;
-use halogen::widgets::Widgets;
-use halogen::{Dashboard, PanelPage};
 use laravel::auth::policy;
 
-use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
 use crate::models::User;
 
 /// What the dashboards show to whom.
@@ -153,6 +150,30 @@ impl ReportPolicy {
         user.is_admin()
     }
 }
+# fn main() {}
+```
+
+Then name it in the widgets' options:
+
+```rust,standalone_crate {title="src/admin/dashboard.rs"}
+# use app::*;
+# mod policies {
+#     use app::models::User;
+#     use laravel::auth::policy;
+#     pub struct ReportPolicy;
+#     #[policy]
+#     impl ReportPolicy {
+#         pub fn view_revenue(user: &User) -> bool {
+#             user.is_admin()
+#         }
+#     }
+# }
+use halogen::widgets::Widgets;
+use halogen::{Dashboard, PanelPage};
+
+use crate::admin::widgets::{OrdersByStatus, RevenuePerWeek, ShopOverview};
+use crate::models::User;
+use crate::policies::ReportPolicy;
 
 pub struct ShopDashboard;
 
