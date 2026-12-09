@@ -42,11 +42,8 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         sidebar(&page),
         json!([
             [null, ["Activity"]],
-            [
-                "Newsroom",
-                [["Posts", ["Categories"]], "New post", "Comments", "Media", "Calendar"]
-            ],
-            ["Events", ["Meetups", "Venues"]],
+            ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments", "Media"]],
+            ["Events", ["Meetups", "Venues", "Calendar"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             ["Administration", ["Staff", "Website", "Analytics", "Search Console"]],
         ])
@@ -86,11 +83,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                [
-                    "Newsroom",
-                    [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
-                ],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Website"]],
             ]),
@@ -98,8 +92,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Contributor,
             json!([
-                ["Newsroom", ["Posts", "New post", "Comments", "Calendar"]],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", ["Posts", "New post", "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
             ]),
@@ -107,8 +101,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Moderator,
             json!([
-                ["Newsroom", [["Posts", ["Categories"]], "Comments", "Calendar"]],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", [["Posts", ["Categories"]], "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
             ]),
         ),

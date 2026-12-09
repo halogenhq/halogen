@@ -13,6 +13,7 @@ use crate::admin::navigation::Desk;
 use crate::admin::resources::{MeetupResource, PostResource};
 use crate::models::{Meetup, MeetupPolicy, Post, PostPolicy, User};
 use crate::policies::AdminPolicy;
+use crate::write::Write;
 
 /// What the `Calendar` page component receives as `props`, which `cargo test` exports to
 /// `resources/js/halogen/calendar.gen.ts`.
@@ -96,7 +97,8 @@ pub struct CalendarQuery {
 /// The month's published posts and meetups as a month grid, which no schema page renders, on a page
 /// that the `Calendar` component of the demo's asset module renders inside the panel's layout. Its
 /// `month` parameter pages from month to month, and an organiser moves a meetup by dropping it on
-/// another day ([`MoveMeetup`]).
+/// another day ([`MoveMeetup`]). Both panels have it: the staff's under the Events desk, and the
+/// contributors' portal as its own item, where writers see the meetups that they pitch around.
 pub struct CalendarPage;
 
 impl CustomPage for CalendarPage {
@@ -108,8 +110,8 @@ impl CustomPage for CalendarPage {
     const SLUG: &'static str = "calendar";
     const TITLE: &'static str = "Calendar";
     const NAVIGATION_ICON: Option<Icon> = Some(Icon::Calendar);
-    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Newsroom);
-    const NAVIGATION_SORT: Option<i32> = Some(4);
+    const NAVIGATION_GROUP: Option<&'static (dyn HasLabel + Sync)> = Some(&Desk::Events);
+    const NAVIGATION_SORT: Option<i32> = Some(3);
     // A month grid reads better the wider it is.
     const MAX_CONTENT_WIDTH: Option<Width> = Some(Width::Full);
 
@@ -119,33 +121,31 @@ impl CustomPage for CalendarPage {
 
     /// The meetups of the next seven days, which organisers and writers plan around.
     fn navigation_badge(_user: &User) -> Option<impl Future<Output = laravel::Result<Option<Badge>>> + Send> {
-        Some(async {
-            let zone = timezone();
-            let today = today(&zone);
-            let from = start(today, &zone)?;
-            let to = start(today.plus(7.days()), &zone)?;
-            let meetups = Meetup::query()
-                .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
-                .count()
-                .await?;
-            Ok((meetups > 0).then(|| Badge::new(meetups).tooltip("Meetups this week")))
-        })
+        Some(Self::week_badge("Meetups this week"))
     }
 
     /// The posts are those the user reaches on the posts list, so a writer sees only their own; a
-    /// post that was unpublished keeps its publication time but is no longer out.
+    /// post that was unpublished keeps its publication time but is no longer out. In the
+    /// contributors' portal, the month shows its meetups alone, which writers pitch their posts
+    /// around: the posts that are out and the meetups' own pages are the staff's, in `/admin`.
     async fn props(user: &User, Query(query): Query<CalendarQuery>) -> laravel::Result<CalendarProps> {
+        let portal = halogen::is_panel::<Write>();
         let zone = timezone();
         let first = query
             .month
             .and_then(|month| civil::Date::strptime("%Y-%m-%d", format!("{month}-01")).ok())
             .unwrap_or_else(|| today(&zone).first_of_month());
         let (from, to) = (start(first, &zone)?, start(first.plus(1.month()), &zone)?);
-        let posts = PostResource::scoped_query(user)?
-            .filter(Post::published.eq(true))
-            .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
-            .get()
-            .await?;
+        let posts = match portal {
+            true => Vec::new(),
+            false => {
+                PostResource::scoped_query(user)?
+                    .filter(Post::published.eq(true))
+                    .filter(Post::published_at.ge(from) & Post::published_at.lt(to))
+                    .get()
+                    .await?
+            }
+        };
         let meetups = Meetup::query()
             .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
             .get()
@@ -160,7 +160,7 @@ impl CustomPage for CalendarPage {
             events.push((at, event(CalendarEventKind::Post, post.title, at, url, None)));
         }
         for meetup in meetups {
-            let (url, key) = match MeetupPolicy::update(user, &meetup).allowed() {
+            let (url, key) = match !portal && MeetupPolicy::update(user, &meetup).allowed() {
                 true => (
                     Some(MeetupResource::url(ResourcePage::Edit(&meetup.id))?),
                     Some(meetup.id),
@@ -179,7 +179,7 @@ impl CustomPage for CalendarPage {
             previous_month: first.minus(1.month()).format("%Y-%m"),
             next_month: first.plus(1.month()).format("%Y-%m"),
             weeks: weeks(first, events, &zone),
-            move_url: match MoveMeetup::can_move(user) {
+            move_url: match !portal && MoveMeetup::can_move(user) {
                 true => Some(MoveMeetup::url()?),
                 false => None,
             },
@@ -198,6 +198,22 @@ impl CustomPage for CalendarPage {
             true => Box::pin(laravel::db::transaction(async move |_| write.await)),
             false => write,
         }
+    }
+}
+
+impl CalendarPage {
+    /// The badge of the meetups of the next seven days, with `tooltip`, which each panel words in its
+    /// own language.
+    pub async fn week_badge(tooltip: &'static str) -> laravel::Result<Option<Badge>> {
+        let zone = timezone();
+        let today = today(&zone);
+        let from = start(today, &zone)?;
+        let to = start(today.plus(7.days()), &zone)?;
+        let meetups = Meetup::query()
+            .filter(Meetup::starts_at.ge(from) & Meetup::starts_at.lt(to))
+            .count()
+            .await?;
+        Ok((meetups > 0).then(|| Badge::new(meetups).tooltip(tooltip)))
     }
 }
 

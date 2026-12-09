@@ -6,13 +6,15 @@ mod drafts;
 mod portal;
 mod sign_up;
 
-use halogen::{Panel, PanelId};
+use halogen::custom::CustomPage;
+use halogen::{AssetModule, Panel, PanelId};
 use halogen_react::React;
 use laravel::http::middleware::CacheHeaders;
 
 pub use self::drafts::DraftResource;
 pub use self::portal::Portal;
 pub use self::sign_up::SignUpPage;
+use crate::admin::pages::CalendarPage;
 use crate::models::{Publication, User};
 use crate::policies::PortalPolicy;
 
@@ -49,6 +51,15 @@ pub fn panel() -> Panel<User, Write> {
         .top_navigation()
         .database_transactions()
         .resource::<DraftResource>()
+        // The staff's Calendar, in the portal's top bar rather than under the staff's Events desk, with the meetups
+        // that writers pitch around.
+        .custom_page_with::<CalendarPage>(|page| {
+            page.navigation_label("Gặp mặt")
+                .without_navigation_group()
+                .navigation_badge(|_| Box::pin(CalendarPage::week_badge("Gặp mặt tuần này")))
+        })
+        .asset_module(AssetModule::new::<React>("/build/halogen-extensions.js").pages([CalendarPage::COMPONENT]))
+        .theme("/build/halogen/theme.css")
         .middleware(CacheHeaders::new().private().no_cache())
         .auth_middleware(CacheHeaders::new().private().no_store())
 }

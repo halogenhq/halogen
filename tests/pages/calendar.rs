@@ -1,7 +1,9 @@
 //! The host registry (T34.3) and custom pages' parameters and handlers (T34.4): the demo's asset
 //! module, which the panel loads with the import map of its shared modules, and the Calendar, a page
 //! that the host's React renders inside the panel's layout with props typed by `CalendarProps`, which
-//! pages from month to month and moves the meetup that an organiser drops on another day.
+//! pages from month to month and moves the meetup that an organiser drops on another day. Both panels
+//! register it (T16.9): the staff's at the Events desk, and the contributors' portal with the month's
+//! meetups alone, each routing the page's handlers of its own.
 
 use app::models::{Meetup, Post, Role, User};
 use halogen::testing::prelude::*;
@@ -232,25 +234,94 @@ async fn each_event_links_to_the_page_its_reader_may_open(app: Application) -> l
     Ok(())
 }
 
+/// The navigation item labelled `label`, with the label of its group, or none outside a group.
+fn navigation_item(page: &AssertableHalogenPage, label: &str) -> (Value, Value) {
+    page.prop("panel.navigation")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .find_map(|group| {
+            let item = group["items"].as_array()?.iter().find(|item| item["label"] == label)?;
+            Some((group["label"].clone(), item.clone()))
+        })
+        .unwrap_or_else(|| panic!("the {label} item"))
+}
+
 #[laravel::test]
-async fn the_calendar_has_a_sidebar_item_in_the_newsroom(app: Application) -> laravel::Result<()> {
+async fn the_calendar_has_a_sidebar_item_at_the_events_desk(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
     let page = app.get("/admin/forge").acting_as_staff(&editor).await.assert_halogen();
-    let newsroom = page
-        .prop("panel.navigation")
-        .and_then(Value::as_array)
-        .and_then(|groups| groups.iter().find(|group| group["label"] == "Newsroom"))
-        .expect("the Newsroom group")
-        .clone();
-    let calendar = newsroom["items"]
-        .as_array()
-        .and_then(|items| items.iter().find(|item| item["label"] == "Calendar"))
-        .expect("the Calendar item");
+    let (group, calendar) = navigation_item(&page, "Calendar");
+    assert_eq!(group, "Events");
     assert_eq!(
         (&calendar["url"], &calendar["icon"]),
         (&json!("/admin/forge/calendar"), &json!("calendar"))
     );
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_portal_shows_writers_the_months_meetups_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let writer = staff(Role::Contributor).await?;
+    let now = Timestamp::now();
+    create!(Post::factory().published() { user: &writer, title: "Mine", published_at: now })
+        .recycle(&forge)
+        .await?;
+    create!(Meetup::factory() { title: "Rust Hanoi", starts_at: now }).await?;
+
+    // The staff's Calendar, as its own item of the portal's top bar, with a badge in the portal's words.
+    let home = app.get("/write/forge/drafts").acting_as(&writer).await.assert_halogen();
+    let (group, calendar) = navigation_item(&home, "Gặp mặt");
+    assert_eq!(group, Value::Null);
+    assert_eq!(calendar["url"], "/write/forge/calendar");
+    home.reload_only(&["navigationBadges"]).await.equals(
+        "navigationBadges./write/forge/calendar",
+        json!({ "label": "1", "tooltip": "Gặp mặt tuần này" }),
+    );
+
+    // The posts that are out and the meetups' pages are the staff's, in `/admin`.
+    let page = app
+        .get("/write/forge/calendar")
+        .acting_as(&writer)
+        .await
+        .assert_ok()
+        .assert_halogen();
+    page.component("Calendar").equals("props.moveUrl", Value::Null);
+    let shown: Vec<_> = events(&page)
+        .iter()
+        .map(|event| (event["kind"].clone(), event["title"].clone(), event["url"].clone()))
+        .collect();
+    assert_eq!(shown, [(json!("meetup"), json!("Rust Hanoi"), Value::Null)]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn each_panel_routes_the_calendars_handlers_of_its_own(app: Application) -> laravel::Result<()> {
+    let writer = staff(Role::Contributor).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let meetup = create!(Meetup::factory() { title: "Rust Hanoi", starts_at: Timestamp::now() }).await?;
+    let day = today()?.plus(7.days()).to_string();
+
+    // The portal's Calendar has the handler too, under the portal's access and the handler's own.
+    app.post("/write/forge/calendar/move-meetup")
+        .acting_as(&writer)
+        .json(json!({ "meetup": meetup.id, "day": day }))
+        .await
+        .assert_forbidden()
+        .assert_see("The community team organises meetups.");
+    app.post("/admin/forge/calendar/move-meetup")
+        .acting_as_staff(&moderator)
+        .json(json!({ "meetup": meetup.id, "day": day }))
+        .await
+        .assert_ok();
+    // A page has the handlers that it lists, and no others.
+    app.post("/admin/forge/calendar/cancel-meetup")
+        .acting_as_staff(&moderator)
+        .json(json!({ "meetup": meetup.id }))
+        .await
+        .assert_not_found();
     Ok(())
 }
 
