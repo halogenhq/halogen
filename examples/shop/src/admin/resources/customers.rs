@@ -1,11 +1,13 @@
-use halogen::Icon;
+use halogen::entries::{Alignment, IconEntry, Infolist, RepeatableEntry, TableColumn, TextEntry};
 use halogen::form::{Form, TextInput};
-use halogen::table::{Table, TextColumn};
+use halogen::table::{FontWeight, Table, TextColumn, TextSize};
+use halogen::{HasColor, HasOptions, Icon};
 
 use crate::admin::Department;
-use crate::models::{Customer, CustomerPolicy};
+use crate::models::{Address, Customer, CustomerPolicy, Order, OrderStatus};
 
-/// The people who buy from the shop, with how many orders each has placed.
+/// The people who buy from the shop, with how many orders each has placed, and on a customer's View
+/// page, their orders and the addresses they ship to.
 #[halogen::resource(
     model = Customer,
     policy = CustomerPolicy,
@@ -21,6 +23,63 @@ impl CustomerResource {
             TextInput::new(Customer::email).email().required().unique(),
             TextInput::new(Customer::phone).tel().max_length(32),
             TextInput::new(Customer::country).required().max_length(100),
+        ))
+    }
+
+    /// A customer as the team reads them when they write in: how to reach them, their orders as the
+    /// rows of a table, and their addresses as cards.
+    fn infolist(infolist: Infolist<Customer>) -> Infolist<Customer> {
+        infolist.components((
+            TextEntry::new(Customer::name)
+                .hidden_label()
+                .size(TextSize::Large)
+                .weight(FontWeight::SemiBold)
+                .column_span_full(),
+            TextEntry::new(Customer::email)
+                .icon(Icon::Mail)
+                .url(|customer: &Customer| format!("mailto:{}", customer.email))
+                .copyable(),
+            TextEntry::new(Customer::phone)
+                .icon(Icon::Phone)
+                .placeholder("No phone"),
+            TextEntry::new(Customer::country),
+            TextEntry::new(Customer::created_at).label("Customer since").date(),
+            RepeatableEntry::relationship(Customer::orders)
+                .label("Orders")
+                .placeholder("No orders yet")
+                .schema((
+                    TextEntry::new(Order::number).prefix("#"),
+                    TextEntry::new(Order::status)
+                        .badge()
+                        .labels(OrderStatus::options())
+                        .colors(OrderStatus::colors()),
+                    TextEntry::new(Order::total).money("USD"),
+                    TextEntry::new(Order::placed_at).date(),
+                ))
+                .table([
+                    TableColumn::new("Order"),
+                    TableColumn::new("Status"),
+                    TableColumn::new("Total").alignment(Alignment::End).width("8rem"),
+                    TableColumn::new("Placed"),
+                ])
+                .column_span_full(),
+            RepeatableEntry::new(Customer::addresses)
+                .label("Addresses")
+                .placeholder("No addresses")
+                .grid(2)
+                .columns(2)
+                .schema((
+                    TextEntry::new(Address::label).hidden_label().weight(FontWeight::Medium),
+                    IconEntry::new(Address::primary)
+                        .boolean()
+                        .labels([(true, "Primary"), (false, "Other")])
+                        .icon_only(),
+                    TextEntry::new(Address::street).column_span_full(),
+                    TextEntry::new(Address::city),
+                    TextEntry::new(Address::country),
+                ))
+                .without_max_items_for_processing()
+                .column_span_full(),
         ))
     }
 

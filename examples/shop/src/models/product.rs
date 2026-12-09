@@ -75,6 +75,8 @@ pub struct Product {
     pub manual_name: Option<String>,
     /// The stock the warehouse keeps: it reorders below the low end, up to the high end.
     pub stock_levels: Option<Json<[i32; 2]>>,
+    /// What the shop pays its supplier for one, which only the admins see.
+    pub cost: Option<Decimal>,
     /// Words the store's search matches besides the name, such as "earbuds" for headphones,
     /// joined by commas as the page's meta keywords read.
     pub keywords: Option<String>,
@@ -104,6 +106,15 @@ pub struct ProductPolicy;
 impl ProductPolicy {
     pub fn view_any(_user: &User) -> bool {
         true
+    }
+
+    pub fn view(_user: &User, _product: &Product) -> bool {
+        true
+    }
+
+    /// What the shop pays for its products is the admins' business.
+    pub fn view_cost(user: &User) -> bool {
+        user.is_admin()
     }
 
     pub fn create(user: &User) -> Access {
