@@ -12,6 +12,8 @@ pub struct Customer {
     pub email: String,
     pub phone: Option<String>,
     pub country: String,
+    /// The state, province or territory, for the countries whose addresses name one.
+    pub region: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
