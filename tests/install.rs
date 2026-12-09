@@ -141,8 +141,8 @@ async fn a_new_application_installs_the_panel_through_its_commands() {
     assert!(
         app_rs.contains(
             "        .with_providers(|providers| {
-            providers.add(admin::panel());
             providers.add(halogen::HalogenServiceProvider::<halogen_react::React>::new());
+            providers.add(admin::panel());
         })"
         ),
         "{app_rs}"
@@ -629,7 +629,7 @@ async fn make_halogen_panel_writes_another_panel_beside_the_admin_panel() {
     let app_rs = skeleton.read("src/app.rs");
     assert!(app_rs.contains("use crate::write;\n"), "{app_rs}");
     assert!(
-        app_rs.contains("            providers.add(write::panel());\n            providers.add(admin::panel());\n"),
+        app_rs.contains("            providers.add(admin::panel());\n            providers.add(write::panel());\n"),
         "{app_rs}"
     );
     assert!(skeleton.read("src/lib.rs").contains("pub mod write;\n"));
