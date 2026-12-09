@@ -14,6 +14,9 @@ pub struct Category {
     pub slug: String,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// Where the category stands among its siblings in the store's menu, first at 0.
+    #[default]
+    pub position: i32,
 
     #[belongs_to(foreign_key = "parent_id")]
     pub parent: BelongsTo<Option<Category>>,
