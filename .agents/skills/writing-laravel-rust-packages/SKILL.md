@@ -84,7 +84,7 @@ MiddlewareGroup::new()
                                             // and before anything that shows a text or a date
     .with(HandleAppearance(panel.branding.theme)) // the first page's theme, from the cookies (D30)
     .with(inertia::middleware(HandleInertiaRequests(panel.clone())))
-    .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`; inside Inertia, which flashes its toast
+    .with(PageExpired(panel.clone()))       // wraps `PreventRequestForgery`, toasts its `TokenMismatch`; inside Inertia
     .with(panel.middleware.clone())         // `SendContentSecurityPolicy`, then the host's `Panel::middleware`
 ```
 

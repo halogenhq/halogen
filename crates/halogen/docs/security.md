@@ -203,7 +203,7 @@ Schedule [`halogen:prune`](deployment.md#uploads-and-files). It removes the uplo
 
 ## CSRF and throttling
 
-Every write passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so no endpoint that writes or starts work answers a `GET`: an export starts with a `POST`, as an action runs with one. When a request's token has expired, a toast asks the user to try again, and the form keeps what they typed.
+Every write passes Laravel for Rust's `PreventRequestForgery`, which lets every `GET` through, so no endpoint that writes or starts work answers a `GET`: an export starts with a `POST`, as an action runs with one. When a request's token has expired, the framework refuses it with its `TokenMismatch`, a `403` with an `X-CSRF-Error: token-mismatch` header; a toast then asks the user to try again, and the form keeps what they typed. Any other `403`, such as a policy's denial, keeps its own message.
 
 The panel encrypts its cookies, except the three that the browser writes itself: `appearance`, the chosen theme; `prefers_color_scheme`, the system's color scheme; and `sidebar_state`, whether the sidebar is collapsed.
 
