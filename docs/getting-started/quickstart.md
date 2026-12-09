@@ -1,6 +1,6 @@
 ---
 title: Quickstart
-description: In 15 minutes, a products resource with a list, a form, a policy and a passing smoke test, in an app with Halogen installed.
+description: Build a products resource with a searchable list, validated form, policy, smoke test and schema snapshot in about 15 minutes.
 type: tutorial
 related:
   - getting-started/installation
@@ -11,19 +11,21 @@ prerequisites:
   - getting-started/installation
 ---
 
-Build a products resource with a searchable list, a validated form and a policy, then run its smoke test. Allow about 15 minutes after installation. The [tutorial](../tutorial/index.md) builds a whole store; this page builds one resource.
+Build a products resource with a searchable list, a form and a deletion rule. After about 15 minutes, you can create products in the browser and run a smoke test and schema snapshot.
+
+![Shop's product form with details, pricing, inventory and category fields](../../art/product-light.webp)
 
 ## Before you start
 
-You followed [Installation](installation.md): Halogen is installed, you can log in at `/admin`, and `laravel dev` is running.
+Complete [Installation](installation.md): the panel is registered, you can log in at `/admin`, and `laravel dev` is running.
 
 ## The products have a table
+
+Generate a migration, then replace its contents with the table below:
 
 ```shell
 laravel make:migration create_products_table
 ```
-
-`make:migration` writes a file in `database/migrations` named after the time you ran it. Fill it in:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_090000_create_products_table.rs"}
 use laravel::db::Transaction;
@@ -43,15 +45,17 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
+Apply it:
+
 ```shell
 laravel migrate
 ```
 
-The command lists the migration it ran.
+The command lists the applied migration. The database has a `products` table with a unique SKU and stock that defaults to zero.
 
 ## A product is a model with a policy
 
-The model reads and writes the table, the policy decides who may do what with its records, and the factory makes records for tests:
+Create the model, its policy and its factory in one file:
 
 ```rust,standalone_crate {title="src/models/product.rs"}
 # use app::*;
@@ -119,25 +123,21 @@ impl ProductFactory {
 # fn main() {}
 ```
 
-`halogen::columns!(Product)` binds the model's typed columns, such as `Product::name`, to Halogen's builders. `#[default]` marks `stock` as a column the table fills, so a create may leave it out. Declare the module in `src/models/mod.rs` and export the three types: `mod product;` and `pub use product::{Product, ProductFactory, ProductPolicy};`.
+Declare `mod product;` in `src/models/mod.rs` and export `Product`, `ProductFactory` and `ProductPolicy` with `pub use product::{Product, ProductFactory, ProductPolicy};`.
 
-## The generator writes the resource
+Run `cargo check`. The model and policy compile, with typed columns available to the resource. [Authorization](../core-concepts/authorization.md) explains how those policy methods govern requests.
+
+## The resource shows names, prices and stock
+
+Generate the resource from the model:
 
 ```shell
 laravel make:halogen-resource Product --generate
 ```
 
-The generator finds `Product` through your crate's modules, and `ProductPolicy` beside it. It writes:
+The command writes `src/admin/resources/products.rs`, exports it from the resources module and registers it on the panel. It also writes `tests/products_resource.rs` with smoke and snapshot tests. [Create a resource](../resources/create-a-resource.md) covers the generator's options.
 
-- `src/admin/resources/products.rs`, the resource, with a form field and a table column for each column whose type it knows;
-- its export from `src/admin/resources/mod.rs`, and `.resource::<resources::ProductResource>()` at the end of the panel's resources in `src/admin/mod.rs`;
-- `tests/products_resource.rs`, with the resource's smoke test and schema snapshot.
-
-It warns about `price`: "No form field for `price`: Halogen can't edit its type yet, so add one by hand if you need it." The generator picks fields by type, and doesn't pick one for a `Decimal`.
-
-## The resource takes the price
-
-Open `src/admin/resources/products.rs` and shape it. A `TextInput` edits a `Decimal` as a number, and `money("USD")` writes it as dollars in the list:
+The generator warns that it can't choose a field for `price`, because it doesn't infer a `Decimal` input. Replace the resource with this declaration:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -184,21 +184,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Each builder takes a typed column and accepts only the columns it can show: `TextInput::new(Product::stock).max_length(32)` doesn't compile, since a length belongs to text. The resource calls the policy's four methods directly, so a policy without one doesn't compile either.
+The sidebar shows **Products**. Its list has Name, Price and Stock columns. [`TextInput`](../forms/text-input.md) accepts the decimal price, and [`TextColumn`](../tables/text-column.md) formats it in USD.
 
 ## The list and the form work
 
-`laravel dev` rebuilds the app when you save. Open `/admin`: the sidebar has **Products**.
+Open **Products** and try the resource:
 
-1. Press **New product**. Leave the price empty and press **Create**: the field shows its error, and nothing is saved.
-2. Fill in a name, a SKU and a price, and create the product. The panel opens its edit page and confirms the save in a toast.
-3. Create a second product with the same SKU: the SKU field says the value is taken.
-4. Back on the list, type part of a name into the search, and click **Price** to sort by it.
-5. Open a row's menu. A product with stock offers no Delete, since the policy refuses it; set its stock to `0`, and Delete appears.
+1. Open the create form. Leave **Price** empty and press **Create**. The field shows a validation error.
+2. Enter a name, SKU, price and stock of `5`, then create the product. Its edit page opens with a success toast.
+3. Try creating another product with the same SKU. The SKU field rejects the duplicate.
+4. Return to the list, search for part of the product's name and select the Price heading. The rows match the search and sort by price.
+5. Check the product's row menu. Delete is unavailable while stock is positive. Edit its stock to `0` and save; Delete becomes available.
 
-## The smoke test passes
+The last result comes from `ProductPolicy::delete`, which permits deletion only when stock is zero.
 
-The generator's test exercises the whole resource in one call: it opens the list under each sort, visits the create and edit pages, saves, deletes and creates again, as a user from your `User` factory:
+## The smoke test and snapshot pass
+
+The generated test file contains these two tests:
 
 ```rust,no_run,test_harness {title="tests/products_resource.rs"}
 //! `ProductResource` lists, creates, edits and deletes products, and keeps what a user
@@ -226,22 +228,23 @@ async fn products_keep_their_schema(_app: Application) -> laravel::Result<()> {
 }
 ```
 
-The factory leaves `stock` at `0`, so the smoke test's user may delete its products. Run the file twice:
+The quickstart's factory leaves stock at the database default of zero, so the smoke test's user can delete its records. It visits the list under each sort, opens the forms, updates a product, deletes it and creates another from its values.
+
+Run the file:
 
 ```shell
 cargo test --test products_resource
 ```
 
-The first run writes `tests/snapshots/products.user.json`, what a user sees of the form and the table, and fails to tell you so. The second run passes both tests. Commit the snapshot, and every later change to what the resource shows appears in that file's diff.
+The snapshot assertion writes `tests/snapshots/products.user.json` and fails when the snapshot is missing. Review the file, then run the command again. Both tests pass with the saved snapshot. Commit it with your resource so later schema changes appear in review. [Smoke-test every resource](../testing/smoke-tests.md) explains the assertions.
 
 ## What you built
 
-- A table, a model with typed columns, a policy and a factory for products.
-- A resource, drafted by the generator and shaped by hand, with a validated form and a searchable, sortable list.
-- A smoke test and a schema snapshot that pass.
+- A products table and model with typed columns.
+- A policy that allows deletion only after stock reaches zero.
+- A form and a searchable, sortable list.
+- A smoke test and schema snapshot.
 
 ## Next
 
-- [Build Shop](../tutorial/index.md) in the tutorial, for relations, actions, a View page, a dashboard and a release.
-- [Create a resource](../resources/create-a-resource.md) covers everything the generator writes and its flags.
-- [Smoke-test every resource](../testing/smoke-tests.md) covers the smoke test, the boot check and snapshots per role.
+Continue with the [Tutorial](../tutorial/index.md) to build Shop's related records, shipping actions, View page and dashboard.

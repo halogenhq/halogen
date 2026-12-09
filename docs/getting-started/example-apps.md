@@ -1,6 +1,6 @@
 ---
 title: Shop and The Forge
-description: Shop, the small store that every sample and the tutorial are written over, and The Forge, the reference app that uses every feature of Halogen.
+description: Explore Shop’s documentation examples and The Forge’s feature coverage, with their domains, logins, source files and tests.
 type: concept
 related:
   - tutorial/index
@@ -9,26 +9,33 @@ related:
   - getting-started/index
 ---
 
-Halogen's repository holds two apps. Shop is the small store that the tutorial builds and the docs' samples use. The Forge is a software magazine whose two panels exercise Halogen's features, with HTTP tests, browser scenarios and a benchmark. Read Shop for a feature's basic use. Read The Forge for its place in a larger application.
+Read Shop to follow the documentation's store examples. Read The Forge to see Halogen features used together in a magazine's staff and contributors' panels. Both applications live in the repository, with declarations and tests beside their domain code.
 
-![Shop's dashboard, with the last 30 days' revenue, orders, new customers and average order, a chart of revenue per week and a doughnut of the orders by status](../../art/dashboard-light.webp)
+![Shop's dashboard with revenue, orders, customer totals and charts](../../art/dashboard-light.webp)
 
-## Shop, the store these docs are written over
+## Shop's store and team
 
-[`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) is a small online store's admin panel. Its team takes and ships the orders, looks after the customers and keeps a catalog of products in categories.
+[`examples/shop`](https://github.com/halogenhq/halogen/tree/main/examples/shop) is the application behind the documentation's samples. The [Tutorial](../tutorial/index.md) builds its catalog, orders, shipping actions and dashboard.
 
-| Model | Holds |
+| Model | Purpose |
 |---|---|
-| `User` | A member of the team, who logs in. Their `role` is `Admin`, who runs the whole shop, or `Staff`, who ship the orders, look after the customers and read the catalog. |
-| `Customer` | Someone who buys from the shop, with the country their orders ship to. |
-| `Category` | A shelf of the catalog, in a tree: Audio, with Headphones and Speakers under it. |
-| `Product` | Something the shop sells: its name and slug, a rich-text description, a price as an exact `Decimal`, its stock, its status (`Draft`, `Active` or `Archived`), its category and its photos. |
-| `Order` | A customer's order, found by its number: its status (`Pending`, `Processing`, `Shipped`, `Delivered` or `Cancelled`), its total, the country it ships to, and when it was placed and shipped. |
-| `OrderItem` | A line of an order: a product, how many, and the price paid for each. |
+| `User` | A team member with `Role::Admin` or `Role::Staff` |
+| `Customer` | A buyer and their contact details, addresses and preferences |
+| `Category` | A branch of the catalog tree |
+| `Product` | An item with a price, stock, status, category and media |
+| `Order` | A customer's order, its status, total and shipment details |
+| `OrderItem` | A product, quantity and unit price within an order |
+| `Tag` | A label shared by products |
 
-The panel's sidebar has two groups. **Sales** holds Orders, with a tab per status, **Mark as shipped** on each open order and for a selection, and a View page with the order's items; and Customers. **Catalog** holds Products, whose form puts the details, the pricing and the photos beside an aside for the status and the category, and Categories, which the list edits in a modal. The dashboard shows the last 30 days against the 30 before. Only an admin changes the catalog or deletes an order or a customer, and an order ships only while it's pending or processing.
+The sidebar groups Orders and Customers under **Sales**, and Products, Categories and Tags under **Catalog**. Categories and tags edit in modals. Orders have status tabs, row and bulk **Mark as shipped** actions, and a View page with their items. Products also have a View page.
 
-The samples name Shop's real models, columns and enums, and its crate supplies the application for the docs' doctests. The [tutorial](../tutorial/index.md) builds Shop from the starter app, and its last chapter's code is Shop's code. Run it:
+Staff can read the catalog and work with orders and customers. Admins can change the catalog and delete orders and customers. Shipping is permitted for pending and processing orders. The dashboard compares the last 30 days with the preceding period and charts weekly revenue and orders by status.
+
+Additional models support the documentation's storage, tenancy and billing examples. Shop's running panel has no tenant configured. Each Rust sample compiles against Shop, though an individual sample can declare a smaller resource than the running application's resource.
+
+## Running Shop
+
+Clone the repository and configure the application:
 
 ```shell
 git clone https://github.com/halogenhq/halogen
@@ -39,48 +46,48 @@ cargo run -- migrate:fresh --seed --force
 cargo run -- serve --port 8080
 ```
 
-Then open `http://localhost:8080/admin`. `.env.example` uses PostgreSQL and holds a preset for MySQL, MariaDB and SQLite each; build with the matching feature, as `cargo run --no-default-features --features sqlite -- serve`. The seed is deterministic, with no fake data: two members of the team, eight categories two levels deep, eighteen products, sixty customers and 320 orders over six months. Both logins take the password `password`:
+Open `http://localhost:8080/admin`. The environment file selects PostgreSQL and includes MySQL, MariaDB and SQLite presets. Use the preset for your database and build with its driver feature. For example, SQLite uses `cargo run --no-default-features --features sqlite -- serve`.
+
+The deterministic seed creates eight categories, eighteen products, sixty customers and 320 orders distributed over six months. Both team members use the password `password`:
 
 | Email | Name | Role |
 |---|---|---|
 | `admin@example.com` | Olivia Martin | Admin |
 | `staff@example.com` | Sam Rivera | Staff |
 
-`cargo test -p halogen-shop` runs Shop's tests: the boot check, a smoke test per resource for an admin and a member of the staff, the tests of Mark as shipped, and a schema snapshot per role.
+With a test database configured, `cargo test -p halogen-shop` runs the boot check, resource smoke tests, shipping-action tests and schema snapshots. Smoke tests cover admin operations and staff denials where the policy restricts staff.
 
-## The Forge, the reference app
+## The Forge's magazine and community
 
-[`examples/demo`](https://github.com/halogenhq/halogen/tree/main/examples/demo) is The Forge: an independent software magazine and the community around it, run from two panels. Editors commission, review and publish articles; moderators look after the comments, the meetups and the newsletter's readers; admins pay the writers. The publisher runs a sister title, The Anvil, so the staff's panel serves two tenants, each with its own posts, sections, tags, issues and readers. The writers work in a second panel, the contributors' portal at `/write`, which speaks Vietnamese.
+[`examples/demo`](https://github.com/halogenhq/halogen/tree/main/examples/demo) is The Forge, a software magazine with a sister title, The Anvil. Its staff panel manages each title's articles, sections, tags, issues and readers under separate tenants. Writers use the Vietnamese contributors' portal at `/write`.
 
-Each member of staff has a role, one of the magazine's personas:
-
-| Role | Who |
+| Role | Work in the magazine |
 |---|---|
-| `Admin` | The editor-in-chief and the publisher, to whom nothing is closed |
-| `Editor` | Section editors, who publish, feature and assign reviewers |
-| `Author` | Staff writers, who edit their own posts |
-| `Contributor` | Freelance writers, who work through the portal |
-| `Moderator` | Community managers: comments, meetups, venues and subscribers |
-| `Viewer` | Board members and analysts, who read and don't write |
+| `Admin` | Publication management and writer payments |
+| `Editor` | Publishing, featuring articles and assigning reviewers |
+| `Author` | Writing and editing their own articles |
+| `Contributor` | Freelance work through the portal |
+| `Moderator` | Comments, meetups, venues and subscribers |
+| `Viewer` | Reading reports and records without changing them |
 
-Every builder, option, page, widget and test helper of Halogen sits in The Forge where the magazine needs it, never as a field that exists only to show it. Its README's [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#coverage-map) names each feature's place and why it belongs there, and links the page of these docs that covers it. Its tests are Halogen's own: HTTP feature tests by domain area under `examples/demo/tests`, run on PostgreSQL, MySQL, MariaDB and SQLite, browser scenarios under `examples/demo/e2e`, and the benchmark, at 10,000 and 1,000,000 rows.
+The [coverage map](https://github.com/halogenhq/halogen/blob/main/examples/demo/README.md#coverage-map) identifies each feature's domain use and tests. HTTP feature tests live under `examples/demo/tests`, browser scenarios under `examples/demo/e2e`, and benchmarks exercise lists at 10,000 and 1,000,000 rows. The database checks run across PostgreSQL, MySQL, MariaDB and SQLite.
 
-[demo.halogenhq.dev](https://demo.halogenhq.dev) runs The Forge with a login filled in, so you can try a feature in the browser before reading its code. To run it on your machine, follow its README: it serves on a port of your choice, logs in each persona with the password `password`, and asks the admin and the editor for a second factor, which its seed sets up.
+[demo.halogenhq.dev](https://demo.halogenhq.dev) is the public instance. For a local instance, follow the demo README's setup and login instructions. Seeded personas use `password`; admins and editors also need the authenticator code configured by the seed.
 
-## Find a feature in place
+## Finding a feature's implementation
 
-To see how a feature is used, start from its reference page, whose samples come from Shop. Then:
+Start with the documentation page for the feature. A sample's file title names its application location, and Shop's corresponding file shows the surrounding declarations. Samples can omit unrelated fields or define a focused variant, so they aren't always copies of the complete file.
 
-- **In Shop**, the samples' files are real: `src/admin/resources/orders.rs` is the file that a sample titled `src/admin/resources/orders.rs` comes from, minus what the page leaves out. Shop is short enough to read whole in an hour.
-- **In The Forge**, search the coverage map for the builder's name, such as `Select::relationship` or `optimistic`. Its row names the resource or page that uses it, the reason, and the test that covers it. Then open that file, and its test under `tests/<area>/`.
-- **In the tests**, a feature's test shows what it guarantees: what a role sees, what the server refuses, what a run writes. `halogen::testing`'s helpers read the same in Shop's tests and The Forge's.
+For interactions between features, search The Forge's coverage map for a builder or option. Follow its resource or page into the source, then read the associated domain test. Tests show which roles can reach the feature, which requests are refused and what a successful operation writes.
 
-## Why two apps
+## Why it works this way
 
-One app can't do both jobs. A sample in a tutorial needs a domain the reader takes in at a glance, where products have prices and orders ship; it can't stop to explain tenants and editorial workflows. A test bed needs the opposite: a domain big enough that every feature has an honest place, with the roles, tenants and edge cases that real panels meet. Shop stays small and plain, and grows only when a page needs something it lacks. The Forge grows with every feature Halogen ships.
+A tutorial needs a store the reader can understand while learning an API. Shop keeps that domain small enough to follow, and adds the data the documentation needs.
+
+Framework tests need roles, tenants and workflows that exercise interactions and denial cases. The Forge gives those features a domain purpose. Keeping the applications separate lets the documentation teach a small example while the reference app tests broader behavior.
 
 ## See also
 
-- Tutorial: [Introduction](../tutorial/index.md), which builds Shop
 - Tutorial: [Quickstart](quickstart.md)
 - Overview: [Testing](../testing/index.md)
+- Overview: [Introduction](index.md)
