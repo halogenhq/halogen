@@ -464,20 +464,18 @@ Each phase's review checks for leftovers, and R5 sweeps the whole repository onc
 
 ### D58: The Forge in its own repository, checked out as a submodule
 
-The Forge lives in its own public repository, `halogenhq/demo`, with its history, as Filament's demo does. Halogen checks it out as the git submodule `examples/demo`.
+Superseded by D59: The Forge is back in Halogen's repository.
 
-Why a submodule rather than two sibling checkouts or published packages:
-- **Halogen's tests stay whole.** The feature tests, the E2E, the docs' compiled samples (`examples/demo/src/docs.rs`) and the benches run against The Forge (P43). The submodule keeps every path, the Cargo and npm workspace members and CI as they are.
-- **One commit for both halves.** The demo serves the bundle embedded in `halogen-react` and builds its theme and asset module against `@halogenhq/react`. Its path and workspace dependencies on the checkout around it keep both at the same commit. npm can't take a package from a subdirectory of a git repository, and pre-release publishing needs the maintainer's second factor.
-- **Git's own mechanism.** Nothing is custom.
+### D59: The Forge lives in Halogen's repository
 
-How work lands:
-- A demo change is committed in the submodule, on a branch named as Halogen's.
-- The Halogen commit records the submodule's commit.
-- A feature that needs both lands as two pull requests. The demo's merges first on `halogenhq/demo`, then Halogen's, whose pointer names that merged commit.
-- Workflow lanes get the demo as a worktree of the main checkout's demo repository, so their branches are shared.
+On 2026-12-09 the maintainer moved The Forge back from its own repository, `halogenhq/demo`, into Halogen's, as the plain directory `examples/demo`, with its history (`git subtree add`). This supersedes D58, which had checked it out as a submodule since 2026-12-08.
 
-The demo builds only inside a Halogen checkout (`git clone --recurse-submodules`). Once Halogen's releases carry what the demo needs, the demo can move to released crates and packages and build alone.
+Why:
+- **One pull request per change.** Under the submodule a demo change took two pull requests, the demo's and then Halogen's to move its pointer, and an API change could not land atomically with the demo tests that cover it.
+- **No work outside the repository.** Agents committed demo work in clones of the demo that lived outside Halogen's branches, and some of it was lost.
+- **The split's benefit never held.** The demo builds only inside a Halogen checkout, through its path and workspace dependencies, so a repository of its own gave it no independence.
+
+How work lands: a change commits Halogen's code and the demo's code, tests, coverage map and built assets on one branch, and lands as one pull request. CI checks out one repository, and the deploy builds from its `examples/demo`. `halogenhq/demo` is archived.
 
 ## Frontend and tooling
 

@@ -1,0 +1,150 @@
+//! The panel's security trail: the events of logins, logouts, password resets and denials, which the
+//! activity log records (P53), each with what it names and never a password.
+
+use app::admin::actions::{Publish, PublishInput};
+use app::admin::resources::PostResource;
+use app::models::{Post, Role, User};
+use halogen::events::{
+    AuthorizationDenied, Lockout, LoggedIn, LoggedOut, LoginFailed, PasswordReset, PasswordResetRequested,
+};
+use halogen::testing::prelude::*;
+use laravel::auth::ResetPasswordEmail;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel::{event, mail};
+
+use crate::support::ActingAsStaff;
+use crate::support::{draft, forge, new_post, pass_challenge, staff};
+
+#[laravel::test]
+async fn logins_and_logouts_are_security_events(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let editor = staff(Role::Editor).await?;
+    let actor = json!(editor.id);
+    let log_in = |password: &str| {
+        app.post("/admin/login")
+            .json(json!({ "email": editor.email, "password": password }))
+            .with_ip([10, 0, 2, 1])
+    };
+
+    log_in("wrong").await.assert_unprocessable();
+    assert_security_event::<LoginFailed>(&events, |event| {
+        (event.panel.as_str(), event.login.as_str(), event.ip.as_str()) == ("/admin", &editor.email, "10.0.2.1")
+    });
+    // The second factor logs the editor in.
+    let login = log_in("password").await;
+    let session = pass_challenge(&app, &login, &editor).await;
+    session.assert_redirect_to("/admin");
+    assert_security_event::<LoggedIn>(&events, |event| event.actor == actor);
+
+    app.post("/admin/logout")
+        .with_cookies_from(&session)
+        .await
+        .assert_redirect_to("/admin/login");
+    assert_security_event::<LoggedOut>(&events, |event| event.panel == "/admin" && event.actor == actor);
+
+    // The address's fifth failure, the first one's included, locks the next attempt out.
+    for _ in 0..4 {
+        log_in("wrong").await.assert_unprocessable();
+    }
+    log_in("password")
+        .await
+        .assert_invalid_messages(&[("email", "Too many attempts. Try again in")]);
+    assert_security_event::<Lockout>(&events, |event| event.login == editor.email && event.ip == "10.0.2.1");
+    events.assert_dispatched_times::<LoginFailed>(5);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reset_link_request_and_a_reset_are_security_events(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let events = event::fake();
+    let mail = mail::fake();
+    let ada = create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
+
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "ada@example.test" }))
+        .with_ip([10, 0, 3, 1])
+        .await
+        .assert_redirect();
+    app.post("/admin/forgot-password")
+        .json(json!({ "email": "nobody@example.test" }))
+        .with_ip([10, 0, 3, 2])
+        .await
+        .assert_redirect();
+    assert_security_event::<PasswordResetRequested>(&events, |event| {
+        event.login == "ada@example.test" && event.ip == "10.0.3.1"
+    });
+    assert_security_event::<PasswordResetRequested>(&events, |event| event.login == "nobody@example.test");
+
+    let token = mail.queued::<ResetPasswordEmail>()[0].mailable().token.clone();
+    app.post("/admin/reset-password")
+        .json(json!({
+            "email": "ada@example.test",
+            "token": token,
+            "password": "new-password",
+            "password_confirmation": "new-password",
+        }))
+        .with_ip([10, 0, 3, 1])
+        .await
+        .assert_redirect_to("/admin/login");
+    assert_security_event::<PasswordReset>(&events, |event| event.actor == json!(ada.id) && event.ip == "10.0.3.1");
+    let logged = format!("{:?}", events.dispatched::<PasswordReset>());
+    assert!(!logged.contains("new-password"), "{logged}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_denied_request_is_a_security_event(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let events = event::fake();
+    let viewer = staff(Role::Viewer).await?;
+    let author = staff(Role::Author).await?;
+    let post = draft(&author, "The author's").await?;
+    let denied = |method: &'static str, path: String| {
+        let viewer = json!(viewer.id);
+        move |event: &AuthorizationDenied| {
+            (event.panel.as_str(), event.method.as_str(), event.path.as_str()) == ("/admin", method, path.as_str())
+                && event.actor == viewer
+        }
+    };
+
+    app.halogen()
+        .tenant(&forge)
+        .create::<PostResource>()
+        .acting_as_staff(&viewer)
+        .await
+        .assert_forbidden();
+    assert_security_event::<AuthorizationDenied>(&events, denied("GET", "/admin/forge/posts/create".into()));
+
+    // A denied save goes back to its form with the denial as a toast, and is still on the trail.
+    app.halogen()
+        .tenant(&forge)
+        .store::<PostResource>(new_post(&viewer, "Not mine to write"))
+        .acting_as_staff(&viewer)
+        .from("/admin/forge/posts/create")
+        .await
+        .assert_redirect_to("/admin/forge/posts/create");
+    assert_security_event::<AuthorizationDenied>(&events, denied("POST", "/admin/forge/posts".into()));
+    let edit = format!("/admin/forge/posts/{}/edit", post.id);
+    app.halogen()
+        .tenant(&forge)
+        .update::<PostResource>(post.id, FormData::new().set(Post::title, "Not mine to edit"))
+        .acting_as_staff(&viewer)
+        .from(&edit)
+        .await
+        .assert_redirect_to(&edit);
+    assert_security_event::<AuthorizationDenied>(&events, denied("PATCH", format!("/admin/forge/posts/{}", post.id)));
+    app.halogen()
+        .tenant(&forge)
+        .call_action::<PostResource, Publish>(post.id, PublishInput { published_at: None })
+        .acting_as_staff(&viewer)
+        .await
+        .assert_forbidden();
+    assert_security_event::<AuthorizationDenied>(
+        &events,
+        denied("POST", format!("/admin/forge/posts/{}/actions/publish", post.id)),
+    );
+    events.assert_dispatched_times::<AuthorizationDenied>(4);
+    Ok(())
+}

@@ -1,0 +1,299 @@
+use halogen::action::{Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::entries::{Infolist, TextEntry};
+use halogen::export::{ExportAction, ExportBulkAction, ExportFormat};
+use halogen::form::{CheckboxList, Form, Hidden, Operation, Radio, Select, TextInput, Toggle, field};
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::table::{
+    DateConstraint, DateFilter, FiltersLayout, FiltersSection, QueryBuilder, SearchMode, SelectConstraint,
+    SelectFilter, Table, TernaryFilter, TextColumn, TextConstraint,
+};
+use halogen::widgets::Widgets;
+use halogen::{Color, HasOptions, Icon, Notification, ResourcePage, Status};
+use laravel::mail::{self, Message};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::admin::actions::{EmailSelectedSubscribers, UnsubscribeSelected};
+use crate::admin::navigation::Desk;
+use crate::admin::widgets::{AudienceGrowth, SubscribersByStatus};
+use crate::http::handlers::subscriptions;
+use crate::models::{EDITIONS, Publication, Subscriber, SubscriberPolicy, SubscriberStatus, User};
+
+/// The languages the newsletter is written in.
+const LOCALES: [(&str, &str); 2] = [("en", "English"), ("vi", "Vietnamese")];
+
+/// Where readers subscribe from: the website's form, the panel, and the imported sign-up sheets.
+const SOURCES: [(&str, &str); 3] = [("website", "Website"), ("panel", "Panel"), ("import", "Import")];
+
+/// What the create form asks besides the reader's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct SubscriberInput {
+    /// Whether a reader whom the team adds gets the email that confirms their address. A reader who
+    /// already confirmed by phone or at a meetup doesn't need it.
+    #[serde(default)]
+    pub send_confirmation: bool,
+}
+
+/// The newsletter's readers, whom the community team looks up for support. Its writes skip the
+/// panel's transaction: `after_create` mails the double opt-in, which must not wait on one.
+#[halogen::resource(
+    model = Subscriber,
+    policy = SubscriberPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Subscriber::publication_id,
+    input = SubscriberInput,
+    view = true,
+    database_transactions = false,
+    navigation_icon = Icon::Mail,
+    navigation_group = Desk::Audience,
+    navigation_sort = 1,
+    record_title_attribute = Subscriber::email,
+    globally_searchable_attributes = [Subscriber::email, Subscriber::first_name, Subscriber::last_name]
+)]
+impl SubscriberResource {
+    fn form(form: Form<Subscriber>) -> Form<Subscriber> {
+        form.columns(2).components((
+            // Addresses are stored lowercased, so that a reader can't subscribe twice in two cases. The
+            // field trims them, as every text field does.
+            TextInput::new(Subscriber::email)
+                .email()
+                .required()
+                .max_length(255)
+                .unique()
+                .placeholder("reader@example.com")
+                .suffix_icon(Icon::Mail)
+                .dehydrate_state(|email| match email {
+                    Value::String(email) => Value::String(email.to_lowercase()),
+                    other => other,
+                })
+                .column_span_full(),
+            TextInput::new(Subscriber::first_name).required().max_length(100),
+            TextInput::new(Subscriber::last_name).max_length(100),
+            Select::new(Subscriber::status)
+                .enum_options()
+                .required()
+                .default(SubscriberStatus::Pending),
+            Radio::new(Subscriber::locale)
+                .label("Language")
+                .options(LOCALES)
+                .default("en")
+                .inline(),
+            CheckboxList::new(Subscriber::interests)
+                .label("Editions")
+                .options(EDITIONS)
+                .columns(2)
+                .column_span_full(),
+            Hidden::new(Subscriber::source).default("panel"),
+            Toggle::new(SubscriberInput::send_confirmation)
+                .label("Send confirmation email")
+                .helper_text("Mails the link that confirms the address, as the website does.")
+                .default(true)
+                .visible_on(Operation::Create)
+                .visible_when(field(Subscriber::status).eq("pending"))
+                .column_span_full(),
+        ))
+    }
+
+    /// Mails a pending reader whom the team adds the link that confirms their address, as the
+    /// website does, unless the team turned the email off, and tells the team beside the create's own
+    /// toast.
+    async fn after_create(subscriber: &Subscriber, input: &SubscriberInput, _user: &User) -> laravel::Result<()> {
+        if subscriber.status != SubscriberStatus::Pending || !input.send_confirmation {
+            return Ok(());
+        }
+        let link = laravel::url::signed_route(subscriptions::confirm, subscriber.id)?;
+        let message = Message::new()
+            .subject("Confirm your subscription to The Forge")
+            .text(format!(
+                "Hi {},\n\nPlease confirm that you want The Forge's newsletter at this address:\n\n{link}",
+                subscriber.first_name
+            ));
+        mail::to(&subscriber.email).queue(message).await?;
+        Notification::new("Confirmation email sent")
+            .markdown_body(&format!("The link in it confirms **{}**.", subscriber.email))
+            .status(Status::Info)
+            .color(Color::Info)
+            .send()
+    }
+
+    /// The team adds readers one after another from support requests, so a create returns to the list.
+    fn create_page_redirect(_subscriber: &Subscriber) -> ResourcePage<'_, i64> {
+        ResourcePage::Index
+    }
+
+    fn infolist(infolist: Infolist<Subscriber>) -> Infolist<Subscriber> {
+        infolist.components((
+            TextEntry::new(Subscriber::email)
+                .icon(Icon::Mail)
+                .inline_label()
+                .copyable(),
+            TextEntry::new(Subscriber::status)
+                .badge()
+                .labels(SubscriberStatus::options())
+                .colors(status_colors()),
+            TextEntry::state("editions", |subscriber: &Subscriber| {
+                subscriber
+                    .interests
+                    .0
+                    .iter()
+                    .map(|key| edition(key).to_owned())
+                    .collect::<Vec<_>>()
+            })
+            .list()
+            .bulleted()
+            .placeholder("No edition"),
+            TextEntry::new(Subscriber::source).label("Subscribed from"),
+            TextEntry::new(Subscriber::confirmed_at)
+                .label("Confirmed")
+                .since()
+                .date_time_tooltip()
+                .placeholder("Not yet"),
+        ))
+    }
+
+    /// A long list, which counts up to 10,000 readers, with the confirmed readers who get the
+    /// newsletter first. Name sorts by the first name and the address, which every reader has,
+    /// rather than the last name, which some lack. Staff search it by part of a reader's email
+    /// address or name, which the browser doesn't keep once they leave the list. Its rows are
+    /// striped, which keeps the eye on one reader across the row.
+    ///
+    /// The filters sit in a sidebar beside the list, which the team collapses to read wide rows. A
+    /// sponsor's report or a cleanup starts from a segment that the query builder puts together, such
+    /// as the readers who subscribed from an import last year and never confirmed. The team sets
+    /// several filters before looking at the list, so the list waits for Apply. The status and the
+    /// segment always show, and the others as the team adds them.
+    fn table(table: Table<Subscriber>) -> Table<Subscriber> {
+        table
+            .columns((
+                // A bounced address or a reader who wrote in is looked up by the address alone, and by
+                // name apart from it.
+                TextColumn::new(Subscriber::email).sortable().searchable_individually(),
+                TextColumn::computed("name", |subscriber: &Subscriber| match &subscriber.last_name {
+                    Some(last_name) => format!("{} {last_name}", subscriber.first_name),
+                    None => subscriber.first_name.clone(),
+                })
+                .sortable_by([Subscriber::first_name, Subscriber::email])
+                .searchable_by([Subscriber::first_name])
+                .searchable_by([Subscriber::last_name])
+                .searchable_individually(),
+                TextColumn::new(Subscriber::status)
+                    .badge()
+                    .labels(SubscriberStatus::options())
+                    .colors(status_colors()),
+                TextColumn::new(Subscriber::created_at)
+                    .label("Subscribed")
+                    .date()
+                    .sortable(),
+            ))
+            .filters((
+                SelectFilter::new(Subscriber::status)
+                    .options(SubscriberStatus::options())
+                    .default(SubscriberStatus::Subscribed)
+                    .always_on(),
+                TernaryFilter::new(Subscriber::confirmed_at)
+                    .label("Confirmed")
+                    .default(true),
+                DateFilter::new(Subscriber::created_at).label("Subscribed"),
+                QueryBuilder::new().label("Segment").always_on().constraints((
+                    TextConstraint::new(Subscriber::email),
+                    TextConstraint::new(Subscriber::first_name),
+                    TextConstraint::new(Subscriber::last_name),
+                    SelectConstraint::new(Subscriber::status).options(SubscriberStatus::options()),
+                    SelectConstraint::new(Subscriber::locale)
+                        .label("Language")
+                        .options(LOCALES),
+                    SelectConstraint::new(Subscriber::source)
+                        .label("Subscribed from")
+                        .options(SOURCES),
+                    DateConstraint::new(Subscriber::created_at).label("Subscribed"),
+                    DateConstraint::new(Subscriber::confirmed_at).label("Confirmed"),
+                )),
+            ))
+            .filters_layout(FiltersLayout::BeforeContentCollapsible)
+            .defer_filters()
+            .filters_form_schema((
+                FiltersSection::new("Subscription").filters(["status", "confirmed_at", "created_at"]),
+                FiltersSection::new("Segment")
+                    .description("Readers who match every rule, or any rule of an Or group.")
+                    .collapsible()
+                    .filters(["builder"]),
+            ))
+            .striped()
+            // A part of an address or a name finds a reader among a million through a trigram index.
+            .search_mode(SearchMode::Trigram)
+            // The team searches and filters the list rather than reading it to its end, so the list
+            // counts its first 10,000 readers and no more, and a search narrows it to an exact count.
+            .count_limit(10_000)
+            .extreme_pagination_links()
+            .paginated([25, 50, 100])
+            .default_pagination_page_option(50)
+            // A search names a reader by their email, which neither the browser nor a saved view keeps.
+            .without_query_persistence()
+            .without_saved_views()
+    }
+
+    /// The mailing list as a workbook, for the newsletter's mailing service and its sponsors' reports,
+    /// or as a CSV file. A workbook can't stream, so the list opens again and the file arrives as a
+    /// notification.
+    fn export(action: ExportAction<Subscriber>) -> ExportAction<Subscriber> {
+        action.formats([ExportFormat::Xlsx, ExportFormat::Csv])
+    }
+
+    /// The sign-up sheets of the meetups, which the organizers keep in Excel, and the lists of partner
+    /// newsletters. A reader already on the list keeps their address and gets their name and editions
+    /// updated, and a sheet without their last name keeps the one on the list; a new one starts the
+    /// double opt-in, as one the team adds does.
+    fn import(action: ImportAction<Subscriber>) -> ImportAction<Subscriber> {
+        action
+            .columns([
+                ImportColumn::new(Subscriber::email)
+                    .required_mapping()
+                    .guess(["E-mail", "Email address"])
+                    .example("ann@example.com"),
+                ImportColumn::new(Subscriber::first_name)
+                    .required_mapping()
+                    .example("Ann"),
+                ImportColumn::new(Subscriber::last_name)
+                    .ignore_blank_state()
+                    .example("Lee"),
+                ImportColumn::new(Subscriber::interests).example("weekly, events"),
+                ImportColumn::new(Subscriber::locale).example("en"),
+            ])
+            .resolve_record(Subscriber::email)
+            .fill_on_create(Subscriber::source, "import")
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<DeleteAction>()
+    }
+
+    /// A sponsor's report holds the readers who opted into its edition, which the team selects and
+    /// exports.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions
+            .add::<ExportBulkAction>()
+            .add::<UnsubscribeSelected>()
+            .add_collection::<EmailSelectedSubscribers>()
+            .add::<DeleteBulkAction>()
+    }
+
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add::<AudienceGrowth>().add::<SubscribersByStatus>()
+    }
+}
+
+fn status_colors() -> [(SubscriberStatus, Color); 3] {
+    [
+        (SubscriberStatus::Pending, Color::Warning),
+        (SubscriberStatus::Subscribed, Color::Success),
+        (SubscriberStatus::Bounced, Color::Danger),
+    ]
+}
+
+/// The name of the edition `key`, or the key of one the newsletter no longer has.
+fn edition(key: &str) -> &str {
+    EDITIONS
+        .iter()
+        .find(|(edition, _)| *edition == key)
+        .map_or(key, |(_, name)| name)
+}

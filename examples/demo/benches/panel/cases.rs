@@ -1,0 +1,430 @@
+//! What the bench measures at each scale: the visits the staff make most, as the panel's own pages make them (Inertia
+//! visits with the asset version), and the writes that touch the most rows.
+
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use app::admin::resources::{CommentResource, PostResource, SubscriberResource};
+use app::models::{Post, Role, Subscriber, SubscriberStatus, User};
+use halogen::action::DeleteBulkAction;
+use halogen::export::MAX_ROWS;
+use halogen::testing::prelude::*;
+use laravel::db::Json;
+use laravel::model::row;
+use laravel::storage;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use laravel::time::ToSpan;
+
+use crate::report::{Case, Failed, Scale, thousands};
+use crate::seed::forge;
+use crate::{HEAP, QUERIES, Settings};
+
+/// The keys that one bulk delete selects: a page of the subscribers list, which selects the current page only.
+const BULK_KEYS: u64 = 50;
+
+/// The most heap that a queued export of the posts may take, whatever the list's size: its jobs read their ranges
+/// a page at a time, and they and the callback write the parts and the file as streams.
+const QUEUED_EXPORT_HEAP_KB: usize = 16 * 1024;
+
+pub async fn run(app: &Application, settings: &Settings, rows: u64, seed_seconds: f64) -> laravel::Result<Scale> {
+    let admin = staff(Role::Admin).await?;
+    let moderator = staff(Role::Moderator).await?;
+    let forge = forge().await?;
+    let version = app
+        .get("/admin/forge")
+        .acting_as(&admin)
+        .with_multi_factor_challenge_passed(&admin)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    let visit = |request: TestRequest| {
+        request
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &version)
+    };
+    let panel = || app.halogen::<User>().tenant(&forge);
+    let mut run = Run {
+        settings,
+        scale: Scale {
+            rows,
+            seed_seconds,
+            cases: Vec::new(),
+            failed: Vec::new(),
+        },
+    };
+
+    // The subscribers: the long list the community team works in, at its defaults, searched, sorted and filtered.
+    run.measure("subscribers: list", async |_| {
+        Ok(visit(
+            panel()
+                .index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+    run.measure("subscribers: search", async |_| {
+        Ok(visit(
+            panel()
+                .search("pham")
+                .index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+    run.measure("subscribers: sort by name", async |_| {
+        Ok(visit(
+            panel()
+                .sort_computed("name", SortDirection::Asc)
+                .index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+    run.measure("subscribers: filter", async |_| {
+        let list = panel()
+            .filter(Subscriber::status, SubscriberStatus::Pending)
+            .filter(Subscriber::confirmed_at, false);
+        Ok(visit(
+            list.index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+    // A page deep in the list, turned from the one before it, which carries the total that the list counted.
+    let readers = Subscriber::query().count().await?;
+    run.measure("subscribers: deep page", async |_| {
+        Ok(visit(
+            panel()
+                .query([("page", (readers / 50 / 2).max(1)), ("total", readers)])
+                .index::<SubscriberResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+
+    // A reader the team adds from a meetup's sign-up sheet, who confirmed there.
+    let last: i64 = Subscriber::query().max(Subscriber::id).await?.unwrap_or_default();
+    let samples = run
+        .measure("subscribers: store", async |sample| {
+            Ok(panel()
+                .store::<SubscriberResource>(
+                    FormData::new()
+                        .set(Subscriber::email, format!("added.{sample}.{last}@bench.example.org"))
+                        .set(Subscriber::first_name, "Mai")
+                        .set(Subscriber::status, SubscriberStatus::Subscribed)
+                        .set(Subscriber::interests, Json(vec!["events".to_owned()])),
+                )
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator))
+        })
+        .await
+        .map(|case| case.samples as u64);
+    let added = Subscriber::query().filter(Subscriber::id.gt(last)).delete().await?;
+    if samples.is_some_and(|samples| added != samples + 1) {
+        run.fail(
+            "subscribers: store",
+            format!("{added} subscribers were added, one per request expected"),
+        );
+    }
+
+    // A page of readers deleted at once, from rows added for each request and gone after it.
+    run.measure("subscribers: bulk delete", async |sample| {
+        let first: i64 = Subscriber::query().max(Subscriber::id).await?.unwrap_or_default();
+        Subscriber::insert((0..BULK_KEYS).map(|index| {
+            row!(Subscriber {
+                publication_id: forge.id,
+                email: format!("leaving.{sample}.{index}.{first}@bench.example.org"),
+                first_name: "Leaving",
+            })
+        }))
+        .await?;
+        let keys = Subscriber::query()
+            .filter(Subscriber::id.gt(first))
+            .pluck(Subscriber::id)
+            .await?;
+        Ok(panel()
+            .call_bulk_action::<SubscriberResource, DeleteBulkAction>(keys, ())
+            .acting_as(&moderator)
+            .with_multi_factor_challenge_passed(&moderator))
+    })
+    .await;
+    let left = Subscriber::query().filter(Subscriber::id.gt(last)).delete().await?;
+    if left > 0 {
+        run.fail(
+            "subscribers: bulk delete",
+            format!("{left} selected subscribers were left"),
+        );
+    }
+
+    // The posts: the editors' list, numbered and counted, searched, sorted and filtered, and the bell's reload.
+    run.measure("posts: list", async |_| {
+        Ok(visit(
+            panel()
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: search", async |_| {
+        Ok(visit(
+            panel()
+                .search("kubernetes")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: search an author", async |_| {
+        Ok(visit(
+            panel()
+                .search("linh tran")
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    // The oldest posts, on the list's last page, which the list reads from its end.
+    let total = Post::query().count().await?;
+    run.measure("posts: last page", async |_| {
+        Ok(visit(
+            panel()
+                .query([("page", total.div_ceil(10).max(1)), ("total", total)])
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: sort by title", async |_| {
+        Ok(visit(
+            panel()
+                .sort(Post::title, SortDirection::Asc)
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: filter", async |_| {
+        Ok(visit(
+            panel()
+                .filter(Post::published, true)
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+    run.measure("posts: bell reload", async |_| {
+        Ok(visit(
+            panel()
+                .index::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        )
+        .header("x-inertia-partial-component", "Halogen/Resources/Index")
+        .header("x-inertia-partial-data", "unreadDatabaseNotificationsCount"))
+    })
+    .await;
+    let post: i64 = Post::query().max(Post::id).await?.unwrap_or_default();
+    run.measure("posts: edit", async |_| {
+        Ok(visit(
+            panel()
+                .edit::<PostResource>(post)
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+
+    // The CSV of the whole list: streamed up to the row cap, and above it queued, which the bench's `sync` queue
+    // runs during the request, its jobs one after the other and then the callback that writes the file. A user may
+    // start ten exports a minute, so each sample starts a minute after the last, once the last sample's file is
+    // gone from the files disk.
+    let posts = Post::query().count().await?;
+    let is_queued = posts > MAX_ROWS;
+    let name = if is_queued {
+        "posts: queued export"
+    } else {
+        "posts: export"
+    };
+    let export = run
+        .measure(name, async |_| {
+            app.travel(61.seconds());
+            storage::disk("local")?.delete_directory("halogen-files").await?;
+            Ok(panel()
+                .export::<PostResource>()
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin)
+                .follow_redirects())
+        })
+        .await;
+    let heap_kb = export.map(|export| {
+        export.rows = Some(posts);
+        export.peak_heap_kb
+    });
+    app.travel_back();
+    if let Some(heap_kb) = heap_kb
+        && is_queued
+        && heap_kb > QUEUED_EXPORT_HEAP_KB
+    {
+        run.fail(
+            name,
+            format!(
+                "took {} KB of heap for {} posts, above the {QUEUED_EXPORT_HEAP_KB} KB that any list may take",
+                heap_kb,
+                thousands(posts)
+            ),
+        );
+    }
+
+    // The moderation queue, whose Post filter and tab badges read the posts and the comments.
+    run.measure("comments: list", async |_| {
+        Ok(visit(
+            panel()
+                .index::<CommentResource>()
+                .acting_as(&moderator)
+                .with_multi_factor_challenge_passed(&moderator),
+        ))
+    })
+    .await;
+
+    // The dashboard, whose widgets aggregate the posts, the comments and the subscribers.
+    run.measure("dashboard", async |_| {
+        Ok(visit(
+            app.get("/admin/forge")
+                .acting_as(&admin)
+                .with_multi_factor_challenge_passed(&admin),
+        ))
+    })
+    .await;
+
+    Ok(run.scale)
+}
+
+/// The seed's staff member with `role`.
+async fn staff(role: Role) -> laravel::Result<User> {
+    User::query()
+        .filter(User::role.eq(role))
+        .order_by(User::id)
+        .first_or_fail()
+        .await
+}
+
+struct Run<'a> {
+    settings: &'a Settings,
+    scale: Scale,
+}
+
+impl Run<'_> {
+    /// Measures the case `name` and returns its numbers, or records why it failed.
+    async fn measure(
+        &mut self,
+        name: &str,
+        request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+    ) -> Option<&mut Case> {
+        match self.sample(name, request).await {
+            Ok(case) => {
+                self.scale.cases.push(case);
+                self.scale.cases.last_mut()
+            }
+            Err(error) => {
+                self.fail(name, format!("{error:#}"));
+                None
+            }
+        }
+    }
+
+    fn fail(&mut self, name: &str, error: String) {
+        eprintln!("{name} failed: {error}");
+        self.scale.failed.push(Failed {
+            name: name.to_owned(),
+            error: error.lines().next().unwrap_or_default().to_owned(),
+        });
+    }
+
+    /// Sends the request that `request` prepares for each sample, after one that warms the pools and caches as a
+    /// running server has them, until the case has its most samples, or at least its fewest and its time is up.
+    /// Only sending the request counts: `request` may write the rows the request needs first.
+    async fn sample(
+        &self,
+        name: &str,
+        mut request: impl AsyncFnMut(usize) -> laravel::Result<TestRequest>,
+    ) -> laravel::Result<Case> {
+        let Settings {
+            min_samples,
+            max_samples,
+            case_seconds,
+            ..
+        } = *self.settings;
+        let started = Instant::now();
+        check(&request(0).await?.await)?;
+
+        let (mut times, mut queries, mut heap) = (Vec::new(), Vec::new(), Vec::new());
+        let mut payload = None;
+        while times.len() < max_samples
+            && (times.len() < min_samples || started.elapsed() < Duration::from_secs_f64(case_seconds))
+        {
+            let request = request(times.len() + 1).await?;
+            QUERIES.store(0, Ordering::Relaxed);
+            let live = HEAP.start();
+            let began = Instant::now();
+            let response = request.await;
+            times.push(began.elapsed());
+            heap.push(HEAP.peak_since(live));
+            queries.push(QUERIES.load(Ordering::Relaxed));
+            check(&response)?;
+            payload.get_or_insert_with(|| response.text().into_bytes());
+        }
+
+        let payload = payload.unwrap_or_default();
+        times.sort();
+        Ok(Case {
+            name: name.to_owned(),
+            samples: times.len(),
+            p50_ms: millis(percentile(&times, 50)),
+            p99_ms: millis(percentile(&times, 99)),
+            queries: *percentile(&sorted(queries), 50),
+            bytes: payload.len(),
+            gzip_bytes: crate::bundle::gzip_len(&payload),
+            peak_heap_kb: percentile(&sorted(heap), 50) / 1024,
+            rows: None,
+        })
+    }
+}
+
+/// Fails the case on a response that isn't the page, the file or the redirect it expects, with the error behind it.
+fn check(response: &TestResponse) -> laravel::Result<()> {
+    let status = response.status();
+    match (status.is_success() || status.is_redirection(), response.error()) {
+        (true, _) => Ok(()),
+        (false, Some(error)) => Err(laravel::Error::msg(format!("answered {status}: {error}"))),
+        (false, None) => Err(laravel::Error::msg(format!("answered {status}"))),
+    }
+}
+
+fn sorted<T: Ord>(mut values: Vec<T>) -> Vec<T> {
+    values.sort();
+    values
+}
+
+/// The nearest-rank percentile of sorted, non-empty `values`.
+fn percentile<T>(values: &[T], percent: usize) -> &T {
+    let rank = (values.len() * percent).div_ceil(100).max(1);
+    &values[rank - 1]
+}
+
+fn millis(duration: &Duration) -> f64 {
+    (duration.as_secs_f64() * 10_000.0).round() / 10.0
+}

@@ -1,0 +1,73 @@
+use halogen::entries::{Infolist, TextEntry};
+use halogen::{
+    Action, ActionDefinition, ActionResult, BulkAction, Color, Icon, Key, KeyBinding, ModelResource, RowPatch,
+};
+use laravel::auth::Access;
+
+use crate::admin::resources::CommentResource;
+use crate::models::{Comment, CommentPolicy, CommentStatus, User};
+
+/// Shows a comment on the website, from the comment queue or a post's Comments page, once the
+/// moderator has read it whole in the modal, which the row cuts short. The row shows the comment
+/// approved at once, so a moderator works down the list without waiting. In the queue, its toast offers
+/// to undo it, for a comment approved by mistake.
+#[derive(Action)]
+pub struct Approve;
+
+impl<R: ModelResource<Model = Comment, User = User>> Action<R> for Approve {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment, ()>) -> ActionDefinition<Comment, ()> {
+        definition
+            .icon(Icon::Check)
+            .color(Color::Success)
+            .icon_button()
+            .tooltip("Show on the website")
+            .modal_heading_with(|comment| format!("Approve {}'s comment?", comment.author_name))
+            .content(Infolist::new().components((
+                TextEntry::new(Comment::body).hidden_label(),
+                TextEntry::new(Comment::created_at).label("Posted").since(),
+            )))
+            .modal_submit_action_label("Approve")
+            .modal_icon(Icon::Check)
+            .modal_icon_color(Color::Success)
+            .visible(|comment| comment.status != CommentStatus::Approved)
+            .key_bindings([KeyBinding::new(Key::A)])
+            .optimistic(|_| RowPatch::new().set(Comment::status, CommentStatus::Approved))
+            .undoable()
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: ()) -> laravel::Result<ActionResult> {
+        comment.update().status(CommentStatus::Approved).await?;
+        Ok(ActionResult::success("Comment approved."))
+    }
+}
+
+/// Shows the selected comments on the website. Its toast offers to undo it, which puts back each
+/// comment's status but those that changed since.
+#[derive(Action)]
+pub struct ApproveSelected;
+
+impl BulkAction<CommentResource> for ApproveSelected {
+    type Input = ();
+
+    fn definition(definition: ActionDefinition<Comment>) -> ActionDefinition<Comment> {
+        definition
+            .label("Approve")
+            .icon(Icon::Check)
+            .visible(|comment| comment.status != CommentStatus::Approved)
+            .undoable()
+    }
+
+    async fn authorize(user: &User, comment: &Comment) -> laravel::Result<Access> {
+        Ok(CommentPolicy::moderate(user, comment))
+    }
+
+    async fn handle(comment: &mut Comment, _user: &User, _input: &()) -> laravel::Result<()> {
+        comment.update().status(CommentStatus::Approved).await
+    }
+}

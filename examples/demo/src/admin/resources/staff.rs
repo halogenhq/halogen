@@ -1,0 +1,267 @@
+use halogen::action::{
+    ActionGroup, Actions, BulkActionGroup, BulkActions, ClientAction, DeleteAction, DeleteBulkAction, EditAction,
+    SaveSectionAction, ViewAction,
+};
+use halogen::entries::TextEntry;
+use halogen::form::{
+    CheckboxList, FileUpload, FileVisibility, Form, FormData, Operation, Section, Select, Tab, Tabs, TextInput,
+    Textarea,
+};
+use halogen::relation_manager::RelationManagers;
+use halogen::table::{FiltersLayout, ImageColumn, Table, TernaryFilter, TextColumn};
+use halogen::{Color, HasOptions, Icon, SubNavigation};
+use laravel::db::Builder;
+use serde::{Deserialize, Serialize};
+
+use crate::admin::actions::{ChangeRole, DownloadFeeStatement, RegenerateApiToken, ResetMultiFactorAuthentication};
+use crate::admin::navigation::Desk;
+use crate::admin::pages::ContactDetailsPage;
+use crate::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
+use crate::invitations;
+use crate::models::{Category, Post, PostPolicy, Role, User, UserPolicy};
+
+/// The zones that the magazine's staff work in away from the Hanoi newsroom, whose own zone is the
+/// panel's.
+pub const TIMEZONES: [(&str, &str); 6] = [
+    ("Asia/Singapore", "Singapore"),
+    ("Asia/Tokyo", "Tokyo"),
+    ("Australia/Sydney", "Sydney"),
+    ("Europe/Berlin", "Berlin"),
+    ("Europe/London", "London"),
+    ("America/New_York", "New York"),
+];
+
+/// What the staff form asks besides the user's columns.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct StaffInput {
+    /// The new password typed again, which `confirmed` compares with it, and which nothing stores.
+    #[serde(default)]
+    pub password_confirmation: String,
+}
+
+/// The magazine's staff, the users of the panel. Writers reach only their own record, and a
+/// colleague's profile is the read-only form on the View page.
+#[halogen::resource(
+    model = User,
+    policy = UserPolicy,
+    without_tenant_scope,
+    input = StaffInput,
+    slug = "staff",
+    model_label = "staff member",
+    plural_model_label = "staff",
+    navigation_label = "Staff",
+    view = true,
+    navigation_icon = Icon::Users,
+    navigation_group = Desk::Administration,
+    record_title_attribute = User::name,
+    globally_searchable_attributes = [User::name, User::email]
+)]
+impl StaffResource {
+    fn query(query: Builder<User>, user: &User) -> Builder<User> {
+        query.when(user.role.is_writer(), |query| query.filter(User::id.eq(user.id)))
+    }
+
+    /// A colleague added here is invited, as from the Settings page: the same account, with no
+    /// password that someone else typed, and the same mail to set their own. Their beats follow, and
+    /// they fill the rest of their profile in once they log in.
+    async fn create_using(data: FormData<User>, _user: &User) -> laravel::Result<User> {
+        let name = data.get(User::name).unwrap_or_default();
+        let email = data.get(User::email).unwrap_or_default();
+        let role = data.get(User::role).unwrap_or(Role::Author);
+        invitations::invite(&name, &email, role).await
+    }
+
+    /// A staff member's posts go with them, so their posts are handed over first. A bulk delete skips
+    /// whoever still has some.
+    async fn before_delete(member: &User, _user: &User) -> laravel::Result<()> {
+        let posts = Post::query().filter(Post::user_id.eq(member.id)).count().await?;
+        if posts > 0 {
+            return Err(laravel::abort_with(
+                409,
+                format!(
+                    "{} still writes {posts} posts. Hand them over before deleting them.",
+                    member.name
+                ),
+            ));
+        }
+        Ok(())
+    }
+
+    /// A person's settings read down a list of tabs: who they are, how they log in, and the
+    /// sections they cover. A new colleague is invited with their name, email, role and beats, and
+    /// sets the rest themselves.
+    fn form(form: Form<User>) -> Form<User> {
+        form.components((Tabs::new()
+            .vertical()
+            .tab(
+                Tab::new("Profile").icon(Icon::User).schema((
+                    TextInput::new(User::name).required().max_length(255),
+                    TextInput::new(User::email)
+                        .email()
+                        .required()
+                        .unique()
+                        .live_validation(),
+                    // Most new staff write; only admins decide otherwise. A role changes later through the
+                    // record's own action, which asks the admin to confirm it's them.
+                    Select::new(User::role)
+                        .enum_options()
+                        .required()
+                        .default(Role::Author)
+                        .editable_by(UserPolicy::assign_role)
+                        .disabled_on(Operation::Edit),
+                    Textarea::new(User::bio)
+                        .rows(3)
+                        .max_length(500)
+                        .hidden_on(Operation::Create),
+                    // Staff away from the newsroom read every time in their own zone.
+                    Select::new(User::timezone)
+                        .label("Time zone")
+                        .options(TIMEZONES)
+                        .placeholder("Hanoi, the newsroom's")
+                        .helper_text("The panel shows them times in this zone.")
+                        .hidden_on(Operation::Create),
+                    // The website shows the portrait too, so it has a public URL.
+                    // A round portrait, which the staff page and the website crop alike.
+                    FileUpload::new(User::avatar)
+                        .avatar()
+                        .circle_cropper()
+                        .disk("public")
+                        .directory("avatars")
+                        .visibility(FileVisibility::Public)
+                        .max_size_kb(1024)
+                        .hidden_on(Operation::Create),
+                    // Only the profile tells when the email was verified.
+                    TextEntry::new(User::email_verified_at)
+                        .label("Email verified")
+                        .placeholder("Not verified")
+                        .date_time()
+                        .visible_on(Operation::View),
+                )),
+            )
+            .tab(
+                // An invitee sets their own password, so a new colleague has nothing here yet.
+                Tab::new("Security")
+                    .icon(Icon::KeyRound)
+                    .hidden_on(Operation::Create)
+                    .schema((
+                        // A new password is saved on its own, without the profile changes still being made.
+                        Section::new("Password")
+                            .description("Leave it blank to keep the current one.")
+                            .footer_actions([SaveSectionAction])
+                            .schema((
+                                TextInput::new(User::password)
+                                    .password()
+                                    .revealable()
+                                    .min_length(8)
+                                    .confirmed(),
+                                TextInput::new(StaffInput::password_confirmation)
+                                    .label("Confirm password")
+                                    .password(),
+                            )),
+                        // Admins rotate a departing writer's token and hand a new colleague theirs. Anyone
+                        // else gets neither the section nor its field, and the server ignores a token they
+                        // send.
+                        Section::new("API access")
+                            .description("The magazine's API reads the token.")
+                            .icon(Icon::Lock)
+                            .visible_to(UserPolicy::manage_api_tokens)
+                            .schema((TextInput::new(User::api_token)
+                                .label("API token")
+                                .min_length(32)
+                                .max_length(255)
+                                .helper_text("A regenerated token takes effect once saved.")
+                                .suffix_action::<RegenerateApiToken>()
+                                .suffix_client_action(ClientAction::copy("Copy", User::api_token).icon(Icon::Copy)),)),
+                        // Each staff member sets their second factors up on their profile, and a colleague reads
+                        // here whether they have. An admin resets them for someone who lost their phone, from the
+                        // record's actions.
+                        Section::new("Multi-factor authentication")
+                            .description("Set up on their own profile.")
+                            .icon(Icon::ShieldCheck)
+                            .hidden_on(Operation::Create)
+                            .schema((TextEntry::state(
+                                "multi_factor_authentication",
+                                User::has_multi_factor_authentication,
+                            )
+                            .label("Second factor")
+                            .badge()
+                            .labels([(true, "Set up"), (false, "Not set up")])
+                            .colors([(true, Color::Success), (false, Color::Warning)]),)),
+                    )),
+            )
+            .tab(
+                // The count follows the boxes as they are ticked.
+                Tab::new("Beats")
+                    .icon(Icon::Folder)
+                    .badge_count(User::categories)
+                    .schema((CheckboxList::belongs_to_many(User::categories, Category::name)
+                        .label("Beats")
+                        .helper_text("The sections they cover.")
+                        .searchable()
+                        .columns(2),)),
+            ),))
+    }
+
+    /// Each member's portrait, role and output, with lines between the figures that are read
+    /// across. Only admins see what the magazine paid them.
+    fn table(table: Table<User>) -> Table<User> {
+        table
+            .columns((
+                // The name beside it says who.
+                ImageColumn::new(User::avatar)
+                    .decorative()
+                    .disk("public")
+                    .circular()
+                    .image_size(32)
+                    .default_url("/avatars/default.svg"),
+                TextColumn::new(User::name).sortable().searchable(),
+                TextColumn::new(User::email).sortable().searchable().toggleable(),
+                TextColumn::new(User::role).badge().labels(Role::options()),
+                TextColumn::count(User::posts).label("Posts").sortable(),
+                TextColumn::sum(User::posts, Post::fee)
+                    .label("Fees")
+                    .money("VND")
+                    .header_tooltip("What the magazine paid for their posts")
+                    .visible_when(PostPolicy::view_fee),
+                TextColumn::avg(User::posts, Post::reading_time)
+                    .label("Average reading time")
+                    .wrap_header()
+                    .numeric(1)
+                    .suffix(" min")
+                    .toggleable(),
+            ))
+            .column_borders()
+            .filters([TernaryFilter::new(User::email_verified_at)
+                .name("verified")
+                .label("Email verified")])
+            .filters_layout(FiltersLayout::Dropdown)
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.group(
+            ActionGroup::new()
+                .add::<ViewAction>()
+                .add::<EditAction>()
+                .add::<ChangeRole>()
+                .add::<DownloadFeeStatement>()
+                .add::<ResetMultiFactorAuthentication>()
+                .add::<halogen::action::ImpersonateAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.group(BulkActionGroup::new().add::<DeleteBulkAction>())
+    }
+
+    /// A writer's posts and the posts they review, in tabs under the form; read-only on the View page.
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<PostsRelationManager>().add::<ReviewsRelationManager>()
+    }
+
+    /// A staff member's pages: their profile, its editing, and their contact details, which the
+    /// newsroom keeps current on a page of their own.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages.view().edit().page::<ContactDetailsPage>()
+    }
+}

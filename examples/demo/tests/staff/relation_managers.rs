@@ -1,0 +1,744 @@
+//! The managers under a staff record (P9): a writer's Posts, created as theirs, published from their
+//! rows and paged without a count, and their Reviews, assigned, read in a modal and released, paged
+//! by cursor. Each keeps to the post resource's scope and policy, and authorizes the staff record as
+//! its page does.
+
+use app::admin::actions::{Publish, PublishInput};
+use app::admin::relation_managers::{PostsRelationManager, ReviewsRelationManager};
+use app::admin::resources::StaffResource;
+use app::models::{Category, Post, Role, Stage, Tag, User};
+use halogen::Status;
+use halogen::action::{AssociateAction, DeleteAction, DissociateAction};
+use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::testing::prelude::*;
+use laravel::event;
+use laravel::testing::prelude::*;
+use laravel::testing::{TestRequest, TestResponse};
+use serde_json::Value;
+
+use crate::support::ActingAsStaff;
+use crate::support::{draft, forge, staff};
+
+/// The panel's asset version, which a partial reload sends.
+async fn version(app: &Application, user: &User) -> String {
+    let page = app.get("/admin/forge").acting_as_staff(user).await;
+    page.assert_inertia().page().version.clone()
+}
+
+/// The titles of the records of a manager's table, in its order.
+fn titles(page: &AssertableHalogenPage, prop: &str) -> Vec<String> {
+    page.prop(&format!("{prop}.records.data"))
+        .and_then(Value::as_array)
+        .unwrap_or_else(|| panic!("the page has the table of `{prop}`"))
+        .iter()
+        .map(|record| record["title"].as_str().unwrap_or_default().to_owned())
+        .collect()
+}
+
+/// A draft of `writer`'s that `reviewer` reviews.
+async fn review(writer: &User, reviewer: &User, title: &str) -> laravel::Result<Post> {
+    let mut post = draft(writer, title).await?;
+    post.update().reviewer_id(Some(reviewer.id)).await?;
+    Ok(post)
+}
+
+#[laravel::test]
+async fn a_managers_table_loads_when_its_tab_asks_for_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let owner = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    draft(&owner, "First").await?;
+    draft(&owner, "Second").await?;
+    draft(&other, "Someone else's").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
+
+    // The first response lists the tabs, without their tables.
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<StaffResource>(owner.id)
+        .acting_as_staff(&owner)
+        .await;
+    page.assert_halogen()
+        .equals(
+            "relationManagers",
+            json!([
+                { "name": "posts", "label": "Posts", "icon": "newspaper" },
+                { "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" },
+            ]),
+        )
+        .missing(&posts.prop())
+        .missing("relationManager:reviewed_posts");
+
+    // The tab's `<WhenVisible>` asks for its table alone, which pages without counting.
+    let version = version(&app, &owner).await;
+    let reload = posts.reload(&version).acting_as_staff(&owner).await;
+    reload.assert_ok();
+    let reload = reload.assert_halogen();
+    reload
+        .missing("record")
+        .missing("relationManager:reviewed_posts")
+        .equals(&format!("{}.resource.slug", posts.prop()), "posts")
+        .missing(&format!("{}.records.total", posts.prop()))
+        .missing(&format!("{}.records.last_page", posts.prop()));
+    let mut shown = titles(&reload, &posts.prop());
+    shown.sort();
+    assert_eq!(shown, ["First", "Second"], "only the owner's posts");
+    let header: Vec<&Value> = reload
+        .prop(&format!("{}.resource.table.headerActions", posts.prop()))
+        .and_then(Value::as_array)
+        .expect("header actions")
+        .iter()
+        .map(|action| &action["name"])
+        .collect();
+    assert_eq!(header, ["create"]);
+
+    // A link to the open tab sends its table with the page, with its own query string.
+    let deep = posts
+        .clone()
+        .search("sec")
+        .page()
+        .acting_as_staff(&owner)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&deep, &posts.prop()), ["Second"]);
+    deep.equals(&format!("{}.query.search", posts.prop()), "sec");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_writer_creates_edits_and_deletes_their_posts_and_tags_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let owner = staff(Role::Author).await?;
+    let rust = Tag::create()
+        .publication_id(forge.id)
+        .name("Rust")
+        .handle("rust")
+        .await?;
+    let react = Tag::create()
+        .publication_id(forge.id)
+        .name("React")
+        .handle("react")
+        .await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
+    let from = format!("/admin/forge/staff/{}/edit?relation=posts", owner.id);
+
+    let tags = posts.options("tags", "r").acting_as_staff(&owner).await.json();
+    assert_eq!(tags.as_array().map(Vec::len), Some(2), "{tags}");
+
+    posts
+        .store(
+            FormData::new()
+                .set(Post::title, "From the manager")
+                .set(Post::stage, Stage::InReview)
+                .set_relationship(Post::tags, [rust.id]),
+        )
+        .acting_as_staff(&owner)
+        .from(&from)
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .component("Halogen/Resources/Edit")
+        .assert_notified(Status::Success, "Created.");
+    let created = Post::first_where(Post::title.eq("From the manager"))
+        .await?
+        .expect("created");
+    assert_eq!(created.user_id, owner.id, "the owner's key is filled in");
+    assert_eq!(created.stage, Stage::InReview);
+    let tagged: Vec<i64> = created.tags().query().get().await?.iter().map(|tag| tag.id).collect();
+    assert_eq!(tagged, [rust.id]);
+
+    let edit = posts.edit(created.id).acting_as_staff(&owner).await.json();
+    assert_eq!(edit["record"]["title"], "From the manager");
+    assert_eq!(edit["record"]["tags"], json!([rust.id.to_string()]));
+    assert_eq!(edit["optionLabels"]["tags"][0]["label"], "Rust");
+    assert!(edit["record"]["version"].is_string(), "{edit}");
+
+    posts
+        .update(
+            created.id,
+            FormData::new()
+                .set(Post::title, "Renamed")
+                .set(Post::stage, Stage::Draft)
+                .set_relationship(Post::tags, [react.id]),
+        )
+        .acting_as_staff(&owner)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_contains("/edit?relation=posts");
+    let renamed = Post::find(created.id).await?.expect("kept");
+    assert_eq!(renamed.title, "Renamed");
+    let tagged: Vec<i64> = renamed.tags().query().get().await?.iter().map(|tag| tag.id).collect();
+    assert_eq!(tagged, [react.id]);
+
+    posts
+        .call_action::<DeleteAction>(created.id, ())
+        .acting_as_staff(&owner)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_contains("/edit?relation=posts");
+    assert!(Post::find(created.id).await?.is_none());
+    assert!(Tag::find(react.id).await?.is_some(), "the tag stays");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_contributor_files_no_post_in_a_category_they_cant_list(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    // Contributors list no categories, so a category that their Posts manager's select would never
+    // offer them is refused, as one outside its scope is.
+    let contributor = staff(Role::Contributor).await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(contributor.id);
+    let from = format!("/admin/forge/staff/{}/edit?relation=posts", contributor.id);
+
+    posts
+        .options("category_id", "")
+        .acting_as_staff(&contributor)
+        .await
+        .assert_forbidden();
+    posts
+        .store(
+            FormData::new()
+                .set(Post::title, "Filed")
+                .set(Post::category_id, news.id),
+        )
+        .acting_as_staff(&contributor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_back_with_errors(&["category_id"]);
+    posts
+        .store(FormData::new().set(Post::title, "Unfiled"))
+        .acting_as_staff(&contributor)
+        .submitted_from(&from)
+        .await
+        .assert_redirect_contains("/edit?relation=posts");
+    assert!(Post::first_where(Post::title.eq("Filed")).await?.is_none());
+    assert!(Post::first_where(Post::title.eq("Unfiled")).await?.is_some());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_staff_record_the_user_cant_update_is_forbidden(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let admin = staff(Role::Admin).await?;
+    let theirs = draft(&admin, "The admin's").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(admin.id);
+
+    posts.page().acting_as_staff(&editor).await.assert_status(403);
+    posts
+        .store(FormData::new().set(Post::title, "Sneaky"))
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(403);
+    posts.edit(theirs.id).acting_as_staff(&editor).await.assert_status(403);
+    posts
+        .call_action::<DeleteAction>(theirs.id, ())
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(403);
+    assert!(Post::first_where(Post::title.eq("Sneaky")).await?.is_none());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_partial_reload_by_a_user_who_lost_access_to_the_record_is_forbidden(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let mut owner = staff(Role::Author).await?;
+    draft(&owner, "Mine").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
+    let version = version(&app, &editor).await;
+    posts.reload(&version).acting_as_staff(&editor).await.assert_ok();
+
+    // Promoted to admin, whom only admins edit.
+    owner.update().role(Role::Admin).await?;
+    posts.reload(&version).acting_as_staff(&editor).await.assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_post_outside_the_post_resources_scope_is_invisible(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    // Authors reach only their own posts through the post resource, and only their own record.
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    let own = review(&author, &author, "Own draft").await?;
+    let foreign = review(&other, &author, "Bob's draft").await?;
+    draft(&author, "Unreviewed").await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
+
+    let page = reviews.page().acting_as_staff(&author).await.assert_halogen();
+    assert_eq!(titles(&page, &reviews.prop()), ["Own draft"]);
+    // The Reviews tab lists no Edit, so it edits nothing; its Dissociate reaches only the posts in
+    // scope, and finds no other.
+    reviews.edit(own.id).acting_as_staff(&author).await.assert_status(403);
+    reviews
+        .call_action::<DissociateAction>(foreign.id, ())
+        .acting_as_staff(&author)
+        .from(&reviews.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
+    assert_eq!(Post::find_or_fail(foreign.id).await?.reviewer_id, Some(author.id));
+
+    // Associating offers the posts of the scope that the user doesn't review yet.
+    let options = reviews
+        .linkable::<AssociateAction>("")
+        .acting_as_staff(&author)
+        .await
+        .json();
+    let labels: Vec<&Value> = options
+        .as_array()
+        .expect("options")
+        .iter()
+        .map(|option| &option["label"])
+        .collect();
+    assert_eq!(labels, ["Unreviewed"]);
+    let unrelated = draft(&other, "Bob's other draft").await?;
+    reviews
+        .link::<AssociateAction>([unrelated.id])
+        .acting_as_staff(&author)
+        .await
+        .assert_status(422);
+    assert_eq!(Post::find_or_fail(unrelated.id).await?.reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_an_editor_assigns_and_releases_reviews(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    // An author edits their own staff record and their own posts, but an editor chooses reviewers.
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let own = review(&author, &author, "Own draft").await?;
+    let unreviewed = draft(&author, "Unreviewed").await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(author.id);
+
+    for request in [
+        reviews.link::<AssociateAction>([unreviewed.id]),
+        reviews.call_action::<DissociateAction>(own.id, ()),
+    ] {
+        request
+            .acting_as_staff(&author)
+            .from(&reviews.page_url())
+            .follow_redirects()
+            .await
+            .assert_halogen()
+            .assert_notified(Status::Danger, "An editor chooses the reviewer.");
+    }
+    assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, None);
+    assert_eq!(Post::find_or_fail(own.id).await?.reviewer_id, Some(author.id));
+
+    reviews
+        .link::<AssociateAction>([unreviewed.id])
+        .acting_as_staff(&editor)
+        .submitted_from(&reviews.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(Post::find_or_fail(unreviewed.id).await?.reviewer_id, Some(author.id));
+    reviews
+        .call_action::<DissociateAction>(own.id, ())
+        .acting_as_staff(&editor)
+        .submitted_from(&reviews.page_url())
+        .await
+        .assert_redirect();
+    assert_eq!(Post::find(own.id).await?.expect("the post stays").reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_reviews_page_by_their_own_cursor(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let reviewer = staff(Role::Editor).await?;
+    for n in 1..=11 {
+        review(&reviewer, &reviewer, &format!("Review {n:02}")).await?;
+    }
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(reviewer.id);
+    let prop = reviews.prop();
+
+    let first = reviews.page().acting_as_staff(&reviewer).await.assert_halogen();
+    assert_eq!(titles(&first, &prop).len(), 10);
+    let next = first
+        .prop(&format!("{prop}.records.next_cursor"))
+        .and_then(Value::as_str)
+        .expect("a next page")
+        .to_owned();
+
+    // `reviewed_posts[cursor]` pages the Reviews table, and a `cursor` of the page's own pages nothing.
+    let second = reviews
+        .clone()
+        .query([("cursor", next.as_str())])
+        .page()
+        .acting_as_staff(&reviewer)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&second, &prop), ["Review 11"]);
+    let outer = app
+        .get(format!("{}&cursor={next}", reviews.page_url()))
+        .acting_as_staff(&reviewer)
+        .await
+        .assert_halogen();
+    assert_eq!(titles(&outer, &prop).len(), 10);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_view_pages_managers_are_read_only(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let viewer = staff(Role::Viewer).await?;
+    let writer = staff(Role::Author).await?;
+    let post = draft(&writer, "Read only").await?;
+
+    let view = app
+        .get(format!("/admin/forge/staff/{}?relation=posts", writer.id))
+        .acting_as_staff(&viewer)
+        .await
+        .assert_halogen();
+    view.component("Halogen/Resources/View")
+        .equals("relationManager:posts.resource.table.headerActions", json!([]))
+        .equals("relationManager:posts.resource.table.recordActions", json!([]));
+    assert_eq!(titles(&view, "relationManager:posts"), ["Read only"]);
+
+    // The viewer may view the staff member but not update them, so the manager's writes are forbidden.
+    app.halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(writer.id)
+        .call_action::<DeleteAction>(post.id, ())
+        .acting_as_staff(&viewer)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_editor_publishes_a_writers_post_from_their_record(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let post = draft(&author, "Ready").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(author.id);
+
+    // The row offers the posts' own Publish, whose modal opens on the staff record.
+    let page = posts.page().acting_as_staff(&editor).await.assert_halogen();
+    let rows: Vec<&Value> = page
+        .prop(&format!("{}.resource.table.recordActions", posts.prop()))
+        .and_then(Value::as_array)
+        .expect("row actions")
+        .iter()
+        .map(|action| &action["name"])
+        .collect();
+    assert_eq!(rows, ["edit", "publish", "delete"]);
+    let states = page
+        .prop(&format!("{}.recordActions", posts.prop()))
+        .expect("the rows' actions");
+    assert!(states[post.id.to_string()].get("publish").is_some(), "{states}");
+
+    posts
+        .call_action::<Publish>(post.id, PublishInput { published_at: None })
+        .acting_as_staff(&editor)
+        .from(&posts.page_url())
+        .follow_redirects()
+        .await
+        .assert_halogen()
+        .assert_notified(Status::Success, "Published.");
+    assert!(Post::find_or_fail(post.id).await?.published);
+    Ok(())
+}
+
+#[laravel::test]
+async fn publish_on_a_staff_record_needs_the_record_the_action_and_the_posts_scope(
+    app: Application,
+) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let contributor = staff(Role::Contributor).await?;
+    let post = draft(&admin, "The admin's").await?;
+    let manager = |owner: &User| {
+        app.halogen::<User>()
+            .tenant(&forge)
+            .relation_manager::<StaffResource, PostsRelationManager>(owner.id)
+    };
+    let now = || PublishInput { published_at: None };
+
+    // An editor publishes any post, but can't update an admin's staff record, so its manager runs
+    // nothing.
+    manager(&admin)
+        .call_action::<Publish>(post.id, now())
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(403);
+
+    // A contributor's record lists their drafts, but the action leaves publishing them to an editor,
+    // as it refuses on the posts list.
+    let filed = draft(&contributor, "Filed").await?;
+    manager(&contributor)
+        .call_action::<Publish>(filed.id, now())
+        .acting_as_staff(&contributor)
+        .await
+        .assert_status(403);
+
+    // A post handed to another writer since the page loaded is no longer one of the owner's.
+    let mut handed = draft(&author, "Handed over").await?;
+    handed.update().user_id(other.id).await?;
+    manager(&author)
+        .call_action::<Publish>(handed.id, now())
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(404);
+
+    for refused in [&post, &filed, &handed] {
+        assert!(!Post::find_or_fail(refused.id).await?.published, "{}", refused.title);
+    }
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_reads_a_draft_in_its_view_modal(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let editor = staff(Role::Editor).await?;
+    let viewer = staff(Role::Viewer).await?;
+    let mut post = review(&author, &editor, "Under review").await?;
+    post.update().excerpt(Some("Why borrowing matters.".to_owned())).await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
+
+    let view = reviews.view(post.id).acting_as_staff(&editor).await.json();
+    assert_eq!(view["record"]["title"], "Under review");
+    assert_eq!(view["record"]["excerpt"], "Why borrowing matters.");
+    // The rows open no edit modal.
+    reviews.edit(post.id).acting_as_staff(&editor).await.assert_status(403);
+
+    // The View page's tab keeps the View modal, and only it.
+    let page = app
+        .get(format!("/admin/forge/staff/{}?relation=reviewed_posts", editor.id))
+        .acting_as_staff(&viewer)
+        .await
+        .assert_halogen();
+    page.component("Halogen/Resources/View")
+        .equals("relationManager:reviewed_posts.resource.table.headerActions", json!([]))
+        .equals(
+            "relationManager:reviewed_posts.resource.table.recordActions.0.name",
+            "view",
+        )
+        .has_count("relationManager:reviewed_posts.resource.table.recordActions", 1);
+    let states = page
+        .prop("relationManager:reviewed_posts.recordActions")
+        .expect("the rows' actions");
+    assert_eq!(states[post.id.to_string()], json!({ "view": {} }));
+    let view = reviews.view(post.id).acting_as_staff(&viewer).await.json();
+    assert_eq!(view["record"]["title"], "Under review");
+    reviews
+        .call_action::<DissociateAction>(post.id, ())
+        .acting_as_staff(&viewer)
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reviewer_is_assigned_only_unpublished_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let editor = staff(Role::Editor).await?;
+    let author = staff(Role::Author).await?;
+    draft(&author, "Awaiting review").await?;
+    let published = Post::factory()
+        .for_(Post::user, &author)
+        .published()
+        .recycle(&forge)
+        .create()
+        .await?;
+    let reviews = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, ReviewsRelationManager>(editor.id);
+
+    let options = reviews
+        .linkable::<AssociateAction>("")
+        .acting_as_staff(&editor)
+        .await
+        .json();
+    let labels: Vec<&Value> = options
+        .as_array()
+        .expect("options")
+        .iter()
+        .map(|option| &option["label"])
+        .collect();
+    assert_eq!(labels, ["Awaiting review"]);
+    reviews
+        .link::<AssociateAction>([published.id])
+        .acting_as_staff(&editor)
+        .await
+        .assert_status(422);
+    assert_eq!(Post::find_or_fail(published.id).await?.reviewer_id, None);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_tabs_count_a_writers_posts_and_reviews_after_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let author = staff(Role::Author).await?;
+    let other = staff(Role::Author).await?;
+    for n in 1..=12 {
+        draft(&author, &format!("Draft {n:02}")).await?;
+    }
+    for n in 1..=3 {
+        review(&other, &author, &format!("To review {n}")).await?;
+    }
+
+    // The first response lists the tabs without their badges, which load once the page shows.
+    let page = app
+        .halogen()
+        .tenant(&forge)
+        .edit::<StaffResource>(author.id)
+        .acting_as_staff(&author)
+        .await
+        .assert_halogen()
+        .missing("relationManagerBadges")
+        .clone();
+    page.deferred("default", &["relationManagerBadges"])
+        .load_deferred_props()
+        .await
+        .equals(
+            "relationManagerBadges",
+            json!({
+                "posts": { "label": "12" },
+                "reviewed_posts": { "label": "3", "color": "warning", "tooltip": "Awaiting review" },
+            }),
+        );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_moderators_record_has_no_posts_tab(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let admin = staff(Role::Admin).await?;
+    let moderator = staff(Role::Moderator).await?;
+
+    app.halogen()
+        .tenant(&forge)
+        .edit::<StaffResource>(moderator.id)
+        .acting_as_staff(&admin)
+        .await
+        .assert_halogen()
+        .equals(
+            "relationManagers",
+            json!([{ "name": "reviewed_posts", "label": "Reviews", "icon": "clipboard-check" }]),
+        )
+        .missing("relationManager:posts");
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(moderator.id);
+    posts
+        .store(FormData::new().set(Post::title, "Ghost-written"))
+        .acting_as_staff(&admin)
+        .await
+        .assert_status(404);
+    assert!(Post::first_where(Post::title.eq("Ghost-written")).await?.is_none());
+    Ok(())
+}
+
+/// A modal step's request: a Precognition request that validates only `fields`.
+fn step(request: TestRequest, user: &User, fields: &str) -> TestRequest {
+    request
+        .acting_as_staff(user)
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .header("precognition-validate-only", fields)
+}
+
+#[track_caller]
+fn assert_step(response: &TestResponse, invalid: &[&str]) {
+    response.assert_header("precognition", "true");
+    if invalid.is_empty() {
+        response
+            .assert_no_content()
+            .assert_header("precognition-success", "true");
+    } else {
+        response.assert_status(422).assert_invalid(invalid);
+    }
+}
+
+#[laravel::test]
+async fn a_managers_modal_validates_without_writing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let owner = staff(Role::Author).await?;
+    let post = draft(&owner, "Before").await?;
+    let posts = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .relation_manager::<StaffResource, PostsRelationManager>(owner.id);
+    let events = event::fake();
+
+    // The create modal's fields, on the manager's `store` route.
+    let store = |title: &str| posts.store(FormData::new().set(Post::title, title));
+    assert_step(&step(store(""), &owner, "title").await, &["title"]);
+    assert_step(&step(store("Draft"), &owner, "title").await, &[]);
+
+    // The edit modal's, on its `update` route, where an older version is no conflict yet.
+    let update = |title: &str| posts.update(post.id, FormData::new().set(Post::title, title).version(json!(-1)));
+    assert_step(&step(update(""), &owner, "title").await, &["title"]);
+    assert_step(&step(update("After"), &owner, "title").await, &[]);
+
+    // A row's Delete, which has no modal, is authorized and stops before it deletes.
+    let delete = posts
+        .call_action::<DeleteAction>(post.id, ())
+        .acting_as_staff(&owner)
+        .header("accept", "application/json")
+        .header("precognition", "true")
+        .await;
+    assert_step(&delete, &[]);
+
+    assert_eq!(Post::query().count().await?, 1, "a step creates nothing");
+    assert_eq!(
+        Post::find_or_fail(post.id).await?.title,
+        "Before",
+        "nor saves, nor deletes"
+    );
+    events
+        .assert_not_dispatched::<RecordCreated>()
+        .assert_not_dispatched::<RecordUpdated>();
+    Ok(())
+}

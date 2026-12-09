@@ -1,0 +1,653 @@
+use halogen::schema::props::TableState;
+use laravel::db::{Json, seeder};
+use laravel::model::{IntoRow, create, row};
+use laravel::storage;
+use laravel::str::{Str, Ulid};
+use laravel::time::{Dates, Timestamp, ToSpan, today};
+use serde_json::json;
+
+use super::publications::title;
+use super::staff::member;
+use super::{at, message_id};
+use crate::admin::plugins::redirects::RedirectsConfig;
+use crate::models::{
+    Category, Comment, CommentStatus, DiscussionMessage, Post, Publication, Redirect, RedirectStatus, Role, SavedView,
+    Stage, Tag, User, Visibility,
+};
+
+/// The sections, parents first: name, parent and accent.
+const CATEGORIES: [(&str, Option<&str>, &str); 7] = [
+    ("News", None, "#1d4ed8"),
+    ("Releases", Some("News"), "#0891b2"),
+    ("Industry", Some("News"), "#7c3aed"),
+    ("Tutorials", None, "#16a34a"),
+    ("Databases", Some("Tutorials"), "#0d9488"),
+    ("Web", Some("Tutorials"), "#ea580c"),
+    ("Opinion", None, "#db2777"),
+];
+
+const TAGS: [(&str, &str); 12] = [
+    ("Rust", "rust"),
+    ("Laravel", "laravel"),
+    ("React", "react"),
+    ("PostgreSQL", "postgresql"),
+    ("TypeScript", "typescript"),
+    ("WebAssembly", "webassembly"),
+    ("Security", "security"),
+    ("Performance", "performance"),
+    ("Testing", "testing"),
+    ("DevOps", "devops"),
+    ("Accessibility", "accessibility"),
+    ("Open Source", "opensource"),
+];
+
+/// What the magazine writes about: the subject, its section and subsection, and its tags.
+const SUBJECTS: [(&str, &str, Option<&str>, &[&str]); 12] = [
+    ("Rust 1.92", "News", Some("Releases"), &["Rust"]),
+    ("Laravel for Rust", "News", Some("Releases"), &["Rust", "Laravel"]),
+    ("React 19", "Tutorials", Some("Web"), &["React", "TypeScript"]),
+    (
+        "PostgreSQL 18",
+        "Tutorials",
+        Some("Databases"),
+        &["PostgreSQL", "Performance"],
+    ),
+    ("TypeScript 6", "News", Some("Releases"), &["TypeScript"]),
+    (
+        "WebAssembly components",
+        "Tutorials",
+        Some("Web"),
+        &["WebAssembly", "Rust"],
+    ),
+    (
+        "supply-chain security",
+        "News",
+        Some("Industry"),
+        &["Security", "Open Source"],
+    ),
+    (
+        "accessible forms",
+        "Tutorials",
+        Some("Web"),
+        &["Accessibility", "React"],
+    ),
+    ("property-based testing", "Tutorials", None, &["Testing", "Rust"]),
+    ("zero-downtime deploys", "Opinion", None, &["DevOps"]),
+    (
+        "query planning",
+        "Tutorials",
+        Some("Databases"),
+        &["PostgreSQL", "Performance"],
+    ),
+    ("open-source funding", "Opinion", None, &["Open Source"]),
+];
+
+/// The Anvil's sections, parents first: name, parent and accent.
+const ANVIL_CATEGORIES: [(&str, Option<&str>, &str); 4] = [
+    ("News", None, "#c2410c"),
+    ("Boards", None, "#4d7c0f"),
+    ("Teardowns", Some("Boards"), "#a16207"),
+    ("Firmware", None, "#0369a1"),
+];
+
+const ANVIL_TAGS: [(&str, &str); 5] = [
+    ("Rust", "rust"),
+    ("Embedded", "embedded"),
+    ("RISC-V", "riscv"),
+    ("ESP32", "esp32"),
+    ("KiCad", "kicad"),
+];
+
+/// A story of The Anvil.
+struct Story {
+    title: &'static str,
+    teaser: &'static str,
+    section: &'static str,
+    subsection: Option<&'static str>,
+    tags: &'static [&'static str],
+    published: bool,
+}
+
+/// The Anvil's posts, oldest first: four out, and two in review.
+const ANVIL_POSTS: [Story; 6] = [
+    Story {
+        title: "Rust on the ESP32-C6, a field guide",
+        teaser: "From a blinking LED to Wi-Fi, without leaving Rust.",
+        section: "Firmware",
+        subsection: None,
+        tags: &["Rust", "ESP32", "Embedded"],
+        published: true,
+    },
+    Story {
+        title: "RISC-V boards worth buying this year",
+        teaser: "Six boards on our bench, and the two we'd buy again.",
+        section: "Boards",
+        subsection: None,
+        tags: &["RISC-V"],
+        published: true,
+    },
+    Story {
+        title: "Inside a mechanical keyboard's controller",
+        teaser: "We opened one up to see what runs between the switch and the USB port.",
+        section: "Boards",
+        subsection: Some("Teardowns"),
+        tags: &["Embedded"],
+        published: true,
+    },
+    Story {
+        title: "KiCad 10: what changed",
+        teaser: "The differences that matter for a two-layer board, and the ones you can skip.",
+        section: "News",
+        subsection: None,
+        tags: &["KiCad"],
+        published: true,
+    },
+    Story {
+        title: "Async firmware with Embassy in practice",
+        teaser: "What changes when async Rust meets a microcontroller with 400 KB of RAM.",
+        section: "Firmware",
+        subsection: None,
+        tags: &["Rust", "Embedded"],
+        published: false,
+    },
+    Story {
+        title: "Updating firmware over the air, safely",
+        teaser: "Two slots, a signature and a way back for a device in the field.",
+        section: "Firmware",
+        subsection: None,
+        tags: &["ESP32", "Embedded"],
+        published: false,
+    },
+];
+
+/// How a headline frames its subject, with the teaser under it.
+const ANGLES: [(&str, &str); 5] = [
+    (
+        "{} in practice",
+        "What changes when {} meets a real codebase, and what doesn't.",
+    ),
+    (
+        "A field guide to {}",
+        "Everything a working team needs to know about {}, in one place.",
+    ),
+    (
+        "Lessons from a year of {}",
+        "Twelve months of {} in production, told by the people who ran it.",
+    ),
+    (
+        "{}: what changed",
+        "The differences that matter in {}, and the ones you can skip.",
+    ),
+    ("The case for {}", "Why The Forge thinks {} deserves your next sprint."),
+];
+
+/// The writers, in the order their posts rotate.
+const WRITERS: [&str; 4] = [
+    "author@example.com",
+    "contributor@example.com",
+    "editor@example.com",
+    "test@example.com",
+];
+
+const COVERS: [(&str, &[u8]); 4] = [
+    (
+        "covers/rust-release.jpg",
+        include_bytes!("media/covers/rust-release.jpg"),
+    ),
+    (
+        "covers/postgres-tuning.jpg",
+        include_bytes!("media/covers/postgres-tuning.jpg"),
+    ),
+    (
+        "covers/react-server.jpg",
+        include_bytes!("media/covers/react-server.jpg"),
+    ),
+    (
+        "covers/hanoi-meetup.jpg",
+        include_bytes!("media/covers/hanoi-meetup.jpg"),
+    ),
+];
+
+/// The photos that a writer attached to a write-up of the Hanoi meetup that never ran, which wait in the
+/// Media library for an editor to clear them out.
+const ARTICLE_IMAGES: [(&str, &[u8]); 2] = [
+    (
+        "posts/hanoi-meetup-room.jpg",
+        include_bytes!("media/venues/hanoi-1.jpg"),
+    ),
+    (
+        "posts/hanoi-meetup-crowd.jpg",
+        include_bytes!("media/venues/hanoi-2.jpg"),
+    ),
+];
+
+const READERS: [(&str, &str); 20] = [
+    ("Thu Ha Nguyen", "thuha.nguyen"),
+    ("Quang Bui", "quang.bui"),
+    ("Mai Anh Dang", "maianh.dang"),
+    ("Tuan Vu", "tuan.vu"),
+    ("Lan Phan", "lan.phan"),
+    ("Khoa Truong", "khoa.truong"),
+    ("Ngoc Lam", "ngoc.lam"),
+    ("Duc Ho", "duc.ho"),
+    ("Hoa Ngo", "hoa.ngo"),
+    ("Son Duong", "son.duong"),
+    ("Priya Raman", "priya.raman"),
+    ("Wei Lin Tan", "weilin.tan"),
+    ("Somchai Prasert", "somchai.prasert"),
+    ("Aisha Rahman", "aisha.rahman"),
+    ("Marco Rossi", "marco.rossi"),
+    ("Hana Sato", "hana.sato"),
+    ("Lucas Martin", "lucas.martin"),
+    ("Grace Lim", "grace.lim"),
+    ("Arjun Mehta", "arjun.mehta"),
+    ("Sofia Costa", "sofia.costa"),
+];
+
+const REMARKS: [&str; 10] = [
+    "Great write-up. We hit the same issue last month and ended up with almost the same fix.",
+    "Could you share the benchmark setup? I'd like to run it on our hardware.",
+    "This finally made it click for me, thank you.",
+    "One nit: the second example needs `--release`, or the numbers look much worse:\n\n```sh\ncargo bench --release\n```",
+    "We tried this in production and rolled it back. Happy to write up why.",
+    "Is there a Vietnamese translation planned? My team would love to read it.",
+    "The section on **error handling** is the best summary I've seen.",
+    "How does this compare with what the previous release did?",
+    "Bookmarked. Sending it to the whole team.",
+    "Small typo in the third paragraph, otherwise spot on.",
+];
+
+const SPAM: [&str; 2] = [
+    "Buy cheap followers now!!! Visit our site for the best deals.",
+    "Make $5000 a week from home, no experience needed, click here.",
+];
+
+/// The newsroom of The Forge: the sections, their editors' beats, the tags, 60 posts across the writers
+/// (30 of them published, some with licensed covers), a post's review thread, 150 comments in the
+/// moderation queue and the old links that the Redirects plugin keeps; then The Anvil's own sections,
+/// tags, posts and comments, after The Forge's, whose keys stay those of a seed with one title.
+#[seeder]
+pub async fn newsroom() -> laravel::Result<()> {
+    super::publications().await?;
+    let forge = title("forge").await?;
+
+    let categories = sections(&forge, &CATEGORIES).await?;
+    let id_of = |name: &str| {
+        categories
+            .iter()
+            .find(|category| category.name == name)
+            .map(|category| category.id)
+    };
+    let editor = member("editor@example.com").await?;
+    let beats: Vec<i64> = ["News", "Tutorials"].into_iter().filter_map(id_of).collect();
+    editor.categories().attach(beats).await?;
+
+    let tags = tags(&forge, &TAGS).await?;
+
+    let local = storage::disk("local")?;
+    for (path, bytes) in COVERS.into_iter().chain(ARTICLE_IMAGES) {
+        local.put(path, bytes).await?;
+    }
+
+    let mut writers = Vec::with_capacity(WRITERS.len());
+    for email in WRITERS {
+        writers.push(member(email).await?);
+    }
+    let admin = member("test@example.com").await?;
+    let mut published = Vec::new();
+    for index in 0..60 {
+        let post = post(index, &forge, &writers, &editor, &admin, &id_of).await?;
+        let (_, _, _, subject_tags) = SUBJECTS[index % SUBJECTS.len()];
+        let tag_ids = tags
+            .iter()
+            .filter(|tag| subject_tags.contains(&tag.name.as_str()))
+            .map(|tag| tag.id);
+        post.tags().attach(tag_ids.collect::<Vec<_>>()).await?;
+        if post.published {
+            published.push(post);
+        }
+    }
+
+    Comment::insert((0..150).map(|index| comment(index, &published))).await?;
+
+    // Three published posts were retitled once they ran, and the website's feed moved.
+    let config = laravel::config();
+    let post_path = &config.section::<RedirectsConfig>().post_path;
+    for post in published.iter().take(3) {
+        let to = format!("{post_path}{}", post.slug);
+        create!(Redirect {
+            post_id: post.id,
+            from_path: format!("{to}-first-look"),
+            to_path: to,
+        })
+        .await?;
+    }
+    create!(Redirect {
+        from_path: "/rss",
+        to_path: "/feed",
+        status: RedirectStatus::PermanentRedirect,
+    })
+    .await?;
+
+    // The moderator opens The Forge's comments on their spam sweep, the newest first and ungrouped, and
+    // the editor shares The Forge's tutorials of the week, by stage, with the newsroom. Each title keeps
+    // its own views, so The Anvil's lists offer neither.
+    let moderator = member("moderator@example.com").await?;
+    create!(SavedView {
+        user_id: moderator.id,
+        panel: format!("/admin/{}", forge.id),
+        resource: "comments",
+        name: "My spam sweep",
+        state: Json(TableState {
+            query: "tab=spam&group=".to_owned(),
+            layout: None,
+        }),
+        shared: false,
+        is_default: true,
+    })
+    .await?;
+    let tutorials = id_of("Tutorials").expect("the Tutorials section is seeded");
+    create!(SavedView {
+        user_id: editor.id,
+        panel: format!("/admin/{}", forge.id),
+        resource: "posts",
+        name: "This week's tutorials",
+        state: Json(TableState {
+            query: format!("group=stage&filter%5Bcategory%5D={tutorials}"),
+            layout: None,
+        }),
+        shared: true,
+        is_default: false,
+    })
+    .await?;
+
+    review_thread(&editor, &admin).await?;
+
+    anvil(&editor, &admin).await
+}
+
+/// The sections of `publication`, parents first: name, parent and accent.
+async fn sections(
+    publication: &Publication,
+    sections: &[(&str, Option<&str>, &str)],
+) -> laravel::Result<Vec<Category>> {
+    let mut categories: Vec<Category> = Vec::with_capacity(sections.len());
+    for &(name, parent, color) in sections {
+        let parent_id = parent.and_then(|parent| categories.iter().find(|category| category.name == parent));
+        let category = create!(Category {
+            publication_id: publication.id,
+            parent_id: parent_id.map(|parent| parent.id),
+            name,
+            slug: name.slug(),
+            color,
+        })
+        .await?;
+        categories.push(category);
+    }
+    Ok(categories)
+}
+
+/// The tags of `publication`: name and handle.
+async fn tags(publication: &Publication, tags: &[(&str, &str)]) -> laravel::Result<Vec<Tag>> {
+    let mut created = Vec::with_capacity(tags.len());
+    for &(name, handle) in tags {
+        created.push(
+            create!(Tag {
+                publication_id: publication.id,
+                name,
+                handle
+            })
+            .await?,
+        );
+    }
+    Ok(created)
+}
+
+/// The Anvil's newsroom: sections of its own, whose News and whose Rust tag share The Forge's names and
+/// slugs, its posts by the section editor and the editor-in-chief in turn, and its readers' comments.
+async fn anvil(editor: &User, admin: &User) -> laravel::Result<()> {
+    let anvil = title("anvil").await?;
+    let categories = sections(&anvil, &ANVIL_CATEGORIES).await?;
+    let tags = tags(&anvil, &ANVIL_TAGS).await?;
+    let id_of = |name: &str| {
+        categories
+            .iter()
+            .find(|category| category.name == name)
+            .map(|category| category.id)
+    };
+
+    let mut published = Vec::new();
+    for (index, story) in ANVIL_POSTS.iter().enumerate() {
+        let writer = if index.is_multiple_of(2) { editor } else { admin };
+        let days_ago = 5 * (ANVIL_POSTS.len() - index) as i64;
+        let post = create!(Post {
+            publication_id: anvil.id,
+            user_id: writer.id,
+            reviewer_id: Some(if writer.id == admin.id { editor.id } else { admin.id }),
+            category_id: id_of(story.section),
+            subcategory_id: story.subsection.and_then(id_of),
+            title: story.title,
+            excerpt: story.teaser,
+            content: format!("<p>{}</p>", story.teaser),
+            stage: if story.published { Stage::Ready } else { Stage::InReview },
+            published: story.published,
+            published_at: story.published.then(|| at(1 - days_ago, 2, 0)).transpose()?,
+            reading_time: 6,
+            created_at: at(-days_ago, 3, 0)?,
+        })
+        .await?;
+        let tag_ids = tags
+            .iter()
+            .filter(|tag| story.tags.contains(&tag.name.as_str()))
+            .map(|tag| tag.id);
+        post.tags().attach(tag_ids.collect::<Vec<_>>()).await?;
+        if post.published {
+            published.push(post);
+        }
+    }
+    Comment::insert((0..12).map(|index| comment(index, &published))).await?;
+    Ok(())
+}
+
+/// The review thread of Bao's "WebAssembly components in practice", before it ran: he asks his reviewer
+/// about a cut, and the editor answers and asks the editor-in-chief, who settles it.
+async fn review_thread(editor: &User, admin: &User) -> laravel::Result<()> {
+    let writer = member("contributor@example.com").await?;
+    let post = Post::query()
+        .filter(Post::title.eq("WebAssembly components in practice"))
+        .first_or_fail()
+        .await?;
+    let ask = message(
+        &post,
+        &writer,
+        "@Minh Nguyen, the benchmarks run long. Can I cut the cold-start numbers and keep the table?",
+        &[editor],
+        None,
+        at(-111, 5, 0)?,
+    )
+    .await?;
+    message(
+        &post,
+        editor,
+        "Keep the cold starts, readers ask for them every time. @Linh Tran, shall we cut the intro instead?",
+        &[admin],
+        Some(ask.id),
+        at(-111, 7, 0)?,
+    )
+    .await?;
+    message(
+        &post,
+        admin,
+        "Cut the intro. The table carries the piece.",
+        &[],
+        Some(ask.id),
+        at(-111, 9, 0)?,
+    )
+    .await?;
+    Ok(())
+}
+
+/// A message of `post`'s discussion by `author`, which mentions `mentioned`.
+async fn message(
+    post: &Post,
+    author: &User,
+    body: &str,
+    mentioned: &[&User],
+    parent_id: Option<Ulid>,
+    created_at: Timestamp,
+) -> laravel::Result<DiscussionMessage> {
+    create!(DiscussionMessage {
+        id: message_id(created_at),
+        user_id: Some(author.id),
+        panel: "/admin",
+        context_type: "posts",
+        context_key: post.id.to_string(),
+        parent_id,
+        body,
+        mentions: Json(mentioned.iter().map(|user| json!(user.id)).collect::<Vec<_>>()),
+        created_at,
+    })
+    .await
+}
+
+/// The `index`th post: its subject and angle, writer, stage and dates follow from `index`, so that
+/// each writer has published posts and drafts, and half of all posts are published.
+async fn post(
+    index: usize,
+    publication: &Publication,
+    writers: &[User],
+    editor: &User,
+    admin: &User,
+    id_of: &impl Fn(&str) -> Option<i64>,
+) -> laravel::Result<Post> {
+    let (subject, section, subsection, tags) = SUBJECTS[index % SUBJECTS.len()];
+    let angle = index / SUBJECTS.len();
+    let (headline, teaser) = ANGLES[angle];
+    let title = sentence_case(&headline.replace("{}", subject));
+    let teaser = sentence_case(&teaser.replace("{}", subject));
+    let writer = &writers[index % writers.len()];
+    let published = (index % 4 + index / 4).is_multiple_of(2);
+    let stage = match (published, index % 4) {
+        (true, _) | (false, 3) => Stage::Ready,
+        (false, 0) => Stage::Pitch,
+        (false, 1) => Stage::Draft,
+        _ => Stage::InReview,
+    };
+    let reviewer = match stage {
+        Stage::InReview | Stage::Ready if writer.id == editor.id => Some(admin.id),
+        Stage::InReview | Stage::Ready => Some(editor.id),
+        _ => None,
+    };
+    let days_ago = 2 * (60 - index as i64) + 1;
+    let created_at = at(-days_ago, 3, 0)?;
+    let cover = (published && index.is_multiple_of(3)).then(|| COVERS[index % COVERS.len()].0);
+    let syndicated = index % 15 == 7;
+    let visibility = match index % 10 {
+        3 => Visibility::Members,
+        7 => Visibility::Private,
+        _ => Visibility::Public,
+    };
+    // The partner's copy of "A field guide to query planning" came with the script of its plan explorer, which
+    // the article keeps as the partner's feed sent it; the View page shows the article without running it.
+    let embed = if index == 22 {
+        "<script>window.planExplorer = true</script>"
+    } else {
+        ""
+    };
+
+    // A performance post measures before it claims, and a field guide answers its readers' questions.
+    let benchmarks = if tags.contains(&"Performance") {
+        "<h2>Benchmarks</h2><table><tbody>\
+         <tr><th><p>Measure</p></th><th><p>Before</p></th><th><p>After</p></th></tr>\
+         <tr><td><p>p50 latency</p></td><td><p>42 ms</p></td><td><p>18 ms</p></td></tr>\
+         <tr><td><p>p99 latency</p></td><td><p>310 ms</p></td><td><p>95 ms</p></td></tr>\
+         </tbody></table>"
+    } else {
+        ""
+    };
+    let faq = if angle == 1 {
+        format!(
+            "<h2>FAQ</h2>\
+             <details><summary>Do we need {subject} today?</summary><div data-type=\"detailsContent\">\
+             <p>Not before it solves a problem you have; the guide shows how to tell.</p></div></details>\
+             <details><summary>Where do we start?</summary><div data-type=\"detailsContent\">\
+             <p>With one service and a measure of what it does today.</p></div></details>",
+        )
+    } else {
+        String::new()
+    };
+
+    // A writer whose post is in review asks its reviewer, by an @-mention, to check it.
+    let ask = match reviewer.filter(|_| stage == Stage::InReview) {
+        Some(id) => {
+            let name = if id == editor.id { &editor.name } else { &admin.name };
+            format!(
+                "<p><span data-type=\"mention\" data-id=\"{id}\" data-label=\"{name}\" \
+                 data-mention-suggestion-char=\"@\">@{name}</span>, can you check the examples before this runs?</p>"
+            )
+        }
+        None => String::new(),
+    };
+
+    create!(Post {
+        publication_id: publication.id,
+        user_id: writer.id,
+        reviewer_id: reviewer,
+        category_id: id_of(section),
+        subcategory_id: subsection.and_then(id_of),
+        seo_title: published.then(|| title.clone()),
+        content: format!(
+            "<p>{teaser}</p><h2>Where to start</h2><p>Begin with the smallest change that teaches you something about {subject}.</p>{benchmarks}{faq}{ask}{embed}",
+        ),
+        excerpt: teaser,
+        cover,
+        cover_licensed: cover.is_some(),
+        stage,
+        published,
+        published_at: published.then(|| at(1 - days_ago, 2, 0)).transpose()?,
+        expires_on: (index == 2).then(|| today().plus(30.days())),
+        visibility,
+        comments_enabled: index % 11 != 5,
+        featured: published && index.is_multiple_of(12),
+        reading_time: 4 + (index as i32 * 7) % 15,
+        fee: (writer.role == Role::Contributor).then_some(1_500_000 + (index as i64 % 3) * 500_000),
+        canonical_url: syndicated.then(|| format!("https://blog.example.org/{}", title.slug())),
+        title,
+        created_at,
+    })
+    .await
+}
+
+/// The `index`th comment, on a published post, after it was published: 40 pending, 100 approved and
+/// 10 spam.
+fn comment(index: usize, posts: &[Post]) -> impl IntoRow<Comment> {
+    let post = &posts[index % posts.len()];
+    let status = match index % 15 {
+        14 => CommentStatus::Spam,
+        0..4 => CommentStatus::Pending,
+        _ => CommentStatus::Approved,
+    };
+    let (name, handle) = READERS[index % READERS.len()];
+    let body = match status {
+        CommentStatus::Spam => SPAM[index % SPAM.len()],
+        _ => REMARKS[index % REMARKS.len()],
+    };
+    let written = post.published_at.unwrap_or(post.created_at) + (6 * (1 + index as i64 / 30)).hours();
+    row!(Comment {
+        post_id: post.id,
+        author_name: name,
+        author_email: format!("{handle}@example.net"),
+        body,
+        status,
+        ip_address: format!("203.0.113.{}", index % 250 + 1),
+        created_at: written,
+    })
+}
+
+fn sentence_case(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
+}

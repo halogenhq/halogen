@@ -29,9 +29,7 @@ How a test is written follows from three sources:
 | Checks | The neutrality gate, then each workspace's `check` | `npm run check` |
 | E2E | `examples/demo/e2e`: headless Chromium against the served demo, a project per renderer, and screenshot baselines from Playwright's Linux image | see [E2E](#e2e) |
 
-## The workspace and the demo's submodule
-
-The Forge lives in its own repository, `halogenhq/demo`, and Halogen checks it out as the git submodule `examples/demo`, which both the Cargo workspace (`halogen-demo`) and the npm workspace list. A clone takes it with `git clone --recurse-submodules`. A plain clone, and every fresh git worktree of Halogen, which starts without the submodule's files, runs `git submodule update --init` first: `cargo test --workspace`, `npm ci`, the docs' tests, the feature tests and the E2E all need the demo. The demo depends on `halogen` and `halogen-react` by path and on `@halogenhq/react` as a workspace package, so it builds only inside a Halogen checkout, against that checkout's crates and packages.
+## The npm workspace
 
 A single npm workspace at the root of the repository spans `packages/*` (`@halogenhq/core`, `@halogenhq/conformance` and `@halogenhq/react`), `examples/demo` and `examples/demo/e2e`. `npm ci` at the root installs them all from the one lock file, and a root script runs the script of the same name in every workspace that has one:
 
@@ -39,15 +37,9 @@ A single npm workspace at the root of the repository spans `packages/*` (`@halog
 - `npm run types:check`, `npm test` and `npm run build` run `tsc`, Vitest and the builds;
 - `--workspace <name>` keeps a script to one workspace, as in `npm test --workspace @halogenhq/core`.
 
-### Committing in the demo
-
-- The demo's code, seed, feature tests, schema snapshots, E2E scenarios and baselines, coverage map, theme and asset module are files of the demo's repository. A change to any of them is committed inside `examples/demo`, on a branch of the demo named as the Halogen branch is (`git -C examples/demo switch -c <branch>`), never on the submodule's detached `HEAD`.
-- The Halogen commit that goes with it records the submodule's new commit with `git add examples/demo`. Until then, `git status` at Halogen's root lists `examples/demo` with new commits, and `git -C examples/demo status` shows what the demo still has uncommitted.
-- A change that needs both lands as two pull requests: the demo's on `halogenhq/demo` first, then Halogen's, whose submodule pointer names the demo's merged commit (`AGENTS.md`, Working on the repo).
-
 ## Generated files and committed builds
 
-- **Schema types, corpus and schema snapshots.** When `schema.gen.ts`, the corpus or one of the demo's `tests/snapshots/<slug>.<role>.json` is stale, its test writes it again and fails that run, so the next run passes. Read the diff, then commit what the test wrote, a snapshot inside the demo's submodule. A frozen corpus file never rewrites itself, and its failure means the change broke a released schema (`crates/halogen-schema/src/corpus.rs`). Cases that a frozen version gains go in a file of their own, with its checksum line added to `v1.sha256`, as `chart-widgets.json`, `file-upload-handling.json`, `filter-forms.json`, `filter-layouts.json`, `list-items.json`, `list-modes.json`, `saved-views.json`, `table-pagination.json` and `table-query.json` do in `v1`.
+- **Schema types, corpus and schema snapshots.** When `schema.gen.ts`, the corpus or one of the demo's `tests/snapshots/<slug>.<role>.json` is stale, its test writes it again and fails that run, so the next run passes. Read the diff, then commit what the test wrote. A frozen corpus file never rewrites itself, and its failure means the change broke a released schema (`crates/halogen-schema/src/corpus.rs`). Cases that a frozen version gains go in a file of their own, with its checksum line added to `v1.sha256`, as `chart-widgets.json`, `file-upload-handling.json`, `filter-forms.json`, `filter-layouts.json`, `list-items.json`, `list-modes.json`, `saved-views.json`, `table-pagination.json` and `table-query.json` do in `v1`.
 - **Compile-fail snapshots** keep the compiler's and laravel-rust's wording. Bless them with `TRYBUILD=overwrite` on the toolchain that the `minimum` leg of `.github/workflows/tests.yml` pins, on the committed `Cargo.lock`. CI compares them on that leg alone; the other legs set `HALOGEN_SKIP_COMPILE_FAIL=1` and skip them.
 - **The design tokens.** `packages/core/src/tokens.test.ts` reads D45's tokens from `packages/core/css/tokens.css`, `:root` and `.dark` with each density's overrides and the coarse-pointer block, and checks them in plain Node:
   - contrast, with culori's `wcagContrast`, in light and dark at both densities: 4.5:1 for text on every surface, the sidebar's and each colour's text on its fills and surfaces included; 3:1 for control boundaries (`--input`), focus rings, `--border-strong`, selected fills and chart marks. A colour that the registry draws at an opacity, such as an inactive tab's `text-foreground/60`, the focus ring at half opacity or an unchecked switch's track in dark mode, is blended over its surface first. `--border` is a decorative hairline and has no minimum;
@@ -55,7 +47,7 @@ A single npm workspace at the root of the repository spans `packages/*` (`@halog
   - the layout: the page's padding of 16, 24 and 32 px at its breakpoints, the 14 rem column floor, the 320 px aside, the 1280 px content width, the top bar's height, and the layers in their order.
 
   A failure is fixed by giving the token a value that passes, never by loosening the test.
-- **The renderer's bundle and the demo's theme.** After a change to `packages/core` or `packages/react`, rebuild `crates/halogen-react/dist` with `npm run build` and the demo's theme with `npm --prefix examples/demo run build:theme`. Commit the bundle in Halogen and the theme inside the demo's submodule, then record the submodule's commit. CI fails when either drifts, the theme through `git -C examples/demo status`, and the demo's tests and E2E load them as committed.
+- **The renderer's bundle and the demo's theme.** After a change to `packages/core` or `packages/react`, rebuild `crates/halogen-react/dist` with `npm run build` and the demo's theme with `npm --prefix examples/demo run build:theme`, and commit both. CI fails when either drifts, and the demo's tests and E2E load them as committed.
 
 ## The guide's samples
 
@@ -95,7 +87,7 @@ A tenant is reached with `app.halogen().tenant(&FORGE)`, or with a URL that name
 
 ## Feature tests in The Forge
 
-The demo is The Forge, the reference app (`AGENTS.md`, Demo), whose tests and E2E live in its own repository, checked out at `examples/demo`. `examples/demo/README.md` describes its domain, seeded logins, layout and coverage map, whose "Test helpers" table names the area whose tests use each `halogen::testing` helper.
+The demo is The Forge, the reference app (`AGENTS.md`, Demo). `examples/demo/README.md` describes its domain, seeded logins, layout and coverage map, whose "Test helpers" table names the area whose tests use each `halogen::testing` helper.
 
 ### Where a test goes
 
@@ -263,5 +255,5 @@ The maintainer works on the same machine as the agents (`AGENTS.md`, Working on 
 4. Each async feature ships with its fake-based assertion in `halogen::testing` (D35), and queued work carries its request's panel and tenant; each feature that a page shows ships with the typed assertion that a host's test will need for it.
 5. Every component or page that a renderer draws passes the corpus or the element cases of `@halogenhq/conformance`, and Vitest covers what the renderer adds.
 6. For behaviour that the browser decides, an E2E scenario or a step in one, finding its elements by role, label and text, and the baselines taken again after a change of look.
-7. The generated schema types, the corpus, the schema snapshots, `crates/halogen-react/dist`, the demo's theme and the doctests are up to date, every Rust sample is marked as its own crate, what changed in the demo is committed inside its submodule with the submodule's commit recorded in Halogen, and the whole suite passes: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`, then `npm run check`, `npm run types:check`, `npm test` and `npm run build` from the root.
+7. The generated schema types, the corpus, the schema snapshots, `crates/halogen-react/dist`, the demo's theme and the doctests are up to date, every Rust sample is marked as its own crate, and the whole suite passes: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace`, then `npm run check`, `npm run types:check`, `npm test` and `npm run build` from the root.
 8. The user docs page that owns the feature is rewritten as a whole (`AGENTS.md`, User docs and skills), and the demo's coverage map records where the feature lives.

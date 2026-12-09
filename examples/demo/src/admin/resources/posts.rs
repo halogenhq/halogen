@@ -1,0 +1,919 @@
+use std::time::Duration;
+
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::entries::{IconEntry, ImageEntry, Infolist, RepeatableEntry, TextEntry};
+use halogen::events::{RecordCreated, RecordUpdated};
+use halogen::export::{ExportAction, ExportColumn};
+use halogen::form::{
+    Actions as FormActions, AspectRatio, Checkbox, DatePicker, DateTimePicker, Derive, FileUpload, Flex, Form,
+    FormData, Grid, Group, Hidden, ImageDimensions, Operation, Radio, RichEditor, RichEditorNode, RichEditorTool,
+    Section, Select, Slot, Text, TextInput, Textarea, Toggle, ToggleButtons, ToolbarButtonGroup, ToolbarItem, field,
+};
+use halogen::import::{ImportAction, ImportColumn};
+use halogen::rich_content::Mentions;
+use halogen::table::{
+    Alignment, ColumnGroup, ColumnManagerLayout, ContainerSize, FilterValue, FiltersGrid, FiltersLayout, FontFamily,
+    FontWeight, IconColumn, ImageColumn, Indicator, Is, QueryFilter, Responsive, SearchMode, SelectFilter, Sort, Tab,
+    Table, TernaryFilter, TextColumn, TextSize,
+};
+use halogen::widgets::{WidgetPage, Widgets};
+use halogen::{
+    Color, HasColor, HasDescription, HasIcon, HasOptions, Icon, Notification, NotificationAction, ResourcePage, Status,
+    SubNavigation, Width,
+};
+use laravel::db::Builder;
+use laravel::event::{Event, listener};
+use laravel::storage;
+use laravel::time::{Timestamp, civil};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::admin::DONG;
+use crate::admin::actions::{
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SubmitForReview,
+    SyncPartnerFeed, add_comment, open_original, preview_post,
+};
+use crate::admin::blocks::MeetupCard;
+use crate::admin::navigation::Desk;
+use crate::admin::pages::SeoPreviewPage;
+use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
+use crate::admin::widgets::PostsPerWeek;
+use crate::jobs::ReindexPost;
+use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Stage, Tag, User, Visibility};
+
+/// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
+/// sets to fill a newsletter's slot for a quick read or a weekend long read.
+#[derive(halogen::Input, Serialize, Deserialize)]
+pub struct ReadingTime {
+    /// The shortest read: any, unless set.
+    pub min: Option<i32>,
+    /// The longest read: any, unless set.
+    pub max: Option<i32>,
+}
+
+/// The magazine's articles, from pitch to publication. Writers reach only their own; an editor and the
+/// writer co-edit a post, so each save counts in `lock_version`, and talk it over in its review thread,
+/// where a mention notifies only those who may read the post. Its list is the widest, so its pages
+/// take the window's whole width. A post's edit page saves on its own five seconds after the writer
+/// stops typing, so that a long piece is never lost to a closed tab.
+#[halogen::resource(
+    model = Post,
+    policy = PostPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Post::publication_id,
+    view = true,
+    discussions,
+    version = Post::lock_version,
+    navigation_icon = Icon::Newspaper,
+    navigation_group = Desk::Newsroom,
+    navigation_sort = 1,
+    record_title_attribute = Post::title,
+    max_content_width = Width::Full,
+    autosave = Duration::from_secs(5),
+    globally_searchable_attributes = [Post::title, Post::excerpt]
+)]
+impl PostResource {
+    /// Authors and contributors reach only their own posts: anyone else's is a 404 to them. The
+    /// calendar and the global search keep to it too.
+    pub fn query(query: Builder<Post>, user: &User) -> Builder<Post> {
+        query.when(user.role.is_writer(), |query| query.filter(Post::user_id.eq(user.id)))
+    }
+
+    /// The details of a post that the global search finds: who wrote it and where it runs, which tell
+    /// apart two drafts on the same subject.
+    fn modify_global_search_query(query: Builder<Post>, _search: &str) -> Builder<Post> {
+        query.with((Post::user, Post::category))
+    }
+
+    fn global_search_result_details(post: &Post) -> Vec<(&'static str, String)> {
+        let category = post
+            .category
+            .as_ref()
+            .map_or("Uncategorized", |category| category.name.as_str());
+        vec![("Author", post.user.name.clone()), ("Category", category.to_owned())]
+    }
+
+    /// The "My posts" toggle: the posts the user writes.
+    #[filter("mine")]
+    fn mine(query: Builder<Post>, user: &User, _value: &FilterValue) -> Builder<Post> {
+        query.filter(Post::user_id.eq(user.id))
+    }
+
+    /// The "Scheduled" tab: the posts whose publication waits for a time still to come.
+    #[tab("scheduled")]
+    fn scheduled(query: Builder<Post>, _user: &User) -> Builder<Post> {
+        query.filter(Post::published_at.gt(Timestamp::now()))
+    }
+
+    /// "Has comments": the posts that readers answered, or with no, the ones still waiting for a
+    /// first comment, without the comments in the trash.
+    #[ternary("has_comments")]
+    fn has_comments(query: Builder<Post>, _user: &User, value: Option<bool>) -> Builder<Post> {
+        match value {
+            Some(true) => query.has_where(Post::comments, Comment::deleted_at.is_null()),
+            Some(false) => query.doesnt_have_where(Post::comments, Comment::deleted_at.is_null()),
+            None => query,
+        }
+    }
+
+    /// The "Reading time" filter: the posts that read in at least `min` and at most `max` minutes.
+    #[filter("reading_time")]
+    fn reading_time(query: Builder<Post>, _user: &User, input: &ReadingTime) -> Builder<Post> {
+        let query = match input.min {
+            Some(min) => query.filter(Post::reading_time.ge(min)),
+            None => query,
+        };
+        match input.max {
+            Some(max) => query.filter(Post::reading_time.le(max)),
+            None => query,
+        }
+    }
+
+    async fn before_create(user: &User) -> laravel::Result<()> {
+        let drafts = Post::query()
+            .filter(Post::user_id.eq(user.id))
+            .filter(Post::published.eq(false))
+            .count()
+            .await?;
+        if drafts >= Self::MAX_DRAFTS {
+            return Err(laravel::abort_with(
+                409,
+                format!("You have {drafts} drafts. Publish or delete one before starting another."),
+            ));
+        }
+        Ok(())
+    }
+
+    async fn after_create(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await
+    }
+
+    /// Sees the post as it was before the save.
+    fn before_save(post: &Post, user: &User) -> laravel::Result<()> {
+        if user.role.is_writer() && post.published {
+            return Err(laravel::abort_with(
+                409,
+                "An editor changes a post once it's published.",
+            ));
+        }
+        Ok(())
+    }
+
+    /// The model's hooks derive the slug from the title as they write, so only the saved post tells
+    /// whether it's taken. The panel's transaction rolls the write back when it is, and with it the
+    /// activity log's entry and the reindex that a save starts.
+    async fn after_save(post: &Post, _user: &User) -> laravel::Result<()> {
+        unique_slug(post).await?;
+        ReindexPost { post_id: post.id }.dispatch().await?;
+        Ok(())
+    }
+
+    /// A post that an editor publishes without a date goes out now.
+    fn mutate_before_create(data: &mut FormData<Post>, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    fn mutate_before_save(data: &mut FormData<Post>, _post: &Post, _user: &User) -> laravel::Result<()> {
+        publish_now(data);
+        Ok(())
+    }
+
+    /// A post without a reading time opens with an estimate from its words, which a save keeps.
+    fn mutate_before_fill(data: &mut FormData<Post>, post: &Post, _user: &User) -> laravel::Result<()> {
+        if data.get(Post::reading_time) == Some(None) {
+            data.set(Post::reading_time, Some(reading_time(post)));
+        }
+        Ok(())
+    }
+
+    /// A save of a live post tells whoever saved it that readers see it at once.
+    fn saved_notification(post: &Post) -> Option<Notification> {
+        let body = match post.published {
+            true => format!("{} is live: readers see this version now.", post.title),
+            false => post.title.clone(),
+        };
+        let toast = Notification::new("Post saved").status(Status::Success).body(body);
+        Some(match Self::url(ResourcePage::View(&post.id)) {
+            Ok(view) => toast.actions([NotificationAction::new("View").url(view)]),
+            Err(_) => toast,
+        })
+    }
+
+    /// The licensed cover of a deleted post leaves the private disk.
+    async fn after_delete(post: &Post, _user: &User) -> laravel::Result<()> {
+        if let Some(cover) = &post.cover {
+            storage::disk("local")?.delete(cover).await?;
+        }
+        Ok(())
+    }
+
+    /// A long piece is written in a wide column, beside an aside that keeps when and where it runs
+    /// in view, and the form lists its sections first, so that the writer jumps to them.
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.table_of_contents().components((
+            // The policy sees a post as it was before the write, so it can't stop a writer from
+            // naming someone else: a new post's author is the staff member who creates it. The edit
+            // page shows whose post it is, and Change author hands it over.
+            Hidden::fill_on_create(Post::user_id, |user: &User| user.id),
+            // Side by side once the form has 48 rem: the aside's 320 px leave the writing column a readable
+            // measure of about 66 characters, as on a desk's 1440 px screen beside the sidebar.
+            Flex::new().from(ContainerSize::Xl3).schema((
+                Section::new("Content").schema((
+                    Select::relationship(Post::user_id, User::name)
+                        .label("Author")
+                        .hidden_on(Operation::Create)
+                        .read_only(),
+                    TextInput::new(Post::title).required().max_length(255).autofocus(),
+                    Grid::new().schema((
+                        ToggleButtons::new(Post::stage)
+                            .options(Stage::options())
+                            .colors(Stage::colors())
+                            .icons(Stage::icons())
+                            .default(Stage::Draft)
+                            .grouped(),
+                        // An editor tags a post with a topic the magazine hasn't covered yet without leaving it.
+                        Select::belongs_to_many(Post::tags, Tag::name).create_option_form(),
+                    )),
+                    // An editor files a contributor's post: they see its category but list none to choose.
+                    Grid::new().schema((
+                        Select::relationship(Post::category_id, Category::name)
+                            .label("Category")
+                            .editable_by(CategoryPolicy::view_any),
+                        Select::new(Post::subcategory_id)
+                            .label("Subcategory")
+                            .options_from(Post::category_id, subcategories)
+                            .editable_by(CategoryPolicy::view_any),
+                    )),
+                    // Writers see the reviewer an editor chose but can't change it. Only verified staff
+                    // review, found by name or email, and the editor tells them apart by their portraits.
+                    Select::relationship(Post::reviewer_id, User::name)
+                        .label("Reviewer")
+                        .editable_by(PostPolicy::assign_reviewer)
+                        .modify_query(|query, _user: &User| query.filter(User::email_verified_at.is_not_null()))
+                        .searchable_columns([User::name, User::email])
+                        .option_label(|reviewer: &User| format!("{} ({})", reviewer.name, reviewer.email))
+                        .option_image(User::avatar_url)
+                        .visible_when(field(Post::stage).is_in(["in_review", "ready"])),
+                    Textarea::new(Post::excerpt)
+                        .rows(3)
+                        .autosize()
+                        .max_length(500)
+                        .required_if(Post::stage, Stage::Ready)
+                        .helper_text("The teaser under the headline, which a post needs before it's ready.")
+                        .below_content(Slot::character_count())
+                        .column_span_full(),
+                    // The title is the page's `h1`, so headings start at `h2`. A review's benchmarks go in a table, its
+                    // pros and cons side by side, its FAQ in collapsible sections, and a sponsor's disclosure in small
+                    // print. A meetup's write-up invites readers to the next one with its card, and a writer asks a
+                    // colleague to check a passage with an @-mention. Images stay on the private disk. During review,
+                    // the writer and the editor write the article together, each seeing the other's caret and the
+                    // images the other attaches, in a draft that reaches the post only when one of them saves. Once
+                    // the editor passes it as ready, the copy is frozen: changing it takes the post back to review.
+                    RichEditor::new(Post::content)
+                        .collaborative()
+                        .disabled_when(field(Post::stage).eq("ready"))
+                        .toolbar_buttons::<ToolbarItem>(&[
+                            &[
+                                RichEditorTool::Bold.into(),
+                                RichEditorTool::Italic.into(),
+                                RichEditorTool::Strike.into(),
+                                RichEditorTool::Code.into(),
+                                RichEditorTool::Highlight.into(),
+                                RichEditorTool::Small.into(),
+                                RichEditorTool::Link.into(),
+                            ],
+                            &[
+                                ToolbarButtonGroup::new(
+                                    "Heading",
+                                    [RichEditorTool::H2, RichEditorTool::H3, RichEditorTool::H4],
+                                )
+                                .textual_buttons()
+                                .into(),
+                                RichEditorTool::Lead.into(),
+                            ],
+                            &[
+                                RichEditorTool::Blockquote.into(),
+                                RichEditorTool::CodeBlock.into(),
+                                RichEditorTool::BulletList.into(),
+                                RichEditorTool::OrderedList.into(),
+                            ],
+                            &[
+                                RichEditorTool::Table.into(),
+                                RichEditorTool::Grid.into(),
+                                RichEditorTool::Details.into(),
+                                RichEditorTool::AttachFiles.into(),
+                                RichEditorTool::CustomBlocks.into(),
+                            ],
+                            &[RichEditorTool::Undo.into(), RichEditorTool::Redo.into()],
+                        ])
+                        .floating_toolbars([
+                            (
+                                RichEditorNode::Table,
+                                &[
+                                    RichEditorTool::TableAddColumnAfter,
+                                    RichEditorTool::TableDeleteColumn,
+                                    RichEditorTool::TableAddRowAfter,
+                                    RichEditorTool::TableDeleteRow,
+                                    RichEditorTool::TableToggleHeaderRow,
+                                    RichEditorTool::TableDelete,
+                                ][..],
+                            ),
+                            (
+                                RichEditorNode::Grid,
+                                &[
+                                    RichEditorTool::GridAddColumnAfter,
+                                    RichEditorTool::GridDeleteColumn,
+                                    RichEditorTool::GridDelete,
+                                ][..],
+                            ),
+                        ])
+                        .custom_block::<MeetupCard>()
+                        .mentions(Mentions::new(User::name).searchable_columns([User::name, User::email]))
+                        .min_height("20rem")
+                        .resizable_images()
+                        .file_attachments_disk("local")
+                        .file_attachments_directory("posts")
+                        .file_attachments_accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                        .file_attachments_max_size_kb(4_096)
+                        .column_span_full(),
+                    // Covers are licensed: the `local` disk is private, and the previews use signed URLs that
+                    // expire. The website's cover slot is 16:9 and 640 pixels wide.
+                    FileUpload::new(Post::cover)
+                        .image()
+                        .disk("local")
+                        .directory("covers")
+                        .accepted_file_types(["image/jpeg", "image/png", "image/webp"])
+                        .max_size_kb(2_048)
+                        .image_aspect_ratio(AspectRatio::new(16, 9))
+                        .image_dimensions(ImageDimensions::new().min_width(640))
+                        .column_span_full(),
+                    Checkbox::new(Post::cover_licensed)
+                        .label("Licensed cover")
+                        .helper_text("The magazine holds the rights to this cover.")
+                        .accepted()
+                        .visible_when(field(Post::cover).filled()),
+                    TextInput::new(Post::reading_time)
+                        .min_value(1)
+                        .max_value(600)
+                        .suffix("min"),
+                    TextInput::new(Post::fee)
+                        .mask(DONG)
+                        .min_value(0)
+                        .suffix("₫")
+                        .helper_text("What the magazine pays a freelance writer.")
+                        .visible_to(PostPolicy::view_fee),
+                    TextEntry::new(Post::created_at)
+                        .label("Created")
+                        .date_time()
+                        .hidden_on(Operation::Create),
+                    TextEntry::state("word_count", word_count)
+                        .label("Words")
+                        .hidden_on(Operation::Create),
+                )),
+                Group::new().without_grow().schema((
+                    // A contributor sees whether and when the post is out, and an editor publishes it, at
+                    // once from the section's header.
+                    Section::new("Publishing")
+                        .description("When and to whom readers see the post.")
+                        .icon(Icon::Send)
+                        .compact()
+                        .collapsible()
+                        .header_actions(FormActions::new().add::<PublishNow>())
+                        .schema((
+                            Toggle::new(Post::published)
+                                .on_icon(Icon::Eye)
+                                .off_icon(Icon::EyeOff)
+                                .on_color(Color::Success)
+                                .editable_by(PostPolicy::publish_posts),
+                            DateTimePicker::new(Post::published_at)
+                                .min_date(Self::FOUNDED_ON)
+                                .visible_when(field(Post::published).is_true())
+                                .editable_by(PostPolicy::publish_posts),
+                            DatePicker::new(Post::expires_on).helper_text("The last day the post is shown."),
+                            Radio::new(Post::visibility)
+                                .enum_options()
+                                .descriptions(Visibility::descriptions())
+                                .default(Visibility::Public)
+                                .inline(),
+                            Radio::new(Post::comments_enabled)
+                                .boolean()
+                                .default(true)
+                                .label("Comments"),
+                            Checkbox::new(Post::featured)
+                                .helper_text("Pin the post to the top of the home page.")
+                                .visible_to(PostPolicy::feature),
+                        )),
+                    Section::new("Search engines")
+                        .icon(Icon::Search)
+                        .compact()
+                        .collapsed()
+                        .schema((
+                            TextInput::new(Post::seo_title)
+                                .label("SEO title")
+                                .derive_from(Post::title, Derive::Copy)
+                                .max_length(255)
+                                .helper_text("Follows the title until edited."),
+                            TextInput::new(Post::canonical_url)
+                                .label("Canonical URL")
+                                .url()
+                                .disabled()
+                                .hint(Text::markdown("Set on **import**"))
+                                .hint_color(Color::Info)
+                                .hint_icon(Icon::Lock)
+                                .hint_icon_tooltip(
+                                    "An imported post points search engines at the address where it first ran.",
+                                ),
+                        )),
+                )),
+            )),
+        ))
+    }
+
+    /// The View page shows the post rather than its form: its author and tags through their
+    /// relations, its stage as a badge and its dates in the reader's time zone. Its activity and
+    /// comments load once their section shows.
+    fn infolist(infolist: Infolist<Post>) -> Infolist<Post> {
+        infolist.components((
+            TextEntry::new(Post::title)
+                .hidden_label()
+                .size(TextSize::Large)
+                .weight(FontWeight::SemiBold)
+                .column_span_full(),
+            TextEntry::relationship(Post::user, User::name).label("Author"),
+            TextEntry::new(Post::stage)
+                .badge()
+                .labels(Stage::options())
+                .colors(Stage::colors()),
+            TextEntry::relationship(Post::tags, Tag::handle)
+                .label("Tags")
+                .badge()
+                .prefix("#")
+                .limit_list(5)
+                .expandable_limited_list()
+                .placeholder("No tags"),
+            IconEntry::new(Post::published).boolean(),
+            IconEntry::new(Post::visibility)
+                .icons(Visibility::icons())
+                .colors(Visibility::colors()),
+            TextEntry::new(Post::excerpt)
+                .line_clamp(3)
+                .placeholder("No excerpt yet")
+                .column_span_full(),
+            // The server sanitizes the article with the rich editor's allow-list, so a `<script>` that
+            // reached the database never runs on the page.
+            TextEntry::new(Post::content)
+                .html()
+                .label("Article")
+                .placeholder("Not written yet")
+                .column_span_full(),
+            // The `local` disk is private: the cover shows by a signed URL that expires.
+            ImageEntry::new(Post::cover)
+                .alt("Cover")
+                .disk("local")
+                .placeholder("No cover")
+                .column_span_full(),
+            TextEntry::new(Post::seo_title)
+                .label("SEO title")
+                .limit(60)
+                .placeholder("The title"),
+            TextEntry::new(Post::slug).font_family(FontFamily::Mono).copyable(),
+            TextEntry::new(Post::canonical_url)
+                .label("Canonical URL")
+                .placeholder("Written here")
+                .copyable()
+                .suffix_url_action(open_original()),
+            // Only the admins who pay the writers see what a post earns, and the others never receive it.
+            TextEntry::new(Post::fee)
+                .money("VND")
+                .placeholder("No fee")
+                .visible_to(PostPolicy::view_fee),
+            Section::new("Publishing").schema((
+                TextEntry::new(Post::published_at)
+                    .since()
+                    .date_time_tooltip()
+                    .placeholder("Not published")
+                    .suffix_action::<Publish>(),
+                TextEntry::new(Post::expires_on).date().placeholder("Never"),
+                TextEntry::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .placeholder("Not timed"),
+            )),
+            Section::new("Activity").lazy().collapsible().schema((
+                TextEntry::new(Post::created_at).label("Created").since(),
+                TextEntry::new(Post::updated_at).label("Updated").date_time(),
+                TextEntry::state("word_count", word_count)
+                    .label("Words")
+                    .tooltip("Counted from the content"),
+                RepeatableEntry::relationship(Post::comments)
+                    .label("Comments")
+                    .placeholder("No comments yet")
+                    .schema((
+                        TextEntry::new(Comment::body).hidden_label().column_span_full(),
+                        TextEntry::new(Comment::created_at).label("Written").since(),
+                    ))
+                    .column_span_full(),
+            )),
+        ))
+    }
+
+    /// The editors' working list. Its "Publishing" heading gathers whether, from when and until when
+    /// a post is on the website. A viewer reads the list without acting on it, and a list that has
+    /// no posts yet offers the partners' feed.
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((
+                TextColumn::new(Post::id).label("ID").sortable().toggleable(),
+                TextColumn::new(Post::title)
+                    .description(Post::excerpt)
+                    .weight(FontWeight::SemiBold)
+                    .icon_using(|post: &Post| post.featured.then_some(Icon::Pin))
+                    .sortable()
+                    .searchable()
+                    .card_title(),
+                TextColumn::new(Post::slug)
+                    .font_family(FontFamily::Mono)
+                    .size(TextSize::ExtraSmall)
+                    .toggleable(),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors())
+                    .toggleable()
+                    .card_badge(),
+                TextColumn::relationship(Post::user, User::name)
+                    .label("Author")
+                    .sortable()
+                    .searchable()
+                    .card_meta(),
+                TextColumn::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .placeholder("Uncategorized"),
+            ))
+            .column_group(ColumnGroup::new(
+                "Publishing",
+                (
+                    IconColumn::new(Post::published).boolean().alignment(Alignment::Center),
+                    TextColumn::new(Post::published_at)
+                        .date_time()
+                        .since_tooltip()
+                        .sortable()
+                        .card_meta(),
+                    TextColumn::new(Post::expires_on).date().toggleable(),
+                ),
+            ))
+            .columns((
+                TextColumn::new(Post::reading_time)
+                    .numeric(0)
+                    .suffix(" min")
+                    .tooltip("Counted from the content")
+                    .visible_from(ContainerSize::Xl3)
+                    .toggleable_hidden_by_default(),
+                // Staff writers' posts carry no fee, and show ₫0. The magazine pays in Vietnam, so
+                // the fee reads as its writers' invoices write it.
+                TextColumn::new(Post::fee)
+                    .money("VND")
+                    .locale("vi-VN")
+                    .default(0)
+                    .visible_when(PostPolicy::view_fee),
+                TextColumn::count(Post::comments).label("Comments").numeric(0),
+                // Covers are landscape, as the website crops them.
+                ImageColumn::new(Post::cover)
+                    .alt("Cover")
+                    .disk("local")
+                    .image_width(48)
+                    .image_height(32),
+                TextColumn::new(Post::created_at)
+                    .date_time()
+                    .label("Created")
+                    .sortable()
+                    .toggleable(),
+            ))
+            .filters((
+                TernaryFilter::new(Post::published),
+                TernaryFilter::new(Post::cover)
+                    .label("Cover")
+                    .placeholder("With or without a cover")
+                    .true_label("With a cover")
+                    .false_label("Without a cover"),
+                SelectFilter::new(Post::stage)
+                    .options(Stage::options())
+                    .multiple()
+                    .placeholder("Any stage"),
+                SelectFilter::relationship(Post::user, User::name).label("Author"),
+                SelectFilter::relationship(Post::category, Category::name)
+                    .label("Category")
+                    .preload()
+                    .has_empty_option()
+                    .empty_option_label("Uncategorized"),
+                QueryFilter::new("mine").label("My posts").toggle(),
+                TernaryFilter::query("has_comments").label("Has comments"),
+                QueryFilter::new("reading_time")
+                    .label("Reading time")
+                    .schema(|form: Form<ReadingTime>| {
+                        form.columns(2).components((
+                            TextInput::new(ReadingTime::min)
+                                .label("From")
+                                .integer()
+                                .min_value(1)
+                                .suffix("min"),
+                            TextInput::new(ReadingTime::max)
+                                .label("To")
+                                .integer()
+                                .min_value(1)
+                                .suffix("min"),
+                        ))
+                    })
+                    .indicators(|input: &ReadingTime| {
+                        let mut chips = Vec::new();
+                        if let Some(min) = input.min {
+                            chips
+                                .push(Indicator::new(format!("Reads in {min} min or more")).removing(ReadingTime::min));
+                        }
+                        if let Some(max) = input.max {
+                            chips
+                                .push(Indicator::new(format!("Reads in {max} min or less")).removing(ReadingTime::max));
+                        }
+                        chips
+                    }),
+            ))
+            .tabs([
+                Tab::new("all"),
+                // The editors' queue: posts in review that no editor took on yet.
+                Tab::new("needs_review")
+                    .label("Needs review")
+                    .icon(Icon::ScanEye)
+                    .filter(Post::stage, Stage::InReview)
+                    .constraint(Post::reviewer_id, Is::Null)
+                    .badge_count()
+                    .badge_color(Color::Warning),
+                Tab::new("scheduled").icon(Icon::Clock).query("scheduled").badge_count(),
+            ])
+            // The editors' weekly plan: every stage's posts together, in the workflow's order.
+            .groups([halogen::table::Group::new(Post::stage)
+                .labels(Stage::options())
+                .collapsible()])
+            .default_sort_by([Sort::asc(Post::stage), Sort::desc(Post::published_at)])
+            .search_placeholder("Search text, author, slug or ID")
+            // Editors combine several of the eight filters at once, in a modal wide enough for them that
+            // keeps the weekly chart and the list above the fold: the six choices three to a row, and
+            // "Has comments" beside the reading time's two fields on a row below. A phone stacks them.
+            .filters_layout(FiltersLayout::Modal)
+            .filters_form_width(Width::FourExtraLarge)
+            .filters_form_schema((
+                FiltersGrid::new(
+                    Responsive::new(1)
+                        .at(ContainerSize::Sm, 2)
+                        .at(ContainerSize::Xl3, 3)
+                        .at(ContainerSize::Xl6, 6),
+                )
+                .filters(["published", "cover", "stage", "user", "category", "mine"]),
+                FiltersGrid::new(2).filters(["has_comments", "reading_time"]),
+            ))
+            // An editor finds a post by a phrase of its text, its writer, its URL or its ID, the most
+            // relevant first, among the archive's years of posts.
+            .searchable((Post::id, Post::slug, Post::excerpt, Post::content))
+            .search_mode(SearchMode::FullText)
+            .search_language("english_unaccent")
+            .selectable()
+            .column_manager_layout(ColumnManagerLayout::Modal)
+            .column_manager_columns(2)
+            .read_only_when(PostPolicy::read_only)
+            .empty_state_action::<SyncPartnerFeed>()
+    }
+
+    /// The list as a spreadsheet, for the editors' weekly planning and the syndication partners, who
+    /// pick its columns in the export's dialog: what the list shows, its author and comment count
+    /// among them, with each syndicated post's original URL and its tags.
+    fn export(action: ExportAction<Post>) -> ExportAction<Post> {
+        action.columns((
+            ExportColumn::new(Post::canonical_url).label("Original URL"),
+            ExportColumn::relationship(Post::tags, Tag::name)
+                .label("Tags")
+                .separator("; "),
+        ))
+    }
+
+    /// The partners' syndicated articles, from the spreadsheet their feeds export: each is filed by its
+    /// original URL, which the form shows locked, so that importing the same feed again updates the
+    /// articles rather than filing them twice. A partner's section that the magazine lacks files the
+    /// article under News, and the partners write the day their licence ends day first.
+    fn import(action: ImportAction<Post>) -> ImportAction<Post> {
+        action
+            .columns([
+                ImportColumn::new(Post::title)
+                    .required_mapping()
+                    .example("Async traits land"),
+                ImportColumn::new(Post::canonical_url)
+                    .label("Original URL")
+                    .required_mapping()
+                    .example("https://partner.example/async-traits"),
+                ImportColumn::new(Post::excerpt).example("What changes for libraries"),
+                ImportColumn::relationship(Post::category_id, Category::name)
+                    .label("Category")
+                    .fallback("News")
+                    .example("Rust"),
+                ImportColumn::new(Post::expires_on)
+                    .label("Licence ends")
+                    .cast(day_first)
+                    .example("31/12/2026"),
+            ])
+            .resolve_record(Post::canonical_url)
+    }
+
+    /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<Publish>().add::<SubmitForReview>().group(
+            ActionGroup::new()
+                .group(
+                    ActionGroup::new()
+                        .label("Editorial")
+                        .add::<Feature>()
+                        .add::<ChangeAuthor>()
+                        .add::<CopyCategoryToSelected>(),
+                )
+                .add_url(open_original())
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
+    }
+
+    /// The partners' articles come in from above the list, by their feed or by their spreadsheet.
+    fn index_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add_resource_action::<SyncPartnerFeed>().add_import()
+    }
+
+    /// The editor publishes, hands over and opens the original of the post they're reading or
+    /// editing, as from its row, and previews it as the website will show it.
+    fn edit_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add::<ViewAction>().add::<DeleteAction>()
+    }
+
+    /// A moderator reading the post files a comment on it from here.
+    fn view_header_actions(actions: Actions<Self>) -> Actions<Self> {
+        Self::post_header(actions).add_url(add_comment()).add::<EditAction>()
+    }
+
+    /// The export sits with the selection's actions, as it exports what the list above it selects.
+    fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {
+        actions.add_export().add::<PublishSelected>().add::<DeleteBulkAction>()
+    }
+
+    /// The week's output sits above the list it counts; a post's own pages are about the post.
+    fn header_widgets(widgets: Widgets<User>) -> Widgets<User> {
+        widgets.add_with::<PostsPerWeek>(|widget| widget.on(WidgetPage::Index))
+    }
+
+    /// A post's pages: the article, its editing, the readers' comments that the moderators work
+    /// through, its tags, and how search engines list it.
+    fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self> {
+        pages
+            .view()
+            .edit()
+            .relation::<CommentsRelationManager>()
+            .relation::<TagsRelationManager>()
+            .page::<SeoPreviewPage>()
+    }
+}
+
+/// The words of the post's content, without its markup.
+fn word_count(post: &Post) -> usize {
+    let content = post.content.as_deref().unwrap_or_default();
+    let mut text = String::with_capacity(content.len());
+    let mut in_tag = false;
+    for char in content.chars() {
+        match char {
+            '<' => in_tag = true,
+            '>' => {
+                in_tag = false;
+                text.push(' ');
+            }
+            _ if !in_tag => text.push(char),
+            _ => {}
+        }
+    }
+    text.split_whitespace().count()
+}
+
+/// A partner's `31/12/2026`, day first, as the `2026-12-31` that a date field reads. Any other text is
+/// left for the field to refuse.
+fn day_first(cell: &str) -> Option<String> {
+    match cell.split('/').collect::<Vec<_>>()[..] {
+        [day, month, year] => Some(format!("{year}-{month:0>2}-{day:0>2}")),
+        _ => Some(cell.to_owned()),
+    }
+}
+
+/// Dates a post that the form publishes without a date: it goes out now.
+fn publish_now(data: &mut FormData<Post>) {
+    if data.get(Post::published) == Some(true) && data.get(Post::published_at) == Some(None) {
+        data.set(Post::published_at, Some(laravel::now().timestamp()));
+    }
+}
+
+/// The minutes that the post's words take to read, at 200 a minute.
+fn reading_time(post: &Post) -> i32 {
+    i32::try_from(word_count(post).div_ceil(200)).unwrap_or(i32::MAX).max(1)
+}
+
+/// The children of the post's category, which its subcategory is one of, among the sections of the post's title.
+pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
+    let children = Category::query()
+        .filter(Category::publication_id.eq(halogen::tenancy::key::<Publication>()?))
+        .filter(Category::parent_id.eq(category))
+        .order_by(Category::name.asc())
+        .get()
+        .await?;
+    Ok(children.into_iter().map(|child| (child.id, child.name)))
+}
+
+async fn unique_slug(post: &Post) -> laravel::Result<()> {
+    let taken = Post::query()
+        .filter(Post::publication_id.eq(post.publication_id))
+        .filter(Post::slug.eq(post.slug.as_str()))
+        .filter(Post::id.ne(post.id))
+        .exists()
+        .await?;
+    if taken {
+        return Err(laravel::abort_with(
+            409,
+            format!(
+                "Another post already has the address \"{}\". Choose another title.",
+                post.slug
+            ),
+        ));
+    }
+    Ok(())
+}
+
+/// Tells the staff member whom a new post names as its reviewer, once the post is saved.
+#[listener]
+pub async fn notify_reviewer_of_new_post(event: Event<RecordCreated>) -> laravel::Result<()> {
+    match event.change("reviewer_id") {
+        Some(change) if event.resource == "posts" => notify_reviewer(&change.new, &event.key, &event.actor).await,
+        _ => Ok(()),
+    }
+}
+
+/// Tells the staff member whom an edit chooses as the post's reviewer, once the post is saved.
+#[listener]
+pub async fn notify_reviewer_of_post(event: Event<RecordUpdated>) -> laravel::Result<()> {
+    match event.change("reviewer_id") {
+        Some(change) if event.resource == "posts" => notify_reviewer(&change.new, &event.key, &event.actor).await,
+        _ => Ok(()),
+    }
+}
+
+/// Notifies `reviewer`, unless they chose themselves.
+async fn notify_reviewer(reviewer: &Value, key: &Value, actor: &Value) -> laravel::Result<()> {
+    let (Some(reviewer), Some(key)) = (reviewer.as_i64(), key.as_i64()) else {
+        return Ok(());
+    };
+    if actor.as_i64() == Some(reviewer) {
+        return Ok(());
+    }
+    let (Some(reviewer), Some(post)) = (User::find(reviewer).await?, Post::find(key).await?) else {
+        return Ok(());
+    };
+    // "Review now" opens Publish's modal on the post, on the list, once the list authorizes it.
+    let review = NotificationAction::new("Review now")
+        .url(PostResource::action_url::<Publish>(&post.id)?)
+        .mark_as_read();
+    PostResource::open_the_post(Notification::new("You review a post"), &post, [review])?
+        .send_to_database(&reviewer)
+        .await
+}
+
+impl PostResource {
+    /// The most drafts a writer holds. A create past it halts with a toast.
+    pub const MAX_DRAFTS: u64 = 20;
+
+    /// The day The Forge first went out: no post, imported or not, was published before it.
+    pub const FOUNDED_ON: civil::Date = civil::date(2019, 4, 1);
+
+    /// The actions that the post's edit and View pages both show first.
+    fn post_header(actions: Actions<Self>) -> Actions<Self> {
+        actions
+            .add::<Publish>()
+            .add::<ChangeAuthor>()
+            .add_url(open_original())
+            .add_url(preview_post())
+    }
+
+    /// `notification` about `post`, with its title and a link to its edit page, where its writer and
+    /// its reviewer work on it, followed by the links of `more`.
+    pub fn open_the_post(
+        notification: Notification,
+        post: &Post,
+        more: impl IntoIterator<Item = NotificationAction>,
+    ) -> laravel::Result<Notification> {
+        let url = Self::url(ResourcePage::Edit(&post.id))?;
+        let open = NotificationAction::new("Open the post").url(url).mark_as_read();
+        Ok(notification
+            .body(post.title.clone())
+            .status(Status::Info)
+            .icon(Icon::Newspaper)
+            .actions(std::iter::once(open).chain(more)))
+    }
+}

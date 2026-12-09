@@ -1,0 +1,49 @@
+use halogen::action::{Actions, DeleteAction, EditAction};
+use halogen::form::{Form, Select, TextInput};
+use halogen::table::{IconColumn, Table, TextColumn};
+use halogen::{Badge, HasColor, HasOptions, Icon};
+
+use crate::admin::actions::Publish;
+use crate::models::{Category, Post, Stage, Tag, User};
+
+/// A writer's work, under their staff record, whose modal files and tags a post, and whose rows
+/// publish a draft as the posts list does. A post created here is theirs. The tab counts the posts
+/// once the page shows, and the table pages by previous and next only, without counting them again.
+/// A moderator or a viewer writes nothing, so their record has no Posts tab.
+#[halogen::relation_manager(relationship = User::posts, record_title_attribute = Post::title, icon = Icon::Newspaper)]
+impl PostsRelationManager {
+    async fn badge(owner: &User) -> laravel::Result<Option<Badge>> {
+        let posts = owner.posts().count().await?;
+        Ok((posts > 0).then(|| Badge::new(posts)))
+    }
+
+    fn is_visible(owner: &User) -> bool {
+        owner.role.can_edit() || owner.role.is_writer()
+    }
+
+    fn form(form: Form<Post>) -> Form<Post> {
+        form.components((
+            TextInput::new(Post::title).required().max_length(255),
+            Select::new(Post::stage).enum_options().default(Stage::Pitch),
+            Select::relationship(Post::category_id, Category::name).label("Category"),
+            Select::belongs_to_many(Post::tags, Tag::name),
+        ))
+    }
+
+    fn table(table: Table<Post>) -> Table<Post> {
+        table
+            .columns((
+                TextColumn::new(Post::title).sortable().searchable(),
+                TextColumn::new(Post::stage)
+                    .badge()
+                    .labels(Stage::options())
+                    .colors(Stage::colors()),
+                IconColumn::new(Post::published).boolean(),
+            ))
+            .simple_paginate()
+    }
+
+    fn record_actions(actions: Actions<Self>) -> Actions<Self> {
+        actions.add::<EditAction>().add::<Publish>().add::<DeleteAction>()
+    }
+}
