@@ -81,13 +81,15 @@ test("the host's page, field, column, entry and theme", { tag: '@react' }, async
     await expect(calendar.getByText('Meetup', { exact: true }).first(), `and the meetups of ${month}`).toBeVisible();
 
     // The demo's theme compiles Halogen's stylesheet with the utilities of its components, which Halogen's own doesn't
-    // have, and replaces it, so that every utility comes from one compile, in Tailwind's order.
+    // have, and replaces it, so that every utility comes from one compile, in Tailwind's order. The Redirects plugin's
+    // stylesheet follows it.
     const stylesheets = await page.evaluate(() =>
         [...document.styleSheets].flatMap((sheet) => (sheet.href ? [new URL(sheet.href).pathname] : [])),
     );
-    expect(stylesheets, "Halogen's fonts and the theme in place of Halogen's stylesheet").toEqual([
+    expect(stylesheets, "Halogen's fonts, the theme in place of Halogen's stylesheet, then the plugin's").toEqual([
         `/vendor/halogen-${renderer}/fonts.css`,
         '/build/halogen/theme.css',
+        '/vendor/redirects/redirects.css',
     ]);
     await expect(calendar, "the theme's utility lays the grid out").toHaveCSS('table-layout', 'fixed');
     await expect(calendar.getByRole('cell').first(), "and its days' cells").toHaveCSS('vertical-align', 'top');
