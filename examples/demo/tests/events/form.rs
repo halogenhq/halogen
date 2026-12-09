@@ -115,14 +115,8 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
         price["disabledWhen"],
         json!({ "op": "not", "expr": { "op": "isTrue", "field": "paid" } })
     );
-    // The price reads grouped by thousands, as 150,000 ₫.
-    assert_eq!(
-        (&price["suffix"], &price["mask"]),
-        (
-            &json!("₫"),
-            &json!({ "money": { "thousands": ",", "decimal": ".", "precision": 0 } })
-        )
-    );
+    // The price is an amount of đồng, grouped as the staff member's language writes it.
+    assert_eq!((&price["currency"], price.get("suffix")), (&json!("VND"), None));
 
     let components = create.prop("resource.form.components").expect("the form's components");
     let layouts: Vec<_> = components

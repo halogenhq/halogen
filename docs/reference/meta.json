@@ -1,0 +1,19 @@
+{
+  "title": "Reference",
+  "pages": [
+    "index",
+    "rust-api",
+    "commands",
+    "configuration",
+    "cargo-features",
+    "boot-errors",
+    "events",
+    "routes",
+    "schema",
+    "javascript",
+    "translation-keys",
+    "keyboard-shortcuts",
+    "glossary",
+    "filament-map"
+  ]
+}

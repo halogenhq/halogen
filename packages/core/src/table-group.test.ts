@@ -42,12 +42,11 @@ describe('table groups', () => {
     });
 
     it('title a group by its value, a day in the locale, or the word for none', () => {
-        expect(groupTitle({ ...group('ready', 0, 1), title: 'Ready' }, undefined, t)).toBe('Ready');
-        expect(groupTitle(group(null, 0, 1), undefined, t)).toBe('table.group.blank');
+        expect(groupTitle({ ...group('ready', 0, 1), title: 'Ready' }, undefined, t, 'en')).toBe('Ready');
+        expect(groupTitle(group(null, 0, 1), undefined, t, 'en')).toBe('table.group.blank');
         const day = { name: 'created_at', label: 'Received', date: true };
-        const title = groupTitle(group('2026-03-04', 0, 1), day, t);
-        expect(title).toContain('2026');
-        expect(title).not.toBe('2026-03-04');
+        const title = groupTitle(group('2026-03-04', 0, 1), day, t, 'vi');
+        expect(title).toBe(new Date('2026-03-04').toLocaleString('vi', { dateStyle: 'full', timeZone: 'UTC' }));
     });
 
     it('join the groups of pages that scroll one after another', () => {

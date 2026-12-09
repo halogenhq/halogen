@@ -19,7 +19,7 @@ import { Field, FieldError } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useTimeZone } from '@/lib/format';
+import { useFormattingLocale, useTimeZone } from '@/lib/format';
 import { useTranslator } from '@/lib/i18n';
 
 /**
@@ -40,7 +40,7 @@ function DesignedDateTimePicker(props: FieldProps<DateTimePicker>) {
     const { component, value, onChange, onBlur, id, ariaDescribedBy, error, disabled } = props;
     const zone = usePickerZone(component);
     const [parts, change] = usePickerParts(component, value, onChange, zone);
-    const offset = zoneNote(component, parts, zone);
+    const offset = zoneNote(component, parts, zone, useFormattingLocale());
     const zoneId = offset ? `${id}-time-zone` : undefined;
     const describedBy = [zoneId, ariaDescribedBy].filter(Boolean).join(' ') || undefined;
 
@@ -124,9 +124,12 @@ export function usePickerParts(
     return [parts, change] as const;
 }
 
-/** The offset of the zone that an instant's picker shows `parts` in, or `null` for a date or a wall time. */
-export function zoneNote(component: DateTimePicker, parts: Parts, zone: string) {
-    return component.withoutTime || component.withoutTimezone ? null : timeZone(wallOf(parts), zone);
+/**
+ * The offset of the zone that an instant's picker shows `parts` in, written in `locale`, or `null` for a date or a wall
+ * time.
+ */
+export function zoneNote(component: DateTimePicker, parts: Parts, zone: string, locale: string) {
+    return component.withoutTime || component.withoutTimezone ? null : timeZone(wallOf(parts), zone, locale);
 }
 
 /** What a picker shows of the value `wire`, which it writes as `component` says, in `zone`. */
@@ -181,11 +184,13 @@ type CalendarPickerProps = {
 function CalendarPicker(props: CalendarPickerProps) {
     const { component, id, label, value, onChange, onBlur, describedBy, invalid, disabled, zone } = props;
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const controller = useMemo(() => createDatePickerController(), []);
     const { defaultFocusedDate: focused, prefixIcon, suffixIcon } = component;
 
     return (
         <DatePicker
+            locale={locale}
             value={value}
             onValueChange={(next) => onChange(typeof next === 'string' ? next : null)}
             {...calendarProps(component, zone)}
@@ -289,6 +294,7 @@ type TimeControlProps = {
 export function TimeControl(props: TimeControlProps) {
     const { component, label, id, value, onChange, onBlur, describedBy, invalid, disabled } = props;
     const t = useTranslator();
+    const locale = useFormattingLocale();
     const name = id ? undefined : t('forms.fields.date.time', { label });
     const readOnly = component.readOnly ?? undefined;
     const hoursStep = 'hoursStep' in component ? component.hoursStep : null;
@@ -334,6 +340,7 @@ export function TimeControl(props: TimeControlProps) {
 
     return (
         <TimeInput
+            locale={locale}
             id={id}
             aria-label={id ? label : name}
             value={value === null ? null : value.slice(0, withoutSeconds ? 5 : 8)}
@@ -390,7 +397,7 @@ function NativeDateTimePicker(props: FieldProps<DateTimePicker>) {
     const bound = (day: string, time: string) => (withoutTime ? day : `${day}T${time}`.slice(0, length));
     const [input, setInput] = useState(() => show(wire));
     const [shown, setShown] = useState(wire);
-    const offset = zoneless ? null : timeZone(input, zone);
+    const offset = zoneless ? null : timeZone(input, zone, useFormattingLocale());
     const zoneId = offset ? `${id}-time-zone` : undefined;
 
     // A value that the input didn't write, such as a reset one, replaces what it shows.
@@ -510,12 +517,12 @@ function instant(wall: string, zone: string) {
 }
 
 /**
- * The time zone `zone`, such as `Asia/Ho_Chi_Minh`, and its offset at the wall time `input` in it, or now, such as
- * `GMT+7`.
+ * The time zone `zone`, such as `Asia/Ho_Chi_Minh`, and its offset at the wall time `input` in it, or now, as `locale`
+ * writes it, such as `GMT+7`.
  */
-function timeZone(input: string, zone: string) {
+function timeZone(input: string, zone: string, locale: string) {
     const parsed = input === '' ? Number.NaN : instant(input, zone);
-    const format = new Intl.DateTimeFormat(undefined, { timeZone: zone, timeZoneName: 'shortOffset' });
+    const format = new Intl.DateTimeFormat(locale, { timeZone: zone, timeZoneName: 'shortOffset' });
     const parts = format.formatToParts(Number.isNaN(parsed) ? Date.now() : parsed);
     const offset = parts.find((part) => part.type === 'timeZoneName')?.value;
     return { name: zone, offset: offset ?? zone };

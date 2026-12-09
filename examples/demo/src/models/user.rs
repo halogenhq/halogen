@@ -301,6 +301,19 @@ impl UserPolicy {
         }
     }
 
+    /// Sees and revokes a colleague's AI access from their Staff page: the personal access tokens and
+    /// AI clients that act as them, such as a token a contributor forgot. Staff manage their own on
+    /// their profile.
+    pub fn revoke_ai_access(user: &User, member: &User) -> Access {
+        if user.id == member.id {
+            Access::deny("Manage your own on your profile.")
+        } else if user.is_admin() {
+            Access::allow()
+        } else {
+            Access::deny("Only admins revoke a colleague's AI access.")
+        }
+    }
+
     /// Sees and rotates the staff's API tokens, such as a departing writer's.
     pub fn manage_api_tokens(user: &User) -> Access {
         match user.is_admin() {

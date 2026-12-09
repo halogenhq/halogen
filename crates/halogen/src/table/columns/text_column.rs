@@ -475,7 +475,7 @@ impl<M, V, S> TextColumn<M, V, S> {
         V: Numeric,
     {
         assert!(
-            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            crate::i18n::is_currency(currency),
             "the currency of the `{}` column is an ISO 4217 code, such as \"EUR\", not {currency:?}",
             self.column.name(),
         );
@@ -799,23 +799,16 @@ impl<M, V, S> TextColumn<M, V, S> {
     ///
     /// # Panics
     ///
-    /// When `locale` isn't a language tag, such as `"vi"` or `"vi-VN"`, so that the panel fails to
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`, so that the panel fails to
     /// boot.
     #[track_caller]
     pub fn locale(mut self, locale: &str) -> Self
     where
         V: Numeric,
     {
-        let mut subtags = locale.split('-');
-        let language = subtags.next().unwrap_or_default();
-        assert!(
-            (2..=3).contains(&language.len())
-                && language.bytes().all(|byte| byte.is_ascii_alphabetic())
-                && subtags
-                    .all(|tag| (1..=8).contains(&tag.len()) && tag.bytes().all(|byte| byte.is_ascii_alphanumeric())),
-            "the locale of the `{}` column is a language tag, such as \"vi-VN\", not {locale:?}",
-            self.column.name(),
-        );
+        if let Some(problem) = crate::i18n::tag_problem(locale) {
+            panic!("the locale of the `{}` column: {problem}", self.column.name());
+        }
         self.builtin.numeric.get_or_insert_default().locale = Some(locale.to_owned());
         self
     }
@@ -1211,7 +1204,7 @@ mod tests {
     }
 
     #[test]
-    #[should_panic(expected = "is a language tag")]
+    #[should_panic(expected = "the locale of the `price` column: \"vi_VN\" isn't a BCP 47 language tag")]
     fn a_locale_is_a_language_tag() {
         let _ = TextColumn::new(Post::PRICE).locale("vi_VN");
     }

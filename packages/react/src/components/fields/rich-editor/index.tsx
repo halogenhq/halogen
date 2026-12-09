@@ -223,7 +223,7 @@ function EditorField({
                         proseClass,
                         'px-3 py-2 outline-none max-md:text-base',
                         editingClass,
-                        '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-left [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
+                        '[&_p.is-editor-empty:first-child]:before:pointer-events-none [&_p.is-editor-empty:first-child]:before:float-start [&_p.is-editor-empty:first-child]:before:h-0 [&_p.is-editor-empty:first-child]:before:text-muted-foreground [&_p.is-editor-empty:first-child]:before:content-[attr(data-placeholder)]',
                     ),
                     style: `min-height: ${component.minHeight ?? '10rem'};${component.maxHeight ? ` max-height: ${component.maxHeight}; overflow-y: auto;` : ''}`,
                 },
@@ -408,7 +408,7 @@ const editingClass = [
     '[&_[data-type=details]>div]:min-w-0 [&_[data-type=details]>div]:flex-1 [&_[data-type=details]_summary]:font-medium [&_[data-type=detailsContent][hidden]]:hidden',
     '[&_[data-type=gridColumn]]:min-w-0 [&_[data-type=gridColumn]]:rounded [&_[data-type=gridColumn]]:border [&_[data-type=gridColumn]]:border-dashed [&_[data-type=gridColumn]]:p-2',
     '[&_.collaboration-caret]:pointer-events-none [&_.collaboration-caret]:relative [&_.collaboration-caret]:-mx-px [&_.collaboration-caret]:border-x [&_.collaboration-caret]:break-normal',
-    '[&_.collaboration-caret-label]:absolute [&_.collaboration-caret-label]:-top-5 [&_.collaboration-caret-label]:-left-px [&_.collaboration-caret-label]:rounded-sm [&_.collaboration-caret-label]:rounded-bl-none [&_.collaboration-caret-label]:px-1 [&_.collaboration-caret-label]:text-xs [&_.collaboration-caret-label]:font-medium [&_.collaboration-caret-label]:whitespace-nowrap [&_.collaboration-caret-label]:text-white',
+    '[&_.collaboration-caret-label]:absolute [&_.collaboration-caret-label]:-top-5 [&_.collaboration-caret-label]:-start-px [&_.collaboration-caret-label]:rounded-sm [&_.collaboration-caret-label]:rounded-es-none [&_.collaboration-caret-label]:px-1 [&_.collaboration-caret-label]:text-xs [&_.collaboration-caret-label]:font-medium [&_.collaboration-caret-label]:whitespace-nowrap [&_.collaboration-caret-label]:text-white',
 ].join(' ');
 
 /** What the editor's extensions take of the field's schema and of the page's messages. */

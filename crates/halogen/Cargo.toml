@@ -9,7 +9,7 @@ license.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-include = ["/src", "/resources", "/docs", "/README.md", "/LICENSE.md"]
+include = ["/src", "/resources", "/README.md", "/LICENSE.md"]
 
 [features]
 default = ["xlsx", "custom-components", "generators", "passkeys"]
@@ -69,18 +69,32 @@ mime_guess = "2"
 palette = { version = "0.7.7", default-features = false, features = ["std"] }
 # Reads a brand color in any CSS form, named colors included.
 csscolorparser = "0.9.2"
+# Checks a formatting locale as the Unicode BCP 47 locale identifier that `Intl` reads, before it reaches the renderer.
+icu_locale_core = { version = "2.4.0", default-features = false, features = ["alloc"] }
 # Reads an uploaded image's width and height from its header, for `image_dimensions` and `image_aspect_ratio`.
 imagesize = { version = "0.15.0", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 # App authentication's TOTP codes (RFC 6238), its secrets and their `otpauth://` URLs.
 totp-rs = { version = "6.0.0", default-features = false, features = ["std", "otpauth", "gen_secret"] }
 # Email authentication's codes, from the OS's secure random source.
 getrandom = "0.4.4"
-# Hashes the session's ID into the cache keys of a challenge's state, so the cache never holds it.
+# Hashes the session's ID into the cache keys of a challenge's state, so the cache never holds it, and the secret
+# of a personal access token, which its table holds as the hash's hex.
 sha2 = "0.11.3"
+hex = "0.4.3"
+# Compares a personal access token's hash with the stored one in constant time.
+subtle = "2.6.1"
+# The CRC32 that ends a personal access token, which secret scanners check offline.
+crc32fast = "1.5.6"
 # Passkeys (WebAuthn): the ceremonies' state lives in the cache between their two requests.
 webauthn-rs = { version = "0.6.2", default-features = false, features = ["danger-allow-state-serialisation"], optional = true }
 # A passkey's user handle, which the authenticator keeps for the user.
 uuid = { version = "1.29.3", features = ["v5"], optional = true }
+# Verifies an identity provider's ID-JAG against its JWK set, for enterprise-managed authorization, on the
+# pure-Rust crypto that WebAuthn's passkeys already build.
+jsonwebtoken = { version = "12.0.0", default-features = false, features = ["rust_crypto"] }
+# Resolves the host of a client's metadata document or of an identity provider's JWK set on the runtime's
+# resolver, so that the fetch refuses a private, loopback or link-local address.
+tokio = { version = "1.54.1", default-features = false, features = ["net"] }
 
 # laravel-rust's `database` types build beside a driver, which an application picks; the API docs take one.
 [package.metadata.docs.rs]
@@ -90,3 +104,5 @@ features = ["laravel-rust/database-postgres"]
 # A driver for the crate's own tests, which the host picks in an application.
 laravel-rust = { workspace = true, features = ["database-postgres"] }
 trybuild = "1"
+# The ES256 keys that sign the ID-JAGs of enterprise-managed authorization's tests.
+p256 = { version = "0.14.0", features = ["pkcs8"] }

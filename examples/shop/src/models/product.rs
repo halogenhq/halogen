@@ -1,13 +1,14 @@
+use std::collections::BTreeMap;
+
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::numeric::Decimal;
 use laravel::str::Str;
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::category::keeps_catalog;
-use crate::models::{Category, OrderItem, User};
+use crate::models::{Category, OrderItem, Tag, User, keeps_catalog};
 
 /// Whether the store sells a product. Its label, color and icon are the same in the form's buttons
 /// and the list's badges.
@@ -64,11 +65,36 @@ pub struct Product {
     pub images: Option<Json<Vec<String>>>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    /// The price while the product is on sale, from `sale_starts_at` to `sale_ends_at`.
+    pub sale_price: Option<Decimal>,
+    pub sale_starts_at: Option<Timestamp>,
+    pub sale_ends_at: Option<Timestamp>,
+    /// The path of the product's manual, a PDF on the `public` disk.
+    pub manual: Option<String>,
+    /// The name the manual's file had when it was uploaded, which the store downloads it under.
+    pub manual_name: Option<String>,
+    /// The stock the warehouse keeps: it reorders below the low end, up to the high end.
+    pub stock_levels: Option<Json<[i32; 2]>>,
+    /// What the shop pays its supplier for one, which only the admins see.
+    pub cost: Option<Decimal>,
+    /// Words the store's search matches besides the name, such as "earbuds" for headphones,
+    /// joined by commas as the page's meta keywords read.
+    pub keywords: Option<String>,
+    /// The specifications table of the store page, as "Weight" and "250 g".
+    pub specifications: Option<Json<BTreeMap<String, String>>>,
+    /// JSON-LD that the store page adds to the product's own for search engines.
+    pub structured_data: Option<String>,
+    /// When the product went to the trash, from which an admin restores it.
+    pub deleted_at: Option<Timestamp>,
+    /// The colors the product comes in, as CSS colors such as `#1f2937`.
+    pub colors: Option<Json<Vec<String>>>,
 
     #[belongs_to]
     pub category: BelongsTo<Category>,
     #[has_many]
     pub order_items: HasMany<OrderItem>,
+    #[belongs_to_many]
+    pub tags: BelongsToMany<Tag>,
 }
 
 halogen::columns!(Product);
@@ -82,6 +108,15 @@ impl ProductPolicy {
         true
     }
 
+    pub fn view(_user: &User, _product: &Product) -> bool {
+        true
+    }
+
+    /// What the shop pays for its products is the admins' business.
+    pub fn view_cost(user: &User) -> bool {
+        user.is_admin()
+    }
+
     pub fn create(user: &User) -> Access {
         keeps_catalog(user)
     }
@@ -91,6 +126,14 @@ impl ProductPolicy {
     }
 
     pub fn delete(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn restore(user: &User, _product: &Product) -> Access {
+        keeps_catalog(user)
+    }
+
+    pub fn force_delete(user: &User, _product: &Product) -> Access {
         keeps_catalog(user)
     }
 }

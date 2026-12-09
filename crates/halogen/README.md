@@ -11,22 +11,22 @@ use halogen::table::{IconColumn, Table, TextColumn};
 use halogen::Panel;
 use halogen_react::React;
 
-use crate::models::{Post, PostPolicy, User};
+use crate::models::{Product, ProductPolicy, User};
 use crate::policies::AdminPolicy;
 
-#[halogen::resource(model = Post, policy = PostPolicy, record_title_attribute = Post::title)]
-impl PostResource {
-    fn form(form: Form<Post>) -> Form<Post> {
+#[halogen::resource(model = Product, policy = ProductPolicy, record_title_attribute = Product::name)]
+impl ProductResource {
+    fn form(form: Form<Product>) -> Form<Product> {
         form.components((
-            TextInput::new(Post::title).required().max_length(255),
-            Toggle::new(Post::published),
+            TextInput::new(Product::name).required().max_length(255),
+            Toggle::new(Product::featured),
         ))
     }
 
-    fn table(table: Table<Post>) -> Table<Post> {
+    fn table(table: Table<Product>) -> Table<Product> {
         table.columns((
-            TextColumn::new(Post::title).sortable().searchable(),
-            IconColumn::new(Post::published).boolean(),
+            TextColumn::new(Product::name).sortable().searchable(),
+            IconColumn::new(Product::featured).boolean(),
         ))
     }
 }
@@ -35,7 +35,7 @@ impl PostResource {
 pub fn panel() -> Panel<User> {
     Panel::new(AdminPolicy::view_panel)
         .renderer::<React>()
-        .resource::<PostResource>()
+        .resource::<ProductResource>()
 }
 # fn main() {}
 ```
@@ -53,11 +53,12 @@ Your policies authorize all of it.
 
 ## Documentation
 
-The documentation ships inside this crate, in its `docs/` directory, so the copy in your Cargo registry matches the version you compile against. Start with [Installation](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/installation.md), or browse [the guide's index](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/README.md).
+Read the documentation at [halogenhq.dev](https://halogenhq.dev/docs/getting-started/index). Start with [Installation](https://halogenhq.dev/docs/getting-started/installation), then follow the tutorial that builds Shop. The Markdown source lives in top-level `docs/` in the repository, versioned with the code. Coding agents use the same pages through [llms.txt](https://halogenhq.dev/llms.txt) and each page's `.md` URL. Select the version resolved in your `Cargo.lock`.
+
 
 ## Versioning
 
-Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.3.0. The [version support policy](https://github.com/halogenhq/halogen/blob/main/crates/halogen/docs/version-support.md) has the details.
+Halogen follows Semantic Versioning, so before 1.0 a minor release may break your code. This crate, `halogen-react`, and Halogen's other crates and npm packages share one version. The panel refuses to boot with a renderer built for another schema version than its own. The schema carries a version of its own, `v`, which changes only when the schema's shape breaks. Halogen requires `laravel-rust` with a caret requirement from 0.3.0. The [version support policy](https://halogenhq.dev/docs/project/versions) has the details.
 
 ## License
 

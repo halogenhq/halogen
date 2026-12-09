@@ -8,7 +8,7 @@ description: Tests Halogen changes — unit and compile-fail (trybuild) tests, t
 How a test is written follows from three sources:
 
 - the vendored `testing-laravel-rust-apps` skill, for the framework's test API: `#[laravel::test]`, `acting_as`, factories, fakes, `app.job`, `app.callback` and `freeze_time`;
-- `crates/halogen/docs/testing.md`, for what Halogen adds in `halogen::testing`;
+- `docs/testing/index.md`, for what Halogen adds in `halogen::testing`;
 - the Code style section of `AGENTS.md`, for what earns a test and where it lives.
 
 ## Which test, where
@@ -22,7 +22,7 @@ How a test is written follows from three sources:
 | Schema types | `crates/halogen-schema/src/typescript.rs`, which writes `packages/core/src/schema.gen.ts`: the schema's types, `PageComponent` and every page's props | `cargo test -p halogen-schema` |
 | Schema corpus (D31) | `crates/halogen/tests/corpus.rs` writes `packages/conformance/corpus/v{VERSION}` from the real builders, `crates/halogen-schema/src/corpus.rs` checks the frozen versions against their `v{n}.sha256`, and every renderer draws every version through `runCorpus` | `cargo test -p halogen --test corpus`, `npm test --workspace @halogenhq/react -- corpus` |
 | Element cases | `runElements` of `@halogenhq/conformance`, which mounts the framework-free fixtures of `packages/conformance/elements/`, one custom element per kind, wherever a renderer hosts one | `npm test --workspace @halogenhq/react -- corpus` |
-| Docs | `crates/halogen/tests/docs.rs` checks that `examples/demo/src/docs.rs` lists every page, that no Rust sample is ignored, that every Rust sample is a crate of its own (`every_rust_sample_is_its_own_crate`), the links and anchors of the guide and the READMEs, and that every row of the coverage map links its page; `examples/demo/src/docs.rs` compiles the samples of the guide, the READMEs and the bundled agent skill as doctests of The Forge | `cargo test -p halogen --test docs`, `cargo test -p halogen-demo --doc`, or one page's with `--doc Testing` |
+| Docs | `crates/halogen/tests/docs.rs` checks top-level `docs/`, its navigation, front matter, links, samples and the demo's coverage map; `examples/shop/src/docs/` attaches every page to Shop's doctests | `cargo test -p halogen --test docs`, `cargo test -p halogen-shop --doc`, or one page with `--doc forms::TextInput` |
 | Feature | `examples/demo/tests/<area>/`, in the domain area that owns the feature | `cargo test -p halogen-demo`, or one area with `--test posts` |
 | Other databases | The whole feature suite on MySQL, MariaDB or SQLite; CI's `databases` job runs it, with an E2E smoke, on the oldest and the newest supported release of each engine | `cargo test -p halogen-demo --no-default-features --features mysql` with a `mysql://` or `mariadb://` `DATABASE_URL`, or `--features sqlite` with `sqlite::memory:` (`examples/demo/README.md`) |
 | Frontend | Vitest in `packages/core`, whose resolution holds no UI framework and whose tests measure the tokens' contrast, and in `packages/react`; `tsc` in every workspace, `packages/react/src/lib/pages.test-d.ts` included, which proves that React's page map holds every `PageComponent` | `npm test`, `npm run types:check` |
@@ -51,15 +51,13 @@ A single npm workspace at the root of the repository spans `packages/*` (`@halog
 
 ## The guide's samples
 
-Every Rust sample in `crates/halogen/docs`, the two READMEs and the bundled skill (`crates/halogen/resources/agents/halogen/SKILL.md`) compiles as a doctest of The Forge, whose library is `app`, and each is a crate of its own:
+Every Rust sample in top-level `docs/` compiles as a doctest of Shop (`examples/shop`), whose library is `app`. Follow the `writing-halogen-docs` skill for sample setup and the Shop domain.
 
-- **A sample of the reader's code** opens its fence with `rust,standalone_crate`. It is written as code of the reader's crate, with paths such as `use crate::models::{Post, User};`, which a hidden `# use app::*;` on its first line resolves. A sample that only declares items ends with a hidden `# fn main() {}`, which keeps rustdoc from wrapping it in a `main`, where `crate::` paths can't reach the glob import. A sample about something that The Forge doesn't model, such as a subscription table, declares its own `#[model]` structs and their `halogen::columns!` lines in the sample.
-- **A sample that is a test** opens its fence with `rust,no_run,test_harness`, and imports from `app::` as a file under `tests/` does. A test sample needs The Forge to have what it names, so a section about a feature that The Forge has no place for says it in prose and inline code instead.
-- **A test sample of The Forge's staff panel** makes what its requests need, since a sample can't reach the demo's `tests/support`: a title (`Publication::factory()`), staff who work for it (`User::factory().editor().has(User::publications, &forge)`; an admin runs every title without one), records under it (`publication: &forge` in a `create!`, or `recycle(&forge)`), requests under it (`app.halogen().tenant(&forge)`, kept as `let panel = ..` when several requests share it) and past each staff member's second factor (`with_multi_factor_challenge_passed`). The portal's requests (`panel::<Write>().tenant(&forge)`) need no challenge. `testing.md`'s Setting up says so once, for every sample after it.
+- A sample of application code uses `rust,standalone_crate`, starts with a hidden `# use app::*;` and ends with `# fn main() {}` when it only declares items.
+- A test sample uses `rust,no_run,test_harness` and imports from `app::`.
+- An API specified by an unfinished phase uses `rust,ignore`; its page lists the phase in `roadmap` front matter. The docs test rejects ignored samples without such a phase.
 
-Rust 2024's rustdoc compiles every doctest it may merge as one crate first and falls back to one crate per doctest only when that fails. The samples' `crate::` paths can't resolve once merged, so the merge fails every time, and after expanding the resource macros it took rustc over an hour to give up. `every_rust_sample_is_its_own_crate` refuses a Rust fence that has neither `standalone_crate` nor `test_harness`, and `no_rust_sample_is_ignored` refuses `ignore`. Prose that shows a fence's attributes writes them in inline code, since every fenced Rust block in those files is compiled.
-
-`cargo test -p halogen --test docs` is quick and checks the marking, the links and the coverage map. `cargo test -p halogen-demo --doc` compiles every sample against The Forge and takes far longer; a filter, as `--doc Testing`, compiles the samples of one page, named by its item in `examples/demo/src/docs.rs`. Run it once a sample changes, and once The Forge changes what a sample names.
+`cargo test -p halogen --test docs` checks navigation, front matter, links, fences, rejected words, the coverage map and attachment to Shop. `cargo test -p halogen-shop --doc` compiles the samples. Filter with `--doc forms::TextInput` for a single page, named by its item in `examples/shop/src/docs/`. The READMEs also compile in Shop. The demo's feature tests exercise The Forge; its library carries no docs harness.
 
 ## The renderer contract and the conformance suite
 

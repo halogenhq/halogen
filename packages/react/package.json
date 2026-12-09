@@ -35,7 +35,7 @@
         "format": "oxfmt",
         "check": "oxfmt --check && oxlint --deny-warnings && node scripts/lint-strings.mjs && npm run bundle:check && npm run tree:check && npm run ui:check && npm run values:check",
         "bundle:check": "git grep --untracked -a -l -F data-agent- -- ':/crates/halogen-react/dist'; test $? -eq 1",
-        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]([^-]|$)' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/crates/halogen/docs' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
+        "tree:check": "git grep --untracked -a -n -o -E -e '@base[-]ui' -e 'Base[ ]UI' -e 'cmd[k]([^-]|$)' -e 'tinyke[y]s' -- src package.json ':/packages/core' ':/crates/halogen-react/dist' ':/examples/demo/e2e' ':/docs' ':(top,exclude)docs/project/changelog.md' ':/.agents/skills' ':/crates/halogen/resources/agents' ':/README.md' ':/SECURITY.md' ':/crates/*/README.md' ':/examples/demo/README.md' ':(top,exclude)*.png' ':(top,exclude)*.woff2'; test $? -eq 1",
         "ui:check": "npx shadcn@4.24.1 add $(ls src/components/ui | sed 's/[.]tsx$//') --dry-run 2>&1 | grep -E 'Files [(][0-9]+[)] =[0-9]+ skip$'",
         "values:check": "git grep -n -E -e '[a-z0-9]-\\[[^] ]+\\]([^]:/]|$)' -e '(^|[^]a-z0-9)-])\\[-?-?[a-z][a-z-]*:[^]: ][^] ]*\\]([^]:/]|$)' -e '(^|[^a-z0-9-])(top|bottom)-[0-9]{2}([^0-9]|$)' -- 'src/*.ts' 'src/*.tsx' ':!src/components/ui' ':!src/hooks/use-mobile.ts' ':!*.test.ts' ':!*.test.tsx' ':!src/components/actions/action-trigger.tsx' ':!src/components/database-notifications-trigger.tsx' ':!src/components/fields/builder.tsx' ':!src/components/fields/color-picker.tsx' ':!src/components/fields/date-time-picker.tsx' ':!src/components/fields/file-upload.tsx' ':!src/components/fields/image-editor.tsx' ':!src/components/fields/key-value.tsx' ':!src/components/fields/markdown-editor.tsx' ':!src/components/fields/rich-editor/index.tsx' ':!src/components/fields/text-input.tsx' ':!src/components/submit-button.tsx' ':!src/components/toaster.tsx' ':!src/lib/modal-width.ts'; test $? -eq 1",
         "test": "vitest run",
@@ -144,7 +144,7 @@
                 "../../crates/halogen-react/dist/assets/icons/{arrow-down,arrow-left,arrow-up,arrow-up-down,bell,bell-off,bookmark,chart-no-axes-column,check,chevron-down,chevron-left,chevron-right,chevrons-left,chevrons-right,chevrons-up-down,circle-check,circle-question-mark,circle-x,copy,download,ellipsis,eye,file-text,funnel,inbox,info,layout-grid,link,link-broken,loader-circle,log-out,minus,monitor,moon,panel-left,pencil,plus,search,search-x,settings-2,sun,trash,triangle-exclamation-point,upload,wifi-off,x}-????????.js"
             ],
             "gzip": true,
-            "limit": "346.04 kB"
+            "limit": "344.13 kB"
         }
     ],
     "engines": {

@@ -1,10 +1,13 @@
-use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction};
+use halogen::action::{ActionGroup, Actions, BulkActions, DeleteAction, DeleteBulkAction, EditAction, ViewAction};
+use halogen::entries::{Infolist, TextEntry};
 use halogen::form::{ContainerSize, DateTimePicker, Flex, Form, Section, Select, TextInput, Textarea, ToggleButtons};
+use halogen::relation_manager::RelationManagers;
 use halogen::table::{SortDirection, Tab, Table, TextColumn};
 use halogen::{Color, HasColor, HasIcon, HasOptions, Icon};
 
 use crate::admin::Department;
-use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped};
+use crate::admin::actions::{MarkAsShipped, MarkSelectedAsShipped, UseCustomerCountry};
+use crate::admin::relation_managers::ItemsRelationManager;
 use crate::models::{Customer, Order, OrderPolicy, OrderStatus};
 
 /// The customers' orders, newest first, which the team ships from the list.
@@ -31,7 +34,10 @@ impl OrderResource {
                     .searchable()
                     .required(),
                 TextInput::new(Order::total).prefix("$").required().min_value(0.0),
-                TextInput::new(Order::shipping_country).required().max_length(100),
+                TextInput::new(Order::shipping_country)
+                    .required()
+                    .max_length(100)
+                    .suffix_action::<UseCustomerCountry>(),
                 DateTimePicker::new(Order::placed_at).required(),
                 Textarea::new(Order::notes).rows(3).column_span_full(),
             )),
@@ -98,10 +104,42 @@ impl OrderResource {
             .default_sort(Order::placed_at, SortDirection::Desc)
     }
 
+    /// The View page reads the order as the form lays it out, beside where it is on its way, with
+    /// what the customer ordered under it.
+    fn infolist(infolist: Infolist<Order>) -> Infolist<Order> {
+        infolist.components((Flex::new().from(ContainerSize::Xl3).schema((
+            Section::new("Order").columns(2).schema((
+                TextEntry::new(Order::number).prefix("#"),
+                TextEntry::relationship(Order::customer, Customer::name).label("Customer"),
+                TextEntry::new(Order::total).money("USD"),
+                TextEntry::new(Order::shipping_country),
+                TextEntry::new(Order::placed_at).label("Placed").date_time(),
+                TextEntry::new(Order::notes).placeholder("No notes").column_span_full(),
+            )),
+            Section::new("Status").without_grow().schema((
+                TextEntry::new(Order::status)
+                    .badge()
+                    .labels(OrderStatus::options())
+                    .colors(OrderStatus::colors()),
+                TextEntry::new(Order::shipped_at)
+                    .label("Shipped")
+                    .since()
+                    .placeholder("Not shipped"),
+            )),
+        )),))
+    }
+
+    fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self> {
+        managers.add::<ItemsRelationManager>()
+    }
+
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions
-            .add::<MarkAsShipped>()
-            .group(ActionGroup::new().add::<EditAction>().add::<DeleteAction>())
+        actions.add::<MarkAsShipped>().group(
+            ActionGroup::new()
+                .add::<ViewAction>()
+                .add::<EditAction>()
+                .add::<DeleteAction>(),
+        )
     }
 
     fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self> {

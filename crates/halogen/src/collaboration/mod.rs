@@ -30,7 +30,7 @@
 //! ```
 //!
 //! Why an HTTP route rather than Reverb's client events, and why the server merges:
-//! `docs/research/collaborative-text-transport-2026-12-08.md`.
+//! `roadmap/research/collaborative-text-transport-2026-12-08.md`.
 
 pub(crate) mod drafts;
 pub(crate) mod sync;

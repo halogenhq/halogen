@@ -1,0 +1,552 @@
+//! The newsroom's MCP server, `/admin/mcp`, as a protected resource, and its OAuth 2.1 server: the
+//! challenges and metadata that lead an AI client to the consent page, where Linh Tran (Admin) connects
+//! Claude to The Forge and later allows its step-up, the code and refresh token exchanges, and the
+//! revocations that stop a client's token at its next call.
+
+use app::admin::profile::ProfilePage;
+use std::time::Duration;
+
+use app::models::{OAuthClient, OAuthToken, Role, User};
+use halogen::ai::oauth::{ACCESS_TOKEN_LIFETIME, OAuthStore, OAuthTokenRow};
+use halogen::ai::{Grant, OAuth};
+use halogen::events::{AiClientAuthorized, AiClientRevoked, AiScopeElevated};
+use halogen::testing::assert_security_event;
+use halogen::testing::prelude::*;
+use laravel::event;
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+
+use crate::support::{ActingAsStaff, forge, staff};
+
+const MCP: &str = "http://localhost/admin/mcp";
+const ISSUER: &str = "http://localhost/admin";
+const ENCODED_ISSUER: &str = "iss=http%3A%2F%2Flocalhost%2Fadmin";
+/// Where the MCP host's local helper takes the user back, as Claude Code's does.
+const CALLBACK: &str = "http://127.0.0.1:3000/callback";
+/// RFC 7636's example verifier, and its `S256` challenge (appendix B).
+const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+
+/// Registers an MCP client that predates metadata documents, and returns its `client_id`.
+async fn register(app: &Application) -> String {
+    let registered = app
+        .post("/admin/oauth/register")
+        .json(json!({ "client_name": "Claude", "redirect_uris": [CALLBACK] }))
+        .await;
+    registered.assert_status(201).assert_header("cache-control", "no-store");
+    registered.json()["client_id"].as_str().unwrap().to_owned()
+}
+
+fn encoded(value: &str) -> String {
+    value.replace(':', "%3A").replace('/', "%2F").replace(' ', "+")
+}
+
+/// The authorization request of `client_id` for `scope`, as the MCP host sends the browser to it.
+fn authorize_url(client_id: &str, scope: &str) -> String {
+    format!(
+        "/admin/oauth/authorize?response_type=code&client_id={client_id}&redirect_uri={}&code_challenge={CHALLENGE}\
+         &code_challenge_method=S256&state=xyz&resource={}&scope={}",
+        encoded(CALLBACK),
+        encoded(MCP),
+        encoded(scope),
+    )
+}
+
+/// The value of `name` in the query of a redirect's location.
+fn param(location: &str, name: &str) -> Option<String> {
+    let query = location.split_once('?')?.1;
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix(&format!("{name}=")))
+        .map(str::to_owned)
+}
+
+/// Linh's answer to the consent page of `page`: Allow, with `scopes` left ticked.
+async fn allow(app: &Application, linh: &User, page: &TestResponse, scopes: &[&str]) -> TestResponse {
+    let request = page.assert_inertia().page().props["request"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    app.post("/admin/oauth/authorize")
+        .acting_as_staff(linh)
+        .with_cookies_from(page)
+        .json(json!({ "request": request, "allow": true, "scopes": scopes, "resources": [] }))
+        .await
+}
+
+/// The code of an answer that sent the browser back to the client.
+fn code_of(answer: &TestResponse) -> String {
+    answer.assert_status(303);
+    let location = answer.header("location").unwrap();
+    assert!(location.starts_with(CALLBACK), "{location}");
+    assert_eq!(param(location, "state").as_deref(), Some("xyz"));
+    assert!(
+        location.contains(ENCODED_ISSUER),
+        "every answer names the issuer: {location}"
+    );
+    param(location, "code").expect("a code")
+}
+
+/// A code for `read` of the client, which Linh allows on the consent page the first time, and which
+/// her consent answers at once afterwards.
+async fn read_code(app: &Application, linh: &User, client_id: &str) -> String {
+    let page = app.get(authorize_url(client_id, "read")).acting_as_staff(linh).await;
+    match page.status().is_redirection() {
+        true => code_of(&page),
+        false => code_of(&allow(app, linh, &page, &["read"]).await),
+    }
+}
+
+/// Exchanges `code` at the token endpoint.
+async fn exchange(app: &Application, client_id: &str, code: &str, verifier: &str) -> TestResponse {
+    app.post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "authorization_code",
+            "client_id": client_id,
+            "code": code,
+            "redirect_uri": CALLBACK,
+            "code_verifier": verifier,
+            "resource": MCP,
+        }))
+        .await
+}
+
+/// Calls the MCP server with `token`.
+async fn call(app: &Application, token: &str) -> TestResponse {
+    app.post("/admin/mcp")
+        .token(token)
+        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list" }))
+        .await
+}
+
+/// Connects a client for `linh` with `scope`, and returns its `client_id` and its token response.
+async fn connect(app: &Application, linh: &User, scope: &str) -> (String, Value) {
+    let client_id = register(app).await;
+    let page = app.get(authorize_url(&client_id, scope)).acting_as_staff(linh).await;
+    let scopes: Vec<String> = scope
+        .split(' ')
+        .map(|scope| scope.split(':').next().unwrap().to_owned())
+        .collect();
+    let scopes: Vec<&str> = scopes.iter().map(String::as_str).collect();
+    let code = code_of(&allow(app, linh, &page, &scopes).await);
+    let tokens = exchange(app, &client_id, &code, VERIFIER).await;
+    tokens.assert_ok();
+    (client_id, tokens.json())
+}
+
+#[laravel::test]
+async fn a_client_without_a_working_credential_gets_the_challenge_never_the_login(
+    app: Application,
+) -> laravel::Result<()> {
+    let editor = staff(Role::Editor).await?;
+    let challenge = |response: &TestResponse| response.header("www-authenticate").unwrap_or_default().to_owned();
+
+    let anonymous = app.post("/admin/mcp").json(json!({})).await;
+    anonymous.assert_status(401);
+    assert_eq!(
+        challenge(&anonymous),
+        "Bearer resource_metadata=\"http://localhost/.well-known/oauth-protected-resource/admin/mcp\", scope=\"read\""
+    );
+
+    let unknown = call(&app, "not-a-token").await;
+    unknown.assert_status(401);
+    assert!(
+        challenge(&unknown).ends_with(", error=\"invalid_token\""),
+        "{}",
+        challenge(&unknown)
+    );
+
+    // The panel's session is no credential of the MCP server's.
+    app.post("/admin/mcp")
+        .acting_as_staff(&editor)
+        .json(json!({}))
+        .await
+        .assert_status(401);
+
+    // A page of another site can't reach the server through a staff member's browser.
+    app.post("/admin/mcp")
+        .header("origin", "https://evil.test")
+        .json(json!({}))
+        .await
+        .assert_status(403);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_metadata_leads_a_client_to_the_authorization_server(app: Application) -> laravel::Result<()> {
+    let resource = app.get("/.well-known/oauth-protected-resource/admin/mcp").await;
+    resource
+        .assert_ok()
+        .assert_json_path("resource", MCP)
+        .assert_json_path("authorization_servers", [ISSUER])
+        .assert_json_path("scopes_supported", ["read", "write", "delete", "actions"])
+        .assert_json_path("bearer_methods_supported", ["header"]);
+
+    let server = app.get("/.well-known/oauth-authorization-server/admin").await;
+    server
+        .assert_ok()
+        .assert_json_path("issuer", ISSUER)
+        .assert_json_path("authorization_endpoint", "http://localhost/admin/oauth/authorize")
+        .assert_json_path("token_endpoint", "http://localhost/admin/oauth/token")
+        .assert_json_path("revocation_endpoint", "http://localhost/admin/oauth/revoke")
+        .assert_json_path("registration_endpoint", "http://localhost/admin/oauth/register")
+        .assert_json_path("code_challenge_methods_supported", ["S256"])
+        .assert_json_path("response_types_supported", ["code"])
+        .assert_json_path("client_id_metadata_document_supported", true)
+        .assert_json_path("authorization_response_iss_parameter_supported", true);
+    Ok(())
+}
+
+#[laravel::test]
+async fn linh_connects_claude_without_delete_and_later_allows_its_step_up(app: Application) -> laravel::Result<()> {
+    let events = event::fake();
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    // Claude asks for Read, Write and Delete on Posts.
+    let page = app
+        .get(authorize_url(&client_id, "read:posts write:posts delete:posts"))
+        .acting_as_staff(&linh)
+        .await;
+    page.assert_ok()
+        .assert_header("x-frame-options", "DENY")
+        .assert_header("cache-control", "no-store");
+    page.assert_halogen()
+        .equals("client.name", "Claude")
+        .equals("client.host", "127.0.0.1")
+        .equals("redirectUri", CALLBACK)
+        .has_count("scopes", 3)
+        .equals("scopes.2.scope", "delete")
+        .equals("selectedResources", ["posts"])
+        .equals("isStepUp", false);
+
+    // She unticks Delete.
+    let code = code_of(&allow(&app, &linh, &page, &["read", "write"]).await);
+    assert_security_event::<AiClientAuthorized>(&events, |event| {
+        event.client == client_id && event.grant.to_string() == "read:posts write:posts" && event.issuer.is_none()
+    });
+    let tokens = exchange(&app, &client_id, &code, VERIFIER).await;
+    tokens
+        .assert_ok()
+        .assert_header("cache-control", "no-store")
+        .assert_json_path("token_type", "Bearer")
+        .assert_json_path("scope", "read:posts write:posts")
+        .assert_json_path("expires_in", 3600);
+    let access_token = tokens.json()["access_token"].as_str().unwrap().to_owned();
+    // The resource server lets the token in, and the server's tools answer from there.
+    call(&app, &access_token).await.assert_status(501);
+
+    // A request within what she allowed goes back with a code at once.
+    let again = app
+        .get(authorize_url(&client_id, "read:posts"))
+        .acting_as_staff(&linh)
+        .await;
+    code_of(&again);
+
+    // Claude's later Publish asks for Actions, and she allows the step-up.
+    let step_up = app
+        .get(authorize_url(&client_id, "read:posts write:posts actions:posts"))
+        .acting_as_staff(&linh)
+        .await;
+    step_up
+        .assert_halogen()
+        .equals("isStepUp", true)
+        .equals("scopes.0.isGranted", true)
+        .equals("scopes.2.scope", "actions")
+        .equals("scopes.2.isGranted", false);
+    let code = code_of(&allow(&app, &linh, &step_up, &["read", "write", "actions"]).await);
+    assert_security_event::<AiScopeElevated>(&events, |event| {
+        event.client == client_id && event.added.to_string() == "actions:posts"
+    });
+    exchange(&app, &client_id, &code, VERIFIER)
+        .await
+        .assert_ok()
+        .assert_json_path("scope", "read:posts write:posts actions:posts");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_denied_or_untrusted_request_issues_no_code(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+
+    let page = app.get(authorize_url(&client_id, "read")).acting_as_staff(&linh).await;
+    let request = page.assert_inertia().page().props["request"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let denied = app
+        .post("/admin/oauth/authorize")
+        .acting_as_staff(&linh)
+        .with_cookies_from(&page)
+        .json(json!({ "request": request, "allow": false }))
+        .await;
+    denied.assert_status(303);
+    let location = denied.header("location").unwrap();
+    assert_eq!(param(location, "error").as_deref(), Some("access_denied"));
+    assert!(param(location, "code").is_none());
+    // The pending request is answered once.
+    app.post("/admin/oauth/authorize")
+        .acting_as_staff(&linh)
+        .with_cookies_from(&denied)
+        .json(json!({ "request": request, "allow": true, "scopes": ["read"] }))
+        .await
+        .assert_status(400);
+
+    // A redirect URI that the client didn't register never receives the user.
+    let foreign = authorize_url(&client_id, "read").replace(&encoded(CALLBACK), &encoded("https://evil.test/callback"));
+    let refused = app.get(foreign).acting_as_staff(&linh).await;
+    refused.assert_status(400);
+    refused.assert_header_missing("location");
+    app.get(authorize_url("unknown-client", "read"))
+        .acting_as_staff(&linh)
+        .await
+        .assert_status(400);
+
+    // Any other mistake goes back to the client with its error.
+    let without_resource = authorize_url(&client_id, "read").replace(&format!("&resource={}", encoded(MCP)), "");
+    let response = app.get(without_resource).acting_as_staff(&linh).await;
+    assert_eq!(
+        param(response.header("location").unwrap(), "error").as_deref(),
+        Some("invalid_target")
+    );
+    let offline = app
+        .get(authorize_url(&client_id, "read offline_access"))
+        .acting_as_staff(&linh)
+        .await;
+    assert_eq!(
+        param(offline.header("location").unwrap(), "error").as_deref(),
+        Some("invalid_scope")
+    );
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_code_works_once_and_only_with_its_verifier(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let first = read_code(&app, &linh, &client_id).await;
+    exchange(
+        &app,
+        &client_id,
+        &first,
+        "a-verifier-that-is-long-enough-but-not-the-right-one-at-all",
+    )
+    .await
+    .assert_status(400)
+    .assert_json_path("error", "invalid_grant");
+
+    let second = read_code(&app, &linh, &client_id).await;
+    exchange(&app, &client_id, &second, VERIFIER).await.assert_ok();
+    exchange(&app, &client_id, &second, VERIFIER)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+
+    let other_client = register(&app).await;
+    let third = read_code(&app, &linh, &client_id).await;
+    exchange(&app, &other_client, &third, VERIFIER)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+
+    app.post("/admin/oauth/token")
+        .form(json!({ "grant_type": "password", "client_id": client_id, "username": "x", "password": "y" }))
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "unsupported_grant_type");
+    app.post("/admin/oauth/token")
+        .form(json!({ "grant_type": "client_credentials", "client_id": "unknown-client" }))
+        .await
+        .assert_status(401)
+        .assert_json_path("error", "invalid_client");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refresh_token_rotates_and_a_replayed_one_revokes_the_client(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    let refresh = |token: &str| {
+        app.post("/admin/oauth/token").form(json!({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": token,
+            "resource": MCP,
+        }))
+    };
+    let first_refresh = tokens["refresh_token"].as_str().unwrap();
+
+    let rotated = refresh(first_refresh).await;
+    rotated.assert_ok().assert_json_path("scope", "read");
+    let rotated = rotated.json();
+    assert_ne!(rotated["refresh_token"], tokens["refresh_token"]);
+    let access_token = rotated["access_token"].as_str().unwrap();
+    call(&app, access_token).await.assert_status(501);
+
+    // The old refresh token, used again, is a stolen one: every token of the client stops.
+    refresh(first_refresh)
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+    call(&app, access_token).await.assert_status(401);
+    refresh(rotated["refresh_token"].as_str().unwrap())
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_grant");
+
+    // A refresh never widens the grant.
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    app.post("/admin/oauth/token")
+        .form(json!({
+            "grant_type": "refresh_token",
+            "client_id": client_id,
+            "refresh_token": tokens["refresh_token"],
+            "resource": MCP,
+            "scope": "read write",
+        }))
+        .await
+        .assert_status(400)
+        .assert_json_path("error", "invalid_scope");
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_refresh_token_replayed_while_it_rotates_leaves_no_replacement_active(
+    app: Application,
+) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    let original = OAuthToken::first_where(OAuthToken::user_id.eq(linh.id))
+        .await?
+        .expect("the token that the code gave");
+    let rotated = Notify::new();
+
+    // One request rotates the refresh token and holds its transaction open, its replacement stored,
+    // while the same refresh token comes again.
+    let rotation = laravel::db::transaction(async |_| {
+        let replacement = OAuthTokenRow {
+            client: original.oauth_client_id.to_string(),
+            token_hash: "a".repeat(64),
+            refresh_token_hash: Some("b".repeat(64)),
+            grant: original.scopes.0.clone(),
+            resource: MCP.to_owned(),
+            expires_at: laravel::now().timestamp() + ACCESS_TOKEN_LIFETIME,
+            refresh_expires_at: None,
+        };
+        let replacement = <OAuthClient as OAuthStore<User>>::rotate_token(&original.id.to_string(), &linh, replacement)
+            .await?
+            .expect("the first rotation");
+        rotated.notify_one();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        Ok(replacement)
+    });
+    let replay = async {
+        rotated.notified().await;
+        app.post("/admin/oauth/token")
+            .form(json!({
+                "grant_type": "refresh_token",
+                "client_id": client_id,
+                "refresh_token": tokens["refresh_token"],
+                "resource": MCP,
+            }))
+            .await
+    };
+    let (replacement, replay) = tokio::join!(rotation, replay);
+
+    replay.assert_status(400).assert_json_path("error", "invalid_grant");
+    replacement?;
+    let replacement = OAuthToken::first_where(OAuthToken::token_hash.eq("a".repeat(64)))
+        .await?
+        .expect("the replacement's row");
+    assert!(
+        replacement.revoked_at.is_some(),
+        "the replay revokes the replacement that the rotation stored"
+    );
+    call(&app, tokens["access_token"].as_str().unwrap())
+        .await
+        .assert_status(401);
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_issued_for_another_resource_is_refused(app: Application) -> laravel::Result<()> {
+    let linh = staff(Role::Admin).await?;
+    let client_id = register(&app).await;
+    let client = <OAuthClient as OAuthStore<User>>::client(&client_id).await?.unwrap();
+
+    let oauth = OAuth::<User>::of::<OAuthClient>();
+    let foreign = oauth
+        .issue(
+            &linh,
+            &client,
+            "read".parse::<Grant>().unwrap(),
+            "https://other.test/mcp",
+            true,
+        )
+        .await?;
+    let foreign = serde_json::to_value(&foreign)?;
+    call(&app, foreign["access_token"].as_str().unwrap())
+        .await
+        .assert_status(401);
+
+    let own = oauth
+        .issue(&linh, &client, "read".parse::<Grant>().unwrap(), MCP, true)
+        .await?;
+    let own = serde_json::to_value(&own)?;
+    assert!(own.get("refresh_token").is_none());
+    call(&app, own["access_token"].as_str().unwrap())
+        .await
+        .assert_status(501);
+    Ok(())
+}
+
+#[laravel::test]
+async fn revoking_a_connection_or_a_token_stops_it_at_the_next_call(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let events = event::fake();
+    let linh = staff(Role::Admin).await?;
+    let oauth = OAuth::<User>::of::<OAuthClient>();
+
+    // Linh revokes Claude from her profile: its consent and its tokens go.
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    let access_token = tokens["access_token"].as_str().unwrap();
+    call(&app, access_token).await.assert_status(501);
+    let access = app
+        .halogen()
+        .tenant(&forge)
+        .page::<ProfilePage>()
+        .acting_as_staff(&linh)
+        .await
+        .assert_halogen()
+        .ai_access()
+        .expect("the profile shows the AI access");
+    let claude = access.clients.first().expect("the profile lists the client");
+    assert_eq!(claude.name, "Claude");
+    assert_eq!(claude.host.as_deref(), Some("127.0.0.1"));
+    assert_eq!(claude.grant.scopes, ["read"]);
+    app.delete(format!("{}/{}", access.clients_url.unwrap(), claude.id))
+        .acting_as_staff(&linh)
+        .from("http://localhost/admin/forge/profile")
+        .await
+        .assert_redirect_back();
+    assert_security_event::<AiClientRevoked>(&events, |event| {
+        event.client == client_id && event.actor == json!(linh.id) && event.user == json!(linh.id)
+    });
+    call(&app, access_token).await.assert_status(401);
+    assert!(oauth.connected_clients(&linh).await?.is_empty());
+
+    // A client revokes its own token (RFC 7009), and an unknown one changes nothing.
+    let (client_id, tokens) = connect(&app, &linh, "read").await;
+    let access_token = tokens["access_token"].as_str().unwrap();
+    for token in [access_token, "unknown-token"] {
+        app.post("/admin/oauth/revoke")
+            .form(json!({ "client_id": client_id, "token": token }))
+            .await
+            .assert_ok();
+    }
+    call(&app, access_token).await.assert_status(401);
+    Ok(())
+}

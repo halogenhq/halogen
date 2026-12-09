@@ -107,6 +107,11 @@
             "types": "./dist/tenant-menu.d.ts",
             "import": "./dist/tenant-menu.js"
         },
+        "./number-input": {
+            "@halogenhq/source": "./src/number-input.ts",
+            "types": "./dist/number-input.d.ts",
+            "import": "./dist/number-input.js"
+        },
         "./collaboration": {
             "@halogenhq/source": "./src/collaboration/index.ts",
             "types": "./dist/collaboration/index.d.ts",

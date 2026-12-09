@@ -38,7 +38,7 @@ function Calendar({
                 "z-10 size-(--cell-size) p-0 select-none data-disabled:opacity-50"
               )}
             >
-              <ChevronLeftIcon className="size-4" />
+              <ChevronLeftIcon className="rtl:rotate-180 size-4" />
             </CalendarPrimitive.CalendarPrevious>
             <CalendarPrimitive.CalendarNext
               className={cn(
@@ -46,7 +46,7 @@ function Calendar({
                 "z-10 size-(--cell-size) p-0 select-none data-disabled:opacity-50"
               )}
             >
-              <ChevronRightIcon className="size-4" />
+              <ChevronRightIcon className="rtl:rotate-180 size-4" />
             </CalendarPrimitive.CalendarNext>
           </div>
           {Array.from({ length: months }, (_, offset) => (
@@ -141,7 +141,7 @@ function CalendarDropdown({ kind }: { kind: "month" | "year" }) {
           <select {...props} />
           <span
             aria-hidden="true"
-            className="flex h-6 items-center gap-1 rounded-(--cell-radius) pr-1 pl-1.5 text-sm font-medium select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground"
+            className="flex h-6 items-center gap-1 rounded-(--cell-radius) pe-1 ps-1.5 text-sm font-medium select-none [&>svg]:size-3.5 [&>svg]:text-muted-foreground"
           >
             {state.options.find((option) => option.value === state.value)
               ?.label ?? state.value}
@@ -162,11 +162,11 @@ function CalendarDay({
     <CalendarPrimitive.CalendarDay
       className={cn(
         "group/day relative aspect-square h-full w-full rounded-(--cell-radius) p-0 text-center outline-none select-none",
-        "[&:first-child[data-selected]>span]:rounded-l-(--cell-radius) [&:last-child[data-selected]>span]:rounded-r-(--cell-radius)",
+        "[&:first-child[data-selected]>span]:rounded-s-(--cell-radius) [&:last-child[data-selected]>span]:rounded-e-(--cell-radius)",
         "data-today:rounded-(--cell-radius) data-today:bg-muted data-today:text-foreground data-today:data-[selected]:rounded-none",
-        "data-range-start:isolate data-range-start:z-0 data-range-start:rounded-l-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:right-0 data-range-start:after:w-4 data-range-start:after:bg-muted",
+        "data-range-start:isolate data-range-start:z-0 data-range-start:rounded-s-(--cell-radius) data-range-start:bg-muted data-range-start:after:absolute data-range-start:after:inset-y-0 data-range-start:after:end-0 data-range-start:after:w-4 data-range-start:after:bg-muted",
         "data-range-middle:rounded-none",
-        "data-range-end:isolate data-range-end:z-0 data-range-end:rounded-r-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:left-0 data-range-end:after:w-4 data-range-end:after:bg-muted",
+        "data-range-end:isolate data-range-end:z-0 data-range-end:rounded-e-(--cell-radius) data-range-end:bg-muted data-range-end:after:absolute data-range-end:after:inset-y-0 data-range-end:after:start-0 data-range-end:after:w-4 data-range-end:after:bg-muted",
         "data-outside:text-muted-foreground",
         "data-unavailable:line-through data-disabled:text-muted-foreground data-disabled:opacity-50",
         className
@@ -185,7 +185,7 @@ function CalendarDay({
             data-range-middle={isMiddle}
             className={cn(
               buttonVariants({ variant: "ghost", size: "icon" }),
-              "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-focus-visible/day:relative group-focus-visible/day:z-10 group-focus-visible/day:border-ring group-focus-visible/day:ring-[3px] group-focus-visible/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-r-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-l-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70"
+              "relative isolate z-10 flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 border-0 leading-none font-normal group-focus-visible/day:relative group-focus-visible/day:z-10 group-focus-visible/day:border-ring group-focus-visible/day:ring-[3px] group-focus-visible/day:ring-ring/50 data-[range-end=true]:rounded-(--cell-radius) data-[range-end=true]:rounded-e-(--cell-radius) data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-muted data-[range-middle=true]:text-foreground data-[range-start=true]:rounded-(--cell-radius) data-[range-start=true]:rounded-s-(--cell-radius) data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground dark:hover:text-foreground [&>span]:text-xs [&>span]:opacity-70"
             )}
           >
             {typeof children === "function"

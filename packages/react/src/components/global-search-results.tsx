@@ -39,7 +39,11 @@ export function GlobalSearchResults({
                             onSelect={() => visit(action.url, action.shouldOpenUrlInNewTab)}
                             className="ps-8"
                         >
-                            {action.shouldOpenUrlInNewTab ? <ExternalLinkIcon /> : <CornerDownRightIcon />}
+                            {action.shouldOpenUrlInNewTab ? (
+                                <ExternalLinkIcon />
+                            ) : (
+                                <CornerDownRightIcon className="rtl:rotate-180" />
+                            )}
                             <span className="min-w-0 flex-1 truncate">{action.label}</span>
                         </CommandItem>
                     )),

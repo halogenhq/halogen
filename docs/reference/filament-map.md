@@ -1,0 +1,321 @@
+---
+title: Filament to Halogen
+description: The full map from Filament 6's classes, methods, concepts and commands to Halogen's, with what Halogen doesn't have and what only Halogen has.
+type: reference
+related:
+  - getting-started/coming-from-filament
+  - reference/glossary
+  - getting-started/coding-agents
+  - reference/commands
+filament: Panel
+---
+
+Halogen reuses Filament 6's names for the concepts both share and writes them the Rust way. This page maps one to the other, area by area, over Shop's models. Port what the PHP means rather than how it's spelled: [Halogen for Filament developers](../getting-started/coming-from-filament.md) explains the differences that matter, and each Halogen name's reference page has the details.
+
+## The rules of the translation
+
+| Filament 6 | Halogen |
+|---|---|
+| `TextInput::make('name')` | `TextInput::new(Product::name)`: constructors are `new`, columns are typed |
+| `->maxLength(255)` | `.max_length(255)`: methods are snake case |
+| `->label('SKU')` | `.label("SKU")`: labels are builder options |
+| `->components([...])`, `->schema([...])` | `.components((...))`, `.schema((...))`: a tuple, so one list mixes types. One item is `(item,)`. |
+| `'customer.name'` | `TextColumn::relationship(Order::customer, Customer::name)`: relations are typed too |
+| `Action::make('ship')` | `MarkAsShipped`, a type that implements `Action<OrderResource>` |
+| `callAction('ship')` | `call_action::<OrderResource, MarkAsShipped>(..)`: actions are named by type |
+| `fn (Get $get) => $get('featured')` | `field(Product::featured).is_true()`: a typed condition, not a closure |
+| `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
+| A string `ExportFormat`, a heroicon name | Enums: `ExportFormat::Csv`, `Icon::ShoppingCart` |
+
+Every model a resource names needs one `halogen::columns!(Product);` line after its `#[model]` struct.
+
+## Commands
+
+| Filament 6 | Halogen |
+|---|---|
+| `php artisan filament:install --panels` | `laravel halogen:install` |
+| `make:filament-user` | `make:halogen-user`, which `halogen:install` writes into your app |
+| `make:filament-resource Product --generate` | `make:halogen-resource Product --generate` |
+| `make:filament-resource Category --simple` | `make:halogen-resource Category --simple` |
+| `make:filament-relation-manager CustomerResource orders number` | `make:halogen-relation-manager Customer orders` |
+| `make:filament-page` | `make:halogen-page`, with `--form`, `--read-only`, `--custom`, `--profile`, `--registration`, `--tenant-registration` or `--tenant-profile` |
+| `make:filament-widget` | `make:halogen-widget`, with `--stats`, `--chart` or `--table --resource OrderResource` |
+| `make:filament-cluster` | `make:halogen-cluster` |
+| `make:filament-exporter`, `make:filament-importer` | `make:halogen-exporter`, `make:halogen-importer` |
+| `make:filament-panel` | `make:halogen-panel` |
+| `make:filament-theme` | `make:halogen-theme` |
+| `make:filament-form-field`, `make:filament-table-column`, `make:filament-infolist-entry` | `make:halogen-component`, with `--column` or `--entry` |
+| A plugin's skeleton | `make:halogen-plugin`, with `--crate` |
+| Publishing stubs | `halogen:stubs` |
+| `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `cargo update -p halogen -p halogen-react` upgrades. |
+| `filament:check-translations` | The boot check: application catalogs need every key in each panel locale; Halogen translations reject unknown keys and fall back to English for omitted keys |
+
+See [Console commands](commands.md).
+
+## Panels
+
+| Filament 6 | Halogen |
+|---|---|
+| `class AdminPanelProvider extends PanelProvider` | `pub fn panel() -> Panel<User>`, registered with `providers.add(admin::panel())` |
+| `$panel->path('admin')` | `.path("/admin")`, the default |
+| `->login()`, `->passwordReset()`, `->emailVerification()`, `->profile()` | A login page by default, which `.login::<P>()` replaces and `.without_login()` removes; `.password_reset()`, `.email_verification()`, `.profile::<EditProfile>()` |
+| `->registration()` | `.registration::<..>()` |
+| `->resources([...])`, `->pages([...])` | `.resource::<OrderResource>()`, `.page::<StoreSettingsPage>()`, one call each |
+| `->plugin(...)` | `.plugin::<Reviews>()` |
+| A second `PanelProvider` with `->id('wholesale')` | A `PanelId` type and `.id::<Wholesale>()`, a `Panel<User, Wholesale>` |
+| `->domain('wholesale.example.com')` | `.domain("wholesale.example.com")` |
+| `Filament::getCurrentPanel()->getId() === 'wholesale'` | `halogen::is_panel::<Wholesale>()` |
+| `canAccessPanel()` on the user | The policy method that `Panel::new(AdminPolicy::view_panel)` takes |
+| `->spa()` | Halogen's only mode: the panel is one Inertia app |
+| `->colors(['primary' => Color::Indigo])` | `.colors(Colors::new().primary("#3654d5"))`, any opaque CSS color |
+| `->brandLogo()`, `->darkModeBrandLogo()`, `->brandLogoHeight()`, `->favicon()`, `->brandName()` | `.brand_logo(..)`, `.dark_mode_brand_logo(..)`, `.brand_logo_height(..)`, `.favicon(..)`, `.brand_name(..)` |
+| `->font('Inter')` | `.font(Font::new("Inter").url(".."))` |
+| `->viteTheme(..)` | `.theme("/build/halogen/theme.css")`, which `make:halogen-theme` adds |
+| `->navigationGroups([...])` | `.navigation_groups([NavigationGroup::new(Department::Sales).icon(Icon::ShoppingCart)])`, a group named by an enum's value |
+| `NavigationItem::make(..)->url(..)` | `.navigation_item(NavigationItem::new("Storefront").url(..))` |
+| `->navigation(fn (NavigationBuilder $b) => ..)` | `.navigation_using(\|builder, user: &User\| ..)` |
+| `->topNavigation()`, `->topbar(false)`, `->navigation(false)` | `.top_navigation()`, `.without_topbar()`, `.without_navigation()` |
+| `->userMenuItems([...])` | `.user_menu_items([..])`, with links and typed actions |
+| `->sidebarCollapsibleOnDesktop()`, `->sidebarWidth(..)` | `.sidebar(Sidebar::new()..)` |
+| `->maxContentWidth(..)` | `max_content_width = ..` on `#[halogen::resource]`, or the page's width |
+| `->unsavedChangesAlerts()` | `.unsaved_changes_alerts()` |
+| `->databaseTransactions()` | `.database_transactions()` |
+| `->databaseNotifications()` | `.database_notifications::<DatabaseNotification>()`, over the model `halogen:install --notifications` writes |
+| `->globalSearch(false)`, `->globalSearchKeyBindings([..])` | `.without_global_search()`, `.global_search_key_bindings([KeyBinding::primary(Key::K)])` |
+| `->renderHook(PanelsRenderHook::SIDEBAR_NAV_END, ..)` | `.render_hook::<C>(RenderHook::SidebarNavEnd, props)` |
+| `FilamentAsset::register([Js::make(..)])` | `.asset_module(AssetModule::new::<React>("/build/halogen-extensions.js"))` |
+| `FilamentIcon::register([..])` | `.icons([(IconAlias::TablesSearchField, Icon::TextSearch)])` |
+| `->multiFactorAuthentication([..])` | `.multi_factor_authentication(MultiFactorAuthentication::new().app(..).email(..).passkeys(..))` |
+| `->broadcasting()` | `.broadcasting()`, over Reverb |
+| `FilamentTimezone::set(..)` | `.timezone("Asia/Ho_Chi_Minh")`, or `.timezone_using(\|user: &User\| ..)` |
+
+See [Panels](../panels/index.md).
+
+## Tenancy
+
+| Filament 6 | Halogen |
+|---|---|
+| `->tenant(Team::class, slugAttribute: 'slug')` | `.tenant::<Store>()` and `.tenant_slug_attribute(Store::slug)` |
+| `HasTenants`, `getTenants()`, `canAccessTenant()`, `HasDefaultTenant` | `impl HasTenants<Store> for User`, with `tenants`, `can_access_tenant` and `default_tenant` |
+| `HasName`, `HasAvatar` on the tenant | `impl Tenant for Store`, with `name` and `avatar_url` |
+| `Filament::getTenant()` | `halogen::tenancy::key::<Store>()?` |
+| `->tenantRoutePrefix(..)`, `->tenantMiddleware([..])` | `.tenant_route_prefix(..)`, `.tenant_middleware(..)` |
+| `->tenantDomain('{tenant:slug}.example.com')` | `.tenant_domain("{tenant}.example.com")` |
+| `->tenantRegistration(..)`, `->tenantProfile(..)` | `.tenant_registration::<P>()`, `.tenant_profile::<P>()` |
+| `->tenantBillingProvider(..)`, `->requiresTenantSubscription()` | `.tenant_billing_provider(provider)`, `.requires_tenant_subscription()` |
+| `$tenantOwnershipRelationshipName`, `$isScopedToTenant = false` | `tenant = Store, tenant_ownership_relationship = Order::store_id`, or `without_tenant_scope`, on `#[halogen::resource]`. The boot refuses a resource that says neither. |
+
+See [Multi-tenancy](../panels/tenancy.md).
+
+## Resources
+
+| Filament 6 | Halogen |
+|---|---|
+| `class OrderResource extends Resource` with `$model` | `#[halogen::resource(model = Order, policy = OrderPolicy)] impl OrderResource { .. }` |
+| `$recordTitleAttribute`, `$navigationIcon`, `$navigationGroup`, `$navigationSort`, `$slug`, `$modelLabel`, `$pluralModelLabel` | `record_title_attribute = Order::number`, `navigation_icon = Icon::ShoppingCart`, `navigation_group = Department::Sales`, `navigation_sort = 1`, `slug = ".."`, `model_label = ".."`, `plural_model_label = ".."` |
+| `form(Schema $schema)` | `fn form(form: Form<Order>) -> Form<Order>` |
+| `table(Table $table)` | `fn table(table: Table<Order>) -> Table<Order>` |
+| `infolist(Schema $schema)` | `fn infolist(infolist: Infolist<Order>) -> Infolist<Order>` |
+| `getEloquentQuery()` | `fn query(query: Builder<Order>, user: &User) -> Builder<Order>`, which bounds every read and write |
+| `getRelations()` | `fn relation_managers(managers: RelationManagers<Self>) -> RelationManagers<Self>` |
+| `getPages()` with `ListRecords`, `CreateRecord`, `EditRecord`, `ViewRecord` | Generated by the macro: list, create, edit and View pages |
+| `ManageRecords` (a simple resource) | `simple` in the attribute: the list creates and edits in modals at `?create=1` and `?edit={key}` |
+| `beforeCreate()`, `afterCreate()`, `beforeSave()`, `afterSave()` | `before_create`, `after_create`, `before_save`, `after_save`, `before_delete`, `after_delete` in the `impl` |
+| `mutateFormDataBeforeCreate()`, `mutateFormDataBeforeSave()`, `mutateFormDataBeforeFill()` | `mutate_before_create`, `mutate_before_save`, `mutate_before_fill`, over a typed `FormData<Order>` |
+| `handleRecordCreation()`, `handleRecordUpdate()` | `create_using`, `save_using`, `delete_using` |
+| `getRedirectUrl()`, `getCreatedNotification()` | `fn create_page_redirect`, `fn edit_page_redirect`, `fn created_notification`, `fn saved_notification` |
+| `->resourceCreatePageRedirect('index')` | `.resource_create_page_redirect(RedirectPage::Index)` on the panel |
+| `EditRecord::stickyFormActions()` | The default; `without_sticky_form_actions` turns it off, `autosave = Duration::from_secs(5)` saves by itself |
+| `OrderResource::getUrl('edit', ['record' => $order])` | `OrderResource::url(ResourcePage::Edit(&order.number))` |
+| `CreateAction::make()->fillForm([..])` as a link | `OrderResource::create_url_with(\|data\| data.set(Order::customer_id, customer.id))` |
+| `getHeaderWidgets()`, `getFooterWidgets()` on a page | `fn header_widgets`, `fn footer_widgets`, on all three pages unless placed with `on(WidgetPage::Index)` |
+| `getGloballySearchableAttributes()`, `getGlobalSearchResultDetails()` | `globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]`, `fn global_search_result_details` |
+| `getRecordSubNavigation()` | `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` |
+| A custom page with `InteractsWithRecord` | `#[halogen::page(resource = OrderResource, record, title = "Packing slip")]`, a record page |
+| `ManageRelatedRecords` | `SubNavigation::relation::<ItemsRelationManager>()`, a relation page |
+| `$parentResource` | `parent = OrderResource, parent_relationship = OrderItem::order` |
+| `$cluster = CatalogCluster::class` | `cluster = CatalogCluster`, on a `#[halogen::cluster(..)] pub struct CatalogCluster;` |
+| `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `soft_deletes = Order::deleted_at` over an `Option<Timestamp>` |
+| `restore()`, `forceDelete()` on the policy | `restore(user, record)`, `force_delete(user, record)`, required with `soft_deletes` |
+
+See [Resources](../resources/index.md) and [`#[halogen::resource]`](../resources/resource-attribute.md).
+
+## Forms
+
+| Filament 6 | Halogen |
+|---|---|
+| `TextInput::make('sku')->required()->maxLength(32)` | `TextInput::new(Product::sku).required().max_length(32)` |
+| `->email()`, `->tel()`, `->password()->revealable()` | `.email()`, `.tel()`, `.password().revealable()` |
+| `->prefix('$')`, `->suffix('units')`, `->mask(RawJs::make(..))` | `.prefix("$")`, `.suffix("units")`, `.mask(Money { .. })` |
+| `Select::make('customer_id')->relationship('customer', 'name')` | `Select::relationship(Order::customer_id, Customer::name)` |
+| `->searchable()->preload()`, `->createOptionForm([..])` | `.searchable().preload()`, `.create_option_form()`, which opens the related resource's form |
+| `Select::make('status')->options(OrderStatus::class)` | `Select::new(Order::status).enum_options()` |
+| A tree select over `parent_id` | `Select::tree(Product::category_id, Category::name, Category::parent_id)` |
+| `Toggle`, `Checkbox`, `Radio`, `ToggleButtons`, `CheckboxList` | The same names, with `new` |
+| `DatePicker`, `DateTimePicker`, `TimePicker` | `DatePicker`, `DateTimePicker`, `TimePicker`, which draw their own calendar unless `.native()` |
+| `Textarea`, `RichEditor`, `MarkdownEditor`, `CodeEditor` | The same names. `RichEditor` writes HTML, or TipTap JSON on a `Value` column. |
+| `FileUpload::make('images')->image()->multiple()->reorderable()` | `FileUpload::new(Product::images).image().reorderable()`, several files on a list column |
+| `TagsInput`, `KeyValue`, `ColorPicker`, `Slider`, `Hidden` | The same names |
+| `Repeater::make('items')->relationship()` | `Repeater::has_many(Order::items)` |
+| `Repeater::make(..)->schema([..])` over JSON | `Repeater::new(column).schema(\|item: Form<T>\| ..)` over a `Json<Vec<T>>` whose `T` derives `halogen::Input` |
+| `Builder::make(..)->blocks([..])` | `Builder::new(column).block(..)` over an enum that derives `halogen::Blocks` |
+| `Hidden::make('user_id')->default(auth()->id())` | `Hidden::fill_on_create(column, \|user: &User\| user.id)`, which the server writes on create whatever the input holds |
+| `->visible(fn (Get $get) => $get('featured'))` | `.visible_when(field(Product::featured).is_true())` |
+| `->hiddenOn(Operation::Edit)`, `->disabledOn(..)` | `.hidden_on(Operation::Edit)`, `.disabled_on(..)` |
+| `->live()->afterStateUpdated(fn (Set $set) => ..)` | `.after_state_updated(f)`, where `f` reads and writes a `FormState<Order>` on the server |
+| `->live(onBlur: true)`, `->live(debounce: 500)` | `.live_on_blur()`, `.live_debounced(Duration::from_millis(500))` |
+| `->suffixAction(Action::make('generate')..)` | `.suffix_action::<GenerateSku>()`, a `FormAction` type |
+| `->unique(ignoreRecord: true)` | `.unique()`, which ignores the edited record |
+| `->rules([..])`, `->regex(..)` | Typed rules: `.regex(..)`, `.min_length(..)`, and `fn rules` in the resource |
+| `Section`, `Fieldset`, `Grid`, `Group`, `Tabs`, `Wizard`, `Flex`, `FusedGroup` | The same names, with `new` |
+| `->columns(['sm' => 2])`, `->columnSpan(['md' => 2])` | `.columns(2)` or `Responsive::new(1).at(ContainerSize::Sm, 2)`, measured on the container, not the window |
+| `__('shop.sku')` as a label | `.label(ShopText::Sku)`, a key of a catalog enum |
+| A `JsField` or a custom field's view | A `CustomField` type and your component, registered with `registerHalogenComponent` or as a custom element |
+
+See [Forms](../forms/index.md).
+
+## Tables
+
+| Filament 6 | Halogen |
+|---|---|
+| `TextColumn::make('number')->searchable()->sortable()` | `TextColumn::new(Order::number).searchable().sortable()` |
+| `TextColumn::make('customer.name')` | `TextColumn::relationship(Order::customer, Customer::name)` |
+| `->badge()->color(..)->icon(..)` | `.badge().labels(OrderStatus::options()).colors(OrderStatus::colors())`, from the enum's derives, and `.icon_using(\|order: &Order\| Some(order.status.icon()))` |
+| `->money('usd')`, `->dateTime()`, `->since()` | `.money("USD")`, `.date_time()`, `.since()` |
+| `->counts('items')` | `TextColumn::count(Order::items)` |
+| `->color(fn (Order $record) => ..)`, `->description(fn ..)` | `.color_using(\|order: &Order\| ..)`, `.description_using(..)`, run on the server per row |
+| `IconColumn`, `ImageColumn`, `ColorColumn` | The same names |
+| `ToggleColumn`, `CheckboxColumn`, `SelectColumn`, `TextInputColumn` | The same names, writing through the form field of their name |
+| `->searchable(isIndividual: true)` | `.searchable_individually()`, read from `search_columns[col]` |
+| `->searchUsing(..)`, Scout | `.search_mode(SearchMode::FullText)`, `Trigram` or `Engine`, or `.search_using("name")` with a `#[search("name")]` method |
+| `->defaultSort('placed_at', 'desc')` | `.default_sort_by([Sort::desc(Order::placed_at)])` |
+| `->sortable(query: fn ..)` | `Sort::using("name", ..)` with a `#[sort("name")]` method |
+| `->groups([Group::make('status')])`, `->defaultGroup(..)` | `.groups((Group::new(Order::status).labels(OrderStatus::options()),))`, `.default_group(..)` |
+| `getTabs()` with `Tab::make()->modifyQueryUsing(..)->badge(..)` | `.tabs([Tab::new("pending").filter(Order::status, OrderStatus::Pending).badge_count()])`, or `.query("name")` with a `#[tab("name")]` method |
+| `->paginated([10, 25, 50])`, `->paginationMode(PaginationMode::Cursor)` | `.paginated([10, 25, 50])`, `.cursor_paginate()`, `.simple_paginate()` |
+| `->maxSelectableRecords(..)`, `->selectCurrentPageOnly()` | `.max_selectable_records(..)`, 1,000 unless set; `.select_current_page_only()` |
+| `->poll('10s')` | `.poll(Duration::from_secs(10))` |
+| `->recordUrl(null)`, `->recordClasses(..)`, `->striped()` | `.without_record_url()`, `.record_color(\|order: &Order\| ..)`, `.striped()` |
+| `->stackedOnMobile()` | The default: cards on phones |
+| `->persistFiltersInSession()` and siblings | The default: the browser remembers each user's last query |
+| `->records(fn () => ..)` from an API | A `TableSource` with a `#[derive(halogen::Row)]` struct |
+| `->reorderable('sort')` | `Table::reorderable(column)`, authorized by the policy's `reorder` |
+| `->summarize([Sum::make(), Average::make()])` | `.summarize([Sum::new(), Average::new()])` on a number column |
+
+See [Tables](../tables/index.md).
+
+## Filters
+
+| Filament 6 | Halogen |
+|---|---|
+| `TernaryFilter::make('featured')` | `TernaryFilter::new(Product::featured)` |
+| `SelectFilter::make('status')->options(..)` | `SelectFilter::new(Product::status).options(ProductStatus::options())` |
+| `SelectFilter::make('category')->relationship('category', 'name')` | `SelectFilter::relationship(Product::category, Category::name)` |
+| A date range built from `DatePicker`s | `DateFilter::new(Order::placed_at)` |
+| `TrashedFilter::make()` | `TrashedFilter::new()` |
+| `Filter::make('low_stock')->query(fn ..)` | `QueryFilter::new("low_stock")` with a `#[filter("low_stock")]` method |
+| `QueryBuilder::make()->constraints([..])` | `QueryBuilder::new().constraints((TextConstraint::new(..), NumberConstraint::new(..)))` |
+| `->filtersLayout(FiltersLayout::AboveContent)`, `->deferFilters()` | `.filters_layout(FiltersLayout::AboveContent)`; filters wait for Apply by default |
+
+See [Filters](../tables/filters.md).
+
+## Infolists
+
+| Filament 6 | Halogen |
+|---|---|
+| `TextEntry::make('total')->money('usd')` | `TextEntry::new(Order::total).money("USD")` |
+| `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
+| `->visible(fn (Order $record) => ..)` | `.visible(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
+
+See [Infolists](../infolists/index.md).
+
+## Actions
+
+| Filament 6 | Halogen |
+|---|---|
+| `Action::make('ship')->action(fn (Order $record) => ..)` | `#[derive(Action)] struct MarkAsShipped;` with `impl Action<OrderResource>`: `definition`, `authorize`, `handle` |
+| `->schema([..])` on an action | `type Input = ShipInput;`, a struct that derives `halogen::Input`, laid out by `.schema((..))` |
+| `->recordActions([..])`, `->toolbarActions([..])` | `fn record_actions(actions: Actions<Self>) -> Actions<Self>`, `fn toolbar_actions(actions: BulkActions<Self>) -> BulkActions<Self>` |
+| `getHeaderActions()` on each page | `fn index_header_actions`, `create_header_actions`, `edit_header_actions`, `view_header_actions` |
+| `BulkAction::make(..)->action(fn (Collection $records) => ..)` | `impl BulkAction<OrderResource>`, whose `handle` takes one record; `BulkCollectionAction` for all at once |
+| A header action with no record | `impl ResourceAction<OrderResource>` |
+| `->requiresConfirmation()`, `->modalHeading(..)` | `.requires_confirmation()`, `.modal_heading(..)` |
+| `->keyBindings(['mod+s'])` | `.key_bindings([KeyBinding::primary(Key::S)])` |
+| `Notification::make()->title('Shipped.')->success()->send()` | `ActionResult::success("Shipped.")` |
+| `->successRedirectUrl(..)` | `.redirect(url)` on the result |
+| `->url(fn ..)->openUrlInNewTab()` | `UrlAction::new("Track parcel").url(\|order: &Order\| ..).open_url_in_new_tab()` |
+| `->chunkSelectedRecords(100)` in a job | `.queued()`: jobs of 100 records with progress and a notification |
+| `->deselectRecordsAfterCompletion()` | `.deselect_records_after_completion()` |
+| `EditAction`, `DeleteAction`, `ViewAction`, `CreateAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction`, `DeleteBulkAction` | Built-ins of the same names |
+| `ExportAction`, `ImportAction`, `ExportBulkAction` | `fn export`, `fn import` in the resource, and `ExportBulkAction` |
+
+See [Actions](../actions/index.md).
+
+## Dashboards and widgets
+
+| Filament 6 | Halogen |
+|---|---|
+| `class Dashboard extends BaseDashboard` | A type implementing `PanelPage` and `Dashboard`, as Shop's `ShopDashboard`, registered with `.dashboard::<ShopDashboard>()` |
+| `HasFiltersForm`, `filtersForm()` | `type Filters = SalesFilters;` with `fn filters(form: Form<SalesFilters>)` |
+| `StatsOverviewWidget` with `Stat::make(..)` | `type Content = StatsOverviewWidget;` with `Stat::new(..)`, `Stat::count::<Order>()`, `Stat::sum(Order::total)` |
+| `ChartWidget` with `getData()` and Trend | `type Content = ChartWidget;` with `ChartWidget::line()` and `Trend::sum(orders, Order::placed_at, Order::total)` |
+| `TableWidget` | `type Content = TableWidget<OrderResource>;` |
+| `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.can_view(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
+
+See [Dashboards and widgets](../dashboards-and-widgets/index.md).
+
+## Tests
+
+| Filament 6 | Halogen |
+|---|---|
+| `livewire(ListOrders::class)->assertCanSeeTableRecords($orders)` | `app.halogen().index::<OrderResource>().acting_as(&admin).await.assert_halogen().assert_can_see_table_records([order.id])` |
+| `->searchTable('10263')`, `->sortTable(..)`, `->filterTable(..)` | `.search("10263")`, `.sort(Order::placed_at, SortDirection::Desc)`, `.filter(Order::status, ..)` before `.index::<OrderResource>()` |
+| `->fillForm([..])->call('create')` | `.store::<CustomerResource>(FormData::new().set(Customer::name, "Ann"))` |
+| `->assertHasFormErrors(['email'])` | `.assert_has_form_errors([Customer::email])` |
+| `->callAction('ship')` | `.call_action::<OrderResource, MarkAsShipped>(order.id, ())` |
+| `->callTableBulkAction(..)` | `.call_bulk_action::<OrderResource, MarkSelectedAsShipped>([a.id, b.id], ())` |
+| `->assertNotified()` | `.assert_notified(Status::Success, "Order #10263 shipped.")` |
+| `Filament::setCurrentPanel(..)`, `Filament::setTenant(..)` | `app.halogen().panel::<Wholesale>()`, `.tenant(&store)` |
+
+See [`halogen::testing`](../testing/reference.md).
+
+## Not in Halogen
+
+These Filament features have no Halogen counterpart. Where Halogen does the job another way, the second column says how.
+
+| Filament 6 | In Halogen |
+|---|---|
+| Livewire components and Blade views in the panel | None. The panel is an Inertia app; write a [custom page](../panels/custom-pages.md) or [custom component](../extending/custom-components.md) for your renderer, or a custom element. |
+| `visibleJs()`, `hiddenJs()` and other JavaScript strings | None. Conditions are typed expressions the browser interprets and the server checks again; nothing runs `eval`. |
+| Strict authorization mode | None: every resource is strict. A policy without a method fails to compile. |
+| `make:filament-livewire-form`, `-table`, `-schema`, standalone forms and tables outside a panel | None. Forms and tables live in resources, pages and widgets. |
+| `make:filament-rich-content-custom-block` | None. Write the `CustomBlock` type by hand. |
+| A Vue or Svelte renderer | None. React is the renderer; a component written as a custom element runs under any renderer. |
+| Filament's plugin marketplace | None. Plugins are crates; see [Publish a plugin](../extending/publish-a-plugin.md). |
+| Spatie, Shield and other third-party plugin integrations | None. Use Laravel for Rust's policies, and your own models. |
+
+## Halogen only
+
+These have no Filament counterpart:
+
+| Halogen | Does |
+|---|---|
+| Typed columns and builders | A field on a column that doesn't exist, or of a type it can't edit, fails to compile |
+| The [boot check](boot-errors.md) | The panel refuses to start with a list of every misconfiguration |
+| [`halogen:doctor`](commands.md#halogendoctor) | Checks the panel against its database: missing columns, indexes, unsafe defaults |
+| A renderer chosen as a type | `.renderer::<React>()`, with the bundle embedded in the crate and served from your binary |
+| [Custom elements](../extending/custom-elements.md) | Components written once, without a framework, for every renderer |
+| [Projection](../resources/authorization.md) | Each page sends only the columns its fields, columns and entries show |
+| [Optimistic actions](../actions/optimistic.md) and [undo](../actions/undo.md) | A row shows an action's outcome at once and rolls back on refusal; a toast takes a run back |
+| [Stale-save protection](../resources/stale-saves.md) | A save of a record changed since it opened shows a merge instead of overwriting |
+| [Smoke tests](../testing/smoke-tests.md) and schema snapshots | One call walks a resource through every page and write as allowed and denied users |
+| The [tenant isolation kit](../testing/tenancy.md) | `assert_tenant_isolation` checks that no request reaches another tenant's records |
+| [Saved views](../tables/saved-views.md), the [activity log](../realtime-and-collaboration/activity-log.md), [discussions](../realtime-and-collaboration/discussions.md), [collaborative rich text](../realtime-and-collaboration/collaborative-editing.md) | Built in, each over a model that `halogen:install` writes |
+| The [MCP server](../ai-and-apis/mcp-server.md), [HTTP API](../ai-and-apis/http-api.md) and [assistant](../ai-and-apis/assistant.md) | The same resources, under the same policies, for AI clients and scripts |
+
+## See also
+
+- Getting started: [Halogen for Filament developers](../getting-started/coming-from-filament.md)
+- Reference: [Glossary](glossary.md)
+- How-to: [Building with coding agents](../getting-started/coding-agents.md)
+- Concept: [Halogen and its alternatives](../project/alternatives.md)

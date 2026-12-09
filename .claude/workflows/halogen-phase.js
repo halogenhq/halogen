@@ -132,7 +132,7 @@ phase('Plan')
 const plan = await agent(
   `Plan Halogen roadmap phase(s) ${P} on branch ${branch}.
 ${RULES}
-1. Read AGENTS.md, docs/roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/docs/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
+1. Read AGENTS.md, roadmap/README.md and each spec: ${ids.map((id) => `${REPO}/roadmap/phases/${id.toLowerCase()}-*.md`).join(', ')}.
 2. Check each phase's dependencies are done (README status column). If not, list blockers and stop.
 3. If ${branch} is missing, create it from ${base} without checking it out (git branch ${branch} ${base}).
 4. Collect every task not marked done${only ? ` whose id is in ${JSON.stringify(only)}` : ''}.
@@ -254,7 +254,7 @@ Set checksPassed when nothing fails but failures in files that these later lanes
 phase('Review')
 // Codex reviews through codex-plugin-cc so the review doesn't use Claude; the runner only shells out and parses.
 const specs = plan.specPaths.map((s) => s.replace(`${REPO}/`, '')).join(', ')
-const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and docs/roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
+const focus = `Halogen phase(s) ${P}. Read AGENTS.md, ${specs} and roadmap/decisions.md. Challenge: correctness and edge cases; security (authorization on every write, input whitelisting, CSRF, mass assignment); data loss; weak or missing tests; AGENTS.md conventions; framework internals; dead, redundant, superseded or incorrect code, aliases or docs left behind (D36); unmet acceptance criteria: ${plan.acceptance}`
 const review = await agent(
   `Run two Codex reviews of Halogen phase(s) ${P} and return their findings. Do not review the code yourself.
 1. git -C ${REPO} worktree add --detach ${REPO}/.claude/worktrees/codex-review-${p} ${branch}; cd into it.
@@ -293,12 +293,12 @@ You are in a fresh git worktree. Run: git switch ${branch}
 ${review.findings.length ? JSON.stringify(review.findings, null, 2) : 'none'}
 2. Remove any leftovers the phase superseded (D36). Lane gaps to close when they are part of the acceptance criteria:
 ${gaps}
-3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in docs/roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
+3. Gaps the lanes found. Fix a Halogen bug here when it is small and in scope. Record every other gap, with its place in the demo, as AGENTS.md says: a task in the spec of the phase that owns the area, or a row under Backlog in roadmap/README.md when no phase owns it, plus a row in the Upstream table when laravel-rust is what's missing. Never record the same gap twice:
 ${demoGaps}
 4. Run the full checks once, after all fixes: ${FULL_CHECKS}. Before that, run only the tests that cover each fix (filtered cargo test, the Vitest files).${fast ? '' : ' If your fixes touched packages/core, packages/react or crates/halogen/src/http, run only the E2E specs that cover them on a free port >= 8001; the orchestrator runs the full E2E before the pull request.'}
 5. Record the status:
    - in each spec (${specs}), mark a task done when it is merged and the checks pass (lanes reported ${JSON.stringify(doneTasks)}), otherwise blocked with a one-line reason;
-   - set each phase's status, in its spec header and in docs/roadmap/README.md, to review when all its tasks are done, otherwise in progress.
+   - set each phase's status, in its spec header and in roadmap/README.md, to review when all its tasks are done, otherwise in progress.
 Commit on ${branch}.`,
   { label: `fix:${P}`, phase: 'Fix', schema: FINISH, isolation: 'worktree' },
 )

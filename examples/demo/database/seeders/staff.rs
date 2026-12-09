@@ -1,9 +1,15 @@
-use laravel::db::seeder;
+use halogen::ai::{Grant, Scope};
+use laravel::db::{Json, seeder};
 use laravel::model::create;
 use laravel::storage;
+use laravel::str::Ulid;
 
 use super::at;
-use crate::models::{Role, User};
+use crate::models::{AccessToken, Role, User};
+
+/// The SHA-256 of the secret of the token that Bao Le forgot, a secret that the seed never knew, so
+/// that no request authenticates with it.
+const FORGOTTEN_TOKEN_HASH: &str = "792817c2ec3a4359de8f47ce781aa6d992369476f0cdbc5901ae72380b09d4db";
 
 /// A staff member of the seed: one per role, who all log in with the password `password`, and an
 /// invitee who hasn't verified their email yet. The admin and the editor, of whom the panel requires a
@@ -131,7 +137,28 @@ pub async fn staff() -> laravel::Result<()> {
         })
         .await?;
     }
+    forgotten_token().await?;
 
+    Ok(())
+}
+
+/// The personal access token that Bao Le, a freelance contributor, made for a script on his old laptop
+/// and forgot, which can still write his posts for ten more days, and which an admin revokes from his
+/// Staff page.
+async fn forgotten_token() -> laravel::Result<()> {
+    let bao = member("contributor@example.com").await?;
+    let created_at = at(-80, 8, 0)?;
+    create!(AccessToken {
+        id: Ulid::from_parts(created_at.as_millisecond().unsigned_abs(), 0),
+        user_id: bao.id,
+        name: "Old laptop script",
+        token_hash: FORGOTTEN_TOKEN_HASH,
+        scopes: Json(Grant::new([Scope::Read, Scope::Write]).only(["posts"])),
+        expires_at: at(10, 8, 0)?,
+        last_used_at: Some(at(-61, 23, 40)?),
+        created_at,
+    })
+    .await?;
     Ok(())
 }
 

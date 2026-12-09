@@ -95,7 +95,7 @@ impl Stat {
     }
 
     /// Shows the value as an amount of money in `currency`, an ISO 4217 code such as `"VND"`, in the
-    /// panel's locale, as in "₫1,250,000".
+    /// page's formatting locale, as in "₫1,250,000" or "1.250.000 ₫".
     ///
     /// # Panics
     ///
@@ -103,14 +103,26 @@ impl Stat {
     #[track_caller]
     pub fn money(mut self, currency: &str) -> Self {
         assert!(
-            currency.len() == 3 && currency.bytes().all(|byte| byte.is_ascii_alphabetic()),
+            crate::i18n::is_currency(currency),
             "the currency of the `{}` stat is an ISO 4217 code, such as \"EUR\", not {currency:?}",
             self.0.label,
         );
-        self.0.numeric = Some(schema::NumberFormat {
-            currency: Some(currency.to_ascii_uppercase()),
-            ..schema::NumberFormat::default()
-        });
+        self.0.numeric.get_or_insert_default().currency = Some(currency.to_ascii_uppercase());
+        self
+    }
+
+    /// Writes the value in the BCP 47 locale `locale`, such as `"vi-VN"`, rather than in the page's
+    /// formatting locale, as for an amount that its readers know in one country's form.
+    ///
+    /// # Panics
+    ///
+    /// When `locale` isn't a BCP 47 language tag, such as `"vi_VN"`.
+    #[track_caller]
+    pub fn locale(mut self, locale: &str) -> Self {
+        if let Some(problem) = crate::i18n::tag_problem(locale) {
+            panic!("the locale of the `{}` stat: {problem}", self.0.label);
+        }
+        self.0.numeric.get_or_insert_default().locale = Some(locale.to_owned());
         self
     }
 
@@ -340,6 +352,18 @@ mod tests {
             fees,
             json!({ "label": "Fees", "value": 0, "numeric": { "currency": "VND" } })
         );
+    }
+
+    #[test]
+    fn a_stat_pins_its_locale_beside_its_currency() {
+        let fees = serde_json::to_value(Stat::new("Fees", 0).locale("vi-VN").money("VND")).unwrap();
+        assert_eq!(fees["numeric"], json!({ "currency": "VND", "locale": "vi-VN" }));
+    }
+
+    #[test]
+    #[should_panic(expected = "the locale of the `Fees` stat: \"vi_VN\" isn't a BCP 47 language tag")]
+    fn a_stats_locale_is_a_language_tag() {
+        let _ = Stat::new("Fees", 0).locale("vi_VN");
     }
 
     #[test]

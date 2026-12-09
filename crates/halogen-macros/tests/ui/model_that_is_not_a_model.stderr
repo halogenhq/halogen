@@ -186,15 +186,15 @@ error[E0599]: no associated function or constant named `create` found for type `
    = note: this error originates in the attribute macro `halogen::resource` (in Nightly builds, run with -Z macro-backtrace for more info)
 help: the following traits which provide `create` are implemented but not in scope; perhaps you want to import one of them
    |
+ 1 + use curve25519_dalek::traits::BasepointTable;
+   |
  1 + use halogen::SavedViewStore;
+   |
+ 1 + use halogen::ai::AccessTokenStore;
    |
  1 + use halogen::collaboration::CollaborationDraftStore;
    |
- 1 + use halogen::store::RecordStore;
-   |
- 1 + use laravel::workflow::erased_store::ErasedStore;
-   |
-   = and 2 other candidates
+   = and 4 other candidates
 
 error[E0599]: no method named `update` found for mutable reference `&mut !` in the current scope
   --> tests/ui/model_that_is_not_a_model.rs:11:1

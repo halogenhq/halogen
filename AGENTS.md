@@ -14,9 +14,10 @@ Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/r
 | `packages/react` | `@halogenhq/react`, the React renderer: `pages/`, `layouts/`, `components/` (`ui/` is shadcn's ui-sdk base), `hooks/`, and `lib/`'s bindings of core. It builds into `crates/halogen-react/dist`. |
 | `packages/conformance` | `@halogenhq/conformance`, the framework-free suites that say when a renderer is complete: `runCorpus` over the schema corpus (`corpus/`) and `runElements` over the element fixtures (`elements/`) |
 | `examples/demo` | The reference host app, The Forge: one domain that uses every feature (P43), for feature and E2E tests |
+| `docs` | The documentation that halogenhq.dev renders: one folder per section with its `meta.json`, one Markdown page per entry of the outline (`writing-halogen-docs`), every Rust sample compiled in `examples/shop` |
 | `examples/shop` | Shop, the guide's app: a small store (products, categories, orders, customers) that the docs' samples compile against, their previews and the website's screenshots come from, and the tutorial builds. It holds only what the docs need, with a boot test and smoke tests and no feature tests |
-| `docs/roadmap` | Roadmap, phase specs (`phases/*.md`) and decisions (`decisions.md`) |
-| `docs/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
+| `roadmap` | Roadmap, phase specs (`phases/*.md`), decisions (`decisions.md`) and the research behind them (`research/`) |
+| `roadmap/spike` | Spike records: S4 (typed writes, which the resource macro's write path is built on) and S5 (typed relations, which `HasRelation` and the relationship columns are built on) |
 | `.claude/references` | Local clones of the latest reference repos (gitignored) |
 
 ## Commands
@@ -44,7 +45,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
 
 ## Conventions
 
-`docs/roadmap/decisions.md` is the source of truth (D6, D7, D10, D23). In short:
+`roadmap/decisions.md` is the source of truth (D6, D7, D10, D23). In short:
 
 - **Design:**
   - Take the best of each source and design Rust-first.
@@ -69,7 +70,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - Wire types come from Rust: ts-rs writes the schema's and the pages' props into `packages/core/src/schema.gen.ts`, beside core's hand-written types; a renderer keeps only its framework's types.
   - Flash messages use `inertia::flash("toast", ..)`.
 - **User docs and skills:**
-  - This covers `crates/halogen/docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
+  - This covers `docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
   - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
   - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
   - History lives in git and `CHANGELOG.md`.
@@ -78,7 +79,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - The coverage map in `examples/demo/README.md` names each feature's place and why it belongs there. A change that adds, moves or removes a feature updates the map in the same commit, and a feature with no honest place goes in its "Not placed" list.
   - When the magazine needs something Halogen can't do yet, never fake it or work around it in the demo. In the same change, record it with its place in the demo, so the change that lands the feature also uses it there:
     - as a task in the spec of the phase that owns the area;
-    - under Backlog in `docs/roadmap/README.md` when no phase owns it;
+    - under Backlog in `roadmap/README.md` when no phase owns it;
     - as an upstream ask when laravel-rust is what's missing.
   - Personas are the `Role` enum in the policies, never email addresses. The seed is deterministic and serves every E2E scenario, with no SQL file.
 - **Repo:**
@@ -113,5 +114,6 @@ Load the skill for an area from `.agents/skills/` before working in it. Claude C
 | `halogen-components` | Fields, columns, filters, actions and resources end to end |
 | `halogen-frontend` | `packages/core`, `packages/react`, `packages/conformance`, the root workspace and `crates/halogen-react/dist` |
 | `testing-halogen` | Unit, trybuild, demo feature and E2E tests |
+| `writing-halogen-docs` | The docs in `docs/`: the outline, page templates, style, compiled samples in `examples/shop/src/docs`, and extending Shop for a page |
 | `writing-laravel-rust-apps` | Laravel for Rust docs lookup and application patterns (`examples/demo`) |
 | `database-and-models`, `validation-and-input`, `auth-and-authorization`, `inertia-frontend`, `queues-and-workflows`, `testing-laravel-rust-apps`, `upgrading-laravel-rust` | Framework topics, vendored from the Laravel for Rust skeleton (MIT) |

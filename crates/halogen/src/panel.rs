@@ -20,6 +20,9 @@ use serde::Serialize;
 use crate::ModelColumn;
 use crate::action::PageActions;
 use crate::activity_log::{ActivityLog, ActivityLogStore};
+use crate::ai::oauth::OAuthStore;
+use crate::ai::oauth::enterprise::EnterpriseIdentityStore;
+use crate::ai::{AccessTokenStore, AccessTokens, Mcp, OAuth};
 use crate::auth::confirmation;
 use crate::auth::email_change::EmailChangeRoutes;
 use crate::auth::impersonation::ImpersonationRoutes;
@@ -212,6 +215,12 @@ pub struct AnyPanel<U> {
     pub(crate) saved_views: Option<Arc<dyn UserSavedViews<U>>>,
     /// The collaborative fields' drafts, which [`collaboration_drafts`](Panel::collaboration_drafts) keeps.
     pub(crate) collaboration_drafts: Option<Drafts>,
+    /// The users' personal access tokens, which [`access_tokens`](Panel::access_tokens) keeps.
+    pub(crate) access_tokens: Option<AccessTokens<U>>,
+    /// The panel's MCP server's settings, which [`mcp`](Panel::mcp) turns it on with.
+    pub(crate) mcp: Option<Mcp>,
+    /// The tables of the panel's authorization server, which [`oauth_store`](Panel::oauth_store) names.
+    pub(crate) oauth: Option<OAuth<U>>,
     pub(crate) middleware: MiddlewareGroup,
     pub(crate) auth_middleware: MiddlewareGroup,
     pub(crate) content_security_policy: Arc<ContentSecurityPolicy>,
@@ -225,6 +234,10 @@ pub struct AnyPanel<U> {
     /// [`timezone`](Panel::timezone) sets.
     pub(crate) timezone: Cow<'static, str>,
     pub(crate) timezone_resolver: Option<BoxTimezoneResolver<U>>,
+    /// The BCP 47 locale that numbers and dates are written in, apart from the catalog's, which
+    /// [`formatting_locale`](Panel::formatting_locale) sets.
+    pub(crate) formatting_locale: Option<Cow<'static, str>>,
+    pub(crate) formatting_locale_resolver: Option<BoxLocaleResolver<U>>,
     /// What the builder found wrong with what it added, which the panel's boot reports.
     pub(crate) checks: BootChecks,
     /// Failed logins from one IP address, whatever the login, which [`login_rate_limit`](Panel::login_rate_limit) sets.
@@ -372,6 +385,9 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             notifications_position: NotificationsPosition::BottomEnd,
             saved_views: None,
             collaboration_drafts: None,
+            access_tokens: None,
+            mcp: None,
+            oauth: None,
             middleware: MiddlewareGroup::new(),
             auth_middleware: MiddlewareGroup::new(),
             content_security_policy: Arc::default(),
@@ -381,6 +397,8 @@ impl<U: Authenticatable + Serialize> Panel<U> {
             catalogs: Vec::new(),
             timezone: Cow::Borrowed(i18n::UTC),
             timezone_resolver: None,
+            formatting_locale: None,
+            formatting_locale_resolver: None,
             checks: BootChecks::default(),
             login_rate_limit: LOGIN_RATE_LIMIT,
             max_pending_upload_bytes: None,
@@ -979,6 +997,41 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         F: Fn(&U) -> Option<String> + Send + Sync + 'static,
     {
         self.timezone_resolver = Some(Arc::new(resolve));
+        self
+    }
+
+    /// Writes numbers, amounts of money and dates in the BCP 47 locale `locale`, such as `vi-VN`,
+    /// apart from the locale of the panel's messages, as for a panel in English whose staff read
+    /// Vietnamese numbers. Without it, a request writes them in its own locale, so that a `vi`
+    /// request shows a fee as "2.500.000 ₫" and an `en` one as "₫2,500,000". The renderer passes it
+    /// to every `Intl.NumberFormat` and `Intl.DateTimeFormat`, the number inputs read typed numbers
+    /// in it, and a column, an entry, a stat or a chart may pin its own with `locale(..)`. Dates keep
+    /// the panel's [`timezone`](Self::timezone). A host's code reads the request's with
+    /// [`halogen::i18n::formatting_locale()`](crate::i18n::formatting_locale).
+    ///
+    /// The panel fails to boot when `locale` isn't a BCP 47 language tag, such as `vi_VN`.
+    pub fn formatting_locale(mut self, locale: impl Into<Cow<'static, str>>) -> Self {
+        let locale = locale.into();
+        if let Some(problem) = i18n::tag_problem(&locale) {
+            self.checks.problem(format!("the panel's formatting locale: {problem}"));
+        }
+        self.formatting_locale = Some(locale);
+        self
+    }
+
+    /// Picks each request's formatting locale, such as from the user's settings. A request whose
+    /// locale is `None`, or isn't a BCP 47 language tag, gets the panel's
+    /// [`formatting_locale`](Self::formatting_locale), or else the request's locale.
+    ///
+    /// ```ignore
+    /// Panel::new(AdminPolicy::view_panel)
+    ///     .formatting_locale_using(|_request, user: Option<&User>| user.and_then(|user| user.number_locale.clone()))
+    /// ```
+    pub fn formatting_locale_using<F>(mut self, resolve: F) -> Self
+    where
+        F: Fn(&Request, Option<&U>) -> Option<String> + Send + Sync + 'static,
+    {
+        self.formatting_locale_resolver = Some(Arc::new(resolve));
         self
     }
 
@@ -1608,6 +1661,37 @@ impl<U: Authenticatable + Serialize, I: PanelId> Panel<U, I> {
         self
     }
 
+    /// Keeps the users' personal access tokens, with which AI clients act as them, in the table of the
+    /// model `S`, which `#[halogen::access_token]` declares and `halogen:install --ai` writes.
+    /// `halogen:prune` deletes the tokens that expired or were revoked more than a day ago.
+    pub fn access_tokens<S: AccessTokenStore<U>>(mut self) -> Self {
+        self.access_tokens = Some(AccessTokens::of::<S>());
+        self
+    }
+
+    /// Serves the panel's MCP server at `{panel}/mcp`, with `mcp`'s settings, such as
+    /// `Mcp::new().token_prefix("forge_").max_token_lifetime(30.days())`, through which AI clients
+    /// act as the panel's users with a [personal access token](Panel::access_tokens) or, with
+    /// [`Mcp::oauth`], an OAuth access token, each within its grant. The route has no session and no
+    /// CSRF token: the resource server authenticates each request, and answers a client without a
+    /// credential with MCP's `401` challenge rather than the login page. The protected resource's
+    /// metadata answers at `/.well-known/oauth-protected-resource{panel}/mcp`.
+    pub fn mcp(mut self, mcp: Mcp) -> Self {
+        self.mcp = Some(mcp);
+        self
+    }
+
+    /// Keeps the tables of the panel's OAuth 2.1 authorization server, which [`Mcp::oauth`] turns
+    /// on, in the host type `S`, which `#[halogen::oauth_store]` declares over the models that
+    /// `halogen:install --ai` writes: the clients, the users' consents, the authorization codes,
+    /// the tokens, and the links between an organization's identity provider's users and the panel's,
+    /// which its grant finds a user through. `halogen:prune` deletes the codes and tokens that expired
+    /// or were revoked more than a day ago.
+    pub fn oauth_store<S: OAuthStore<U> + EnterpriseIdentityStore<U>>(mut self) -> Self {
+        self.oauth = Some(OAuth::of::<S>());
+        self
+    }
+
     /// Where the toasts show: the top or bottom edge of the page, at its start, center or end, which
     /// follow the writing direction. They show at the bottom end unless set.
     pub fn notifications_position(mut self, position: NotificationsPosition) -> Self {
@@ -1950,6 +2034,13 @@ impl<U> AnyPanel<U> {
             None => self.path.to_string(),
         }
     }
+
+    /// The settings of the panel's AI access: those that [`mcp`](Panel::mcp) set, or the defaults.
+    pub(crate) fn mcp_settings(&self) -> Cow<'_, Mcp> {
+        self.mcp
+            .as_ref()
+            .map_or_else(|| Cow::Owned(Mcp::default()), Cow::Borrowed)
+    }
 }
 
 impl<U: Authenticatable + Serialize> AnyPanel<U> {
@@ -1988,6 +2079,19 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
             return Ok(zone);
         }
         Ok(self.timezone.to_string())
+    }
+
+    /// The formatting locale of `request`, whose catalog's locale is `locale`: the one that
+    /// [`formatting_locale_using`](Self::formatting_locale_using) picks, when it is a language tag,
+    /// or else the panel's, or else `locale`.
+    pub(crate) async fn resolve_formatting_locale(&self, request: &Request, locale: &str) -> laravel::Result<String> {
+        if let Some(resolve) = &self.formatting_locale_resolver {
+            let user = request.user::<U>().await?;
+            if let Some(tag) = resolve(request, user.as_ref()).filter(|tag| i18n::tag_problem(tag).is_none()) {
+                return Ok(tag);
+            }
+        }
+        Ok(self.formatting_locale.as_deref().unwrap_or(locale).to_owned())
     }
 
     /// The panel's name, which its registration gives it.
@@ -2262,6 +2366,12 @@ impl<U: Authenticatable + Serialize> AnyPanel<U> {
 }
 
 impl<U: Authenticatable + Serialize, I: PanelId> ServiceProvider for Panel<U, I> {
+    /// Loads Halogen's config sections, such as enterprise-managed authorization's, from the
+    /// environment.
+    fn config(&self, config: &mut laravel::config::Config, env: &laravel::config::Env) {
+        config.discover(env!("CARGO_CRATE_NAME"), env);
+    }
+
     /// Registers the panel with its plugins, which the final configuration configures.
     fn register(&self, app: &mut Registrar) {
         let mut panel = self.with_plugins(Some(app.config()));
@@ -2444,6 +2554,9 @@ impl<U> Clone for AnyPanel<U> {
             notifications_position: self.notifications_position,
             saved_views: self.saved_views.clone(),
             collaboration_drafts: self.collaboration_drafts.clone(),
+            access_tokens: self.access_tokens.clone(),
+            mcp: self.mcp.clone(),
+            oauth: self.oauth.clone(),
             middleware: self.middleware.clone(),
             auth_middleware: self.auth_middleware.clone(),
             content_security_policy: Arc::clone(&self.content_security_policy),
@@ -2453,6 +2566,8 @@ impl<U> Clone for AnyPanel<U> {
             catalogs: self.catalogs.clone(),
             timezone: self.timezone.clone(),
             timezone_resolver: self.timezone_resolver.clone(),
+            formatting_locale: self.formatting_locale.clone(),
+            formatting_locale_resolver: self.formatting_locale_resolver.clone(),
             checks: self.checks.clone(),
             login_rate_limit: self.login_rate_limit,
             max_pending_upload_bytes: self.max_pending_upload_bytes,

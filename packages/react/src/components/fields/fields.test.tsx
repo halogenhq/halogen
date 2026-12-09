@@ -2,7 +2,7 @@
 import type { FieldBase, FieldProps, MarkdownEditor, RichEditor, Select, SelectOption } from '@halogenhq/core';
 import { EditorView } from '@codemirror/view';
 import type { FormDataConvertible } from '@inertiajs/core';
-import { http } from '@inertiajs/react';
+import { http, usePage } from '@inertiajs/react';
 import { checkPattern } from '@ui-sdk/core/testing';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
@@ -277,18 +277,26 @@ describe('TextInputField as a password', () => {
 describe('TextInputField on a number column', () => {
     const integer = { ...base, type: 'number' as const, inputMode: 'numeric' as const };
 
-    it('writes a number, or null when empty, within its bounds', () => {
-        const component = { ...integer, minValue: 0, maxValue: 600 };
+    /** Gives the page the formatting locale `locale`, as a staff member's language does. */
+    function formattingLocale(locale: string) {
+        vi.mocked(usePage).mockReturnValue({
+            props: { panel: { locale, formattingLocale: locale }, auth: { user: null }, translations: {} },
+        } as unknown as ReturnType<typeof usePage>);
+    }
+
+    afterEach(() => vi.mocked(usePage).mockRestore());
+
+    it('writes a number, or null when empty, and steps it with the arrow keys within its bounds', () => {
+        const component = { ...integer, minValue: 0, maxValue: 600, step: 5 };
         const { onChange } = controlled(3, (props) => <TextInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
         expect(input).toHaveProperty('value', '3');
-        expect([input.getAttribute('min'), input.getAttribute('max'), input.getAttribute('step')]).toEqual([
-            '0',
-            '600',
-            '1',
-        ]);
+        expect([input.getAttribute('type'), input.getAttribute('inputmode')]).toEqual(['text', 'numeric']);
         fireEvent.change(input, { target: { value: '12' } });
         expect(onChange).toHaveBeenLastCalledWith(12);
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        expect(onChange).toHaveBeenLastCalledWith(15);
+        expect(input).toHaveProperty('value', '15');
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
     });
@@ -297,7 +305,6 @@ describe('TextInputField on a number column', () => {
         const decimal = { ...base, type: 'number' as const, inputMode: 'decimal' as const };
         const { onChange, set } = controlled(null, (props) => <TextInputField component={decimal} {...props} />);
         const input = screen.getByLabelText('Title');
-        expect(input.getAttribute('step')).toBe('any');
         fireEvent.change(input, { target: { value: '1.50' } });
         expect(onChange).toHaveBeenLastCalledWith(1.5);
         expect(input).toHaveProperty('value', '1.50');
@@ -305,23 +312,73 @@ describe('TextInputField on a number column', () => {
         expect(input).toHaveProperty('value', '7');
     });
 
-    it('groups the thousands of a money mask once the input loses focus, and still writes the number', () => {
-        const money = { thousands: ',', decimal: '.', precision: 0 };
-        const component = { ...base, type: 'number' as const, inputMode: 'numeric' as const, mask: { money } };
+    it("reads the page's formatting locale, and writes the text that it can't read, never a zero", () => {
+        formattingLocale('vi');
+        const decimal = { ...base, type: 'number' as const, inputMode: 'decimal' as const };
+        const { onChange, set } = controlled(null, (props) => <TextInputField component={decimal} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '1,5' } });
+        expect(onChange).toHaveBeenLastCalledWith(1.5);
+        fireEvent.change(input, { target: { value: 'abc' } });
+        expect(onChange).toHaveBeenLastCalledWith('abc');
+        set(2.25);
+        expect(input).toHaveProperty('value', '2,25');
+    });
+
+    it("writes a whole number beyond a double's exact range as its digits, and keeps showing what was typed", () => {
+        formattingLocale('vi');
+        const { onChange, set } = controlled(null, (props) => <TextInputField component={integer} {...props} />);
+        const input = screen.getByLabelText('Title');
+        fireEvent.change(input, { target: { value: '9.007.199.254.740.993' } });
+        expect(onChange).toHaveBeenLastCalledWith('9007199254740993');
+        expect(input).toHaveProperty('value', '9.007.199.254.740.993');
+        set('9223372036854775807');
+        expect(input).toHaveProperty('value', '9223372036854775807');
+    });
+
+    it("groups an amount of money in the locale, with its currency's symbol where the locale writes it", () => {
+        formattingLocale('vi');
+        const component = { ...integer, currency: 'VND' };
         const { onChange, set } = controlled(150000, (props) => <TextInputField component={component} {...props} />);
         const input = screen.getByLabelText('Title');
-        expect(input.getAttribute('type')).toBe('text');
-        expect(input.getAttribute('inputmode')).toBe('numeric');
+        expect(input).toHaveProperty('value', '150.000');
+        const group = input.closest('[data-slot=input-group]');
+        expect(group?.querySelector('[data-align=inline-end]')?.textContent).toBe('₫');
+        fireEvent.change(input, { target: { value: '2.500.000' } });
+        expect(onChange).toHaveBeenLastCalledWith(2500000);
+        expect(input).toHaveProperty('value', '2.500.000');
+        fireEvent.change(input, { target: { value: '2500000' } });
+        fireEvent.blur(input);
+        expect(input).toHaveProperty('value', '2.500.000');
+        set(2000);
+        expect(input).toHaveProperty('value', '2.000');
+    });
+
+    it('groups the thousands of a money mask with its own separators whatever the locale, and writes the number', () => {
+        formattingLocale('vi');
+        const money = { thousands: ',', decimal: '.', precision: 0 };
+        const component = { ...integer, mask: { money } };
+        const { onChange, set } = controlled(150000, (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect([input.getAttribute('type'), input.getAttribute('inputmode')]).toEqual(['text', 'numeric']);
         expect(input).toHaveProperty('value', '150,000');
         fireEvent.change(input, { target: { value: '1250000' } });
         expect(onChange).toHaveBeenLastCalledWith(1250000);
-        expect(input).toHaveProperty('value', '1250000');
         fireEvent.blur(input);
         expect(input).toHaveProperty('value', '1,250,000');
         fireEvent.change(input, { target: { value: '' } });
         expect(onChange).toHaveBeenLastCalledWith(null);
         set(2000);
         expect(input).toHaveProperty('value', '2,000');
+    });
+
+    it('puts the symbol before the amount where the locale writes it there', () => {
+        const component = { ...integer, currency: 'VND' };
+        controlled(2500000, (props) => <TextInputField component={component} {...props} />);
+        const input = screen.getByLabelText('Title');
+        expect(input).toHaveProperty('value', '2,500,000');
+        const group = input.closest('[data-slot=input-group]');
+        expect(group?.querySelector('[data-align=inline-start]')?.textContent).toBe('₫');
     });
 });
 

@@ -33,10 +33,10 @@ export function CalendarMonths({ className }: { className?: string }) {
         >
             <div className="absolute inset-x-2 top-2 flex items-center justify-between gap-1">
                 <CalendarPrevious aria-label={t('forms.fields.date.previous_month')} className={arrow}>
-                    <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                    <ChevronLeftIcon className="size-4 rtl:rotate-180" aria-hidden="true" />
                 </CalendarPrevious>
                 <CalendarNext aria-label={t('forms.fields.date.next_month')} className={arrow}>
-                    <ChevronRightIcon className="size-4" aria-hidden="true" />
+                    <ChevronRightIcon className="size-4 rtl:rotate-180" aria-hidden="true" />
                 </CalendarNext>
             </div>
             <CalendarGrid className="w-full border-collapse">
