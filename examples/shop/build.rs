@@ -127,12 +127,17 @@ fn shown(line: &str) -> &str {
 }
 
 /// What a page's preview draws, from its section: a resource's form on its Edit page (`forms/`), its
-/// list page (`tables/`) or its infolist on its View page (`infolists/`).
+/// list page (`tables/`), its infolist on its View page (`infolists/`), an action's modal open over its
+/// page's header (`actions/`), a widget (`dashboards-and-widgets/`) or a resource's whole page
+/// (`resources/`).
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
     Form,
     List,
     Infolist,
+    Action,
+    Widget,
+    ResourcePage,
 }
 
 impl Kind {
@@ -141,7 +146,13 @@ impl Kind {
             Some("forms") => Kind::Form,
             Some("tables") => Kind::List,
             Some("infolists") => Kind::Infolist,
-            _ => panic!("docs/{name} has a `preview`, which only the forms, tables and infolists pages draw"),
+            Some("actions") => Kind::Action,
+            Some("dashboards-and-widgets") => Kind::Widget,
+            Some("resources") => Kind::ResourcePage,
+            _ => panic!(
+                "docs/{name} has a `preview`, which only the forms, tables, infolists, actions, widgets and \
+                 resources pages draw"
+            ),
         }
     }
 
@@ -151,6 +162,7 @@ impl Kind {
             Kind::Form => "form",
             Kind::List => "table",
             Kind::Infolist => "infolist",
+            Kind::Action | Kind::Widget | Kind::ResourcePage => unreachable!("{} has no builder", self.section()),
         }
     }
 
@@ -160,6 +172,18 @@ impl Kind {
             Kind::Form => format!("super::form_scene({resource}::form(::halogen::form::Form::new()))"),
             Kind::List => format!("super::list_scene::<{resource}>()"),
             Kind::Infolist => format!("super::infolist_scene::<{resource}>()"),
+            Kind::Action | Kind::Widget | Kind::ResourcePage => unreachable!("{} has no builder", self.section()),
+        }
+    }
+
+    fn section(self) -> &'static str {
+        match self {
+            Kind::Form => "forms",
+            Kind::List => "tables",
+            Kind::Infolist => "infolists",
+            Kind::Action => "actions",
+            Kind::Widget => "dashboards-and-widgets",
+            Kind::ResourcePage => "resources",
         }
     }
 }
@@ -181,6 +205,15 @@ fn preview(name: &str, sample: &str) -> (String, String) {
     let mut file =
         syn::parse_file(sample).unwrap_or_else(|error| panic!("docs/{name}'s sample doesn't parse: {error}"));
     let kind = Kind::of(name);
+    let call = match kind {
+        Kind::Action => Some(action_call(name, &file)),
+        Kind::Widget => Some(widget_call(name, &file)),
+        Kind::ResourcePage => Some(resource_page_call(name, &file)),
+        _ => None,
+    };
+    if let Some(call) = call {
+        return (file.into_token_stream().to_string(), call);
+    }
     let builder = kind.builder();
     let inputs: Vec<_> = file.items.iter().filter_map(input_struct).collect();
     for input in inputs {
@@ -218,7 +251,7 @@ fn preview(name: &str, sample: &str) -> (String, String) {
             );
             (file.into_token_stream().to_string(), call)
         }
-        Kind::List | Kind::Infolist => {
+        _ => {
             let model =
                 model_in(&component).unwrap_or_else(|| panic!("docs/{name}'s component names no column of a model"));
             let function: ItemFn = match kind {
@@ -239,6 +272,104 @@ fn preview(name: &str, sample: &str) -> (String, String) {
             (file.into_token_stream().to_string(), kind.scene("Preview"))
         }
     }
+}
+
+/// The scene of the sample's action: the first `impl Action<R> for A`, on the first sample record of `R`,
+/// or `impl ResourceAction<R> for A`, from `R`'s list. Its modal opens as a click on its trigger opens it.
+fn action_call(name: &str, file: &syn::File) -> String {
+    file.items
+        .iter()
+        .find_map(|item| {
+            let Item::Impl(block) = item else { return None };
+            let (_, path, _) = block.trait_.as_ref()?;
+            let trait_ = path.segments.last()?;
+            let PathArguments::AngleBracketed(arguments) = &trait_.arguments else {
+                return None;
+            };
+            let Some(GenericArgument::Type(resource)) = arguments.args.first() else {
+                return None;
+            };
+            let (resource, action) = (resource.to_token_stream(), block.self_ty.to_token_stream());
+            let add = match trait_.ident.to_string().as_str() {
+                "Action" => "add",
+                "ResourceAction" => "add_resource_action",
+                _ => return None,
+            };
+            Some(format!(
+                "super::action_scene(::halogen::action::Actions::<{resource}>::new().{add}::<{action}>())"
+            ))
+        })
+        .unwrap_or_else(|| {
+            panic!("docs/{name}'s sample has no `impl Action<R>` or `impl ResourceAction<R>` to preview")
+        })
+}
+
+/// The scene of the widget content that the sample's free function returns, as a stats overview's
+/// `fn overview() -> StatsOverviewWidget`, a stat's `fn stat() -> Stat` or a chart's
+/// `fn chart() -> ChartWidget`, none of which reads the database. A `Widget`'s own content does, and has no
+/// preview.
+fn widget_call(name: &str, file: &syn::File) -> String {
+    file.items
+        .iter()
+        .find_map(|item| {
+            let Item::Fn(function) = item else { return None };
+            let ReturnType::Type(_, output) = &function.sig.output else {
+                return None;
+            };
+            let output = output.to_token_stream().to_string();
+            let is_content = ["StatsOverviewWidget", "Stat", "ChartWidget"].iter().any(|content| {
+                output
+                    .split(|char: char| !char.is_alphanumeric())
+                    .any(|word| word == *content)
+            });
+            is_content.then(|| format!("super::widget_scene({}())", function.sig.ident))
+        })
+        .unwrap_or_else(|| panic!("docs/{name}'s sample returns no widget content from a free function"))
+}
+
+/// The scene of the sample's `#[halogen::resource]` impl, on the page that it shapes: its View page when it
+/// declares an `infolist` or `view_header_actions`, its edit page with `edit_header_actions`, its create
+/// page with `create_header_actions`, and else the page that the docs page is about, the View page's or
+/// the create and edit pages', whose edit page shows, or its list.
+fn resource_page_call(name: &str, file: &syn::File) -> String {
+    let (resource, functions) = file
+        .items
+        .iter()
+        .find_map(|item| {
+            let Item::Impl(block) = item else { return None };
+            let is_resource = block.trait_.is_none()
+                && block.attrs.iter().any(|attribute| {
+                    let segments: Vec<_> = attribute
+                        .path()
+                        .segments
+                        .iter()
+                        .map(|segment| segment.ident.to_string())
+                        .collect();
+                    segments == ["halogen", "resource"]
+                });
+            let functions: Vec<String> = block
+                .items
+                .iter()
+                .filter_map(|item| match item {
+                    ImplItem::Fn(function) => Some(function.sig.ident.to_string()),
+                    _ => None,
+                })
+                .collect();
+            is_resource.then(|| (block.self_ty.to_token_stream().to_string(), functions))
+        })
+        .unwrap_or_else(|| panic!("docs/{name}'s sample has no `#[halogen::resource]` to preview"));
+    let has = |function: &str| functions.iter().any(|name| name == function);
+    let page = match () {
+        _ if has("infolist") || has("view_header_actions") => "view",
+        _ if has("edit_header_actions") => "edit",
+        _ if has("create_header_actions") => "create",
+        _ if name.starts_with("resources/view-page/") => "view",
+        _ if name.starts_with("resources/create-and-edit-pages/") => "edit",
+        _ => "index",
+    };
+    format!(
+        "super::resource_page_scene::<{resource}>({page:?}, |record| {resource}::form(::halogen::form::Form::new()).format_states(record).unwrap())"
+    )
 }
 
 /// The name of the sample's `#[halogen::resource]` that draws `kind`: one with the kind's builder, or
