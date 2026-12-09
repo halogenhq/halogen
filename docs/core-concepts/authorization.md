@@ -1,6 +1,6 @@
 ---
 title: Authorization
-description: How a panel asks policies before every read and write, keeps records within scopes, authorizes actions and fields, and what a refused user sees.
+description: How policies, scopes and field checks control each request, and how the panel presents denied operations.
 type: concept
 related:
   - resources/authorization
@@ -12,23 +12,25 @@ prerequisites:
   - core-concepts/request-lifecycle
 ---
 
-A panel shows and changes your application's records, so every page, button and write in it answers to your policies. Halogen doesn't keep its own permission system. It calls the Laravel for Rust policies you already write, on every request, and it refuses to build a resource whose policy is incomplete. This page explains which checks run where, and what a user sees when one says no.
+A policy determines what a user may do; a scope determines which records they can reach. Halogen applies both on the server for each request. The page reflects those answers in its navigation, fields and buttons, so the user sees operations they can attempt without making the browser responsible for access control.
 
-## Policies decide what a user may do
+## Resource policies
 
-Each resource names a policy, and calls its methods by name before it reads or writes:
+Every resource names a Laravel for Rust policy. Its required methods authorize the resource's reads and writes:
 
-| Method | What it authorizes |
+| Method | Operation |
 |---|---|
-| `view_any(user)` | The list, its sidebar item, and the list's endpoints: search, filters, tab counts |
-| `create(user)` | The create page, or a simple resource's create modal, and the write it sends |
-| `update(user, record)` | The edit page and every save of the record; the View page too, unless the resource sets `view = true` |
-| `view(user, record)` | The View page, when the resource sets `view = true` |
-| `delete(user, record)` | A delete, and each record of a bulk delete |
-| `restore(user, record)`, `force_delete(user, record)` | Restoring a record from the trash, and deleting it for good, on a resource with soft deletes |
-| `export(user)`, `import(user)` | Optional. An export asks `view_any`, then `export` when the policy has it. An import asks `import`, or else `create`, and each row again as the save it makes |
+| `view_any(user)` | The list and its search, filter and tab-count endpoints; visibility in navigation |
+| `create(user)` | The create page or modal and its save |
+| `update(user, record)` | The edit page and saves; record viewing unless `view = true` |
+| `view(user, record)` | Record viewing when `view = true` |
+| `delete(user, record)` | Deletion of a record, including each bulk-delete record |
+| `restore(user, record)`, `force_delete(user, record)` | Restore and permanent deletion for soft-deleted records |
+| `export(user)`, `import(user)` | Optional checks: export also requires `view_any`; import falls back to `create` when `import` is absent |
 
-A method returns a `bool`, a `laravel::auth::Access`, or a `laravel::Result` of either, and may be `async` when it reads the database. `Access` carries a reason, which the user sees. Shop's orders are taken and shipped by the whole team, and deleted only by an admin:
+Import rows also pass the authorization of the create or update they perform. Policy methods return `bool`, `Access`, or a `laravel::Result` of either, and can be asynchronous. `Access` supplies a denial reason.
+
+Shop lets both team roles take and ship orders, while reserving deletion for admins:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -70,41 +72,23 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-A policy missing one of the methods a resource needs is a compile error that names them, as [What the compiler and the boot check catch](type-safety.md#what-the-compiler-catches) shows.
+A missing required policy method is a compile error. [What the compiler catches](type-safety.md#what-the-compiler-catches) explains that diagnostic.
 
-## What a refused user sees
+## Scoped records
 
-The pages follow the policy's answers, which the server computes and sends with each page:
+Record lookup starts with the tenant boundary, where the panel has tenants. The resource's `query` hook can narrow the query further for the user. Only records within those constraints reach record-level policy checks.
 
-- A user whom `view_any` refuses has no sidebar item for the resource, and a visit to its list answers `403`.
-- A user whom `create` refuses sees no **New order** button.
-- Each row offers only what the policy allows for that record. A member of Shop's staff sees **Edit** on every order and no **Delete**.
-- A write the policy refuses returns to the form with the denial's message in a toast, such as "Only an admin deletes an order.", and the user's input still in place.
-- A page the user may not open answers `403`, and a record outside their scope answers `404`.
+A key outside the scope returns `404`. That applies to record pages and writes, and to the records resolved for actions, exports and bulk operations. A scope filters in the database, so it can restrict a large list without loading each row to ask a policy. [Scope the records a user sees](../resources/scoping.md) shows its declaration.
 
-The browser uses these answers to draw buttons, never to decide. Every request asks the policy again, so a crafted request for a hidden button is refused on the server.
+Relationships use the related resource's scope as well. A select offers reachable related records, and validation rejects a key outside those choices. A relationship that requires a related resource cannot boot without one registered in the panel: it would have no resource scope to apply.
 
-## Scopes decide which records reach the policy
+## Checks for actions and fields
 
-The policy decides what a user may do with a record. Which records reach the policy at all is decided before it, in this order:
+An action requires an `authorize` method. Shop's `MarkAsShipped` calls `OrderPolicy::ship`. The resource resolves the target within its scope and checks that the action is offered to that user before running it. Bulk actions authorize each selected record and skip denied records. `MarkSelectedAsShipped` can therefore ship pending orders while passing over delivered ones in the same selection.
 
-1. **The tenant.** In a panel with tenants, every query of a resource holds the request's tenant's records alone.
-2. **The resource's `query` scope.** An optional hook narrows every read of the resource, its list, record pages, actions, bulk actions, exports and writes. It can narrow the tenant's records and never widen them.
-3. **The policy,** on the records that remain.
+Editable cells ask the row's `update` policy. Custom pages, dashboards and widgets have their own authorization, including the endpoints that supply their data and operations.
 
-A record outside the scope answers `404`, so a URL can't confirm that a record exists. The scope holds wherever the panel reaches the model, including through a relationship: a relationship select offers only the related records in the related resource's scope, a key outside it fails validation, and a relationship whose related model has no resource in the panel fails the boot check, since nothing would scope it. [Scope the records a user sees](../resources/scoping.md) shows the hook.
-
-## Actions, fields and pages authorize themselves
-
-Policies on resources cover their pages. Everything else that can read or change data has a check of its own:
-
-- **Actions.** An action is a type whose `authorize` method is required, so no action exists without one. Shop's `MarkAsShipped` asks `OrderPolicy::ship`. Before it runs, the panel finds the record within the scope and confirms that the row offered the action to this user.
-- **Bulk actions.** A bulk action asks for each selected record, and passes over the records it refuses rather than failing the selection. `MarkSelectedAsShipped` ships the open orders of a selection and skips the delivered ones.
-- **Fields.** `visible_to` and `editable_by` tie a field to a policy method without a record. For any other user the page leaves the field and its value out, or shows it read-only, and a save neither validates nor writes it.
-- **Editable cells** check `update` of their row's record, as the edit page does.
-- **Pages, dashboards and widgets** have their own `authorize` or policy, which their page, their filters' options and their actions all ask.
-
-A field that only an admin sees, with a policy method of its own:
+For fields, `visible_to` and `editable_by` accept policy methods that take the user without a record. The former withholds the field and its value; the latter can display the value read-only. A save leaves denied fields out of validation and writing. This example restricts the customer's phone field to admins:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -135,30 +119,32 @@ fn form(form: Form<Customer>) -> Form<Customer> {
 # fn main() {}
 ```
 
-## Checks run on every request
+## Denials and repeated checks
 
-Nothing is decided at login and kept. The panel's access rule runs on every request, so a user you take off the team is out at their next click. A user removed from a tenant is out of that tenant at their next click too. The policy, the scope and an action's `authorize` run again for each request that reads or writes.
+The list and navigation follow `view_any`. A denied resource has no navigation item and its list returns `403`. A denied create hides the create button; row actions reflect the policy answers for that record. Staff can edit Shop's orders but cannot delete them.
+
+A denied page request returns `403` when its record is reachable. A denied write returns to the form with a toast carrying the policy's message and preserves the user's input. Scope failures remain `404`.
+
+Every request repeats the panel access rule, tenant membership, scope and operation checks it needs. Taking away access applies to the next request. Reusing schema props or changing a button in browser tools does not bypass these checks.
 
 ## Fail-closed defaults
 
-Where a check can't be made, Halogen refuses rather than allows:
+Several defaults prevent an incomplete configuration from granting access:
 
-- The `AdminPolicy::view_panel` that `halogen:install` writes lets users in only while `APP_ENV` is `local` or `testing`, so a fresh install stays closed in production until you write your own rule.
-- A query that runs where no tenant was identified matches no record of a tenant-owned resource.
-- A list sorts, searches and filters only by the columns its table declares, so no column name from a query string reaches the database.
-- A bulk action authorizes each record, with no "any" shortcut that skips them.
+- The generated `AdminPolicy::view_panel` admits users only in `local` and `testing` environments until you replace that rule.
+- Tenant-owned queries without an identified tenant match no records.
+- List query parameters can sort, search and filter only through the table's declared choices.
+- Bulk operations check records individually rather than treating permission on one record as permission on all.
 
-[Security](../production/security.md) lists the rest of the panel's defaults.
+[Security](../production/security.md) covers the panel's other defaults. [AI and API credentials](three-doors.md) further restrict the user's access through their scopes and the resource's exposure settings.
 
 ## Why it works this way
 
-**Your policies, not a second system.** A panel is one more way into your application's data, so it answers to the same rules as your own routes. Testing a policy once covers the panel and the application alike. Roles and permissions are whatever your policies read: Shop's are a `Role` enum on the user.
+Using your application's policies keeps its roles and rules in one place. Shop reads a `Role` enum; Halogen does not impose a separate permissions store.
 
-**Complete by construction.** Filament allows an operation when its policy or policy method is missing, unless a gate denies it, and authorizes a bulk delete with one `deleteAny` call rather than per record. Custom actions and editable columns need their own checks there. Halogen makes the policy's methods a compile-time requirement, authorizes each record of a bulk action, makes `authorize` part of every action's type, and checks `update` on editable cells. The cost is a bulk action that loads and asks for each record, which [Performance](performance.md) measures.
+Requiring the resource's policy methods and each action's authorization makes missing checks visible during development. Per-record bulk authorization costs queries, but supports rules that depend on each order's state. Filament's `deleteAny` bulk authorization is a different trade-off. [Performance](performance.md) explains the cost of Halogen's per-record work.
 
-**The scope before the policy.** A policy answers for one record at a time and can't filter a list of a million rows. The scope narrows the query in the database, and the policy then decides on the records the user can reach. Keeping the two apart is what makes a record outside the scope a `404` rather than a `403`.
-
-The same policies bound what [an AI client or an API client](three-doors.md) may do as the user: a credential can narrow the user's rights, and nothing widens them.
+Scopes and policies answer different questions. The scope limits which records a query can find; the policy decides which operations are permitted on a reachable record. Their order gives an unreachable record the same response as a missing one.
 
 ## See also
 
