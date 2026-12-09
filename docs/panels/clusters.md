@@ -12,20 +12,13 @@ prerequisites:
 filament: Clusters
 ---
 
-Put the resources and pages that users work through as one task under a single item of the navigation, with a sub-navigation that moves between them.
+Put related resources and schema pages behind one navigation item with a shared path and sub-navigation.
 
-Before you start: a cluster's members are resources and [schema pages](schema-pages.md), placed in the navigation as [Organize the navigation](navigation.md) describes.
-
-A cluster gives its members four things:
-
-- **One item.** The cluster's item stands for its members, which have no items of their own. It shows to a user who may open at least one member, and is current on each member's pages.
-- **One path.** The cluster's path, `/admin/catalog`, leads to the first member the user may open, and answers `403` to a user who may open none. Each member lives under it, as `/admin/catalog/products`.
-- **One breadcrumb.** Each member's pages start their breadcrumbs with the cluster's crumb, which leads to the cluster's path.
-- **One sub-navigation.** Each member's pages show the cluster's members beside their content.
+Before you start: declare resources or [schema pages](schema-pages.md) and read [Organize the navigation](navigation.md).
 
 ## Declare a cluster and add its members
 
-`#[halogen::cluster]` turns a unit struct into a cluster. Shop's catalog team moves between products, categories and the products that run low as one task, so the three share a Catalog item:
+Declare a unit struct with `#[halogen::cluster]`:
 
 ```rust,standalone_crate {title="src/admin/clusters/catalog.rs"}
 # use app::*;
@@ -37,7 +30,7 @@ pub struct CatalogCluster;
 # fn main() {}
 ```
 
-A resource joins the cluster with `cluster = CatalogCluster` in `#[halogen::resource]`, and a schema page with the same argument in `#[halogen::page]`. The cluster needs no registration of its own: the panel adds it with the first member it registers.
+Add `cluster = CatalogCluster` to each member's resource or page macro:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -103,41 +96,37 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`CategoryResource` joins the same way with `cluster = CatalogCluster, navigation_sort = 2`, and the [Low stock page](schema-pages.md#show-a-table-under-the-form) with `#[halogen::page(policy = ProductPolicy::view_any, cluster = CatalogCluster)]`. The sidebar then shows one Catalog item, and its pages live at `/admin/catalog/products`, `/admin/catalog/categories` and `/admin/catalog/low-stock`. A product's edit page is at `/admin/catalog/products/aria-headphones/edit`.
+The panel discovers the cluster from its registered members. It needs no separate registration. Add Categories with `navigation_sort = 2` and the [Low stock page](schema-pages.md#show-a-table-under-the-form) with the same cluster argument.
 
-A member resource's slug becomes the whole path, `catalog/products`, and every URL the resource builds of itself follows it, so `ProductResource::url(ResourcePage::Index)` leads to `/admin/catalog/products` with no change in your code. A [plugin](../extending/build-a-plugin.md) may put its resources and pages in one of your clusters the same way.
+The panel shows one Catalog item instead of individual member items. Its `/admin/catalog` route redirects to the first authorized member or returns `403` if none is accessible. Member routes include the prefix: `/admin/catalog/products`, `/admin/catalog/categories` and `/admin/catalog/low-stock`. Product edit URLs take the form `/admin/catalog/products/aria-headphones/edit`.
 
-`laravel make:halogen-cluster Catalog` writes `CatalogCluster` into `src/admin/clusters/catalog.rs`, declares the module, and prints the arguments that join a resource or a page to it.
+Typed resource URLs include that prefix automatically. Members also share a leading Catalog breadcrumb and sub-navigation. A [plugin](../extending/build-a-plugin.md) can place its members in your cluster.
+
+`laravel make:halogen-cluster Catalog` writes `src/admin/clusters/catalog.rs`, declares its module and prints the resource and page arguments for joining it.
 
 ## Set the cluster's name and place
 
-The macro takes these arguments:
+Configure the cluster macro:
 
 | Argument | Takes | Default |
 |---|---|---|
-| `slug` | One path segment of lowercase letters, digits and dashes | The type's name without `Cluster`, in kebab case: `catalog` |
-| `title` | The cluster's name | The type's name without `Cluster`, as words: "Catalog" |
-| `navigation_label` | The item's label | The title |
-| `navigation_icon` | An `Icon` | None |
-| `navigation_group` | A value of your group type, such as `Department::Catalog` | No group |
-| `navigation_sort` | An `i32`, lowest first | After the sorted items |
-| `breadcrumb` | The crumb that the members' pages start with | The title |
+| `slug` | One lowercase path segment, using letters, digits and dashes | Type name without `Cluster`, kebab case |
+| `title` | Display name | Type name without `Cluster`, as words |
+| `navigation_label` | Item label | Title |
+| `navigation_icon` | `Icon` | None |
+| `navigation_group` | Typed group value | None |
+| `navigation_sort` | `i32`, lowest first | After sorted items |
+| `breadcrumb` | Leading crumb text | Title |
 
-The cluster's item takes its place in the navigation as a resource's item does, in its group and by its sort. A slug that isn't one lowercase path segment fails to compile with "a cluster's slug is one path segment of lowercase letters, digits and dashes, such as `website`".
+An invalid slug fails compilation: "a cluster's slug is one path segment of lowercase letters, digits and dashes, such as `website`".
 
 ## Order the sub-navigation
 
-The cluster's sub-navigation lists the members the user may open: a resource under its policy's `view_any`, and a page under its `policy`. They come in the order of their `navigation_sort`, lowest first, then in the order the panel registers them, the resources before the pages. Each shows its navigation label, its icon and its [navigation badge](navigation.md#show-a-count-beside-an-item), and the open page is marked as current. A member with `navigation = false` stays out of the list, and its URLs go on working.
+Members appear by `navigation_sort`, then registration order, with resources before pages. Each carries its navigation label, icon and [badge](navigation.md#show-a-count-beside-an-item). The current member is marked active.
 
-Shop's staff read the catalog, so they see all three members. A user whose policy denies `view_any` on categories would find Products and Low stock alone under the Catalog item.
+Authorization filters the list: resources require `view_any`; pages require their policy. `navigation = false` removes a member from the list while preserving its routes. Staff in Shop can read all three catalog members.
 
-`sub_navigation_position` sets where every sub-navigation of the panel shows, a cluster's and a record's alike:
-
-| `SubNavigationPosition` | Shows the links |
-|---|---|
-| `Start` (default) | In a column at the start of the content, beside it |
-| `End` | In a column at the end of the content |
-| `Top` | In a row above the content |
+Set `sub_navigation_position` on the panel for cluster and record sub-navigation:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -153,27 +142,22 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Under the `lg` breakpoint, a sub-navigation is always a row above the content, which scrolls sideways when its links don't fit.
+| `SubNavigationPosition` | Placement |
+|---|---|
+| `Start` | Column before content; default |
+| `End` | Column after content |
+| `Top` | Row above content |
+
+Below `lg`, every position becomes a horizontally scrolling row above content.
 
 ## What can't join a cluster
 
-- A custom page or a dashboard joins none.
-- A [record page](../resources/record-pages.md) shows in its record's sub-navigation, and joins none.
-- A [nested resource](../resources/nested-resources.md) lives under its parent's record, so it joins none. Let its parent join the cluster instead.
+Custom pages, dashboards and [record pages](../resources/record-pages.md) don't join clusters. A [nested resource](../resources/nested-resources.md) belongs under its parent record; put its parent in the cluster instead.
 
-The panel won't boot in these cases, and names the types:
-
-| Case | Boot error |
-|---|---|
-| Two clusters share a slug | "the clusters `CatalogCluster` and `ShelvesCluster` share the slug `catalog`: give one another" |
-| A cluster's label or breadcrumb is empty | "the cluster `CatalogCluster` has an empty label: give it a title" |
-| A nested resource joins a cluster | "the resource `…` is nested under a parent's records and joins the cluster `CatalogCluster`: its pages live under its parent record, so let its parent join the cluster instead" |
-| A resource or a page takes the cluster's slug | "…, … share the slug `catalog`, so only the first would be reachable: give each its own" |
-| The slug is one of the panel's own paths, such as `login` | "…'s slug `login` is one of the panel's own paths, whose routes would shadow it: give it another" |
+The boot check rejects duplicate cluster slugs, empty labels or breadcrumbs, a nested resource assigned to a cluster, and slugs that collide with member or reserved panel paths. A duplicate reports "the clusters `CatalogCluster` and `ShelvesCluster` share the slug `catalog`: give one another". Reserved names such as `login` would otherwise shadow routes.
 
 ## See also
 
-- How-to: [Organize the navigation](navigation.md)
-- How-to: [Add pages under a record](../resources/record-pages.md)
 - Reference: [`#[halogen::resource]`](../resources/resource-attribute.md)
-- [`Cluster` on docs.rs](https://docs.rs/halogen/latest/halogen/trait.Cluster.html)
+- How-to: [Add pages under a record](../resources/record-pages.md)
+- Reference: [`Cluster` on docs.rs](https://docs.rs/halogen/latest/halogen/trait.Cluster.html)

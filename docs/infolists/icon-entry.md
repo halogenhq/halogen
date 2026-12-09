@@ -1,6 +1,6 @@
 ---
 title: IconEntry
-description: An entry that shows a value as an icon with its label, a bool as a check or a cross, and a list as icons.
+description: Display values as labeled icons, including boolean checks and crosses or lists of icons.
 type: reference
 related:
   - infolists/entry-basics
@@ -12,11 +12,11 @@ prerequisites:
 filament: IconEntry
 ---
 
-`IconEntry` shows a value of the record as an icon, with the value's label beside it or on hover.
+`IconEntry` displays a record value as an icon with an accessible label.
 
 ## Usage
 
-A product’s View page shows its status icon. A check or cross shows whether the store’s home page features it:
+Show a product's status icon and whether the home page features it:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -39,11 +39,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-in-a-resource)).
+**Binds to:** any model column, including lists. A list displays an icon for each item.
 
-**Binds to:** a column of any type, and a list column, which shows an icon for each item. `boolean` and the options of `true` and `false` take a `bool` column.
-
-**Compiles only on the right type.** `boolean()` on a column that isn't a `bool` is a compile error:
+**Compiles only on:** a boolean column for `boolean`, `true_icon`, `false_icon`, `true_color` and `false_color`.
 
 <details>
 <summary><code>boolean()</code> on an enum column</summary>
@@ -66,27 +64,29 @@ error[E0277]: a boolean component can't show a column of type `ProductStatus`
 
 </details>
 
+Place this function in the resource, as shown in [Infolists](index.md#an-infolist-in-a-resource).
+
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`boolean`](#boolean) | | Shows `true` as a check and `false` as a cross |
-| [`true_icon`](#true_icon), [`false_icon`](#false_icon) | `Icon` | The icons of a `bool` |
-| [`true_color`](#true_color), [`false_color`](#false_color) | `Color` | The colors of a `bool` |
-| [`icons`](#icons) | pairs of a value and an `Icon` | The icon of each value |
-| [`colors`](#colors) | pairs of a value and a `Color` | The color of each value's icon |
-| [`labels`](#labels) | pairs of a value and a label | The name of each value's icon |
-| [`icon_only`](#icon_only) | | Shows the label on hover alone |
-| [`size`](#size) | `IconSize` | The icon's size |
-| [`wrap`](#wrap) | | Lets a list's icons run onto more lines |
+| [`boolean`](#boolean) | — | Uses check and cross icons |
+| [`true_icon`](#true_icon), [`false_icon`](#false_icon) | `Icon` | Sets boolean icons |
+| [`true_color`](#true_color), [`false_color`](#false_color) | `Color` | Sets boolean colors |
+| [`icons`](#icons) | value and `Icon` pairs | Maps values to icons |
+| [`colors`](#colors) | value and `Color` pairs | Maps values to colors |
+| [`labels`](#labels) | value and label pairs | Names the icons |
+| [`icon_only`](#icon_only) | — | Moves labels into tooltips |
+| [`size`](#size) | `IconSize` | Sets icon size |
+| [`wrap`](#wrap) | — | Wraps a list of icons |
 
-`IconEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder`, `tooltip` and `visible_to`.
+`IconEntry` accepts the shared [entry options](entry-basics.md).
 
 ## Booleans
 
 ### `boolean`
 
-Shows `true` as a check in the success color and `false` as a cross in the danger color, named **Yes** and **No** beside the icon unless `labels` names them otherwise. Only on a `bool` column.
+Display `true` as a success-colored check and `false` as a danger-colored cross. Their labels default to **Yes** and **No** in the user's language; `labels` supplies other wording.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -102,7 +102,7 @@ IconEntry::new(Product::featured).boolean()
 
 ### `true_icon`
 
-Sets the icon of `true`, and makes the entry `boolean`.
+Choose the icon for `true`. Calling this method also enables boolean display.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -119,19 +119,19 @@ IconEntry::new(Product::featured).true_icon(Icon::Star).false_icon(Icon::Minus)
 
 ### `false_icon`
 
-Sets the icon of `false`, and makes the entry `boolean`.
+Choose the icon for `false`. This also enables boolean display.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.false_icon)
 
 ### `true_color`
 
-Sets the color of `true`'s icon, `Color::Success` unless set, and makes the entry `boolean`.
+Choose the color for `true`; the default is `Color::Success`. This also enables boolean display.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.true_color)
 
 ### `false_color`
 
-Sets the color of `false`'s icon, `Color::Danger` unless set, and makes the entry `boolean`. `Color::Gray` suits a `false` that is no problem, as a product the home page doesn't feature.
+Choose the color for `false`; the default is `Color::Danger`. This also enables boolean display. Use `Color::Gray` for a false value that needs no attention.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.false_color)
 
@@ -139,7 +139,7 @@ Sets the color of `false`'s icon, `Color::Danger` unless set, and makes the entr
 
 ### `icons`
 
-Maps values to icons with pairs of a value and an `Icon`. An enum that derives `halogen::HasIcon` supplies `ProductStatus::icons()`. A value without an icon shows the placeholder, or a dash. A later pair for the same value replaces the earlier one. [Icons](../panels/icons.md) lists the set.
+Map stored values to icons. An enum deriving `halogen::HasIcon` supplies the pairs through `OrderStatus::icons()`. A value with no mapped icon displays the placeholder, or a dash. Later pairs replace earlier mappings for the same value. [Icons](../panels/icons.md) lists the available icons.
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -159,13 +159,13 @@ IconEntry::new(Order::status)
 
 ### `colors`
 
-Colors each value's icon, by pairs of a value and a `Color`, or `OrderStatus::colors()` for an enum that derives `halogen::HasColor`. An icon without a color is in the text's color.
+Map stored values to icon colors. An enum deriving `halogen::HasColor` supplies `OrderStatus::colors()`. Unmapped icons inherit the text color; later pairs replace earlier mappings.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.colors)
 
 ### `labels`
 
-Names each icon with pairs of a value and a label. An enum that derives `halogen::HasOptions` supplies `OrderStatus::options()`. The label appears beside the icon. With `icon_only`, it appears on hover and focus. Assistive technology reads the label in both cases.
+Map stored values to readable labels, or use `OrderStatus::options()` from `halogen::HasOptions`. Labels appear beside icons unless `icon_only` is set. Assistive technology receives the label in either presentation. Later pairs replace earlier labels.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.labels)
 
@@ -173,13 +173,13 @@ Names each icon with pairs of a value and a label. An enum that derives `halogen
 
 ### `icon_only`
 
-Shows the icon alone, with its value's label on hover and focus of it, for a compact entry beside others.
+Display the icon without adjacent text. Its label appears on hover and focus.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.icon_only)
 
 ### `size`
 
-Sets the icon's size: `IconSize::ExtraSmall`, `Small`, `Medium`, `Large`, the default, `ExtraLarge` or `TwoExtraLarge`. `IconSize` comes from `halogen::table`.
+Choose `IconSize::ExtraSmall`, `Small`, `Medium`, `Large`, `ExtraLarge` or `TwoExtraLarge` from `halogen::table`. Entries default to `Large`.
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -196,13 +196,13 @@ IconEntry::new(Product::featured).boolean().size(IconSize::Medium)
 
 ### `wrap`
 
-Lets the icons of a list run onto more lines when they don't fit on one. A list keeps its icons on one line by default.
+Allow a list of icons to continue onto another line. Without this option, the list stays on one line.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.IconEntry.html#method.wrap)
 
 ## Testing
 
-The page receives the value, not the icon: `assert_infolist_entry_state("featured", true)` checks a `bool`, and `assert_infolist_entry_state("status", "active")` an enum, as it serializes. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+Assert the stored value with `assert_infolist_entry_state`: a boolean remains `true` or `false`, and an enum uses its serialized value. [Entry basics](entry-basics.md#testing) explains assertions; [Test resource pages and writes](../testing/resources.md) covers the request helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;

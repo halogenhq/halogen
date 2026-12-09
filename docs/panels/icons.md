@@ -12,11 +12,11 @@ prerequisites:
 filament: Icons
 ---
 
-`halogen::Icon` names an icon from the lucide set, such as `Icon::Package`, or one that your asset module registers, and `Panel::icons` replaces the icons the panel picks itself.
+`Icon` names a built-in lucide icon or an icon registered by your asset module; `IconAlias` identifies interface icons you can replace.
 
 ## Usage
 
-Icons go wherever a builder takes an `Icon`: a resource's or a page's navigation item, a navigation group, a cluster, an action, a column, an entry, a stat, an enum variant through `#[derive(halogen::HasIcon)]`. Shop's resources each name one:
+Pass `Icon` to navigation groups, resource or page declarations, actions, columns, entries, stats and enum `HasIcon` derives:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -40,19 +40,19 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-An icon draws at the size of its place and in the color of the text around it, so it follows the mode, the [colors](colors.md) and a badge's or a button's color.
+Icons inherit their surrounding text color and the size of their control. They follow theme mode and [semantic colors](colors.md).
 
 ## The icon set
 
-`Icon` lists every icon of lucide's 1.85.0 release, as `lucide-static` names them in its `icon-nodes.json`, so `Icon::ShoppingCart` is lucide's `shopping-cart`. `halogen::schema::LUCIDE_VERSION` holds that release, and the renderer draws the icons with its framework's lucide package pinned at the same one. Browse them at [lucide.dev/icons](https://lucide.dev/icons): an icon's name in kebab case there is its constant in camel case here.
+Halogen's generated constants follow the `lucide-static` icon names recorded by `halogen::schema::LUCIDE_VERSION`. The renderer pins its lucide package to that release. The generated set uses version 1.85.0.
 
-The icons are associated constants rather than enum variants, so `Icon::Box` or `Icon::User` never clashes with Rust's `Box` or your `User` in an import or a compiler error. A name lucide doesn't have fails to compile.
+Browse [lucide icons](https://lucide.dev/icons) to find shapes. A kebab-case name becomes a PascalCase constant, such as `shopping-cart` becoming `Icon::ShoppingCart`. Missing constants fail compilation. Associated constants keep names such as `Icon::Box` and `Icon::User` qualified without introducing enum variants into other namespaces.
 
-Each icon downloads once, the first time a page shows it, as a chunk that the browser keeps across deploys.
+Built-in icons load individually when first displayed, in chunks the browser can cache across deployments.
 
 ## Custom icons
 
-`Icon::custom("shop-mark")` names an icon that an asset module registers, such as a mark from your logo that lucide lacks. It goes wherever a lucide icon goes:
+Name a custom icon with `Icon::custom` and use it in the same places:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -70,7 +70,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The asset module registers the icon with `registerHalogenIcon` from `@halogenhq/core/registry`, as an icon node in the format of lucide's `icon-nodes.json`: the elements of its SVG, each a tag and its attributes, on lucide's 24 by 24 grid. This one is filled rather than stroked:
+Register its SVG node data in your asset module:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenIcon } from '@halogenhq/core/registry';
@@ -81,36 +81,34 @@ registerHalogenIcon('shop-mark', [
 ]);
 ```
 
-An icon node is data rather than a component, so every renderer draws it as it draws lucide's icons, at their size and in the color of the text around it. The name is kebab case:
+`registerHalogenIcon` takes lucide-format node data: SVG tags and attributes on a 24 by 24 grid. It supplies data rather than a framework component, so each renderer can draw the same icon.
 
-- in a `const`, a name that isn't fails to compile;
-- elsewhere, it panics as the panel is built, with "a custom icon's name is kebab-case, such as `forge-anvil`".
+Names must be kebab case. Invalid names fail constant evaluation when declared in a `const`; other uses panic during construction with "a custom icon's name is kebab-case, such as `forge-anvil`". Duplicate registration throws "The Halogen icon shop-mark is registered already". An unregistered name leaves an empty icon-sized space.
 
-Registering one name twice throws "The Halogen icon shop-mark is registered already". An icon that no module registers leaves an empty space of an icon's size, and the rest of the page works. [Asset modules](../extending/asset-modules.md) covers loading the module.
+[Asset modules](../extending/asset-modules.md) explains how to load the registration code.
 
 ## The panel's own icons
 
-In a few places the panel picks an icon itself. `icons([(alias, icon)])` replaces each, by the place's `IconAlias`, with a lucide icon or a custom one. Each call adds to the previous ones.
+Use `Panel::icons([(alias, icon)])` to replace interface defaults. Calls accumulate, and replacements may name built-in or custom icons.
 
-| `IconAlias` | Place |
+| `IconAlias` | Interface location |
 |---|---|
-| `DashboardNavigationItem` | The home dashboard's item in the sidebar |
-| `SidebarGroupCollapseButton` | The chevron of a collapsible group of the sidebar |
-| `TopbarOpenDatabaseNotificationsButton` | The bell that opens the [database notifications](../notifications/database.md) |
-| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | The theme choices in the [user menu](user-menu.md) |
-| `UserMenuLogoutButton` | The user menu's **Log out** |
-| `TablesSearchField` | A table's search field |
-| `TablesFiltersTriggerButton` | The button that opens a table's filters |
-| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | The [built-in actions](../actions/built-in-actions.md), on a record and on the selected records |
-| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | The actions of a [relation manager](../resources/relation-managers.md) |
-| `ExportAction`, `ImportAction` | A resource's [export](../resources/exports.md) and [import](../resources/imports.md) actions |
-| `RestoreAction`, `ForceDeleteAction` | Restoring a [trashed record](../resources/soft-deletes.md), and deleting it for good |
+| `DashboardNavigationItem` | Home dashboard navigation |
+| `SidebarGroupCollapseButton` | Group collapse chevron |
+| `TopbarOpenDatabaseNotificationsButton` | [Database notification](../notifications/database.md) bell |
+| `ThemeSwitcherLightButton`, `ThemeSwitcherDarkButton`, `ThemeSwitcherSystemButton` | Theme choices in the [user menu](user-menu.md) |
+| `UserMenuLogoutButton` | **Log out** |
+| `TablesSearchField` | Table search input |
+| `TablesFiltersTriggerButton` | Filter trigger |
+| `CreateAction`, `ViewAction`, `EditAction`, `DeleteAction` | [Built-in actions](../actions/built-in-actions.md) |
+| `AttachAction`, `DetachAction`, `AssociateAction`, `DissociateAction` | [Relation manager](../resources/relation-managers.md) actions |
+| `ExportAction`, `ImportAction` | [Export](../resources/exports.md) and [import](../resources/imports.md) |
+| `RestoreAction`, `ForceDeleteAction` | [Trash](../resources/soft-deletes.md) actions |
 
-A built-in action draws the icon of its alias on every page, so one `icons` entry changes the Delete button of every list, form and bulk bar.
+An action alias applies wherever that built-in action appears, including forms, rows and bulk selections.
 
 ## See also
 
 - How-to: [Brand a panel](branding.md)
-- Reference: [Asset modules](../extending/asset-modules.md)
 - How-to: [Organize the navigation](navigation.md)
-- [`Icon` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Icon.html)
+- Reference: [`Icon` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.Icon.html)

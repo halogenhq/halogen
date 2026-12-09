@@ -1,6 +1,6 @@
 ---
 title: Write rich text together
-description: Let several users write one rich editor at once, with live carets, in a shared draft that reaches the record only when someone saves.
+description: Share a rich-text draft and live carets across editors while saving the record through its normal validation and version check.
 type: how-to
 related:
   - forms/rich-editor
@@ -12,13 +12,13 @@ prerequisites:
 filament: RichEditor
 ---
 
-Let two admins write a product's description at the same moment, each seeing the other's caret and selection, with nothing saved until one of them saves.
+Let the shop's admins write a product description together, sharing text, carets and selections before anyone saves the record.
 
-Before you start: [Set up broadcasting](set-up.md). The edits travel between the browsers through Reverb, so a collaborative field needs a panel that broadcasts.
+Before you start: [Set up broadcasting](set-up.md); collaborative fields use the panel's Reverb connection.
 
 ## Keep the drafts
 
-`laravel halogen:install --collaboration` writes the drafts' model to `src/models/collaboration_draft.rs`, exports it from `crate::models`, and writes the migration of its table, `halogen_collaboration_drafts`:
+Run `laravel halogen:install --collaboration` to generate `src/models/collaboration_draft.rs`, its export from `crate::models` and the migration for `halogen_collaboration_drafts`:
 
 ```rust,standalone_crate {title="src/models/collaboration_draft.rs"}
 use laravel::model::model;
@@ -43,9 +43,9 @@ pub struct CollaborationDraft {
 # fn main() {}
 ```
 
-One row holds one field of one record: its panel, resource and key, the field, the document's state as bytes, and its version. `#[halogen::collaboration_draft]` implements the store's queries for the model, so the `halogen` crate itself needs no database driver.
+Each row stores one field's shared document, identified by panel, resource, record key and field name. `state` holds the document bytes; `version` coordinates concurrent draft writes. `#[halogen::collaboration_draft]` implements the storage queries on your model.
 
-`Panel::collaboration_drafts::<CollaborationDraft>()` keeps the drafts there:
+Register the store on the panel with `Panel::collaboration_drafts::<CollaborationDraft>()`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -64,11 +64,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel fails to boot with a collaborative field and no drafts.
+The panel fails its boot check if a collaborative field has no draft store.
 
 ## Make a field collaborative
 
-`RichEditor::collaborative` turns the field into one shared document per record and field, a [Yjs](https://yjs.dev) document that the editor writes. Each browser's edits merge into it as they're typed, without overwriting anyone's, and each writer's caret and selection show in the others' editors with their name:
+Use `RichEditor::collaborative()` in the product resource's form:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -103,31 +103,37 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The carets carry each user's key, name and avatar, and nothing else. They travel as Reverb's client events; where the Reverb app refuses them, the editors still sync, without carets.
+The editor binds to a shared [Yjs](https://yjs.dev) document for that record and field. Edits merge as users type, and each editor shows the others' carets and selections with their display names.
+
+Caret information contains the user's key, name and avatar URL. It travels through Reverb client events. Refusing client events removes carets while document syncing continues.
 
 ## Save through the normal update
 
-The shared document is a draft. Syncing never saves: the draft is the field's value in each open form, and the record changes only when someone saves, through the resource's update with its policy, its validation and its [version check](../resources/stale-saves.md), like any other save. The other open forms then take the saved record, as [live record forms](presence.md#take-the-others-saves) do. A document with no draft starts from the field's saved value.
+A draft starts from the field's saved value when no draft exists. Syncing changes the draft and the value in each open form; it doesn't update the record.
 
-An edit of the shared document, your own or another browser's, starts no [autosave](../forms/drafts-and-autosave.md), since the draft already keeps it. Otherwise a resource that autosaves would save the record from every open form at once, each racing the others' version. Your own save still sends the field's value with the rest of the form, and so does an autosave that a change of another field starts.
+**Save** submits that value with the rest of the form through the resource's policy, validation and [version check](../resources/stale-saves.md). Other forms receive the saved record through the [live record merge](presence.md#take-the-others-saves).
+
+Collaborative edits don't start [autosave](../forms/drafts-and-autosave.md). The draft already stores them, and autosaving from every participating form would race their record versions. A manual save still includes the collaborative field, as does an autosave triggered by a different field.
 
 ## Decide who joins
 
-A user joins the document only when the resource's policy lets them `update` the record, the form isn't locked, and the field is theirs to write on the edit page as it opens on the record's saved values. A field that [`visible_to`](../forms/field-authorization.md) hides from them, or that is read-only or disabled for them, or that a [condition](../forms/conditions.md) over those values hides or disables, keeps them out.
+Joining requires access to update the scoped record, an unlocked form and a field the user can write on the edit page. The server evaluates the field against the record's saved values. [`visible_to`](../forms/field-authorization.md), read-only settings, disabled settings and [conditions](../forms/conditions.md) can prevent access.
 
-The check runs on every sync, every upload of an attachment, and every subscription to the document's channel, so a user who may only read the record, or who doesn't reach it at all, never sees the draft. A user whom the server refuses edits the field alone, as a plain editor, and their save writes it under the form's own conditions.
+The same check runs for every sync request, attachment upload and channel subscription. A refused user gets a plain editor instead of the shared draft. Their eventual save still passes the form's access and condition checks.
 
-In the sample above, a product that someone archives freezes its description: from the next sync, nobody joins its draft until its status permits editing again. Shop's staff read the catalog without writing it, so `ProductPolicy` keeps them out of every product's draft.
+In the example, an archived product's saved status prevents participation from the next sync. Changing the status in an unsaved form doesn't alter that server check. Shop's `ProductPolicy` also keeps staff, who can only read the catalog, out of product drafts.
 
 ## Attach images in a shared document
 
-An image attached in the document uploads for the record, by any user who may join the document, so whoever saves next takes it, whichever browser attached it. Until then it shows to the user who attached it from their browser's own preview.
+Attachments upload for the record, so any participant's save can store an image uploaded by another participant. Before storage, the uploading browser shows its local preview.
 
-Once a save stores it, the server settles the draft: each image of that save's uploads holds its stored path in place of its upload token, with the URL that shows it, a public file's URL or a private file's signed one. Every open editor receives the change, the saver's too, so the next save sends the stored path rather than a token already spent. A document that starts from the saved value takes the images' paths without the edit page's signed URLs, which would expire while the draft lives on, and each browser shows a stored image from the URL that its own page gives the path.
+After a save stores uploads, the server replaces their tokens in the draft with stored paths and display URLs. All open editors receive the replacement, including the browser that saved. Further saves therefore send paths instead of spent upload tokens.
+
+When a document starts from the saved value, it uses image paths rather than the edit page's expiring signed URLs. Each browser resolves stored images through the URLs supplied by its own page.
 
 ## Keep or prune old drafts
 
-`halogen:prune`, which your application schedules, deletes the drafts that no edit changed for 30 days, and the next user to open the form starts again from the saved value. `collaboration_draft_retention` sets another span:
+Schedule `halogen:prune` to delete drafts that have been idle for 30 days. After pruning, opening the form starts a draft from the saved record again. Set a different interval with `collaboration_draft_retention` after registering the store:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -148,18 +154,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A retention that isn't positive panics when the panel is built, so the panel fails to start.
+A retention span that isn't positive panics when the panel is built.
 
 ## Know the limits
 
-- A browser sends each edit to `POST {panel}/{resource}/{key}/fields/{field}/collaboration`, which merges it into the draft and relays it to the other browsers on the document's private channel, `halogen-collaboration.{panel}.{resource}.{key}.{field}`. A browser that opens the form loads the draft from the same route with `GET`, and so does one that hears of an edit too large to relay, such as a long paste.
-- **Undo** and **Redo** take back your own edits alone, never what the others wrote.
-- An editor inside a repeater's or a builder's items stays a plain editor.
-- Without broadcasting, or without a Reverb connection, the field is a plain editor, and two people's saves meet the [version check](../resources/stale-saves.md) as any other field's do.
+Document updates use `POST {panel}/{resource}/{key}/fields/{field}/collaboration`. The server merges them into the stored draft and relays them on `halogen-collaboration.{panel}.{resource}.{key}.{field}`, a private channel. A browser fetches the draft through `GET` on the same route when joining or receiving notice of an update too large to relay.
+
+**Undo** and **Redo** affect your own edits. Editors inside repeater or builder items remain plain editors. Without broadcasting or a configured Reverb connection, collaborative fields also act as plain editors, with concurrent saves handled by the record's version check.
 
 ## Test it
 
-`halogen::testing` starts, syncs and reads a record's draft as browsers do, and asserts over the broadcast fake that an update reached the draft and changed no record. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the helpers, with `yrs`, the Rust port of Yjs, writing the updates a test sends.
+Use `halogen::testing` to start, sync and read drafts through the same routes as browsers. Its broadcast-fake assertions verify draft updates without a record write. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the helpers and `yrs` updates used in tests.
 
 ## See also
 

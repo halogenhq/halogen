@@ -1,6 +1,6 @@
 ---
 title: Delete, trash and restore records
-description: Put deleted records in a trash, list it with a filter, restore a record from the delete's toast, and delete for good under the policy.
+description: Configure a trash, restore deleted records and authorize permanent deletion through built-in actions.
 type: how-to
 related:
   - tables/trashed-filter
@@ -12,13 +12,13 @@ prerequisites:
 filament: Soft deletes
 ---
 
-Send a deleted customer to the trash with their orders kept, let an admin restore them from the delete's own toast, and delete them for good when they ask to be forgotten.
+Keep deleted customers in a recoverable trash and reserve permanent deletion for authorized users.
 
-Before you start: who may restore and delete for good is the resource's [policy](../users-and-access/policies.md), as for every other write.
+Before you start: define restore and permanent-delete access in the resource's [policy](../users-and-access/policies.md).
 
 ## Add the trash's column
 
-A record in the trash has its deletion time in a nullable column, `deleted_at` by convention. Add it with the schema builder's `soft_deletes()`:
+Use a nullable deletion timestamp, conventionally `deleted_at`:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_004000_add_deleted_at_to_customers_table.rs"}
 use laravel::db::Transaction;
@@ -33,11 +33,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Then give the model the field, after its other columns: `pub deleted_at: Option<Timestamp>`.
+Add `pub deleted_at: Option<Timestamp>` to the model.
 
 ## Let the policy restore and delete for good
 
-A resource with a trash asks its policy two more questions, and fails to compile without them: `restore(user, record)` and `force_delete(user, record)`, each returning what the policy's other methods may, a `bool` or an `Access`. Only an admin restores a customer or deletes one for good:
+Implement `restore(user, record)` and `force_delete(user, record)`. This policy reserves both for admins:
 
 ```rust,standalone_crate {title="src/models/customer.rs"}
 # use app::*;
@@ -83,9 +83,11 @@ fn admin(user: &User, denial: &'static str) -> Access {
 # fn main() {}
 ```
 
+These methods support the same return types as other abilities. A resource using soft deletes fails compilation if either method is absent.
+
 ## Put deleted records in the trash
 
-Name the column in `soft_deletes`, and give the list the [`TrashedFilter`](../tables/trashed-filter.md) and the actions that serve the trash:
+Set `soft_deletes` to the nullable timestamp column and add the trash filter and actions:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -140,46 +142,43 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The column must be an `Option<Timestamp>`, or the resource fails to compile. A delete then sets it to the current time through the model's setter, rather than deleting the row.
+The column must be `Option<Timestamp>`. **Delete** sets its time through the model setter instead of removing the row. [`TrashedFilter`](../tables/trashed-filter.md) controls which rows the list includes.
 
 ## What the user sees
 
-- **Delete** asks for no confirmation, since its toast takes it back. The toast stays until the user closes it, and offers **Restore** to a user whom the policy's `restore` allows. **Delete** doesn't show on a record in the trash.
-- The filter offers **Without deleted records**, which is where the list starts, **With deleted records** and **Only deleted records**.
-- **Restore** shows on the records in the trash alone, clears their column under the policy's `restore`, and its toast reads "Restored.".
-- **Force delete** shows on the records in the trash alone. Once the user confirms, it deletes the row under the policy's `force_delete`, its toast reads "Deleted permanently.", and from the record's page it returns to the list.
+| Operation | Available on | Result |
+|---|---|---|
+| **Delete** | Records outside the trash | Move to trash; persistent toast offers **Restore** when authorized |
+| **Restore** | Trashed records | Clear the timestamp; show "Restored." |
+| **Force delete** | Trashed records | Confirm, remove the row and show "Deleted permanently." |
 
-The bulk forms do the same for each selected record. A record outside the trash refuses **Restore** and **Force delete**, as one inside refuses **Delete**; a bulk run skips each such record and goes on with the others.
+Soft deletion needs no confirmation because the toast offers recovery. Permanent deletion from a record page returns to the list. Bulk actions apply the same rules per record and skip records in the wrong trash state.
 
-Each write dispatches its event, so the [activity log](../realtime-and-collaboration/activity-log.md) shows it: a delete into the trash and a force delete dispatch `RecordDeleted`, and a restore dispatches `RecordUpdated`. The [hooks](lifecycle-hooks.md) `before_delete` and `after_delete` run around the move into the trash, and a resource's `delete_using` [replaces](replacing-writes.md) it.
+The filter offers **Without deleted records**, **With deleted records** and **Only deleted records**. The first is the default.
+
+Trash moves and permanent deletions dispatch `RecordDeleted`; restores dispatch `RecordUpdated`. The [activity log](../realtime-and-collaboration/activity-log.md) records those events. Delete [hooks](lifecycle-hooks.md) surround the trash move, and [`delete_using`](replacing-writes.md) can replace it.
 
 ## What leaves the trash out
 
-The trash is out of sight wherever the panel reads the resource's records:
+Normal lists, tab counts, matching selections and scoped queries omit trashed records. Relationship pickers and manager rows do too. Related aggregates and `RepeatableEntry::relationship` count or list only records outside the trash.
 
-- the list, its tab counts, and the selection of every matching record;
-- the resource's scoped query, which widgets and global search read;
-- a relationship select's options of the model, and a relation manager's rows;
-- a relationship's count, sum, average and existence columns, and `RepeatableEntry::relationship`, which count and list only the related records outside the trash.
+Record pages and actions can still find a trashed key within the scope and tenant. That permits restoration and permanent deletion from Edit.
 
-A record's own pages and actions still reach a record in the trash by its key, within the resource's scope and the tenant, so **Restore** and **Force delete** work from its edit page too.
-
-Your own queries of the model, such as the storefront's, leave the trash out themselves: `Customer::query().filter(Customer::deleted_at.is_null())`. laravel-rust's models have no soft deletes of their own, so Halogen keeps the trash through the model's public query and update API.
+Application queries must add their own condition, such as `Customer::query().filter(Customer::deleted_at.is_null())`. Laravel for Rust models don't apply Halogen's trash boundary automatically.
 
 ## Restore from a relation manager
 
-When a relation manager's related resource soft-deletes its records, the manager's **Delete** puts a related record in the trash too, and its toast offers **Restore** under the related resource's policy, as the resource's own list does.
+A manager inherits soft-delete behavior from the related resource. Deleting there moves the record to its trash, and the toast offers restoration under that resource's policy.
 
 ## Know the limits
 
-- A [nested resource](nested-resources.md) deletes its records for good, so `soft_deletes` beside `parent` fails to compile: "a nested resource deletes its records for good: remove `soft_deletes`".
-- A `TrashedFilter` on a resource without `soft_deletes` fails the boot, since there is no trash to list.
-- A resource over a [record store](record-stores.md) has no trash: its store's delete is final.
-- A force delete removes the row, so the database's foreign keys apply: the shop's orders reference their customer, and the database refuses to delete a customer who still has orders. Keep the policy's `force_delete` to records that nothing references, or let the foreign key cascade.
+A [nested resource](nested-resources.md) rejects `soft_deletes`; a [record store](record-stores.md) performs its store's deletion without a trash. A `TrashedFilter` without a soft-delete column prevents boot.
+
+Permanent deletion is subject to database foreign keys. Shop can't remove a customer while orders still reference them unless the schema permits that operation. Align `force_delete` with the application's retention rules.
 
 ## Test the trash
 
-Run the built-in actions as the panel does with `call_action::<CustomerResource, DeleteAction>(key, ())`, then read the list with a trashed filter and the toast's actions. [Test actions](../testing/actions.md) shows the requests and assertions.
+Use `call_action::<CustomerResource, DeleteAction>(key, ())`, inspect the toast's restore action, and read the list with the trash filter. [Test actions](../testing/actions.md) covers these requests.
 
 ## See also
 

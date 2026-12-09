@@ -1,6 +1,6 @@
 ---
 title: Add a View page
-description: Show a record read-only, from its form or from an infolist of entries, with its own header actions and its own policy method.
+description: Display a record with an infolist or read-only form, separate view authorization, header actions and related records.
 type: how-to
 related:
   - infolists
@@ -12,25 +12,13 @@ prerequisites:
 filament: ViewRecord
 ---
 
-Give the team a page that shows a record and changes nothing, such as an order with its customer, status, total and lines, for whoever packs it or answers the customer's email.
+Give the team a read-only record page using the resource's form or a dedicated infolist.
 
-Before you start: the resource exists ([Create a resource](create-a-resource.md)).
-
-## Open the View page
-
-Every resource has a View page, at `/admin/orders/10263`. Its heading is "View" and the record's title, and its breadcrumbs lead back through the record to the list. A resource without an `infolist` shows its form there, read-only, with each field as its value under its label:
-
-- text as text, a choice as its option's label, a color as its swatch;
-- Markdown and rich content rendered;
-- a dash for a field without a value, and no hint, placeholder or toolbar.
-
-Some fields keep a read-only control, because a bare value would lose what they show: an upload, a repeater, a builder, a slider, a rich editor that stores JSON, and a field with prefix or suffix actions. The page keeps the form's width and its cards: each section is a card, and the fields between sections share one.
-
-The row of the list opens the edit page for a user who may update the record, and the View page for one who may only view it.
+Before you start: [Create a resource](create-a-resource.md).
 
 ## Lay the page out with an infolist
 
-An `infolist` lays the page out with [entries](../infolists/index.md) instead of the form, and the page then receives only the values those entries show. An order reads better as a summary than as its form:
+Declare `infolist` to organize a record with [entries](../infolists/index.md). This order summary shows the information the team needs while packing:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -85,11 +73,19 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The infolist spans the page's content width in two columns, in cards as the form's fields are. An entry's `visible_to` and `visible` keep it, and its value, off the page for the users or records they exclude. [Infolists](../infolists/index.md) covers the entries and the layouts that arrange them.
+The page receives the attributes its entries require. Entry visibility checks withhold both the entry and its value from excluded users or records. Layout components arrange entries into cards and columns.
+
+## Open the View page
+
+A resource's View URL is `/admin/orders/10263`. Its heading includes the record title and its breadcrumbs lead to the list.
+
+Without an infolist, the page displays form values under their labels. Choices use option labels, colors use swatches, and empty values use a dash. Markdown and rich content render as content. Hints, placeholders and editing toolbars are omitted.
+
+Uploads, repeaters, builders, sliders, JSON rich editors and fields with affix actions retain read-only controls. The form keeps its width and card layout. A list row opens Edit for a user who can update the record, otherwise View when permitted.
 
 ## Let people view what they can't edit
 
-The policy's `update` authorizes the View page, unless the resource sets `view = true`. Then the policy's own `view(user, record)` decides. Shop's staff read every order, and change only the orders that haven't shipped, so `OrderPolicy` gains a `view` and a narrower `update`:
+Add a `view` policy method when readers and editors differ:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -127,7 +123,7 @@ impl OrderPolicy {
 # fn main() {}
 ```
 
-The resource hands the View page to that method:
+Set `view = true` to use it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -165,11 +161,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-A member of the staff who opens a shipped order from its row lands on its View page, with no **Edit**. With `view = true`, a policy that lacks `view` fails to compile, naming the method. `make:halogen-resource --view` writes the method into a policy it creates.
+Otherwise `update` guards View. With `view = true`, omitting the policy's `view` method fails compilation. `make:halogen-resource --view` adds it to a policy the generator creates.
+
+In the example, staff can read shipped orders without getting an **Edit** action.
 
 ## Change the header's actions
 
-The View page's header holds **Edit** alone, as its primary action, unless `view_header_actions` lists others. The team prints a packing slip from the order they're reading, through a URL action, and edits it from there:
+View defaults to **Edit**, subject to authorization. Replace the header with `view_header_actions`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -209,11 +207,11 @@ fn packing_slip() -> UrlAction<Order> {
 # fn main() {}
 ```
 
-A record action shows here as the record's row shows it, under its own `authorize`. The primary action, **Edit** here, comes last and is filled, and the others are outlined before it. [Link out with an action](../actions/url-actions.md) covers URL actions, and [Place actions on pages](../actions/placing-actions.md) every page's places.
+Record actions use their own authorization. The primary action appears filled at the end of the header; other actions are outlined. [Link out with an action](../actions/url-actions.md) describes URL actions, and [Place actions on pages](../actions/placing-actions.md) covers placement.
 
 ## Open a record in a modal instead
 
-A record that holds little reads well in a modal over the list. `ViewAction` with `in_modal()` opens the View page's content there, as the row's action:
+Use `ViewAction::in_modal()` to read a record without leaving the list:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -250,11 +248,13 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-The modal is authorized as the page is, and shows the same entries or read-only fields.
+The modal uses the same View authorization and infolist or read-only form.
 
 ## Show more below the record
 
-The View page shows the resource's [relation managers](relation-managers.md) under the record, read-only: each row keeps its **View** alone, and the headers and toolbars are empty. [Widgets](widgets.md) placed with `WidgetPage::View` show above or below it. A record whose View page grows long splits into [pages under the record](record-pages.md), where the View page is one item of the record's sub-navigation.
+The View page's [relation managers](relation-managers.md) are read-only, retaining row **View** actions and omitting header and toolbar actions. [Widgets](widgets.md) can appear above or below the record with `WidgetPage::View`.
+
+Use [record pages](record-pages.md) to divide longer content into pages sharing the record's sub-navigation.
 
 ## See also
 

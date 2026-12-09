@@ -1,6 +1,6 @@
 ---
 title: TextInputColumn
-description: An editable table column that shows text or a number as an input, which writes the record when the user leaves it or presses Enter.
+description: Edit text, numbers, decimals and IP addresses from a single-line input in each table row.
 type: reference
 related:
   - tables/editable-cells
@@ -12,7 +12,7 @@ prerequisites:
 filament: TextInputColumn
 ---
 
-`TextInputColumn` is an editable table column: it shows text, a number, a `Decimal` or an IP address as a one-line input in each row, and writes the record when the user changes it.
+`TextInputColumn` edits a record value through a single-line table input.
 
 ## Usage
 
@@ -48,15 +48,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-After a count of the shelves, an admin corrects each product's stock in its row. The input writes when the user leaves it or presses Enter, if the text changed, and Escape puts the record's value back. The write goes through the form's field of the same column, as the edit page's save of that one field, so the field's rules check the value: a stock of `-3` breaks `min_value(0)`, and its error shows under the input while the record keeps its count. The policy's `update`, the field's `editable_by`, the save's hooks and events, and the row's version apply too, and the toast "Product saved" confirms a write that passes.
+An admin can correct stock counts after checking the shelves. Changed text saves on blur or Enter; Escape restores the record value. Invalid input, such as a negative count rejected by `min_value(0)`, displays an error beneath the control.
 
-An integer or float column asks the browser for a number, and a `Decimal` column opens a phone's decimal keyboard. An empty input writes `NULL` on a nullable column.
+Integer and float columns use browser number inputs. Decimal columns use text inputs with a decimal keyboard to preserve their digits. Clearing a nullable input sends `NULL`.
 
-[Edit records in the table](editable-cells.md) explains the write, its errors and its conflicts for every editable column.
+[Edit records in the table](editable-cells.md) explains shared authorization, form validation and conflict handling.
 
-**Binds to:** `String`, any integer, `f32`, `f64`, `Decimal`, `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, or an `Option` of one. An IP address column requires an address of its kind.
+**Binds to:** `String`, integers, `f32`, `f64`, `Decimal`, `IpAddr`, `Ipv4Addr`, `Ipv6Addr`, or nullable forms. IP inputs must match their address type.
 
-**Compiles only on those columns,** and each option only where it fits: `email` on text, `step` on a number.
+**Compiles only on:** supported input types. `email` requires text and `step` requires numbers.
 
 <details>
 <summary><code>email()</code> on a number column</summary>
@@ -74,7 +74,7 @@ error[E0277]: a text field can't edit a column of type `i32`
 
 </details>
 
-**Fails at boot without its field.** The form must have a field of the column's name that its edit page writes, or the panel refuses to boot with:
+The form must include a same-named field writable on edit, or boot fails:
 
 ```text
 ProductResource's TextInputColumn `stock` writes through the form's field of its name, which the form must have and its edit page write
@@ -95,13 +95,13 @@ ProductResource's TextInputColumn `stock` writes through the form's field of its
 | [`sortable`](#sortable) | | Lets users sort by the column |
 | [`searchable`](#searchable) | | Adds the column to the table's search |
 
-`TextInputColumn` also takes every [column option](column-basics.md). Screen readers name each input by the column's header.
+`TextInputColumn` also accepts the shared [column options](column-basics.md). Its header supplies the input's accessible name.
 
 ## Kinds of input
 
 ### `email`
 
-Asks the browser for an email address and opens a phone's email keyboard. The form field's `email` rule checks the address on the server. Only on a text column.
+Uses a browser email input and email keyboard. The matching form field's `email` rule supplies server validation. This requires text.
 
 ```rust,standalone_crate
 # use app::models::Customer;
@@ -115,7 +115,7 @@ TextInputColumn::new(Customer::email).email();
 
 ### `input_mode`
 
-Opens a phone's keyboard of one kind: `InputMode::Tel` for a phone number, `Numeric` for digits, `Decimal` for digits and a separator, or `Url`.
+Requests a keyboard through `InputMode`, such as `Tel`, `Numeric`, `Decimal` or `Url`.
 
 ```rust,standalone_crate
 # use app::models::Customer;
@@ -132,7 +132,7 @@ TextInputColumn::new(Customer::phone)
 
 ### `step`
 
-Sets the interval that a number input's arrows step by, in the column's own number type. Only on a number column. A `Decimal` column takes it as an `f64` and ignores it: its input is text, so that its digits reach the server exactly, and it has no arrows to step.
+Sets the step for number-input arrows, using the column's numeric type. Decimal columns accept `f64` steps but do not apply them because their inputs use text.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -148,11 +148,13 @@ TextInputColumn::new(Product::stock).step(10);
 
 ### `placeholder`
 
-The text that the input shows while it is empty, such as "No phone". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.placeholder)
+Displays text while the input is empty.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.placeholder)
 
 ### `prefix`
 
-Text before the input, such as a currency's sign. It isn't part of the value.
+Displays text before the input, such as a currency sign. It is separate from the saved value.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -168,15 +170,19 @@ TextInputColumn::new(Product::price)
 
 ### `suffix`
 
-Text after the input, such as a unit. It isn't part of the value. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix)
+Displays text after the input, such as a unit, without including it in the value.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix)
 
 ### `prefix_icon`
 
-An icon before the input, after the prefix. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon)
+Places an icon at the start of the input group, after any prefix text.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon)
 
 ### `suffix_icon`
 
-An icon after the input, before the suffix.
+Places an icon at the end of the input group, before any suffix text.
 
 ```rust,standalone_crate
 # use app::models::Customer;
@@ -194,31 +200,41 @@ TextInputColumn::new(Customer::email)
 
 ### `prefix_icon_color`
 
-Colors the prefix icon with one of the panel's [colors](../panels/colors.md). [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon_color)
+Sets the prefix icon's panel [color](../panels/colors.md).
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.prefix_icon_color)
 
 ### `suffix_icon_color`
 
-Colors the suffix icon. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix_icon_color)
+Sets the suffix icon's color.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.suffix_icon_color)
 
 ## Writing
 
 ### `without_optimistic`
 
-Shows the typed value only once the server has saved the record, rather than at once. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.without_optimistic)
+Waits for the server save before displaying the committed value.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.without_optimistic)
 
 ## Sorting and search
 
 ### `sortable`
 
-Lets users sort the list by the column. [Sort a table](sort.md) covers the sort levels. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.sortable)
+Enables sorting by the stored value. [Sort a table](sort.md) covers sort levels.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.sortable)
 
 ### `searchable`
 
-Adds the column to the table's search. Only on a `String` or `Option<String>` column. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.searchable)
+Includes the value in global search when its type is `String` or `Option<String>`.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextInputColumn.html#method.searchable)
 
 ## Testing
 
-`update_column` sends the write that leaving the input sends. A value that breaks the field's rules is a validation error on the column, and the record keeps its value:
+Use `update_column` to submit input. Rule violations return validation errors and preserve the stored value. [Test tables](../testing/tables.md) covers version arguments.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -242,8 +258,6 @@ async fn a_stock_count_is_never_negative(app: Application) -> laravel::Result<()
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the versions a write sends.
 
 ## See also
 

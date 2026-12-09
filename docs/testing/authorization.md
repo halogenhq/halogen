@@ -11,13 +11,11 @@ prerequisites:
   - core-concepts/authorization
 ---
 
-Test what each role of your panel may see and change, end to end, through the requests that a browser would send.
+Check each role's page access, available controls and stored writes through the panel's routes.
 
-Before you start: [Set up tests](set-up.md), with a factory state for each role.
+Before you start: [Set up tests](set-up.md) with a user factory state for every role.
 
 ## Log in as each role
-
-Test authorization through the panel's routes, as a user of each role, rather than by calling a policy: a request reaches every check the panel makes, the policy's, the query scope's, the field's and the action's. Shop's staff read the catalog, while only an admin changes it, so a member of the staff opens a product's list and nothing that writes:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -62,27 +60,23 @@ async fn staff_read_the_catalog_and_change_nothing(
 }
 ```
 
-The panel sends a refused write back to the page it came from with the policy's message as a danger toast, rather than to an error page, so the request needs its `from`. Follow the redirect to read the toast, or send a second request with `with_cookies_from(&denied)` to assert on both the redirect and the toast. A request that expects JSON gets the `403` itself. Always check the record afterwards too: a refusal is the absence of a write.
+A request exercises the combined policy, query scope, field and action checks. Shop's staff can list products but cannot edit them. The test checks both the visible create permission and an attempted write, then verifies the stored name.
+
+Give refused writes a `from` URL to inspect their redirect and danger toast. Follow the redirect or carry response cookies into a separate visit. Requests expecting JSON receive the refusal's HTTP status directly. Check stored data as well as the response to prove a denial prevented the write.
 
 ## Check what each record allows
 
-For each row, the list tells the table which abilities the policy grants on it, and `assert_record_allowed(RecordAbility::Update, key)` and `assert_record_forbidden(RecordAbility::Delete, key)` read them, for `View`, `Update` and `Delete`. A restore and a permanent delete aren't among them: assert those through `RestoreAction` and `ForceDeleteAction` on the record, with the [action assertions](actions.md#check-what-the-page-offers).
+`assert_record_allowed` and `assert_record_forbidden` read the list's row abilities for `RecordAbility::View`, `Update` and `Delete`. Check restoration and permanent deletion with `RestoreAction` and `ForceDeleteAction` [assertions](actions.md#check-what-the-page-offers).
 
-When the resource's query scope leaves a record out, every page and write of it answers `404` rather than `403`, and so does a record that `Access::deny_as_not_found` hides, so a user learns nothing of a record they may not see. A [locked form](../resources/stale-saves.md) refuses a save with `409` and the lock's reason, which a request `from` the edit page reads as a danger toast.
+Query scopes and `Access::deny_as_not_found` hide records with `404`. A [locked form](../resources/stale-saves.md) refuses a save with `409` and the lock reason; a submission from the edit page presents that reason as a danger toast.
 
 ## Check fields and actions per role
 
-A field that `visible_to` keeps from a role isn't on that role's pages at all, and a field that `editable_by` keeps from them is read-only:
+For a field protected by `visible_to`, use `assert_form_field_exists` for permitted roles and `assert_form_field_does_not_exist` for excluded roles. For `editable_by`, use `assert_form_field_read_only` when the user can see but cannot edit the field. Attempt a save and check that a forbidden field value is ignored.
 
-- `assert_form_field_does_not_exist("price")` passes for the role that may not see a field, and `assert_form_field_exists` for the role that may;
-- `assert_form_field_read_only("price")` passes for the role that sees the field and may not change it;
-- the save of a field a user may not change ignores its value, so check the stored record after the save.
-
-An action that a role may not run is hidden or disabled on its rows, which `assert_record_action_hidden` and `assert_record_action_disabled` check, and its run answers `403`, which `call_action` checks: see [Test actions](actions.md#check-what-the-page-offers).
+Check a denied action with `assert_record_action_hidden` or `assert_record_action_disabled`, then attempt its run through `call_action`. The run must return `403`; the [action guide](actions.md#check-what-the-page-offers) explains the page assertions.
 
 ## Keep each role's view in a snapshot
-
-`assert_schema_snapshot::<R>(&user, role)` holds what a role sees of a resource against a file of your crate, `tests/snapshots/<slug>.<role>.json`, such as `tests/snapshots/orders.admin.json`. The role's view is the schema that the resource's pages send the user, the form and the list's table, without every field, column and action that `visible_to` withholds:
 
 ```rust,no_run,test_harness {title="tests/schema_snapshots.rs"}
 use app::admin::resources::OrderResource;
@@ -103,25 +97,27 @@ async fn staff_see_the_orders(_app: Application) -> laravel::Result<()> {
 }
 ```
 
-When the file is missing or differs, the assertion writes it and fails, naming it, so you review the diff and commit it. A field added for admins alone appears in `orders.admin.json` alone. Removing a field from a role changes that role’s file, so changes to field access show in review. With one test per role, one run refreshes every stale file.
+`assert_schema_snapshot::<R>(&user, role)` compares the role's resource schema with `tests/snapshots/<slug>.<role>.json` in the host crate. It captures the form and table after visibility rules, excluding relationship-filter options because those are records. The role must serialize to a string, as Shop's `Role` does.
 
-`role` names the file: anything that serializes as a string, such as your `Role` enum. The snapshot reads the resource's schema without a request, so it needs no tenant, and the options of a relationship filter, which are records, stay out of it. Before the comparison, the snapshot is redacted, so it reads the same on every machine:
+A missing or differing snapshot is written and the assertion fails. Review the diff, then rerun the test. Separate role files make access changes visible in review: an admin-only field belongs only in the admin snapshot.
 
-| In the schema | In the snapshot |
+The comparison redacts values that vary between users or runs:
+
+| Value | Snapshot representation |
 |---|---|
-| A URL that starts with the application's `APP_URL` | `{APP_URL}`, as `{APP_URL}/admin/orders` |
-| A date and time, such as a default of the current time | `[timestamp]`; a plain date stays |
-| The default that a field's `default_with` gives the user who opens the page | `[default_with]` |
-| The value under a key that names a CSRF token, a password, a secret or an API key: a key ending in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey`, in any case, with or without `_` and `-` | `[redacted]` |
-| The `signature` parameter of a URL | `signature=[redacted]` |
+| URL starting with `APP_URL` | `{APP_URL}` prefix |
+| Date and time | `[timestamp]`; plain dates remain |
+| Field default supplied by `default_with` | `[default_with]` |
+| Value under a key ending in `token`, `csrf`, `xsrf`, `password`, `secret` or `apikey` | `[redacted]`; matching ignores case, underscores and hyphens |
+| URL `signature` parameter | `signature=[redacted]` |
 
-`make:halogen-resource --generate` writes a snapshot test for one role, `"user"`: turn it into one test per role of your application.
+Snapshots evaluate the visible schema without a page request and need no tenant. The resource generator creates one snapshot test named `"user"`; replace that label with tests for your application's roles.
 
 ## Check who enters the panel
 
-The panel's own policy, as `Panel::new(AdminPolicy::view_panel)`, decides who enters at all. A user it refuses gets `403` from every page, which a test checks on the dashboard, `app.halogen().page::<ShopDashboard>()`. The users a resource's policy refuses something belong in its [smoke test](smoke-tests.md#check-what-each-role-is-refused), which checks every page and write against the policy in one call.
+Exercise the panel's access policy through a dashboard visit such as `page::<ShopDashboard>()`. A refused user receives `403`. Include users denied resource abilities in its [smoke test](smoke-tests.md#check-what-each-role-is-refused).
 
-A request without `acting_as` is a guest's, which the panel sends to its login page. A panel with [guest access](../users-and-access/guest-access.md) lets guests read what the policies open to them, which [Test account flows](accounts.md#test-what-a-guest-reaches) covers.
+A guest request ordinarily redirects to login. For panels with [guest access](../users-and-access/guest-access.md), use the [guest access tests](accounts.md#test-what-a-guest-reaches) to check policy-authorized reads.
 
 ## See also
 

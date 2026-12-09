@@ -1,34 +1,56 @@
 ---
 name: writing-halogen-docs
-description: Writes and rewrites pages of Halogen's documentation in docs/ — the getting-started pages, the tutorial that builds Shop, concepts, how-to guides and one reference page per component — with their front matter, their place in each folder's meta.json, their Rust samples compiled as doctests of examples/shop (rust,ignore and a roadmap list for what isn't built), their links, callouts and voice, and the additions to Shop's models, migrations and resources that a page needs. Use for any page under docs/, for the docs harness in examples/shop/src/docs and crates/halogen/tests/docs.rs, and when a docs lane extends Shop.
+description: Write and rewrite Halogen documentation as whole pages, including every review, code sync, merge resolution and roadmap removal. Covers docs/ structure, templates, voice, links, Rust samples compiled in examples/shop, the docs harness and extensions to Shop. Use for docs/ pages, examples/shop/src/docs, crates/halogen/tests/docs.rs and this skill's writing references.
 ---
 
 # Writing Halogen's docs
 
-Halogen has one set of docs, written for people. Coding agents read the same pages, through the site's `llms.txt` and the Markdown of each page, so nothing is written twice. The pages live in `docs/` at the repository's root, versioned with the code, and the site at halogenhq.dev (Fumadocs, in its own repository) renders them.
+Halogen's documentation lives in top-level `docs/`, versioned with the code. People and coding agents read the same pages. The Fumadocs site at halogenhq.dev lives in a separate repository and renders that source; its Markdown and `llms.txt` serve agents without a second set of documentation.
 
-Three files in this skill hold the rest:
+Read [outline.md](outline.md) for the approved pages, their order, titles, types, purposes and research sources. Read [shop.md](shop.md) for the app that supplies the samples: its panel, models, columns, value types, policies, actions, widgets, logins and extension rules. This file defines the writing workflow, file formats, harness, templates, code conventions, voice and site contract.
 
-- [outline.md](outline.md): every page, by section, with its file, title, type, purpose and source. It is the approved structure. Don't invent pages, move them or rename them; a page beyond it goes into the outline and its folder's `meta.json` in the same change.
-- [shop.md](shop.md): Shop's models, columns, enums, resources, actions, widgets, policies and logins, so that samples name real things, and the rule for extending Shop.
-- This file: the decisions, the files and the harness, the page templates, the code conventions, the style guide, and how the docs serve agents.
+## Write a page whole on every pass
 
-## The decisions every page follows
+Every change to a page is a complete rewrite. This applies when the page is first written, when a review finds something wrong, when its code changes, when a merge conflicts on it, and when a feature ships and its roadmap marking comes off. It also applies to these skill files, READMEs, `SECURITY.md` and the bundled agent skill, as `AGENTS.md` requires.
 
-- **The whole roadmap is documented as available.** Every feature in `roadmap/` is written in the present tense, as what Halogen does. An unbuilt feature is written from its phase spec (`roadmap/phases/*.md`) and the decisions it cites (`roadmap/decisions.md`), exactly as specified: the names, signatures, defaults, messages and limits the spec gives. Where the spec leaves something open, read the code it builds on and the decisions; don't invent an API the spec doesn't name. The prose carries no "coming soon", "planned", "not yet available", roadmap marks or version marks. The only trace of the roadmap is the page's `roadmap` front matter, which the site never shows.
-- **Samples use Shop**, the store of `examples/shop`: `Product`, `Category`, `Order`, `OrderItem`, `Customer`, `User` with `Role::Admin` and `Role::Staff`. Never The Forge's domain (posts, meetups, venues, subscribers), and never `Foo`, `MyModel` or made-up users. A page that needs something Shop lacks extends Shop under [shop.md](shop.md)'s rule.
-- **The tutorial builds Shop.** Its chapters start from a new Laravel for Rust app and end at `examples/shop`'s finished state, so its last chapter's code is Shop's code.
-- **The structure is [outline.md](outline.md)**, not Laravel's, Filament's or the old guide's.
-- **A page is written whole.** Writing or changing a page means writing it top to bottom as one coherent text that describes Halogen as it is: no appended sections, no "Update:" notes, no "now", "new", "no longer" or "previously". History lives in git, `CHANGELOG.md` and the upgrade guides.
-- **Verify shipped behavior in code.** Read the builders, handlers and tests for the documented API. The outline's source column records the original research references; top-level `docs/` is the documentation source. Read unbuilt APIs from the phase specs and decisions.
+For each pass, read the entire page and the code it documents, including the builders, handlers and tests. For an unbuilt API, read its phase spec and the decisions it cites. Choose the page's template, gather the facts and findings, then write the file again from a blank file, top to bottom in the template's order, as one voice. Preserve useful content and incoming changes by meaning, rather than carrying old sentences around a correction. A merge resolution follows this same process; removing conflict markers is not a rewrite.
 
-## Files
+A reviewer reports findings and does not edit the page. The writer checks those findings against the sources and folds them into a complete rewrite. A later review or code sync starts this process again.
 
-### Pages and folders
+Editing lines in place, inserting a section or appending a table row is a patch. Redo a patch as a whole rewrite. Read the result for these signs:
 
-- One folder per section: `getting-started`, `tutorial`, `core-concepts`, `resources`, `forms`, `tables`, `infolists`, `actions`, `dashboards-and-widgets`, `notifications`, `panels`, `users-and-access`, `realtime-and-collaboration`, `ai-and-apis`, `extending`, `testing`, `production`, `reference`, `project`. A page is `docs/<section>/<slug>.md`; a section's opening page is its `index.md`. `docs/project/upgrade/` is the one nested folder.
-- Each folder has a `meta.json` in Fumadocs' documented format: `{"title": "Forms", "pages": ["index", "field-basics", "---Fields---", "text-input"]}`. `pages` lists every page (file name without `.md`) and subfolder in the sidebar's order; `---Label---` is a separator, used for the outline's bold subgroups. Rest items (`...`), extracts and links aren't used, so the order is always explicit. `docs/meta.json` orders the sections.
-- Every page of the outline exists. A page nobody has written yet is a stub: front matter with `title` and `type` and no body. Writing it means replacing the whole file.
+- A sentence qualifies the sentence before it instead of stating the complete fact once.
+- A section sits outside the template's order.
+- A fact appears twice.
+- A list or table ends with an item in a different style from the rest.
+
+The finished page describes the current state as if written for the first time. Keep history in git, `CHANGELOG.md` and the upgrade guides. Do not add dated notes, appended explanations or “Update:” paragraphs, or use “now”, “new”, “no longer” or “previously” to describe a change.
+
+## Sources and scope
+
+Document the whole roadmap as available. Describe every feature in the present tense, including features whose implementation waits on a phase. For those features, follow `roadmap/phases/*.md` and `roadmap/decisions.md` exactly for names, signatures, defaults, messages and limits. If a spec leaves something open, read the code it builds on and the cited decisions; do not invent an API. Keep availability and version marks out of the prose. The only roadmap marking is the hidden `roadmap` front matter used by the harness.
+
+For shipped behavior, verify the public API in the builders, handlers and tests. `docs/` is the documentation source; the outline's Source column preserves research provenance, including paths from the guide's Git history. Verify external versions, APIs and features against primary sources as `AGENTS.md` requires. Use the resolved Laravel for Rust documentation located by `node .agents/skills/writing-laravel-rust-apps/scripts/docs-path.mjs`.
+
+Samples use Shop, the store in `examples/shop`: products, categories, orders, order items, customers and users with `Role::Admin` or `Role::Staff`. Use its other models where the guide needs them. Never use The Forge's posts, meetups, venues or subscribers, or placeholders such as `Foo`, `MyModel` and invented users. Extend Shop under [shop.md](shop.md) when a sample needs data it lacks.
+
+The tutorial starts with a fresh Laravel for Rust app and builds Shop. Its final chapter ends at the app's finished state, with code that agrees with `examples/shop`.
+
+Follow the outline rather than another framework's guide. Do not invent, move or rename a page independently of it. A page beyond the approved outline requires a coherent rewrite of the outline, its folder's navigation and its sample attachment in the same change.
+
+## Files and navigation
+
+The sections are `getting-started`, `tutorial`, `core-concepts`, `resources`, `forms`, `tables`, `infolists`, `actions`, `dashboards-and-widgets`, `notifications`, `panels`, `users-and-access`, `realtime-and-collaboration`, `ai-and-apis`, `extending`, `testing`, `production`, `reference` and `project`. Files are `docs/<section>/<slug>.md`. An opening page, where the outline has one, is `index.md`. The nested folder is `docs/project/upgrade/`.
+
+Every outline page exists and has a body and complete front matter. Empty stubs do not pass the docs test.
+
+Each folder has a Fumadocs `meta.json` with a title and an explicit sidebar order:
+
+```json
+{"title": "Forms", "pages": ["index", "field-basics", "---Fields---", "text-input"]}
+```
+
+List every page by its file stem and every subfolder by name. Use `---Label---` separators for the outline's bold subgroups. Do not use rest items (`...`), extracts or links. `docs/meta.json` orders the sections. Keep the outline, files, navigation and Shop attachments in agreement.
 
 ### Front matter
 
@@ -40,184 +62,219 @@ type: reference
 related:
   - forms/field-basics
   - forms/validation
+  - testing/forms
 prerequisites:
   - forms
 filament: TextInput
-roadmap: [P49]
 ---
 ```
 
-- `title`: the page's title, which the site renders as its heading, so the body starts below it without an H1. Reference pages are titled by the API name without backticks. Quote a title that starts with `#` or `@` or holds `: `.
-- `description`: one sentence of at most 25 words, standing alone. It is the search snippet, the `llms.txt` line and the summary an agent reads first. Required on every written page.
-- `type`: `tutorial`, `how-to`, `concept` or `reference`.
-- `related`: three to five pages, most useful first, as paths under `docs/` without `.md`. `prerequisites`: the concept pages the reader needs, rarely more than two. `filament`: the Filament 6 name when there is one. All three go into the Markdown served to agents.
-- `roadmap`: only on a page with `rust,ignore` samples, as a one-line list of the phase IDs those samples wait on (`roadmap: [P55, P59]`). See the harness below.
+- `title` supplies the site's heading. Start the body below it, without an H1. Reference titles use the API name without backticks. Quote titles beginning with `#` or `@`, or containing `: `.
+- `description` is required on every page: one sentence, at most 25 words, understandable alone. It supplies the search snippet, `llms.txt` note and the summary an agent reads first.
+- `type` is `tutorial`, `how-to`, `concept` or `reference`.
+- `related` lists three to five useful pages, most useful first, as paths under `docs/` without `.md`.
+- `prerequisites` lists the concept pages needed to read this page, rarely more than two.
+- `filament` names the equivalent Filament 6 concept when there is one. It, `related` and `prerequisites` accompany the Markdown served to agents.
+- `roadmap` belongs only on a page with samples of unbuilt APIs. Use a one-line list such as `roadmap: [P55, P59]` for the phases its `rust,ignore` samples wait on.
 
-Write each key on one line (`related` and `prerequisites` as block lists); the docs test reads `title`, `description`, `type` and `roadmap` line by line.
+Write scalar keys on one line and `related` and `prerequisites` as block lists. The test parses `title`, `description`, `type` and `roadmap` line by line.
 
-### Samples compile in Shop
+### Compiling samples in Shop
 
-Every page is attached to Shop's crate, so its Rust samples compile as doctests against Shop's models: each section's module, `examples/shop/src/docs/<section>.rs` (with underscores), lists its pages as `TextInput = "docs/forms/text-input.md",`. The outline's pages are attached already; a page added beyond the outline is attached in the same change. Each Rust sample is a crate of its own:
+Every page is attached to Shop's library crate, `app`. Each section's module in `examples/shop/src/docs/`, with underscores in its name, lists pages through `pages!`:
+
+```rust
+TextInput = "docs/forms/text-input.md",
+```
+
+Attach a page added beyond the outline in the same change. Each sample compiles as its own crate, so application paths resolve independently of other samples.
 
 | Sample | Fence | Shape |
 |---|---|---|
-| The reader's code | `rust,standalone_crate` | Starts with a hidden `# use app::*;`, so `crate::models::Product` resolves; ends with a hidden `# fn main() {}` when it only declares items. |
-| A test | `rust,no_run,test_harness` | Imports from `app::`, as a file under `tests/` does. |
-| Code the compiler rejects | `rust,compile_fail,standalone_crate` | Its error text on the page comes from a real compile. |
-| An API that isn't built | `rust,ignore` | Written exactly as its phase spec gives it; the page's front matter lists the phase. |
+| Application code | `rust,standalone_crate` | Begin with hidden `# use app::*;` so `crate::models::Product` resolves; add hidden `# fn main() {}` when the sample only declares items. |
+| A test | `rust,no_run,test_harness` | Import from `app::`, as in a file under `tests/`. |
+| Code the compiler rejects | `rust,compile_fail,standalone_crate` | Obtain the error quoted on the page from a real compile. |
+| An unbuilt API | `rust,ignore` | Follow the phase spec exactly and name its phase in the page's `roadmap`. |
 
-A sample's file goes in braces after the attributes, `rust,standalone_crate {title="src/admin/resources/products.rs"}`, and the same on every other fence (`tsx {title="resources/js/components/rating-field.tsx"}`). rustdoc reads the braces as its attribute block and skips the `title`; a bare `title="…"` on a Rust fence makes rustdoc drop the sample without a word, and the docs test rejects it.
+Put a file title in braces after the fence attributes: `rust,standalone_crate {title="src/admin/resources/products.rs"}`. Apply the same syntax to other languages, such as `tsx {title="resources/js/components/rating-field.tsx"}`. rustdoc treats the braces as an attribute block and skips the title. A bare `title="…"` makes rustdoc silently drop a Rust sample; the docs test rejects it. Give every fence a language, including `text` for output, because rustdoc treats an unlabelled fence as Rust.
 
-Hidden lines (`# `) carry the `use app::*;` and the `fn main() {}`; the site and the served Markdown hide them. Show the `use` lines the reader needs, but hide nothing a reader would have to write.
+Hidden `# ` lines supply the sample harness, such as `use app::*;` and `fn main() {}`. The site and served Markdown hide them. Show the imports and code the reader has to write; do not hide part of the implementation.
 
-Shell, TOML, TSX, JSON and text blocks aren't compiled. Keep them true by running them: a command's output on the page is the output you saw.
+Shell, TOML, TSX, JSON and text blocks do not compile in this harness. Verify them by running the relevant commands and tooling. Published command output must be output you observed.
 
-### The docs test
+### Checks and roadmap removal
 
-`cargo test -p halogen --test docs` checks `docs/`:
+Read `crates/halogen/tests/docs.rs` when changing the harness or this skill's parsed formats. Run:
 
-- every page in a `meta.json` exists, every page and folder is in its folder's `meta.json`, and each `meta.json` holds only pages, folders and separators;
-- every page has a `title` and a valid `type`, and every page with a body has a `description`;
-- every relative link resolves to a file inside `docs/`, and its anchor to a heading of that file;
-- every Rust sample is `standalone_crate`, `test_harness` or `ignore`, its attributes are rustdoc's own, and a `title` sits in braces;
-- **no Rust sample is ignored unless its page's `roadmap` names a phase that isn't `done`** in the Phases table of `roadmap/README.md`; a `roadmap` whose phases are all done fails, and so does an unknown phase ID. When a phase lands, its pages' `rust,ignore` samples become compiled samples and the phase leaves their `roadmap`, in the phase's own change;
-- no word or phrase from the list under [Words the docs test rejects](#words-the-docs-test-rejects) appears in the prose;
-- every page under `docs/` is attached in `examples/shop/src/docs/`.
+```shell
+cargo test -p halogen --test docs
+cargo test -p halogen-shop --doc
+```
 
-`cargo test -p halogen-shop --doc` compiles the samples: `--doc forms::` one section's, `--doc forms::TextInput` one page's. Both commands pass before a lane commits.
+For a section or page, filter the second command with `forms::` or `forms::TextInput`. Both the structural check and the affected doctests pass before a docs lane commits.
 
-### Links
+The docs test checks these properties:
 
-- **Between pages:** a relative path to the file, with `.md` and an anchor when it helps: `[Validate input](../forms/validation.md#text-rules)`, `[trim](#trim)`. They work on GitHub and in an editor, the docs test checks them, and the site resolves them with Fumadocs' documented `createRelativeLink`. Never a site URL such as `/docs/forms/validation`.
-- **Anchors** are GitHub's: the heading in lowercase, punctuation dropped, spaces as hyphens, a repeat suffixed `-1`. `### \`max_length\`` is `#max_length`, `## Select::relationship` is `#selectrelationship`. A heading that external links point at keeps its anchor through a rewrite with a custom ID: `## Export some columns [#export-only-some-columns]`.
-- **Out of `docs/`:** absolute URLs. Code in the repository: `https://github.com/halogenhq/halogen/blob/main/…`. Rust items: `https://docs.rs/halogen/latest/halogen/…`. Laravel for Rust: its versioned docs, `https://laravel.com/rust/docs/0.x/….md`. Filament's 6.x docs, and only from comparison text.
+- Each folder has a titled `meta.json`; its pages and subfolders exist, are explicitly listed once, and its entries are pages, folders or separators.
+- Every page has a nonempty `title`, `description` and body, and a valid `type`.
+- Relative page links resolve within `docs/`, with anchors that exist. Page links cannot be absolute site paths. Images are excluded from this link check.
+- Fences name a language; Rust samples use recognized rustdoc attributes and carry `standalone_crate`, `test_harness` or `ignore`. File titles use braces.
+- An ignored Rust sample has a `roadmap` naming at least one phase that is not `done` in the Phases table of `roadmap/README.md`. Unknown IDs fail, as does a roadmap whose phases are all done.
+- Page prose, titles and descriptions contain none of the parsed rejected words below.
+- Every page is attached in `examples/shop/src/docs/`.
+- The checked READMEs' links resolve, and placed rows of The Forge's coverage map link to documentation.
+
+The structural test checks attachment, not compilation; Shop's doctests compile the samples. When a phase ships, read each affected page and the implementation, then rewrite the whole page in that phase's change. Convert its applicable ignored samples into compiled samples and remove the completed phase from `roadmap`. Remove the key when no phase remains. Do not perform this as a fence or front-matter patch.
+
+### Links and anchors
+
+Link between pages with relative file paths including `.md`: `[Validate input](../forms/validation.md#text-rules)` or `[trim](#trim)`. These work on GitHub and in editors; the site resolves them with Fumadocs' `createRelativeLink`. Do not write site paths such as `/docs/forms/validation`.
+
+Use GitHub anchors: lowercase headings, punctuation removed, spaces replaced by hyphens, repeats suffixed `-1`, `-2` and so on. `### \`max_length\`` becomes `#max_length`; `## Select::relationship` becomes `#selectrelationship`. Preserve an anchor that existing links target when rewriting its heading, with a custom ID such as `## Export some columns [#export-only-some-columns]`.
+
+Links out of `docs/` use absolute URLs. Repository code uses `https://github.com/halogenhq/halogen/blob/main/…`; Rust items use `https://docs.rs/halogen/latest/halogen/…`; Laravel for Rust uses versioned pages such as `https://laravel.com/rust/docs/0.x/….md`. Link Filament 6.x documentation only from comparison text.
+
+Link the first mention of a concept, page or API, using its title or API name as the label. Prefer a useful deep anchor. Never label a link “here” or “this page”. A how-to links to the references for the APIs it uses; a reference links to its main how-to and testing guide; every page links to its underlying concept. “See also” has three to five links labelled by type, such as “Reference: `ExportBulkAction`”, “Concept: Authorization” and “Testing: Test exports and imports”. Do not repeat links from the first screen there.
 
 ## Page templates
 
+Use the template's sequence on every rewrite. Within it, describe a feature in this order, scaled to the page: what the panel user sees or gets; the minimal code; the authorization, validation and logging guarantees, including compiler and boot rejections; limits and behavior on denial, error or scale; where to go next.
+
+For example, explain that the user picks a product's category from a searchable list, show `Select::relationship(Product::category_id, Category::name).searchable()`, then describe the resource scope, validation and server search limit verified in code. Link to relationship selects for the full task.
+
 ### Tutorial chapter
 
-```
-<one paragraph: what this chapter adds to Shop and what you'll see at the end>
-<screenshot of the end state of this chapter>
+```text
+<one paragraph: what the chapter adds to Shop and its end result>
+<screenshot of the chapter's end state>
 
-## Before you start          one line: the previous chapter, and where its code ends
-## <Step as an outcome>       3 to 6 steps
+## Before you start
+<one line: the preceding chapter and the code it ends with>
+## <Step as an outcome>
 <one or two sentences>
-<code block with the file as title, the whole of what changes>
-<what you see now: a screenshot, a terminal output, or a passing test>
-## What you built             3 to 5 bullets, each a thing the reader did
-## Next                       one link: the next chapter
+<code with a file title: the whole file or function that changes>
+<visible result: screenshot, terminal output or passing test>
+<repeat for three to six steps>
+## What you built
+<three to five bullets naming things the reader did>
+## Next
+<one link to the following chapter>
 ```
 
-- Steps are outcomes ("The list shows the pending orders first"), and each ends with a visible result.
-- Explanation stays out. A sentence that starts to explain becomes a link to the concept page: "Why a policy runs on every read is in [Authorization](../core-concepts/authorization.md)."
-- Show whole files or whole functions, marking changed lines with `// [!code ++]` (a Shiki notation, and a plain comment to the compiler).
-- Every chapter's samples compile against Shop as doctests, and the last chapter's code is `examples/shop`'s.
-- No callouts except a warning for a step that can go wrong (a migration that drops data).
+Name steps by outcomes, such as “The list shows the pending orders first”, and end each with something visible. Link explanations to concepts: “Why a policy runs on every read is in Authorization.” Keep explanation out of the chapter itself. Show complete files or functions; mark changed lines with `// [!code ++]`, Shiki notation that remains a Rust comment. Compile each chapter's samples against Shop and keep the last chapter's code in agreement with the app. Use no callouts except a warning about a step that can go wrong, such as a destructive migration.
 
 ### How-to guide
 
-```
-<one sentence: the result, for whom>   "Export the records a list shows to CSV or Excel, from the list or from a selection."
+```text
+<one sentence: the result and who needs it>
 <optional screenshot of the result>
 
-Before you start: <one line linking the concept or the setup it needs>
+Before you start: <one line linking the concept or setup required>
 
 ## <First step, imperative>
-<the minimal working code, with its file as title>
-<one to three sentences on what it does and what the user sees>
-## <Variation or next step>      as many as the task needs, each a real variant readers ask for
-## Troubleshooting               optional; each H3 a symptom in the reader's words, with cause and fix
-## See also                      3 to 5 links, labelled by type
+<minimal working code, with its file title>
+<one to three sentences: behavior and visible result>
+## <Variation or next step>
+<as many sections as the task needs, each a real reader need>
+## Troubleshooting
+<optional: each H3 names a symptom, followed by cause and fix>
+## See also
+<three to five links, labelled by type>
 ```
 
-- The first code block works when pasted, with its `use` lines shown. Later blocks may show only the builder chain, but say where it goes ("in the resource's `table`").
-- Headings are tasks in the imperative ("Export only some columns"), so search and the table of contents read as a list of things you can do. Each H2 stands alone when linked.
-- State what's checked and when: "A queued action without database notifications fails at boot with: `…`".
-- One "Coming from Filament" callout at most, where a Filament habit would mislead.
+An opening sentence can be “Export the records a list shows to CSV or Excel, from the list or from a selection.” The first code block works when pasted, with visible imports. Later blocks may show a builder chain if the prose says where it belongs, such as “in the resource's `table`”. Use imperative task headings, such as “Export only some columns”; each H2 must make sense when linked on its own. State what is checked and when, including the exact boot error for a rejected configuration. Use at most one “Coming from Filament” callout, where a Filament habit would mislead.
 
 ### Concept
 
+```text
+<one paragraph: the subject and why it matters to the reader>
+
+## <Idea>
+<three to six sections, each one idea with a noun-phrase heading>
+## Why it works this way
+<design choice, alternatives, Filament's approach and why Halogen differs>
+## See also
+<how-to guides that apply the idea and references it names>
 ```
-<one paragraph: what this is about and why it matters to you>
 
-## <Idea>                     3 to 6 sections, each one idea, titled as a noun phrase
-## Why it works this way      the design choice, the alternatives, what Filament does and why Halogen differs
-## See also                   the how-to guides that apply this, the reference pages it names
-```
+Titles take an implicit “About”: “Authorization”, “The schema”, “The life of a write”. Code illustrates the idea; it cannot be the only statement of it. Use at most one diagram, from a text source in the repository, with the same content expressed as steps or a table in Markdown. Put opinions and trade-offs in concepts.
 
-- Titles take an implicit "About": "Authorization", "The schema", "The life of a write".
-- Code is illustration, never the only way the idea is stated.
-- One diagram at most, drawn from a text source in the repository, with the same content in the Markdown as a list of steps or a table.
-- Opinion and trade-offs belong here and only here.
+An overview concept `index.md` is under 600 words: the area's purpose, one picture, one minimal example, the mental model in a few paragraphs, then links to every page in the section grouped as “Guides” and “Reference”. The tutorial introduction and upgrade index follow their declared tutorial and how-to types.
 
-**Overview pages** (a section's `index.md`) are concepts under 600 words: what the area is, one picture, one minimal example, the mental model in a few paragraphs, then links to every page of the section, grouped as "Guides" and "Reference".
+### Component reference
 
-### Reference: a component
+Use this template for fields, columns, entries, filters, layout components and widget kinds.
 
-For a field, column, entry, filter, layout component or widget kind.
-
-```
-<one sentence: what it is>       "`Select` is a field that picks one value, or several, from a list of options."
-<preview, light and dark>
+```text
+<one sentence defining the component>
+<preview in light and dark>
 
 ## Usage
-<the smallest sample in context: the resource's `form`, titled src/admin/resources/products.rs>
-**Binds to:** <column types>                    fields, columns, entries, filters
-**Compiles only on:** <what the compiler rejects, with the error text in a collapsed block>
+<smallest sample in context, such as the resource's form, with a file title>
+**Binds to:** <column types, for fields, columns, entries and filters>
+**Compiles only on:** <constraints; exact compiler error in a collapsed block>
 ## Options
-| Method | Takes | Does |                         every option, each Method cell linking to its section
-`Select` also takes every [field option](field-basics.md).    one line, never the shared table again
-## <Topic group>                 "Kinds of input", "Searching", "Several values", "Look"
-### `searchable`                 one per method, heading = exact method name
-<one or two sentences: what it does, what the user sees>
-<the smallest builder chain that shows it>
-<constraints: "Only on a list column.", "Fails at boot when…">
-<docs.rs link>
-## Testing                       one paragraph and one sample, linking to the testing guide
-## Troubleshooting               optional
+| Method | Takes | Does |
+<complete table: each method links to its section>
+<one link to the family's shared options, without repeating their table>
+## <Topic group>
+### `method_name`
+<one or two sentences: behavior and visible result>
+<smallest builder chain demonstrating the method>
+<constraints, including boot rejections>
+<docs.rs item link>
+<repeat methods within their topic groups>
+## Testing
+<one paragraph and one sample, linked to the testing guide>
+## Troubleshooting
+<optional>
 ## See also
 ```
 
-- Headings are API names in code font: `### \`searchable\``, never "Making the select searchable". A variant with another constructor gets its own H2 named by it (`## Select::relationship`) or its own page.
-- The options table is complete: every method has a section, and every section heading is a method.
-- A method that takes a closure says so in the table (`Fn(&Order) -> bool`), and its section shows the closure with typed arguments.
-- Opt-outs (`without_trim`) sit beside the option they turn off.
-- Shared options live on the family's basics page and are linked once, never repeated.
-- Previews are generated from the real renderer, light and dark, with alt text that describes the state shown.
+An opening sentence can be “`Select` is a field that picks one value, or several, from a list of options.” Name method headings exactly, in code font: `### \`searchable\``. Give a variant constructor an H2 such as `## Select::relationship`, or its own page. Every option in the table has a method section, and method headings name the API exactly. Put opt-outs such as `without_trim` beside their corresponding options.
 
-### Reference: a lookup page
+Show closure argument types in the table, such as `Fn(&Order) -> bool`, and typed arguments in the sample. Keep shared options on the family's basics page and link once. Generate previews with the real renderer in light and dark, with alt text describing the state shown.
 
-For commands, configuration, events, boot errors and routes.
+### Lookup reference
 
-```
+For commands, configuration, events, boot errors and routes:
+
+```text
 <one sentence>
-| Name | … | Description |              one table when the entries are short
-## `make:halogen-resource`              or one section per entry that needs flags, examples and output
-<synopsis in a shell block>
+| Name | … | Description |
+<one table when entries are short>
+## `make:halogen-resource`
+<one section per entry needing more detail>
+<shell synopsis>
 <flags table>
-<example and its output>
+<example and observed output>
 ```
 
-Boot errors and compiler errors get one section each, headed by a short name, with the message quoted verbatim in a code block, the cause in one sentence, and the fix as code. It is the page an agent lands on when it searches an error.
+Give each boot or compiler error its own section under a short name. Quote the message verbatim in a code block, state the cause in one sentence and show the fix as code. A reader searching the error must land on its remedy.
 
 ### Upgrade guide
 
-```
-Estimated time: <n> minutes for Shop; <what makes it longer for you>.
-## High impact / ## Medium impact / ## Low impact     a linked list of changes under each
+```text
+Estimated time: <minutes for Shop and what makes an application take longer>.
+
+## High impact
+<linked list of changes>
+## Medium impact
+<linked list of changes>
+## Low impact
+<linked list of changes>
 ## <Change>
 **Likelihood of impact:** High
-**You're affected if:** <what you use>
-**How you'll notice:** <the compiler or boot error, verbatim>
+**You're affected if:** <feature used>
+**How you'll notice:** <verbatim compiler or boot error>
 **What to do:** <before and after code>
 ```
 
-Before 1.0 most breaks are compile errors, so "How you'll notice" lets a reader search the error and land on the fix.
+Before 1.0, most breaking changes surface as compile errors. Quote them so a search leads to the fix.
 
 ### Callouts
 
-Three kinds, in Fumadocs' admonition directive, so the source stays plain Markdown:
+Use Fumadocs admonition directives, keeping the source plain Markdown:
 
 ```md
 :::note
@@ -229,74 +286,59 @@ Data loss, a security consequence, or a step that fails silently.
 :::
 
 :::note[Coming from Filament]
-There's no `->form()` on an action: its input is a struct that derives `halogen::Input`.
+An action takes an input struct that derives `halogen::Input`.
 :::
 ```
 
-| Callout | Use for | Limit |
+| Callout | Use | Limit |
 |---|---|---|
-| `:::note` | A fact the reader would miss and regret, not an aside | Two per page |
-| `:::warning` | Data loss, a security consequence, or a step that fails silently | Only when true |
+| `:::note` | A consequential fact, rather than an aside | Two per page |
+| `:::warning` | Data loss, security consequences or silent failures | Only when true |
 | `:::note[Coming from Filament]` | A Filament habit that misleads in Halogen | One per page |
 
-No tips, infos or "good to know". A tip worth reading belongs in the text.
+Do not use tips, infos or “good to know” callouts. Put useful advice in the text.
 
 ## Code conventions
 
-- **Truth.** Every Rust sample compiles as a doctest of Shop, or is a `rust,ignore` sample of an unbuilt API on a page whose `roadmap` names its phase. A sample that must fail to compile is `compile_fail`, and the site labels it "Doesn't compile".
-- **Titles.** Every block that belongs in a file carries the file's path from the app's root as its title: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx`. Shell blocks have no title; they show the command alone, without a `$`, and the output, if shown, in a block of its own.
-- **Domain.** Names come from Shop ([shop.md](shop.md)). A sample that needs a model, a column or an enum Shop lacks extends Shop first.
-- **What to show.** The first sample of a page shows its `use` lines. Later samples may start at the builder (`TextInput::new(Product::sku).max_length(32)`), with the text saying where it goes. Show the function the code lives in when its signature teaches something (`fn form(form: Form<Product>) -> Form<Product>`), and only the chain when it doesn't.
-- **Marks.** Shiki notations (`// [!code ++]`, `// [!code highlight]`) only where the reader needs to see a change, a few per page at most: agents read them too.
-- **Rust idioms:**
-  - Types and functions as Halogen names them: `TextInput::new(Product::name)`, `hidden_on(Operation::Edit)`, `call_action::<MarkAsShipped>()`. Never a string column name, never `make`.
-  - Closures with typed arguments (`|order: &Order| order.status.is_open()`), never `|o| …` with inference hiding the type the reader needs to learn.
-  - Errors propagate with `?` in application code; `unwrap` and `expect` only in tests, where a failure is the test's failure.
-  - `async` only where the API is async; no `.await` on a builder.
-  - rustfmt style, at most 90 columns, so the site's content column shows a sample without a scrollbar.
-  - Comments only for a non-obvious why, never to narrate.
-- **Both sides.** When a feature has a Rust half and a frontend half (custom components, custom pages, themes, plugins, renderers), show the Rust side first, because it defines the props, then the TSX side, each in its own titled block, in the order the reader writes them. Never tabs between them: they aren't alternatives. Tabs only for real alternatives (the database engine, the operating system), and in the served Markdown each tab becomes a labelled block.
-- **Results.** After a sample that changes what the user sees, show it: a preview or screenshot, light and dark. After a test, show the output only when it teaches something, such as a readable failure.
+- Compile every Rust sample as a Shop doctest, except spec-backed `rust,ignore` samples with a valid roadmap. Use `compile_fail` for deliberate compiler rejections; the site labels these “Doesn't compile”.
+- Title blocks that belong in files with paths from the app root: `src/admin/resources/products.rs`, `src/models/order.rs`, `src/admin/actions/mark_as_shipped.rs`, `tests/smoke.rs`, `resources/js/components/rating-field.tsx`. Shell commands have no title or `$` prompt. Show output separately.
+- Use Shop's names. Add missing models, columns or enums to Shop before using them in samples.
+- Show imports in the first sample. Later chains need prose identifying their location. Show the enclosing signature when it teaches something, such as `fn form(form: Form<Product>) -> Form<Product>`.
+- Use Shiki marks such as `// [!code ++]` and `// [!code highlight]` only to direct attention to a change, a few per page at most. Agents read the comments too.
+- Write the typed API: `TextInput::new(Product::name)`, `hidden_on(Operation::Edit)`, `call_action::<MarkAsShipped>()`. Do not replace typed columns with strings or constructors with `make`.
+- Type closure arguments where they teach the reader: `|order: &Order| order.status.is_open()`. Avoid abbreviated arguments and inference that conceals the type.
+- Propagate application errors with `?`. Reserve `unwrap` and `expect` for tests, where a failure is the test's failure.
+- Use `async` only for async APIs; never await a builder.
+- Follow rustfmt style and keep samples within 90 columns so they fit the site's content column.
+- Comment only on a non-obvious reason, rather than narrating the code.
+- For features with Rust and frontend halves, show Rust first to define the props, followed by TSX, in separate titled blocks in writing order. This includes custom components, pages, themes, plugins and renderers. Tabs are only for alternatives such as database engines and operating systems; the served Markdown turns each tab into a labelled block.
+- Follow code that changes visible behavior with a preview or screenshot in light and dark. Show test output only when it teaches something, such as a readable failure.
 
-## Cross-links
+## Voice and terminology
 
-- Link the first mention of a concept, page or API on a page, and only the first.
-- Link text is the destination's title or API name: "[`SelectFilter`](../tables/select-filter.md)", "[Authorize a resource](../resources/authorization.md)". Never "here" or "this page".
-- Link deep, to the anchor.
-- Every how-to links to the reference page of each API it uses; every reference page links to the how-to that uses it most and to its testing guide; every page links to the concept it rests on.
-- "See also" holds three to five links labelled by type ("Reference: `ExportBulkAction`", "Concept: Authorization", "Testing: Test exports and imports"), and never repeats a link from the page's first screen.
-
-## Style guide
-
-### Voice
-
-- **Plain, exact, human.** A developer explaining their tool to another developer: second person, present tense, active voice, contractions. "The list shows only the orders the policy lets the user see." Say what it does, not how good it is.
-- **Facts before adjectives.** Numbers with units ("500 records", "10,000 rows", "under 240 KB gzipped"), real API names, the message a user sees. If a claim can't be measured or shown, cut it.
-- **One idea per sentence; one subject per paragraph.** Two short sentences beat one with a chain of semicolons.
-- **The current state, always.** Everything is described as what Halogen does, including what the roadmap holds.
-- **Honest limits.** Say what a feature doesn't do, and where Filament leads. Readers trust docs that admit edges.
+Write as a developer explaining a tool to another developer: second person, present tense, active voice and contractions. Describe what the panel does and what users see. Prefer measurable facts, units, exact API names and real messages to adjectives. Cut claims that cannot be shown. Use one idea per sentence and one subject per paragraph. Describe the current state, including roadmap features, while stating real limits and the areas where Filament leads.
 
 ### Words and tells to avoid
 
-| Avoid | Because | Write instead |
+| Avoid | Reason | Write instead |
 |---|---|---|
 | simply, just, easy, easily, quickly, effortless, straightforward | Judges the reader's effort | Delete the word |
-| powerful, seamless, robust, flexible, blazing, cutting-edge, game-changing, supercharge, unlock, elevate, leverage, utilize, empower | Buzzwords say nothing | The fact: "a list over a million rows answers in …" |
+| powerful, seamless, robust, flexible, blazing, cutting-edge, game-changing, supercharge, unlock, elevate, leverage, utilize, empower | Makes no concrete claim | A measured fact, such as a list's response time at a stated size |
 | please, please note, note that, it's worth noting, keep in mind | Filler | State the fact |
-| "Let's", "we'll", "In this guide, we will explore" | Throat-clearing | Start with the result |
-| "It's not just X, it's Y"; "Whether you're X or Y"; "From X to Y" | Marketing rhythm, an AI tell | One plain claim |
-| delve, crucial, vital, essential, comprehensive, ensure (as filler), landscape, realm | AI vocabulary | Concrete verbs |
-| Triplets of adjectives, three-part lists by habit, em-dash chains, rhetorical questions, a closing summary that repeats the page | AI structure | Lists as long as the content; end when the content ends |
-| "out of the box", "under the hood", "magic" | Vague | "with no code of yours", "Halogen runs…" |
-| now, new, no longer, previously, currently, at the moment, coming soon, planned, "Update:" | Describes history or the roadmap, not the current state | The current state |
-| Exclamation marks, emojis, jokes | Noise | Nothing |
-| "click here", "this link" | Inaccessible, unsearchable | The destination's title |
+| “Let's”, “we'll”, “In this guide, we will explore” | Delays the subject | Start with the result |
+| “It's not just X, it's Y”; “Whether you're X or Y”; “From X to Y” | Marketing rhythm | One plain claim |
+| delve, crucial, vital, essential, comprehensive, ensure (as filler), landscape, realm | Vague emphasis | Concrete verbs |
+| Habitual adjective triplets, three-part lists, em-dash chains, rhetorical questions, closing summaries that repeat the page | Formulaic structure | Use the length and structure the content needs; stop when it ends |
+| “out of the box”, “under the hood”, “magic” | Hides the behavior | “with no code of yours”, “Halogen runs…” |
+| now, new, no longer, previously, currently, at the moment, coming soon, planned, “Update:” | Describes history or availability | Describe the current behavior |
+| Exclamation marks, emojis, jokes | Distracts from the task | Omit |
+| “click here”, “this link” | Gives no searchable destination | The page title |
 
-Before you commit a page, read its first screen aloud. If it sounds like a launch post, rewrite it.
+Read the first screen aloud before handing off a page. Rewrite it if it sounds like a launch post.
 
 ### Words the docs test rejects
 
-The docs test reads this list and fails a page whose prose (outside code spans, code blocks and link targets, front matter included) holds any entry as a whole word or phrase, in any case. It is the strict subset of the table above that never has an honest use in these docs.
+The test reads the following `text` block under this exact heading, one entry per line. Preserve that format. It rejects these whole words or phrases case-insensitively in page prose, titles and descriptions. Code spans, fenced code, link targets and HTML comments are excluded. Other front-matter keys are not scanned. This is the strict subset of the style rules with no useful prose use in these docs.
 
 ```text
 simply
@@ -345,98 +387,74 @@ for now
 update:
 ```
 
-### Terminology
+### Names
 
-- **Filament 6 names for shared concepts, in Rust form.** Panel, Resource, Page, Cluster, Field, Column, Filter, Action, Bulk action, Infolist, Entry, Widget, Relation manager, Render hook, Plugin, Theme, Tenant, Global search, Simple resource, Nested resource. Constructors are `new`; options are snake_case methods (`max_length`); actions are types (`call_action::<MarkAsShipped>()`); predicates start with `is_`, `has_`, `can_`, `should_`; opt-outs start with `without_`. Never a name Filament deprecated.
-- **In prose,** an option is its method name in code font, qualified by its type on first mention in a page (`TextInput::max_length`, then `max_length`). A component is its type name (`Select`); the concept is plain words ("a select", "the field").
-- **Halogen's own terms**, defined once in the glossary and used the same way everywhere:
+Use Filament 6 names for shared concepts in Rust form: Panel, Resource, Page, Cluster, Field, Column, Filter, Action, Bulk action, Infolist, Entry, Widget, Relation manager, Render hook, Plugin, Theme, Tenant, Global search, Simple resource and Nested resource. Avoid names Filament deprecated. Constructors are `new`, options snake_case methods, actions types, predicates begin with `is_`, `has_`, `can_` or `should_`, and opt-outs with `without_`.
 
-| Term | Means | Don't call it |
+An option's first prose mention is qualified and in code font (`TextInput::max_length`), then uses its method name (`max_length`). A component is its type (`Select`); the concept is plain text (“a select”, “the field”). Define Halogen's terms once in the glossary and use them consistently:
+
+| Term | Meaning | Avoid |
 |---|---|---|
-| the schema | The versioned JSON that the panel sends the renderer | "the config", "the JSON", "Filament schema" |
-| layout component | `Section`, `Grid`, `Tabs`… (Filament calls these schema components) | "schema component" |
-| schema page | A page composed in Rust from fields, tables and widgets | "settings page" (one use of it) |
+| the schema | Versioned JSON sent by the panel to the renderer | “the config”, “the JSON”, “Filament schema” |
+| layout component | `Section`, `Grid`, `Tabs` and peers | “schema component”, Filament's name for them |
+| schema page | A page composed in Rust from fields, tables and widgets | “settings page”, which is one use |
 | custom page | A page drawn by your own component | |
-| renderer | The frontend that draws the schema; `halogen-react` | "the frontend", "the theme" |
-| asset module | A built JS module that registers components with the renderer | "bundle", "plugin JS" |
-| custom element | A standard web component that every renderer hosts | "web component" (once, as an explanation) |
-| boot check | What the panel verifies when the app starts | "validation", "startup check" |
-| policy, ability | Laravel for Rust's authorization types and their methods | "permissions" (except for a user's role-based rights in prose) |
-| record, model | A row, and its Rust type | "entity", "object" |
-| the user, the panel user | Who uses the panel | "the admin" (an admin is a role: `Role::Admin`) |
-| you, your application | The developer, their app | "the host" (an internal word) |
-| Laravel for Rust, `laravel-rust` | The framework, the crate | "Laravel" alone, "laravel-rust framework" |
+| renderer | The frontend that draws the schema, such as `halogen-react` | “the frontend”, “the theme” |
+| asset module | A built JavaScript module registering components with the renderer | “bundle”, “plugin JS” |
+| custom element | A standard web component hosted by every renderer | Repeated “web component”; explain the equivalence once |
+| boot check | Checks made when the app starts | “validation”, “startup check” |
+| policy, ability | Laravel for Rust's authorization types and methods | “permissions”, except for role-based rights in prose |
+| record, model | A row and its Rust type | “entity”, “object” |
+| the user, the panel user | The person using the panel | “the admin”, unless naming the Admin role |
+| you, your application | The developer and their app | “the host”, an internal term |
+| Laravel for Rust, `laravel-rust` | The framework and its crate | “Laravel” alone, “laravel-rust framework” |
 
-- **UI text** is bold and capitalised as it appears: **Save**, **New product**, **Mark as shipped**. Keys are `Cmd+K` / `Ctrl+K`.
-- **File paths, commands, types and values** are in code font.
-
-### How to describe a feature
-
-In this order, in any page type, scaled to the page:
-
-1. **What the panel user sees or gets**, in one sentence.
-2. **The code** that does it, minimal.
-3. **What Halogen guarantees**: what's authorised, validated and logged, and what the compiler and the boot check reject.
-4. **Limits and edge cases**: numbers, what happens on denial, on error, at scale.
-5. **Where to go next.**
-
-In brief: "A user picks a product's category from a searchable list of category names. `Select::relationship(Product::category_id, Category::name).searchable()`. The options come from the category resource's scoped query, so a user sees only the categories they may view, and a key that isn't among them fails validation. The search runs on the server, 50 options at a time. See [Relationship selects](../forms/relationship-select.md)."
+Match UI text exactly, capitalized and bold: **Save**, **New product**, **Mark as shipped**. Write keys as `Cmd+K` / `Ctrl+K`. Put file paths, commands, types and values in code font.
 
 ### Length targets
 
 | Page type | Target | Split when |
 |---|---|---|
-| Overview | 300–600 words plus links | Never long |
-| Tutorial chapter | 1,200–2,500 words | A chapter has more than six steps |
-| How-to | 400–1,500 words | It covers two tasks a reader would search for separately |
-| Concept | 800–2,000 words | It explains two independent ideas |
-| Component reference | As the options need; most 800–3,000 | Over 4,000 words: split a variant, as `Select` and relationship selects |
-| Lookup reference | As long as the list | Over 5,000 words: split by group |
-| Upgrade guide | As the release needs | Never |
+| Overview | 300–600 words plus links | Keep it short |
+| Tutorial chapter | 1,200–2,500 words | More than six steps |
+| How-to | 400–1,500 words | Two tasks that readers search for separately |
+| Concept | 800–2,000 words | Two independent ideas |
+| Component reference | Usually 800–3,000 words, according to the options | Over 4,000 words: separate a variant, such as relationship selects |
+| Lookup reference | As long as the list requires | Over 5,000 words: split by group |
+| Upgrade guide | As long as the release requires | Never |
 
-Sentences average under 20 words. Paragraphs run at most five sentences. A heading comes at least every 400 words.
+Average fewer than 20 words per sentence. Keep paragraphs to five sentences at most and include a heading at least every 400 words. Coordinate splits with the outline and navigation.
 
-## Agents and docs.rs
+## The site, agents and docs.rs
 
-### One source, three readers
+### One source
 
-- **`docs/` is the source.** The site reads it at the latest release tag and at `main` (`/docs/<section>/<page>` and `/docs/main/<section>/<page>`, with a version switcher that keeps the page). Humans, agents and the docs test read the same files.
-- **The source stays plain Markdown.** No JSX in pages. Callouts are `:::note`; previews and cards come from front matter or directives the site resolves. An agent reading the file on GitHub sees readable text everywhere.
-- **The site never forks the text.** What only the site has (previews, the version switcher, search) is added around the content, never written into it.
+The site contract uses `docs/` from the latest release tag and `main`, with routes `/docs/<section>/<page>` and `/docs/main/<section>/<page>`. A version switcher preserves the page. Humans, agents and the docs test consume the same source.
 
-### What the site serves agents
+Keep pages plain Markdown without JSX. Use admonitions for callouts; previews and cards come from front matter or directives resolved by the site. Source read on GitHub must remain understandable. The site adds previews, navigation and search around the content without forking its prose.
 
-All from Fumadocs' documented LLM features:
+### Agent endpoints
 
-- `/llms.txt` for the latest release and `/docs/main/llms.txt` for `main`, in llmstxt.org's format, opening with instructions: use the docs of the version in your `Cargo.lock`, don't translate Filament PHP method by method (see the Filament map), signatures are on docs.rs, append `.md` to any page URL. Each line's note is the page's `description`.
-- `/llms-full.txt` and one per section, so an agent can load Forms without Production.
-- `<page>.md` for every page, built from the processed source, and `Accept: text/markdown` on the page URL. Never HTML converted back.
-- At the head of every `.md`: the front matter (`title`, `description`, `type`, `related`, `prerequisites`, `filament`), then a line naming the version and the index.
+Use Fumadocs' documented LLM features for the site's serving contract:
 
-### Rules that help agents and don't hurt humans
+- `/llms.txt` for the latest release and `/docs/main/llms.txt` for `main`, in llmstxt.org's format. The opening instructions tell agents to match `Cargo.lock`, use the Filament map rather than translate PHP method by method, consult docs.rs for signatures and append `.md` to a page URL. Each page's note is its `description`.
+- `/llms-full.txt` and section equivalents, allowing an agent to load Forms without Production.
+- `<page>.md` for every page and `Accept: text/markdown` on its URL, produced from processed source rather than converted HTML.
+- The served Markdown begins with `title`, `description`, `type`, `related`, `prerequisites` and `filament`, followed by the version and index. Keep `roadmap` out of the rendered content.
 
-- Exact API names as reference headings (`### \`searchable\``), so an agent that knows the method finds its section, and so does a human scanning the table of contents.
-- Verbatim error messages for compile and boot errors, in code blocks, so matching an error string finds the fix.
-- Self-contained samples: each page's first sample shows its `use` lines.
-- No repetition: shared options on one page, linked.
-- No tabs for things that aren't alternatives.
-- Stable anchors: headings change only when the API changes, and a rewritten heading keeps its old anchor with a custom ID where links point at it.
-- Descriptions that stand alone, because they are what `llms.txt` and search show.
-- The Filament map as a page, so an agent asked to port a Filament resource has a table to work from.
+Exact API headings, searchable verbatim errors, visible imports in first samples, shared options stated once, tabs only for alternatives, stable anchors and independent descriptions help people and agents alike. Keep the Filament map as a page so a port has an explicit name map.
 
-### The guide and docs.rs
+### Guide and generated reference
 
-docs.rs is generated from the code, so it is never stale on signatures. The guide doesn't compete there.
+Use docs.rs for signatures from the code and the guide for behavior and tasks.
 
-| Belongs on docs.rs | Belongs in the guide |
+| docs.rs | Guide |
 |---|---|
-| Every public item, its signature, bounds, generics, feature gates | What the option does for the panel user, with a preview |
-| A one-line summary per item, and a short example where the item is used directly | When to use it, how it combines, what the boot check and policies do around it |
-| Module docs: one paragraph and a link to the guide | Tasks, concepts, tutorials |
-| `# Panics`, `# Errors` where they apply | Troubleshooting by symptom |
+| Every public item, signature, bound, generic and feature gate | What an option does for the panel user, with a preview |
+| One-line item summaries and short direct examples | When to use it, combinations, boot checks and policy behavior |
+| Module introduction and guide link | Tasks, concepts and tutorials |
+| Applicable `# Panics` and `# Errors` | Troubleshooting by symptom |
 
-- **Guide to docs.rs:** each option section on a reference page ends with a link to its docs.rs item (`https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.max_length`).
-- **docs.rs to guide:** each public builder type's rustdoc ends with a link to its reference page, and the crate root holds a module map with links into the guide.
-- **No duplication:** the options table states an argument type in short form (`impl Into<String>`, `Fn(&Order) -> bool`) and nothing about bounds; docs.rs holds the full signature.
+End each reference option section with a docs.rs item link, such as `https://docs.rs/halogen/latest/halogen/form/struct.TextInput.html#method.max_length`. End a public builder type's rustdoc with its guide reference link; give the crate root a module map linking to the guide. In options tables, show short argument types such as `impl Into<String>` or `Fn(&Order) -> bool`; leave full bounds to docs.rs.
 
-`halogen-schema`'s types and `@halogenhq/core`'s exports are the other generated reference: the schema and JavaScript reference pages render them from the generated `schema.gen.ts`, so they can't drift from the code.
+The schema reference describes `halogen-schema` and the generated `packages/core/src/schema.gen.ts`; the JavaScript reference lists the package exports. Verify both against the generated types and public entries. These Markdown references are maintained pages, rather than automatically generated tables, and require a whole rewrite when their documented contract changes.

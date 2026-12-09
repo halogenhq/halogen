@@ -12,13 +12,11 @@ prerequisites:
 filament: FusedGroup
 ---
 
-`FusedGroup` is a layout component that fuses several fields into one control under one label, side by side in one box.
+`FusedGroup` joins fields inside one box under a shared visible label.
 
 ![A customer's address: the postal code and the city fused in one box under the label "Postal code and city"](/previews/forms/fused-group.png)
 
 ## Usage
-
-An address reads its postal code and its city together, so its form fuses them:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -64,7 +62,7 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The fields sit in one box under the group's label, one column each unless `columns` sets the columns they share. Each field keeps its own label for assistive technology, and is validated and written on its own, so an error still belongs to its field, as `addresses.0.city`. The page shows the fields' errors together under the box.
+Postal code and city appear together. Each control keeps its accessible label, validation and saved value. Errors retain individual paths, such as `addresses.0.city`, and appear beneath the shared box.
 
 ## Options
 
@@ -76,35 +74,51 @@ The fields sit in one box under the group's label, one column each unless `colum
 | [`column_span`](#column_span), [`column_start`](#column_start), [`column_order`](#column_order) | `Responsive` | Its place in its parent's grid |
 | `hidden_on`, `visible_when`, `hidden_when`, `visible_to` | | Shows and hides it as a [section](section-and-fieldset.md#visibility) does |
 
+## Fields and placement
+
 ### `new`
 
-Creates the group under a label, which heads the box as a field's label does.
+Sets the visible label identifying the joined controls.
+
+[`new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.new)
 
 ### `schema`
 
-Sets the fields fused in the box, in their order.
+Appends fields in display order.
+
+[`schema` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.schema)
 
 ### `columns`
 
-Sets the columns the fields share: a number, of which the container shows as many as keep 14 rem each, or a `Responsive` count, as on a [`Grid`](grid-and-flex.md#columns). Each field spans one of them unless its `column_span` says otherwise. Without it, the fields share one row, one column each.
+Sets a numeric or responsive column count, following [`Grid`](grid-and-flex.md#columns) sizing. Children occupy one column unless they set a span. Without an explicit count, every child gets one column in a shared row.
+
+[`columns` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.columns)
 
 ### `column_span`
 
-How many of its parent grid's columns the group spans. `column_span_full()` spans them all.
+Sets the group span in its parent grid. `column_span_full()` fills the row.
+
+[`column_span` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_span)
 
 ### `column_start`
 
-The column of its parent's grid the group starts at.
+Chooses its starting parent-grid column.
+
+[`column_start` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_start)
 
 ### `column_order`
 
-Moves the group in its grid's order at every size or at some, as a [`Grid`'s components](grid-and-flex.md#column_order) move.
+Changes visual placement through the same fixed or responsive ordering as [`Grid` components](grid-and-flex.md#column_order).
+
+The group propagates [section visibility restrictions](section-and-fieldset.md#visibility) to its fields.
 
 [`FusedGroup` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html)
 
+[`column_order` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.FusedGroup.html#method.column_order)
+
 ## Testing
 
-Each fused field is a field of its own in [`FormData`](../testing/forms.md) and in the errors:
+Submit each child independently through [`FormData`](../testing/forms.md). A failed child still reports its own field path:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

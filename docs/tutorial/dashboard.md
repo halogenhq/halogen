@@ -1,6 +1,6 @@
 ---
 title: Build the shop's dashboard
-description: Fill Shop's home page with the month's revenue, orders and customers against the month before, revenue per week and the orders by status.
+description: Add 30-day statistics, a weekly revenue chart and an order-status chart to Shop's dashboard.
 type: tutorial
 related:
   - dashboards-and-widgets/dashboards
@@ -13,17 +13,17 @@ prerequisites:
   - dashboards-and-widgets/index
 ---
 
-This chapter fills the empty home page that [Set up the shop](set-up.md) left. Three widgets tell the team how the month went: four figures with their daily trends, each against the 30 days before; a chart of revenue for each of the last 16 weeks; and a doughnut of the month's orders by status. Each widget counts only the orders and customers its user may see.
+Fill the dashboard with the team's sales figures: revenue, orders, customer signups and average order value, followed by weekly revenue and order statuses. Each widget uses the resource's query scope for the signed-in user.
 
-![Shop's dashboard: Revenue, New orders, New customers and Average order with their changes and sparklines, an area chart of revenue per week, and a doughnut of the orders by status](../../art/dashboard-light.webp)
+![Shop's dashboard with four statistics, daily sparklines, weekly revenue and orders by status](../../art/dashboard-light.webp)
 
 ## Before you start
 
-You finished [Show an order](view-page.md): orders have a View page with their items.
+Finish [Show an order](view-page.md), ending with order details and an items manager; keep the dashboard created in [Set up the shop](set-up.md).
 
-## The month's figures open the dashboard
+## The dashboard shows 30-day statistics
 
-A widget is a type that implements `Widget`. Its `Content` says what kind of widget it is, and its `content` function builds that from a `Context`, which knows the user. The first is a stats overview of four figures. Create a module for the panel's widgets, declared with `pub mod widgets;` in `src/admin/mod.rs`, and write it:
+Declare `pub mod widgets;` in `src/admin/mod.rs`. Write the overview widget:
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
@@ -115,12 +115,7 @@ fn daily(trend: &[TrendValue]) -> impl Iterator<Item = f64> {
 # fn main() {}
 ```
 
-- `context.scope::<Order>(Order::query())` narrows the query to the orders that the orders' resource lets this user list, as the list does. Shop's team sees every order, but the widget follows any scope the resource gains later.
-- `Trend::sum`, `count` and `avg` group the records by day over the last 30 days, in one query each, with a value for every day: `0` for a day without orders, so the sparkline's days stay evenly spaced.
-- `compare_previous(Order::placed_at, 30)` aggregates the last 30 days and the 30 before them, and shows the change under the figure, as "+12% vs the previous 30 days".
-- `chart` draws the trend as a sparkline in the card.
-
-Export the widget from `src/admin/widgets/mod.rs` with `mod shop_overview;` and `pub use shop_overview::ShopOverview;`, then add it to the dashboard. The team looks at these figures first, so they come with the page rather than right after it:
+Declare `mod shop_overview;` and export `ShopOverview` in `src/admin/widgets/mod.rs`. Register it on the dashboard with `eager()` so its figures arrive with the page:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -148,11 +143,11 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Open `/admin`. Four cards fill the top of the dashboard: Revenue and Average order in dollars, New orders and New customers as counts. Each shows its change against the 30 days before in green or red, and a sparkline of its days.
+Open `/admin`. Four cards show **Revenue**, **New orders**, **New customers** and **Average order**. Each compares the last 30 days with the preceding 30 days and draws a daily sparkline. The order queries exclude cancelled orders; customer signups use `Customer::created_at`.
 
-## A chart shows the revenue per week
+## Revenue appears by week
 
-A chart widget returns a `ChartWidget`. Here it's an area chart of the revenue of each of the last 16 weeks:
+Write the chart widget:
 
 ```rust,standalone_crate {title="src/admin/widgets/revenue_per_week.rs"}
 # use app::*;
@@ -194,7 +189,7 @@ impl Widget for RevenuePerWeek {
 # fn main() {}
 ```
 
-`trend` turns the weeks into the chart's labels and its one dataset. The y axis writes its values as whole dollars. Export it beside the first widget and add it to the dashboard:
+Declare `mod revenue_per_week;` and export `RevenuePerWeek` in the widgets module. Add it after the overview:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -224,11 +219,11 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Reload the dashboard. Under the figures, **Revenue per week** draws its 16 weeks, with the description under its heading. A chart loads its data once it scrolls into view, so a dashboard with many charts sends only what the screen shows. Hover a week to read its revenue.
+Reload the dashboard and scroll to **Revenue per week**. The area chart loads when visible and shows 16 weekly buckets. Its vertical axis uses whole dollars; hover over a week to read its revenue. Cancelled orders contribute nothing to this chart.
 
-## The orders by status close the dashboard
+## The dashboard groups recent orders by status
 
-The last widget counts the last 30 days' orders of each status, and draws them as a doughnut with a slice per status:
+Write the status chart:
 
 ```rust,standalone_crate {title="src/admin/widgets/orders_by_status.rs"}
 # use app::*;
@@ -269,7 +264,7 @@ impl Widget for OrdersByStatus {
 # fn main() {}
 ```
 
-`OrderStatus::VALUES`, which `halogen::HasOptions` gives the enum, lists the statuses in their order, and `HasLabel::label` names each slice as the badges do. Export it and add it last:
+Declare `mod orders_by_status;` and export `OrdersByStatus` in the widgets module. Complete the dashboard registration:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -300,17 +295,17 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-Reload the dashboard. **Orders by status** sits beside the revenue chart on a wide screen, and under it on a narrow one: a chart covers one column of the dashboard's grid, and the stats overview covers them all. Ship an order from the list and come back: the Shipped slice grows by one.
+Reload `/admin`. **Orders by status** shows a slice for each status among orders placed in the last 30 days. The charts sit side by side on a wide screen and stack on a narrow screen. Ship a recent open order from the list and return: its count moves to **Shipped**.
 
-Each widget's data reaches the page as a prop of its own: the overview's with the page, since it's `eager`, and each chart's once the chart shows. A slow widget holds no other up, and one that fails shows its error in its own place. Log in as Sam, and the dashboard reads the same, since the orders' and customers' resources let the staff list every record.
+Log in as Sam. Both roles can list all of Shop's orders and customers, so they receive the same figures. Each chart loads its own data; an error appears in that widget's place while the other widgets remain visible.
 
 ## What you built
 
-- `ShopOverview`, four figures with their changes and daily sparklines, sent with the page.
-- `RevenuePerWeek`, an area chart of the last 16 weeks' revenue.
-- `OrdersByStatus`, a doughnut of the month's orders by status.
-- A dashboard that lists them, each counting only what its user may see.
+- A stats overview with 30-day comparisons and daily trends.
+- An area chart of revenue across 16 weeks.
+- A doughnut chart of recent orders by status.
+- A dashboard with scoped queries and separate widget loading.
 
 ## Next
 
-[Test the shop](tests.md) checks all of this on every `cargo test`.
+[Test the shop](tests.md)

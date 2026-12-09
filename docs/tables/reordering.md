@@ -1,6 +1,6 @@
 ---
 title: Let users reorder records
-description: Let users drag a list's rows into the order a column keeps, as the shop's categories set the order of the store's menu, under a policy ability of their own.
+description: Let authorized users reorder records with drag handles and persist their positions in an integer column.
 type: how-to
 related:
   - tables/sort
@@ -13,13 +13,13 @@ filament: reorderable
 roadmap: [P26]
 ---
 
-Let an admin drag the shop's categories into the order the store's menu shows them, and keep that order in the categories' `position` column.
+Let catalog admins arrange categories by dragging rows, and store that order in `Category::position`.
 
-Before you start: a model with an integer column that holds the order, as `Category::position` (`#[default]`, `0` for a new category), and its resource, as in [Create a resource](../resources/create-a-resource.md).
+Before you start: [Create a resource](../resources/create-a-resource.md) over a model with an integer position column. Shop's `Category::position` defaults to `0`.
 
 ## Make the table reorderable
 
-`reorderable` names the column that holds the order:
+Pass the position column to `reorderable`:
 
 ```rust,ignore {title="src/admin/resources/categories.rs"}
 use halogen::form::{Form, TextInput};
@@ -45,11 +45,11 @@ impl CategoryResource {
 }
 ```
 
-Each row gets a handle to drag it by, and the handle works from the keyboard too, so a user who doesn't use a pointer moves a row up and down the list as well. When the user drops a row, the panel sends the records' keys in their new order, as `POST /admin/categories/reorderings` with `{ "keys": [..] }`, and the server writes each record's `position` in that order.
+Rows display drag handles with keyboard controls. Dropping a row sends `POST /admin/categories/reorderings` with `{ "keys": [..] }`; the server assigns positions in the submitted order.
 
 ## Decide who may reorder
 
-Reordering is a write of its own, authorized by the policy's `reorder` method, which takes the user and no record:
+Declare the policy's `reorder` ability with a user argument and no record:
 
 ```rust,ignore {title="src/models/category.rs"}
 #[policy]
@@ -60,16 +60,15 @@ impl CategoryPolicy {
 }
 ```
 
-A table that calls `reorderable` on a resource whose policy has no `reorder` method doesn't compile. A user whom `reorder` denies sees no handles, and a reordering they send anyway gets a `403`. Here only an admin reorders the catalog, and a member of the staff reads the list in its order.
+A reorderable resource without this policy method fails to compile. Denied users see no handles, and direct requests return `403`. In this example, staff can read categories while admins arrange them.
 
 ## What the write guarantees
 
-- The server writes every position in one database transaction, so a failure halfway leaves the order as it was.
-- A [read-only table](layout.md#make-a-table-read-only-for-some-users) offers no handles, and refuses a reordering sent by hand with a `403`.
+Positions are written in one database transaction. A failure rolls back the entire reorder. A [read-only table](layout.md#make-a-table-read-only-for-some-users) hides handles and rejects reorder requests with `403`.
 
 ## Show the records in their order
 
-Reordering sets the column; the list still sorts as its sort says. Sort the list by the same column by default, so the rows show in the order the user set:
+Set the default sort to the position column so the list displays the stored order:
 
 ```rust,ignore
 table
@@ -77,7 +76,7 @@ table
     .default_sort(Category::position, SortDirection::Asc)
 ```
 
-The store's own pages read the categories in the same order, by `position`.
+Use that order when querying categories for the store's menu too.
 
 ## See also
 

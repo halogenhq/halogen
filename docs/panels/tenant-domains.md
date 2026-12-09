@@ -13,13 +13,13 @@ prerequisites:
 filament: Tenancy
 ---
 
-Serve each store at a host such as `audio.shop.example.com/admin/orders`. Use pivot ownership to share suppliers between selected stores.
+Serve each store on its own host and use pivot ownership for records shared by selected stores.
 
-Before you start: give the panel tenants, as [Multi-tenancy](tenancy.md) does with Shop's `Store`.
+Before you start: configure Shop's `Store` as a tenant using [Multi-tenancy](tenancy.md).
 
 ## Give each tenant a host
 
-`tenant_domain("{tenant}.shop.example.com")` answers each tenant on a host of its own, as Filament's `tenantDomain`. The routes under a tenant form a domain group of Laravel for Rust's routing, at the panel's path:
+Set a domain pattern containing one `{tenant}` label:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -38,22 +38,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Tenant scoping and authorization also apply on tenant hosts. Domain routing adds these rules:
+The store's model route key supplies that label. Use `#[model(route_key = "slug")]` on the tenant model. Domain parameters don't support a binding field, so `tenant_slug_attribute` doesn't apply. Keys must fit one host label using letters, digits, `-` and `_`; unrepresentable keys are omitted from the menu.
 
-- **The host names the tenant.** Its `{tenant}` label is the tenant's route key. A domain parameter captures one label of the host and names no binding field, so the tenant model sets its route key, as `#[model(route_key = "slug")]` does, in place of the panel's `tenant_slug_attribute`. A store whose route key isn't one label of a host, made of letters, digits, `-` and `_`, has no host, and the tenant menu leaves it out.
-- **It fails closed.** A host whose store doesn't exist, or that the user doesn't belong to, answers `404`, as a tenant's path does. A tenant's pages answer on its host alone, so `/admin/audio/orders` and `/admin/orders` on any other host answer `404` too.
-- **The panel's own pages stay on the panel's host.** The login pages, the page that registers a tenant and the user's account answer on the panel's [domain](multiple-panels.md#mount-a-panel-on-a-domain) when it has one, and on `APP_URL`'s host otherwise. Every link to them from a tenant's host leads there, and the panel's own path leads to the default tenant's host.
-- **The URLs name the host.** `halogen::tenancy::url(&store)?`, the tenant menu's other stores and every URL that the panel builds under a tenant lead to the tenant's host, with the scheme and the port of the panel's own URL. The tenant menu leads to another host with a full page load. The panel's own path sends an Inertia visit, such as the login's, to the default tenant's host through `inertia::location`, since a visit's request can't cross origins.
+Tenant pages answer only on their host, at paths such as `audio.shop.example.com/admin/orders`. Missing tenants and denied membership return `404`. Path-based alternatives such as `/admin/audio/orders` don't provide another route into the tenant.
+
+Login, registration and other panel-root account routes stay on the panel's [domain](multiple-panels.md#mount-a-panel-on-a-domain), or `APP_URL` when none is configured. Tenant links to those routes include that host.
+
+Generated tenant URLs use the host pattern with the panel URL's scheme and port. `halogen::tenancy::url(&store)?` follows the same rule. Cross-host switching loads a full page. The panel root uses `inertia::location` when sending an Inertia visit to the default tenant's host.
 
 ## Share the login between hosts
 
-The login on the panel's host holds on the tenants' hosts once the session cookie reaches them. Set `SESSION_DOMAIN` to their parent domain, with its leading dot:
+Allow the session cookie to reach the panel and tenant hosts:
 
 ```dotenv {title=".env"}
 SESSION_DOMAIN=.shop.example.com
 ```
 
-In production, Laravel for Rust answers only the host of `APP_URL` and its subdomains, so with `APP_URL=https://shop.example.com` every store's host is answered. When `APP_URL` names another domain, such as the storefront's `https://store.example.org`, the panel's hosts join the application's [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts). The list replaces the default, so it names `APP_URL`'s host too:
+With `APP_URL=https://shop.example.com`, production host checks permit that host and its subdomains. When the application uses another base domain, configure [trusted hosts](https://laravel.com/rust/docs/0.x/middleware.md#trusting-hosts):
 
 ```rust,standalone_crate {title="src/app.rs"}
 # use app::*;
@@ -72,27 +73,27 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
+This list replaces the default, so include the application's own host too.
+
 ## What the boot check refuses
 
-The panel fails to boot when the tenant domain isn't a host with one `{tenant}` label, such as one with a scheme, a port, a path or another parameter:
+Tenant domain patterns contain one `{tenant}` label and no scheme, port, path or other parameter. Invalid patterns fail boot:
 
 ```text
 its tenant domain `https://{tenant}.shop.example.com` isn't a host with one `{tenant}` label, such as `{tenant}.example.com`
 ```
 
-It fails beside `tenant_slug_attribute` or `tenant_route_prefix`, which shape a path that the host has no use for:
+Combining host routing with `tenant_slug_attribute` or `tenant_route_prefix` also fails because those options configure path routing:
 
 ```text
 its tenants answer on their own hosts, `{tenant}.shop.example.com`, where `tenant_route_prefix` has no path to shape: drop it, and find the tenants by their model's route key, as `#[model(route_key = "slug")]` sets it
 ```
 
-And it fails without `tenant::<T>()`, as every tenant setting does.
-
-In tests, `app.halogen().tenant(&audio)` reaches a tenant's host as it reaches a tenant's path, so the same test covers both (see [Test tenant isolation](../testing/tenancy.md)).
+Every tenant setting requires `tenant::<T>()`. Tests use `app.halogen().tenant(&audio)` for either routing style; see [Test tenant isolation](../testing/tenancy.md).
 
 ## Own records through a join table
 
-Use a join table when selected stores share a record. For example, a supplier can deliver to two stores without appearing in every store:
+Use pivot ownership when a supplier belongs to selected stores:
 
 ```rust,standalone_crate {title="src/admin/resources/suppliers.rs"}
 # use app::*;
@@ -148,13 +149,12 @@ impl SupplierResource {
 # fn main() {}
 ```
 
-The resource keeps the suppliers that the join table links to the request's store, and a supplier linked to another store alone answers `404`. Creating a supplier attaches it to the request's store regardless of the input. Write an action or other application code to attach it to another store.
+The resource queries only suppliers attached to the current store. Other stores' suppliers return `404`. Creation attaches the supplier to the current store regardless of input. Additional memberships require your own action or application code.
 
-The join table holds the two keys and no columns of its own. A `#[belongs_to_many]` relation whose join table carries columns, such as each store's own terms with the supplier, doesn't compile as `tenant_ownership_relationship`, and the compiler's note names what the resource takes. A relation to another model than the tenants' doesn't compile either.
+The `#[belongs_to_many]` relation must target the tenant model and use a pivot containing only the two keys. A pivot with additional data, such as per-store supplier terms, fails compilation as `tenant_ownership_relationship`. Relations to another model fail too.
 
 ## See also
 
-- How-to: [Multi-tenancy](tenancy.md)
 - How-to: [Run several panels](multiple-panels.md)
 - Testing: [Test tenant isolation](../testing/tenancy.md)
 - How-to: [Deploy a panel](../production/deployment.md)

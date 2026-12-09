@@ -12,13 +12,13 @@ prerequisites:
   - core-concepts/request-lifecycle
 ---
 
-See which resource and which step of a request takes the time, and keep a trail of who logged in, who was refused and who downloaded what.
+Export resource-level traces and retain security events so you can investigate slow requests and access decisions.
 
-Before you start: the application logs as the framework's [logging guide](https://laravel.com/rust/docs/0.x/logging.md) describes. Nothing here needs code in the panel.
+Before you start: configure the application's output using the framework's [logging guide](https://laravel.com/rust/docs/0.x/logging.md).
 
 ## Export traces
 
-Turn on laravel-rust's OpenTelemetry exporter, as its [tracing guide](https://laravel.com/rust/docs/0.x/tracing.md) describes:
+Enable the framework's OpenTelemetry feature and configure an OTLP endpoint:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -30,51 +30,50 @@ OTEL_SERVICE_NAME=shop
 OTEL_EXPORTER_OTLP_ENDPOINT=https://otel.example.com
 ```
 
-Each request's trace then shows its queries. Every resource shares the panel's routes, such as `/admin/{resource}`, so a trace grouped by route alone would put every list together. The panel opens spans of its own under the request's span, around each stage of a resource's request and the queries that stage runs:
+The [tracing guide](https://laravel.com/rust/docs/0.x/tracing.md) covers exporter settings. Halogen adds resource spans beneath the request trace, grouping queries with the stage that runs them:
 
-| Span | What it times |
+| Span | Work measured |
 |---|---|
-| `halogen.authorize` | A policy check: `view_any` before a list or an export, `create` or `update` before a save, and an action's `authorize` on each record it runs on, the records a bulk action skips included |
-| `halogen.validate` | The form's validation of a save, or of an imported row |
-| `halogen.write` | The write of a record, an action's run on one, or a delete |
-| `halogen.query` | The read of a list's page or its count, of a record, or of each batch of an export |
-| `halogen.mcp` | A call of the [MCP server](../ai-and-apis/mcp-server.md)'s tools, with the tool and the resource |
+| `halogen.authorize` | Policy and action authorization, including bulk records that are skipped. |
+| `halogen.validate` | Save validation and imported-row validation. |
+| `halogen.write` | Record writes, action execution and deletion. |
+| `halogen.query` | List pages and counts, record reads and export batches. |
 
-The four resource spans carry two attributes: `halogen.resource`, the resource's slug, such as `orders`, and `halogen.action`, which names the operation, such as `index`, `view`, `edit`, `store`, `update`, `delete`, `restore`, `force-delete`, `global_search`, `export` or `import`, or the action’s wire ID. A tracing tool groups the time by both, so "orders, index, `halogen.query`" is the time Shop's order list spends reading.
+Each span carries `halogen.resource`, such as `orders`, and `halogen.action`, such as `index`, `store`, `update`, `export` or an action's wire ID. These attributes distinguish requests that share a route pattern. Grouping `halogen.query` by `orders` and `index` isolates the order list's reads.
 
-No span carries a record's values, a tool call's arguments or its results. The framework replaces every literal in a query's SQL with `?`.
+The resource spans don't include record values. The framework replaces SQL literals with `?` in query traces. For client authentication and the protected endpoint, see [MCP server](../ai-and-apis/mcp-server.md).
 
 ## Read the security events in the logs
 
-At each moment that belongs in a security trail, the panel logs an event through `tracing` and dispatches it as an event of `halogen::events`. Each carries the panel's path, and none carries a password or a record's values:
+The panel logs security events through `tracing` and dispatches their typed `halogen::events` values. Each identifies the panel and excludes passwords and record values.
 
-| Event | When | Carries | Logged at |
+| Event | Trigger | Identifying fields | Level |
 |---|---|---|---|
-| `LoginFailed` | A wrong password, an unknown login, a user the access rule denies, or a request a custom login page's `authenticate` refuses | The login typed, the address | `warn` |
-| `Lockout` | A login over the throttle of its login or of its address | The login typed, the address | `warn` |
-| `LoggedIn` | A login | The user's key, the address | `info` |
-| `LoggedOut` | A logout | The user's key | `info` |
-| `PasswordResetRequested` | A request for a reset link, whether or not the login has an account | The login typed, the address | `info` |
-| `PasswordReset` | A password set through a reset link | The user's key, the address | `info` |
-| `PasswordConfirmed` | A user confirmed it's them before an action that asks | The user's key, the address | `info` |
-| `PasswordConfirmationFailed` | A wrong password, code or passkey on the confirm page | The user's key, the address | `warn` |
-| `Registered` | A guest signed up through the panel's registration | The new user's key, the address | `info` |
-| `EmailChangeRequested` | A user asked to change their email address | The user's key | `info` |
-| `EmailChanged` | A new address verified through its link | The user's key, the address | `info` |
-| `EmailChangeReverted` | The old address's link undid or blocked a change | The user's key, the address | `warn` |
-| `ImpersonationStarted` | A user began to act as another | Both users' keys, the address | `warn` |
-| `ImpersonationStopped` | A user stopped acting as another | Both users' keys | `info` |
-| `AuthorizationDenied` | A `403` to a logged-in user, or a denied save that returns to its form with a toast | The user's key, the method and the path without its query string | `warn` |
-| `ExportDownloaded` | A streamed export, or a queued export's file, downloaded | The resource, the user's key, a queued export's file name | `info` |
-| `ImportStarted` | An import queued | The resource, the user's key, the file's row count | `info` |
+| `LoginFailed` | Invalid credentials, denied panel access or refusal by custom authentication | Login and IP | `warn` |
+| `Lockout` | Login or IP throttle exceeded | Login and IP | `warn` |
+| `LoggedIn` | Successful login | Actor and IP | `info` |
+| `LoggedOut` | Logout | Actor | `info` |
+| `PasswordResetRequested` | Reset-link request, regardless of account existence | Login and IP | `info` |
+| `PasswordReset` | Password reset through a link | Actor and IP | `info` |
+| `PasswordConfirmed` | Successful identity confirmation | Actor and IP | `info` |
+| `PasswordConfirmationFailed` | Failed password, code or passkey confirmation | Actor and IP | `warn` |
+| `Registered` | Registration | Actor and IP | `info` |
+| `EmailChangeRequested` | Email-change request | Actor | `info` |
+| `EmailChanged` | Verification of the requested address | Actor and IP | `info` |
+| `EmailChangeReverted` | Reversion or blocking through the old address's link | Actor and IP | `warn` |
+| `ImpersonationStarted` | Impersonation begins | Both users and IP | `warn` |
+| `ImpersonationStopped` | Impersonation ends | Both users | `info` |
+| `AuthorizationDenied` | Authenticated `403` or denied save returned with a toast | Actor, HTTP method and path without query | `warn` |
+| `ExportDownloaded` | Streamed or queued export download | Actor, resource and queued filename when present | `info` |
+| `ImportStarted` | Import queued | Actor, resource and row count | `info` |
 
-The panel's [AI access](../ai-and-apis/access.md) adds six more: `AccessTokenCreated` and `AccessTokenRevoked` for a user's personal access tokens, `AiClientAuthorized` and `AiClientRevoked` for the AI clients a user connects, `AiScopeElevated` when a client is granted a wider scope, and `AiGrantRefused` when an identity provider's grant is refused, with the issuer and the reason, never the assertion. An MCP tool call that the policies deny dispatches `AuthorizationDenied` with its origin.
+[AI access](../ai-and-apis/access.md) emits `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`. Refused identity-provider grants identify the issuer and reason without recording the assertion.
 
-Each is logged with its message, such as "Panel login failed", and its fields, `panel`, `login` and `ip`, in the application's log format. Behind a load balancer, the address is the client's only once the application trusts the load balancer, as [Deploy a panel](deployment.md#trust-the-load-balancer-and-the-hosts) shows.
+Messages such as "Panel login failed" have structured fields including `panel`, `login` and `ip`. Trust the load balancer before treating `ip` as the client's address; [Deploy a panel](deployment.md#trust-the-load-balancer-and-the-hosts) shows the configuration. Login identifiers and URL paths can be sensitive, so restrict access to retained logs.
 
 ## Act on an event
 
-A `#[listener]` hears these as it hears any event, to keep an audit trail of your own or to raise an alert. This one reports every lockout to the application's error reporting, which pages whoever is on call:
+Register a listener to retain an event or send it to your alerting system:
 
 ```rust,standalone_crate {title="src/listeners/lockouts.rs"}
 use halogen::events::Lockout;
@@ -90,17 +89,20 @@ pub async fn report_lockout(event: Event<Lockout>) {
 # fn main() {}
 ```
 
-The panel logs each security event before dispatching it. A listener that fails is reported, and the request carries on, so a broken audit never locks users out. Laravel for Rust dispatches no authentication events of its own, so the panel dispatches these from its own handlers.
+This listener reports lockouts through application error reporting. Alert delivery depends on how you configure that reporting system.
 
-The [activity log](../realtime-and-collaboration/activity-log.md) records `LoggedIn`, `LoggedOut`, `PasswordReset`, `AuthorizationDenied`, `ExportDownloaded` and `ImportStarted` when they have an actor, subject to the log’s filters. Use listeners to retain the other events. [Content Security Policy](csp.md#collect-violation-reports) logs the browsers' reports of what the policy refused, at `warn`.
+The panel logs each event before dispatching it. Listener failures are reported without failing the request. The panel's handlers dispatch these security events; they don't depend on framework authentication events.
+
+The [activity log](../realtime-and-collaboration/activity-log.md) can retain `LoggedIn`, `LoggedOut`, `PasswordReset`, `AuthorizationDenied`, `ExportDownloaded` and `ImportStarted` when an actor exists and the log's filters accept them. Use listeners for the rest of the security trail.
+
+[CSP violation reporting](csp.md#collect-violation-reports) provides a separate `warn` log for browser policy violations.
 
 ## Test the trail
 
-`halogen::testing::assert_security_event` asserts that a request dispatched an event, over the framework's event fake, as `assert_security_event::<LoginFailed>(&events, |event| event.login == "staff@example.com")`. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows the whole test.
+Use the framework's event fake and `halogen::testing::assert_security_event` to verify dispatch. For example, `assert_security_event::<LoginFailed>(&events, |event| event.login == "staff@example.com")` checks the login identifier. [Test events, notifications and realtime](../testing/events-and-notifications.md) shows a complete test.
 
 ## See also
 
 - Reference: [Events](../reference/events.md)
-- How-to: [Keep an activity log](../realtime-and-collaboration/activity-log.md)
 - How-to: [Tune performance](performance.md)
 - Concept: [Security](security.md)

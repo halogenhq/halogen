@@ -12,7 +12,7 @@ prerequisites:
 filament: ColorPicker
 ---
 
-`ColorPicker` is a field that edits a color, which a text column stores as CSS.
+`ColorPicker` edits a CSS color through a text input and a visual picker.
 
 ![A category's "Color" field showing #1d4ed8 beside a blue swatch, its picker open with a color area, a hue slider and seven swatches](/previews/forms/color-picker.png)
 
@@ -59,16 +59,14 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-The input holds the color's text, such as `#1d4ed8`, beside a swatch that opens the picker: a color area, a hue slider and the field's swatches. The user types the text or picks the color. An empty input shows the swatch crossed out, and on a nullable column a button beside the input clears the color.
+The swatch opens a color area and hue slider. Users can type a color or select one visually. An empty value crosses out the swatch; nullable fields also offer a clear button.
 
-The column stores hex unless [`format`](#format) chooses another notation, and the server requires a color in that notation: "The color field must be a valid hexadecimal color."
+**Binds to:** `String` and `Option<String>`.
 
-**Binds to:** a `String` or `Option<String>` column.
-
-**Compiles only on a text column:**
+**Compiles only on:** text columns.
 
 <details>
-<summary><code>ColorPicker::new</code> on a <code>bool</code> column</summary>
+<summary>A color picker bound to a boolean column</summary>
 
 ```text
 error[E0277]: a text field can't edit a column of type `bool`
@@ -94,13 +92,13 @@ error[E0277]: a text field can't edit a column of type `bool`
 | [`swatches`](#swatches) | colors as CSS text | Offers a palette, one click each |
 | [`default`](#default), [`default_with`](#default_with) | a color, or `Fn(&User) -> color` | The color a create form starts with |
 
-`ColorPicker` also takes every [field option](field-basics.md), such as `label`, `required`, `helper_text` and `hidden_on`.
+`ColorPicker` also takes every [field option](field-basics.md).
 
 ## Color
 
 ### `format`
 
-Writes the color in another notation than hex, and the picker edits that space's channels. The server then requires a color in that notation, so an `oklch` field refuses `#1d4ed8` and `orange` alike, with "The color field must be a valid color."
+Chooses the stored notation and the channels the picker edits. Hex is the default. The server validates that notation: a hex field rejects invalid text with "The color field must be a valid hexadecimal color."
 
 | `ColorFormat` | Writes |
 |---|---|
@@ -108,6 +106,8 @@ Writes the color in another notation than hex, and the picker edits that space's
 | `Rgb` | `rgb(245 158 11)`, or with transparency `rgb(245 158 11 / 0.5)` |
 | `Hsl` | `hsl(37.69 92.13% 50.2%)` |
 | `Oklch` | `oklch(0.7686 0.1647 70.08)` |
+
+Use this chain in the category resource's `form` to store OKLCH:
 
 ```rust,standalone_crate
 # use app::*;
@@ -122,17 +122,19 @@ ColorPicker::new(Category::color).format(ColorFormat::Oklch)
 # fn main() {}
 ```
 
+An OKLCH field rejects hex values and named colors with "The color field must be a valid color."
+
 [`format` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.format)
 
 ### `alpha`
 
-Adds a slider that makes the color transparent, which the color's text then carries, as `#1d4ed880` or `rgb(29 78 216 / 0.5)`.
+Adds a transparency slider. The stored text includes the alpha value, such as `#1d4ed880` or `rgb(29 78 216 / 0.5)`.
 
 [`alpha` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.alpha)
 
 ### `swatches`
 
-Offers these colors under the picker, each one click away, such as the brand's palette. Each is CSS text in the field's notation.
+Places a selectable palette beneath the picker. Supply CSS colors in the field's notation:
 
 ```rust,standalone_crate
 # use app::*;
@@ -152,7 +154,7 @@ ColorPicker::new(Category::color).swatches(["#1d4ed8", "#16a34a", "#ea580c"])
 
 ### `default`
 
-The color a create page starts with, which a create also writes when its input leaves the field out.
+Sets the initial color for create forms and supplies it when a create request omits the field.
 
 ```rust,standalone_crate
 # use app::*;
@@ -170,13 +172,13 @@ ColorPicker::new(Category::color).default("#1d4ed8")
 
 ### `default_with`
 
-Works the starting color out when the create page opens, from the user who opens it. The closure takes the panel's user type and returns the color's text.
+Computes the initial color from the panel user. Its closure receives `&User` and returns color text.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.ColorPicker.html#method.default_with)
 
 ## Testing
 
-Send a color with `FormData` and assert the field's error for text that isn't one. In Shop, only an admin changes the catalog. [Test forms](../testing/forms.md) covers the helpers.
+Submit invalid color text and assert the field error. Shop's category policy requires an admin for this write; [Test forms](../testing/forms.md) covers request setup.
 
 ```rust,no_run,test_harness {title="tests/categories.rs"}
 use app::admin::resources::CategoryResource;

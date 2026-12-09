@@ -1,6 +1,6 @@
 ---
 title: Filament to Halogen
-description: The full map from Filament 6's classes, methods, concepts and commands to Halogen's, with what Halogen doesn't have and what only Halogen has.
+description: Filament 6 commands, builders and concepts mapped to Halogen APIs.
 type: reference
 related:
   - getting-started/coming-from-filament
@@ -10,9 +10,13 @@ related:
 filament: Panel
 ---
 
-Halogen reuses Filament 6's names for the concepts both share and writes them the Rust way. This page maps one to the other, area by area, over Shop's models. Port what the PHP means rather than how it's spelled: [Halogen for Filament developers](../getting-started/coming-from-filament.md) explains the differences that matter, and each Halogen name's reference page has the details.
+This map translates Filament 6 concepts and APIs into Halogen declarations over Shop's models.
+
+For the design differences behind the names, read [Halogen for Filament developers](../getting-started/coming-from-filament.md). Use the [glossary](glossary.md) for definitions and [Halogen and its alternatives](../project/alternatives.md) for a comparison. [Building with coding agents](../getting-started/coding-agents.md) describes version-matched documentation lookup.
 
 ## The rules of the translation
+
+Shared concepts use Filament 6 names with Rust constructors, typed arguments and snake-case methods.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -27,9 +31,11 @@ Halogen reuses Filament 6's names for the concepts both share and writes them th
 | `canCreate()` and its siblings | The policy's `create` and its siblings, required at compile time |
 | A string `ExportFormat`, a heroicon name | Enums: `ExportFormat::Csv`, `Icon::ShoppingCart` |
 
-Every model a resource names needs one `halogen::columns!(Product);` line after its `#[model]` struct.
+Declare `halogen::columns!(Product);` after each model struct used by the builders.
 
 ## Commands
+
+[Console commands](commands.md) lists arguments and generated files for these equivalents.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -50,9 +56,9 @@ Every model a resource names needs one `halogen::columns!(Product);` line after 
 | `filament:optimize`, `filament:cache-components`, `filament:assets`, `filament:upgrade` | The renderer's assets are embedded in your binary. Build your own themes and asset modules before deployment. `cargo update -p halogen -p halogen-react` upgrades. |
 | `filament:check-translations` | The boot check: application catalogs need every key in each panel locale; Halogen translations reject unknown keys and fall back to English for omitted keys |
 
-See [Console commands](commands.md).
-
 ## Panels
+
+[Panel configuration](../panels/index.md) is a Rust builder registered as a service provider.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -89,9 +95,9 @@ See [Console commands](commands.md).
 | `->broadcasting()` | `.broadcasting()`, over Reverb |
 | `FilamentTimezone::set(..)` | `.timezone("Asia/Ho_Chi_Minh")`, or `.timezone_using(\|user: &User\| ..)` |
 
-See [Panels](../panels/index.md).
-
 ## Tenancy
+
+[Multi-tenancy](../panels/tenancy.md) combines a tenant model, user memberships and explicit resource ownership.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -105,9 +111,9 @@ See [Panels](../panels/index.md).
 | `->tenantBillingProvider(..)`, `->requiresTenantSubscription()` | `.tenant_billing_provider(provider)`, `.requires_tenant_subscription()` |
 | `$tenantOwnershipRelationshipName`, `$isScopedToTenant = false` | `tenant = Store, tenant_ownership_relationship = Order::store_id`, or `without_tenant_scope`, on `#[halogen::resource]`. The boot refuses a resource that says neither. |
 
-See [Multi-tenancy](../panels/tenancy.md).
-
 ## Resources
+
+[Resources](../resources/index.md) are macro-annotated implementations. [`#[halogen::resource]`](../resources/resource-attribute.md) lists their declarations and hooks.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -128,7 +134,7 @@ See [Multi-tenancy](../panels/tenancy.md).
 | `EditRecord::stickyFormActions()` | The default; `without_sticky_form_actions` turns it off, `autosave = Duration::from_secs(5)` saves by itself |
 | `OrderResource::getUrl('edit', ['record' => $order])` | `OrderResource::url(ResourcePage::Edit(&order.number))` |
 | `CreateAction::make()->fillForm([..])` as a link | `OrderResource::create_url_with(\|data\| data.set(Order::customer_id, customer.id))` |
-| `getHeaderWidgets()`, `getFooterWidgets()` on a page | `fn header_widgets`, `fn footer_widgets`, on all three pages unless placed with `on(WidgetPage::Index)` |
+| `getHeaderWidgets()`, `getFooterWidgets()` on a page | `fn header_widgets`, `fn footer_widgets`, on resource pages, restricted with `on(WidgetPage::Index)` |
 | `getGloballySearchableAttributes()`, `getGlobalSearchResultDetails()` | `globally_searchable_attributes = [Order::number, (Order::customer, Customer::name)]`, `fn global_search_result_details` |
 | `getRecordSubNavigation()` | `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` |
 | A custom page with `InteractsWithRecord` | `#[halogen::page(resource = OrderResource, record, title = "Packing slip")]`, a record page |
@@ -138,9 +144,9 @@ See [Multi-tenancy](../panels/tenancy.md).
 | `SoftDeletes` with `getRecordRouteBindingEloquentQuery()` | `soft_deletes = Order::deleted_at` over an `Option<Timestamp>` |
 | `restore()`, `forceDelete()` on the policy | `restore(user, record)`, `force_delete(user, record)`, required with `soft_deletes` |
 
-See [Resources](../resources/index.md) and [`#[halogen::resource]`](../resources/resource-attribute.md).
-
 ## Forms
+
+[Form builders](../forms/index.md) bind to typed model columns or input-struct members.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -172,9 +178,9 @@ See [Resources](../resources/index.md) and [`#[halogen::resource]`](../resources
 | `__('shop.sku')` as a label | `.label(ShopText::Sku)`, a key of a catalog enum |
 | A `JsField` or a custom field's view | A `CustomField` type and your component, registered with `registerHalogenComponent` or as a custom element |
 
-See [Forms](../forms/index.md).
-
 ## Tables
+
+[Tables](../tables/index.md) declare columns and the searches, sorts and pagination the server accepts.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -202,9 +208,9 @@ See [Forms](../forms/index.md).
 | `->reorderable('sort')` | `Table::reorderable(column)`, authorized by the policy's `reorder` |
 | `->summarize([Sum::make(), Average::make()])` | `.summarize([Sum::new(), Average::new()])` on a number column |
 
-See [Tables](../tables/index.md).
-
 ## Filters
+
+[Filters](../tables/filters.md) use typed columns or named query methods.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -217,9 +223,9 @@ See [Tables](../tables/index.md).
 | `QueryBuilder::make()->constraints([..])` | `QueryBuilder::new().constraints((TextConstraint::new(..), NumberConstraint::new(..)))` |
 | `->filtersLayout(FiltersLayout::AboveContent)`, `->deferFilters()` | `.filters_layout(FiltersLayout::AboveContent)`; filters wait for Apply by default |
 
-See [Filters](../tables/filters.md).
-
 ## Infolists
+
+[Infolists](../infolists/index.md) display projected record values without writing them.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -227,9 +233,9 @@ See [Filters](../tables/filters.md).
 | `IconEntry`, `ImageEntry`, `ColorEntry`, `CodeEntry`, `KeyValueEntry`, `RepeatableEntry` | The same names |
 | `->visible(fn (Order $record) => ..)` | `.visible(\|order: &Order\| ..)` or `.visible_to(OrderPolicy::..)`; a hidden entry's value never reaches the page |
 
-See [Infolists](../infolists/index.md).
-
 ## Actions
+
+[Actions](../actions/index.md) are types, with separate contracts for record, resource and bulk operations.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -249,9 +255,9 @@ See [Infolists](../infolists/index.md).
 | `EditAction`, `DeleteAction`, `ViewAction`, `CreateAction`, `ReplicateAction`, `RestoreAction`, `ForceDeleteAction`, `DeleteBulkAction` | Built-ins of the same names |
 | `ExportAction`, `ImportAction`, `ExportBulkAction` | `fn export`, `fn import` in the resource, and `ExportBulkAction` |
 
-See [Actions](../actions/index.md).
-
 ## Dashboards and widgets
+
+[Dashboards and widgets](../dashboards-and-widgets/index.md) combine a page type with typed widget content.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -262,9 +268,9 @@ See [Actions](../actions/index.md).
 | `TableWidget` | `type Content = TableWidget<OrderResource>;` |
 | `canView()`, `$columnSpan`, `$isLazy`, `$pollingInterval` | `.can_view(..)`, `.column_span(2)`, `.eager()`, `.poll(..)` |
 
-See [Dashboards and widgets](../dashboards-and-widgets/index.md).
-
 ## Tests
+
+[`halogen::testing`](../testing/reference.md) sends HTTP requests through the application and inspects typed page props.
 
 | Filament 6 | Halogen |
 |---|---|
@@ -277,11 +283,9 @@ See [Dashboards and widgets](../dashboards-and-widgets/index.md).
 | `->assertNotified()` | `.assert_notified(Status::Success, "Order #10263 shipped.")` |
 | `Filament::setCurrentPanel(..)`, `Filament::setTenant(..)` | `app.halogen().panel::<Wholesale>()`, `.tenant(&store)` |
 
-See [`halogen::testing`](../testing/reference.md).
-
 ## Not in Halogen
 
-These Filament features have no Halogen counterpart. Where Halogen does the job another way, the second column says how.
+These concepts have no direct counterpart; the second column identifies an alternative where one exists.
 
 | Filament 6 | In Halogen |
 |---|---|
@@ -296,7 +300,7 @@ These Filament features have no Halogen counterpart. Where Halogen does the job 
 
 ## Halogen only
 
-These have no Filament counterpart:
+These features use Halogen-specific APIs or contracts.
 
 | Halogen | Does |
 |---|---|
@@ -312,10 +316,3 @@ These have no Filament counterpart:
 | The [tenant isolation kit](../testing/tenancy.md) | `assert_tenant_isolation` checks that no request reaches another tenant's records |
 | [Saved views](../tables/saved-views.md), the [activity log](../realtime-and-collaboration/activity-log.md), [discussions](../realtime-and-collaboration/discussions.md), [collaborative rich text](../realtime-and-collaboration/collaborative-editing.md) | Built in, each over a model that `halogen:install` writes |
 | The [MCP server](../ai-and-apis/mcp-server.md), [HTTP API](../ai-and-apis/http-api.md) and [assistant](../ai-and-apis/assistant.md) | The same resources, under the same policies, for AI clients and scripts |
-
-## See also
-
-- Getting started: [Halogen for Filament developers](../getting-started/coming-from-filament.md)
-- Reference: [Glossary](glossary.md)
-- How-to: [Building with coding agents](../getting-started/coding-agents.md)
-- Concept: [Halogen and its alternatives](../project/alternatives.md)

@@ -13,36 +13,23 @@ prerequisites:
 filament: Custom fields
 ---
 
-Draw a form field, table cell or entry with your own component. The server validates, authorizes and writes its value through the same path as a built-in component.
+Give Shop's product form a stock stepper, then reuse a stock display in its table and View page.
 
-Before you start: the panel draws every built-in component with its [renderer](renderers.md), and your component reaches it through an [asset module](asset-modules.md). [Renderers and the frontend](../core-concepts/frontend.md) explains how the two fit.
-
-A custom component has two halves, in the order you write them:
-
-1. A Rust type that names the component and types what it receives, as a struct that ts-rs exports to TypeScript.
-2. The component itself, in an asset module that registers it under that name.
-
-Both halves read the same struct. Rename a prop in Rust, and the component's type check fails before a page does.
+Before you start: read [Renderers and the frontend](../core-concepts/frontend.md) and [Asset modules](asset-modules.md). This guide writes React components for a [panel drawn by `halogen_react::React`](renderers.md).
 
 ## Generate the component
-
-The shop's staff restock in cartons of ten, so its product form gets a stepper for the stock: one press adds or takes away a carton, and the number stays editable.
 
 ```shell
 laravel make:halogen-component StockStepper
 ```
 
-The command writes three things for the panel's renderer:
+The command creates `src/admin/components/stock_stepper.rs` and `resources/js/halogen/components/stock-stepper.tsx`, then registers the component in `resources/js/halogen-extensions.ts`. Use `--column` or `--entry` to generate those kinds instead.
 
-- `src/admin/components/stock_stepper.rs`: the `StockStepper` type and its `StockStepperProps`;
-- `resources/js/halogen/components/stock-stepper.tsx`: the React component;
-- the line that registers it in `resources/js/halogen-extensions.ts`, the application's asset module.
-
-When the application has no asset module yet, the command also writes what builds and loads one: `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts in `package.json`, and the `asset_module` line in the panel. It then prints the `npm install` line for the renderer's package and Vite. `--column` and `--entry` write a column or an entry instead of a field. [Customize the generators](generators.md) covers the templates behind these files.
+For the first renderer component, it also supplies `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts, and the panel's asset-module registration. Follow the printed npm installation command before building. [Customize the generators](generators.md) describes the templates.
 
 ## Type the props in Rust
 
-The field's type implements `CustomField`, which names the component that the module registers and the struct of props that it receives:
+Declare the number of units each button adds or subtracts:
 
 ```rust,standalone_crate {title="src/admin/components/stock_stepper.rs"}
 use halogen::custom::CustomField;
@@ -70,9 +57,9 @@ impl CustomField for StockStepper {
 # fn main() {}
 ```
 
-`cargo test` runs the export that `#[ts(export)]` adds, and writes `resources/js/halogen/stock-stepper.gen.ts` beside the component. Commit that file with the component, since the component's type check reads it.
+`CustomField` associates `StockStepper` with its registry name and props. Run `cargo test` to export the TypeScript type through `#[ts(export)]`, and commit `resources/js/halogen/stock-stepper.gen.ts` with the component.
 
-The field goes in the resource's form like any other, built with `new` from a typed column and the props:
+Use the field in the product resource's `form`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -117,13 +104,13 @@ impl ProductResource {
 # fn main() {}
 ```
 
-`StockStepper::new` needs `CustomField` in scope. The field takes every [field option](../forms/field-basics.md), such as `label`, `required`, `helper_text`, conditions and visibility, because your component supplies only the control. The server still validates the field against its rules, evaluates its conditions, and decodes the value into the column's type, `i32` here, before it writes it.
+Keep `CustomField` in scope for `StockStepper::new`. The typed column binds this control to `Product::stock`, an `i32`. The server evaluates conditions, validates input and decodes the column value before writing, through the ordinary form path.
 
-**Binds to:** any column whose type a form writes, as for a built-in field.
+Custom fields accept the shared [field options](../forms/field-basics.md), including labels, helper text, rules and visibility. They bind to column types supported by form writes.
 
 ## Write the control
 
-The component receives the field's schema as `component`, with your props in `component.props`, and the field's `value`. It writes the value back with `onChange`. `@halogenhq/core` types all of it as `CustomFieldProps<StockStepperProps>`:
+The control reads its step from `component.props` and sends edits through `onChange`:
 
 ```tsx {title="resources/js/halogen/components/stock-stepper.tsx"}
 import type { CustomFieldProps } from '@halogenhq/core';
@@ -180,8 +167,6 @@ export default function StockStepper({
 }
 ```
 
-The panel draws the label, the helper text and the error around the control. It passes what makes the control a labelled one:
-
 | Prop | What it is |
 |---|---|
 | `component` | The field's schema, with your props as `component.props` |
@@ -193,13 +178,11 @@ The panel draws the label, the helper text and the error around the control. It 
 | `error` | The field's validation message, if any |
 | `disabled` | Whether the field is disabled |
 
-The value is typed only as far as the column allows. A JSON column holds whatever the control writes, so a control over one checks what it reads.
-
-The component builds with the panel's primitives from `@halogenhq/react`, here `InputGroup` and `Icon`, so it matches the panel in light and dark mode, in its accent and in its density. [Write a custom theme](themes.md#use-the-panels-primitives) lists them.
+`CustomFieldProps` comes from `@halogenhq/core`; the UI primitives come from `@halogenhq/react`. Give the input its supplied ID and descriptions so the surrounding label, helper text and error remain connected. Validate the shape of values you read from JSON columns.
 
 ## Register it in the asset module
 
-The generator added one line to `resources/js/halogen-extensions.ts`:
+Register the component's default export with a lazy loader:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
@@ -207,9 +190,7 @@ import { registerHalogenComponent } from '@halogenhq/core/registry';
 registerHalogenComponent('StockStepper', () => import('./halogen/components/stock-stepper'));
 ```
 
-The name is the `COMPONENT` of the Rust type. The loader imports the component's file, so it downloads the first time a page shows the field, and the module that the panel loads up front holds little besides these calls.
-
-The panel loads the module and lists what it registers, which its boot checks:
+The name must match `StockStepper::COMPONENT`. The loader runs when the field first appears. On the panel, declare the module and the components it registers, including the stock displays added below:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -230,7 +211,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`AssetModule::new::<React>` says the module's components are React components, written for the panel's renderer. A component that the panel renders and no module lists fails the boot, naming the resource and the component. The generator adds each name it registers to `components([..])`; [Asset modules](asset-modules.md#manifests) has the details.
+The `React` target identifies the framework used by the module. Boot checks require each rendered component to appear in a compatible module's manifest; see [Manifests](asset-modules.md#manifests).
 
 ## Build the module
 
@@ -238,13 +219,13 @@ pub fn panel() -> Panel<User> {
 npm run build:halogen
 ```
 
-Vite's library mode builds `resources/js/halogen-extensions.ts` into `public/build/halogen-extensions.js`, and each component into a chunk of its own under `public/build/halogen/`. The configuration leaves external every module that the page's import map provides, such as `react`, `@halogenhq/core` and `@halogenhq/react`, so your components run on the panel's one copy of each. `npm run watch:halogen` rebuilds on each change.
+Vite's library build writes `public/build/halogen-extensions.js` and component chunks under `public/build/halogen/`. The generated configuration keeps import-map specifiers external, so the components share the panel's registry, framework and Inertia router. Use `npm run watch:halogen` during development.
 
-Commit what the build writes if your server runs without Node. The panel loads the module at its content hash, so a deploy that changes it reloads the pages that browsers hold open.
+Deploy all output files together. Commit them when the server builds without Node. Their content versions contribute to Inertia's asset version.
 
 ## Add a column
 
-A table cell takes a component through `CustomColumn`. The shop's product list shows each product's stock as a bar that turns to the warning color below the reorder level:
+Declare a stock display that changes tone below a reorder level. The same props also serve an entry:
 
 ```rust,standalone_crate {title="src/admin/components/stock_level.rs"}
 use halogen::custom::{CustomColumn, CustomEntry};
@@ -284,7 +265,7 @@ impl CustomEntry for StockLevelEntry {
 # fn main() {}
 ```
 
-The column goes in the resource's `table`:
+Add the column to the product resource's `table`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -331,7 +312,9 @@ impl ProductResource {
 # fn main() {}
 ```
 
-A custom column takes the shared [column options](../tables/column-basics.md) and `sortable`. Its cell receives the column's schema as `column`, with your props in `column.props`, the cell's `value` and the row's `record`, typed as `CustomColumnProps`:
+A custom column accepts the shared [column options](../tables/column-basics.md), including `sortable`. Its component receives `column`, `value` and `record` through `CustomColumnProps`.
+
+Write the bar and both display components in one file:
 
 ```tsx {title="resources/js/halogen/components/stock-level.tsx"}
 import type { CustomColumnProps, CustomEntryProps } from '@halogenhq/core';
@@ -359,9 +342,11 @@ export function StockLevelEntry({ component, value }: CustomEntryProps<StockLeve
 }
 ```
 
+The bar clamps its width between zero and 100 percent while showing the actual stock count as text.
+
 ## Add an entry
 
-An entry of a View page takes a component through `CustomEntry`, as the second type above does. Its component receives the entry's schema as `component`, with your props in `component.props`, and the record's `value`, typed as `CustomEntryProps`. The panel draws the entry's label around it.
+Use `StockLevelEntry` in the product resource's `infolist`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -411,7 +396,7 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Both components live in one file, so the module registers each from the same import:
+`CustomEntryProps` supplies `component` and `value`; the panel draws the label around the component. Register both named exports along with the stepper:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
@@ -425,11 +410,11 @@ registerHalogenComponent('StockLevelEntry', () =>
 );
 ```
 
-A widget takes a component of its own in the same way, through `CustomWidget`: [Write a widget](../dashboards-and-widgets/write-a-widget.md) shows it.
+For a widget with its own component, use `CustomWidget`; [Write a widget](../dashboards-and-widgets/write-a-widget.md) covers its data and rendering.
 
 ## Style the component
 
-The renderer's stylesheet holds the utilities of its own components and no others. Classes that only your components use, such as `w-20` above, need a [custom theme](themes.md), which compiles your components' utilities with the panel's in one pass. The theme that `make:halogen-theme` writes reads `resources/js/halogen` already.
+Build a [custom theme](themes.md) to compile utilities used only by your components, such as `w-20`. The generated theme scans `resources/js/halogen`. The renderer's primitives provide the control styling; [Use the panel's primitives](themes.md#use-the-panels-primitives) lists them.
 
 ## Troubleshooting
 
@@ -440,15 +425,15 @@ the panel at `/admin` can't boot:
 - ProductResource renders the component `StockStepper`, which none of the panel's asset modules lists: register it in one, and list it, as in `AssetModule::new::<R>(url).components(["StockStepper"])`
 ```
 
-The resource renders the component, and the module's `components([..])` leaves it out. Add the name to the module that registers it.
+Add `StockStepper` to the `components` manifest of the module that registers it.
 
 ### The field shows "No asset module registers StockStepper"
 
-The page loaded the panel's modules, and none of them called `registerHalogenComponent('StockStepper', ..)`. Check that the name in the module matches the Rust type's `COMPONENT`, and that `npm run build:halogen` ran after you added the line. When the module itself failed to load, the notice names it: "StockStepper can't show, since the asset module /build/halogen-extensions.js failed to load." The rest of the page keeps working in both cases.
+Check the registration name against `COMPONENT`, rebuild the module, and deploy its chunks. A notice naming a failed asset module indicates a loading error; inspect that request in the browser. Other components remain usable.
 
 ### The component's classes have no effect
 
-The renderer's stylesheet doesn't hold them. Build a [custom theme](themes.md) that names your components' directory as a source.
+Add its directory to the theme's sources and rebuild the theme.
 
 ## See also
 

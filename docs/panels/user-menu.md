@@ -12,15 +12,13 @@ prerequisites:
 filament: User menu
 ---
 
-Put the links and actions each user reaches from anywhere in the panel into the menu under their avatar, and choose what that menu shows.
+Give users links and actions they can reach from any panel page through their avatar menu.
 
-Before you start: the menu belongs to a panel, which [Panels](index.md) describes.
-
-The user menu opens from the user's avatar at the end of the bar above the page. It shows the user's name, the choice of theme (light, dark or the system's), and **Log out**. A [profile page](../users-and-access/profile.md), when the panel has one, heads the menu under its navigation label.
+Before you start: configure a panel as described in [Panels](index.md).
 
 ## Add links and actions
 
-`user_menu_items` adds a group of items above the theme choice, one group for each call, with a divider between groups. Shop's team opens the storefront and the help center from the menu, and an admin cancels the orders that were never paid:
+Pass links and typed actions to `Panel::user_menu_items`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -86,20 +84,19 @@ impl UserMenuAction<User> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-An item is one of two kinds:
+Each call adds a group above the theme choices, separated from other groups by a divider. The example links to the storefront and help center and lets admins cancel unpaid orders.
 
-- **A link**, `MenuItem::new(label).url(..)`, with an `icon`, a `color`, `open_url_in_new_tab()`, and `visible(..)`, which takes a policy method without a record and shows the item only to the users it allows.
-- **An action**, `MenuItem::action::<A>()`, of a type that implements `UserMenuAction` for the panel's user. Its definition gives its label, icon, color, confirmation or modal, and its `authorize` decides who sees it. It runs for the user at `POST /admin/user-menu/actions/cancel-unpaid-orders`, after its confirmation or modal if it has one, and its result shows as a toast. A request that runs it for a user its `authorize` denies gets a `403` with the denial's message.
+A link uses `MenuItem::new(label).url(..)`. It accepts `icon`, `color`, `open_url_in_new_tab()` and `visible(policy)`. The visibility policy takes no record. A missing URL fails boot with "a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`".
 
-[Write an action](../actions/write-an-action.md) covers definitions, modals and results, which a user menu action shares with every other action. A user menu action runs on no record, so its modal can't hold a relationship select, an upload or a `unique` field, and it panics as the panel is built when it does.
+`MenuItem::action::<A>()` takes a `UserMenuAction<User>`. Its definition controls its label, appearance and modal; `authorize` controls visibility and execution. It posts to `/admin/user-menu/actions/{name}` and displays its result as a toast. A denied request returns `403` with the denial message. Duplicate action names fail boot with "the user menu has the action `cancel-unpaid-orders` twice".
 
-The panel fails to boot when a link has no URL, with "a user menu item has no URL: give it one, as in `MenuItem::new(\"Billing\").url(\"/billing\")`", and when two actions share a name, with "the user menu has the action `cancel-unpaid-orders` twice".
+[Write an action](../actions/write-an-action.md) covers definitions and results. User menu actions have no record context. Relationship selects, uploads and `unique` fields in their modals panic during panel construction.
 
-A link to one of the panel's own pages, such as `url("/admin/settings")`, leads to that path whatever the request's tenant. In a panel with [tenants](tenancy.md), the menu and its actions work under the current tenant, and on a page outside any tenant the menu leaves the profile out.
+In a panel with [tenants](tenancy.md), actions run under the current tenant. Literal URLs remain literal: `/admin/settings` doesn't acquire a tenant segment. Outside a tenant, the menu omits the profile link.
 
 ## Change the name and the avatar
 
-The menu shows the user's `name` attribute, or else their login, and their `avatar_url` attribute as the avatar, or else their initials. `user_name` and `user_avatar` show something else:
+Set `user_name` and `user_avatar` to resolve the display values:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -116,21 +113,26 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-`user_name` takes `Fn(&User) -> String`, and Shop's menu reads "Olivia Martin (Admin)". `user_avatar` takes `Fn(&User) -> Option<String>`, the URL of an image, and `None` keeps the initials. The panel's [Content Security Policy](../production/csp.md) loads images from the panel's own origin, so serve avatars there, or add their host to the policy's `img-src`.
+`user_name` takes `Fn(&User) -> String`; the example displays "Olivia Martin (Admin)". Without it, the menu reads `name`, falling back to the login. `user_avatar` takes `Fn(&User) -> Option<String>` and otherwise reads `avatar_url`. Missing images use initials.
+
+The default [Content Security Policy](../production/csp.md) loads images from the panel's origin. Serve avatars there or add the image origin to `img-src`.
 
 ## Move or remove the menu
 
-`user_menu_position(UserMenuPosition::Sidebar)` moves the menu to the foot of the sidebar, with the user's name beside the avatar. A panel `without_topbar()` keeps it there too, since it has no bar above the page. When the navigation is [in the top bar or left out](navigation.md#move-the-navigation-to-the-top-bar), the menu stays in the bar whatever its position.
+The menu opens from the avatar at the top bar's end. It includes the user's name, the [profile page](../users-and-access/profile.md) when configured, theme choices and **Log out**.
 
-`without_user_menu()` removes the menu, its items, the theme choice and the logout with it. Use it for a panel whose users log out from a page of the application, and leave the theme to the [panel's default](branding.md#choose-light-or-dark).
+`user_menu_position(UserMenuPosition::Sidebar)` moves it to the sidebar's foot with a visible name. A panel with `without_topbar()` also places it there. With [top navigation or no navigation](navigation.md#move-the-navigation-to-the-top-bar), it stays in the top bar.
+
+`without_user_menu()` removes the menu and all its controls. Provide another logout path for your application; theme selection follows the [panel's default](branding.md#choose-light-or-dark).
 
 ## What logging out forgets
 
-**Log out** ends the session and clears what the browser keeps for the panel under `halogen:` in its storage: the lists' last queries, the dashboards' remembered filters, the tables' column layouts, the folded sidebar groups and the command palette's recent records. The next person at that browser sees none of it. The views that a user saves of the lists live in your database, and wait for their next login (see [Save and share views](../tables/saved-views.md)). The switch for single-key shortcuts keeps its setting, since it belongs to whoever sits at the keyboard rather than to an account (see [Command palette and keyboard shortcuts](command-palette.md#turn-single-key-shortcuts-off)).
+Logout ends the session and clears panel browser storage under `halogen:`. This includes remembered list queries, dashboard filters, column layouts, collapsed groups and recent records. Database-backed [saved views](../tables/saved-views.md) remain associated with the account.
+
+The [single-key shortcut preference](command-palette.md#turn-single-key-shortcuts-off) survives logout because it belongs to the person using the keyboard.
 
 ## See also
 
-- How-to: [Profile and account page](../users-and-access/profile.md)
-- How-to: [Write an action](../actions/write-an-action.md)
 - How-to: [Organize the navigation](navigation.md)
-- [`MenuItem` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.MenuItem.html)
+- How-to: [Brand a panel](branding.md)
+- Reference: [`MenuItem` on docs.rs](https://docs.rs/halogen/latest/halogen/struct.MenuItem.html)

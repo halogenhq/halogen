@@ -13,13 +13,13 @@ prerequisites:
 filament: Localization
 ---
 
-Translate the interface and your labels for Shop's staff. Halogen checks registered catalogs for missing messages at boot.
+Translate the interface and application labels for each member of your team.
 
-Before you start: read [Panels](index.md) for the panel builder that these options join.
+Before you start: configure a panel as described in [Panels](index.md).
 
 ## Add a language
 
-Halogen embeds an English catalog, `en`. It is a flat JSON object of message keys and strings, such as `"resources.created": "Created."`. `Panel::translations(locale, json)` adds or overrides messages. For Shop's team in Madrid, add Spanish:
+Add interface messages with `Panel::translations(locale, json)` and select a default locale:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -45,14 +45,11 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Keep the messages in a JSON file and embed them with `.translations("es", include_str!("../../lang/halogen/es.json"))`. Copy [Halogen's `en.json`](https://github.com/halogenhq/halogen/blob/main/crates/halogen/resources/lang/en.json) and translate it. [Translation keys](../reference/translation-keys.md) lists every key.
+Halogen embeds English under `en`. Catalogs are flat JSON objects of message keys and strings. Missing translated keys fall back individually to English, so partial catalogs render. For a full translation, copy [Halogen's English catalog](https://github.com/halogenhq/halogen/blob/main/crates/halogen/resources/lang/en.json), translate its values and load it with `.translations("es", include_str!("../../lang/halogen/es.json"))`.
 
-- **A key that the JSON leaves out** falls back to English, key by key, so a partial translation still renders.
-- **A message names its values** as `:name`, as `:count` above, which the panel fills in.
-- **A message that depends on a count** has a form for each of the locale's CLDR plural categories, under `key.one`, `key.other` and so on, which the renderer picks with `Intl.PluralRules`.
-- **`layout.direction`** is `ltr` or `rtl` and sets `<html dir>` for the request.
+Messages interpolate named values such as `:count`. Count-dependent messages use the locale's CLDR plural categories, such as `.one` and `.other`; the renderer selects them with `Intl.PluralRules`. [Translation keys](../reference/translation-keys.md) lists the interface messages.
 
-The panel fails to boot when the locale isn't a language tag, when the JSON isn't an object of strings, and when it names a key that Halogen doesn't have, as a misspelt one does:
+Invalid locale tags, JSON that isn't an object of strings, and unknown keys fail boot. A misspelled key reports:
 
 ```text
 the `es` translations name messages that Halogen doesn't have: `resources.creado`
@@ -60,7 +57,7 @@ the `es` translations name messages that Halogen doesn't have: `resources.creado
 
 ## Lay out the panel right to left
 
-An Arabic or Hebrew catalog sets `layout.direction` to `rtl`. The request's locale selects the direction along with its messages:
+Set `layout.direction` to `rtl` in the language's catalog:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -78,15 +75,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-This partial catalog sets direction while other messages fall back to English. Translate the remaining keys for an Arabic interface. With per-user languages, each request chooses its own direction.
+The example changes direction while retaining English fallbacks. Translate the rest of the catalog for an Arabic interface. Each request sets `<html lang dir>` from its chosen locale.
 
-The sidebar sits at inline start, the right edge in RTL. Menus and popovers align to their trigger's start, toasts swipe in the text direction, and sliders follow it. Pagination arrows, breadcrumb chevrons and other directional icons mirror. Forms, lists, modals and the navigation share the same direction.
-
-Custom components using logical sides (`ms`, `me`, `ps`, `pe`, `start` and `end`) follow the layout. Use them in your [theme](../extending/themes.md) rather than fixing a control to the left or right edge.
+The sidebar moves to inline start, menus align with their triggers, directional icons mirror, and sliders, toasts and page content follow the same direction. Use logical spacing and positioning, such as `ms`, `me`, `ps`, `pe`, `start` and `end`, in custom components and [themes](../extending/themes.md).
 
 ## Reword Halogen's English
 
-`translations("en", ..)` rewords some of Halogen's English messages, key by key, and leaves the rest:
+Override selected English messages with the same method:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -102,17 +97,17 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-The same keys hold the tenant menu's words, the error pages' and the account pages', such as `tenancy.waiting`, which a member of no tenant reads, and `errors.descriptions.forbidden` (see [Error pages and breadcrumbs](errors-and-breadcrumbs.md)).
+All other messages retain their defaults. This includes tenant, account and error messages; for example, `tenancy.waiting` describes an account without a tenant. [Error pages and breadcrumbs](errors-and-breadcrumbs.md) covers error wording.
 
 ## Choose the locale per request
 
-`locale("es")` sets the panel's locale, `en` unless set. It needs messages, from Halogen or from `translations`, or the panel fails to boot:
+`locale` defaults to `en`. A selected default needs a registered message catalog:
 
 ```text
 the panel's locale `es` has no messages: add them with `Panel::translations("es", ..)`
 ```
 
-Each panel has its own locale. A [warehouse panel](multiple-panels.md) can use Spanish alongside an English admin panel. `locale_using(|request, user| ..)` chooses a locale per request. This example prefers `User::locale`, then tries the first language in the browser's header:
+Use `locale_using` to prefer a user's stored language and then a request header:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -138,13 +133,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-When the closure returns `None`, or a locale without messages, the request gets the panel's locale. A regional tag without messages of its own reads its language's, so `es-MX` reads `es`. The locale is a hidden context value of the request, so the jobs that the request dispatches, such as a queued export, run in it too.
+The resolver returns `Option<String>`. `None` or an unavailable locale falls back to the panel default. Regional tags can use their language catalog, so `es-MX` can read `es`.
 
-The request's locale also formats numbers and dates, including chart trend labels, unless `formatting_locale` or `formatting_locale_using` chooses another (see [Time zones and formatting](time-zones.md)).
+Each panel has its own catalogs and default; [Run several panels](multiple-panels.md) describes separate audiences. Request locale enters hidden context and follows dispatched jobs, including queued exports. It also supplies number and date formatting unless a formatting override selects another locale; see [Time zones and formatting](time-zones.md).
 
 ## Label your own fields from a catalog
 
-Halogen's catalog holds interface messages. Builder labels given as text, such as `label("In stock")`, stay the same in every locale. Translate your labels with an enum deriving `halogen::i18n::Catalog`. Each variant names a key; each locale supplies a flat JSON object of messages:
+Declare application message keys as an enum deriving `Catalog`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -171,9 +166,9 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-A variant's key is its name in snake case, `low_stock` for `LowStock`, unless `#[key("..")]` names another. The builders take a variant wherever they take a label, so the compiler checks the key, and the panel renders the message in the request's locale, falling back to `en`. The messages usually live in files, as `en = include_str!("../../lang/shop/en.json")`.
+Variant names become snake_case keys unless `#[key("…")]` overrides them. Each locale supplies a flat JSON object, either inline or through `include_str!`. Builders accept variants for fields, columns, filters, table tabs, entries, export columns and action labels.
 
-Fields, columns, filters, table tabs, entries, export columns and actions all take a catalog key as their label. Your own code reaches the same messages in the request's locale through a key's `Display` or its `message()`, and `message_with` fills in the `:name` placeholders:
+The key resolves in the request locale with an English fallback. Use `Display` or `message()` to read it in your code, and `message_with` to interpolate values:
 
 ```rust,standalone_crate {title="src/admin/widgets/low_stock.rs"}
 # use app::*;
@@ -195,7 +190,7 @@ pub fn low_stock(units: i32) -> String {
 
 ## Register the catalog
 
-`.catalog::<ShopText>()` registers the catalog on the panel, and the boot checks it against the panel's locales, `en` and those that `translations` adds:
+Register application catalogs on every panel that uses them:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -222,7 +217,7 @@ Panel::new(AdminPolicy::view_panel)
 # fn main() {}
 ```
 
-The boot fails, naming the catalog and the locale, when the catalog has no messages for one of the panel's locales, when a locale lacks a key's message, and when the messages hold a key that the enum doesn't declare:
+Boot checks compare each catalog with `en` and the locales registered through `translations`. They reject absent locales, missing messages and keys absent from the enum. For example:
 
 ```text
 the `ShopText` catalog's `es` messages lack `low_stock`
@@ -230,14 +225,12 @@ the `ShopText` catalog's `es` messages lack `low_stock`
 
 ## What stays as written
 
-- **Constant labels.** Labels that macros and pages take as constants read the same in every locale: a resource's `model_label`, a cluster's `title`, a dashboard's `TITLE`, a custom page's `TITLE`, and a page's `navigation_label` in another panel.
-- **Your data.** Records show what they store. A product's name is the name the team typed.
-- **Validation messages.** They come from Laravel for Rust's validation, which has no translations, so they read in English in every locale.
-- **Your policies' messages**, such as "Only an admin changes the catalog.", and the messages of your own errors, pass through as you wrote them.
+Literal builder labels aren't translated. Neither are constant macro labels, cluster titles, dashboard or custom page titles, or per-panel navigation labels. Records retain their stored text.
+
+Laravel for Rust supplies validation messages in English. Policy denials and application error messages pass through unchanged. Translate those in your application code where needed.
 
 ## See also
 
-- Reference: [Translation keys](../reference/translation-keys.md)
-- How-to: [Time zones and formatting](time-zones.md)
 - Concept: [Accessibility](accessibility.md)
 - Reference: [Field basics](../forms/field-basics.md)
+- Reference: [Translation keys](../reference/translation-keys.md)

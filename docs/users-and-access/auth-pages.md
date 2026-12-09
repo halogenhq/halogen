@@ -13,31 +13,23 @@ prerequisites:
 filament: login
 ---
 
-Let the team log in to the panel, reset a forgotten password from the login page, and verify their email address before they use the panel.
+Give panel users a login page, password reset links and an email verification prompt.
 
-Before you start: the panel needs its [access rule](panel-access.md), and the user model the session guard logs in, as [Installation](../getting-started/installation.md) sets them up.
+Before you start: configure [panel access](panel-access.md) and the session guard's user model as described in [Installation](../getting-started/installation.md).
 
 ## Log in
 
-By default, a panel has a login page at `{panel}/login`, `/admin/login` in Shop, with no code of yours. A guest who opens any page of the panel lands there, and returns to the page they asked for once they log in. A user who is logged in and opens the login page goes to the panel's home instead.
+The panel provides `{panel}/login` by default: `/admin/login` in Shop. Guests visiting protected pages are sent there and return to their requested page after login. Authenticated users opening login go to the panel home.
 
-The form asks for the model's login field, the email address in Shop, the password, and **Remember me**, which keeps the user logged in after the browser closes:
+The form asks for the model's login field, a password and **Remember me**. Shop's login field is email. It starts focused, trims surrounding whitespace, and uses `username` autocomplete; the password uses `current-password`. **Remember me** keeps the session after the browser closes. A reveal button lets the user check the password they typed.
 
-- The focus starts in the email address. Both inputs carry the `autocomplete` tokens that password managers fill, `username` and `current-password`, and a button beside the password shows what was typed.
-- The address is trimmed as any typed text is, so one pasted with a space at either end still logs its user in.
-- The first paint includes a plain HTML login form with a CSRF field. It posts to the login route and redirects to the intended page, or back with errors and old input. The renderer takes over the same form when its script loads.
-- A wrong password, an address that no account has, and a user whom the [access rule](panel-access.md) refuses all get the same error under the address, "These credentials do not match our records.", so the page never tells who has an account.
+The renderer draws the form after its script loads. Failed submissions return to the form with validation errors and retained input. A missing account, a wrong password and denied panel admission all produce "These credentials do not match our records." under the login field.
 
-**Log out** in the user menu posts to `{panel}/logout`, which ends the session and returns to the login page.
+**Log out** in the user menu posts to `{panel}/logout`, ends the session and returns to login.
 
 ## Limit failed logins
 
-A failed credential or custom authentication check counts against two limits. A success clears the login-and-IP count and leaves the shared IP count unchanged:
-
-- one login, tried from one IP address, fails at most 5 times a minute;
-- one IP address fails at most 5 times a minute, whatever logins it tries, so it can't spray one password across many accounts.
-
-Past either limit, the panel rejects attempts before checking passwords. The form keeps what the user typed, and the error under the address takes the focus and names the wait: "Too many attempts. Try again in 42 seconds." Set the shared IP limit with `Panel::login_rate_limit`. The per-login-and-IP limit stays at 5:
+Set `Panel::login_rate_limit` to control the failure limit shared by attempts from one IP address:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -53,11 +45,15 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Colleagues behind one office IP share its failure budget. Both limits read `request.ip()`. Behind a load balancer, configure `middleware.trust_proxies([..])` so the limiter sees client IPs. [Security](../production/security.md) covers proxies.
+The default is 5 failures a minute per IP. A separate limit permits 5 failures a minute for one login from one IP and cannot be changed through this option. Failed credentials and refused custom authentication checks count toward both. Success clears the login-and-IP count and leaves the IP count intact.
+
+Once either limit is reached, attempts are refused before the password is checked. The form stays on screen, focuses the login error and states the wait: "Too many attempts. Try again in 42 seconds."
+
+Colleagues on one office network share the IP budget. The limits use `request.ip()`. Behind a load balancer, set `middleware.trust_proxies([..])` so they count client addresses; [Security](../production/security.md) covers proxy configuration.
 
 ## Let users reset a forgotten password
 
-`password_reset()` puts a **Forgot password?** link under the login form:
+Enable `password_reset()` to add **Forgot password?** below login:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -72,16 +68,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The link opens `{panel}/forgot-password`, where the user asks for a link by their email address:
+The link opens `{panel}/forgot-password`. A submitted address receives the same response whether an account exists, panel admission is denied, a link was requested within the last minute, or the email could not be queued: "If an account matches, we've emailed it a link to reset its password." Queue failures go to error reporting.
 
-- Every request gets the same answer, "If an account matches, we've emailed it a link to reset its password.", whether the address has an account, belongs to a user whom the access rule refuses, had a link within the last minute, or failed to queue. A failure to queue goes to your error reporting, never to the page.
-- The email is Laravel for Rust's `ResetPasswordEmail`, sent through the queue, so a [queue worker](../production/workers.md) must run. Its link opens `{panel}/reset-password/{token}`.
-- The link works once, for 60 minutes. An expired link shows **This link has expired** with a button that asks for a new one.
-- Setting the password logs the user out of their other sessions and returns them to the login page.
+Laravel for Rust queues `ResetPasswordEmail` with a link to `{panel}/reset-password/{token}`. The link lasts 60 minutes and works once. An invalid or expired link shows **This link has expired** and a button to request another. Resetting the password invalidates the user's other sessions and returns them to login.
 
-Each of the two pages accepts 2 requests a minute from one IP address, and the page that sets the password also 2 for one login. Past that, it keeps its form and names the wait, as the login does.
+Reset-link requests and password submissions each allow 2 requests a minute per IP. Password submissions also allow 2 a minute per login. Exceeding a limit leaves the form visible with the wait under the login field.
 
-The user model must convert into a mail `Address`. This example also derives `MustVerifyEmail` for the verification flow below:
+The user model must convert into a mail `Address`. This model also derives `MustVerifyEmail` for email verification:
 
 ```rust,standalone_crate {title="src/models/user.rs"}
 # use app::*;
@@ -115,7 +108,7 @@ impl From<&User> for Address {
 
 ## Verify email addresses
 
-`email_verification()` keeps a user whose address isn't verified on `{panel}/verify-email` until they open the link mailed to them. The prompt offers **Resend verification email**, at most twice a minute, and a request that expects JSON gets a `403` instead. The user model derives `MustVerifyEmail`, which reads its `email` and `email_verified_at`:
+Enable `email_verification()` on a model deriving `MustVerifyEmail`:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -132,7 +125,9 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Laravel for Rust sends a `VerificationEmail`. Its link opens an application handler marked `#[laravel::auth::page(verify_email)]`. Every user type deriving `MustVerifyEmail` needs a marked handler. Shop's page verifies the address and sends the user back to the panel page they asked for:
+Unverified users are held at `{panel}/verify-email`. **Resend verification email** allows 2 requests a minute per user. Protected requests expecting JSON receive `403` rather than a redirect to the prompt.
+
+Laravel for Rust's `VerificationEmail` links to an application handler marked `#[laravel::auth::page(verify_email)]`. Every user type deriving `MustVerifyEmail` needs a marked handler. Shop verifies the address and returns to the intended panel page:
 
 ```rust,standalone_crate {title="src/http.rs"}
 # use app::*;
@@ -163,18 +158,11 @@ pub async fn verify(verification: EmailVerification<User>) -> laravel::Result<Re
 # fn main() {}
 ```
 
-`src/app.rs` registers these routes with `routing.web(http::routes)`. Without the marked page, the application fails to boot with Laravel for Rust's message, which names the attribute to add. On the [profile](profile.md), a new address is verified the same way, or through [email change verification](email-change.md).
+Register these application routes with `routing.web(http::routes)` in `src/app.rs`. Without the marked handler, Laravel for Rust rejects application boot with a message naming the required attribute. Address edits on the [profile](profile.md) can use this verification gate or [email change verification](email-change.md).
 
 ## Move the pages
 
-Each account page has a path segment of its own, which you can change:
-
-| Method | Page | Default |
-|---|---|---|
-| `login_route_slug` | The login | `login` |
-| `request_password_reset_route_slug` | The page that asks for a reset link | `forgot-password` |
-| `reset_password_route_slug` | The page that sets the password, at `{panel}/{slug}/{token}` | `reset-password` |
-| `registration_route_slug` | The [sign-up](registration.md) | `register` |
+Configure account path segments on the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -192,41 +180,47 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A slug is one path segment of letters, digits, `-` and `_`. An invalid login slug fails the boot:
+| Method | Default segment | Page |
+|---|---|---|
+| `login_route_slug` | `login` | Login |
+| `request_password_reset_route_slug` | `forgot-password` | Request a reset link |
+| `reset_password_route_slug` | `reset-password` | Set a password; links append `/{token}` |
+| `registration_route_slug` | `register` | [Sign up](registration.md) |
+
+Slugs contain one segment of letters, digits, `-` and `_`. An invalid login slug fails the boot check:
 
 ```text
 the login page's slug `sign/in` isn't one path segment of letters, digits, `-` and `_`
 ```
 
-So does a resource, page or cluster whose slug is one of these, or one of the panel's own paths, such as `logout`, `verify-email`, `confirm-password` or `multi-factor-authentication`, since the account pages' routes would hide it. [Boot checks and errors](../reference/boot-errors.md) lists them.
+Resources, pages and clusters cannot use account slugs or reserved panel paths such as `logout`, `verify-email`, `confirm-password` and `multi-factor-authentication`. [Boot checks and errors](../reference/boot-errors.md) lists route conflicts.
 
 ## Hide the reveal button
 
-`without_revealable_passwords()` removes the reveal button from the panel's own password inputs: the login's, the sign-up's, the new password of a reset, the confirm page's and the profile's password change. In your own forms, a [`TextInput`](../forms/text-input.md#revealable) has the button only with `revealable()`.
+Call `without_revealable_passwords()` to hide reveal buttons on the panel's login, registration, reset, confirmation and profile password inputs. In resource forms, [`TextInput::revealable`](../forms/text-input.md#revealable) enables that button explicitly.
 
 ## Use your application's login page
 
-`without_login()` sends guests to your application's handler marked `#[laravel::auth::page(login)]`. After login, return them to their intended page. Links to the panel's login, including the sign-up page's link, then point to the panel's base path. Opening that path sends a guest to the application's login.
+Call `without_login()` to send guests to the application's `#[laravel::auth::page(login)]` handler. After authentication, redirect to the intended page. Panel links to login then point to the panel base path, which redirects guests to that handler.
 
-To customize the panel's form, [write your own login page](custom-login.md).
+To change the panel form itself, [write your own login page](custom-login.md).
 
-## What each flow records
+## Observe account events
 
-Each flow dispatches its security events: `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut` at the login, `PasswordResetRequested` and `PasswordReset` for a reset. None carries a password. [Events](../reference/events.md) lists their fields, and the [activity log](../realtime-and-collaboration/activity-log.md) records them beside the writes.
+Login dispatches `LoginFailed`, `Lockout`, `LoggedIn` and `LoggedOut`. Password reset dispatches `PasswordResetRequested` and `PasswordReset`. These events contain no passwords. [Events](../reference/events.md) lists their payloads; the [activity log](../realtime-and-collaboration/activity-log.md) records them alongside writes.
 
 ## Troubleshooting
 
 ### The reset email never arrives
 
-The email goes through the queue. Run a worker (`cargo run -- queue:work`), or set `QUEUE_CONNECTION=sync` while you develop. The page answers the same whether or not the email was queued, so look in your error reporting for a failure to queue.
+Run a [queue worker](../production/workers.md) with `cargo run -- queue:work`, or use `QUEUE_CONNECTION=sync` during development. Check error reporting for queue failures: the page deliberately gives the same response when delivery cannot be queued.
 
 ### Every user is locked out at once behind a load balancer
 
-The address limit counts by `request.ip()`, which is the load balancer's until the application trusts it. Name the proxies' networks with `middleware.trust_proxies([..])` in `src/app.rs`.
+Configure `middleware.trust_proxies([..])` in `src/app.rs`. Without trusted proxies, `request.ip()` identifies the load balancer and all clients share its failure budget.
 
 ## See also
 
-- How-to: [Write your own login page](custom-login.md)
 - How-to: [Multi-factor authentication](mfa.md)
 - Reference: [Routes and query strings](../reference/routes.md)
 - Testing: [Test account flows](../testing/accounts.md)

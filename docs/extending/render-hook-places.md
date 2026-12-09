@@ -11,7 +11,91 @@ prerequisites:
 filament: PanelsRenderHook
 ---
 
-`halogen::RenderHook` names each fixed place of the panel's layout where a component of yours renders, with the props that its `HookComponent` types.
+`RenderHook` identifies a layout position that hosts components implementing `HookComponent`.
+
+## Places
+
+Hooks render registrations in insertion order. Their JSON names are camelCase, such as `sidebarNavEnd`.
+
+### The document
+
+Document hooks appear on authenticated and guest pages.
+
+| Place | Where |
+|---|---|
+| `HeadEnd` | In the document's `<head>`: the `<meta>`, `<link>` and `<title>` that the component renders |
+| `BodyEnd` | At the end of the document's body, such as a support chat |
+
+### The guest pages' forms
+
+Each pair surrounds the form on its named page.
+
+| Place | Where | Page |
+|---|---|---|
+| `LoginFormBefore` | Above the login form | `AuthLogin` |
+| `LoginFormAfter` | Below the login form, such as a link to single sign-on | `AuthLogin` |
+| `RequestPasswordResetFormBefore` | Above the form that asks for a password reset link | `AuthRequestPasswordReset` |
+| `RequestPasswordResetFormAfter` | Below that form | `AuthRequestPasswordReset` |
+| `ResetPasswordFormBefore` | Above the form that sets the replacement password | `AuthResetPassword` |
+| `ResetPasswordFormAfter` | Below that form | `AuthResetPassword` |
+
+### The layout
+
+These places require the surrounding layout part: sidebar hooks need a sidebar, top-bar hooks need a top bar, and tenant-menu hooks need a tenant menu.
+
+| Place | Where |
+|---|---|
+| `SidebarNavStart` | At the start of the sidebar's navigation |
+| `SidebarNavEnd` | At the end of the sidebar's navigation |
+| `UserMenuBefore` | Above the user menu, at the foot of the sidebar |
+| `UserMenuAfter` | Below the user menu |
+| `TenantMenuBefore` | Before the tenant menu, at the top of the sidebar of a panel with [tenants](../panels/tenancy.md) |
+| `TenantMenuAfter` | After the tenant menu |
+| `TopbarStart` | At the start of the bar above each page, before its breadcrumbs |
+| `TopbarEnd` | At the end of that bar, after its search and its bell |
+| `GlobalSearchBefore` | Before the top bar's [global search](../resources/global-search.md) |
+| `GlobalSearchAfter` | After the global search |
+| `ContentBefore` | Above each page's heading |
+| `ContentAfter` | Below each page's content |
+
+### A page's header
+
+Pages with headers include resource lists and record pages, schema pages, custom pages and dashboards.
+
+| Place | Where |
+|---|---|
+| `PageHeaderHeadingBefore` | Inside the header, after the breadcrumbs and above the heading |
+| `PageHeaderHeadingAfter` | Below the heading and its description, such as a banner about the record |
+| `PageHeaderActionsBefore` | Before the header's actions |
+| `PageHeaderActionsAfter` | After the header's actions |
+
+### Widgets
+
+Widget hooks surround the page's widget regions even when those regions contain no widgets.
+
+| Place | Where | Pages |
+|---|---|---|
+| `PageHeaderWidgetsBefore` | Above the widgets at the top of a page | Lists, edit and View pages, schema pages |
+| `PageHeaderWidgetsAfter` | Below those widgets | The same |
+| `PageFooterWidgetsBefore` | Above the widgets at the foot of a page | The same |
+| `PageFooterWidgetsAfter` | Below those widgets | The same |
+
+### Lists and records
+
+| Place | Where | Pages |
+|---|---|---|
+| `ListRecordsTabsStart` | At the start of a list's [tabs](../tables/tabs.md) | `ResourcesIndex`, `ActivityIndex` |
+| `ListRecordsTabsEnd` | At the end of a list's tabs | The same |
+| `ListRecordsTableBefore` | Above a list's table | `ResourcesIndex` |
+| `ListRecordsTableAfter` | Below a list's table | `ResourcesIndex` |
+| `RelationManagerBefore` | Above the [relation managers](../resources/relation-managers.md) of a record's page | `ResourcesEdit`, `ResourcesView` |
+| `RelationManagerAfter` | Below the relation managers | The same |
+| `SubNavigationBefore` | Before the sub-navigation of a record's or a cluster's pages | Pages with a [sub-navigation](../panels/navigation.md) |
+| `SubNavigationAfter` | After the sub-navigation | The same |
+
+## Registering a component
+
+For example, mount a support component at the end of the body:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -51,87 +135,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-[Insert content with render hooks](render-hooks.md) walks through writing the component and its module.
-
-## Places
-
-Each place renders its components in the order the panel added them, after any that the place renders already. The schema names each place in camelCase, as `sidebarNavEnd`.
-
-### The document
-
-These render on every page, the guest pages included.
-
-| Place | Where |
-|---|---|
-| `HeadEnd` | In the document's `<head>`: the `<meta>`, `<link>` and `<title>` that the component renders |
-| `BodyEnd` | At the end of the document's body, such as a support chat |
-
-### The guest pages' forms
-
-These render for guests, on their page alone.
-
-| Place | Where | Page |
-|---|---|---|
-| `LoginFormBefore` | Above the login form | `AuthLogin` |
-| `LoginFormAfter` | Below the login form, such as a link to single sign-on | `AuthLogin` |
-| `RequestPasswordResetFormBefore` | Above the form that asks for a password reset link | `AuthRequestPasswordReset` |
-| `RequestPasswordResetFormAfter` | Below that form | `AuthRequestPasswordReset` |
-| `ResetPasswordFormBefore` | Above the form that sets the replacement password | `AuthResetPassword` |
-| `ResetPasswordFormAfter` | Below that form | `AuthResetPassword` |
-
-### The layout
-
-These render in the panel's layout, for users whom the panel lets in. A place appears only while its surrounding part is present: sidebar hooks need a sidebar, top bar hooks need a top bar, and tenant menu hooks need a tenant menu.
-
-| Place | Where |
-|---|---|
-| `SidebarNavStart` | At the start of the sidebar's navigation |
-| `SidebarNavEnd` | At the end of the sidebar's navigation |
-| `UserMenuBefore` | Above the user menu, at the foot of the sidebar |
-| `UserMenuAfter` | Below the user menu |
-| `TenantMenuBefore` | Before the tenant menu, at the top of the sidebar of a panel with [tenants](../panels/tenancy.md) |
-| `TenantMenuAfter` | After the tenant menu |
-| `TopbarStart` | At the start of the bar above each page, before its breadcrumbs |
-| `TopbarEnd` | At the end of that bar, after its search and its bell |
-| `GlobalSearchBefore` | Before the top bar's [global search](../resources/global-search.md) |
-| `GlobalSearchAfter` | After the global search |
-| `ContentBefore` | Above each page's heading |
-| `ContentAfter` | Below each page's content |
-
-### A page's header
-
-These render on every page of the layout that has a header: lists, create, edit and View pages, schema pages, custom pages and dashboards.
-
-| Place | Where |
-|---|---|
-| `PageHeaderHeadingBefore` | Inside the header, after the breadcrumbs and above the heading |
-| `PageHeaderHeadingAfter` | Below the heading and its description, such as a banner about the record |
-| `PageHeaderActionsBefore` | Before the header's actions |
-| `PageHeaderActionsAfter` | After the header's actions |
-
-### Widgets
-
-| Place | Where | Pages |
-|---|---|---|
-| `PageHeaderWidgetsBefore` | Above the widgets at the top of a page | Lists, edit and View pages, schema pages |
-| `PageHeaderWidgetsAfter` | Below those widgets | The same |
-| `PageFooterWidgetsBefore` | Above the widgets at the foot of a page | The same |
-| `PageFooterWidgetsAfter` | Below those widgets | The same |
-
-They render whether or not the page has widgets, so a component there stands between the header and the page's content.
-
-### Lists and records
-
-| Place | Where | Pages |
-|---|---|---|
-| `ListRecordsTabsStart` | At the start of a list's [tabs](../tables/tabs.md) | `ResourcesIndex`, `ActivityIndex` |
-| `ListRecordsTabsEnd` | At the end of a list's tabs | The same |
-| `ListRecordsTableBefore` | Above a list's table | `ResourcesIndex` |
-| `ListRecordsTableAfter` | Below a list's table | `ResourcesIndex` |
-| `RelationManagerBefore` | Above the [relation managers](../resources/relation-managers.md) of a record's page | `ResourcesEdit`, `ResourcesView` |
-| `RelationManagerAfter` | Below the relation managers | The same |
-| `SubNavigationBefore` | Before the sub-navigation of a record's or a cluster's pages | Pages with a [sub-navigation](../panels/navigation.md) |
-| `SubNavigationAfter` | After the sub-navigation | The same |
+The name in the module's manifest must match the component's `COMPONENT`. [Insert content with render hooks](render-hooks.md) covers its implementation.
 
 ## Who sees a place
 
@@ -142,11 +146,11 @@ They render whether or not the page has widgets, so a component there stands bet
 | With `props_using` | The logged-in users, never guests |
 | With `visible(ability)` | The users whom the ability allows, never guests |
 
-The props of a component that guests see are public, since every guest's page carries them.
+Fixed props sent to guests are public page data. A visibility ability checks access before either the component or its computed props are included.
 
 ## Narrowing a place
 
-`Panel::render_hook_using::<C>(hook, |hook| ..)` takes a `HookRegistration`:
+`render_hook_using::<C>` configures a `HookRegistration`:
 
 | Method | Takes | Does |
 |---|---|---|
@@ -156,17 +160,15 @@ The props of a component that guests see are public, since every guest's page ca
 | `resource::<R>()` | a resource type | Renders only on `R`'s pages: its list, create, edit and View pages and its related pages. Call again to add a resource |
 | `pages` | `PageComponent`s | Renders only on those pages |
 
-`Panel::render_hook::<C>(hook, props)` is `render_hook_using` with `props` alone. `resource` and `pages` together narrow to the pages that both allow.
+`render_hook::<C>(place, props)` is the fixed-props shorthand. Repeated resource scopes form a set of allowed resources; page scopes form a set of allowed page components. When both sets are populated, a page must match both.
 
-Resource scopes resolve to the slugs of resources registered on the panel. If none of the named resource types is registered, the list is empty. The renderer treats that as unrestricted. Register every resource you name as a scope; its position in the builder chain doesn't matter.
+Resource scopes resolve to slugs from the panel's registered resources. If none resolves, the serialized filter is empty and the renderer treats it as unrestricted. Register each scoped resource on the panel; builder order doesn't affect resolution.
 
-Use `visible` to control access to the component and its props. Resource and page filters only control where it renders.
-
-A visible hook with computed props requests `renderHookProps` through `WhenVisible`. The server then computes all hooks' `props_using` allowed by `visible`, even those excluded by the page or resource filters.
+Use `visible` for access control. Resource and page scopes filter rendering in the browser. When a visible computed hook requests `renderHookProps`, the server computes every hook allowed by its visibility check, regardless of those rendering filters.
 
 ## Page components
 
-`pages([..])` takes `halogen::schema::PageComponent`, the name of each page that the panel renders:
+The `pages` filter accepts `halogen::schema::PageComponent`:
 
 | Variant | Page |
 |---|---|
@@ -187,15 +189,23 @@ A visible hook with computed props requests `renderHookProps` through `WhenVisib
 | `ResourcesView` | A record's View page |
 | `ResourcesRelated` | A record's page of related records |
 | `ActivityIndex` | The panel's activity log |
+| `OAuthAuthorize` | The MCP client consent page |
 
 ## What the boot checks
 
-The panel fails to boot when a hook's component:
+A registration fails the panel's checks if `COMPONENT` is empty, fixed props fail JSON serialization, or neither `props` nor `props_using` supplies data. The empty-name error is:
 
-- has an empty `COMPONENT`: "the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that the asset module registers";
-- has no props: "the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_using(..)`";
-- has props that don't serialize to JSON;
-- has no matching asset module: the panel's modules must list an application's hook, and a plugin's own modules must list its hooks, for the panel's renderer or as custom elements.
+```text
+the render hook `sidebarNavEnd`'s `COMPONENT` is empty: give it the name that the asset module registers
+```
+
+A missing props registration reports:
+
+```text
+the render hook `sidebarNavEnd`'s `StockAlertsNotice` has no props: give them with `props(..)` or `props_using(..)`
+```
+
+The component also needs a manifest entry in a module for the panel's renderer or custom elements. An application's hook can use any compatible panel module; a plugin's hook needs one of that plugin's modules.
 
 ## See also
 

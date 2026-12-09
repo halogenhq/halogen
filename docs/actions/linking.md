@@ -1,6 +1,6 @@
 ---
 title: Open an action from a link
-description: Build a typed link that opens a record action's modal on a list or record page, for notifications, emails and other pages.
+description: Build a typed link to a record action’s modal from a notification, email or another page.
 type: how-to
 related:
   - actions/modals
@@ -12,13 +12,13 @@ prerequisites:
 filament: Action
 ---
 
-Send the user straight to an action's modal on a record, from a notification, an email or another page, such as a low-stock alert whose button opens **Restock** on the product.
+Send users from a notification, email or another page directly to an action's modal on a record.
 
-Before you start: [Ask for input in a modal](modals.md) shows the modal this link opens.
+Before you start: define the modal with [Ask for input in a modal](modals.md).
 
 ## Build the link
 
-When the URL of a list page names one of its record actions and a record, as `/admin/products?action=restock&record=aria-headphones` does, the page authorizes the action on the record and opens its modal there. The resource's `action_url::<A>(&key)` builds that URL, typed by the action and the record's route key:
+Use `ProductResource::action_url::<Restock>(&product.slug)` to open **Restock** on a product. The helper builds a list URL such as `/admin/products?action=restock&record=aria-headphones`:
 
 ```rust,standalone_crate {title="src/stock.rs"}
 # use app::*;
@@ -64,22 +64,17 @@ fn warn_low_stock(product: &Product) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-After an order leaves a product low, its toast offers **Restock**, and the click lands on the products list with Restock's modal open on the product. A [database notification](../notifications/database.md) carries the same button to the bell, for a user who isn't on the page. `action_url` fails when the resource's panel isn't registered, and a key of the wrong type doesn't compile.
+The toast links to the products list with the modal open. A [database notification](../notifications/database.md) can carry the same button in the bell. The key must have the resource's route-key type; another type fails to compile. An unregistered resource panel makes `action_url` return an error.
 
-## What opening the link checks
+## Check access when the link opens [#what-opening-the-link-checks]
 
-The link opens a modal and never runs anything:
+Opening a link never executes the action. The page finds the record within the resource's query scope and checks `authorize`, `visible` and `disabled`. A refusal produces a toast instead of a modal. An action without a modal opens nothing.
 
-- The page authorizes the action on the record as the run would: the record must be in the resource's query scope, and `authorize`, `visible` and `disabled` must offer the action to this user. A user who may not run it there gets the refusal as a toast, without a modal.
-- An action without a modal never runs from a URL, so a link alone can't change a record. Such a link opens nothing.
-- The page then drops `action` and `record` from its URL, so a reload or the back button doesn't open the modal again.
-- The modal loads the record when it opens, as [Open the modal on the record](modals.md#open-the-modal-on-the-record) describes, so it shows the record as it is when the user arrives.
+The modal [loads its record data](modals.md#open-the-modal-on-the-record) when it opens, so its contents reflect the record at arrival. After handling the link, the page removes `action` and `record` from the URL to prevent another opening on reload or back navigation. Edit and View pages accept links for their header actions too.
 
-A record's edit and View pages open their header actions the same way.
+## Return through a modal link [#links-the-panel-builds-for-you]
 
-## Links the panel builds for you
-
-The panel uses these links itself. The confirm page of a [password confirmation](confirmation.md#ask-for-the-password-first) returns to the list through one, so the modal of the action that asked for it opens again on its record. An [MCP client](../ai-and-apis/mcp-tools.md) without in-chat confirmation sends its user to one, so the user confirms in the panel's own modal.
+[Password confirmation](confirmation.md#ask-for-the-password-first) uses a modal link to return a record action to its list after the user confirms. The user reviews and submits the action again. An [MCP client](../ai-and-apis/mcp-tools.md) can also direct confirmation to the panel's modal when it cannot collect confirmation in chat.
 
 ## See also
 

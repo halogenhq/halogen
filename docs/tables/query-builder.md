@@ -1,6 +1,6 @@
 ---
 title: QueryBuilder
-description: A table filter in which the user writes rules over typed constraints, joined by and with or groups, checked whole on the server.
+description: Let users compose bounded rule trees from typed column and relationship constraints.
 type: reference
 related:
   - tables/filter-basics
@@ -12,7 +12,7 @@ prerequisites:
 filament: QueryBuilder
 ---
 
-`QueryBuilder` is a table filter in which the user writes the filter: rules that a record must all match, and "or" blocks of groups of rules, each over a constraint that you declare on a column or a relation of the model.
+`QueryBuilder` lets users combine rules over the typed constraints you expose on a table.
 
 ## Usage
 
@@ -53,11 +53,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Before the year's sales report, an admin segments the orders: "Total is at least 500" and "Ships to equals Germany", then an "or" block of two groups, "Status is Cancelled" or "Shipped is blank". Each rule picks a constraint under **Field**, an operator under **Condition**, and a value under **Value** for the operators that read one. A record matches an "or" block when it matches every rule of at least one of its groups.
+Each rule selects a **Field**, **Condition** and, when needed, **Value**. Rules in a group all apply. An **or** block matches when any one of its groups matches every rule within that group.
 
-**Binds to:** the columns and relations of the table's model, through its constraints. Each constraint offers the operators that its column's type can compare.
+**Binds to:** declared columns and relations of the table's model.
 
-**Compiles only on columns its operators compare.**
+**Compiles only on:** types supported by each constraint, such as numeric columns for `NumberConstraint`.
 
 <details>
 <summary>A <code>NumberConstraint</code> on a text column</summary>
@@ -85,19 +85,23 @@ error[E0277]: a number modifier or constraint can't apply to a column of type `s
 | [`max_rules`](#max_rules) | `u32`, 1 to 100 | Lowers the most rules |
 | [`max_depth`](#max_depth) | `u32`, 1 to 5 | Lowers how deep "or" blocks nest |
 
-`QueryBuilder` also takes every [filter option](filter-basics.md) but `default`. It is named `builder` unless `name` says otherwise, and it spans the filters' grid's whole width.
+`QueryBuilder` also accepts shared [filter options](filter-basics.md) except `default`. Its name defaults to `builder`, and its control spans the filter grid.
 
 ### `constraints`
 
-Supplies the constraints, a tuple of up to 16 of mixed types, or an array or a `Vec` of one type. Calls add up. Two constraints with one name panic as the panel builds the table, with "QueryBuilder `builder` has two constraints named `…`". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.constraints)
+Adds a tuple of up to 16 mixed constraints, or an array or `Vec` of one type. Repeated calls append constraints. Duplicate names panic with "QueryBuilder `builder` has two constraints named `…`".
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.constraints)
 
 ### `max_rules`
 
-A builder holds up to 100 rules, the rules inside "or" blocks included. `max_rules` sets a lower limit. The **Add rule** buttons switch off once the rules run out, with the limit beside them, as "At most 10 rules", and the server enforces the same limit. A limit of 0 or above 100 panics, with "a query builder takes from 1 to 100 rules". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.max_rules)
+Sets a limit between 1 and 100 rules, counting nested rules. The default is 100. **Add rule** disables at the limit, and the server checks the same bound. Invalid declarations panic with "a query builder takes from 1 to 100 rules".
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.QueryBuilder.html#method.max_rules)
 
 ### `max_depth`
 
-A builder nests up to five levels, its top-level rules being the first and each "or" block's groups one deeper. `max_depth` sets a lower limit, and a depth of 1 offers no "or" block at all. The builder offers "or" blocks only where they may nest. A depth of 0 or above 5 panics, with "a query builder nests from 1 to 5 levels".
+Sets a nesting limit between 1 and 5. Top-level rules count as depth 1; each **or** group's rules add a level. A limit of 1 disables **or** blocks. Invalid declarations panic with "a query builder nests from 1 to 5 levels".
 
 ```rust,standalone_crate
 # use app::models::{Order, OrderStatus};
@@ -117,6 +121,8 @@ QueryBuilder::<Order>::new()
 
 ## Constraints
 
+Operators also offer inverses, such as **doesn't contain**, **is less than**, **is blank** and **has none**. Each constraint accepts `label` with text or a [catalog](../panels/languages.md) key. Without it, **Field** uses the column or relation name in sentence case.
+
 | Constraint | Columns | Operators |
 |---|---|---|
 | [`TextConstraint`](#textconstraint) | `String`, `Option<String>` | contains, starts with, ends with, equals; is filled on a nullable column |
@@ -126,13 +132,9 @@ QueryBuilder::<Order>::new()
 | [`SelectConstraint`](#selectconstraint) | the columns a `Select` writes | is one of the options; is filled with `nullable()` |
 | [`RelationshipConstraint`](#relationshipconstraint) | a relation | has any related record |
 
-Each operator comes with its inverse, which keeps the records the operator rejects: "doesn't contain", "is less than", "isn't after", "is false", "isn't", "is blank", "has none".
-
-Every constraint takes `label`, which names it under **Field** in words or a key of your [catalog](../panels/languages.md). Without it, the constraint is called by its column's or relation's name in sentence case, as "Shipping country".
-
 ### `TextConstraint`
 
-Compares text, ignoring case as the database's `like` does. A value is trimmed, and an empty one, or one longer than a search may be, doesn't filter. `operators` narrows the operators to those listed, in that order, typed as `TextOperator`:
+Compares text using the database's `LIKE` case behavior. Values are trimmed; empty values and values exceeding the search-length limit cannot apply. Use `operators` to select and order `TextOperator` variants. Empty operator sets and unsupported choices, such as `IsFilled` on non-null text, fail at boot.
 
 ```rust,standalone_crate
 # use app::models::Customer;
@@ -144,19 +146,23 @@ TextConstraint::<Customer>::new(Customer::email)
 # }
 ```
 
-An empty list panics, and so does an operator that the column can't take, such as `TextOperator::IsFilled` on a column that never holds null. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextConstraint.html)
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.TextConstraint.html)
 
 ### `NumberConstraint`
 
-Compares numbers: at least, at most, equals. `operators` takes `NumberOperator`s. A nullable number column offers "is filled" only with `nullable()`, since a number constraint can't tell from its type alone. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.NumberConstraint.html)
+Offers at-least, at-most and equality comparisons. Select operators with `NumberOperator`. Use `nullable()` to expose **is filled** for nullable numbers.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.NumberConstraint.html)
 
 ### `DateConstraint`
 
-Compares days: after a day, before a day, on a day, in a month as `YYYY-MM`, in a year as `YYYY`. A `Timestamp` column's days are those of the request's time zone, as a [`DateFilter`](date-filter.md#where-a-day-begins) reads them. `operators` takes `DateOperator`s. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateConstraint.html)
+Compares days, months (`YYYY-MM`) and years (`YYYY`). Timestamp boundaries follow the request time zone, matching [`DateFilter`](date-filter.md#where-a-day-begins). Use `DateOperator` to restrict operators.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.DateConstraint.html)
 
 ### `BooleanConstraint`
 
-Asks whether a `bool` column is true, or with its inverse, false.
+Checks a non-null boolean for true, or false through the inverse operator.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -170,15 +176,23 @@ BooleanConstraint::<Product>::new(Product::featured).label("On the home page");
 
 ### `SelectConstraint`
 
-Keeps the records whose column holds one of the chosen options, which `options` sets as `(value, label)` pairs, as an enum's `OrderStatus::options()` gives them. Only those values constrain the list. `nullable()` adds "is filled". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectConstraint.html)
+Matches one of the values declared by `options`, using `(value, label)` pairs such as `OrderStatus::options()`. Unlisted values cannot constrain the query. `nullable()` exposes **is filled**.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.SelectConstraint.html)
 
 ### `RelationshipConstraint`
 
-Asks whether the record has any related record through a relation of the model, or with its inverse, none: the customers who never ordered are `RelationshipConstraint::new(Customer::orders)` with "has none". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.RelationshipConstraint.html)
+Checks whether the declared relation has any record. Its inverse finds records without related records, such as customers who have never ordered.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.RelationshipConstraint.html)
 
 ## The rules in the URL
 
-A builder's rules go into `filter[builder]`, each keyed by its position, so a segment can be bookmarked or shared like any filtered list, and a [saved view](saved-views.md) keeps it:
+Rules are nested under `filter[builder]` and keyed by position. The `.inverse` suffix selects an inverse operator. A [saved view](saved-views.md) can preserve the tree.
+
+The server validates the entire tree. An unknown constraint, unsupported operator, invalid value or exceeded limit discards the whole builder filter. Incomplete rules remain in the editing control but stay out of the submitted URL until complete.
+
+Constraints on withheld columns are removed for that user. An active builder displays its label as a chip.
 
 ```text
 filter[builder][0][constraint]=total&filter[builder][0][operator]=is_min&filter[builder][0][value]=500
@@ -186,13 +200,9 @@ filter[builder][1][or][0][0][constraint]=status&filter[builder][1][or][0][0][ope
 filter[builder][1][or][1][0][constraint]=shipped_at&filter[builder][1][or][1][0][operator]=is_filled.inverse
 ```
 
-The `.inverse` suffix marks an inverse operator. The server takes the tree whole or not at all: when a rule names a constraint or an operator that the builder lacks, carries a value its operator can't read, or the tree exceeds the limits, the builder doesn't filter the list, and no part of the tree reaches the database. A rule still being written, whose operator waits for a value, stays on screen and out of the URL until it can filter.
-
-A constraint on a column that the user may not see leaves the builder for that user, so its rules can't probe the column's values. The chip of a builder in effect shows its label.
-
 ## Testing
 
-`filter_named` sets the builder's rules by its name, `builder`, as a JSON tree keyed by position:
+Pass a position-keyed JSON tree through `filter_named("builder", ..)`. [Test tables](../testing/tables.md) covers assertions on the filtered records.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -225,8 +235,6 @@ async fn a_segment_keeps_the_orders_not_shipped(app: Application) -> laravel::Re
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the other helpers.
 
 ## See also
 

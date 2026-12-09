@@ -1,6 +1,6 @@
 ---
 title: Handle concurrent edits
-description: How a save that another save overtook writes nothing, how the user merges the two in the conflict dialog, and how to count saves exactly.
+description: Check record versions before updates, resolve conflicting fields, and use an integer counter for concurrent edits.
 type: how-to
 related:
   - core-concepts/writes
@@ -11,29 +11,13 @@ prerequisites:
   - core-concepts/writes
 ---
 
-Two of the team open the same order, one changes its notes and the other its status, and neither save erases the other's change.
+Protect a record from overlapping edits and let the user resolve competing field values before saving again.
 
-Before you start: this happens for every resource with no code of yours. This page explains what the user sees, and how to make the check exact.
-
-## What happens on every save
-
-The edit page's record carries a version, which the save sends back. The update locks the record's row and compares the two. When another save changed the record in between, the update writes nothing. The edit page then takes the record's current values into the form and opens the conflict dialog:
-
-- its heading reads **Someone else saved this record**;
-- the other save's changes to the fields the user didn't touch are already in the form;
-- for each field both of them changed, the user picks **Keep mine** or **Take theirs**, or **Keep editing** to close the dialog and decide in the form.
-
-The next save sends the version the dialog brought, so it goes through unless a third save came first. The stale save writes nothing at all: no field, no relationship, no event, no hook after the write.
+Before you start: resources check versions by default. Add an integer version column when timestamp precision isn't sufficient for your records.
 
 ## Count the saves
 
-The version is, in order of preference:
-
-1. an integer column that `version = ..` names, and that every save increments;
-2. the model's `updated_at`;
-3. a hash of the edit page's record, which misses changes to the columns the form doesn't show.
-
-`updated_at` misses two saves within the same second, so an order the team works on together counts its saves. Add the column with a default of 0:
+Create a counter with a default value:
 
 ```rust,standalone_crate {title="database/migrations/2026_12_10_004001_add_lock_version_to_orders_table.rs"}
 use laravel::db::Transaction;
@@ -48,7 +32,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Give the model the field, `#[default] pub lock_version: i64`, and name it in the resource:
+Add `#[default] pub lock_version: i64` to the model and select it on the resource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -78,40 +62,45 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Every save of the resource increments the column, including a [replaced write's](replacing-writes.md). Keep it out of the form: the panel writes it. Your own code that updates an order outside the panel should increment it too, so the panel sees that write.
+Resource saves increment this counter, including [replacement saves](replacing-writes.md). Keep it out of the form. Application writes outside the panel must increment it too.
+
+Without an explicit counter, the token uses `updated_at`, then falls back to a hash of the edit projection. Timestamp checks can miss writes within their precision; the hash doesn't observe columns absent from that projection.
+
+## What happens on every save
+
+Edit sends the version it received with the record. The update locks the row and compares the token before writing. A mismatch leaves fields and relationships untouched and dispatches no write event.
+
+The form takes uncontested changes from the stored record. For fields both writers changed, **Someone else saved this record** offers **Keep mine** and **Take theirs**. **Keep editing** closes the dialog so the user can decide in the form.
+
+The next save uses the refreshed version and can encounter another conflict if the record changes again.
 
 ## Where the version travels
 
-Every save of a record carries its version, not only the edit page's:
+[Simple-resource](simple-resources.md) and [relation-manager](relation-managers.md) edit modals, [record pages](record-pages.md) and section saves carry versions too. A conflicting [autosave](../forms/drafts-and-autosave.md) opens the merge dialog. Restored drafts are discarded if their stored version differs from the record's.
 
-- a [simple resource's](simple-resources.md) or a [relation manager's](relation-managers.md) edit modal;
-- a [record page](record-pages.md) and a section that saves alone;
-- an [autosave](../forms/drafts-and-autosave.md), which an earlier save overtook, opens the same dialog;
-- the run of an action that calls `requires_version()`, which stops before `handle` when the record changed since the page showed it, with a danger toast in the model's label: "The order changed since you opened it."
+Actions opt into this check with `requires_version()`. A mismatch stops before `handle` and produces a danger toast such as "The order changed since you opened it."
 
-Restored [drafts](../forms/drafts-and-autosave.md) of a form are dropped when the record's version has changed since they were kept, so a draft never revives values that a later save replaced.
-
-A save that sends no version, such as a script's request, isn't checked.
+An update request that omits a version doesn't receive a version check.
 
 ## Turn the check off
 
-`without_version_check` saves whatever the record holds by then, last write wins. It also removes the version from the resource's actions, so `requires_version()` checks nothing there. `version` and `without_version_check` together fail to compile:
+`without_version_check` permits last-write-wins updates and removes version tokens used by actions. It can't be combined with `version`:
 
 ```text
 `version` names the column that versions the records, which `without_version_check` doesn't check: remove one of them
 ```
 
-Turn it off only for a resource that one person edits at a time, where the dialog would never show and a lost update can't happen.
+Use this opt-out only when accepting overwritten edits is appropriate for the resource.
 
 ## How it holds on every database
 
-An update that carries a version always runs in a transaction, which keeps the row locked until the write ends, so the check holds on PostgreSQL, MySQL, MariaDB and SQLite. SQLite has no row locks, so each of the panel's write transactions takes the database's write lock before it reads. Of two saves at the same moment, one waits for the other, and the second finds the record changed rather than failing as busy.
+Version-checked model updates run in transactions that retain their locks through the write. PostgreSQL, MySQL and MariaDB use row locks. SQLite write transactions obtain the write lock before reading, so concurrent writers serialize before comparing versions.
 
-A resource over a [record store](record-stores.md) gets its versions from the store, which compares them in its own `update`, and falls back to a hash of the edit page's record when the store gives none.
+A [record store](record-stores.md) compares its own tokens in `update`. If it supplies none, Halogen checks a hash of the edit projection before calling it.
 
 ## Test a conflict
 
-The edit page's props hold the version as `record.version`. Send it back with the update's data through `version`, and the second save from the same version redirects to the edit page with the conflict in its flash:
+Read `record.version` from Edit props and send it as `version` with both updates. The second request redirects with conflict data:
 
 ```rust,no_run,test_harness {title="tests/conflicts.rs"}
 use app::admin::resources::OrderResource;
@@ -175,7 +164,7 @@ async fn a_save_another_save_overtook_writes_nothing(
 }
 ```
 
-More on the panel's test requests in [Test resource pages and writes](../testing/resources.md).
+[Test resource pages and writes](../testing/resources.md) describes the typed request helpers.
 
 ## See also
 

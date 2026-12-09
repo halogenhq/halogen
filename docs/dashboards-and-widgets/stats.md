@@ -1,6 +1,6 @@
 ---
 title: Stats widgets
-description: A widget of figures side by side, each a count, sum, average, minimum or maximum of the user's records, with a sparkline and a comparison.
+description: Display labelled figures with aggregates, period comparisons, sparklines and links to their records.
 type: reference
 related:
   - dashboards-and-widgets/write-a-widget
@@ -12,11 +12,11 @@ prerequisites:
 filament: StatsOverviewWidget
 ---
 
-`StatsOverviewWidget` is a widget's content that lines figures up side by side, each a `Stat` with a label and a value.
+`StatsOverviewWidget` displays labelled figures as a row of cards, with optional comparisons, descriptions, links and sparklines.
 
 ## Usage
 
-Shop's home page opens on four figures: the last 30 days' revenue, new orders, new customers and average order, each against the 30 days before, with its day-by-day trend. These are the first two of them:
+Shop's overview compares revenue, orders, customer signups and average order value across two 30-day periods. This example defines its revenue and order cards:
 
 ```rust,standalone_crate {title="src/admin/widgets/shop_overview.rs"}
 # use app::*;
@@ -66,38 +66,42 @@ impl Widget for ShopOverview {
 # fn main() {}
 ```
 
-A stat's value is a number, which the renderer writes in the panel's locale, or a text. `Stat::new` takes a value you worked out. `Stat::count`, `sum`, `avg`, `min` and `max` start an aggregate of a model's records, which `.await` runs and turns into a `Stat`. Options of the aggregate, `query`, `label` and `compare_previous`, come before the `.await`, and options of the figure's look come after it.
+Set aggregate options before `.await`; it runs the query and returns a `Stat`. Set display options on the returned stat. Direct values use `Stat::new`. Numbers use the page's formatting locale, and plain text displays as supplied. Missing values display an em dash.
 
-A stats overview spans every column of the dashboard's grid unless the widget's [`column_span`](write-a-widget.md#place-and-load-a-widget) says otherwise.
+The overview spans the dashboard's full grid unless its registration sets [`column_span`](write-a-widget.md#place-and-load-a-widget).
 
-**Aggregates:** `sum`, `avg`, `min` and `max` take a column of an integer, a float or a `Decimal`, or an `Option` of one. A column of another type fails to compile. `compare_previous` takes a date or time column.
+**Compiles only on:** `sum`, `avg`, `min` and `max` accept integer, floating-point or `Decimal` columns, including optional columns. `compare_previous` requires a date or time column.
 
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`StatsOverviewWidget::new`](#statsoverviewwidgetnew) | `IntoIterator<Item = Stat>` | The figures, in order |
-| [`empty_state`](#empty_state) | `EmptyState` | Shows in the figures' place when there are none |
-| [`Stat::new`](#statnew) | label, value | A figure you worked out |
-| [`Stat::count`](#statcount) | the model | The number of a model's records |
-| [`Stat::sum`](#statsum-avg-min-max), `avg`, `min`, `max` | a number column | An aggregate of a column |
-| [`query`](#query) | the model's query | Aggregates these records rather than all |
-| [`label`](#label) | `impl Into<String>` | The figure's label |
-| [`compare_previous`](#compare_previous) | a date column, `u32` days | Shows the change against the days before |
-| [`money`](#money) | `&str` currency | Writes the value as an amount of money |
-| [`icon`](#icon) | `Icon` | An icon beside the label |
-| [`description`](#description), [`description_icon`](#description_icon) | text, `Icon` | A line under the value |
-| [`chart`](#chart) | `IntoIterator<Item = f64>` | A sparkline under the value |
-| [`color`](#color), [`description_color`](#description_color), [`chart_color`](#chart_color) | `Color` | Colors the description and the sparkline |
-| [`url`](#url) | `impl Into<String>` | Makes the figure a link |
+| [`StatsOverviewWidget::new`](#statsoverviewwidgetnew) | `IntoIterator<Item = Stat>` | Sets the cards in display order. |
+| [`empty_state`](#empty_state) | `EmptyState` | Replaces an overview without stats. |
+| [`Stat::new`](#statnew) | label, value | Creates a stat from a supplied value. |
+| [`Stat::count`](#statcount) | model type | Starts a record count. |
+| [`Stat::sum`, `avg`, `min`, `max`](#statsum-avg-min-max) | numeric column | Starts an aggregate. |
+| [`query`](#query) | model query | Sets the records to aggregate. |
+| [`label`](#label) | `impl Into<String>` | Sets the aggregate's label. |
+| [`compare_previous`](#compare_previous) | date column, `u32` days | Compares consecutive periods. |
+| [`money`](#money) | `&str` currency | Formats a monetary value. |
+| [`locale`](#locale) | `&str` language tag | Overrides the value's formatting locale. |
+| [`icon`](#icon) | `Icon` | Places an icon beside the label. |
+| [`description`](#description) | `impl Into<String>` | Adds text below the value. |
+| [`description_icon`](#description_icon) | `Icon` | Adds an icon to the description. |
+| [`chart`](#chart) | `IntoIterator<Item = f64>` | Supplies sparkline points. |
+| [`color`](#color) | `Color` | Colors the description and sparkline. |
+| [`description_color`](#description_color) | `Color` | Overrides the description color. |
+| [`chart_color`](#chart_color) | `Color` | Overrides the sparkline color. |
+| [`url`](#url) | `impl Into<String>` | Links the card to a page. |
 
-The widget's own options, such as who sees it and when it loads, are in [Write a widget](write-a-widget.md#place-and-load-a-widget).
+Shared widget options are in [Write a widget](write-a-widget.md#place-and-load-a-widget).
 
 ## The overview
 
 ### `StatsOverviewWidget::new`
 
-The overview of the stats, in the order they show.
+Pass the stats in the order readers should see them. Each becomes a separate card.
 
 ```rust,standalone_crate
 # use app::*;
@@ -112,9 +116,7 @@ StatsOverviewWidget::new([Stat::new("Warehouses", 2), Stat::new("Carrier", "Parc
 
 ### `empty_state`
 
-What shows in the stats' place when the overview has none: a heading, and optionally a `description`, an `icon` and an `action` that links to the page the data comes from. Without an empty state, an overview with no stats shows nothing.
-
-This widget, at the foot of a customer's edit page, shows what the customer spent, or, before their first order, a link to place one:
+An empty overview displays its `EmptyState`, or nothing if none is supplied. The empty state takes a heading and optional `description`, `icon` and link `action`. This customer-page widget offers a link to place an order when the customer has none:
 
 ```rust,standalone_crate {title="src/admin/widgets/customer_spend.rs"}
 # use app::*;
@@ -163,7 +165,7 @@ impl Widget for CustomerSpend {
 
 ### `Stat::new`
 
-A figure whose value you worked out: a number or a text.
+Supply a label and a value computed by your application. The value can be a number or text.
 
 ```rust,standalone_crate
 # use app::*;
@@ -178,7 +180,7 @@ Stat::new("Carrier", "Parcelway")
 
 ### `Stat::count`
 
-The number of the model's records, labelled with the model's plural name, as its resource's navigation item is: "Customers" for `Customer`.
+Count records of the model. The default label is its plural model name, such as “Customers”.
 
 ```rust,standalone_crate
 # use app::*;
@@ -204,7 +206,7 @@ Stat::count::<Customer>()
 
 ### `Stat::sum`, `avg`, `min`, `max` [#statsum-avg-min-max]
 
-An aggregate of a number column over the model's records, labelled with the column's name. A sum of no records is `0`.
+Aggregate a numeric column. The default label comes from the column name. An empty sum returns `0`; an empty average, minimum or maximum returns a missing value.
 
 ```rust,standalone_crate
 # use app::*;
@@ -230,7 +232,7 @@ Stat::max(Order::total).query(orders()).label("Largest order").await?.money("USD
 
 ### `query`
 
-Aggregates the records of a query rather than all of the model's. Pass a query from [`context.scope`](write-a-widget.md#compute-what-it-shows), so the figure counts only what the user may list, and only the current tenant's records in a panel with tenants.
+Pass the records to aggregate. Use [`context.scope`](write-a-widget.md#compute-what-it-shows) to apply the resource's user and tenant scope before adding further conditions. Without `query`, the aggregate uses the model's base query.
 
 ```rust,standalone_crate
 # use app::*;
@@ -257,13 +259,15 @@ Stat::count::<Product>()
 
 ### `label`
 
-The figure's label, in place of the model's plural name or the column's name.
+Replace the aggregate's default model or column label before awaiting it.
 
 [`label` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.label)
 
 ### `compare_previous`
 
-Aggregates the records dated by a column within the last given number of days, does the same for as many days before them, and shows the change under the value, as "+12% vs the previous 30 days". A rise shows in the success color and a fall in the danger color. With nothing to compare against, such as no records in the earlier days, the stat shows no change. A count of `0` days counts as 1.
+Compare the aggregate over the last `days` with the equally long period immediately before it. The date column determines which records belong to each period; `0` days is treated as one day. Two queries run.
+
+The card shows the percentage change below its value, with success color for a rise and danger color for a fall. A zero or missing earlier value produces no comparison.
 
 ```rust,standalone_crate
 # use app::*;
@@ -287,13 +291,11 @@ Stat::count::<Customer>()
 # fn main() {}
 ```
 
-Two queries run, one for each span of days.
-
 [`compare_previous` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.StatAggregate.html#method.compare_previous)
 
 ### `money`
 
-Writes the value as an amount in a currency, an ISO 4217 code, in the panel's locale, as "$1,250.50". A code that isn't three ASCII letters panics with ``the currency of the `Revenue` stat is an ISO 4217 code, such as "EUR", not "US"``, for `money("US")`.
+Format the value with an ISO 4217 currency code, such as `"USD"`. Halogen uppercases the code and requires three ASCII letters; an invalid code panics when the stat is built.
 
 ```rust,standalone_crate
 # use app::*;
@@ -306,11 +308,17 @@ Stat::new("Shipping, this month", 1250.5).money("USD")
 
 [`money` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.money)
 
+### `locale`
+
+Format the stat's value using a BCP 47 language tag such as `"vi-VN"`, overriding the page's formatting locale. Call it on the `Stat`, after awaiting an aggregate. An invalid tag, such as `"vi_VN"`, panics when the stat is built. The comparison keeps the page's formatting locale.
+
+[`locale` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.locale)
+
 ## Look
 
 ### `icon`
 
-An icon beside the label.
+Place an icon beside the label.
 
 ```rust,standalone_crate
 # use app::*;
@@ -326,7 +334,7 @@ Stat::new("Customers", 60).icon(Icon::Users)
 
 ### `description`
 
-A line of text under the value.
+Add supporting text below the value and comparison.
 
 ```rust,standalone_crate
 # use app::*;
@@ -341,13 +349,13 @@ Stat::new("Returns", 4).description("Last 30 days")
 
 ### `description_icon`
 
-An icon beside the description, such as `Icon::TrendingUp`.
+Place an icon beside the description. It displays when the stat has description text.
 
 [`description_icon` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description_icon)
 
 ### `chart`
 
-A sparkline of values under the figure, such as a [`Trend`](charts.md#trends)'s values for each day.
+Supply a sparkline's values in sequence. The renderer draws a line when there are at least two points. A [trend](charts.md#trends) supplies time-bucketed values:
 
 ```rust,standalone_crate
 # use app::*;
@@ -378,7 +386,7 @@ let stat = Stat::count::<Order>()
 
 ### `color`
 
-Colors the description and the sparkline, in one of the panel's [colors](../panels/colors.md).
+Set the description and sparkline to one of the panel's [colors](../panels/colors.md). Comparison colors follow the direction of change independently.
 
 ```rust,standalone_crate
 # use app::*;
@@ -394,13 +402,13 @@ Stat::new("Returns", 4).description("Up from 1").color(Color::Danger)
 
 ### `description_color`
 
-Colors the description and its icon alone, over `color`.
+Override the description text and icon color without changing the sparkline.
 
 [`description_color` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.description_color)
 
 ### `chart_color`
 
-Colors the sparkline alone, over `color`. Shop gives each of its four figures its own.
+Override the sparkline color without changing the description.
 
 [`chart_color` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.Stat.html#method.chart_color)
 
@@ -408,7 +416,7 @@ Colors the sparkline alone, over `color`. Shop gives each of its four figures it
 
 ### `url`
 
-Makes the whole figure a link, such as to the records it counts. `ListUrl` builds the URL of a resource's list, typed by the resource, opening on a tab and with filters set:
+Make the entire card a link. Use `ListUrl<R>` for a typed resource-list URL with a selected tab or filter:
 
 ```rust,standalone_crate
 # use app::*;
@@ -428,18 +436,13 @@ Stat::new("Archived", 3).url(
 # fn main() {}
 ```
 
-`ListUrl` takes these methods:
-
-- `tab(name)` opens the list's tab of that name.
-- `filter(column, value)` sets the list's filter on a column of the resource's model.
-- `filter_named(name, value)` sets a filter named apart from a column, such as a query filter.
-- `url()` gives the absolute URL, and fails when no panel of the resource's users is registered.
+`ListUrl::tab(name)` selects a tab. `filter(column, value)` sets a model-column filter; `filter_named(name, value)` sets a named filter. `url()` returns the absolute list URL and fails if no panel for the resource's users is registered.
 
 [`ListUrl` on docs.rs](https://docs.rs/halogen/latest/halogen/widgets/struct.ListUrl.html)
 
 ## Testing
 
-`widget_data::<W>()` on a page reads what the page received of a widget, typed: a `schema::StatsOverview` for a stats overview. It reloads the widget's data for a widget that isn't eager. [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers the rest.
+Read a stats overview with `widget_data::<W>().await`, which returns `schema::StatsOverview`. It fetches deferred content when needed. [Test pages, dashboards and widgets](../testing/pages-and-widgets.md) covers visibility and data assertions.
 
 ```rust,no_run,test_harness {title="tests/dashboard.rs"}
 use app::admin::widgets::ShopOverview;

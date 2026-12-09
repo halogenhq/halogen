@@ -10,13 +10,7 @@ prerequisites:
   - extending/themes
 ---
 
-The panel marks its main parts with `data-halogen-*` attributes. Every renderer puts these hooks in the same places. A [theme](themes.md) or test can target them without depending on a renderer's class names.
-
-```css {title="resources/css/halogen/theme.css"}
-[data-halogen-page-header] h1 {
-    font-family: var(--font-serif);
-}
-```
+CSS hooks identify panel regions with `data-halogen-*` attributes shared by every renderer.
 
 ## Hooks
 
@@ -31,11 +25,21 @@ The panel marks its main parts with `data-halogen-*` attributes. Every renderer 
 | `data-halogen-form` | A form's grid of fields | Empty |
 | `data-halogen-chart-labels` | Each label along a [chart](../dashboards-and-widgets/charts.md)'s category axis: a trend's buckets, a partition's groups, the points around a radar | Empty |
 
-Match an empty attribute by its presence, as `[data-halogen-table]`, and one with a value by the value, as `[data-halogen-density='compact']`.
+Match an empty attribute by presence, such as `[data-halogen-table]`. Match a valued attribute with a selector such as `[data-halogen-density='compact']`.
+
+Use a hook in a theme to select a structural region:
+
+```css {title="resources/css/halogen/theme.css"}
+[data-halogen-page-header] h1 {
+    font-family: var(--font-serif);
+}
+```
 
 ## `data-halogen-density`
 
-`Panel::density` sets it on the layout's root, and the density tokens take their values under it: `--control-h`, `--row-h`, `--nav-item-h` and the others. Your own components follow the density when they size themselves with those tokens. A table carries its own value, which each user picks in the table's column manager, and the tokens inside it take the table's values, since CSS variables inherit from the closest element that sets them. Size with the tokens rather than with a selector on the attribute when that difference matters: a selector matches any marked ancestor, the layout's included.
+The layout root carries `Panel::density`. A table can carry the user's own density choice from its column manager. Tokens such as `--control-h`, `--row-h` and `--nav-item-h` inherit from the closest density scope.
+
+Size components with those tokens to respect nested table settings:
 
 ```css {title="resources/css/halogen/theme.css"}
 .stock-alerts-notice {
@@ -43,9 +47,11 @@ Match an empty attribute by its presence, as `[data-halogen-table]`, and one wit
 }
 ```
 
+An ancestor selector for compact density can still match the layout when a nested table is comfortable. Inherited tokens reflect the nearer scope.
+
 ## `data-halogen-chart-labels`
 
-A chart's axis labels are often dates counted back from today, which change from one run of a screenshot test to the next. Hide them in the test's stylesheet rather than masking the whole chart:
+Chart labels can contain dates relative to the test run. Hide the marked labels in screenshot tests to retain comparison of the chart itself:
 
 ```css {title="e2e/screenshots.css"}
 [data-halogen-chart-labels] {
@@ -53,15 +59,15 @@ A chart's axis labels are often dates counted back from today, which change from
 }
 ```
 
-[Test in a browser](../testing/browser-tests.md) shows where such a stylesheet goes.
+[Test in a browser](../testing/browser-tests.md) explains how to load test styles.
 
 ## What isn't a hook
 
-Class names, `data-slot` attributes, element structure and the attributes of the renderer's primitives belong to the renderer, and change when it does. A rule that targets them may break on an update or fail under another renderer. Target a hook, or a [render hook](render-hooks.md) place where you add markup of your own.
+Classes, `data-slot` attributes and primitive markup belong to the renderer. Depending on them ties CSS to that implementation. Use a documented hook for panel regions or a [render hook](render-hooks.md) to insert markup you control.
 
 ## The renderer's side
 
-Every renderer sets these attributes at the same places, as part of [the renderer contract](renderer-contract.md#what-a-renderer-draws). The reference app's browser tests check them under each renderer.
+Set every hook on its corresponding region, including density scopes and chart labels. These attributes form part of [the renderer contract](renderer-contract.md#what-a-renderer-draws) and the reference app's browser checks.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: Sort a table
-description: Let users sort a list by its columns over several levels, set the default order, and sort by an order that no column holds.
+description: Configure sortable columns, multi-level defaults, custom sort methods and the placement of null values.
 type: how-to
 related:
   - tables/column-basics
@@ -12,13 +12,13 @@ prerequisites:
 filament: sortable
 ---
 
-Let the team sort the orders by any figure they read, keep the newest first until they choose, and order records in ways that no single column holds.
+Let the team order a list by one column or several, with a default order for its first visit.
 
-Before you start: a resource with a table, as in [Tables](index.md).
+Before you start: declare a resource table as described in [Tables](index.md).
 
 ## Let users sort by a column
 
-`sortable()` on a column lets users sort by it. A click on its header sorts the list, which the URL records as `sort=total`, or `sort=-total` from the highest down, and another click reverses it:
+Add `sortable()` to each column users may sort:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -53,17 +53,17 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The **Sort by** select in the list's **View** menu sorts by any sortable column in either direction, and stands in for the headers on a phone, where every record is a card. The server keeps only the sorts that the table allows and ignores any other `sort`.
+Clicking a header sorts ascending; clicking again reverses it. The URL uses `sort=total` or `sort=-total`. **Sort by**, in **View**, provides the same choices on cards and phones. The server ignores sort names the table doesn't allow.
 
-A relationship column sorts only through a `#[belongs_to]` relation, whose foreign key the record holds, as `Order::customer`; a sortable relationship column through any other relation stops the panel's boot. `TextColumn::count` sorts too. `exists`, `sum` and `avg` don't (see [Relationship and aggregate columns](relationship-columns.md)).
+A relationship column can sort through a `#[belongs_to]` relation. Other relation types fail the boot check. Counts can sort; `exists`, `sum` and `avg` cannot. See [Relationship and aggregate columns](relationship-columns.md).
 
 ## Sort by several columns
 
-A shift-click on a header adds the column as the sort's next level: `sort=customer__name,-placed_at` sorts by customer, and each customer's orders newest first. A list sorts by up to five levels (`MAX_SORT_LEVELS`). With several levels, each sorted header shows its level's number, and the first one tells screen readers how the list is sorted. The **Sort by** select offers the sort of several levels as a choice of its own.
+Shift-click a header to add a sort level. For example, `sort=customer__name,-placed_at` orders customers alphabetically, then each customer's orders by most recent placement. The server accepts up to five levels (`MAX_SORT_LEVELS`). Headers show their level numbers, and the first sorted header announces the ordering to screen readers. **Sort by** also displays the active multi-level order.
 
 ## Set the default order
 
-`default_sort` sorts the list while its URL asks for no sort, and shows the arrow in that column's header. The list may then sort by that column even when it isn't `sortable()`. `default_sort_by` sets a default of several levels:
+Use `default_sort` for one column or `default_sort_by` for several. Defaults apply when the URL supplies no accepted sort. A default column can sort even without `sortable()`:
 
 ```rust,standalone_crate
 # use app::*;
@@ -77,7 +77,7 @@ table.default_sort_by([Sort::asc(Customer::country), Sort::asc(Customer::name)])
 
 ## Sort by an order that no column holds
 
-Some orders are in no column, such as the orders still waiting to ship before the shipped ones. `Sort::using("name", direction)` sorts through the resource's method marked `#[sort("name")]`, which receives the query and the direction and adds orders of its own:
+Use `Sort::using` to name a resource method marked `#[sort]`. The method receives the query and direction:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -117,13 +117,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The URL can name the method as a level, as `sort=-waiting_first`. The panel refuses to boot when a sort names a method that the resource doesn't mark, or the resource marks one that no sort names.
+The URL can request this order with `sort=-waiting_first`. Every named sort needs a matching method, and every marked method needs a declared sort; mismatches fail at boot.
 
-A computed column has no database column to sort by, so `sortable_by([..])` names the model columns that sort it, one after another. [Relationship and aggregate columns](relationship-columns.md#textcolumncomputed) shows it.
+For a computed value, `sortable_by` names the underlying model columns instead. See [Relationship and aggregate columns](relationship-columns.md#textcolumncomputed).
 
 ## Put empty values first
 
-Every column that a sort uses follows the same rule on every database: records without a value come last, ascending and descending alike. A sort by **Shipped at** lists the shipped orders first in both directions. `sort_nulls(Nulls::First)` puts the empty ones first instead:
+Null values sort last in either direction on every supported database. Set `sort_nulls(Nulls::First)` to put them first:
 
 ```rust,standalone_crate
 # use app::*;
@@ -140,7 +140,7 @@ TextColumn::new(Order::shipped_at)
 
 ## Sort codes by their characters
 
-Text sorts alphabetically, capitals and small letters together: PostgreSQL, MySQL and MariaDB use the database's collation, which follows the language on a UTF-8 database, and SQLite uses `NOCASE`, which folds ASCII letters alone. `sort_collation(Collation::Binary)` sorts a text column by code point instead, capitals first, as codes and paths want:
+Text uses the database's collation on PostgreSQL, MySQL and MariaDB. SQLite uses `NOCASE`, which folds ASCII case. Choose `Collation::Binary` for character ordering of codes or paths:
 
 ```rust,standalone_crate
 # use app::*;
@@ -156,21 +156,21 @@ TextColumn::new(Product::sku)
 
 ## What every sort guarantees
 
-Every sort ends with the record's key, in the direction of its last level, so records that every level ranks equal keep one order from page to page and never repeat or go missing between pages.
+The record key breaks ties, in the last level's direction. Equal sort values therefore have a stable order across pages. Concurrent inserts, updates or deletes can still change which records occupy a page.
 
-A table that pages by cursor compares the sorted columns' stored values from one page to the next. It sorts only by columns that never hold `NULL`, never by a count, a `Sort::using` method or a full-text search's relevance, and its text follows the database's own collation. Any other sort stops the panel's boot with an error that names the column. [Paginate and count](pagination.md#page-by-cursor) has the details.
+Cursor pagination requires non-null stored sort values. Counts, custom sort methods and full-text relevance cannot form a cursor sort; incompatible declarations fail at boot. Cursor text ordering follows the database collation. See [Paginate and count](pagination.md#page-by-cursor).
 
-A [client-side table](client-side.md#sort-and-search-in-the-browser) sorts in the browser, and accepts only sorts by a column's own value.
+A [client-side table](client-side.md#sort-and-search-in-the-browser) sorts only by the values sent for its columns.
 
 ## Troubleshooting
 
 ### A sort by a column does nothing
 
-The column isn't `sortable()`, isn't the default sort's column, or `visible_when` hides it from the user. The server ignores a `sort` that the table doesn't allow.
+Check that the column is sortable or part of the default sort, and visible to the requesting user. Other sort parameters are ignored.
 
 ### The panel refuses to boot over a sortable relationship column
 
-Only a `#[belongs_to]` relation sorts, since the record holds its foreign key. Show a `has_many` relation's figure with `TextColumn::count` or `sum` instead.
+Relationship sorting requires `#[belongs_to]`. For a collection relation, use a sortable `TextColumn::count`, or display an aggregate without making it sortable.
 
 ## See also
 

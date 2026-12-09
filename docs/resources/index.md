@@ -1,6 +1,6 @@
 ---
 title: Resources
-description: A resource puts a model in the panel, with a list, create, edit and View pages that its policy guards on every read and write.
+description: Declare a model’s list, forms and View page in Rust, with typed columns, policy checks and scoped reads.
 type: concept
 related:
   - resources/create-a-resource
@@ -12,11 +12,19 @@ prerequisites:
 filament: Resource
 ---
 
-A resource puts one model in the panel. Shop's team works with orders, customers, products and categories, and each of them is a resource: a list to find records in, pages to create and edit them, and a View page to read one. You declare a resource in Rust, as an `impl` block under `#[halogen::resource]`, and Halogen writes the routes, the handlers, the policy checks and the pages' data from it. You write no frontend code for it.
+A resource gives a model a place in the panel: a searchable list, forms for creating and editing records, and a View page. Declare its fields, columns and actions in Rust. Halogen builds the routes and page data, then sends [the schema](../core-concepts/schema.md) to the renderer.
+
+```mermaid
+flowchart LR
+    Model[Model and typed columns] --> Resource[Resource]
+    Resource --> List[List]
+    Resource --> Form[Create and Edit]
+    Resource --> View[View]
+```
 
 ## A resource in one block
 
-This shortened customer resource declares a form and a searchable list:
+This customer resource defines the form and list together:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -50,30 +58,25 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The macro declares `pub struct CustomerResource`, and `.resource::<CustomerResource>()` on the panel registers it. The panel then serves `/admin/customers`, `/admin/customers/create`, `/admin/customers/{key}/edit` and `/admin/customers/{key}`.
+The macro declares `CustomerResource`. Register it with `.resource::<CustomerResource>()` on the panel. At `/admin`, its routes are `/admin/customers`, `/admin/customers/create`, `/admin/customers/{key}/edit` and `/admin/customers/{key}`.
 
 ## The model and its typed columns
 
-A resource is over a model, and its builders take the model's columns as typed values: `Customer::name`, never the string `"name"`. `halogen::columns!(Customer);`, one line under the model, generates them. A column's Rust type decides which fields and table columns bind to it, so a toggle on a `String` column, or a field of another model, fails to compile.
+Builders bind to values such as `Customer::name`. Declare them with `halogen::columns!(Customer);` below the model. Their types constrain the components: a toggle can't bind to a text column, and a customer's form can't bind to a product's column.
 
-The panel finds a record by the model's route key. Shop's orders use `#[model(route_key = "number")]`, so an order's edit page is `/admin/orders/10263/edit`. A key that doesn't parse as the route key's type answers `404`.
+Records use the model's route key in URLs. Shop's orders use `number`, so an order opens at `/admin/orders/10263/edit`. A key that can't be parsed answers `404`.
 
 ## Where the pages come from
 
-The block's functions are named after what they declare, and each returns a builder:
+`form` supplies the [fields](../forms/index.md) for Create and Edit. `table` supplies the list's [columns](../tables/index.md), filters and tabs. The View page shows the form read-only unless `infolist` supplies [entries](../infolists/index.md). The resource's action functions place [actions](../actions/index.md) in rows, toolbars and headers.
 
-- `form` gives the [fields](../forms/index.md) of the create and edit pages;
-- `table` gives the list's [columns](../tables/index.md), filters, search and tabs;
-- `infolist`, when you declare it, gives the [entries](../infolists/index.md) of the View page, which otherwise shows the form read-only;
-- `record_actions`, `toolbar_actions` and the header functions list the [actions](../actions/index.md) on each page.
-
-Together they make [the schema](../core-concepts/schema.md), which the panel sends to the renderer. Each page receives only the values it shows, so a column that no field, entry or table column names stays on the server.
+Page data contains the attributes those components need. Unused model columns stay on the server.
 
 ## Guarded on every read and write
 
-`policy` names the model's policy, and the resource calls it before every read and write: `view_any` for the list, `create`, `update` for the edit page, `delete`. A missing method is a compile error. A scope narrows which records reach the policy at all. [Authorize a resource](authorization.md) and [Scope the records a user sees](scoping.md) cover both.
+The resource calls its policy for each operation. [Authorize a resource](authorization.md) describes the abilities; [Scope the records a user sees](scoping.md) limits which records can reach them.
 
-Writes go through the model's setters, one per field the user may change, after the form's rules pass. Hooks run around them, and every write dispatches an event. [The life of a write](../core-concepts/writes.md) follows one from the click to the toast.
+A save validates the writable fields before applying model setters. Hooks surround the write, and record events carry its outcome. [The life of a write](../core-concepts/writes.md) explains that sequence.
 
 ## Guides
 
@@ -103,4 +106,4 @@ Writes go through the model's setters, one per field the user may change, after 
 
 ## Reference
 
-- [`#[halogen::resource]`](resource-attribute.md): every argument and function a resource takes, with its default.
+- [`#[halogen::resource]`](resource-attribute.md): arguments, functions and generated helpers.

@@ -1,6 +1,6 @@
 ---
 title: Keep lists, records and widgets live
-description: Refresh a resource's list, its widgets and its navigation badge as others write its records, or poll where no broadcaster reaches.
+description: Choose refresh pills, automatic list reloads, live widgets and navigation badges, or polling for data that changes outside the panel.
 type: how-to
 related:
   - realtime-and-collaboration/set-up
@@ -12,19 +12,13 @@ prerequisites:
 roadmap: [P38]
 ---
 
-Keep the shop's order list, its dashboard and the sidebar's counts current while the team ships, with each refresh run as the user who sees it.
+Keep the shop's lists, dashboard and navigation counts current as the team works through orders.
 
-Before you start: [Set up broadcasting](set-up.md), so the panel has a Reverb connection.
-
-## Count the changes in a list
-
-A resource's list is live as soon as the panel broadcasts, with no option on the table. When another user creates, updates, deletes or runs an action on one of its records, the list doesn't move its rows: it shows a pill that counts the changes, **3 updated · Refresh**, and **Refresh** reloads the records, their row actions and their groups. The rows stay where they are under the pointer, so nobody marks the wrong order as shipped because the list shifted.
-
-The pill counts distinct changed records. Reloads are throttled to two seconds, so a bulk action coalesces reloads during the burst. Each reload is a partial reload of the list's own props, run as the viewing user with the resource's query scope, projection and policies, and it keeps the search, sort, filters, tab and page.
+Before you start: [Set up broadcasting](set-up.md) to connect the panel's browsers to Reverb.
 
 ## Refresh a list at once
 
-`Table::auto_refresh` reloads the list as soon as the changes arrive, rather than offering the pill. It suits a list that several people work through together, such as the orders waiting to ship, where each wants the others' work to drop out of their view:
+Add `Table::auto_refresh()` when users need changes to appear without clicking **Refresh**:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -56,11 +50,19 @@ impl OrderResource {
 # fn main() {}
 ```
 
-It takes effect in a panel that broadcasts. Without a configured Reverb connection, the list polls as below. A disconnected socket alone does not enable this fallback.
+In a connected broadcasting panel, another browser's write reloads the list through the viewing user's query scope, projection and policies. Search, sort, filters, tab and page stay in the query. An infinitely scrolling list refreshes from its first page.
+
+## Count the changes in a list
+
+Leave `auto_refresh` off to keep the rows still while users select records and actions. A resource list subscribes automatically and shows **3 updated · Refresh** when another browser writes its records. The count is the number of distinct changed records, including creates, updates, deletes and actions.
+
+**Refresh** reloads the records, row actions and groups through a partial reload. The list's live props use a two-second throttle to gather bursts of writes. Widgets and navigation badges can refresh while the list waits for the user.
 
 ## Poll where no broadcaster reaches
 
-A list in a broadcasting panel without a configured Reverb connection polls its records every 15 seconds, so development with `BROADCAST_CONNECTION=log` still shows others' work. `Table::poll` sets a list's own interval, for data that changes without the panel's writes, such as stock levels that the warehouse's system updates:
+A broadcasting panel without a configured Reverb connection polls lists every 15 seconds. This covers connections such as `log` in development. A configured socket disconnecting doesn't enable polling.
+
+Use `Table::poll` for an explicit interval, including data written outside the panel. For example, stock levels may come from a warehouse system. In the product resource's `table`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -79,15 +81,15 @@ fn table(table: Table<Product>) -> Table<Product> {
 # fn main() {}
 ```
 
-Each poll reloads the records and keeps the selection. Polling pauses while a save is in flight. An infinitely scrolling list polls only while it shows its first page; loading more rows pauses polling.
+Polling reloads records while preserving selection. It pauses during a save and, for an infinitely scrolling list, after the user loads beyond the first page.
 
-`with_polling_toggle` adds a switch above the list that pauses the polling and resumes it, which the browser keeps per user, so someone reading a long note can stop the rows moving. The panel refuses to boot with a polling toggle on a table that doesn't poll. An interval shorter than a millisecond panics when the panel is built.
+`with_polling_toggle` adds a pause/resume button above the list. The browser remembers the choice per user. The panel fails its boot check if the toggle has no `poll` interval to control. An interval shorter than one millisecond panics when the table is built.
 
 ## Keep a widget live
 
-A [table widget](../dashboards-and-widgets/table-widgets.md) reloads its own prop on its resource's writes, keeping its search, sort, filters and page. It refreshes directly, without the list page's refresh pill.
+A [table widget](../dashboards-and-widgets/table-widgets.md) follows its resource's writes automatically. It reloads its own prop, preserving its search, sort, filters and page, without a refresh pill.
 
-For a widget whose numbers come from a resource's records, such as Shop's overview of revenue and orders, `live::<M>()` among its options reloads it whenever another browser writes a record of the resource whose model is `M`:
+For another widget, declare the models it follows with `live::<M>()` in its dashboard options:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -117,13 +119,15 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-The reload is a partial reload of the widget's own prop, throttled, for a user whom that resource's `view_any` allows. It keeps the dashboard's filters and runs the widget's content again for the user. Use `context.scope::<Order>(Order::query())` inside the widget to apply the resource's query scope, as Shop's widgets do. A live subscription doesn't scope arbitrary queries in the widget. A widget can follow several models, one `live` call each.
+The example refreshes `ShopOverview` and `OrdersByStatus` when Order records change. Each widget reloads its own prop with a throttle, retains the dashboard filters and runs its content as the viewing user. Subscriptions require the resource's `view_any` access.
 
-A live widget doesn't poll while it has broadcast listeners. Its `poll(Duration)` takes over without those listeners, and stays the way to follow data that comes from no resource, such as a payment provider's balance.
+Call `context.scope::<Order>(Order::query())` inside the widget to apply the resource's query scope, as Shop's widgets do. A live subscription doesn't scope a widget's queries. Repeat `live` for each model the widget follows.
+
+A widget with broadcast listeners suppresses its polling interval. Its `poll(Duration)` applies when it has no listeners and also serves data with no resource, such as a payment provider's balance.
 
 ## Keep the navigation's badges live
 
-A resource whose item has a [navigation badge](../panels/navigation.md) reloads the badge on the resource's channel, at most once every two seconds, with no option. The Orders badge below counts the pending orders, and drops as the team ships them:
+A resource's [navigation badge](../panels/navigation.md) follows its resource channel without another option. This Orders badge counts pending orders:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -158,11 +162,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Each user's badge counts what their own scope lets them see, since the reload runs the badge as them.
+Badge reloads run at most once every two seconds, as the viewing user. The scoped query therefore counts that user's visible orders.
 
 ## Refresh a list on your own event
 
-The panel broadcasts only its own writes. Shop's storefront writes orders outside the panel, at checkout, so the Orders list doesn't hear of a new order until it reloads. `Table::live_on::<E>(channel)` makes the list listen on a broadcast event that your application dispatches, on that event's channel, beside the resource's own:
+Writes outside the panel don't dispatch its record-change broadcasts. Define an application broadcast event for orders placed through a storefront:
 
 ```rust,standalone_crate {title="src/events.rs"}
 use laravel::event::Event;
@@ -175,6 +179,8 @@ pub struct OrderPlaced {
 }
 # fn main() {}
 ```
+
+Listen to the event alongside the resource's own channel with `Table::live_on::<E>(channel)`, in the order resource's `table`:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::table::{Table, TextColumn};
@@ -189,19 +195,19 @@ fn table(table: Table<Order>) -> Table<Order> {
 }
 ```
 
-Authorize `storefront.orders` in your application's broadcast channel definitions for the users allowed to read orders.
+Authorize `storefront.orders` in your application's broadcast channel definitions for users allowed to read orders. The resource macro supplies the table's event listeners to the list's live props. An event contributes to the refresh pill or triggers `auto_refresh`.
 
-The `#[halogen::resource]` macro reads the table's `live_on` events, and the list's live props listen on their channels too, so a new order counts in the pill, or refreshes the list with `auto_refresh`. The list still reloads its records as each user, so keep the event to IDs, as the panel's own `RecordsChanged` does: everyone on the channel receives its payload.
+Keep the payload to identifiers: every subscriber receives it. The subsequent reload applies each viewer's access checks, as it does for `RecordsChanged`.
 
 ## Troubleshooting
 
 ### A list polls although Reverb runs
 
-The page didn't get the connection: the default broadcast connection isn't `reverb`, or it has no key. Restart the application after changing `.env`.
+Check the application's default broadcast connection and key. The panel supplies a browser connection only for Reverb with a nonempty key. Restart the application after changing `.env`.
 
 ### A widget doesn't change when orders are shipped
 
-The widget isn't live on the model its numbers come from. Add `live::<Order>()` to its options in the dashboard, and check that the user may `view_any` the order resource, since the widget subscribes to that resource's channel.
+Add `live::<Order>()` to its dashboard options and check the viewing user's `view_any` access to the order resource.
 
 ## See also
 

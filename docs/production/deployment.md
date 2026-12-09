@@ -12,9 +12,9 @@ prerequisites:
   - core-concepts/request-lifecycle
 ---
 
-Put a panel in front of its users: one release binary, a production environment, and the processes that run beside the server.
+Deploy your panel as a release binary, with the environment and background processes it needs to serve users.
 
-Before you start: the panel works on your machine, and its tests pass. [Ship it](../tutorial/ship.md) takes Shop through the same steps, and the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment.md) covers the server, the migrations, the queue workers and the scheduler of any application. This page covers what a panel adds to them.
+Before you start: run the panel's tests. [Ship it](../tutorial/ship.md) walks through Shop's release; the [Laravel for Rust deployment guide](https://laravel.com/rust/docs/0.x/deployment.md) covers the application server.
 
 ## Build one binary
 
@@ -22,30 +22,21 @@ Before you start: the panel works on your machine, and its tests pass. [Ship it]
 cargo build --release
 ```
 
-Cargo writes the binary to the target directory’s `release/` folder. Shop’s package produces `halogen-shop`; deploy that binary with the commands below. It holds every panel of the application whole:
+Shop's binary is `target/release/halogen-shop`. It contains your registered resources, pages and widgets, Halogen's views and translations, and the renderer embedded by `halogen-react`. The panel serves that renderer at `/vendor/halogen-react/`.
 
-- the renderer's crate, `halogen-react`, embeds the bundle that draws the pages, with its stylesheets, fonts and icons, and the panel serves them from the binary under `/vendor/halogen-react/`;
-- `halogen` embeds the panel's views and its translations;
-- a plugin's crate embeds the plugin's [asset module](../extending/asset-modules.md);
-- your resources, pages, dashboards and widgets are Rust types, registered in code, so there is nothing to discover or index when the server starts.
+The embedded renderer needs no Node installation or frontend build in the host application. Build your application's own frontend, [custom theme](../extending/themes.md) or [asset module](../extending/asset-modules.md) using its own build instructions. A plugin can embed its module in its crate.
 
-The embedded renderer needs no Node installation or asset build in your application. Build your application’s own frontend separately if it has one. A [custom theme](../extending/themes.md) or an asset module of your own also needs its documented build step.
-
-The `halogen` crate's [Cargo features](../reference/cargo-features.md) that bring dependencies of their own are on by default. Disable features your application doesn't use to compile fewer crates. The defaults are `xlsx`, `custom-components`, `generators` and `passkeys`.
+Halogen's default [Cargo features](../reference/cargo-features.md) are `xlsx`, `custom-components`, `generators` and `passkeys`. Disable those you don't use to reduce the dependencies compiled into the application.
 
 ## Put the files beside it
 
-The server needs the binary, and the directories that any Laravel for Rust application reads as it runs: `public/`, `resources/views/` and `storage/`. Nothing of Halogen's goes there. A deploy has no `vendor:publish`, no asset build for the panel and no cache command:
+Deploy the binary alongside the application's `public/`, `resources/views/` and `storage/` directories. Halogen's embedded files need no publishing or cache command. Its asset route serves the renderer from the binary even if a copy exists in `public/vendor/halogen-react/`.
 
-- The panel serves its embedded bundle even when `public/vendor/halogen-react/` holds a copy, so a stray copy can't pin an older bundle.
-- The panel refuses to boot with a renderer built for another schema version than `halogen`'s, so the bundle always matches the server. `cargo update -p halogen -p halogen-react` upgrades both at once.
-- Each resource builds its form and table once, as its panel boots.
+At boot, the panel checks the renderer's schema version and builds each resource's form and table. A renderer with a different schema version prevents boot. Update the crates together with `cargo update -p halogen -p halogen-react`.
 
-Keep uploads off the server's own disk. A local `storage/` directory belongs to one server, and many hosts erase it on every deploy: [Store uploads and files](files.md) shows where they go instead.
+Use durable shared storage for uploads and generated files. [Store uploads and files](files.md) explains which disks the web server and workers must share.
 
 ## Set the production environment
-
-The panel reads the variables your application sets anyway:
 
 ```ini {title=".env"}
 APP_NAME=Shop
@@ -58,23 +49,23 @@ QUEUE_CONNECTION=database
 CACHE_STORE=database
 ```
 
-| Variable | What the panel does with it |
+| Setting | Production requirement |
 |---|---|
-| `APP_NAME` | Names the panel unless `Panel::brand_name` gives another name. Every page's title ends with it, and the brand shows it when there is no logo. |
-| `APP_ENV`, `APP_DEBUG` | Set them to `production` and `false`. The installed `AdminPolicy::view_panel` admits nobody outside `local` and `testing` until you write your own rule. With `APP_DEBUG` on, the toast of a failed write shows the error's message and the place in the code it came from. |
-| `APP_KEY` | Encrypts the panel's cookies, its upload tokens and the secrets of its users' authenticator apps, and signs the application's temporary URLs. An S3 presigned URL uses the bucket's credentials instead. Changing it logs every user out, voids the uploads no save has taken, and makes each user set their authenticator app up again. |
-| `APP_URL` | Builds the links of the password reset and verification emails and of the notifications of queued work. Its host is the relying party of the users' passkeys, so a panel moved to another host leaves their passkeys unusable. |
-| `QUEUE_CONNECTION` | A queue that a worker runs. `halogen:doctor` reports a `sync` default queue outside `local` and `testing`. |
-| `CACHE_STORE` | A store every server shares, such as `database` or `redis`, once you run more than one: the login throttle, the upload quota and the one-time links of streamed exports live there. |
-| `SESSION_DOMAIN` | With [tenant domains](../panels/tenant-domains.md), the parent domain of the panel's host and the tenants' hosts, such as `.example.com`, so that a login holds on every tenant's host. |
-| `BROADCAST_CONNECTION`, `REVERB_*` | Connect a panel that broadcasts to its Reverb server: [Run realtime in production](realtime.md). |
-| A plugin’s required config section | A panel refuses to start while one of its plugins' sections is unset. |
+| `APP_NAME` | The default panel brand and page-title suffix; `Panel::brand_name` overrides it. |
+| `APP_ENV`, `APP_DEBUG` | Use `production` and `false`. Debug write-error toasts expose the error message and source location. The installed access policy admits users only in `local` and `testing`; supply your own production rule. |
+| `APP_KEY` | Keep one stable key across servers and releases. It protects cookies, upload tokens, authenticator secrets and application-signed URLs. Rotating it invalidates sessions and pending uploads and prevents decryption of existing authenticator secrets. S3 presigned URLs use storage credentials instead. |
+| `APP_URL` | Use the public HTTPS URL. Email and queued-notification links depend on it. Passkeys use its host as their relying party, so changing the host affects existing credentials. |
+| `QUEUE_CONNECTION` | Use a worker-backed connection. The doctor reports a `sync` default outside development. |
+| `CACHE_STORE` | Use a shared store across servers for throttles, upload quotas and one-time export links. |
+| `SESSION_DOMAIN` | For [tenant domains](../panels/tenant-domains.md), use their parent domain, such as `.example.com`, to share the login. |
+| `BROADCAST_CONNECTION`, `REVERB_*` | Supply the credentials described in [Run realtime in production](realtime.md) when the panel broadcasts. |
+| Plugin configuration | Supply every configuration section a registered plugin requires; missing sections prevent boot. |
 
-[Configuration and environment](../reference/configuration.md) lists every variable and setting.
+[Configuration and environment](../reference/configuration.md) lists the settings.
 
 ## Trust the load balancer and the hosts
 
-Most servers sit behind a load balancer that ends HTTPS. Until the application trusts it, `request.ip()` is the load balancer's address and the URLs the panel builds start with `http://`. Name its networks, and every host the panel answers on:
+Configure the application's middleware to trust your load balancer's networks and accept the hosts that serve the panel:
 
 ```rust,standalone_crate {title="src/app.rs"}
 use laravel::Application;
@@ -89,69 +80,69 @@ pub fn configure() -> ApplicationBuilder {
 # fn main() {}
 ```
 
-- **Proxies.** The login's throttles count failures by address. Behind an untrusted proxy every user shares the proxy's address, and five failed logins anywhere lock everyone out for a minute. Avoid `"*"` when a request crosses more than one proxy, such as a CDN in front of the load balancer, because `"*"` then takes a proxy's address for the client's. On Laravel Cloud the framework trusts its proxy with no setting.
-- **Hosts.** In production the framework answers only `APP_URL`'s host and its subdomains, and other hosts get `400 Bad Request`. List every host a panel answers on: a panel mounted with `domain("admin.example.com")` on a host of its own, and with tenant domains the parent domain and its subdomains. The list replaces the default, so it names `APP_URL`'s host too.
+Trusted proxies let `request.ip()` identify the client and let URL generation recognize HTTPS terminated at the proxy. Without them, failed logins from different clients share the proxy's throttle bucket. With several proxy hops, list the trusted networks: `"*"` can identify a proxy as the client. Laravel Cloud configures its proxy trust through the framework.
 
-Serve the panel over HTTPS. The session cookie is `Secure` when `APP_URL` starts with `https`, browsers encrypt the panel's history only in a secure context, and they create and use passkeys only there.
+In production, the default host policy accepts `APP_URL`'s host and its subdomains. Other hosts receive `400 Bad Request`. An explicit `trust_hosts` list replaces that default, so include the application's host, each panel's domain and any tenant hosts.
+
+Serve the panel over HTTPS. An HTTPS `APP_URL` makes the session cookie `Secure`. Browser history encryption and passkeys require a secure context.
 
 ## Deploy a release
 
-Run the migrations and doctor with the release binary and production environment before it takes traffic:
+Run these commands with production settings, after installing the release and before sending it traffic:
 
 ```shell
 ./halogen-shop migrate --force
 ./halogen-shop halogen:doctor --strict
 ```
 
-`halogen:doctor` reads the production database with the production settings and fails the step on any problem it finds, as [Check a release with `halogen:doctor`](doctor.md) describes. Run the migrations from one server only when you run several.
+Run migrations from one server. [Check a release with `halogen:doctor`](doctor.md) explains how strict mode stops the deployment on findings or inspection errors.
 
-Start the server from the application's directory, or set `APP_BASE_PATH` to that directory:
+Start the server in the application directory, or set `APP_BASE_PATH` to that directory:
 
 ```shell
 ./halogen-shop
 ```
 
-Restart every queue worker with the server. A worker runs the code it was compiled with. Pages that are open when the release starts reload on their next visit, because the panel's Inertia version is the hash of its assets, and a release that changes them changes it.
+Restart queue workers with each deployment so they execute the release's code. If the asset version changes, an open Inertia page reloads on its next visit.
 
-Point the load balancer's health check at the application's `/up`, which answers once the server has started. A readiness probe that should also check the database can read `GET /admin/ready`, a route the panel adds when you ask for it, as [Probe a release before it takes traffic](doctor.md#probe-a-release-before-it-takes-traffic) shows.
+Use `/up` for frequent load-balancer health checks. To inspect the database and storage before admitting traffic, enable the panel's [readiness probe](doctor.md#probe-a-release-before-it-takes-traffic).
 
 ## Run what the panel needs beside the server
 
-| Process | Needed when | Page |
-|---|---|---|
-| A queue worker, `./halogen-shop queue:work` | Password resets and verification emails, queued actions, queued and Excel exports, imports, broadcasts, discussion notifications | [Run queue workers, the scheduler and pruning](workers.md#run-a-queue-worker) |
-| The scheduler, `./halogen-shop schedule:run` every minute | Always: `halogen:prune` deletes stale uploads, expired export files and old log entries | [Schedule `halogen:prune`](workers.md#schedule-halogenprune) |
-| A Reverb server | A panel built with `broadcasting()` | [Run realtime in production](realtime.md) |
+| Process | Purpose |
+|---|---|
+| [Queue worker](workers.md#run-a-queue-worker) | Delivers queued mail, actions, exports, imports, broadcasts and discussion notifications. |
+| [Scheduler and pruning](workers.md#schedule-halogenprune) | Runs `halogen:prune` and workflow maintenance. Invoke `schedule:run` every minute. |
+| Reverb server | Delivers live updates for a panel configured with `broadcasting()`. |
 
-Run the server and the workers under a process manager, such as systemd or your container platform, so each starts with the machine and restarts when it stops.
+Use a process manager or the hosting platform's managed processes to start and restart these services.
 
 ## Serve panels on their own hosts
 
-A panel answers under its path on `APP_URL`'s host unless [`domain`](../panels/multiple-panels.md) mounts it on a host of its own, and a panel with tenant domains answers each tenant on its tenant's host, such as `north.shop.example.com`. Two panels on two hosts may share a path, such as `/` on `admin.example.com` and on `partners.example.com`: each keeps its writes in its own activity log and broadcasts them on channels of its own, which its domain names.
+Use [`Panel::domain`](../panels/multiple-panels.md) to serve a panel on a host of its own. Panels on different hosts can share the same path, including `/`. Their domain-qualified identities separate activity and broadcast channels.
 
-The files of exports name their panel by its URL, so a release that moves a panel to another host or path leaves the download links of earlier exports answering `404`.
+Export directories also identify the panel by its URL. Moving a panel to another host or path leaves earlier export download links answering `404`.
 
 ## Troubleshooting
 
 ### Every user is locked out of the login after a few failures
 
-The application doesn't trust its load balancer, so every request comes from the load balancer's address and shares one throttle. Add the load balancer's networks with `trust_proxies`.
+Check proxy trust. If requests share the load balancer's address, they share its failed-login budget. Add its networks to `trust_proxies`.
 
 ### Emails and notifications link to `http://` or to the wrong host
 
-`APP_URL` is wrong, or the load balancer isn't trusted and the request looks like plain HTTP. Set `APP_URL` to the address users open, and trust the proxy.
+Check the release's `APP_URL` and proxy trust. Generated links need the public host and the correct scheme.
 
 ### A panel's own host answers `400 Bad Request`
 
-The host isn't among the trusted hosts. Add it, with `APP_URL`'s host, to `trust_hosts`.
+Add the panel's host to `trust_hosts`, keeping the application's host in the list too.
 
 ### Every user was logged out after a deploy
 
-The release changed `APP_KEY`. Keep one key per environment for its whole life; each deploy reads the same one.
+Check whether the release replaced `APP_KEY`. Configure all releases and servers to read the same environment key.
 
 ## See also
 
 - Reference: [Production checklist](checklist.md)
-- How-to: [Check a release with `halogen:doctor`](doctor.md)
-- How-to: [Store uploads and files](files.md)
 - Concept: [Security](security.md)
+- Reference: [`Panel`](../panels/index.md)
