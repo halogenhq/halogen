@@ -1,5 +1,6 @@
 import type {
     ActionItem,
+    AiAccessState,
     Form,
     Infolist,
     LiveEndpoint,
@@ -25,9 +26,10 @@ import type {
  * page and the page size, the groups of its records, how many records each tab with a badge keeps, the numbered
  * page that its records are, as Laravel for Rust's `Paginator` sends it without its `data`, when they aren't all the
  * records on one page, whether its search engine found more records than the list reads, and the user's saved views
- * of it with whether they may share theirs.
+ * of it with whether they may share theirs; for a form that places the user's AI access, its state.
  */
 export type SceneProps = {
+    aiAccess?: AiAccessState;
     entryUrls?: Record<string, string>;
     optionLabels?: OptionLabels;
     errors?: Record<string, string>;

@@ -1180,7 +1180,7 @@ pub(crate) fn relation_slug(relationship: &str) -> String {
 }
 
 /// The path segments under a record that its own routes take, which no page of the record may.
-pub(crate) const RESERVED_SLUGS: [&str; 5] = ["edit", "columns", "actions", "relations", "discussion"];
+pub(crate) const RESERVED_SLUGS: [&str; 6] = ["edit", "columns", "actions", "relations", "discussion", "access-tokens"];
 
 /// The pages of a record of the resource `R`, in the order of its sub-navigation, which its
 /// `fn record_sub_navigation(pages: SubNavigation<Self>) -> SubNavigation<Self>` lists:

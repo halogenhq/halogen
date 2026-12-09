@@ -2032,6 +2032,9 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
         }
     });
     let share_views_method = manager.is_none().then(|| crate::saved_view::share_views_method(user));
+    let revoke_ai_access_method = manager
+        .is_none()
+        .then(|| crate::access_token::revoke_ai_access_method(user));
     let activity_methods = manager
         .is_none()
         .then(|| crate::activity_log::resource_methods(user, args.without_activity_log));
@@ -2421,6 +2424,7 @@ pub fn generate(args: Args, mut block: ItemImpl, manager: Option<Manager>) -> sy
 
                 #ability_method
                 #share_views_method
+                #revoke_ai_access_method
                 #activity_methods
                 #discussion_methods
                 #export_method
@@ -5425,6 +5429,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
     };
     let share_views_items = crate::saved_view::share_views_items(policy, user, &view_any);
     let activity_items = crate::activity_log::resource_items(policy, user);
+    let revoke_ai_access_items = crate::access_token::revoke_ai_access_items(policy, user);
     let discussion_items = args
         .discussions
         .then(|| crate::discussion::resource_items(policy, user));
@@ -5551,6 +5556,7 @@ fn resource_mode(args: &Args, context: &Context, narrow: &TokenStream) -> Mode {
 
         #share_views_items
         #activity_items
+        #revoke_ai_access_items
         #discussion_items
 
         /// A policy method that takes no record, or the default that stands for a missing one.
