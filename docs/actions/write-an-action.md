@@ -1,6 +1,6 @@
 ---
 title: Write an action
-description: Generate a typed action that runs on one record, give it a policy check, a confirmation and a toast, and list it in a resource's rows.
+description: Build a record action with a policy check, confirmation, model write and result, then register and test it.
 type: how-to
 related:
   - actions/placing-actions
@@ -13,9 +13,9 @@ prerequisites:
 filament: Action
 ---
 
-Give the team a button that does one piece of work on one record, such as cancelling an order that hasn't shipped, behind a policy check and with a toast that confirms it.
+Give the team a **Cancel order** button that checks the order policy, asks for confirmation and reports the result.
 
-Before you start: [Actions](index.md) explains the kinds of action and where each one runs.
+Before you start: read [Actions](index.md) for the action kinds and their placements.
 
 ## Generate the action
 
@@ -23,20 +23,20 @@ Before you start: [Actions](index.md) explains the kinds of action and where eac
 laravel make:halogen-action CancelOrder --resource OrderResource
 ```
 
-The command writes `src/admin/actions/cancel_order.rs` and adds it to `src/admin/actions/mod.rs`, then writes `tests/cancel_order_action.rs`, a test that runs the action on an order. It prints the line that lists the action on the resource, which you add yourself. Its generated `authorize` asks the resource's policy for `update`.
+The generator writes the action in `src/admin/actions/cancel_order.rs`, registers its module and creates `tests/cancel_order_action.rs`. Its `authorize` calls the resource policy's `update`. The command prints the resource registration line for you to add.
 
-| Flag | Writes |
+| Flag | Generates |
 |---|---|
-| `--resource OrderResource` | A record action of the resource, for its rows |
-| `--resource OrderResource --bulk` | A [bulk action](bulk-actions.md), for the list's selection |
-| `--page` with the page's type | A [page action](placing-actions.md#on-a-page-or-a-dashboard), for a schema page's or a custom page's header, whose `authorize` asks the page's own authorization |
-| `--input` | An input struct with one field, for the action's [modal](modals.md) to collect |
+| `--resource OrderResource` | A record action |
+| `--resource OrderResource --bulk` | A [bulk action](bulk-actions.md) |
+| `--page PageType` | A [page action](placing-actions.md#on-a-page-or-a-dashboard) authorized through that page |
+| `--input` | An input struct with one field for a [modal](modals.md) |
 
-The [console commands](../reference/commands.md) page lists every generator.
+See [Console commands](../reference/commands.md) for the generators.
 
 ## Write what it does
 
-An order that hasn't left the warehouse can be called off. The action shows on open orders alone, asks the user to confirm, and writes the new status through the model:
+Cancel an open order through the model's update builder:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -85,18 +85,22 @@ impl Action<OrderResource> for CancelOrder {
 # fn main() {}
 ```
 
-`Action<OrderResource>` asks for one type and three functions:
+The implementation declares `type Input` and three functions:
 
-- `type Input` is what the action's modal collects: a struct that derives `halogen::Input`, or `()` for an action that asks for nothing, as here. [Ask for input in a modal](modals.md) adds one.
-- `definition` receives the action's definition and returns it with its options set, as a resource's `form` builds on its form. Its closures read the typed record: in `visible`, `order` is an `Order`. Every option is in the [reference](reference.md#actiondefinition).
-- `authorize` decides whether the user may run the action on a record, usually through a policy method. A policy method that returns `bool` converts into an `Access` with `.into()`; one that returns `Access` carries the message a denied user reads.
-- `handle` does the work and returns the [result](results.md) the user sees. It writes through the model, so the model's hooks and events run.
+| Item | Responsibility |
+|---|---|
+| `Input` | The modal's typed values, or `()` when there are no fields |
+| `definition` | The trigger, modal and record conditions; see the [definition reference](reference.md#actiondefinition) |
+| `authorize` | Whether this user may run the action on this order |
+| `handle` | The write and the [result](results.md) shown afterward |
 
-The label comes from the type's name, **Cancel order**, and so does the modal's heading, which adds the record's title: **Cancel order “10263”**. `label("..")` sets another.
+A policy's `bool` converts to `Access` with `.into()`. Returning `Access` directly also carries a denial message. Model writes run the model's hooks and events.
+
+The type supplies the label **Cancel order**. A record modal adds its title, such as **Cancel order “10263”**. Set `label` to choose different wording, or [add an input](modals.md) when the action needs fields.
 
 ## List it on the resource
 
-The resource lists its rows' actions in `record_actions`. Shop's orders show **Mark as shipped** inline and keep the rest in the row's menu, so **Cancel order** joins Edit and Delete there:
+Place the action in the row menu beside Edit and Delete:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -133,25 +137,25 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-Inside `#[halogen::resource] impl OrderResource`, the function takes and returns `Actions<Self>`. A resource that declares `record_actions` replaces the default Edit and Delete whole, so it lists them when it keeps them. An action of another resource doesn't compile there. [Place actions on pages](placing-actions.md) covers the headers, the toolbar and the other places.
+In `#[halogen::resource] impl OrderResource`, this function takes and returns `Actions<Self>`. Declaring `record_actions` replaces the default list, so include each built-in action you want to retain. The compiler rejects actions belonging to another resource. [Place actions on pages](placing-actions.md) covers other placements.
 
-## What a run checks
+## Check what a run accepts [#what-a-run-checks]
 
-A click posts to `/admin/orders/10263/actions/cancel-order`. The run takes these steps, in order, and stops at the first that fails:
+A click posts to `/admin/orders/10263/actions/cancel-order`. The endpoint checks the request in this order:
 
-1. It finds the record within the resource's [query scope](../resources/scoping.md), and answers `404` for a key outside it.
-2. It checks that the record offers the action to this user: `authorize` allows it, `visible` doesn't hide it and `disabled` doesn't disable it. Otherwise it answers `403`, with the denial's message when `authorize` gives one.
-3. It asks for a [password confirmation](confirmation.md#ask-for-the-password-first) when the action requires one, then counts the run against the action's [rate limit](rate-limits.md).
-4. It validates the modal's input and answers `422` on each invalid field.
-5. It decodes the input and calls `handle`.
+1. Find the record inside the resource's [query scope](../resources/scoping.md); an unavailable key returns `404`.
+2. Require `authorize`, `visible` and `disabled` to permit the action; a refusal returns `403` and carries the policy's message when supplied.
+3. Require [password confirmation](confirmation.md#ask-for-the-password-first), then apply the [rate limit](rate-limits.md).
+4. Validate modal fields; invalid values return `422` with field errors.
+5. Decode the input and call `handle`.
 
-On a panel that wraps its writes in transactions, the run reads the record again inside its transaction, locks it and authorizes it a second time, so the action works on the record as every earlier run left it. An error from `handle` rolls the transaction back, and a client error such as `laravel::abort_with(409, "..")` reaches the user as a danger toast with its message. A run that succeeds dispatches `halogen::events::ActionRan` with the changes it made to the form's columns. [The life of a write](../core-concepts/writes.md) covers the transaction and the events.
+With panel write transactions enabled, the run reloads and locks the record inside its transaction and authorizes it again. An error from `handle` rolls back that transaction. A client error such as `laravel::abort_with(409, "..")` becomes a danger toast. Successful runs dispatch `halogen::events::ActionRan` with changes to the form's columns; [The life of a write](../core-concepts/writes.md) explains these events.
 
-The page shows the action only where step 2 would pass, so these refusals meet requests that the page never sends. A user whom the policy refuses doesn't see the action at all, unless the action [shows the denial](confirmation.md#show-what-a-denied-user-may-not-do).
+The page applies the action's access checks when displaying it. Denied actions are hidden unless configured to [show the denial](confirmation.md#show-what-a-denied-user-may-not-do).
 
 ## Serve several resources of one model
 
-An action can serve every resource of its model, such as the orders list of the panel and the orders of a customer in another panel. Implement it for any resource whose model is `Order`:
+Implement the action generically when several resources use `Order` and the same user type:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
 # use app::*;
@@ -188,11 +192,11 @@ impl<R: ModelResource<Model = Order, User = User>> Action<R> for CancelOrder {
 # fn main() {}
 ```
 
-Each resource still lists the action where its pages need it, and a test names the resource it runs through: `call_action::<OrderResource, CancelOrder>(..)`. [Run several panels](../panels/multiple-panels.md) shows one action listed differently in each panel.
+Each resource registers the action separately. Tests select the implementation with `call_action::<OrderResource, CancelOrder>(..)`. [Run several panels](../panels/multiple-panels.md) shows how placements can differ between panels.
 
 ## Test it
 
-The generated test runs the action through the panel's endpoint, as the page would, and reads the toast. For Shop's `MarkAsShipped`:
+Run an action through its endpoint and assert on the resulting page. This test ships an order with Shop's `MarkAsShipped`:
 
 ```rust,no_run,test_harness {title="tests/mark_as_shipped_action.rs"}
 use app::admin::actions::MarkAsShipped;
@@ -222,7 +226,7 @@ async fn staff_ship_an_open_order(app: Application) -> laravel::Result<()> {
 }
 ```
 
-The key is the record's route key, the number for an order. [Test actions](../testing/actions.md) covers denials, modals, halts and every other kind of action.
+Use the model's route key: an order's number. [Test actions](../testing/actions.md) covers denials, modal validation, halts and other results.
 
 ## See also
 

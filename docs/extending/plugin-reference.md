@@ -1,6 +1,6 @@
 ---
 title: Plugin
-description: The Plugin trait, its configuration section, routes, stylesheets and boot hook, plugins of any panel, and every check the panel's boot runs on a plugin.
+description: The Plugin trait, configuration, registration, startup hooks, routes, assets, tenancy and conformance checks.
 type: reference
 related:
   - extending/build-a-plugin
@@ -13,7 +13,23 @@ prerequisites:
 filament: Plugin
 ---
 
-`halogen::Plugin` is a type that adds resources, pages, navigation items, render hooks, routes and asset modules to a panel under one ID, checked when the panel boots.
+`Plugin` groups panel registrations under an ID and schema version, with configuration and an optional startup hook.
+
+## The trait
+
+`Plugin<U, P = Admin>` applies to user type `U` and panel ID `P`.
+
+| Item | Kind | What it is |
+|---|---|---|
+| [`ID`](#id) | `&'static str` | The plugin's ID, unique among the panel's plugins |
+| [`SCHEMA`](#schema) | `u32` | The schema version that the plugin's bundle was built for |
+| [`Config`](#config) | type | The plugin's config section |
+| [`register`](#register) | `fn(&self, Panel<U, P>, &Config) -> Panel<U, P>` | Adds to the panel |
+| [`boot`](#boot) | `async fn(&self, &Panel<U, P>, &Config) -> laravel::Result<()>` | Runs once the application boots; does nothing unless you write it |
+
+The trait requires `Send + Sync + 'static`; `Config` requires `Default + Send + Sync + 'static`. `Panel::plugin` additionally requires `Default` to construct the plugin.
+
+Here a plugin reads a storefront URL and adds a navigation link:
 
 ```rust,standalone_crate {title="src/admin/plugins/catalog_links.rs"}
 # use app::*;
@@ -56,33 +72,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-[Build a plugin](build-a-plugin.md) builds a whole one for Shop.
-
-## The trait
-
-`Plugin<U, P = Admin>` is a plugin of the panels `P` whose users are `U`. `Plugin<User>` is a plugin of the admin panel.
-
-| Item | Kind | What it is |
-|---|---|---|
-| [`ID`](#id) | `&'static str` | The plugin's ID, unique among the panel's plugins |
-| [`SCHEMA`](#schema) | `u32` | The schema version that the plugin's bundle was built for |
-| [`Config`](#config) | type | The plugin's config section |
-| [`register`](#register) | `fn(&self, Panel<U, P>, &Config) -> Panel<U, P>` | Adds to the panel |
-| [`boot`](#boot) | `async fn(&self, &Panel<U, P>, &Config) -> laravel::Result<()>` | Runs once the application boots; does nothing unless you write it |
-
-`Panel::plugin` also requires `Default`, which the panel builds the plugin with. The trait requires `Send + Sync + 'static`, and `Config` requires `Default + Send + Sync + 'static`. The panel constructs the plugin with `Default`; pass deploy settings through its config section.
-
 ### `ID`
 
-A plain name such as `stock-alerts`. Two plugins of a panel with the same ID fail its boot, and so does one plugin added twice. Use it as the namespace of the plugin's embedded asset module and as the prefix of its custom elements' tags.
+The ID identifies the plugin within a panel. Adding one plugin twice or giving two plugins the same ID fails boot. A descriptive ID such as `stock-alerts` also works as the embedded asset namespace and custom-element tag prefix.
 
 ### `SCHEMA`
 
-The version of the schema that the plugin's prebuilt bundle was built for, as a literal such as `1`: the version of the `@halogenhq/core` that built it. Each of the plugin's asset modules lists the same version with [`AssetModule::schema`](asset-modules.md#schema). The boot refuses the plugin when its `SCHEMA` isn't this Halogen's `halogen::schema::VERSION`, and when a module lists another version or none, so a bundle built before a schema change never draws a page. A plugin without asset modules still declares it.
+Declare the schema version implemented by the plugin's prebuilt assets, such as `1`. Each module must declare the same number through [`AssetModule::schema`](asset-modules.md#schema). Boot rejects a mismatch with `halogen::schema::VERSION`, a conflicting module version or a missing module version. Plugins without modules still declare `SCHEMA`.
 
 ### `Config`
 
-The plugin's settings, a struct that derives `laravel::config::Section`, with each field reading an environment variable:
+Use a config section for deployment settings:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 use laravel::config::Section;
@@ -95,21 +95,19 @@ pub struct StockAlertsConfig {
 # fn main() {}
 ```
 
-- A plugin in the application's crate has its section discovered with the application's own sections.
-- A plugin crate discovers its section in its service provider's `config`, with `config.discover(env!("CARGO_CRATE_NAME"), env)`, and the application adds that provider. [Publish a plugin](publish-a-plugin.md#discover-the-plugins-settings) shows it.
-- A plugin without settings sets `type Config = ()` and needs no section.
+Application config discovery finds sections in the application's crate. A plugin library discovers its sections through its service provider; [Discover the plugin's settings](publish-a-plugin.md#discover-the-plugins-settings) shows the implementation. Use `type Config = ()` when no settings are needed.
 
-`register` and `boot` receive the section. A handler of the plugin's takes it as a `Section<StockAlertsConfig>` argument, and other code reads it with `laravel::config().section::<StockAlertsConfig>()`. A plugin whose section isn't set fails the boot; [Configuration](../reference/configuration.md) covers sections in general.
+`register` and `boot` receive the configured section. Handlers can extract `Section<StockAlertsConfig>`, and other application code can read `laravel::config().section::<StockAlertsConfig>()`. A missing required section fails startup. See [Configuration](../reference/configuration.md) for section handling.
 
 ### `register`
 
-Adds what the plugin brings to the panel, with the panel's own builder methods, and returns the panel. Anything a panel takes, a plugin may add: resources, schema and custom pages, navigation items and groups, render hooks, routes, asset modules, stylesheets, and other plugins.
+Return the panel with the plugin's additions. The same builder supports resources, pages, navigation, hooks, routes, stylesheets, modules and other plugins.
 
-Once the application's configuration is final, the panel registers its plugins in the order they were added, handing each its section. A plugin may add another plugin, which registers after it. What a plugin adds is the panel's like anything else: its resources and pages may join one of the application's [clusters](../panels/clusters.md), and its resources take part in [global search](../resources/global-search.md) and the boot's checks.
+Registration runs after application configuration is finalized, in plugin insertion order. Plugins added during registration join the registration queue. Their resources participate in the panel's [clusters](../panels/clusters.md), [global search](../resources/global-search.md) and ordinary checks.
 
 ### `boot`
 
-Runs once the application boots, after the panel's boot check passed, with the panel as its plugins made it and the plugin's section. Check a setting that no type can, or warm a cache that the plugin's pages read. An error stops the application's startup.
+Validate runtime settings or initialize data after the panel's checks pass:
 
 ```rust,standalone_crate {title="src/admin/plugins/stock_alerts.rs"}
 # use app::*;
@@ -144,26 +142,26 @@ impl Plugin<User> for StockAlerts {
 # fn main() {}
 ```
 
-`Panel::boot_using(|panel| ..)` does the same for the application, after the plugins booted.
+An error stops startup. This hook receives the completed panel and plugin config. `Panel::boot_using` runs the application's startup callback after plugin boot hooks.
 
 ## Adding a plugin
 
-`Panel::plugin::<P>()` adds the plugin. The panel builds it with `Default`.
-
-A plugin is bound to the panel it is added to, so in a panel with its own ID, `.plugin` comes after `.id::<W>()`. The other order fails the boot:
+Call `Panel::plugin::<P>()` after selecting the panel ID with `.id::<W>()`. Plugins bind to the ID present when they are added. Selecting an ID afterward fails boot:
 
 ```text
 `.id::<Write>()` comes right after `Panel::new`, but its plugins came before it, bound to the panel `admin`: call `.id` first
 ```
 
-## Routes
+Each panel constructs and registers its own plugin instance.
 
-A plugin's endpoints mount under the panel's path, behind its middleware stack: the session, the locale, Inertia, the CSRF check and the Content Security Policy.
+## Routes
 
 | Method | Mounts the routes for |
 |---|---|
 | `Panel::routes(\|route\| ..)` | Guests and users alike |
 | `Panel::authenticated_routes(\|route\| ..)` | The panel's logged-in users, behind its access rule as its pages are: a guest goes to the login page, and a user whom the panel refuses gets a `403` |
+
+Both builders mount under the panel path with its session, locale, Inertia, CSRF and Content Security Policy middleware. For example:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -184,7 +182,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A route answers ahead of the resources' `/{resource}`, so its fixed path wins over a resource's slug. In a panel with [tenants](../panels/tenancy.md), both kinds stay at the panel's own path, outside every tenant: no tenant is identified there, and a tenant-owned resource reaches none of its records. A page of the panel, which answers under the tenant, is what reads a tenant's records.
+Fixed plugin routes precede resource slug routes. In a [tenant panel](../panels/tenancy.md), these routes stay outside the tenant group and identify no tenant. Use a page under the tenant for tenant-owned records. Handlers must authorize any operation beyond panel access themselves.
 
 ## Stylesheets
 
@@ -193,11 +191,13 @@ A route answers ahead of the resources' `/{resource}`, so its fixed path wins ov
 | `AssetModule::stylesheets([..])` | Stylesheets with a module: paths in the bundle for an embedded module, such as `stock-alerts.css`, or public paths and external URLs for an application's module |
 | `Panel::stylesheet(url)` | A stylesheet on every page: a path of the public directory, such as `/build/print.css`, or a URL on another origin, such as a web font's |
 
-Both link after Halogen's own stylesheet. Cascade layers and specificity still decide which rule wins. Public and embedded files load at their content hashes, which join the panel's Inertia version. Stylesheets on another origin keep their supplied URLs; their contents aren't hashed or included in that version. The panel fails to boot when a file is missing, or when the panel's [Content Security Policy](../production/csp.md) doesn't allow another origin in `style-src`.
+Stylesheets follow the main panel stylesheet, subject to CSS layers and specificity. Local public and embedded files load at content hashes that contribute to Inertia's version. External URLs retain their URLs and don't contribute a content hash.
+
+Startup checks reject missing local files and external origins absent from `style-src` in the [Content Security Policy](../production/csp.md).
 
 ## A plugin of any panel
 
-`Plugin<User>` installs in the admin panel alone. A plugin of another panel implements `Plugin<User, Write>`, and a plugin of any panel implements it for every `P: PanelId`, and for every user type when it ships as a crate:
+Implement `Plugin<User, Write>` for a specific panel, or parameterize the implementation for every panel and user type:
 
 ```rust,standalone_crate {title="src/lib.rs"}
 use halogen::{Icon, NavigationItem, Panel, PanelId, Plugin};
@@ -225,25 +225,23 @@ impl<U: Authenticatable + Serialize, P: PanelId> Plugin<U, P> for StatusLink {
 # fn main() {}
 ```
 
-Each panel that adds the plugin registers it on its own, with its section, its routes and its boot. A plugin that differs by panel reads which one it registers in from its type parameter, or from the request with `halogen::is_panel::<Write>()` (see [Multiple panels](../panels/multiple-panels.md)).
+A plugin can distinguish panel types with its type parameter or read the request's panel through `halogen::is_panel::<Write>()`. [Multiple panels](../panels/multiple-panels.md) covers panel identity.
 
 ## Tenants
 
-In a panel with [tenants](../panels/tenancy.md), each resource that a plugin adds says whose its records are, as the application's own resources do: `tenant = ..` with its ownership relationship for the records of one tenant, or `without_tenant_scope` for records that every tenant shares. A resource that declares neither fails the boot, naming it:
+Resources added to a [tenant panel](../panels/tenancy.md) must declare ownership through `tenant` and `tenant_ownership_relationship`, or sharing through `without_tenant_scope`. An undeclared resource fails boot:
 
 ```text
 the `low-stock` resource doesn't say whose its records are, in a panel whose tenants are `Store`: own them with `tenant = Store, tenant_ownership_relationship = ..`, or share them between every tenant with `without_tenant_scope`
 ```
 
-A plugin crate can't know an application's tenants, so it shares its records with `without_tenant_scope`, or keeps them in a [record store](../resources/record-stores.md) that reads the request's tenant itself.
+A generic plugin can share records explicitly, or use a [record store](../resources/record-stores.md) that handles the request's tenant. The consuming application's panel supplies the tenant configuration for owned resources.
 
 ## Write events
 
-Beyond the panel's builder, a plugin may listen to the panel's [write events](../core-concepts/writes.md), which every resource's writes dispatch. An `at_dispatch` listener runs inside the transaction of the save, so what it writes commits or rolls back with the record, and in a panel with tenants it reads the request's tenant with `halogen::tenancy::key`.
+Plugins can listen to [write events](../core-concepts/writes.md). An `at_dispatch` listener runs inside the save transaction, so its writes commit or roll back with the record. Read the request's tenant with `halogen::tenancy::key` when needed.
 
 ## What the boot checks
-
-A plugin is code that the application didn't write, so the panel checks it while booting, and refuses to start with a problem that names the plugin when:
 
 | Check | The problem begins |
 |---|---|
@@ -260,11 +258,13 @@ A plugin is code that the application didn't write, so the panel checks it while
 | One of its resources says nothing of whose its records are, in a panel with tenants | ``the `low-stock` resource doesn't say whose its records are`` |
 | Something it adds fails its own check | ``the `stock-alerts` plugin: `` followed by that check's problem |
 
-Each message goes on to say how to fix it, and the panel reports every problem at once, under the panel's path. [Boot checks and errors](../reference/boot-errors.md) lists them in full. A plugin with no components of its own, built from resources, schema pages, navigation items and render hooks of the schema, passes on every renderer. Its `boot` runs after these checks pass.
+The panel collects problems into one report, identifying the panel path and plugin where applicable. [Boot checks and errors](../reference/boot-errors.md) gives the full messages and fixes. Plugin `boot` hooks run after structural and deployment checks pass.
 
 ## Testing
 
-`halogen::testing::assert_plugin_conforms::<User, StockAlerts, React>()` registers the plugin on a panel of its own, without tenants, drawn by the renderer that it names, with the plugin's default config section. It runs `Panel::check`; it doesn't call the plugin's async `boot` or check public files on disk. It also checks that the schema of each of the plugin's resources and render hooks reads back as the types that the renderer is generated from. A plugin of another panel, or one whose resources a tenant owns, is checked by the boot of the application's own panel, which the `panel_boots` test runs. [Test plugins, stores and renderers](../testing/extensions.md) has both.
+`assert_plugin_conforms::<User, StockAlerts, React>()` creates a standalone admin panel without tenants, using the plugin's default config. It runs `Panel::check` and verifies resource and hook schema round trips.
+
+The helper doesn't execute async `boot` or check public files on disk. Check those through application startup. A different panel ID or tenant-owned resources also need the application's configured panel. [Test plugins, stores and renderers](../testing/extensions.md) shows both approaches.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: Add the in-panel assistant
-description: Add a chat to the panel that runs on your own AI provider and acts through the MCP tools as the user, asking before writes.
+description: Configure an in-panel assistant with your provider, explicit context sharing, write approvals, application views and per-user usage limits.
 type: how-to
 related:
   - ai-and-apis/mcp-server
@@ -12,13 +12,13 @@ prerequisites:
 roadmap: [P56]
 ---
 
-Give the shop's team a chat beside every page: "which orders from Canada are still pending?" answers with the orders table, and "ship the three oldest" asks for approval before it runs.
+Give Shop's team an in-panel chat that reads records, displays application controls and asks for approval before writing.
 
-Before you start: the assistant calls the [MCP server's tools](mcp-tools.md) in the process, so each resource's `McpAccess` decides what it reaches. Use the resource exposure in [Serve an MCP server](mcp-server.md#choose-what-each-resource-exposes) to allow the order actions.
+Before you start: [AI and APIs](index.md) explains access. Configure resource exposure before enabling assistant writes.
 
-## Turn it on with your provider
+## Configure your provider
 
-`Panel::assistant(Assistant::new())` adds the assistant, which answers on the AI provider and model your configuration names, with your own key:
+Add `Panel::assistant(Assistant::new())` to the panel and configure the provider, model and key:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
@@ -44,80 +44,84 @@ HALOGEN_ASSISTANT_MODEL=<model-id>
 HALOGEN_ASSISTANT_KEY=sk-ant-...
 ```
 
-Set `HALOGEN_ASSISTANT_MODEL` to a model ID available to your provider account. `HALOGEN_ASSISTANT_PROVIDER` takes `anthropic`, `openai`, `gemini`, `mistral`, `ollama` or `openai-compatible`, and `HALOGEN_ASSISTANT_URL` points at a self-hosted or compatible endpoint. Without a provider and a key, the assistant's route and button don't exist, so an application can ship the call and leave the assistant off where no key is set. Halogen ships no key, no proxy and no service of its own: the provider is yours, and so is its bill.
+Choose a model ID available to your provider account. Provider values are `anthropic`, `openai`, `gemini`, `mistral`, `ollama` and `openai-compatible`. Set `HALOGEN_ASSISTANT_URL` for a self-hosted or compatible endpoint. Without a provider and key, the assistant has neither a route nor a button.
 
-In a panel with [tenants](../panels/tenancy.md), `Assistant::provider_using(|tenant| ..)` chooses the provider per tenant, so each store can bring its own key.
+Your application supplies the provider account and pays for its usage. In a panel with [tenants](../panels/tenancy.md), `Assistant::provider_using(|tenant| ..)` selects the provider per tenant.
 
-## Keep the conversations
+## Store conversations
 
-`laravel halogen:install --assistant` writes the conversations' model, marked `#[halogen::conversation(user = User)]`, and the migration of its table, `halogen_conversations`: a ULID, the user, a title, the messages as JSON, and timestamps. A conversation is its owner's alone; nobody else reads it, an admin included. `Assistant::retention` sets how long they stay, and `halogen:prune` deletes older ones.
+Run `laravel halogen:install --assistant` to generate a model marked `#[halogen::conversation(user = User)]` and the `halogen_conversations` migration. The table holds a ULID, owner, title, messages as JSON and timestamps.
 
-## Open the assistant
+Only the owner can read a conversation, including when another user is an admin. Configure `Assistant::retention` to set its lifetime; `halogen:prune` deletes conversations outside that period.
 
-A button in the top bar, and **Ask the assistant** in the [command palette](../panels/command-palette.md), open the chat in a sheet beside the page, full screen on a phone. It keeps the conversation as you move between pages, and lists your past ones. A page that never opens it doesn't load its code.
+## Open the chat and approve writes
 
-Each reply streams in. Text is rendered as sanitized Markdown. Each tool call shows as a collapsed step, **Listed 12 orders**, which expands to its arguments and result. New messages are announced to screen readers, focus stays in the composer, and **Stop** ends a reply while it streams.
+Use the top-bar button or **Ask the assistant** in the [command palette](../panels/command-palette.md). The chat opens beside the page, or full screen on a phone. Its conversation persists across page visits, and past conversations appear in its history. Opening the assistant loads its code.
 
-## Know what it may do
+Replies stream as sanitized Markdown. Tool steps expand to show their arguments and results. Screen readers receive message announcements, focus stays in the composer, and **Stop** interrupts a streaming reply.
 
-The assistant calls the MCP server's tools in the process, as the signed-in user, with every scope: `read`, `write`, `delete` and `actions`. So the resources' `McpAccess` and the user's policies decide, exactly as for an AI client. A member of the staff can ask it to ship orders, which `OrderResource`'s `McpAccess` opens, and can't have it read customers, whose `McpAccess` is `none()`.
+The assistant uses [resource exposure](mcp-server.md#choose-what-each-resource-exposes) and calls the [MCP tools](mcp-tools.md) in the process as the signed-in user, with `read`, `write`, `delete` and `actions`. Each call still needs resource exposure and policy permission. A message takes at most 10 steps. Every write presents a confirmation naming its records, operation and input; changing the proposal requires another approval. Signed confirmation cannot override authorization or a stale version.
 
-A message runs at most 10 steps. Each write asks for approval first: the chat shows the panel's own confirmation modal, naming the action, its records and its input, and runs only those arguments once you approve. A changed proposal asks again, and an approval never overrides a policy or a stale version. Each write is logged with its origin: the order's timeline reads **Sam Rivera via the assistant**.
+Writes carry origin `Assistant`, so an order's timeline can show **Sam Rivera via the assistant**.
 
-## Share context
+## Share context with the provider
 
-The composer shows what you may share as chips: the current page, the open record, the list's selection, and the open form's unsaved input. Each is off until you turn it on, or use **Ask about this** on a page, a record or a selection. Nothing else of the page reaches the provider.
+Context chips let you share the current page, open record, selected records or unsaved form input. They start off. Turn one on, or use **Ask about this** on the relevant page, record or selection.
 
-A shared record or selection travels as a reference, never as rows. The server reloads it through the tools' reads, as you, so a reference you can't read is dropped with a notice. Only unsaved input travels as values, inside the block marked as untrusted data.
+Records and selections travel as references. The server reloads them through authorized reads and drops inaccessible references with a notice. Unsaved form input travels as values marked as untrusted data.
 
-What you share stays the conversation's as you move on: share five pending orders, open Products, and "ship them" still names those five. Permissions are checked again at each call, so moving to another page grants nothing.
+Shared targets remain attached to the conversation across visits. If you share five orders and then open Products, a request to ship them still targets those orders. Each tool call rechecks permission.
 
-## Show tables and widgets in the chat
+The provider receives Halogen's instructions, reachable resource descriptions, your messages, explicitly shared context and tool results. Record content and shared values are marked as data. Other users' conversations remain private.
 
-The chat renders tables and widgets declared by your application. Its rendering tools accept these parts:
+## Display tables and widgets
 
-- **Tables.** `render-table` names a resource and, from its table's own whitelists, filters, search, sort, group and columns. The server fetches the rows through the table's scoped query for you, and the table in the chat pages, sorts and filters with no further call to the model.
-- **Widgets.** `Assistant::widgets([..])` lists the [widgets](../dashboards-and-widgets/index.md) the chat may show, and `render-widget` names one with its typed filters, validated on the server. A widget not listed, or filters outside its schema, is a tool error. "Show weekly revenue" can display Shop's `RevenuePerWeek` widget. Its declared filters determine what the assistant may request.
-- **Prepared data.** `render-data` shows rows or figures that the model computed in the same table and stat components, labelled as prepared by the assistant, with no live link and no actions.
+The assistant can render application components inside the conversation:
+
+| Tool | Input and result |
+|---|---|
+| `render-table` | A resource and its declared filters, search, sort, group and columns; rows come from its scoped query |
+| `render-widget` | A widget allowed by `Assistant::widgets([..])` with validated typed filters |
+| `render-data` | Model-prepared rows or figures, labelled as prepared by the assistant, without live updates or actions |
+
+A rendered table pages, sorts and filters through `{panel}/assistant/views/{id}` without another model turn. The ID is a signed, user-bound handle on table state. Widget names outside the allowlist and invalid filters return tool errors. Shop's `RevenuePerWeek` can answer a request for weekly revenue when allowed as a [widget](../dashboards-and-widgets/index.md).
 
 ## Open a composed screen
 
-Ask for a screen such as "weekly revenue beside pending orders". The assistant composes it from Halogen's catalog and offers **Open as screen**. The preview opens at `/admin/screens/preview`; a saved screen opens at `/admin/screens/{id}`. **Refresh** resolves it again, **Save** keeps it, **Share with the team** makes it available to colleagues, and **Pin to navigation** lists it under **My screens**.
+Ask for a screen such as weekly revenue beside pending orders, then choose **Open as screen**. The preview is `{panel}/screens/preview`, and saved screens use `{panel}/screens/{id}`. **Refresh** resolves the queries; **Save** keeps the composition; **Share with the team** makes it available to colleagues; **Pin to navigation** adds it under **My screens**.
 
-A screen stores its composition, never its result data. Each visit resolves its queries for the viewer, through their credential's scopes, the resources' `McpAccess`, their query scopes and their policies. Sharing Olivia's screen with Sam doesn't share Olivia's access. A part that names a removed resource, column or widget shows a notice in its place.
+A composition contains a title and a tree from a closed catalog:
 
-The composition has a title and a tree drawn from this closed catalog:
-
-| Part | Describes |
+| Part | Declares |
 |---|---|
-| `Grid`, `Section`, `Tabs` | The arrangement of the screen's parts |
-| `Stat` | A count, sum, average, minimum or maximum over a resource's declared numeric columns |
-| `Chart` | A line, bar, area or pie chart, grouped by a date bucket, enum or relationship column |
-| `RecordTable` | A resource, a subset of its table columns, filters, sort and page size |
-| `RecordView` | A resource, a record key and a subset of its infolist entries |
-| `Markdown` | Sanitized text without raw HTML, with links only inside the panel |
+| `Grid`, `Section`, `Tabs` | Layout |
+| `Stat` | A resource count or a numeric column's sum, average, minimum or maximum |
+| `Chart` | Line, bar, area or pie presentation, with an aggregate and grouping |
+| `RecordTable` | A resource, selected table columns, filters, sort and page size |
+| `RecordView` | A resource, key and selected infolist entries |
+| `Markdown` | Sanitized text, without raw HTML, linking only inside the panel |
 
-Date buckets are day, week, month or year. The model supplies queries, not rows, computed figures or arbitrary URLs. The server checks the composition against its JSON Schema, then resolves every named resource, field, filter, aggregate and action for the viewer. A column excluded with `without_fields` is refused. A sum of a text column fails with the JSON path of the invalid part, so the model can correct it.
+Stats and charts can filter a resource and group by an enum, relationship or date column. Date buckets are day, week, month and year. The model supplies queries rather than computed values, rows or arbitrary URLs.
 
-This differs from `render-data`, whose figures are prepared by the assistant and labelled that way. A composed stat or chart reads the application's records again whenever it resolves. Tables, infolists and widgets use the same renderer as declared pages, with the panel's theme and access checks.
+The server validates the JSON Schema and resolves every named resource, column, filter, aggregate and action for the viewer. Inaccessible names, `without_fields` columns and incompatible aggregates return errors at their JSON paths. For example, a sum over a text column is invalid.
 
-[The MCP tools reference](mcp-tools.md#render-view) describes `render-view` and the interactive views that AI clients display.
+Saved screens store compositions rather than result data. Every visit resolves under that viewer's scopes, resource exposure, query scope and policies. A missing declared part shows a notice. The panel's renderer supplies the same tables, infolists, widgets and theme used on declared pages. The [`render-view` reference](mcp-tools.md#render-view) covers external clients and MCP App views.
 
-## Suggest edits to a form
+## Suggest form values
 
-On an edit page whose form you've shared, `suggest-edits` proposes values for its fields. Each shows as a change on its field with **Accept** and **Dismiss**, one by one or all at once, checked against the field's schema and your access to it. Accepting writes the value into the form's draft, not the record: a field you changed after the suggestion keeps your value, and the record changes only when you save, through the normal update and its version check.
+On a shared edit form, `suggest-edits` proposes values checked against field schemas and access. **Accept** and **Dismiss** apply to individual suggestions or the full proposal. Acceptance updates the form draft. A field edited after the suggestion keeps the user's value.
 
-"Tighten this product's description" fills the description with a suggestion, you accept it, and the product changes when you press **Save**.
+For example, ask the assistant to tighten a product description and accept the proposed text. The record changes only when you choose **Save**, through the resource's update and version check.
 
 ## Ask the assistant in a discussion
 
-In a [discussion](../realtime-and-collaboration/discussions.md), mention the assistant, or turn on **Ask the assistant** in the composer, which shows that the message goes to it before you send. It receives your message and the earlier messages of the thread that you may read, and acts as you, never with another participant's permissions.
+Mention the assistant in a [discussion](../realtime-and-collaboration/discussions.md), or enable **Ask the assistant** in its composer. Before sending, the composer shows that the message goes to the assistant. It receives your message and the thread's earlier messages you can read, and acts with your permissions.
 
-A reply it posts in the discussion uses only what the discussion's readers may read: the record's View projection by default, with `Discussion::agent_reads(..)` adding the reads your application permits. A table it posts resolves for each reader, so each sees only the rows their own scope allows. Anything beyond that, it answers privately in your own sheet.
+A public reply uses reads permitted to the discussion's audience: the record's View projection by default, plus `Discussion::agent_reads(..)`. A posted table resolves separately for each reader. Information outside that audience's access is answered privately in your sheet.
 
-## Limit cost and abuse
+## Set usage limits
 
-`Assistant::rate_limit` limits messages per user, and `Assistant::daily_token_budget` caps each user's tokens per day, counted from the usage the provider reports. Over either, the reply ends with a message that says so, and the provider isn't called again until the limit resets:
+Limit messages per user, daily provider tokens and conversation retention:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use std::time::Duration;
@@ -133,29 +137,25 @@ Panel::new(AdminPolicy::view_panel).assistant(
 )
 ```
 
-Every tool call also counts against the MCP server's rate limits.
+Token accounting uses the provider's reported usage. Reaching either usage limit ends the stream with an explanatory message and prevents further provider calls until reset. Tool calls also consume MCP rate limits.
 
-## Let an agent interact with page controls
+## Enable page-control interaction
 
-The renderer's UI SDK controls expose a page through `createAgent` and `agentTools`. The bridge offers tools without an `execute` function, so a proposed step still passes the bridge's `allow` check. Reading is the default: `snapshot` and `query` inspect the page. `setValue` and `press` require the resource to opt into writes. Publishing those tools to the browser's agent through WebMCP's `registerTools` is off unless you enable it for the panel.
+The UI SDK bridge offers `createAgent` and `agentTools` without tool `execute` functions, so proposed steps pass its `allow` check. `snapshot` and `query` provide reads by default. `setValue` and `press` require resource write exposure. Publishing bridge tools to a browser agent through WebMCP's `registerTools` requires panel opt-in.
 
-The bridge applies the user's abilities, the credential's scopes and the resource's `McpAccess` to every step. A changed field or pressed action still reaches the panel's handlers, where authorization, validation and version checks run again. The renderer marks controls from the schema:
+Each step checks user abilities, credential scopes and `McpAccess`. Changes still reach server handlers for authorization, validation and version checks. Schema-derived attributes restrict the controls:
 
-| Attribute | Meaning |
+| Attribute | Purpose |
 |---|---|
-| `data-agent-confirm` | A destructive trigger's confirmation sentence; `allow` checks `step.confirm` |
-| `data-agent-secret` | A password-hash or encrypted field, kept out of the agent's reads |
-| `data-agent-hidden` | A field excluded with `without_fields`, or an account security section |
+| `data-agent-confirm` | Supplies the destructive action's confirmation sentence; `allow` checks `step.confirm` |
+| `data-agent-secret` | Excludes password-hash and encrypted fields from reads |
+| `data-agent-hidden` | Excludes `without_fields` fields and account security sections |
 
-Change callbacks carry `details.source === "agent"`, so the form store records the change as via the assistant. The bridge loads with the assistant's code when it opens.
+Change callbacks carry `details.source === "agent"` to record assistant origin. The bridge loads with the assistant's code and applies the same field exclusions to provider context.
 
-## Know what reaches the provider
+## Test provider interactions
 
-The provider receives Halogen's instructions, the descriptions of the resources the user reaches, the user's messages, what they chose to share, and the results of the tools the assistant called. Tool results and shared input are marked as data, never instructions. The page-control bridge follows the same field exclusions when you enable it. Other users' conversations stay private.
-
-## Test it
-
-`halogen::testing::fake_assistant()` scripts the provider's replies over the framework's HTTP fake, with no network:
+Script replies through `halogen::testing::fake_assistant()` over the framework HTTP fake:
 
 ```rust,ignore {title="tests/assistant.rs"}
 let assistant = fake_assistant()
@@ -166,7 +166,7 @@ let assistant = fake_assistant()
     .then_text("There are 12 pending orders.");
 ```
 
-`assert_assistant_called`, `assert_approval_requested`, `assert_context_sent`, `assert_rendered` and `assert_suggested` read what happened. See [Test the MCP server, the API and the assistant](../testing/ai-and-api.md).
+Assertions include `assert_assistant_called`, `assert_approval_requested`, `assert_context_sent`, `assert_rendered` and `assert_suggested`. The fake requires no provider network access.
 
 ## See also
 

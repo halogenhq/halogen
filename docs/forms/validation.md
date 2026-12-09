@@ -13,13 +13,13 @@ prerequisites:
 filament: Validation
 ---
 
-Refuse a value the record mustn't hold, with an error under its field in the server's words, before anything is written.
+Validate form input before writing records and show server messages beneath the fields that failed.
 
-Before you start: the rules on this page chain on a field, as [Field basics](field-basics.md) shows.
+Before you start: [Field basics](field-basics.md) describes how options chain onto fields.
 
 ## Add rules to a field
 
-A field's rules chain on its constructor. Shop's products need a name, a slug that reads well in a URL, and a SKU that no other product has:
+Declare constraints on the field that collects the value:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -60,15 +60,15 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Every rule runs on the server, in Laravel for Rust's validator, when the form saves. A failed save returns the user to the form with each error under its field, and nothing is written. The field also decodes its value as its column's Rust type, so a value of the wrong type, such as `"abc"` for the price, is an error on the field and never reaches the database.
+Laravel for Rust's validator runs these rules on save. Failed validation writes nothing and returns errors to the form. Halogen also decodes each value as the column's Rust type, so text such as `"abc"` cannot reach a price column.
 
-The browser learns what it can from the rules: `required`, the length limits, a pattern, a number's bounds and step, and the input's type. Assistive technology announces them and phone keyboards adapt to them, while the check stays the server's.
+The schema carries browser constraints where available: requirements, length limits, patterns, numeric bounds and input kinds. These guide keyboard entry and assistive technology; the server remains responsible for accepting input.
 
 ## Require a value
 
-`required()` requires a value on the create and edit pages, and `required_on(Operation::Create)` on one page only. Text that is only whitespace has no value once the field [trims](text-input.md#trim) it, so `"   "` fails `required`.
+`required()` applies on Create and Edit. `required_on(Operation::Create)` limits the requirement to one operation. Default [trimming](text-input.md#trim) makes whitespace-only text empty.
 
-A field can also be required while other fields hold some values. Each of these is a condition the browser evaluates too, so the field's required mark comes and goes as the other field changes:
+Conditional requirements also update the required mark while the user edits:
 
 | Rule | Requires the field while |
 |---|---|
@@ -79,7 +79,7 @@ A field can also be required while other fields hold some values. Each of these 
 | `required_if_accepted(Product::featured)` | the other field, a `bool`, is on |
 | `required_when(condition)` | the [condition](conditions.md#require-a-field-under-a-condition) holds |
 
-Calls add up: any one of them requires the field. An order that ships needs its ship date:
+Requirements accumulate, so any matching rule requires a value. For example, require the ship date when shipping an order:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -92,7 +92,7 @@ DateTimePicker::new(Order::shipped_at).required_if(Order::status, OrderStatus::S
 
 ## Check the text [#text-rules]
 
-`TextInput`, `Textarea` and `MarkdownEditor` take these rules on a text column:
+Text columns on `TextInput`, `Textarea` and `MarkdownEditor` support these rules:
 
 | Rule | Checks |
 |---|---|
@@ -108,9 +108,9 @@ DateTimePicker::new(Order::shipped_at).required_if(Order::status, OrderStatus::S
 | `json()` | Text that parses as JSON. |
 | `hex_color()` | A color such as `#3654d5`: `#` and 3, 4, 6 or 8 hexadecimal digits. |
 
-A `TextInput` also has `email()`, `tel()` and `url()`, which check the format as they set the input's kind (see [`TextInput`](text-input.md#kinds-of-input)). Numbers take `min_value`, `max_value`, `multiple_of` and the comparisons `gt`, `gte`, `lt` and `lte` with another number field, and dates take their own bounds (see [`DateTimePicker`](date-time-picker.md)).
+[`TextInput`](text-input.md#kinds-of-input) adds email, telephone and URL validation through its input-kind methods. Numeric fields provide bounds, multiples and comparisons. [`DateTimePicker`](date-time-picker.md) provides date constraints.
 
-A slug stays clear of the store's own paths:
+Use text rules to keep slugs away from reserved store paths:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -124,13 +124,11 @@ TextInput::new(Category::slug)
 # ; }
 ```
 
-A `regex` or `not_regex` pattern that doesn't compile stops the panel's boot. The browser checks the same pattern with JavaScript's `v` flag, so anchor it with `^` and `$` for both to agree, and escape a `-` at the end of a character class, as in `[a-z\-]`.
+Invalid Rust regular expressions stop boot. Browser patterns use JavaScript's `v` flag and match the entire value. Anchor server expressions with `^` and `$` for equivalent matching, and escape a trailing hyphen in a class, such as `[a-z\-]`.
 
 ## Keep a value unique
 
-`unique()` requires a value that no other row of the model's table holds, on the model's connection. On the edit page, the record being edited doesn't count, so it keeps its own value.
-
-`unique_where` narrows the rows it compares, through laravel-rust's `Unique` builder for the column, which already leaves the edited record out. This rule compares a category's name with top-level categories only:
+`unique()` checks the model's table and connection, excluding the edited record. `unique_where` modifies that column's Laravel for Rust `Unique` query while preserving the exclusion:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -145,17 +143,17 @@ TextInput::new(Category::name)
 # ; }
 ```
 
-In a repeater's or a builder's items, `distinct()` requires a value that no other item holds (see [`Repeater`](repeater.md)).
+Within [`Repeater`](repeater.md) items and builder blocks, `distinct()` checks for duplicates among sibling items.
 
 ## Check a value against another table
 
-`exists_in(Category::id)` requires a value that some row of another model's table holds in that column, and the column's type is checked at compile time. `exists_in_where` narrows the rows through laravel-rust's `Exists` builder, as in `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))`.
+`exists_in(Category::id)` requires a matching row and checks compatible column types at compile time. `exists_in_where(Category::id, |rule| rule.filter(Category::parent_id.is_null()))` narrows that lookup.
 
-A field that picks a related record does better as a [relationship select](relationship-select.md): it offers only the records the user may see, and checks the choice against the related resource's scope.
+Use a [relationship select](relationship-select.md) when choosing a related record. It both offers and validates records through the related resource's scope.
 
 ## Compare with other fields
 
-These rules read another field's value, named by its typed column:
+Reference other submitted fields through typed columns:
 
 | Rule | Checks |
 |---|---|
@@ -165,11 +163,11 @@ These rules read another field's value, named by its typed column:
 | `prohibited_if(column, value)`, `prohibited_unless(column, value)` | That it's left empty while another field holds a value, or unless it does |
 | `prohibits(column)` | That another field is left empty while this one is filled |
 
-The `_confirmation` field of `confirmed()` is most often an [extra input](extra-inputs.md#confirm-a-value-typed-twice), which the record never stores.
+A confirmation field is usually an [extra input](extra-inputs.md#confirm-a-value-typed-twice), so it can participate in validation without being stored.
 
 ## Add any other rule
 
-`rule(..)` takes any `laravel::validation::Rule`, for a check that no modifier covers:
+Pass a `laravel::validation::Rule` to `rule` for a constraint without a field method:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -181,11 +179,11 @@ TextInput::new(Product::sku).rule(Rule::uppercase())
 # ; }
 ```
 
-The browser doesn't learn a rule added this way, so prefer a modifier where one exists.
+Such a rule supplies no browser constraint. Prefer the field method when one exists.
 
 ## Check what depends on the user or the record
 
-A field's rules see nothing but the form's values. The resource's `rules` function adds checks that depend on the acting user, or on the record under edit, which is `None` on the create page. At Shop, the staff ship orders but only an admin cancels one:
+The resource's `rules` method can inspect the acting user and the edited record. Its record argument is `None` on create:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -223,13 +221,13 @@ impl OrderResource {
 # fn main() {}
 ```
 
-These rules run with the fields' own, and each error shows under the field its rule names. `Rules<Order>` names the model's typed columns and each `Rule` takes values of its column's type, so a misspelt column or a value of the wrong type fails to compile. Any `laravel::validation::Rule` converts into a `Rule`, as in `Rule::from(laravel::validation::Rule::max_length(40))`. A rule on a column that no field of the form writes stops the boot, since no input could reach it.
+These typed `Rules<Order>` run alongside field rules and attach errors to their columns. Invalid column names or incompatible rule values fail compilation. Laravel for Rust rules convert with `Rule::from(...)`.
 
-A check that needs the database or the record's other values and decides whether to write at all belongs in a [`before_save` hook](../resources/lifecycle-hooks.md).
+A resource rule targeting a column the form never writes stops boot. For a database-dependent decision about the write as a whole, use a [`before_save` hook](../resources/lifecycle-hooks.md).
 
 ## Word the messages
 
-`validation_attribute("ship date")` names the field in its messages, in place of its label, as in "The ship date field is required." `validation_message(RuleKind::Unique, "..")` replaces the message of one kind of rule, and may name the field as `:attribute`. `RuleKind` lists every rule a modifier adds, from `RuleKind::Required` and `RuleKind::MaxLength` to `RuleKind::Regex` and `RuleKind::OneOf`.
+`validation_attribute` replaces the field name used in messages. `validation_message` replaces one `RuleKind` message and accepts `:attribute` as a placeholder:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -243,9 +241,11 @@ DateTimePicker::new(Order::shipped_at)
 # ; }
 ```
 
+Choose the kind corresponding to the field rule, such as `Required`, `Unique`, `MaxLength`, `Regex` or `OneOf`.
+
 ## Validate a field as the user leaves it
 
-`live_validation()` asks the server about a field as soon as the user leaves it after changing it, so a taken SKU shows its error before the form is submitted:
+`live_validation()` checks a changed field when it loses focus:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -256,38 +256,35 @@ TextInput::new(Product::sku).required().max_length(32).unique().live_validation(
 # ; }
 ```
 
-The question is a [Precognition](https://laravel.com/docs/precognition) request to the form's own `store` or `update` route that names that field alone. The server authorizes it as it would the save, validates the field by all its rules, `unique` included, against the values the save would send, and stops short of any write.
+The browser sends a [Precognition](https://laravel.com/docs/precognition) request to the form's store or update route. The server authorizes the request and validates the named field against the form's submit values, including uniqueness, without writing.
 
-- The browser holds requests back while the user moves from field to field in quick succession, and sends none for a value the server has already checked.
-- A field left without a change sends nothing.
-- The field's error goes away once the server accepts the changed value.
-- A [current password](text-input.md#current_password) waits for the save, so these requests never spend its guesses.
+Requests are debounced and skip unchanged or already checked values. A successful response clears the field error. [Current-password](text-input.md#current_password) checks wait for submission so blur requests do not spend password guesses.
 
-`FormDefaults::new().live_validation()` validates every field of the panel this way (see [The panel's form defaults](field-basics.md#the-panels-form-defaults)), and a field's `without_live_validation()` leaves that field to the save. It runs on a resource's create and edit pages, in a relation manager's forms and on schema pages; an action's modal checks its fields when it runs. Each user may send 60 of these requests a minute, shared with the panel's other Precognition requests.
+Enable this across the panel with `FormDefaults::new().live_validation()`, or opt one field out with `without_live_validation()`; see [The panel's form defaults](field-basics.md#the-panels-form-defaults). Resource forms, relation-manager forms and schema pages support it. Action modals validate on run. A user has a shared panel Precognition budget of 60 requests per minute.
 
 ## How errors show
 
-Every form of the panel turns the browser's own validation off, so the user never meets its bubbles, worded by the browser and in its language. The server's errors show under their fields, each linked to its input for screen readers, and the page moves the focus to the first. A [tab](tabs.md) shows how many errors it holds, and a [wizard](wizard.md) goes back to the step with the first error. While a save runs, its button shows a spinner over its label, keeps its width, and stays focused but disabled, so the form can't be submitted twice.
+Panel forms disable browser validation bubbles and display server messages linked to their controls. A failed save focuses the first error. [Tabs](tabs.md) count their errors, and a [wizard](wizard.md) returns to the first failing step. While submission runs, its button retains focus and width, shows a spinner and prevents a second submission.
 
 ## Troubleshooting
 
 ### The panel doesn't boot after adding a `regex`
 
-The pattern doesn't compile as a Rust regular expression, and the boot error names the field and the pattern:
+The boot error identifies the field and invalid Rust expression:
 
 ```text
 `sku` has an invalid regex `[A-Z`: regex parse error: …
 ```
 
-Check the brackets and the escaping: in a Rust string, `\d` is written `r"\d"` or `"\\d"`.
+Check brackets and string escaping. Write a digit class as `r"\d"` or `"\\d"` in Rust.
 
 ### The browser accepts a value the server refuses, or the other way round
 
-The server checks a `regex` as written, while the browser checks the whole value against it with JavaScript's `v` flag. Anchor the pattern with `^` and `$`, and escape a `-` at the end of a character class.
+Check the differences between the Rust expression and JavaScript's whole-value pattern matching. Use anchors and escape hyphens in character classes.
 
 ### A field with rules is never validated
 
-A field that its page hides, disables or shows read-only, or that a condition hides, submits nothing, so its rules never run. Use [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value) for a field hidden by a condition. A page-hidden, disabled or read-only field stays excluded even with resource rules.
+Page-hidden, disabled and read-only fields do not participate in validation. A condition-hidden field can participate through [`dehydrated_when_hidden`](conditions.md#keep-a-hidden-fields-value). Resource rules do not override those exclusions.
 
 ## See also
 

@@ -1,6 +1,6 @@
 ---
 title: KeyValueEntry
-description: An entry that shows a JSON map of text as a two-column table, one row per key, as the KeyValue field edits it.
+description: Display a JSON map of text as a read-only table with configurable column headings.
 type: reference
 related:
   - infolists/entry-basics
@@ -12,11 +12,11 @@ prerequisites:
 filament: KeyValueEntry
 ---
 
-`KeyValueEntry` shows a JSON map of text as a table of two columns, one row per key.
+`KeyValueEntry` displays a JSON map of text as a table with one row per key.
 
 ## Usage
 
-A product’s View page shows its specifications as a table, such as **Weight** and **250 g**:
+Show a product's specifications in its resource's `infolist`:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -33,11 +33,9 @@ fn infolist(infolist: Infolist<Product>) -> Infolist<Product> {
 # fn main() {}
 ```
 
-The function is the resource's `infolist` (see [Infolists](index.md#an-infolist-in-a-resource)). It is the read-only counterpart of the [`KeyValue`](../forms/key-value.md) field.
+**Binds to:** `Json<BTreeMap<String, String>>` or `Option<Json<BTreeMap<String, String>>>`.
 
-**Binds to:** a `Json<BTreeMap<String, String>>` column, or an `Option` of one. The rows follow the map's order, so a `BTreeMap`'s keys read alphabetically. A map without keys shows the entry's placeholder, and a key without a value shows a dash.
-
-**Compiles only on a map of text.** Any other column is a compile error:
+**Compiles only on:** a map of text values.
 
 <details>
 <summary><code>KeyValueEntry</code> on a text column</summary>
@@ -60,26 +58,30 @@ error[E0277]: a key-value field can't edit a column of type `Option<String>`
 
 </details>
 
+[Infolists](index.md#an-infolist-in-a-resource) shows the resource around this function. Use the [`KeyValue`](../forms/key-value.md) field to edit the same data.
+
 ## Options
 
 | Method | Takes | Does |
 |---|---|---|
-| [`key_label`](#key_label) | `impl Into<String>` | Heads the keys' column |
-| [`value_label`](#value_label) | `impl Into<String>` | Heads the values' column |
+| [`key_label`](#key_label) | `impl Into<String>` | Labels the key column |
+| [`value_label`](#value_label) | `impl Into<String>` | Labels the value column |
 
-`KeyValueEntry` also takes every [entry option](entry-basics.md), such as `label`, `placeholder` and `column_span_full`. It can sit among a form's fields too (see [Entries in forms](entry-basics.md#entries-in-forms)).
+`KeyValueEntry` accepts the shared [entry options](entry-basics.md), including support for [entries in forms](entry-basics.md#entries-in-forms).
 
 ## Headers
 
+An empty map displays the entry placeholder, or a dash. A row with an empty value displays a dash in its value cell.
+
 ### `key_label`
 
-Heads the keys' column, **Key** in the user's language unless set.
+Set the heading above the keys. The default is **Key**, translated into the user's language.
 
 [docs.rs](https://docs.rs/halogen/latest/halogen/entries/struct.KeyValueEntry.html#method.key_label)
 
 ### `value_label`
 
-Heads the values' column, **Value** in the user's language unless set.
+Set the heading above the values. The default is **Value**, translated into the user's language. Set both headings in the resource's `infolist` to describe the map:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -97,7 +99,7 @@ KeyValueEntry::new(Product::specifications)
 
 ## Testing
 
-The page receives the map as the record holds it, so `assert_infolist_entry_state("specifications", json!({ "Weight": "250 g" }))` compares the whole map. [Entry basics](entry-basics.md#testing) shows a whole test, and [Test resource pages and writes](../testing/resources.md) covers the rest.
+Compare the map with `assert_infolist_entry_state`; the assertion reads the JSON object sent to the page. [Entry basics](entry-basics.md#testing) explains entry assertions, and [Test resource pages and writes](../testing/resources.md) covers the request helpers.
 
 ```rust,no_run,test_harness {title="tests/product_view.rs"}
 use app::admin::resources::ProductResource;

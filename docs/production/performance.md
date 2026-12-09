@@ -12,31 +12,25 @@ prerequisites:
   - core-concepts/performance
 ---
 
-Keep a panel's pages quick when Shop has a million orders: find the slow part, index it, and choose how the large lists count and search.
+Tune slow panel pages by measuring their queries, choosing suitable indexes and bounding work on large lists.
 
-Before you start: [Performance](../core-concepts/performance.md) explains what a request does by default and why. This page is about the choices that are yours.
+Before you start: [Performance](../core-concepts/performance.md) explains the panel's request and loading model.
 
 ## Find the slow part
 
-Two tools show where time goes before you change anything:
+Run [Check a release with `halogen:doctor`](doctor.md) against the database. It reports unindexed relation keys and sort paths. At 100,000 rows, it flags searchable columns and default pagination for review; it doesn't verify search indexes.
 
-- **`halogen:doctor`** reads each resource's table and reports a relation's key or a sorted column without an index, and at 100,000 rows, searchable columns and default pagination. It does not verify search indexes. [Check a release with `halogen:doctor`](doctor.md) lists its checks.
-- **Traces** show each request's queries under the panel's spans, `halogen.authorize`, `halogen.validate`, `halogen.write` and `halogen.query`, labelled with the resource and the action, so a slow list reads as `halogen.query` on `orders`. [Trace requests and audit security](observability.md#export-traces) turns them on.
+[Export traces](observability.md#export-traces) to distinguish policy, validation, write and query time. The panel's spans identify the resource and action, so a slow order-list query can be separated from other requests using the same route.
 
 ## Index what the lists sort and look up
 
-Each sortable column, the default sort's column, and each relation's key needs an index, or each sort and lookup reads the whole table. A list that every query filters by equality first, such as a tenant's or a parent's records, sorts through an index that starts with those columns. The doctor names each missing index, and a migration adds them, as [Fix what the doctor reports](doctor.md#fix-what-the-doctor-reports) shows.
+Index foreign keys, sortable columns and the default sort. When every list query first restricts a tenant or parent, put those equality columns before the sorted column in the index. [Fix what the doctor reports](doctor.md#fix-what-the-doctor-reports) shows a migration and the index checks.
+
+An index must match the query's filtering and ordering to help it. Review the database's execution plan for the queries that remain slow.
 
 ## Count large lists with a limit
 
-A paginated list counts its records exactly by default, which is right for most tables and costs a full count on each page of a large one. A large list opts in, per table, to another mode:
-
-| Mode | Shows | Choose it for |
-|---|---|---|
-| Exact, the default | Every page number and the total | Tables users page through to the end |
-| `count_limit(10_000)` | The total up to the limit, then "10,000+" with previous and next and no last page | Large tables users search and filter |
-| `simple_paginate()` | Previous and next, no count | Feeds read from the top |
-| `cursor_paginate()` | Previous and next after a cursor, no count and no offset | Deep paging in key order |
+Configure counting and paging in the resource's `table` method:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -65,30 +59,40 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`count_limit(10_000)` counts with `SELECT count(*) FROM (SELECT 1 … LIMIT 10001)` over the filtered query, so the count reads at most 10,001 keys on every engine. Below the limit the count is exact. No mode shows an estimate from the engine's statistics, since each engine keeps them its own way and they are inexact. A partial reload that changes only the page carries the total in the query, so the count doesn't run again. [Paginate and count](../tables/pagination.md) covers each mode in full.
+This list caps its displayed total at 10,000 and selects trigram search. Create the corresponding PostgreSQL search index before using that mode on a large table.
+
+| Mode | Result in the list | Use |
+|---|---|---|
+| Exact, the default | Total and all page numbers | Lists where a complete total is useful. |
+| `count_limit(10_000)` | Exact total below the cap; `10,000+` above it, with previous/next and no last page | Large searchable or filtered lists. |
+| `simple_paginate()` | Previous/next without a total | Lists where counting adds little value. |
+| `cursor_paginate()` | Previous/next using a cursor, without an offset or total | Deep paging in a stable key order. |
+
+A capped count reads a subquery limited to 10,001 rows. It bounds counting on every engine and doesn't depend on estimated statistics. Page-only partial reloads carry the total in the query string to avoid counting again. [Paginate and count](../tables/pagination.md) describes the mode constraints.
 
 ## Search large lists through an index
 
-The default search, `SearchMode::Contains`, matches a substring anywhere in a value. An ordinary B-tree index does not make that lookup selective. On a large table, search through an index instead:
+`SearchMode::Contains` matches substrings. A B-tree index generally can't make a leading-wildcard search selective. Choose an indexed mode when searches scan too much data:
 
-- `SearchMode::Trigram` finds the same matches through a trigram index on PostgreSQL, and matches as `Contains` does on the other engines.
-- `SearchMode::FullText` finds words through a full-text index on every engine, the most relevant records first while the user hasn't picked a sort.
-- `SearchMode::Engine` hands the search to the model's search engine.
+| Mode | Behaviour |
+|---|---|
+| `Trigram` | PostgreSQL substring matching through a trigram index; other engines retain `Contains` matching. |
+| `FullText` | Indexed word search on every engine; relevance orders results until the user chooses a sort. |
+| `Engine` | Delegates to the model's search engine. |
 
-Each needs its index in a migration, which [Search a table](../tables/search.md) shows; [Databases](databases.md#search) lists what each engine runs.
+[Search a table](../tables/search.md) supplies the index migrations. [Databases](databases.md#search) lists each engine's implementation.
 
 ## Send only what a page shows
 
-A request does only the work it was asked for:
+Keep projection enabled. Lists select the route key, record title, displayed columns and required relationship keys. Related records load the key and title needed for their display. `without_projection` selects and serializes whole records, which increases data exposure and is reported by the doctor.
 
-- **Projection.** A list selects the route key, the title, the columns it shows and the keys its relationship columns need, and the pages receive only those, never whole records. A relationship column loads the related records' key and title alone. `without_projection` sends whole records and selects every column, and the doctor reports it.
-- **Partial reloads.** Every prop of a list or record page is evaluated only when a visit asks for it, so the bell's reload of the unread count runs the count query alone, and a badge or one widget reloads without the list.
-- **The schema and the navigation.** The resource schema is sent as an Inertia `once` prop, keyed by a hash of the schema visible to the user in their locale. The browser keeps it across visits until that hash changes. The navigation uses a `once` prop too, per user and release.
-- **Options.** A relationship select loads options from its own endpoint when it opens, or when it shows with `preload()`. It returns keys and titles, 50 at a time, and searches as the user types.
+Use partial reloads for work that doesn't need the whole page. List and record props are evaluated when requested, so refreshing an unread count or a widget needn't read the list again.
+
+The resource schema is an Inertia `once` prop keyed by a hash of what the user can see in their locale. Navigation also uses a `once` prop, scoped to the user and release. Relationship selects request options when opened, or on display with `preload()`, and fetch keys and titles in pages of 50.
 
 ## Load widgets after the page, and cache the slow ones
 
-A dashboard sends the page first, and each widget's data right after it, in a partial reload of its own, so the slowest widget never holds the page. A widget the user sees at once can come with the page instead, with `eager()`, as Shop's overview does. A widget whose numbers can be a few minutes old caches them:
+Dashboard widget data is deferred by default. Keep that behaviour for expensive widgets, use `eager()` for one that should arrive with the page, and cache data that can tolerate some age:
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -119,21 +123,29 @@ impl Dashboard for ShopDashboard {
 # fn main() {}
 ```
 
-For 10 minutes the cached data shows as it is, and for up to an hour it still shows while the panel computes it again in the background. The cache key holds the widget, the page's filters, the user, whose query scope the data follows, and the tenant, so a cache never shows one user another's numbers. [Write a widget](../dashboards-and-widgets/write-a-widget.md) covers the other options.
+The revenue widget serves fresh cached data for 10 minutes. Within the stale interval it can serve the cached result while recomputing in the background. The key includes the widget, page filters, user and tenant so results aren't shared across those boundaries. [Write a widget](../dashboards-and-widgets/write-a-widget.md) explains the cache durations and loading options.
 
-## What the panel caches and compresses for you
+## Use the panel's asset caching and compression
 
-The panel sets cache headers for its assets and compresses eligible responses. Keep authenticated page responses out of shared proxy caches:
+Keep authenticated pages out of shared proxy caches. The panel's public assets have their own caching rules:
 
-- **The bundle's chunks, fonts and icons** carry a hash of their content in their names. The browser keeps them for a year as `immutable` and never asks for them again, so a reload of a page it has seen requests none of them. A release that changes one gives it another name.
-- **The entry script, the stylesheets and the modules of the import map** keep fixed names, such as `app.js` and `app.css`. Pages link them with their content hash in the query string, which makes them `immutable` too, and without that hash they are sent `no-cache`. A plugin's and your own stylesheets are linked the same way.
-- **Responses are compressed** with Brotli or gzip, whichever the browser accepts: the bundle, the pages and their Inertia visits alike. A body under 32 bytes, an image and an event stream go out as they are, and so does a CSV export, which the panel streams as it reads the rows. An application that adds tower-http's `CompressionLayer` to its own middleware still sends the panel's responses compressed once.
+| Asset | Cache behaviour |
+|---|---|
+| Content-hashed chunks, fonts and icons | `public, max-age=31536000, immutable`. Changed content gets another filename. |
+| Fixed-name entries, stylesheets and shared modules | Immutable at the matching content-hash query string; otherwise `no-cache`. Plugin and host stylesheets also use versioned URLs. |
 
-The renderer loads what a page doesn't draw at first on demand: an action's modal and the form renderer with its fields load when a modal opens, so opening a list does not load the modal's form renderer. CI holds the bundle to budgets with size-limit: 131.21 kB of gzip for the shell and 34.05 kB for the list’s page and table. A separate 346.04 kB budget covers the list’s whole first load, including its layout and imported chunks. A release that exceeds a budget fails.
+The panel compresses eligible asset, HTML and Inertia responses with Brotli or gzip. Bodies under 32 bytes, images, gRPC, event streams and streamed CSV exports are excluded. Adding the framework's documented `CompressionLayer` at application level doesn't compress a response twice.
+
+The renderer loads modal forms when an action modal opens. Opening a list doesn't load that form renderer. CI enforces the gzip budgets declared in `packages/react/package.json`:
+
+| Budget | Limit |
+|---|---|
+| Shared shell | 131.7 kB |
+| List page and table | 34.6 kB |
+| List's complete first load, including layout and imported chunks | 344.13 kB |
 
 ## See also
 
-- Concept: [Performance](../core-concepts/performance.md)
 - How-to: [Keep large tables fast](../tables/large-tables.md)
-- How-to: [Check a release with `halogen:doctor`](doctor.md)
 - Reference: [Databases](databases.md)
+- Reference: [`Table`](../tables/index.md)

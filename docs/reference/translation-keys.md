@@ -1,6 +1,6 @@
 ---
 title: Translation keys
-description: The keys of Halogen's message catalog by group, their format, plurals and placeholders, and how to reword or translate them.
+description: Message catalog format, translation registration, key groups and frontend translation helpers.
 type: reference
 related:
   - panels/languages
@@ -9,11 +9,11 @@ related:
   - reference/boot-errors
 ---
 
-Every word Halogen shows, on the server or in the renderer, is a message of its catalog: the toasts, the buttons, the pagers, the login pages, the screen reader announcements. The `en` catalog ships in the crate, at `crates/halogen/resources/lang/en.json`, and every other locale falls back to it key by key. Your own labels aren't in it: they're your code's, as text or as keys of [a catalog of yours](../panels/languages.md).
+Halogen's message catalog supplies the labels, toasts, errors and announcements used by the server and renderer.
 
 ## The format
 
-The catalog is a flat JSON object from keys to messages:
+`crates/halogen/resources/lang/en.json` is a flat object of message keys and strings:
 
 ```json {title="crates/halogen/resources/lang/en.json"}
 {
@@ -25,14 +25,13 @@ The catalog is a flat JSON object from keys to messages:
 }
 ```
 
-- **Keys** are dot-separated, starting with their group, in snake case.
-- **Placeholders** are `:name`, filled in where the message is shown, such as `:title` and `:count`.
-- **Plurals** have one key per CLDR plural category of the locale, as `key.one` and `key.other`; Vietnamese needs only `key.other`, Polish `key.one`, `key.few`, `key.many` and `key.other`. The renderer picks the form with `Intl.PluralRules`. The server's own counted messages, such as an import's, have `one` and `other` alone.
-- **`layout.direction`** is `ltr` or `rtl`, which sets `<html dir>` for the locale.
+Keys use dot-separated groups and snake-case names. A placeholder such as `:title` receives a value when the message is rendered. Counted messages use suffixes for CLDR plural categories, such as `.one` and `.other`; the renderer chooses with `Intl.PluralRules`. Server-side counted messages select `one` for 1 and `other` for other counts.
+
+`layout.direction` sets the document's direction to `ltr` or `rtl`. Application labels belong to your code or [your own catalog](../panels/languages.md).
 
 ## Translate or reword
 
-`Panel::translations(locale, json)` adds a locale's messages, or, given `en`, rewords some of Halogen's English ones. A key the JSON leaves out keeps its `en` message. `Panel::locale` sets the panel's locale:
+Register messages with `Panel::translations(locale, json)`. The `en` locale replaces English wording; another locale supplies translations. Missing keys fall back to English. `Panel::locale` chooses the panel's message locale:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -49,7 +48,7 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The boot checks the JSON: a key Halogen doesn't have, such as a misspelt one, fails with "the `vi` translations name messages that Halogen doesn't have", and a panel locale with no messages fails too. See [Boot checks and errors](boot-errors.md#languages-and-time-zones).
+The [boot check](boot-errors.md) rejects keys outside Halogen's catalog and a panel locale without matching messages. Invalid JSON or values other than strings also fail the check. [Boot checks and errors](boot-errors.md#languages-and-time-zones) lists the diagnostics.
 
 ## The groups
 
@@ -57,6 +56,7 @@ The boot checks the JSON: a key Halogen doesn't have, such as a misspelt one, fa
 |---|---|---|
 | `actions` | 50 | The built-in actions' labels, confirmations, toasts and undo: **New**, **Edit**, **Delete**, **Cancel**, "Undone." |
 | `activity` | 32 | The activity log's page and a View page's timeline |
+| `ai` | 55 | Personal access tokens, connected clients and AI access controls |
 | `auth` | 146 | The login, password reset, registration, verification, email change, impersonation, password confirmation and multi-factor pages, and their throttles |
 | `bulk_actions` | 14 | A bulk run's outcome: "Deleted :deleted, skipped :skipped." |
 | `command_palette` | 9 | The command palette: its placeholder, sections and empty state |
@@ -71,6 +71,7 @@ The boot checks the JSON: a key Halogen doesn't have, such as a misspelt one, fa
 | `layout` | 16 | The shell: skip link, breadcrumbs, navigation, sidebar, user menu, theme, and `layout.direction` |
 | `network` | 4 | The offline banner and the failed visit's and write's toasts |
 | `notifications` | 14 | The bell and the database notifications' drawer |
+| `oauth` | 17 | Client consent, authorization and grant errors |
 | `pages` | 1 | The default dashboard's title |
 | `realtime` | 8 | Who else is here, and who saved or deleted the record |
 | `relation_managers` | 7 | Relation managers' toasts and labels |
@@ -83,11 +84,11 @@ The boot checks the JSON: a key Halogen doesn't have, such as a misspelt one, fa
 | `values` | 3 | "Yes", "No" and "Empty", as a boolean or a missing value reads |
 | `widgets` | 19 | Widgets' loading, empty and failed states, and charts' data tables |
 
-The counts are of the `en` catalog's keys, plural forms included. Open the file of your release for every key and its English message; your editor's search finds a message by its text.
+Counts include each plural form. Search the English catalog by message text to find its exact key.
 
 ## Keys in your frontend code
 
-`@halogenhq/core` types the catalog: `MessageKey` is every key of `en.json`, a plural by its base key, so a typo fails to type-check. A React component of yours reads the page's messages through `useTranslator`:
+`MessageKey` from `@halogenhq/core` types catalog keys, with plurals named by their base key. `useTranslator` reads the messages shared with the React page:
 
 ```tsx {title="resources/js/halogen/components/out-of-stock.tsx"}
 import { useTranslator } from '@halogenhq/react';
@@ -99,11 +100,6 @@ export function OutOfStock() {
 }
 ```
 
-`t('table.pagination.results', { count: 3 })` returns "Showing 3 results" in English. It fills placeholders and picks a plural form by `count`. Code where a hook can't run uses core's `translator({ panel, translations })`.
+`t('table.pagination.results', { count: 3 })` produces "Showing 3 results" in English. The `count` selects a plural form and fills its placeholder. Outside a component, use `translator({ panel, translations })` from core.
 
-## See also
-
-- How-to: [Translate a panel](../panels/languages.md)
-- Reference: [`@halogenhq/core` and `@halogenhq/react`](javascript.md)
-- How-to: [Accessibility](../panels/accessibility.md)
-- Reference: [Boot checks and errors](boot-errors.md)
+[Translate a panel](../panels/languages.md) covers application catalogs and locale selection. The [JavaScript reference](javascript.md) lists frontend imports, and [Accessibility](../panels/accessibility.md) covers translated announcements.

@@ -1,6 +1,6 @@
 ---
 title: Console commands
-description: Every halogen:* and make:halogen-* command, with its arguments, flags and what it writes or checks.
+description: Console commands with their arguments, flags, generated files and operational checks.
 type: reference
 related:
   - getting-started/installation
@@ -9,7 +9,7 @@ related:
   - production/workers
 ---
 
-Halogen's commands run through Laravel for Rust's console, as `laravel <command>` or `cargo run -- <command>`. Each one prints its help with `--help`.
+Halogen commands run through Laravel for Rust's console with `laravel <command>` or `cargo run -- <command>`.
 
 | Command | Does |
 |---|---|
@@ -33,7 +33,7 @@ Halogen's commands run through Laravel for Rust's console, as `laravel <command>
 | [`halogen:mcp`](#halogenmcp) | Serves the dev-time MCP server to your coding agent |
 | [`halogen:openapi`](#halogenopenapi) | Writes the panel's OpenAPI document to a file |
 
-`HalogenServiceProvider` registers `halogen:install`, `halogen:stubs` and every `make:halogen-*` command. A registered panel registers the same commands with its own renderer, and adds `halogen:doctor` and `halogen:prune`, which read the panels. The generators and `halogen:install` need the `generators` [Cargo feature](cargo-features.md), on by default.
+Use `--help` for a command's arguments. `HalogenServiceProvider` registers generators for its renderer. A registered panel supplies its renderer to the generators and registers `halogen:doctor` and `halogen:prune`. Installation and generators require the default `generators` [Cargo feature](cargo-features.md).
 
 ## The flags every generator shares
 
@@ -44,9 +44,9 @@ Halogen's commands run through Laravel for Rust's console, as `laravel <command>
 | `--generate` | `-G` | Fills the generated code in from the model's columns |
 | `--force` | `-F` | Overwrites the files the command writes, which it otherwise leaves alone |
 
-A generator that reads no model, such as `make:halogen-page`, refuses `--model`, `--path` and `--generate` with an error, as in "`make:halogen-page` reads no model, so it takes no --model." `make:halogen-action`, `make:halogen-importer` and `make:halogen-widget` refuse `--generate` too.
+Model flags apply only to commands that read models. A page without a tenant model rejects `--model`, `--path` and `--generate`. Actions, importers and widgets also reject `--generate`.
 
-The generators find models, resources, pages and policies through your crate's `mod` declarations and `pub use` lines, as the compiler does. Each module declaration and export they add goes to its sorted place, and rustfmt formats every file they write or edit, with your `rustfmt.toml`, so `cargo fmt --check` passes on the result. [Customize the generators](../extending/generators.md) covers their templates.
+Generators resolve declarations through `mod` and `pub use`, insert declarations and exports in sorted order, and run rustfmt with the application's configuration. [Customize the generators](../extending/generators.md) describes template overrides.
 
 ## `halogen:install`
 
@@ -54,15 +54,15 @@ The generators find models, resources, pages and policies through your crate's `
 laravel halogen:install
 ```
 
-Writes the admin panel into an app made by `laravel new example-app --rust`:
+Creates the admin panel in a Laravel for Rust application; [Installation](../getting-started/installation.md) covers setup:
 
-- `AdminPolicy` in `src/policies/admin.rs`, the rule of who may enter, which permits access only while `APP_ENV` is `local` or `testing`. If `User` has `email_verified_at`, it also requires verification;
-- the panel in `src/admin/mod.rs`, with a home dashboard in `src/admin/dashboard.rs` and an empty `src/admin/resources/mod.rs`;
-- the `admin` and `policies` modules in `src/lib.rs`, and `providers.add(admin::panel());` in `src/app.rs`;
-- `tests/panel_boots.rs`, which runs the [boot check](boot-errors.md) under `cargo test`;
-- the `make:halogen-user` command in `src/console/make_halogen_user.rs`.
+- `src/admin/mod.rs`, its home dashboard and resources module;
+- `AdminPolicy` in `src/policies/admin.rs`, allowing `local` and `testing`, with email verification when the model has `email_verified_at`;
+- module declarations in `src/lib.rs` and panel registration in `src/app.rs`;
+- `tests/panel_boots.rs` for the [boot check](boot-errors.md);
+- the application's `make:halogen-user` command.
 
-It never overwrites a file that exists, so a second run changes nothing, and it prints any edit it can't make safely for you to make by hand.
+Existing files are retained. The installer prints edits it cannot make safely.
 
 | Flag | Also writes |
 |---|---|
@@ -75,7 +75,7 @@ It never overwrites a file that exists, so a second run changes nothing, and it 
 | `--assistant` | The model and the `halogen_conversations` migration of the [assistant's](../ai-and-apis/assistant.md) conversations |
 | `--agents` | The `halogen` agent skill in `.agents/skills/halogen/`, with links to the version-matched site index and per-page Markdown, and prints the command that registers [`halogen:mcp`](#halogenmcp) with your agent |
 
-Each model goes in `src/models/`, exported from `src/models/mod.rs`, with its migration in `database/migrations/`. A user-owned store's `user_id` has the type of `User`'s key and cascades on delete. Collaborative drafts belong to a panel, resource, record and field instead. Each flag prints the line that turns its feature on in the panel.
+Storage flags write exported models in `src/models/` and migrations in `database/migrations/`, then print the panel registration call. User-owned stores match the user's key type and cascade on deletion. Collaborative drafts are keyed by panel, resource, record and field.
 
 ## `make:halogen-user`
 
@@ -83,7 +83,7 @@ Each model goes in `src/models/`, exported from `src/models/mod.rs`, with its mi
 laravel make:halogen-user --name "Olivia Martin" --email admin@example.com --verified
 ```
 
-Your app's own command, which `halogen:install` writes over your `User` model. It asks for each value no flag gives, and reads the password without echoing it. It validates with Laravel for Rust's rules first: the email must be a valid address no other user has, and the password must pass the app's password rule.
+Creates a user through the command generated for the application's `User` model. Omitted values are prompted for; password input is hidden. Framework rules validate the email's format and uniqueness and the application's password requirements.
 
 | Flag | Does |
 |---|---|
@@ -92,7 +92,7 @@ Your app's own command, which `halogen:install` writes over your `User` model. I
 | `--password <PASSWORD>` | The password. Without it, the command asks and hides what you type. |
 | `--verified` | Marks the address as verified. Present when `User` has an `email_verified_at` column. |
 
-When `User` has a required column the command can't fill, such as Shop's `role`, the installer prints the command's code for you to finish instead of writing it.
+If a required column cannot be filled, such as Shop's `role`, installation prints the command source for you to complete instead of writing it.
 
 ## `make:halogen-resource`
 
@@ -100,7 +100,7 @@ When `User` has a required column the command can't fill, such as Shop's `role`,
 laravel make:halogen-resource Product --generate
 ```
 
-Adds `halogen::columns!(Product);` under the model, writes `ProductPolicy` in `src/policies/` unless one exists, writes `ProductResource` in `src/admin/resources/products.rs`, exports it and adds `.resource::<resources::ProductResource>()` to the panel. Without a model, `--model` or `--all`, it asks for one.
+Creates a resource, policy and panel registration for the model. It adds `halogen::columns!(Product);`, exports `ProductResource` from `src/admin/resources/products.rs` and retains an existing policy. With no model or `--all`, it prompts for a model.
 
 | Argument or flag | Does |
 |---|---|
@@ -111,7 +111,7 @@ Adds `halogen::columns!(Product);` under the model, writes `ProductPolicy` in `s
 | `--all` | Writes a resource for every model that has none. Takes no model, `--path` or `--record-title-attribute`. |
 | `-G`, `--generate` | Fills the form, the table and the filters from the columns, writes a relation manager for each `#[has_many]` or `#[belongs_to_many]` relation, and writes `tests/products_resource.rs` with a smoke test and a schema snapshot |
 
-[Create a resource](../resources/create-a-resource.md) has the table of which field and column each column type gets.
+[Create a resource](../resources/create-a-resource.md) lists the fields and columns chosen for each model type.
 
 ## `make:halogen-relation-manager`
 
@@ -119,7 +119,7 @@ Adds `halogen::columns!(Product);` under the model, writes `ProductPolicy` in `s
 laravel make:halogen-relation-manager Customer orders
 ```
 
-Writes a [relation manager](../resources/relation-managers.md) of a `#[has_many]`, `#[has_one]` or `#[belongs_to_many]` relation and adds it to the owner's resource. Takes `MODEL`, the owner, and `RELATION`, the relation's name.
+Creates a [relation manager](../resources/relation-managers.md) and registers it on its owner's resource. Arguments are the owner `MODEL` and the `RELATION` name. Supported relations are `#[has_many]`, `#[has_one]` and `#[belongs_to_many]`.
 
 ## `make:halogen-exporter`
 
@@ -127,7 +127,7 @@ Writes a [relation manager](../resources/relation-managers.md) of a `#[has_many]
 laravel make:halogen-exporter Order --xlsx
 ```
 
-Writes the resource's [`fn export`](../resources/exports.md) from the table's columns.
+Adds `fn export` using the resource table's columns. [Export records](../resources/exports.md) covers column formatting and delivery.
 
 | Flag | Does |
 |---|---|
@@ -140,7 +140,7 @@ Writes the resource's [`fn export`](../resources/exports.md) from the table's co
 laravel make:halogen-importer Customer
 ```
 
-Writes the resource's [`fn import`](../resources/imports.md), with a column for each model column that a form field writes, the fields of the functions that `fn form` calls included. It takes no `--generate`: an import writes each row through the form, so its columns are the form's.
+Adds `fn import` to the model's resource. The import columns follow writable form fields. This command rejects `--generate` because [imports](../resources/imports.md) write through the form.
 
 ## `make:halogen-page`
 
@@ -148,7 +148,7 @@ Writes the resource's [`fn import`](../resources/imports.md), with a column for 
 laravel make:halogen-page StoreSettings --form
 ```
 
-Writes a [schema page](../panels/schema-pages.md) and its test, and adds it to the panel. The flags choose another kind, one at most:
+Creates a [schema page](../panels/schema-pages.md) and its test, then registers it on the panel. Flags select another page kind; choose at most one:
 
 | Flag | Writes |
 |---|---|
@@ -162,7 +162,7 @@ Writes a [schema page](../panels/schema-pages.md) and its test, and adds it to t
 | `--tenant-profile` | The current tenant's profile |
 | `--panel <PANEL>` | Puts the page in another panel's module, by its ID type, such as `Wholesale`. The admin panel by default. |
 
-`--tenant-registration` and `--tenant-profile` take the tenant model with `--model`, or infer it from the page name: `RegisterStore` and `EditStoreProfile` both name `Store`. They refuse `--path` and `--generate`.
+For tenant registration or profile pages, `--model` selects the tenant; otherwise `RegisterStore` or `EditStoreProfile` infers `Store`. Those kinds reject `--path` and `--generate`.
 
 ## `make:halogen-panel`
 
@@ -170,7 +170,7 @@ Writes a [schema page](../panels/schema-pages.md) and its test, and adds it to t
 laravel make:halogen-panel Wholesale
 ```
 
-Writes `src/wholesale/mod.rs` with the panel's ID type, `Wholesale`, and a panel at `/wholesale` drawn by the renderer that `HalogenServiceProvider` names. Declares the module and registers the panel in `src/app.rs`. See [Run several panels](../panels/multiple-panels.md).
+Creates `src/wholesale/mod.rs`, the `Wholesale` ID type and a panel at `/wholesale`. The renderer comes from `HalogenServiceProvider`. It also declares the module and registers the panel in `src/app.rs`. [Run several panels](../panels/multiple-panels.md) covers panel IDs and routing.
 
 ## `make:halogen-cluster`
 
@@ -178,7 +178,7 @@ Writes `src/wholesale/mod.rs` with the panel's ID type, `Wholesale`, and a panel
 laravel make:halogen-cluster Catalog
 ```
 
-Writes `CatalogCluster` in `src/admin/clusters/catalog.rs`, which resources and pages join with `cluster = CatalogCluster`. See [Group resources in a cluster](../panels/clusters.md).
+Creates `CatalogCluster` in `src/admin/clusters/catalog.rs`. Resources and pages join it with `cluster = CatalogCluster`. [Group resources in a cluster](../panels/clusters.md) covers navigation and URL prefixes.
 
 ## `make:halogen-widget`
 
@@ -186,7 +186,7 @@ Writes `CatalogCluster` in `src/admin/clusters/catalog.rs`, which resources and 
 laravel make:halogen-widget RecentOrders --table --resource OrderResource
 ```
 
-Writes a [widget](../dashboards-and-widgets/write-a-widget.md) in `src/admin/widgets/` and adds it to the home dashboard.
+Creates a [widget](../dashboards-and-widgets/write-a-widget.md) under `src/admin/widgets/` and registers it on the home dashboard unless `--without-dashboard` is set.
 
 | Flag | Writes |
 |---|---|
@@ -203,7 +203,9 @@ Writes a [widget](../dashboards-and-widgets/write-a-widget.md) in `src/admin/wid
 laravel make:halogen-component StockGauge --column
 ```
 
-Writes a [custom component](../extending/custom-components.md): its Rust type with typed props in `src/admin/components/`, and its component for the panel's renderer in `resources/js/halogen/components/`, registered in `resources/js/halogen-extensions.ts`. When that asset module doesn't exist, it writes `vite.halogen.config.ts`, the `build:halogen` and `watch:halogen` scripts of `package.json` and the panel's `.asset_module(..)` line, then prints the `npm` commands that install and build it.
+Creates a [custom component](../extending/custom-components.md) with Rust props in `src/admin/components/` and a renderer component in `resources/js/halogen/components/`. It registers the latter in `resources/js/halogen-extensions.ts`.
+
+When that asset module is absent, the command also writes `vite.halogen.config.ts`, package scripts `build:halogen` and `watch:halogen`, and the panel's `.asset_module(..)` call. Its output gives the dependency-installation and build commands.
 
 | Flag | Writes |
 |---|---|
@@ -220,7 +222,7 @@ Writes a [custom component](../extending/custom-components.md): its Rust type wi
 laravel make:halogen-action MarkAsShipped --resource OrderResource
 ```
 
-Writes the action in `src/admin/actions/mark_as_shipped.rs`, exports it, and writes its test in `tests/mark_as_shipped_action.rs`. The command reads the model and the policy from the resource's attribute, and prints the method that lists the action, such as `record_actions`, rather than adding it there.
+Creates and exports `src/admin/actions/mark_as_shipped.rs` and writes `tests/mark_as_shipped_action.rs`. The resource attribute supplies the model and policy. The command prints the placement method to add, such as `record_actions`.
 
 | Flag | Does |
 |---|---|
@@ -229,7 +231,7 @@ Writes the action in `src/admin/actions/mark_as_shipped.rs`, exports it, and wri
 | `--page <PAGE>` | The schema page or custom page whose header runs the action. Not with `--resource`. |
 | `--input` | Gives the action an input struct, which its modal asks for |
 
-Without `--resource` or `--page`, it fails with "Name what runs the action: --resource, or --page for a page's header." See [Write an action](../actions/write-an-action.md).
+Without a resource or page, it reports: "Name what runs the action: --resource, or --page for a page's header." [Write an action](../actions/write-an-action.md) covers implementation and placement.
 
 ## `make:halogen-theme`
 
@@ -237,7 +239,7 @@ Without `--resource` or `--page`, it fails with "Name what runs the action: --re
 laravel make:halogen-theme
 ```
 
-Writes `resources/css/halogen/theme.css`, the Tailwind entry that compiles the renderer's stylesheet with your components' utilities, adds `.theme("/build/halogen/theme.css")` to the panel, and prints the commands that install the Tailwind CLI and the renderer's npm package and build the theme. See [Write a custom theme](../extending/themes.md).
+Creates the Tailwind entry `resources/css/halogen/theme.css` and adds `.theme("/build/halogen/theme.css")` to the panel. It prints commands to install the CLI and renderer package and compile the stylesheet. [Write a custom theme](../extending/themes.md) covers the build.
 
 ## `make:halogen-plugin`
 
@@ -245,14 +247,14 @@ Writes `resources/css/halogen/theme.css`, the Tailwind entry that compiles the r
 laravel make:halogen-plugin Reviews
 ```
 
-Writes the `Reviews` plugin and its config section in `src/admin/plugins/reviews.rs`, adds it to the panel with `.plugin::<plugins::Reviews>()`, embeds a `dist/` directory with its asset module, and writes `tests/reviews_plugin.rs`, which runs `assert_plugin_conforms` on it.
+Creates `src/admin/plugins/reviews.rs` with its configuration section, registers `.plugin::<plugins::Reviews>()` and embeds an asset module from `dist/`. It also writes `tests/reviews_plugin.rs` using `assert_plugin_conforms`.
 
 | Flag | Does |
 |---|---|
 | `--crate` | Writes a library crate under `packages/` instead, whose plugin serves a panel of any user type, and prints the commands that add it to the app |
 | `--element` | Writes the asset module as custom elements, with a notice at the end of the sidebar's navigation, so the plugin runs under every renderer |
 
-See [Build a plugin](../extending/build-a-plugin.md).
+[Build a plugin](../extending/build-a-plugin.md) explains registration and assets.
 
 ## `halogen:stubs`
 
@@ -260,7 +262,7 @@ See [Build a plugin](../extending/build-a-plugin.md).
 laravel halogen:stubs
 ```
 
-Copies the generators' templates, Halogen's and the panel renderer's, into `stubs/halogen/`, one file each, such as `resource.rs.stub` and `component.field.tsx.stub`. A generator uses your copy in place of its own. A second run copies only the templates you don't have; `-F` or `--force` replaces your copies with the originals.
+Copies Halogen and renderer templates into `stubs/halogen/`, including `resource.rs.stub` and `component.field.tsx.stub`. Generators prefer these copies. Repeated runs copy only missing templates; `-F` or `--force` replaces existing copies.
 
 ## `halogen:doctor`
 
@@ -268,14 +270,16 @@ Copies the generators' templates, Halogen's and the panel renderer's, into `stub
 laravel halogen:doctor --strict
 ```
 
-Checks each panel against what the code alone can't show: each resource's table and columns through its model's connection, nullability, unique and sort indexes, unindexed relation keys, large tables that count or search every row, the policy method behind each ability, and the panel's defaults that aren't safe outside local development. It prints a heading per panel once there is more than one, a table of abilities and policy methods per resource, and each finding.
+Inspects each registered panel against the database and deployment configuration. Checks cover tables, columns, nullability, unique and sort indexes, relation-key indexes, expensive counting and searching, ability-to-policy mappings and unsafe production defaults.
+
+The report lists policy mappings and findings, with panel headings when several panels are registered.
 
 | Flag | Does |
 |---|---|
 | `--strict` | Exits with `1` when it finds a problem. Without it the doctor only advises and exits with `0`. |
 | `--json` | Prints the findings as a structured report: each finding's kind, resource, message and fix |
 
-See [Check a release with `halogen:doctor`](../production/doctor.md). A test holds a release to it:
+[Check a release with `halogen:doctor`](../production/doctor.md) explains findings. A test can require a successful strict report:
 
 ```rust,no_run,test_harness {title="tests/doctor.rs"}
 use laravel::testing::prelude::*;
@@ -292,9 +296,19 @@ async fn the_shop_passes_the_doctor(app: Application) {
 laravel halogen:prune
 ```
 
-Cleans every panel of the app. It deletes the uploads no save took within a day, the files of exports and imports older than the panel's `exports_retention` (a week unless set) with the record of the rows those imports wrote, the activity log's entries older than its `activity_log_retention` (kept forever unless set), the discussions' messages of records that were deleted, the collaborative drafts no edit changed within `collaboration_draft_retention` (30 days unless set), personal access tokens expired for a day, and the assistant's conversations older than its retention. A file it can't delete is reported, the rest is deleted, and the command exits with `1`.
+Prunes every panel's retained files and storage records:
 
-Schedule it hourly:
+| Data | Removal rule |
+|---|---|
+| Temporary uploads | Unclaimed for 24 hours |
+| Export and import files, and imported-row tracking | Older than `exports_retention`, default one week |
+| Activity entries | Older than `activity_log_retention`; retained indefinitely when unset |
+| Record discussions | The associated record has been deleted |
+| Collaborative drafts | Idle beyond `collaboration_draft_retention`, default 30 days |
+| Personal access tokens and OAuth codes and tokens | Expired or revoked more than one day ago |
+| Assistant conversations | Older than `Assistant::retention(..)` |
+
+Failures are reported while other cleanup continues. The command exits with `1` if any cleanup fails. Schedule it hourly:
 
 ```rust,standalone_crate {title="src/schedule.rs"}
 use laravel::schedule::{self, Schedule};
@@ -306,13 +320,17 @@ fn schedule(schedule: &mut Schedule) {
 # fn main() {}
 ```
 
+[Run queue workers, the scheduler and pruning](../production/workers.md) covers deployment.
+
 ## `halogen:mcp`
 
 ```shell
 cargo run -- halogen:mcp
 ```
 
-Serves Halogen's dev-time MCP server, named `halogen`, over stdio in the booted app, for a coding agent: the docs of your version, the resources and their policies, the pages' schemas and the doctor's report. Every tool is read-only and never reads a record. Outside `APP_ENV` `local` and `testing` it lists no tool and answers an error that says why. See [Building with coding agents](../getting-started/coding-agents.md).
+Serves the read-only development MCP server named `halogen` over stdio in the booted application. Tools expose version-matched docs, resource and policy metadata, page schemas and the doctor report. They do not read records.
+
+Tools are restricted to `APP_ENV=local` or `testing`; other environments list none and return an explanatory error. [Building with coding agents](../getting-started/coding-agents.md) covers registration.
 
 ## `halogen:openapi`
 
@@ -320,11 +338,4 @@ Serves Halogen's dev-time MCP server, named `halogen`, over stdio in the booted 
 laravel halogen:openapi
 ```
 
-Writes the OpenAPI 3.1 document that `GET {panel}/api/openapi.json` serves to a file, for CI and client generators. See [Serve an HTTP API](../ai-and-apis/http-api.md).
-
-## See also
-
-- How-to: [Installation](../getting-started/installation.md)
-- How-to: [Customize the generators](../extending/generators.md)
-- How-to: [Run queue workers, the scheduler and pruning](../production/workers.md)
-- Reference: [Boot checks and errors](boot-errors.md)
+Writes the OpenAPI 3.1 document served at `GET {panel}/api/openapi.json` to a file for CI or client generation. [Serve an HTTP API](../ai-and-apis/http-api.md) describes the document.

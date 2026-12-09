@@ -12,7 +12,7 @@ prerequisites:
 filament: Slider
 ---
 
-`Slider` is a field that picks a number by moving a thumb along a track, or a range of two numbers with two thumbs.
+`Slider` selects a number along a track, or a pair of numbers with two thumbs.
 
 ![A customer's "Discount" slider at 10 on a track from 0 to 30, with the value shown beside the label](/previews/forms/slider.png)
 
@@ -50,14 +50,14 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The thumb moves from `min_value` to `max_value`, 0 and 100 unless set, and the value shows beside the label. The arrow keys move the thumb one step, Page Up and Page Down ten steps, and Home and End to the bounds. The server refuses a value out of bounds with "The discount field must be between 0 and 30."
+The current value appears beside the label. Arrow keys move one step; Page Up and Page Down move ten. Home and End move to the bounds.
 
-**Binds to:** an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; for a range, a `Json<[T; 2]>` of one of those, or an `Option` of it.
+**Binds to:** integer, `f32`, `f64` and `Decimal` columns, including nullable columns. A range binds to `Json<[T; 2]>` or its `Option` equivalent.
 
-**Compiles only on a number column or a pair of numbers:**
+**Compiles only on:** numbers or pairs of numbers.
 
 <details>
-<summary><code>Slider::new</code> on a text column</summary>
+<summary>A slider bound to a text column</summary>
 
 ```text
 error[E0277]: a slider can't write a column of type `String`
@@ -79,19 +79,19 @@ error[E0277]: a slider can't write a column of type `String`
 | [`min_value`](#min_value), [`max_value`](#max_value) | the column's number | The bounds of the track |
 | [`step`](#step) | the column's number | How far each move carries the thumb |
 
-`Slider` also takes every [field option](field-basics.md), such as `label`, `required`, `helper_text` and `hidden_on`.
+`Slider` also takes every [field option](field-basics.md).
 
 ## Bounds
 
 ### `min_value`
 
-The lowest value, 0 unless set, which the server requires too. It is written in the column's own number type: `min_value(1)` on an `i32` column, `min_value(0.5)` on an `f64` one. A `Decimal` column takes its bounds as `f64`.
+Sets the lower bound, which defaults to 0. Use the column's number type, such as `1` for `i32` or `0.5` for `f64`. Decimal bounds use `f64`.
 
 [`min_value` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.min_value)
 
 ### `max_value`
 
-The highest value, 100 unless set, which the server requires too.
+Sets the upper bound, which defaults to 100. Both bounds apply on the server. This discount field rejects values outside its track with "The discount field must be between 0 and 30."
 
 ```rust,standalone_crate
 # use app::*;
@@ -109,13 +109,13 @@ Slider::new(Customer::discount).min_value(0).max_value(30)
 
 ### `step`
 
-How far each move carries the thumb, counted from the lowest value, such as `5` for 0, 5, 10 and so on. Only the slider keeps to it: the server checks the bounds, not the step, so a value sent by hand between steps is saved.
+Sets the distance between positions, measured from the lower bound. A step of 5 offers 0, 5, 10 and so on. The server checks bounds but permits values between steps.
 
 [`step` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Slider.html#method.step)
 
 ## Ranges
 
-On a `Json<[T; 2]>` column, the slider picks a range. It has one thumb for the low end and one for the high end, which screen readers announce as the field's low and high ends, and it writes the pair as a JSON array, as `[10, 40]`.
+Binding to `Json<[T; 2]>` produces two thumbs and stores a JSON array such as `[10, 40]`. Screen readers distinguish the low and high ends.
 
 ```rust,standalone_crate
 # use app::*;
@@ -130,11 +130,13 @@ Slider::new(Product::stock_levels).max_value(200).step(10)
 # fn main() {}
 ```
 
-The server refuses a pair with an end out of bounds: "The stock levels field must be a range within 0 and 200." It refuses a pair whose low end lies above its high end too: "The stock levels field's low end must not be above its high end." On a nullable column, an empty value shows the thumbs at the bounds until the user moves one.
+The server rejects an out-of-bounds end with "The stock levels field must be a range within 0 and 200." Reversed ends produce "The stock levels field's low end must not be above its high end."
+
+A nullable range displays its thumbs at the bounds until the user selects a value.
 
 ## Testing
 
-Send a number with `FormData` and assert the field's error when it falls outside the bounds. [Test forms](../testing/forms.md) covers the helpers.
+Send an out-of-bounds value with `FormData` and assert the validation error. [Test forms](../testing/forms.md) explains the helpers.
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

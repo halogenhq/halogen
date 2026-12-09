@@ -12,11 +12,11 @@ prerequisites:
 filament: OneTimeCodeInput
 ---
 
-`OneTimeCodeInput` is a field that asks for a one-time code of digits, with one box per digit.
+`OneTimeCodeInput` collects a digit code in individual boxes.
 
 ## Usage
 
-Use an action to check a code sent to a customer. This **Confirm phone** action reads the code from the cache and consumes it on the first attempt. Your application sends the code and stores it under `customers:{id}:phone-code` before the team opens the modal:
+This action checks a customer's phone-confirmation code. Your application sends the code and caches it under `customers:{id}:phone-code` before the modal opens. The action consumes the cached code on its first attempt:
 
 ```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
@@ -79,13 +79,15 @@ impl Action<CustomerResource> for ConfirmPhone {
 # fn main() {}
 ```
 
-`CustomerResource`'s `record_actions` lists it with `actions.add::<ConfirmPhone>()`, which puts it on each row (see [Ask for input in a modal](../actions/modals.md)).
+Register it with `actions.add::<ConfirmPhone>()` in `CustomerResource::record_actions`. [Ask for input in a modal](../actions/modals.md) describes action registration and input.
 
-The boxes take digits only. A pasted code fills every box at once, and so does a phone that offers the code from a text message. A nonempty code must contain exactly as many digits as there are boxes, leading zeros kept, so `012345` is a code and `12345` isn't.
+Pasting or autofilling a code fills the boxes together. Values retain leading zeros, so `012345` is a six-digit code.
 
-**Binds to:** text columns (`String`, `Option<String>` or `PasswordHash`), action inputs and schema page data. Use `String` so leading zeros survive. A numeric column fails to compile with "a text field can't edit a column of type …".
+**Binds to:** `String`, `Option<String>` and `PasswordHash` columns, including text keys in action inputs and schema page data.
 
-The panel's own [multi-factor challenge](../users-and-access/mfa.md) and its set-up ask for their codes with this field.
+**Compiles only on:** text columns. Numeric columns fail with "a text field can't edit a column of type …".
+
+The panel uses this field for its [multi-factor challenge](../users-and-access/mfa.md) and setup.
 
 ## Options
 
@@ -94,13 +96,13 @@ The panel's own [multi-factor challenge](../users-and-access/mfa.md) and its set
 | [`length`](#length) | `u8` | How many digits the code has, 6 unless set |
 | [`submit_on_completion`](#submit_on_completion) | | Submits the form once the last digit is in |
 
-`OneTimeCodeInput` also takes every [field option](field-basics.md#options), such as `label`, `required` and `helper_text`. It takes no text rules, no trimming and no default: the code is digits, and the user types it each time.
+`OneTimeCodeInput` takes the shared [field options](field-basics.md#options). It has no text-rule, trimming or default methods.
 
 ## The code
 
 ### `length`
 
-Asks for that many digits, one box each, rather than 6.
+Sets the number of boxes and the required digit count. The default is 6:
 
 ```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
@@ -116,13 +118,13 @@ OneTimeCodeInput::new(ConfirmPhoneInput::code).length(8)
 # ; }
 ```
 
-A nonempty code that isn't that long, or holds anything but digits, fails with "The code field must be 8 digits." Add `required()` to reject an empty code. A length of 0 panics as the panel builds the form, so the panel fails to boot.
+The server rejects a nonempty value of another length or containing non-ASCII digits with "The code field must be 8 digits." Add `required()` to reject an empty value. A zero length panics while the form is built and stops boot.
 
 [`length` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.OneTimeCodeInput.html#method.length)
 
 ### `submit_on_completion`
 
-Submits the form as soon as the last digit is in, which suits a form that holds the code alone, as the modal above does. The user can still press the submit button.
+Submits when every box is filled. This suits a form containing only the code; users can also press its submit button.
 
 ```rust,standalone_crate {title="src/admin/actions/confirm_phone.rs"}
 # use app::*;
@@ -142,7 +144,7 @@ OneTimeCodeInput::new(ConfirmPhoneInput::code).submit_on_completion()
 
 ## Testing
 
-Check the field's rules with a short code and a code whose first digit is zero:
+Submit a short code and assert its field error. [Test actions](../testing/actions.md) covers modal requests; [Test forms](../testing/forms.md) covers field assertions.
 
 ```rust,no_run,test_harness {title="tests/phone_codes.rs"}
 use halogen::form::{Form, OneTimeCodeInput};
@@ -167,8 +169,6 @@ async fn a_code_keeps_its_leading_zero() {
     assert!(rules.validate(&complete).await.is_ok());
 }
 ```
-
-[Test actions](../testing/actions.md) covers an action's runs and their results.
 
 ## See also
 

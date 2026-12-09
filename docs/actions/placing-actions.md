@@ -1,6 +1,6 @@
 ---
 title: Place actions on pages
-description: List actions in a table's rows, page headers, menus, the toolbar, dashboards, the user menu and each panel, and learn what the boot check refuses.
+description: Register actions in resource rows, headers, menus, relation managers and pages, with placement and panel checks at boot.
 type: how-to
 related:
   - actions/write-an-action
@@ -12,45 +12,41 @@ prerequisites:
 filament: Action
 ---
 
-Put each action where the user reaches for it: inline on a table's rows, in a row's menu, in a page's header, beside a value, on a dashboard or in the user menu.
+Place actions where the team uses them: record rows, menus, page headers, entries, dashboards and the user menu.
 
-Before you start: [Write an action](write-an-action.md) shows the action type that these places list.
+Before you start: [Write an action](write-an-action.md) defines the action types registered by these lists.
 
 ## List a resource's actions
 
-Each place on a resource's pages has its own function on the resource, and shows its actions in the order the function adds them:
+Each resource method receives an empty action list. Return that list with the actions for the placement, in display order:
 
-| Function | Place | Default |
+| Method | Placement | Default |
 |---|---|---|
-| `record_actions(actions: Actions<Self>)` | Each row of the list | Edit and Delete, in the row's menu |
-| `toolbar_actions(actions: BulkActions<Self>)` | The list's toolbar: bulk actions in the selection bar; resource actions, the export and the import in the toolbar's row | The bulk delete |
-| `index_header_actions(actions: Actions<Self>)` | The list's header, beside **New** | The export and the import the resource configures, unless the toolbar shows them |
-| `create_header_actions(actions: Actions<Self>)` | The create page's header | None |
-| `edit_header_actions(actions: Actions<Self>)` | The edit page's header | View, then Delete |
-| `view_header_actions(actions: Actions<Self>)` | The View page's header | Edit |
+| `record_actions(Actions<Self>)` | List rows | Edit and Delete in a menu |
+| `toolbar_actions(BulkActions<Self>)` | Toolbar and selection bar | Bulk Delete |
+| `index_header_actions(Actions<Self>)` | List header beside **New** | Configured export and import unless placed in the toolbar |
+| `create_header_actions(Actions<Self>)` | Create header | Empty |
+| `edit_header_actions(Actions<Self>)` | Edit header | View and Delete |
+| `view_header_actions(Actions<Self>)` | View header | Edit |
 
-Each function receives an empty list and returns it with what it adds. A list the resource declares replaces the default whole, so the edit page keeps Delete only when `edit_header_actions` adds `DeleteAction`. The edit and View pages show each record action as the record's row would, beside the resource actions.
+Declaring a method replaces its default list. Record headers combine actions on their record with resource actions that need no record.
 
-| Method | Adds |
+| List method | Adds |
 |---|---|
-| `add::<A>()` | A record action, or a bulk action to `BulkActions` |
-| `add_with::<A>(\|definition\| ..)` | An action with its definition adjusted for this place: a label, an icon, a color or a visibility of its own |
-| `add_collection::<A>()` | A [collection action](bulk-actions.md#handle-the-selection-in-one-call) to `BulkActions` |
-| `add_resource_action::<A>()` | A [resource action](#run-an-action-on-no-record), which runs on no record |
-| `add_url(action)` | A [URL action](url-actions.md), which opens a page |
-| `add_export()`, `add_import()` | The list's [export](../resources/exports.md) and [import](../resources/imports.md) |
-| `group(group)` | An `ActionGroup` or a `BulkActionGroup`: one menu of several actions |
-| `in_panel::<P>(\|actions\| ..)` | Actions that show and run in the panel `P` alone (see [Show other actions in each panel](#show-other-actions-in-each-panel)) |
+| `add::<A>()` | Record action, or bulk action in `BulkActions` |
+| `add_with::<A>(\|definition\| ..)` | Action with placement-specific definition options |
+| `add_collection::<A>()` | [Collection action](bulk-actions.md#handle-the-selection-in-one-call) in `BulkActions` |
+| `add_resource_action::<A>()` | [Resource-wide action](#run-an-action-on-no-record) |
+| `add_url(action)` | [URL action](url-actions.md) |
+| `add_export()`, `add_import()` | Configured [export](../resources/exports.md) and [import](../resources/imports.md) |
+| `group(group)` | Menu of record or bulk actions |
+| `in_panel::<P>(\|actions\| ..)` | Actions restricted to panel `P`; see [panel-specific lists](#show-other-actions-in-each-panel) |
 
-The compiler accepts an action into a list only when the action belongs to the list's resource: `Actions<OrderResource>` takes an `Action<OrderResource>` and refuses a product's action.
-
-A [simple resource](../resources/simple-resources.md) edits in a modal over its list, so its rows' Edit opens that modal. A [nested resource](../resources/nested-resources.md) lists its actions as any resource does, under its parent record's URL.
+The compiler checks resource membership. `Actions<OrderResource>` accepts an `Action<OrderResource>` and rejects an action implemented only for products. [Simple resources](../resources/simple-resources.md) open Edit in a list modal. [Nested resources](../resources/nested-resources.md) use the same lists under the parent URL.
 
 ## Group actions in a menu
 
-An `ActionGroup` gathers record actions into one dropdown menu, and a `BulkActionGroup` does the same for bulk actions. A record group's menu opens from an icon button named **Open actions**, and a bulk group's from a **Bulk actions** button. Both take the [trigger options](reference.md#triggers) that shape that button, such as `label`, `icon`, `color` and `button()`.
-
-Shop's orders show **Mark as shipped** as a button on each row. The row's menu holds a link to the order's customer in a section of its own, above Edit and Delete:
+Use `ActionGroup` to keep secondary record and URL actions together. Here shipping stays inline, and the menu separates the customer link from Edit and Delete:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -81,56 +77,51 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-| `ActionGroup` option | Does |
-|---|---|
-| `group(ActionGroup::new().label("..").add::<A>())` | Adds a section to the menu, set apart by a divider and headed by its label when it has one. Sections nest. The built-in Delete is always set apart from the actions above it. |
-| `button_group()` | Shows the actions as a row of joined buttons rather than a menu. An icon button takes a button's outline, and each section becomes a menu at the end of the row. |
-| `dropdown_placement(DropdownPlacement::TopStart)` | Where the menu opens beside its trigger, from `halogen::schema`. It opens below the trigger, aligned with its end, unless set. |
-| `dropdown_width(Width::Small)` | The menu's width, one of the panel's widths. The menu fits its longest label unless set. |
-| `max_height(240)` | The height in pixels up to which the menu grows before it scrolls. |
+Record groups default to an **Open actions** icon button. `BulkActionGroup` defaults to a **Bulk actions** button. Both accept [trigger options](reference.md#triggers).
 
-A group, or a section of one, in which the record offers none of the actions is left out. An `ActionGroup` takes record actions and URL actions, through `add`, `add_with` and `add_url`. Resource actions, the export and the import belong to the list itself, outside any group. A list holds each action once, inline or in a menu: the boot check refuses two actions with one name in one place.
+| `ActionGroup` method | Effect |
+|---|---|
+| `group(ActionGroup::new().label("..").add::<A>())` | Nested section with a divider and optional heading |
+| `button_group()` | Joined buttons, with nested sections as menus at the end |
+| `dropdown_placement(DropdownPlacement::TopStart)` | Menu position; defaults below the trigger, aligned to its end |
+| `dropdown_width(Width::Small)` | Explicit menu width; otherwise fits the longest label |
+| `max_height(240)` | Maximum height in pixels before scrolling |
+
+Delete is separated from preceding menu items. Empty groups and sections disappear for records that offer none of their actions. Resource actions, exports and imports sit outside record groups. Each action name may occur only once in a placement.
 
 ## Lay out a table's row actions
 
-Every table lays out its rows' actions by the same rules, so the panel's lists look alike and each trigger sits where the user found it on the row above:
+Rows reserve consistent action slots so buttons align even when some records hide an action. At most one non-danger action or joined button group stays inline. The rest enter **Open actions**. Edit and View enter that menu when clicking the row already opens the record. Danger actions always enter the menu.
 
-- **A click on the row opens the record,** so the built-in Edit and View belong in the row's menu. A table whose rows open nothing may show them inline.
-- **One action at most shows inline:** the list's first action that isn't a danger action, or one `button_group()` group.
-- **Every other action waits in the row's menu,** behind the **Open actions** button. A danger action, such as Delete, never shows as a link on the row, so a stray click can't start one.
-- **The slots line up.** An action that some rows show and others hide leaves its slot empty on the rows that hide it, so the triggers run in a straight line down the table.
-- **Labels give way before the records do.** In a table narrower than 56 rem, an inline action shows its icon alone, with its label as its accessible name and its tooltip.
+Below 56 rem of table width, inline labels give way to icons, with labels retained as accessible names and tooltips. Action columns stay visible during horizontal scrolling. Cards on phones place actions at the bottom.
 
-The actions' column comes after the other columns. `Table::record_actions_position(RecordActionsPosition::BeforeColumns)` puts it between the checkboxes and the other columns, and `RecordActionsPosition::BeforeCells` before every column, the checkboxes included. It stays in view while the table scrolls sideways, and on a phone, where each record is a card, the row's actions close the card. [Lay out a table on every screen](../tables/layout.md) covers the rest of the table's layout.
+The default position follows the data columns. `Table::record_actions_position(RecordActionsPosition::BeforeColumns)` puts actions after checkboxes but before data; `BeforeCells` puts them before checkboxes too. [Table layout](../tables/layout.md) covers the surrounding controls.
 
-The keyboard moves the focus from row to row, and an action's [key binding](key-bindings.md) runs it on the row that has the focus. A user for whom a table is read-only gets none of its actions.
+Arrow keys move row focus; [key bindings](key-bindings.md) run on the focused row. Read-only tables omit their actions.
 
 ## Fill a page's header
 
-A page's header sets its actions in one row at the end of the page's title, and keeps that row to one line at every width:
+Header actions occupy one row beside the title. As space narrows, secondary actions move into **More**. The primary action stays last and filled: **New** on lists, **Edit** on View pages, or the first colored action on a custom page. Other buttons are outlined.
 
-- The page's primary action comes last and is filled: the list's **New**, the View page's **Edit**, or on a custom page the first action with a color. The others are outlined.
-- The actions that don't fit the header's width move into a **More** menu, measured as the header narrows rather than counted, so a phone shows the primary action and the menu while a wide screen shows every button.
-- A danger action, such as Delete, never stands in the row as a filled button. It ends the **More** menu, set apart by a divider.
-- The create and edit pages have no primary header action, since their form's **Save** is the page's primary action.
+Danger actions finish the More menu behind a divider. Create and edit headers have no primary action because their form's Save is primary.
 
 ## Offer an action beside a value
 
-A few places offer an action that one of the resource's lists already holds, and run it as that list would, with the same checks and the same modal:
+Reuse registered actions beside values and in empty states:
 
-| Option | Offers | Taken from |
-|---|---|---|
-| `TextColumn::action::<A>()` | A button around a cell's value that runs the action on the row. Screen readers name it by the value and the action, as in "Pending: Mark as shipped". | `record_actions`, or the panel doesn't boot |
-| `suffix_action::<A>()` on an entry | A button after an entry's value on the View page, hidden or disabled as the record decides | `record_actions` or `view_header_actions` |
-| `suffix_url_action(action)` on an entry | A [URL action](url-actions.md) after the value, on each record whose URL the action opens | |
-| `Table::empty_state_action::<A>()` | A button in the empty list beside **New**, as the way to fill a list with no records yet | `index_header_actions`, or the panel doesn't boot |
-| `TableWidget::with_actions()` | The table's record actions on each row of a [table widget](../dashboards-and-widgets/table-widgets.md), authorized as on the resource's list | `record_actions` |
+| Method | Placement and registration |
+|---|---|
+| `TextColumn::action::<A>()` | Turns a cell value into a trigger; `A` must be in `record_actions` |
+| Entry `suffix_action::<A>()` | Follows a View value; `A` must be in `record_actions` or `view_header_actions` |
+| Entry `suffix_url_action(action)` | Follows a View value with a [URL action](url-actions.md) |
+| `Table::empty_state_action::<A>()` | Appears beside **New** when empty; `A` must be in `index_header_actions` |
+| `TableWidget::with_actions()` | Enables authorized record actions on [table widget](../dashboards-and-widgets/table-widgets.md) rows |
 
-A change to a single value needs no action at all: an [editable column](../tables/editable-cells.md) writes its record from the row.
+These triggers share the registered action's access checks and modal. A cell trigger's accessible name includes its value and action, such as “Pending: Mark as shipped”. For direct single-field writes, use [editable columns](../tables/editable-cells.md).
 
 ## Run an action on no record
 
-A resource action works for the resource as a whole and runs on no record. It implements `ResourceAction<R>`: its `authorize` and `handle` take the user alone, and its definition is an `ActionDefinition<(), I>`. The orders list cancels the orders that waited too long for their payment:
+Implement `ResourceAction<R>` for work on the resource as a whole. This order action cancels overdue unpaid orders:
 
 ```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs"}
 # use app::*;
@@ -183,11 +174,13 @@ impl ResourceAction<OrderResource> for CancelStaleOrders {
 # fn main() {}
 ```
 
-The resource places it with `add_resource_action::<CancelStaleOrders>()`, in the header of any of its pages or in its list's toolbar, where it runs at once rather than waiting for a selection. It runs at `/admin/orders/actions/cancel-stale-orders`. Having no record, it locks none, so its `handle` opens a transaction itself when its writes need one, and it takes neither `requires_version()` nor `undoable()`.
+Its definition is `ActionDefinition<(), I>`, and authorization and handling receive the user without a record. Register it with `add_resource_action::<CancelStaleOrders>()` in any resource header or the list toolbar. It runs at `/admin/orders/actions/cancel-stale-orders` without requiring a selection.
 
-## On a page or a dashboard
+There is no record lock or automatic record transaction. Open a transaction in `handle` if the work needs one. Recordless actions cannot use `requires_version()` or `undoable()`.
 
-A page action runs from the header of a [schema page](../panels/schema-pages.md), a [custom page](../panels/custom-pages.md) or a [dashboard](../dashboards-and-widgets/dashboards.md). It implements `PageAction<P>` for its page, with the same shape as a resource action. The page lists it in `header_actions`, and gathers several into one menu with a `PageActionGroup`:
+## Place an action on a page or dashboard [#on-a-page-or-a-dashboard]
+
+Implement `PageAction<P>` and register it in the page's `header_actions`. This applies to [schema pages](../panels/schema-pages.md), [custom pages](../panels/custom-pages.md) and [dashboards](../dashboards-and-widgets/dashboards.md):
 
 ```rust,standalone_crate {title="src/admin/dashboard.rs"}
 # use app::*;
@@ -245,19 +238,21 @@ fn header_actions(actions: PageActions<ShopDashboard>) -> PageActions<ShopDashbo
 # fn main() {}
 ```
 
-Inside `impl Dashboard for ShopDashboard`, the function takes `PageActions<Self>`. An action runs at `POST {panel}/{slug}/actions/{name}`, under the page's own authorization first, then the action's `authorize`, `visible` and `disabled`. The page shows each action as the user may see it: hidden where `authorize` denies it, unless it [shows the denial](confirmation.md#show-what-a-denied-user-may-not-do), and disabled with its reason where `disabled` says so.
+Within `impl Dashboard for ShopDashboard`, the list is `PageActions<Self>`. Use `PageActionGroup` for menus. The endpoint is `POST {panel}/{slug}/actions/{name}`. Page authorization runs before the action's authorization, visibility and disabled checks. Denied actions hide unless configured to [explain the denial](confirmation.md#show-what-a-denied-user-may-not-do).
 
-A page action's modal collects input as a record action's does, and its file fields upload for it. It holds no relationship select, since such a select needs a resource's form. On a custom page, the panel draws the header with its own components, whatever renders the page's content.
+Page modals collect input and files. Relationship selects require a resource form and cannot appear here. Custom pages use the panel's header components regardless of how their content is rendered.
 
-## In a relation manager
+## Place an action in a relation manager [#in-a-relation-manager]
 
-A [relation manager](../resources/relation-managers.md) lists its table's actions as a resource lists its list's: `record_actions` takes `Actions<Self>`, `toolbar_actions` takes `BulkActions<Self>`, and `header_actions` takes `HeaderActions<Self>`, which holds Create, Attach and Associate. An action runs in a manager's rows once it implements `Action` for the manager, so one type can serve the orders list and a customer's orders manager.
+A [relation manager](../resources/relation-managers.md) uses `record_actions(Actions<Self>)` and `toolbar_actions(BulkActions<Self>)`. Its `header_actions(HeaderActions<Self>)` holds Create, Attach and Associate. Implement `Action` for the manager to reuse an action on its records.
 
-A manager's run reaches the manager's own records alone, needs the related policy's `update` beside the action's `authorize`, and refreshes the manager's table. Its runs [queue](queued-actions.md), offer an [Undo](undo.md) and show their [outcome at once](optimistic.md) as a resource's do. Where the manager stands decides what the owner needs: on the owner's edit page, the owner's `update`; on the owner's View page, the manager only reads; on a [relation page](../resources/record-pages.md), the owner's View alone.
+The manager restricts requests to its related records and checks the related policy's `update` alongside the action's authorization. On the owner's edit page it also requires the owner's `update`. A manager on the View page is read-only; a manager on a [relation page](../resources/record-pages.md) requires the owner's View access.
 
-## In the user menu
+Completed runs refresh the manager table. Manager actions support [queuing](queued-actions.md), [Undo](undo.md) and [optimistic patches](optimistic.md).
 
-A user menu action works on behalf of the user who is logged in. It implements `UserMenuAction<User>` for the panel's user type, and the panel adds it to the [user menu](../panels/user-menu.md):
+## Place an action in the user menu [#in-the-user-menu]
+
+Implement `UserMenuAction<User>` to run work for the signed-in user:
 
 ```rust,standalone_crate {title="src/admin/actions/change_my_name.rs"}
 # use app::*;
@@ -306,13 +301,13 @@ impl UserMenuAction<User> for ChangeMyName {
 # fn main() {}
 ```
 
-The panel lists it with `user_menu_items([MenuItem::action::<ChangeMyName>()])`, and hides it from a user whom `authorize` denies. It runs at `/admin/user-menu/actions/change-my-name`. An action without a modal or a confirmation runs as soon as the user picks it. The menu belongs to no resource, so its modal holds no relationship select and takes no uploads.
+Register `MenuItem::action::<ChangeMyName>()` with `user_menu_items`. The [user menu](../panels/user-menu.md) hides the action when authorization denies it. Its endpoint is `/admin/user-menu/actions/change-my-name`.
+
+Without fields or confirmation it runs immediately on selection. User menu modals accept neither uploads nor relationship selects.
 
 ## Show other actions in each panel
 
-An application with [several panels](../panels/multiple-panels.md) writes an action once. Each panel decides only where the action shows and how its trigger looks, through the lists of the resources and pages it registers, and a panel that lists the action nowhere doesn't run it.
-
-A resource that several panels register has one list of actions for every panel, and `in_panel::<P>` adds actions that show and run in the panel `P` alone. `Actions`, `BulkActions` and `PageActions` all take it:
+A shared resource can register different actions and trigger styles for each [panel](../panels/multiple-panels.md). Use `in_panel::<P>` on `Actions`, `BulkActions` or `PageActions`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -340,21 +335,21 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-One action may be added once for each panel, with a look of its own in each, as `EditAction` is here. Adding an action for every panel and again for one of them panics while the list is built, with a message that names the action. In the action's own code, `halogen::is_panel::<Warehouse>()` says whether that panel serves the request, or served the request that queued the current job.
+A panel can run only actions registered there. The same action may have separate registrations for separate panels, as Edit does here. Registering it globally and again for one panel creates a duplicate and panics while building the list. Inside a handler or queued job, `halogen::is_panel::<Warehouse>()` identifies the originating panel.
 
-## What the boot check refuses
+## Check invalid placements at boot [#what-the-boot-check-refuses]
 
-The compiler accepts an action into a list only when it belongs to the list's resource or page. When the application starts, the panel checks every place again in every panel, and refuses to boot, with a report that names the place and the action, when:
+After the compiler checks trait membership, the boot check verifies placements in each panel. It rejects:
 
-- a record action stands where there is no record, such as the list's header or the create page's, or a resource action stands in a row;
-- the export or the import stands somewhere other than the list's header or the toolbar, stands without the resource's `fn export` or `fn import`, or is configured and shown nowhere;
-- two actions in one place of one panel share a name, or an action takes a [built-in action's](built-in-actions.md) name;
-- a modal could never be submitted, because its fields' conditions depend on one another in a cycle;
-- two [key bindings](key-bindings.md#what-the-boot-check-refuses) of one page clash, or a binding is one the browser can't match;
-- an `ImpersonateAction` stands in a panel without [impersonation](../users-and-access/impersonation.md);
-- a [queued action](queued-actions.md) stands in a panel without database notifications.
+- record actions without a record, or resource actions in rows;
+- exports or imports outside list headers and toolbars, without their configuration, or configured but displayed nowhere;
+- duplicate names within a placement, including reserved built-in names;
+- cycles between modal field conditions;
+- conflicting or unsupported [key bindings](key-bindings.md#what-the-boot-check-refuses);
+- `ImpersonateAction` without panel [impersonation](../users-and-access/impersonation.md);
+- queued actions without database notifications.
 
-[Boot checks and errors](../reference/boot-errors.md) quotes each report.
+[Boot checks and errors](../reference/boot-errors.md) lists the reports.
 
 ## See also
 

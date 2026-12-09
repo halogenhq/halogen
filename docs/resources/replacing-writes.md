@@ -1,6 +1,6 @@
 ---
 title: Replace a write
-description: Create, update or delete a resource's records with your own code, while authorization, validation, hooks, events and the activity log still run.
+description: Replace model writes for a resource or one built-in action while keeping authorization, validation, hooks and events.
 type: how-to
 related:
   - core-concepts/writes
@@ -11,13 +11,13 @@ prerequisites:
   - core-concepts/writes
 ---
 
-Number the orders that the team enters as the store numbers its own, or erase a customer's personal data rather than deleting their row, with every check around the write kept.
+Perform an insert, update or delete with application code while retaining the resource's checks and write events.
 
-Before you start: a write has three parts that you change apart. [Lifecycle hooks](lifecycle-hooks.md) prepare it and follow it up; this page replaces the part in the middle, the model's insert, update or delete. [The life of a write](../core-concepts/writes.md) shows all three.
+Before you start: [The life of a write](../core-concepts/writes.md) describes the pipeline. [Lifecycle hooks](lifecycle-hooks.md) surround a write; the functions here replace the write itself.
 
 ## Replace a create
 
-`create_using` receives the form's valid values and the user, and returns the record it created. The store numbers its orders in sequence, so an order the team enters takes the next number rather than one typed in the form:
+Return a created model from `create_using(data, user)`. This example supplies an order number on the server:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -69,19 +69,17 @@ async fn next_number() -> laravel::Result<String> {
 # fn main() {}
 ```
 
-The form has no number field. A model's create must write every column that is neither an `Option` nor `#[default]`, and the boot check fails a form that could leave one out, but a replaced create writes its columns itself, so the check doesn't ask the form for them.
+The replacement receives valid `FormData<M>`. It is responsible for required model columns, so boot doesn't require every nonoptional, nondefaulted column to have a form field.
 
 ## Replace an update or a delete
 
-The three functions, each `async` or not, and each returning a `laravel::Result`:
+| Function | Arguments | Result inside `laravel::Result` |
+|---|---|---|
+| `create_using` | Valid form data, user | Created model |
+| `save_using` | Stored record, valid form data, user | Saved model |
+| `delete_using` | Record, user | `()` |
 
-| Function | Replaces | Receives | Returns |
-|---|---|---|---|
-| `create_using(data, user)` | The model's insert | The form's valid values, a `FormData<M>` | The created record |
-| `save_using(record, data, user)` | The model's update | The record as stored, and the form's valid values | The saved record |
-| `delete_using(record, user)` | The model's delete, or its move to the [trash](soft-deletes.md) | The record | `()` |
-
-A customer who asks the shop to forget them is erased rather than deleted: their name and contact details go, and their orders stay for the accounts.
+Each function may be async. `delete_using` replaces either permanent deletion or the move to the [trash](soft-deletes.md). This example erases a customer's contact information while keeping their order references:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -114,31 +112,21 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The replacement serves every page and modal of the resource: the row's **Delete**, the edit page's, the bulk delete's for each selected record, and an [import's](imports.md) rows for a create or an update.
+Resource replacements apply to its pages, modals and built-in actions. Create and save replacements also apply to [import rows](imports.md).
 
 ## What still runs around it
 
-A replacement takes the place of the model's write and of nothing else, so no write skips the steps around it:
+Authorization, [form locks](create-and-edit-pages.md), [version checks](stale-saves.md), validation and resource rules run before the replacement. So do data mutations and before hooks. Transactions cover the replacement when the resource's write path requires them.
 
-- The policy authorizes the write. An update checks the [locked form](create-and-edit-pages.md) and the record's [version](stale-saves.md), and the form and the resource's `rules` validate the input.
-- `mutate_before_*` changes the data that the replacement receives, and the `before_*` hook runs.
-- The write runs in the same transaction as the rest of the save, when the panel's `database_transactions()` or the resource's `database_transactions = true` gives it one, so an error from the replacement rolls back everything around it.
-- On a resource whose records a [tenant](../panels/tenancy.md) owns through a column, the data holds the request's tenant's key in that column, whatever the form sent. Once the replacement returns, the panel checks that the tenant owns the record it wrote, and fails the write with a `403` when it doesn't.
-- Once the replacement returns, the relationships that the form edits are synced with the record it returned, the counter of `version = ..` counts the save, the write's event is dispatched, the [activity log](../realtime-and-collaboration/activity-log.md) records it, and the `after_*` hook runs.
+For column-owned [tenant records](../panels/tenancy.md), the data contains the request's tenant key. Halogen checks ownership of the returned record and refuses a mismatched tenant with `403`.
 
-A [relation manager](relation-managers.md) declares `create_using`, `save_using` and `delete_using` in its own `impl` as a resource does, for the related records it writes.
+After the replacement, Halogen syncs form relationships, advances an explicit version counter, dispatches the record event, records [activity](../realtime-and-collaboration/activity-log.md) and runs the after hook.
+
+A [relation manager](relation-managers.md) can declare the same replacement functions for its writes.
 
 ## Replace the write of one action
 
-`CreateAction::using`, `EditAction::using` and `DeleteAction::using` replace the write for one action alone, and leave the resource's pages and imports on theirs. Each takes an `async fn` or an async closure of the same shape as the resource's replacement, through `add_with`:
-
-| Method | Where it runs |
-|---|---|
-| `CreateAction::using(write)` | A relation manager's header. The manager then relates the record that `write` returns to the owner: it attaches it through a `#[belongs_to_many]` relation, unless the owner has it already, or writes the owner's key into the manager's `foreign_key`. A manager that could do neither fails to boot. |
-| `EditAction::using(write)` | Where the action edits in a modal: a relation manager's rows and a [simple resource's](simple-resources.md) list. A resource whose `EditAction` opens its edit page fails to boot with one, since that page saves through the resource's `save_using`. |
-| `DeleteAction::using(write)` | The rows and headers that list it, between `before_delete` and `after_delete`. |
-
-The customers list erases a customer from its rows, while the edit page's **Delete** keeps the model's delete:
+Configure a built-in action through `add_with` and `using` when only that action should use a different write:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -179,13 +167,21 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-`erase` is the resource's own function: the macro reads only the functions it knows by name, so any other function in the `impl` is yours to call. An action's write runs inside the same path as the resource's, with the same authorization, transaction, hooks, event and log. An import never writes through an action's replacement, only through the resource's.
+The `erase` helper is an ordinary resource method. It runs between the same checks and hooks as the resource replacement.
+
+| Action option | Supported placement and behavior |
+|---|---|
+| `CreateAction::using` | Manager header; the returned record is attached or given the owner's foreign key |
+| `EditAction::using` | Manager or simple-resource edit modal; page-opening Edit actions reject it at boot |
+| `DeleteAction::using` | That action's row or header placement |
+
+Each option accepts an async function or closure with the corresponding resource replacement signature. Manager creation fails boot if the manager can't relate the returned record to its owner. Imports use resource replacements, not action-specific ones. [Simple resources](simple-resources.md) describes list modals.
 
 ## Know the limits
 
-- A [nested resource](nested-resources.md) creates its records under the parent record that binds them, so `create_using` on one fails to compile.
-- A resource over a [record store](record-stores.md) has no model write to replace: its store performs every write, and `create_using`, `save_using` and `delete_using` there fail to compile.
-- A replacement runs once its record has passed the version check, so it never sees a stale save.
+[Nested resources](nested-resources.md) supply their parent key during creation and reject `create_using`. [Store-backed resources](record-stores.md) delegate writes to the store and reject all three replacement functions.
+
+A stale update stops before calling its replacement.
 
 ## See also
 

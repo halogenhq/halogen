@@ -1,6 +1,6 @@
 ---
 title: Serve an HTTP API
-description: Expose chosen resources and actions as a JSON API beside the panel's pages, or serve a panel with no pages at all.
+description: Expose selected resource operations through a JSON API with scoped credentials, version preconditions, custom representations and OpenAPI documentation.
 type: how-to
 related:
   - ai-and-apis/http-api-reference
@@ -12,13 +12,13 @@ prerequisites:
 roadmap: [P59]
 ---
 
-Let the warehouse's label printer list the orders to ship and mark a selection shipped, and let a price comparison site read the catalog, over a JSON API that runs the panel's own rules.
+Expose Shop's orders and catalog to scripts through a JSON API that applies the resources' policies and write rules.
 
-Before you start: read [AI and APIs](index.md). A script signs in with a [personal access token](access.md) or an OAuth token, as its user.
+Before you start: [AI and APIs](index.md) explains exposure, grants and policies. Clients authenticate as a user through personal or OAuth access tokens.
 
-## Turn the API on
+## Enable the API
 
-`Panel::api(Api::new())` serves the panel's API under `{panel}/api`:
+Register resources and call `Panel::api(Api::new())`:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
@@ -38,13 +38,11 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-The routes run under the panel's own middleware, without its session, CSRF check or Inertia, and authenticate a bearer credential. A request without one gets `401` with a `WWW-Authenticate` challenge, never a redirect to the login page. The credential's scopes narrow what its user may do, as for an [MCP client](mcp-server.md).
+The API lives under `{panel}/api`. Its routes use the panel's middleware without sessions, CSRF or Inertia. Requests require a bearer credential; missing credentials receive `401` with `WWW-Authenticate`, rather than a login redirect.
 
-## Expose a resource
+## Expose resource operations
 
-Nothing reaches the API until a resource opens it: a resource's `api` returns its `ApiAccess`, which is `ApiAccess::none()` unless it says otherwise. MCP reads by default because each client asks its user's consent; an API route has no such step, so it opens nothing on its own, reads included.
-
-In Shop's `OrderResource` implementation, add `api` beside its existing form, table and action registrations:
+Add `api` to Shop's `OrderResource` implementation beside its form, table and action registrations:
 
 ```rust,ignore {title="src/admin/resources/orders.rs"}
 use halogen::api::ApiAccess;
@@ -59,26 +57,26 @@ fn api() -> ApiAccess<Self> {
 }
 ```
 
-The list and individual reads omit the customer's delivery notes.
+This opens order reads and the bulk shipping action, excluding delivery notes. A resource defaults to `ApiAccess::none()`, so registering it on the panel alone exposes no API route.
 
-| Method | Opens |
+| Method | Effect |
 |---|---|
-| `ApiAccess::none()` | Nothing: the default |
-| `ApiAccess::read()` | `GET` of the list and of one record |
-| `create()`, `update()`, `delete()` | `POST`, `PATCH` and `DELETE` |
-| `action::<A>()`, `bulk_action::<A>()` | `POST …/actions/{action}` for that action |
-| `relation_manager::<M>()` | A relation manager's attach, detach, associate and dissociate |
-| `without_fields([..])` | Keeps the fields out of every response, for every user |
-| `representation::<R>()` | Replaces a record's representation with your type |
-| `input::<I>()` | Replaces the form's input for writes with your type |
+| `ApiAccess::none()` | Exposes nothing; the default |
+| `ApiAccess::read()` | Opens list and record reads |
+| `create()`, `update()`, `delete()` | Opens `POST`, `PATCH` and `DELETE` writes |
+| `action::<A>()`, `bulk_action::<A>()` | Opens the named action |
+| `relation_manager::<M>()` | Opens the manager's attach, detach, associate and dissociate operations |
+| `without_fields([..])` | Excludes typed fields from responses for every user |
+| `representation::<R>()` | Selects a record representation |
+| `input::<I>()` | Selects write input that maps into form state |
 
-A resource with `read()` alone refuses `POST`, a resource that doesn't call `api` has no route at all, and exposure through MCP never implies the API, or the reverse. Shop's customers keep `none()`, so no script reads them.
+Read exposure alone refuses `POST`. MCP exposure and API exposure are independent. Leave `CustomerResource` closed to keep customer records out of integrations.
 
-## Shape what a record looks like
+## Define a stable representation
 
-A record's representation is the View page's projection for one record and the table's for a list, narrowed by `visible_to` and `without_fields`. `representation::<R>()` replaces it with a type of yours, built from the record, so the API keeps a stable shape while the panel's table changes:
+By default, record reads use the View page's projection and lists use the table's. `visible_to` and `without_fields` narrow both. To give consumers a shape independent of table changes, supply a representation implementing `Serialize + JsonSchema`, built from the record.
 
-Define a `ProductFeedItem` representation implementing `Serialize + JsonSchema`, built from the product. It can expose the SKU, name, price and whether stock is positive. Select it inside the product resource's `api`:
+For example, define `ProductFeedItem` with the SKU, name, price and stock availability, then select it in `ProductResource::api`:
 
 ```rust,ignore {title="src/admin/resources/products.rs"}
 use halogen::api::ApiAccess;
@@ -90,11 +88,11 @@ fn api() -> ApiAccess<Self> {
 }
 ```
 
-`input::<I>()` does the same for writes: `I` derives `halogen::Input` and converts into the form's state, so a client sends a simpler shape than the form, validated as both. The resource's policy and query scope still apply.
+For writes, `input::<I>()` accepts a type deriving `halogen::Input` that converts into the form's state. Both input shapes are validated. Custom representations and input retain the resource's query scope and policies.
 
-## Run actions
+## Run an exposed action
 
-`POST {panel}/api/{resource}/actions/{action}` runs an exposed action on a selection, `{ "keys": [..] }` or `{ "all": true, "filters": {..}, "search": "..", "except": [..] }`, with its input. The response holds each record's outcome and the action's data. The warehouse's script ships two selected orders in one call, using their keys from the list response:
+The resource action endpoint takes `selection` and `input`. A selection contains explicit keys, or all matches with filters, search and exclusions. For example, the warehouse can ship two selected orders:
 
 ```shell
 curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-shipped \
@@ -103,17 +101,19 @@ curl -X POST https://shop.example.com/admin/api/orders/actions/mark-selected-as-
   -d '{"selection": {"keys": [42, 43]}, "input": {}}'
 ```
 
-A [queued action](../actions/queued-actions.md) answers `202 Accepted` with a `Location` at `{panel}/api/runs/{id}`, which the user who started it reads for the batch's status and outcome; anyone else gets `404`.
+The response contains per-record outcomes and the action's data. A [queued action](../actions/queued-actions.md) returns `202 Accepted` and a `Location` at `{panel}/api/runs/{id}`. Its starter can read progress and the outcome; other users receive `404`.
 
-`Api::action::<A>()` exposes an action that belongs to no resource at `POST {panel}/api/actions/{action}`, under its own authorization, and `Api::search()` serves the global search at `GET {panel}/api/search?search=`.
+Use `Api::action::<A>()` for an action without a resource, served at `{panel}/api/actions/{action}` under its own authorization. `Api::search()` enables global search at `{panel}/api/search?search=`.
 
-## Write safely
+## Supply write preconditions
 
-Writes need the record's current version. A record's `ETag` is its version token: `PATCH`, `DELETE`, and an action that requires a version need `If-Match` with it. Without it the answer is `428 Precondition Required`, and with a stale one `412 Precondition Failed` with the current representation, so a script reads again rather than overwriting someone's change in the panel. Every error is `application/problem+json`; [HTTP API reference](http-api-reference.md) lists them.
+A record's `ETag` carries its version. Send it as `If-Match` for `PATCH`, `DELETE` and actions requiring a version. Missing preconditions receive `428 Precondition Required`. Stale versions receive `412 Precondition Failed` with the current representation and leave the record untouched.
 
-## Serve a panel with no pages
+Writes use the resource's store, update and destroy paths, including authorization, validation, transactions, hooks, events and the activity log. [HTTP API reference](http-api-reference.md) lists query parameters, responses and `application/problem+json` errors.
 
-`Panel::without_ui()` boots a panel with no pages, login, assets or Inertia: only its API, its MCP server, or both. For example, serve Shop's exposed resources without panel pages:
+## Serve a panel without pages
+
+Call `Panel::without_ui()` to serve the API, MCP, or both without panel pages:
 
 ```rust,ignore {title="src/admin/mod.rs"}
 use halogen::Panel;
@@ -132,23 +132,25 @@ pub fn panel() -> Panel<User> {
 }
 ```
 
-A resource in such a panel declares its representation and input with `ApiAccess` and needs no form or table. The panel fails to boot when it serves neither an API nor an MCP server, and when a page, a widget or a navigation item is registered on it.
+Such a panel registers no login, assets, root view or Inertia middleware. Its resources can declare representations and inputs without forms or tables. Boot fails if it serves neither API nor MCP, or if you register a page, widget or navigation item.
 
-## Serve under tenants
+## Apply tenant boundaries
 
-In a panel with [tenants](../panels/tenancy.md), the API is served under the tenant, `{panel}/{tenant}/api/..`, with the panel's membership check. A credential limited to some tenants is refused under another, and another store's order is a `404`.
+In a panel with [tenants](../panels/tenancy.md), endpoints live under `{panel}/{tenant}/api`. Membership and tenant query conditions apply. A credential restricted to selected tenants is refused elsewhere; another tenant's record returns `404`.
 
-## Limit the rate
+## Limit requests and record their origin
 
-`Api::rate_limit` limits requests per credential and per user, with a smaller limit for writes, as the MCP server does. A denied request dispatches the `AuthorizationDenied` security event with the origin `Api`, and a write is logged as its user's: the order's timeline reads **Sam Rivera via the API**.
+`Api::rate_limit` limits requests per credential and user, with a smaller allowance for writes. Policy denials dispatch `AuthorizationDenied` with origin `Api`. Writes identify the user and interface in the activity log, such as **Sam Rivera via the API**.
 
-## Describe the API
+The same scope check used by an [MCP client](mcp-server.md) constrains the credential. See [Give AI clients access](access.md) for personal-token grants.
 
-`GET {panel}/api/openapi.json` serves an OpenAPI 3.1 document of what the panel exposes, built at boot from the same JSON Schemas as the MCP tools, so the API and MCP describe one shape. `laravel halogen:openapi` writes it to a file for CI and client generators.
+## Export the API description
 
-## Test it
+`GET {panel}/api/openapi.json` serves the OpenAPI 3.1 document built at boot from the exposed resources. Its JSON Schemas share the MCP tools' source. `laravel halogen:openapi` writes the document for CI or client generation.
 
-`app.halogen().api(&user).scopes([..])` returns a client over the panel's API, with `assert_problem(422, "/shipping_country")`, `assert_precondition_failed()` and `assert_accepted()` beside the usual response assertions:
+## Test an API request
+
+Create an API test client with the user and scopes the integration uses:
 
 ```rust,ignore {title="tests/api.rs"}
 app.halogen()
@@ -159,7 +161,7 @@ app.halogen()
     .assert_ok();
 ```
 
-See [Test the MCP server, the API and the assistant](../testing/ai-and-api.md).
+Assertions include `assert_problem(422, "/shipping_country")`, `assert_precondition_failed()` and `assert_accepted()`, alongside ordinary response assertions.
 
 ## See also
 

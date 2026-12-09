@@ -12,7 +12,7 @@ prerequisites:
   - core-concepts/authorization
 ---
 
-Shop’s panel serves its team: admins manage the store and staff ship orders. You choose who may enter, how they log in and which account features they use. Resource and page policies then decide what each person may do.
+Choose who may enter your panel, how they prove their identity, and which account features they can use. In Shop, admins manage the catalog and staff handle orders. Both enter through the same panel; resource and page policies decide what each role can do inside it.
 
 ```mermaid
 flowchart LR
@@ -23,18 +23,17 @@ flowchart LR
     Enrollment --> Policy[Resource or page policy]
 ```
 
-Login checks the credentials and panel access rule before asking for an enabled second factor.
-Later protected requests check panel admission, email verification, the session’s second factor and required factor set-up before the resource or page policy.
+Password login checks credentials and panel admission before challenging a user who has a second factor enabled. Protected requests check admission, required email verification, the session's second factor, and required factor enrollment before reaching the resource or page policy.
 
-## The user model types the panel
+## The panel user
 
-`Panel<User>` uses `app::models::User` throughout the panel. Policies and user closures receive that type. Account features require traits on the same model. For example, authenticator codes require `HasAppAuthentication`; its derive checks that the model has the required columns.
+`Panel<User>` uses the same user model for login, policies and account features. Laravel for Rust's session guard authenticates that model, using its login field and password. Shop uses email addresses. The panel shares the application's session, so logging in through either signs the user into both.
 
-Users log in through Laravel for Rust's session guard, with the model's login field, the email address in Shop, and their password. Logging in to the panel logs them in to your application too, since both use the same session.
+Account features add requirements to this model. For example, authenticator codes need `HasAppAuthentication` and its storage columns. The derives check those column types at compile time.
 
-## The panel's access rule
+## Admission and authorization
 
-`Panel::new` takes a policy method that reads the user and no record, and decides who may use the panel at all:
+Give `Panel::new` a policy method that decides who may enter. This panel uses Shop's team access rule and provides password reset and a profile:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -54,18 +53,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Each logged-in request checks the access rule again. Withdrawing access takes effect on the user's next request. Each resource's [policy](policies.md) then decides what they may do there. [Decide who may use a panel](panel-access.md) covers admission; [Authorization](../core-concepts/authorization.md) explains how the checks fit together.
+Admission runs again on each protected request, so withdrawing it takes effect on the next request. The resource's [policy methods](policies.md) then determine which records and operations the user can reach. [Authorization](../core-concepts/authorization.md) explains the relationship between these checks.
 
-## The account pages and flows
+## Account features
 
-The login page is enabled by default. Account features are opt-in; some also need a page type or user-model trait:
+The panel provides a login page by default. Enable password reset, email verification, registration, a profile, social login or second factors as your application needs them. Sensitive actions can ask for a recent identity confirmation. Authorized colleagues can impersonate users to investigate what they see.
 
-- password reset and email verification, beside the login;
-- a sign-up page for guests;
-- a profile, where users change their name, their address and their password, and turn second factors on;
-- verified email changes, a second factor, social login, a password confirmation before sensitive actions, and impersonation for admins.
-
-A panel can also open the lists and View pages of some resources to visitors who haven't logged in, under policies that take `Option<&User>`.
+Guest access opens resource lists and View pages under policies that accept an optional user. It gives visitors read access without an account.
 
 ## Guides
 
@@ -83,6 +77,6 @@ A panel can also open the lists and View pages of some resources to visitors who
 
 ## Reference
 
-- [Policy methods](policies.md): every policy method Halogen calls, its arguments and when.
-- [Events](../reference/events.md): the security events that the account flows dispatch.
-- [Test account flows](../testing/accounts.md): logging in, challenges, confirmations and impersonation in tests.
+- [Policy methods](policies.md): arguments, defaults and the requests that check each ability.
+- [Events](../reference/events.md): account and security event payloads.
+- [Test account flows](../testing/accounts.md): request helpers and assertions for account features.

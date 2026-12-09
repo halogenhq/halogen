@@ -73,6 +73,7 @@ Rebuild and commit `crates/halogen-react/dist` and the demo's theme (`npm --pref
   - This covers `docs/**`, the READMEs, `SECURITY.md`, the skills under `.agents/skills/**` and the bundled skill in `crates/halogen/resources/agents/**`.
   - A change that touches one of these pages rewrites the whole page. Re-read it and write it top to bottom as one coherent text that describes the current state, as if it were written for the first time.
   - Never patch: no appended sections or paragraphs bolted on beside the old text, no "Update:" or dated notes, and no "now", "new", "no longer" or "previously" wording.
+  - This holds for every pass over a page: a review's findings, a sync with changed code and a merge conflict are each folded in by writing the page again from a blank file, never by editing lines in place.
   - History lives in git and `CHANGELOG.md`.
 - **Demo:**
   - `examples/demo` is the reference app, The Forge: a software magazine and its community (P43). A feature lands where the magazine needs it, never as a model, field, column or resource that exists only to show or test it.

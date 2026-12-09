@@ -1,6 +1,6 @@
 ---
 title: ImageColumn
-description: A table column that shows an image, or a row of images, from URLs or from files on a disk, each with a text alternative.
+description: Display images from URLs or disk paths with accessible descriptions, sizing and list layouts.
 type: reference
 related:
   - tables/column-basics
@@ -13,7 +13,7 @@ prerequisites:
 filament: ImageColumn
 ---
 
-`ImageColumn` is a table column that shows the image at a column's URL or file path, or a row of images from a list of them.
+`ImageColumn` displays a single image or a list of images from stored URLs or file paths.
 
 ## Usage
 
@@ -50,11 +50,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Each product shows up to three of its photos, square, each overlapping the one before it, followed by "and 2 more" when it has five. `Product::images` holds the paths that the product form's [`FileUpload`](../forms/file-upload.md) stored on the `public` disk, and the column turns them into URLs before the page receives them. A product without photos shows a dash.
+The product cell displays up to three square, overlapping photos, followed by a remaining count. [`FileUpload`](../forms/file-upload.md) stores the paths on the `public` disk; the server replaces them with URLs in the records prop. Empty image values display a dash unless a fallback URL is set.
 
-**Binds to:** `String`, `Json<Vec<String>>`, or an `Option` of either, holding URLs or, with [`disk`](#disk), paths.
+**Binds to:** `String`, `Json<Vec<String>>`, or their nullable forms.
 
-**Compiles only once its images are described.** An image column is a column of the table only after [`alt`](#alt) or [`decorative`](#decorative), so no list ships an image that a screen reader can't account for:
+**Compiles only on:** supported file-path types after [`alt`](#alt) or [`decorative`](#decorative) establishes an accessible description. Omitting both fails to compile.
 
 <details>
 <summary>An <code>ImageColumn</code> without <code>alt</code> or <code>decorative</code></summary>
@@ -95,13 +95,13 @@ error[E0277]: `ImageColumn<Product, Option<Json<Vec<String>>>>` isn't a column o
 | [`wrap`](#wrap) | | Wraps a list's images onto more lines |
 | [`sortable`](#sortable) | | Lets users sort by the column |
 
-`ImageColumn` also takes every [column option](column-basics.md).
+`ImageColumn` also accepts the shared [column options](column-basics.md).
 
 ## Describing the images
 
 ### `alt`
 
-The text that screen readers read in each image's place. It is the same for every image of the column, so it names what the images are, as "Product photo", rather than what one shows.
+Supplies alternative text for every image in the column. Use a description of the image's role, such as "Product photo", because the text is shared across rows.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -117,7 +117,7 @@ ImageColumn::new(Product::images)
 
 ### `decorative`
 
-Marks the images as decorative: they add nothing that the row doesn't say in text, so screen readers skip them. A product's name beside its photo says what the photo shows, which makes a thumbnail decorative.
+Uses empty alternative text so assistive technology skips images that repeat adjacent information. Choose this when the row's text already conveys the image's meaning.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -136,9 +136,9 @@ ImageColumn::new(Product::images)
 
 ### `disk`
 
-Reads the images from the files at the column's paths on a disk of your application's filesystem, as a `FileUpload` stores them. Without it, the column holds URLs and the browser loads them as they are.
+Resolves stored file paths through the named filesystem disk. Without a disk or visibility setting, values are URLs loaded directly by the browser.
 
-Files on the `public` disk load from their public URLs. Files on any other disk load from signed URLs that last 30 minutes, which the panel signs only for the records that the user may view; any other record's cell shows no image. [Store uploads and files](../production/files.md) covers the disks.
+The `public` disk uses public URLs. Other disks use signed URLs lasting 30 minutes, issued only for records the user can view. See [Store uploads and files](../production/files.md).
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -154,7 +154,7 @@ ImageColumn::new(Product::images)
 
 ### `visibility`
 
-Picks public or signed URLs outright, `FileVisibility::Public` or `FileVisibility::Private`, whatever the disk's name. A column with a visibility and no `disk` reads from the application's default disk.
+Explicitly selects `FileVisibility::Public` or `Private`. With no named disk, the application's default disk supplies the files.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -172,7 +172,7 @@ ImageColumn::new(Product::images)
 
 ### `default_url`
 
-Shows the image at a URL for the records that hold none, such as a placeholder for products still waiting for their photos.
+Displays a fallback image when the record has no image value.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -191,15 +191,19 @@ ImageColumn::new(Product::images)
 
 ### `image_height`
 
-The height of each image in CSS pixels, 40 unless set. Without [`image_width`](#image_width), an image keeps its proportions at that height, or is as wide as it is high once it is cropped. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_height)
+Sets image height in CSS pixels; the default is 40. Without [`image_width`](#image_width), the image keeps its aspect ratio unless cropping makes it square.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_height)
 
 ### `image_width`
 
-The width of each image in CSS pixels. The image fills the box and is cropped to it rather than stretched. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_width)
+Sets the image box width in CSS pixels. The image fills and crops to that box while preserving its proportions.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.image_width)
 
 ### `image_size`
 
-Sets the height and the width to the same number of pixels.
+Sets both dimensions to the same pixel count.
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -217,27 +221,35 @@ ImageColumn::new(Product::images)
 
 ### `circular`
 
-Crops each image to a circle, as for a person's portrait. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.circular)
+Crops images to circles.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.circular)
 
 ### `square`
 
-Crops each image to a square, so photos of different proportions line up. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.square)
+Crops images to squares, aligning photos with different original proportions.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.square)
 
 ## Several images
 
-A column that holds a list shows its images side by side. The options below take a list column alone.
+List values display images side by side. The following methods require a list column.
 
 ### `stacked`
 
-Lays each image over the one before it, inside a ring of the page's background that sets it apart from its neighbor. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.stacked)
+Overlaps neighboring images and separates them with background-colored rings.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.stacked)
 
 ### `overlap`
 
-How far each stacked image overlaps the one before it, in pixels, 8 unless set. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.overlap)
+Sets the overlap between stacked images in pixels. The default is 8.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.overlap)
 
 ### `ring`
 
-The width of the ring around each stacked image, from 0 to 8 pixels, 2 unless set. A width above 8 panics as the panel builds the table, with "a stacked image's ring is at most 8 pixels wide".
+Sets the stacked-image ring width from 0 to 8 pixels. The default is 2. Values above 8 panic with "a stacked image's ring is at most 8 pixels wide".
 
 ```rust,standalone_crate
 # use app::models::Product;
@@ -257,21 +269,27 @@ ImageColumn::new(Product::images)
 
 ### `limit`
 
-Shows the first images of the list, followed by how many more there are, as "and 2 more". [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.limit)
+Restricts the displayed images and reports the remainder, for example "and 2 more".
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.limit)
 
 ### `wrap`
 
-Wraps the images onto more lines when the column is narrower than they are, rather than keeping them on one. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.wrap)
+Allows images to continue onto additional lines when they exceed the cell width.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.wrap)
 
 ## Sorting
 
 ### `sortable`
 
-Lets users sort the list by the column's stored value, its URL or path, which suits a column of one image named by what it shows. [Sort a table](sort.md) covers the sort levels. [docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.sortable)
+Sorts by the stored URL or path. This suits single-image columns whose filenames convey an order. [Sort a table](sort.md) covers sort levels.
+
+[docs.rs](https://docs.rs/halogen/latest/halogen/table/struct.ImageColumn.html#method.sortable)
 
 ## Testing
 
-The list's page carries the images' URLs in the records, in place of their paths. A test reads them from the records prop:
+Inspect the record values in the response to check resolved image URLs rather than disk paths. [Test tables](../testing/tables.md) explains the surrounding props.
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;
@@ -303,8 +321,6 @@ async fn the_list_shows_a_products_photos(app: Application) -> laravel::Result<(
     Ok(())
 }
 ```
-
-[Test tables](../testing/tables.md) covers the list's other props.
 
 ## See also
 

@@ -12,13 +12,11 @@ prerequisites:
 filament: Callout
 ---
 
-Content components show something among a form's fields and write nothing: a `Callout` for a notice, an `EmptyState` for what has nothing to show yet, and the prime components for a line of text, an icon, an image or a bulleted list.
+Content components place notices, placeholders, text, icons, images and lists among form fields without writing values.
 
 ![An order's form with a yellow callout, "This order has shipped", above its fields, and a gray line of text under the total](/previews/forms/content.png)
 
 ## Usage
-
-An order that has shipped warns the team before they change it:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -56,7 +54,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Each content component takes these options of a component's place and visibility:
+This warning appears when the order has shipped. Use an [entry](../infolists/index.md) when displaying a record value within the form.
+
+## Options
+
+All content components support [grid placement](grid-and-flex.md#column_span) and form-value [conditions](conditions.md):
 
 | Method | Takes | Does |
 |---|---|---|
@@ -64,11 +66,9 @@ Each content component takes these options of a component's place and visibility
 | `hidden_on` | `Operation` | Leaves it off a page |
 | `visible_when`, `hidden_when` | `Condition` | Shows or hides it as the form's values change (see [conditions](conditions.md)) |
 
-A value of the record belongs in an entry, which a form also takes (see [Infolists](../infolists/index.md)).
-
 ## Callout
 
-A notice among the fields, with a heading, a description, and a status that sets its color and icon.
+Callouts combine a heading, description and optional status:
 
 | Method | Takes | Does |
 |---|---|---|
@@ -81,31 +81,31 @@ A notice among the fields, with a heading, a description, and a status that sets
 
 ### `new`
 
-Creates the callout under a heading.
+Creates the notice with its heading.
 
 ### `description`
 
-Shows text under the heading.
+Adds text beneath the heading.
 
 ### `status`
 
-Says what kind of notice it is: `Status::Info`, `Status::Success`, `Status::Warning` or `Status::Danger`, which give it its color and icon. Screen readers announce the status before the heading.
+Sets `Status::Info`, `Success`, `Warning` or `Danger`, supplying a color and icon. Assistive technology announces the status before the heading.
 
 ### `icon`
 
-Shows another icon beside the text, rather than the status's.
+Overrides the status icon.
 
 ### `color`
 
-Colors the callout, rather than in the status's color. A callout with neither a status nor a color is gray.
+Overrides the status color. Without a status or explicit color, the callout is gray.
 
 ### `footer_actions`
 
-Sets [form actions](form-actions.md) under the description, as a row of `Actions`.
+Places a [form-action](form-actions.md) row beneath the description.
 
 ### `control_actions`
 
-Sets form actions at the end of the heading's row.
+Places actions at the end of the heading row.
 
 ```rust,standalone_crate
 # use app::*;
@@ -129,7 +129,7 @@ Callout::new("Gift order")
 
 ## EmptyState
 
-A placeholder for what has nothing to show yet, with a heading, a description and an icon.
+Empty states explain an absence and what the user can do about it:
 
 | Method | Takes | Does |
 |---|---|---|
@@ -137,7 +137,7 @@ A placeholder for what has nothing to show yet, with a heading, a description an
 | `description` | `impl Into<String>` | Text under the heading |
 | `icon` | `Icon` | An icon above the heading |
 
-A customer without an address yet shows what to do, until the team adds one:
+This placeholder appears until the customer has an address:
 
 ```rust,standalone_crate
 # use app::*;
@@ -154,15 +154,17 @@ EmptyState::new("No address yet")
 # fn main() {}
 ```
 
+`new` sets its heading, `description` adds supporting text and `icon` places an icon above it.
+
 [`EmptyState` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.EmptyState.html)
 
 ## Prime components
 
-The primes live in `halogen::form::prime`. Each takes the place and visibility options above.
+The `halogen::form::prime` module supplies individual display elements.
 
 ### `prime::Text`
 
-A line of text, muted unless `color` sets a `Color`.
+Displays a line of text. It is muted unless `color` specifies a `Color`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -178,7 +180,7 @@ prime::Text::new("Refunds go back to the card the customer paid with.").color(Co
 
 ### `prime::Icon`
 
-An icon, in the muted text's color unless `color` sets one. It is decorative unless `label` says what it means, which assistive technology reads and a tooltip shows.
+Displays an icon with an optional color. `label` gives it an accessible name and tooltip; without a label it is decorative.
 
 ```rust,standalone_crate
 # use app::*;
@@ -192,7 +194,7 @@ prime::Icon::new(halogen::Icon::Lock).label("Only an admin deletes an order")
 
 ### `prime::Image`
 
-An image, as wide as its column unless `width` and `height` size it in CSS pixels. `prime::Image::new(url, alt)` takes its text alternative, and `prime::Image::decorative(url)` makes one that assistive technology passes over, so no image goes without a decision about it.
+Displays an image at its column width, or at `width` and `height` in CSS pixels. `new(url, alt)` requires alternative text. `decorative(url)` explicitly opts out of an accessible description.
 
 ```rust,standalone_crate
 # use app::*;
@@ -207,7 +209,7 @@ prime::Image::new("/images/packing.png", "A parcel with the packing slip on top"
 
 ### `prime::UnorderedList`
 
-A bulleted list of lines, such as the checks before an order ships.
+Displays supplied text items as a bulleted list in their declared order.
 
 ```rust,standalone_crate
 # use app::*;
@@ -226,7 +228,7 @@ prime::UnorderedList::new([
 
 ## Testing
 
-Content writes nothing, so a save never sends it. A test that opens the form checks that it builds. See [Test forms](../testing/forms.md):
+Open the form to check that its schema builds. Content has no submitted value; use browser assertions for notices and conditional display. [Test forms](../testing/forms.md) covers page requests.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

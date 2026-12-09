@@ -1,6 +1,6 @@
 ---
 title: Design the empty state
-description: Word what an empty list says, offer the action that fills it, or draw the whole empty state with a component of your own.
+description: Customize empty-list wording, offer a header action or replace the empty state with an application component.
 type: how-to
 related:
   - resources/list-page
@@ -12,17 +12,17 @@ prerequisites:
 filament: emptyState
 ---
 
-Tell a new shop's team what an empty list is for, and offer the one action that fills it, such as pulling the catalog from the supplier.
+Explain an empty catalog and give the team an action that adds its first records.
 
-Before you start: a resource with a table, as in [Tables](index.md).
+Before you start: declare a resource table as described in [Tables](index.md).
 
 ## What every empty list shows
 
-A list without records shows an empty state headed after the resource's plural label, as "No products", with a **New product** button for a user who may create. A list that a search or a filter empties says instead that nothing matches, as "No products match" with "Try another search or other filters." under it, and offers **Reset**, which clears the search and the filters. An empty tab shows the list's own empty state. The list shows no pager under an empty result.
+An unfiltered empty list displays a heading such as **No products**. Users with create access also get **New product**. Search or filters that return no records display **No products match**, an explanation and **Reset** to clear the searches and filters. An empty tab uses the table's ordinary empty state. Empty results have no pager.
 
 ## Word it for your list
 
-`empty_state_heading`, `empty_state_description` and `empty_state_icon` replace the heading, add a sentence under it, and set its icon:
+Set the table's empty heading, description and icon:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -53,11 +53,11 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The words are your own, so translate them with your [catalog](../panels/languages.md) where the panel speaks several languages. The "nothing matches" state keeps Halogen's wording.
+Translate application wording through your [catalog](../panels/languages.md). These settings affect the ordinary empty state; the no-match state uses Halogen's translated text.
 
 ## Offer the action that fills the list
 
-`empty_state_action::<A>()` offers one of the list page's header actions beside the **New** button, to a user who may run it. A new shop pulls its catalog from its supplier's feed:
+Use `empty_state_action::<A>()` to offer an authorized list header action alongside the create button:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -116,11 +116,13 @@ impl ResourceAction<ProductResource> for SyncSupplierCatalog {
 # fn main() {}
 ```
 
-It runs as it does from the header, under its own `authorize`, so a member of the staff, whom `ProductPolicy::create` denies, sees neither the **New** button nor the action. The action has to be among the resource's `index_header_actions`, or the panel refuses to boot. [Write an action](../actions/write-an-action.md) covers resource actions, and [Import records](../resources/imports.md) the import a list's header offers. A [read-only table](layout.md#make-a-table-read-only-for-some-users) offers no action in its empty state.
+The action runs through its own `authorize` method. It must also appear in `index_header_actions`, or the panel fails its boot check. This example denies catalog imports to staff. A [read-only table](layout.md#make-a-table-read-only-for-some-users) suppresses empty-state actions.
+
+See [Write an action](../actions/write-an-action.md) for the action contract and [Import records](../resources/imports.md) for header imports.
 
 ## Draw it with your own component
 
-`empty_state::<C>(props)` draws the whole empty state with a component of your asset module, a render hook's component with typed props. The Rust side names the component and types its props:
+Use `empty_state::<C>(props)` to replace the ordinary empty state. First declare a render-hook component with typed props:
 
 ```rust,standalone_crate {title="src/admin/components/catalog_empty.rs"}
 # use app::*;
@@ -145,7 +147,7 @@ impl HookComponent for CatalogEmpty {
 # fn main() {}
 ```
 
-The table passes the props:
+Pass those props from the resource's `table`:
 
 ```rust,standalone_crate
 # use app::*;
@@ -168,7 +170,7 @@ table.empty_state::<CatalogEmpty>(CatalogEmptyProps {
 # fn main() {}
 ```
 
-Then your asset module registers the component under the same name:
+Register the matching name in the asset module:
 
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
@@ -178,7 +180,7 @@ registerHalogenComponent('CatalogEmpty', () =>
 );
 ```
 
-A list that a search or a filter empties still shows Halogen's "nothing matches" state with **Reset**, not your component. [Insert content with render hooks](../extending/render-hooks.md) shows how such a component is written, and [Asset modules](../extending/asset-modules.md) how the module loads.
+Filtered empty results retain the no-match state and **Reset**. See [Insert content with render hooks](../extending/render-hooks.md) for the component contract and [Asset modules](../extending/asset-modules.md) for loading the registration.
 
 ## See also
 

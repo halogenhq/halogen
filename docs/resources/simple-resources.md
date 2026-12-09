@@ -1,6 +1,6 @@
 ---
 title: Manage records in modals
-description: Make a resource simple, so its list creates and edits records in a modal, with every guard of a page's form.
+description: Create and edit short records in list modals, with validation, policy checks and conflict handling.
 type: how-to
 related:
   - resources/create-a-resource
@@ -12,13 +12,13 @@ prerequisites:
 filament: Simple resource
 ---
 
-Create and edit records of a few fields without leaving the list, as Shop's team renames a category or files a new one under Audio.
+Create and edit short records in a modal while keeping the team's place in the list.
 
-Before you start: the resource exists, or you generate one with `make:halogen-resource Category --simple` ([Create a resource](create-a-resource.md)).
+Before you start: [Create a resource](create-a-resource.md), or generate one with `make:halogen-resource Category --simple`.
 
 ## Make the resource simple
 
-`simple` turns the list into the place where records are created and edited. Shop's categories are a name, a slug and a parent:
+Set `simple` on a resource whose form fits a modal. Shop uses it for categories:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -66,37 +66,30 @@ impl CategoryResource {
 # fn main() {}
 ```
 
-**New category** opens the form in a modal over the list, and so does a click on a row, or its **Edit**. The resource has no create or edit page: `/admin/categories/create` and `/admin/categories/{key}/edit` answer `404`. The View page stays.
+**New category**, a row click and **Edit** open the form over the list. The View page remains available. Standalone create and edit URLs answer `404`.
 
 ## Link to the modal
 
-The modal has a URL of its own, so the browser's history, a reload and a shared link open it again:
-
-| What opens it | URL |
+| Form | URL |
 |---|---|
-| **New category** | `/admin/categories?create=1` |
-| A row's click, or its **Edit** | `/admin/categories?edit=12` |
+| Create | `/admin/categories?create=1` |
+| Edit | `/admin/categories?edit=12` |
 
-The list's other query values, such as its search and page, stay in the URL beside the modal's, and closing the modal drops it from the URL. Every link to the create or edit page leads to the modal instead, whether `ResourcePage::Create`, `ResourcePage::Edit(&key)`, a toast's link or a notification's ([Link to a resource's pages](linking.md)).
+These query values coexist with search, filters and pagination. Closing the modal removes its query value; reloads and shared links reopen it. Typed `ResourcePage::Create` and `ResourcePage::Edit` links use these URLs too, including links in notifications and toasts. See [Link to a resource's pages](linking.md).
 
-A visit to such a URL loads the modal's data with the list. A modal that the list opens loads it alone, so the list's own requests never wait for it, and the form's code downloads the first time a modal opens.
+A direct visit loads modal data with the list. Opening a modal from the list requests that data alone. The renderer loads the form code when it first needs a modal.
 
 ## Know what the modal guards
 
-The modal is the same form that a [relation manager](relation-managers.md) creates and edits in, with every guard of a page's form:
+The modal shares the [relation manager](relation-managers.md) form path. It validates fields as the user types and runs resource rules, hooks and events on save. Edits include a version for [concurrent edit checks](stale-saves.md). A [locked form](create-and-edit-pages.md#lock-a-records-form) displays its reason and read-only fields.
 
-- the fields validate as the user types, and the save validates under the form's rules and the resource's `rules`, and runs its hooks and write events;
-- an edit sends the record's version, so a save that another one overtook asks which value to keep ([Handle concurrent edits](stale-saves.md));
-- a [locked form](create-and-edit-pages.md#lock-a-records-form) shows its fields read-only under its reason, with nothing to save;
-- a create offers **Create & create another**, which starts the form over in the same modal.
+A successful save closes the modal, shows the resource's notification and reloads list records without clearing search, filters or pagination. A validation failure leaves the modal open with field errors. **Create & create another** resets it for another record.
 
-A save closes the modal, shows its toast and reloads the list's records, which keep their search, filters and page. A save that fails keeps the modal open with the fields' errors. The modal saves only from its button, never by an autosave.
-
-Since a save stays on the list, `create_page_redirect`, `edit_page_redirect` and the panel's redirects play no part. The toasts from `created_notification` and `saved_notification` still show.
+Modal forms save from their button and don't autosave. Resource and panel save redirects don't apply because the user stays on the list.
 
 ## Open the modal as a slide-over
 
-The row's `EditAction` gives its modal the options every action modal takes. A longer form reads better in a slide-over:
+Configure the row's `EditAction` to open a slide-over:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -123,11 +116,11 @@ fn record_actions(actions: Actions<Self>) -> Actions<Self> {
 # fn main() {}
 ```
 
-[Ask for input in a modal](../actions/modals.md) lists the modal's options.
+[Ask for input in a modal](../actions/modals.md) describes width and other modal options.
 
 ## Leave out "Create & create another"
 
-A record the team never files in a batch needs only **Create**. In the resource's `table`:
+In the resource's `table`, configure the create action for a single record at a time:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -150,11 +143,11 @@ fn table(table: Table<Category>) -> Table<Category> {
 
 ## Replace the modal's save
 
-`EditAction::using(..)` saves the record through a write of your own, for this modal alone, while the policy, the version check, validation, the hooks and the write events still run. [Replace a write](replacing-writes.md) covers it.
+`EditAction::using` replaces this action's write while retaining validation, authorization, hooks, events and version checks. [Replace a write](replacing-writes.md) covers the function's signature.
 
 ## Choose between a simple resource and pages
 
-A simple resource suits a record whose form fits a modal and whose team edits many records in a row: categories, tags, shipping zones. Give a record pages of its own when its form needs sections, tabs or a wizard, when it has [relation managers](relation-managers.md), or when the team stays on it a while, as Shop's orders and products have.
+Use modals for short forms that the team edits repeatedly. Use full pages for records with substantial forms or [relation managers](relation-managers.md), such as orders and products.
 
 ## See also
 

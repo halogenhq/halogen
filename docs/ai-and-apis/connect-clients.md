@@ -1,6 +1,6 @@
 ---
 title: Connect Claude, ChatGPT and VS Code
-description: Connect Claude, Claude Code, ChatGPT and VS Code to a panel's MCP server, with OAuth or a personal access token.
+description: Connect Claude, Claude Code, ChatGPT and VS Code to the panel’s MCP endpoint through OAuth or bearer-token authentication.
 type: how-to
 related:
   - ai-and-apis/mcp-server
@@ -11,71 +11,60 @@ prerequisites:
   - ai-and-apis
 ---
 
-Connect an AI client to the shop's panel, so it reads orders and products, and ships orders where you allow it, as you.
+Connect an AI client to Shop's MCP endpoint with your own scoped credential.
 
-Before you start: the panel [serves an MCP server](mcp-server.md). Hosted clients, Claude and ChatGPT, connect from their own servers, so the panel must be reachable over HTTPS from the internet; Claude Code and VS Code connect from your machine.
+Before you start: configure the panel’s MCP server on an address your client can reach. Hosted Claude and ChatGPT connections require an internet-reachable HTTPS endpoint; Claude Code and VS Code connect from their execution environment.
 
-## Find the server's URL
+## Find the endpoint and choose authentication
 
-The server is at the panel's path followed by `/mcp`, as `https://shop.example.com/admin/mcp`, or under a tenant, `https://shop.example.com/admin/acme/mcp`. The account page's **AI access** section shows it beside each new token.
+Use the panel URL followed by `/mcp`, for example `https://shop.example.com/admin/mcp`. Tenant panels use `https://shop.example.com/admin/acme/mcp`. The account page's **AI access** section displays the address when creating a token.
 
-Each client signs in one of two ways:
-
-- **OAuth**, when the panel's server has `Mcp::oauth()`: the client opens the panel's consent page in your browser, you choose what it may do, and the client keeps and refreshes its own tokens. See [Connect AI clients with OAuth](oauth.md).
-- **A personal access token**, which you create on the account page and paste into the client as an `Authorization: Bearer` header. See [Give AI clients access](access.md).
-
-Start with **Read**. A client that later needs to write asks for the wider scope, and you decide then.
+Choose [OAuth](oauth.md) for browser sign-in and scoped consent when the panel enables `Mcp::oauth()`. For a client that accepts bearer headers, create a [personal access token](access.md) and send it as `Authorization: Bearer <token>`. Begin with Read and grant additional scopes when needed.
 
 ## Connect Claude
 
-In Claude, open the **Connectors** directory and choose **Add**, then **Add custom connector**:
+Open **Connectors**, choose **Add**, then **Add custom connector**. Enter the endpoint and name it **Shop**. Keep detected OAuth settings, add the connector and choose **Connect** to approve access in the panel.
 
-1. Enter `https://shop.example.com/admin/mcp` and name the connector **Shop**.
-2. Choose **OAuth** or **Sign in now**. Keep detected settings unless your server requires different ones.
-3. Choose **Add**, then **Connect** if offered. Sign in on the panel's consent page and approve the scopes you need.
-
-For a personal token, choose **API key** where offered and select **Send as: Authorization: Bearer**, entering the token alone. In dialogs that expose **Request headers**, add `Authorization` with the complete value `Bearer <token>`. Open **Advanced** if that section is collapsed. Some dialogs hide headers under **No sign-in**, so use their **API key** option instead.
-
-On Team and Enterprise plans, an owner adds the connector in organization settings. Use OAuth so each member signs in as themselves. A fixed header credential is shared by everyone using that connector and acts as the token's owner.
-
-Remove and add a connector again to change its authentication. Anthropic's [custom connector instructions](https://claude.com/docs/connectors/custom/add-unlisted) describe the dialogs.
+For a token, select **API key** and **Send as: Authorization: Bearer** where offered. If the dialog provides **Request headers**, add `Authorization` with the full `Bearer <token>` value. An owner configures organization connectors on Team and Enterprise plans. OAuth gives members individual identities; a fixed credential acts as its owner for everyone using it. See Anthropic's [custom connector instructions](https://claude.com/docs/connectors/custom/add-unlisted) for the available dialogs.
 
 ## Connect Claude Code
 
-Add the server with OAuth, then sign in from Claude Code:
+Add the HTTP endpoint:
 
 ```shell
 claude mcp add --transport http shop https://shop.example.com/admin/mcp
 ```
 
+In Claude Code, open the MCP menu and complete the server's browser sign-in:
+
 ```text
 /mcp
 ```
 
-`/mcp` lists the server as needing authentication; choose it and finish in the browser. Or add it with a token, kept in an environment variable rather than typed into your shell's history:
+For personal-token authentication, set `SHOP_MCP_TOKEN` in your environment and add the header:
 
 ```shell
 claude mcp add --transport http shop https://shop.example.com/admin/mcp \
   --header "Authorization: Bearer $SHOP_MCP_TOKEN"
 ```
 
-`--scope project` writes the server to the project's shared `.mcp.json`; leave the token out of a shared file. Claude Code's [MCP guide](https://code.claude.com/docs/en/mcp) covers the other options.
+`--scope project` writes shared configuration to `.mcp.json`. Keep credentials out of shared files. The [Claude Code MCP guide](https://code.claude.com/docs/en/mcp) describes configuration scopes and authentication.
 
 ## Connect ChatGPT
 
-ChatGPT connects to custom MCP servers through OAuth, so the panel's server needs `Mcp::oauth()`:
+Enable OAuth on the panel, then add its MCP endpoint as a plugin:
 
-1. Open ChatGPT's [plugins page](https://chatgpt.com/plugins), choose the plus button, then **Add custom MCP server**.
-2. Name it and enter the server's URL under **Connection**.
-3. Choose OAuth, then CIMD for a Client ID Metadata Document. The panel accepts it without pre-registering a client. DCR is another option when enabled on the panel.
-4. Accept the warning and choose **Create as a plugin**, then sign in on the panel's consent page.
-5. Install the resulting plugin and select it with `@` in a conversation.
+1. Open the [plugins page](https://chatgpt.com/plugins), select the plus button and **Add custom MCP server**.
+2. Enter a name and the endpoint under **Connection**.
+3. Choose OAuth with CIMD. The panel resolves the Client ID Metadata Document without pre-registration. DCR is available when enabled on the panel.
+4. Review the warning, choose **Create as a plugin** and approve access on the panel's consent page.
+5. Install the plugin and select it with `@` in a conversation.
 
-Workspace permissions govern whether you can add and use the plugin. Halogen still requires its own confirmation for deletes and actions that require it. OpenAI's [custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) describes installation and authentication.
+Workspace permissions govern access. Halogen's confirmation applies to deletes and actions requiring approval. OpenAI's [custom MCP server guide](https://developers.openai.com/api/docs/guides/custom-mcp-server) covers installation and authentication.
 
 ## Connect VS Code
 
-For a GitHub Copilot session in VS Code, use the portable configuration in `.mcp.json` at the workspace's root. With OAuth, the URL is enough:
+For a Copilot session, create portable configuration in the workspace-root `.mcp.json`. OAuth needs the endpoint alone:
 
 ```json {title=".mcp.json"}
 {
@@ -89,7 +78,7 @@ For a GitHub Copilot session in VS Code, use the portable configuration in `.mcp
 }
 ```
 
-Open **MCP: List Servers**, select the server in your session and complete its sign-in flow in the browser. With a token, send it from an environment variable, never as text in a shared file:
+Open **MCP: List Servers**, select Shop and complete browser sign-in. To use a personal token, configure an environment-variable header instead:
 
 ```json {title=".mcp.json"}
 {
@@ -104,25 +93,25 @@ Open **MCP: List Servers**, select the server in your session and complete its s
 }
 ```
 
-The portable format uses `mcpServers` and `${NAME}` variables. Set `SHOP_MCP_TOKEN` in the environment where the Copilot session runs, including the remote host or container for a remote session. Editor-managed `.vscode/mcp.json` uses `servers` and `${env:NAME}`; it is a separate configuration format. VS Code's [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) lists the other files and fields.
+The portable format uses `mcpServers` and `${NAME}` interpolation. Set `SHOP_MCP_TOKEN` where the session runs, including its remote host or container. Editor-managed `.vscode/mcp.json` instead uses `servers` and `${env:NAME}`. The [MCP configuration reference](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) describes both formats.
 
 ## Check the connection
 
-Ask the client what the shop holds. It calls `describe-resources`, which answers with the resources your grant reaches. With the [server guide's configuration](mcp-server.md#choose-what-each-resource-exposes), customers are absent because their `McpAccess` is `none()`. Then ask for "the pending orders, oldest first"; the client calls `list-records` with the `pending` list tab and a sort.
+Ask which resources Shop exposes. `describe-resources` returns the resources reachable through your grant and policies. With the [resource exposure example](mcp-server.md#choose-what-each-resource-exposes), customers are absent. Then ask for pending orders, oldest first: the client can use `list-records` with the `pending` read and an ascending sort.
 
 ## Troubleshooting
 
-### The client reports `401` on every call
+### Every call returns `401`
 
-The token expired or was revoked, or the client sends no `Authorization` header. Create a new token, or remove and add the connector again to sign in.
+Check that the client sends the bearer header and the token has not expired or been revoked. Replace the token, or reconnect through OAuth.
 
-### The client connects but lists no write tools
+### The connection has no write tools
 
-The credential holds `read` alone, or no resource's `McpAccess` opens a write. A client asks for a wider scope when it needs one; with a token, create one with the scope.
+The credential may grant only `read`, or the resources may expose no writes. Check both the grant and `McpAccess`. Obtain another personal token or wider OAuth consent for the required scope.
 
-### Claude or ChatGPT can't reach the server
+### A hosted client cannot reach the endpoint
 
-The panel isn't reachable from the internet, or a firewall allows only your office's addresses. Hosted clients connect from their own servers; expose the panel over HTTPS, or use Claude Code or VS Code from a machine that reaches it.
+Check public HTTPS access and firewall rules. Hosted clients connect from their servers; a URL reachable only from your office or laptop needs a client running within that network.
 
 ## See also
 

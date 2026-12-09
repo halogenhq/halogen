@@ -1,6 +1,6 @@
 ---
 title: Built-in actions
-description: Every action Halogen ships, from Edit and Delete to Replicate, Restore and the relation managers' Attach, with where it appears, what it does and the policy method it asks.
+description: Look up built-in actions, their placements and policy checks, and configure copying, modal presentation or replacement writes.
 type: reference
 related:
   - actions/placing-actions
@@ -12,36 +12,36 @@ prerequisites:
 filament: Actions
 ---
 
-Halogen's own actions are types, as yours are. `actions.add::<DeleteAction>()` lists one, `add_with::<ViewAction>(|definition| definition.in_modal())` adjusts one, and `halogen::testing` runs them as it runs yours. No action of yours may take a built-in action's name: the boot refuses it.
+Halogen supplies typed actions for record operations, related records, imports and exports; register them through the same lists as application actions.
 
 ## The actions
 
-| Action | Where | Does | Asks the policy |
+| Action | Placement | Behavior | Authorization |
 |---|---|---|---|
-| `EditAction` | Rows, the View page's header, a relation manager's rows | Opens the record's edit page. On a [simple resource](../resources/simple-resources.md), it opens the list's edit modal, with the slide-over and width that `add_with` gives it; in a relation manager, the manager's edit modal. | `update` |
-| `ViewAction` | Rows, the edit page's header, a relation manager's rows | Opens the record's View page, or with `in_modal()` shows the record read-only in a modal over the list | `view` |
-| `DeleteAction` | Rows, the edit page's header, a relation manager's rows | Deletes the record once the user confirms in a modal that names it, then goes to the list, keeping the list's search, filters and page when it ran from a row. On a soft-deleting resource, puts the record in the trash without asking, and its toast offers **Restore**. | `delete` |
-| `DeleteBulkAction` | The toolbar, a relation manager's toolbar | Deletes each selected record once the user confirms how many will go, and clears the selection. On a soft-deleting resource, puts them in the trash without asking, with **Restore** on the toast. | `delete`, per record |
-| `ReplicateAction` | Rows, the edit and View pages' headers | Copies the record through the resource's form once the user confirms (see [Copy a record](#copy-a-record)) | `create` |
-| `RestoreAction`, `RestoreBulkAction` | Rows, the edit and View pages' headers, the toolbar, of a soft-deleting resource | Takes a record in the trash out of it, or each selected one. Shows on records in the trash alone. | `restore` |
-| `ForceDeleteAction`, `ForceDeleteBulkAction` | The same places | Deletes a record in the trash from the database, or each selected one, once the user confirms. Shows on records in the trash alone. | `force_delete` |
-| `ImpersonateAction` | The rows and the edit and View pages' headers of a resource of the panel's users | Acts as the record's user, in a panel with [impersonation](../users-and-access/impersonation.md) | `HasImpersonation` |
-| `SaveSectionAction` | A form section's `footer_actions`, on the edit page | Saves the section's fields alone, through the page's own save, and leaves the other fields' changes unsaved | `update` |
-| The export, `add_export()` | The list's header or the toolbar | Opens the [export](../resources/exports.md)'s dialog, then downloads the records the list's search, filters, tab and sort select | `view_any`, then `export` |
-| `ExportBulkAction` | The toolbar, among the bulk actions | Opens the export's dialog from the selection bar, and downloads the selected records | `view_any`, then `export` |
-| The import, `add_import()` | The list's header or the toolbar | Opens the [import](../resources/imports.md)'s dialog, which writes records from a CSV file or an Excel workbook | `import`, or `create` |
-| `CreateAction` | A relation manager's header | Creates a related record through the relation, in a modal with the manager's form | `create` |
-| `AttachAction`, `DetachAction` | A `#[belongs_to_many]` relation manager's header and rows | Links existing records to the owner, and unlinks one, while the records themselves stay | The related `update` |
-| `AssociateAction`, `DissociateAction` | The header and rows of a relation manager with a `foreign_key` | Sets the foreign key of existing records to the owner, and clears it on one | The related `update` |
-| `DetachBulkAction`, `DissociateBulkAction` | A relation manager's toolbar | Detaches or dissociates each selected record | The related `update` |
+| `EditAction` | Rows, View header, relation rows | Opens Edit; simple resources and relation managers use an edit modal | `update` |
+| `ViewAction` | Rows, edit header, relation rows | Opens View; `in_modal()` shows a read-only modal | `view`, falling back to `update` when absent |
+| `DeleteAction` | Rows, edit header, relation rows | Confirms hard deletion and returns to the list; soft deletion offers Restore without confirmation | `delete` |
+| `DeleteBulkAction` | Selection bars | Deletes selected records and clears selection; soft deletion offers Restore | `delete` for each record |
+| `ReplicateAction` | Rows, edit and View headers | Creates a validated copy after confirmation | `create` |
+| `RestoreAction`, `RestoreBulkAction` | Soft-delete record placements and selection bars | Restores trashed records | `restore` |
+| `ForceDeleteAction`, `ForceDeleteBulkAction` | Soft-delete record placements and selection bars | Confirms permanent deletion of trashed records | `force_delete` |
+| `ImpersonateAction` | Rows and record headers of a user resource | Starts [impersonation](../users-and-access/impersonation.md) | `HasImpersonation` |
+| `SaveSectionAction` | Edit form section footer | Saves that section while leaving other edits unsaved | `update` |
+| `add_export()` | List header or toolbar | Opens the [export dialog](../resources/exports.md) for list matches | `view_any`, then `export` |
+| `ExportBulkAction` | Selection bar | Exports selected records | `view_any`, then `export` |
+| `add_import()` | List header or toolbar | Opens the [import dialog](../resources/imports.md) for CSV or Excel | `import`, falling back to `create` |
+| `CreateAction` | Relation header | Creates a record through the relation using its form | `create` |
+| `AttachAction`, `DetachAction` | Many-to-many relation header and rows | Links or unlinks existing records without deleting them | Related `update` |
+| `AssociateAction`, `DissociateAction` | Foreign-key relation header and rows | Sets or clears an existing record's owner key | Related `update` |
+| `DetachBulkAction`, `DissociateBulkAction` | Relation selection bar | Unlinks selected records | Related `update` |
 
-All of them are in `halogen::action`, except `ExportBulkAction`, which is in `halogen::export`. The relation managers' own, from `CreateAction` down, are also in `halogen::relation_manager`. [Manage related records](../resources/relation-managers.md) covers the pickers of Attach and Associate.
+Import actions from `halogen::action`, except `ExportBulkAction` from `halogen::export`. Relation actions are also available in `halogen::relation_manager`. [Manage related records](../resources/relation-managers.md) describes their pickers and owner checks.
 
-On a resource over a [record store](../resources/record-stores.md), View, Edit and Delete read and write through the store. Such a resource has no trash, no export and no import, and a `ReplicateAction` in its rows fails its run, since a store creates its records from the create page alone.
+Custom actions cannot use reserved built-in names. On a [record-store resource](../resources/record-stores.md), View, Edit and Delete use the store. Stores have no trash, export or import. Replicate fails because store records are created through the create page.
 
 ## Adjust a built-in action
 
-`add_with` takes the action's definition, so every [option](reference.md#actiondefinition) applies. The orders list has no View page, so its rows show an order read-only in a modal:
+Use `add_with` to customize the [definition](reference.md#actiondefinition) for one placement. This orders menu opens View in a slide-over:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -67,18 +67,18 @@ fn record_actions(actions: Actions<OrderResource>) -> Actions<OrderResource> {
 # fn main() {}
 ```
 
-Only `ViewAction` opens in a modal, so any other action that sets `in_modal()` panics while it is listed.
+Shop's orders also have a View page. `in_modal()` chooses the read-only modal for this trigger; it is accepted only on `ViewAction` and panics during registration on other actions. On [simple resources](../resources/simple-resources.md), Edit uses the configured modal width and slide-over options.
 
 ## Copy a record
 
-`ReplicateAction` starts the copy from the record's values for the form's fields, as the edit page shows them, except for a password field, which starts blank, and a has-many repeater's records, which stay with the original. Two options shape the copy:
+[Copy a record](#copy-a-record) with `ReplicateAction`, starting from values exposed by the edit form. Password fields start blank, and has-many repeater records stay with the original. Configure the copy with:
 
-| Method | Does |
+| Method | Effect |
 |---|---|
-| `excluded_attributes((Product::images,))` | Leaves those columns out of the copy, for the form's defaults to fill |
-| `mutate_record_data_using(\|data, record\| ..)` | Changes the values through a `FormData` of the model, with the original record to read from |
+| `excluded_attributes((Product::images,))` | Omit columns so form defaults can fill them |
+| `mutate_record_data_using(\|data, product: &Product\| ..)` | Change typed `FormData` using the original record |
 
-A product's variant starts as a copy of the product, without its photos, under a slug and a SKU of its own, as a draft:
+Give a product variant its own slug and SKU and leave out its images:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -107,27 +107,33 @@ fn record_actions(actions: Actions<ProductResource>) -> Actions<ProductResource>
 # fn main() {}
 ```
 
-The copy is created as the create page creates a record: under the policy's `create`, the form's validation, the resource's hooks and a transaction of its own, and it dispatches `RecordCreated` rather than `ActionRan`. An invalid copy, such as one that repeats a unique slug, answers `422` and writes nothing, so a resource with a unique column changes that column in `mutate_record_data_using`. A copy that succeeds shows the create's toast and opens the copy's edit page. Only `ReplicateAction` makes copies, so any other action that sets either option panics while it is listed.
+The create policy, form validation, resource hooks and a dedicated transaction apply. A successful copy dispatches `RecordCreated`, shows the create toast and opens the copy's edit page. An invalid copy returns `422` and writes nothing; give unique columns distinct values in the mutation.
+
+These copy options belong only to `ReplicateAction`. Setting them on another action panics during registration.
 
 ## Replace a built-in action's write
 
-A resource's `create_using`, `save_using` and `delete_using` replace the model's write on every page and modal of the resource (see [Replace a write](../resources/replacing-writes.md)). Three built-in actions replace it for one place alone, through `add_with`:
+Use resource-level `create_using`, `save_using` or `delete_using` to [replace writes throughout the resource](../resources/replacing-writes.md). To replace a write only where an action is registered, pass its `using` callback to `add_with`:
 
-| Method | Replaces | Where it runs |
+| Method | Replacement | Callback arguments |
 |---|---|---|
-| `CreateAction::using(write)` | The insert of a related record | A relation manager's header, which then relates the record `write` returns to the owner |
-| `EditAction::using(write)` | The update of a record | Where the action edits in a modal: a relation manager's rows and a simple resource's list. A resource whose `EditAction` opens its edit page fails to boot with it, since that page saves through `save_using`. |
-| `DeleteAction::using(write)` | The delete of a record | The rows and headers that list it, between `before_delete` and `after_delete` |
+| `CreateAction::using(write)` | Relation header insert; returned record is related to the owner | Data and user |
+| `EditAction::using(write)` | Simple-resource or relation-manager modal update | Record, data and user |
+| `DeleteAction::using(write)` | Delete in the registered row or header placement | Record and user |
 
-`write` is an `async fn` or an async closure typed by the action's model and the panel's user: `(data, user)` for a create, `(record, data, user)` for an update and `(record, user)` for a delete, each returning a `laravel::Result` of the record or of `()`. Every step around it stays: the authorization, the version check, the validation, `mutate_before_*`, the transaction, the `after_*` hooks, the write event and the [activity log](../realtime-and-collaboration/activity-log.md).
+Callbacks are async functions or closures returning `laravel::Result` of the created record or `()`. Authorization, version checks, validation, mutation hooks, transactions, after hooks, events and [activity logging](../realtime-and-collaboration/activity-log.md) surround the replacement as usual. The delete callback runs between `before_delete` and `after_delete`.
+
+An Edit action that navigates to the edit page cannot use an action-specific replacement; this fails at boot. Set the resource's `save_using` for that page.
 
 ## Soft deletes
 
-On a resource that names its trash column in `soft_deletes`, the deletes put records in the trash, Restore and Force delete serve the trash, and a [`TrashedFilter`](../tables/trashed-filter.md) lists what's in it. The policy needs `restore` and `force_delete`, or the resource doesn't compile. Restore's toast reads "Restored." and Force delete's "Deleted permanently.". [Delete, trash and restore records](../resources/soft-deletes.md) shows the whole setup.
+Configure `soft_deletes` with the trash column and add a [`TrashedFilter`](../tables/trashed-filter.md). Delete then moves live records to trash; Restore and Force delete appear only on trashed records. The policy must implement `restore` and `force_delete` or the resource fails to compile.
+
+Restore reports “Restored.”; Force delete reports “Deleted permanently.”. [Delete, trash and restore records](../resources/soft-deletes.md) covers setup and recovery.
 
 ## Testing
 
-`halogen::testing` runs a built-in action by its type, as `call_action::<OrderResource, DeleteAction>(&order.number, ())`, and `assert_resource_smoke` walks each resource's list, pages and writes for each role, its delete included. [Test actions](../testing/actions.md) has the samples.
+Call built-ins by type, such as `call_action::<OrderResource, DeleteAction>(&order.number, ())`. `assert_resource_smoke` also checks resource writes, including deletion, for each role. [Test actions](../testing/actions.md) covers endpoint assertions.
 
 ## See also
 

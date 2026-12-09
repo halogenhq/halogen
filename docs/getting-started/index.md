@@ -10,13 +10,13 @@ related:
   - core-concepts/index
 ---
 
-Halogen is an admin panel framework for [Laravel for Rust](https://laravel.com/rust), in the spirit of [Filament](https://filamentphp.com). You declare lists, forms, actions and dashboards in Rust, and Halogen serves them as a single-page app behind your policies. Builders take typed model columns, so a field on a column that doesn't exist fails `cargo check`.
+Halogen builds admin panels for [Laravel for Rust](https://laravel.com/rust), using the vocabulary of [Filament](https://filamentphp.com). You describe forms, lists, actions and dashboards in Rust. Halogen checks your policies and serves the pages as a single-page app.
 
-![Shop's orders list, with a tab for each status, a search, colored status badges, a Mark as shipped button on each open order, and pagination](../../art/orders-light.webp)
+![Shop's orders list with status tabs, search, shipping actions and pagination](../../art/orders-light.webp)
 
 ## What a panel looks like
 
-A resource gives a model its pages: a list, a create page, an edit page and a View page. Here is a shortened version of Shop's customers resource:
+A resource connects a model to its form, table and pages. This shortened customers resource uses Shop's models:
 
 ```rust,standalone_crate {title="src/admin/resources/customers.rs"}
 # use app::*;
@@ -54,36 +54,33 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-The policy authorizes every read and every write, and a policy that lacks a method doesn't compile. Each field writes its column through the model's setters, so your model's events run. The builders produce a versioned JSON schema, which reaches the browser as Inertia props, and the panel's renderer draws it. Halogen's renderer is React, from the `halogen-react` crate, which embeds its prebuilt bundle, so your binary serves the whole panel with no Node, no Vite config and no frontend code of yours.
+Builders take typed model columns: a missing column or an incompatible field fails compilation. The resource's policy decides which operations a user may perform, and the server checks it on requests.
+
+Rust produces the versioned schema that travels to the browser as Inertia props. The renderer draws it. The `halogen-react` crate embeds its prebuilt scripts and styles, so serving a panel takes no frontend build. Custom themes and components have their own build steps.
 
 ## Who these docs are for
 
-- **Rust developers** who need a back office for a Laravel for Rust app. You don't need to know Laravel, Filament or React. [Halogen for Rust developers](new-to-laravel.md) gives the background.
-- **Filament developers** who want the same ideas in Rust. Halogen keeps Filament's names for shared concepts, in Rust form. [Halogen for Filament developers](coming-from-filament.md) maps what carries over and what changes.
-- **Coding agents**, which read the same pages as Markdown. [Building with coding agents](coding-agents.md) shows how to give an agent the docs of the version you build with.
+You can start with Rust and learn the framework parts as you use them. Filament developers will recognise resources, fields and actions; their declarations use Rust's types and naming conventions. Coding agents read the same documentation as Markdown.
 
 ## How the docs are organised
 
-- **Getting started**, this section: installation, a quickstart and the pages for each kind of reader.
-- **[Tutorial](../tutorial/index.md)**: build Shop, a store's admin panel, from the starter app to a release.
-- **[Core concepts](../core-concepts/index.md)**: how Halogen works and why, from the schema to the life of a write.
-- **One section per area**: [Resources](../resources/index.md), [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md), [Actions](../actions/index.md), [Dashboards and widgets](../dashboards-and-widgets/index.md), [Notifications](../notifications/toasts.md), [Panels](../panels/index.md), [Users and access](../users-and-access/index.md), [Realtime and collaboration](../realtime-and-collaboration/index.md), [AI and APIs](../ai-and-apis/index.md) and [Extending Halogen](../extending/index.md). Most open with an overview, then how-to guides, then a reference page per component.
-- **[Testing](../testing/index.md)** and **[Production](../production/deployment.md)**: proving a panel works, and running it.
-- **[Reference](../reference/index.md)**: commands, configuration, boot errors, events, routes, the schema and the Filament map.
+The examples use Shop's products, categories, customers and orders. Its application compiles the Rust samples as doctests.
 
-The Rust samples use Shop's models, columns and enums. Shop also supplies the application against which CI compiles the docs' doctests.
+The [Tutorial](../tutorial/index.md) builds Shop chapter by chapter. [Core concepts](../core-concepts/index.md) explains the schema, authorization and requests. Each feature section supplies guides and API references: [Resources](../resources/index.md), [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md), [Actions](../actions/index.md), [Dashboards and widgets](../dashboards-and-widgets/index.md), [Notifications](../notifications/toasts.md), [Panels](../panels/index.md), [Users and access](../users-and-access/index.md), [Realtime and collaboration](../realtime-and-collaboration/index.md), [AI and APIs](../ai-and-apis/index.md) and [Extending Halogen](../extending/index.md).
 
-## Where to start
+[Testing](../testing/index.md) covers assertions and smoke tests; [Deploy a panel](../production/deployment.md) covers running the application.
 
-- **Learn it by building:** the [Tutorial](../tutorial/index.md) builds Shop in nine chapters.
-- **Get one resource running:** the [Quickstart](quickstart.md) takes 15 minutes, after [Installation](installation.md).
-- **Know Filament already:** read [Halogen for Filament developers](coming-from-filament.md), then keep [Filament to Halogen](../reference/filament-map.md) open.
+## Guides
 
-## Getting started
+Choose the tutorial above for a complete application, or one of these starting points:
 
-- [Installation](installation.md): add Halogen to a Laravel for Rust app and log in to its panel.
-- [Quickstart](quickstart.md): a products resource with a form, a table, a policy and a passing test.
-- [Halogen for Filament developers](coming-from-filament.md): what carries over from Filament and what changes.
-- [Halogen for Rust developers](new-to-laravel.md): what Laravel for Rust gives a panel, and what to read first.
-- [Building with coding agents](coding-agents.md): the agent skill, the docs for your version, and the development MCP server.
-- [Shop and The Forge](example-apps.md): the two apps to read for a feature in place.
+- [Installation](installation.md): add Halogen and log in.
+- [Quickstart](quickstart.md): build and test one products resource in about 15 minutes.
+- [Halogen for Filament developers](coming-from-filament.md): carry familiar concepts into Rust.
+- [Halogen for Rust developers](new-to-laravel.md): learn the framework parts a panel uses.
+- [Building with coding agents](coding-agents.md): provide the skill and version-matched documentation.
+- [Shop and The Forge](example-apps.md): find working applications to read and run.
+
+## Reference
+
+[Reference](../reference/index.md) collects commands, configuration, errors and routes. [Filament to Halogen](../reference/filament-map.md) maps Filament names to Halogen APIs.

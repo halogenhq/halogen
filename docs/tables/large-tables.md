@@ -1,6 +1,6 @@
 ---
 title: Keep large tables fast
-description: Keep a list fast at a million rows with the right indexes, a count that stops early, keyset pages and a search mode that reads an index.
+description: Reduce large-list query costs with indexes, capped counts, keyset pagination and indexed search.
 type: how-to
 related:
   - tables/pagination
@@ -13,22 +13,19 @@ prerequisites:
 filament: Large tables
 ---
 
-Keep the orders and customers lists answering in milliseconds once the shop has a million of each, by giving the database an index for every query the list runs and by asking it for less.
+Reduce work on large resource lists with indexes, bounded counts, cursor pagination and indexed search.
 
-Before you start: a list that works at its current size, as in [Tables](index.md), and [Performance](../core-concepts/performance.md) for what a request costs.
+Before you start: declare a working list as described in [Tables](index.md), and read [Performance](../core-concepts/performance.md) for the request's query costs.
 
 ## Know where the time goes
 
-A list's request runs a handful of queries: the page of records, its count, the related records of its relationship columns and aggregates, one query each, never one per row, and a count for each tab with a badge. At ten thousand rows each takes a few milliseconds on any engine. At a million, two of them grow with the table unless you change them:
+A list reads its records and, when needed, a count. Relationship values and aggregates add batched queries rather than a query per row. Counted tabs add deferred counts of their own.
 
-- **The count.** Halogen's benchmark counted a list of a million records in 8 ms on SQLite, 39–65 ms on MySQL and PostgreSQL, and 654 ms on MariaDB, on every visit that needs the total.
-- **A contains search.** `LIKE '%term%'` can't use a B-tree index, so the same benchmark's search read every row, in 0.24–0.94 s at a million.
-
-Everything else, a sorted page, a filter, an edit page, stays near a millisecond when its columns are indexed. [Performance](../core-concepts/performance.md) has the benchmark's figures and how to run it.
+Exact counts and contains searches grow with the result set. A B-tree index cannot serve `LIKE '%term%'` as an indexed prefix lookup. Use the repository's benchmark procedure in [Performance](../core-concepts/performance.md) to measure those costs on your data and database.
 
 ## Index what the list sorts and filters by
 
-Give every column that the list sorts by, filters by or orders by default an index, in the order the query uses them. Shop's orders open newest first and filter by status, so their migration indexes both:
+Index the columns used by default sorts, user sorts and filters. Match composite indexes to the query's column order:
 
 ```rust,standalone_crate {title="database/migrations/0001_01_01_000006_create_orders_table.rs"}
 use laravel::db::Transaction;
@@ -56,13 +53,13 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-The index on `placed_at` serves the default sort, and `(status, placed_at)` serves a status tab or filter sorted by date. Index the foreign keys too: a relationship column searches through the foreign key, and a count or sum joins through it.
+An index on `placed_at` supports the orders' default sort. `(status, placed_at)` supports a status restriction followed by that sort. Index foreign keys used by relationship lookups and aggregates too.
 
-`halogen:doctor` compares each resource with its table and flags unindexed foreign keys, sort columns and search columns, a searched column only on a table of 100,000 rows or more. Run it before a release, as [Check a release with halogen:doctor](../production/doctor.md) shows.
+Run [Check a release with halogen:doctor](../production/doctor.md). It reports unindexed foreign keys and sort columns, and flags searched columns on tables with at least 100,000 rows.
 
 ## Stop the count early
 
-A list that users search and filter, rather than read to its end, doesn't need an exact total of a million. `count_limit` counts at most that many records, reading at most one more key on every engine, and shows "10000+" past it:
+Cap counts when users search for a subset rather than navigate the entire collection:
 
 ```rust,standalone_crate
 # use app::*;
@@ -74,15 +71,15 @@ table.count_limit(10_000)
 # fn main() {}
 ```
 
-A search or a filter that narrows the list below the limit shows its exact total again. The pager carries the total from page to page, as `total=…` in its URL, so turning pages never counts again, and the last pages read the list from its far end, so they load as fast as the first.
+A limit of 10,000 reads at most one additional match to detect overflow, then displays "10000+". Narrower results retain exact totals. Page links carry totals for reuse; the server can recount when needed and can read late exact pages backward to reduce their offset.
 
-A feed read from the top needs no count at all: `simple_paginate()` reads one record more than the page instead. [Paginate and count](pagination.md#choose-how-the-list-counts) compares the modes.
+For a feed without a total, choose `simple_paginate()`. [Paginate and count](pagination.md#choose-how-the-list-counts) compares the modes.
 
-A tab with `badge_count()` runs one count of its own after the list loads. On a very large table, keep badges to the tabs whose number the team acts on, such as **Pending**, and leave them off **All** and **Delivered**.
+Use `badge_count()` only on tabs whose totals help the team act. Each badge still needs its own deferred count query.
 
 ## Page by keyset
 
-`cursor_paginate()` and `infinite_scroll()` page after the last row's sort values rather than an offset, so the thousandth page loads as fast as the first, and they never count. The same benchmark's cursor-paged list answered its first page in about a millisecond at a million rows as at ten thousand.
+Use `cursor_paginate()` or `infinite_scroll()` to read after sort values instead of skipping preceding rows:
 
 ```rust,standalone_crate
 # use app::*;
@@ -96,15 +93,15 @@ table
 # fn main() {}
 ```
 
-A cursor can't hold `NULL`, a count or a full-text relevance, so a cursor table sorts and groups only by columns that never hold `NULL`, and the boot refuses any other. An index on the sorted columns, here `placed_at`, makes each page an index range scan. A streamed export pages the same way, by keyset on the list's sort and the record's key.
+Cursor tables cannot sort by nulls, counts, custom sort methods or full-text relevance. Their group columns must also be non-null. The boot check rejects incompatible declarations. Index the sort columns to support range reads. Streamed exports also use keyset reads over the list sort and record key.
 
 ## Search through an index
 
-The default `Contains` search reads every row. Pick the mode that matches how people search the list:
+Choose a search mode for the kind of match users need:
 
-- `SearchMode::Trigram` finds part of a word, such as part of an email address, through a `gin_trgm_ops` index on PostgreSQL;
-- `SearchMode::FullText` finds words in long text, such as product descriptions, through each engine's full-text index, FTS5 on SQLite, most relevant first;
-- `SearchMode::Engine` hands the search to the model's search engine, and keeps at most 1,000 of its keys within the list's scope.
+- `Trigram` supports substring matches through PostgreSQL's `gin_trgm_ops` index.
+- `FullText` finds words through the database's full-text index, using FTS5 on SQLite.
+- `Engine` uses the model's search engine and limits the list to at most 1,000 returned keys within its scope.
 
 ```rust,standalone_crate
 # use app::*;
@@ -118,17 +115,13 @@ table
 # fn main() {}
 ```
 
-A relationship column searches the related table first, reads up to 1,000 matching keys and looks them up through the foreign key's index. A term that parses as a key, such as an order number typed into the box, matches through the key's own index. [Search a table](search.md#choose-a-search-mode) has each mode's migration.
+Relationship search can read up to 1,000 matching related keys and look them up through the foreign key index; broader matches use a subquery. A search term that parses as a key can use equality on that key. [Search a table](search.md#choose-a-search-mode) provides the index migrations.
 
 ## Ask for less on each visit
 
-Halogen already trims what each request does, with no code of yours:
+Partial reloads compute the requested props. Page turns can retain the navigation and schema, cell writes reload their row, and polling refreshes records. Relationship filter options load separately, with server search above 50 matches.
 
-- A partial reload computes only the props it asks for: turning a page reloads the records, not the navigation or the schema, which the browser keeps.
-- A relationship filter's options load apart from the list, and a filter over more than 50 related records searches them rather than listing them all.
-- A cell's write reloads its own row, and polling refreshes only the records.
-
-What you control is how much each row costs: `exists`, `sum` and `avg` columns each add one aggregate query per page, and closures such as `color_using` run on the server for each row of the page. Keep them to what the team reads.
+Limit costly row decorations to those the team uses. Each `exists`, `sum` or `avg` column adds an aggregate query per page, and per-record closures execute for every returned row.
 
 ## See also
 

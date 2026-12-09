@@ -12,21 +12,13 @@ prerequisites:
   - core-concepts/writes
 ---
 
-Keep a panel's files where every server reaches them: the files your fields store, and the panel's own files, which are uploads waiting for a save and the files of exports and imports.
+Store panel files on disks that your web servers and workers can share, with separate access rules for published files and private working files.
 
-Before you start: the application's disks are configured as the framework's [file storage guide](https://laravel.com/rust/docs/0.x/filesystem.md) describes.
+Before you start: configure disks using the framework's [file storage guide](https://laravel.com/rust/docs/0.x/filesystem.md).
 
 ## Choose a disk for each kind of file
 
-The panel’s files disk and a field’s storage disk serve different purposes:
-
-| Files | Disk | Who reaches them |
-|---|---|---|
-| What a field stores, such as a product's images | The field's `disk(..)`, or else the default disk | Public URLs with `.disk("public")`; otherwise signed URLs lasting 30 minutes, unless `visibility(..)` overrides this |
-| Uploads that wait for the save, the action's run or the page's submit that takes them | The panel's files disk: `Panel::files_disk(..)`, or else the default disk | The authorized save or action that takes the upload token |
-| The files of queued exports, and the rows that imports failed on | The export's or import's `file_disk(..)`, or else the panel's files disk | Only the user who asked for them, through the panel's own download |
-
-A [`FileUpload`](../forms/file-upload.md) sends each file to the panel ahead of the form, and the panel keeps it on its files disk. The save that takes it copies it to the field's own disk. From then on, the stored file lives on the disk your field names. Shop's product images go to the `public` disk, so the storefront shows them at plain URLs:
+Configure field storage on the field, and private working storage on the panel:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -55,14 +47,23 @@ impl ProductResource {
 # fn main() {}
 ```
 
-By default, a field without `.disk("public")` previews files through signed URLs. Its download and open links require permission to view the record. `visibility(FileVisibility::Public)` selects plain URLs instead; `FileVisibility::Private` selects signed URLs. This setting controls URL generation, so configure the storage disk’s access separately.
+This product form stores its images under `products` on the `public` disk. The upload reaches the panel's files disk first; the authorized save copies it to the field's destination.
+
+| File kind | Disk selection | Access |
+|---|---|---|
+| Files retained by a field | `FileUpload::disk(..)`, otherwise the application default | `public` uses plain URLs; other disks use signed URLs unless field visibility overrides that choice. |
+| Uploads awaiting a save, page submission or action | `Panel::files_disk(..)`, otherwise the application default | An authorized operation takes the matching upload token. |
+| Queued exports and failed import rows | The action's `file_disk(..)`, otherwise the panel's files disk | The requesting user downloads through the panel's authorization checks. |
+
+[`FileUpload`](../forms/file-upload.md) previews private files through signed URLs valid for 30 minutes. Open and download links require permission to view the record. `visibility(FileVisibility::Public)` chooses plain URLs; `FileVisibility::Private` chooses signed URLs. Visibility controls URL generation, so configure disk permissions separately.
 
 ## Keep files off the server's own disk
 
-A local `storage/` directory belongs to one server, and many hosts erase it on every deploy. In production, put every disk the panel uses on shared storage:
+Every server and worker needs access to the same durable storage. A local directory on a disposable server disappears with that server and isn't shared with other workers.
 
-- **On Laravel Cloud**, attach a private bucket as the environment's default disk and a public bucket named `public`. Cloud registers each bucket under its name and replaces the built-in disk, so Shop's code stays as it is: the product images land in the public bucket, and the panel's own files in the private default.
-- **On S3 or an S3-compatible store**, enable laravel-rust's `s3` feature and set the `AWS_*` variables, as the framework's [S3 section](https://laravel.com/rust/docs/0.x/filesystem.md#s3-compatible-disks) shows. Make the private bucket the default disk, and register a public bucket as `public` in `src/config/filesystems.rs`.
+On Laravel Cloud, attach a private bucket as the default disk and a public bucket named `public`. Cloud registers buckets by name, so the field configuration above stores public images separately from the panel's private files.
+
+For S3-compatible storage, enable laravel-rust's `s3` feature and configure a private default bucket:
 
 ```ini {title=".env"}
 FILESYSTEM_DISK=s3
@@ -72,16 +73,11 @@ AWS_DEFAULT_REGION=eu-west-1
 AWS_BUCKET=shop-private
 ```
 
+Register a separate public disk in `src/config/filesystems.rs` when your application publishes images. The framework's [S3 configuration](https://laravel.com/rust/docs/0.x/filesystem.md#s3-compatible-disks) covers endpoints and disk definitions.
+
 ## Keep the files disk private
 
-The panel hands out its own files only through its authorized downloads, so it refuses to boot when the disk that holds them is public: the `public` disk, a local disk marked `public()`, a Laravel Cloud bucket with a public URL, or a read-through disk over any of them.
-
-```text
-the panel at `/admin` can't boot:
-- the panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`
-```
-
-Name a private disk for them, or the default disk stays in charge:
+Use `Panel::files_disk` to select private working storage explicitly:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -99,18 +95,22 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A disk the `filesystems` configuration doesn't have fails the boot the same way. An export or an import that keeps its files elsewhere names its own disk with `ExportAction::file_disk(..)` or `ImportAction::file_disk(..)`, and the boot checks that disk too.
+The example selects `local`; use a shared private disk for a deployment with several servers or disposable storage. Without this method, the application default supplies the disk.
 
-Who reaches an S3 bucket's files is up to the bucket's policy, which the panel can't read, so the boot leaves S3 alone: keep that bucket private. `Panel::allow_public_files_disk()` bypasses this boot check, and `halogen:doctor` reports the opt-out. An unguessable URL still gives anyone who obtains it access to the file. The doctor also writes a file to the files disk and deletes it, and reports a disk it can't write to.
+The boot check rejects an unknown disk or one it can identify as public. That includes `public`, local disks marked `public()`, Cloud buckets with public URLs and read-through disks backed by public storage:
+
+```text
+the panel at `/admin` can't boot:
+- the panel's files disk is `public`, a public disk, from which anyone with a file's URL would download the users' uploads, exports and failed import rows: name a private disk, such as `local`, or allow it with `Panel::allow_public_files_disk`
+```
+
+The check also covers each `ExportAction::file_disk` and `ImportAction::file_disk`. It can't inspect an S3 bucket's policy, so verify that policy yourself.
+
+`Panel::allow_public_files_disk()` bypasses the privacy check. Anyone who obtains a public URL can then read the file; an unguessable name doesn't enforce authorization. The doctor reports the opt-out and probes the panel's files disk by writing and deleting a file.
 
 ## Limit what users upload
 
-| Limit | Default | Set it with |
-|---|---|---|
-| A field's file size | The field's rules | `FileUpload::max_size_kb(..)` |
-| One upload request | 16 MiB | The framework's `LimitUploads` middleware |
-| Uploads a user sends | 60 a minute | Fixed; past it a `429` |
-| The uploads a user has waiting for a save | No cap | `Panel::max_pending_upload_bytes(..)`; past it a `422` on the file |
+Cap the bytes a user can leave pending on the files disk:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -128,11 +128,18 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-Each upload is checked by its content against the field's rules, and checked again when the save takes it, in case the rules changed in between. An upload no save takes within a day is deleted by `halogen:prune`. [Security](security.md#what-comes-in) covers the tokens that tie an upload to its form.
+| Limit | Default | Configuration or response |
+|---|---|---|
+| File size | The field's rules | `FileUpload::max_size_kb(..)` |
+| Upload request body | 16 MiB | Framework `LimitUploads` middleware |
+| Upload rate | 60 files per user per minute | Further requests receive `429`. |
+| Pending upload bytes | Uncapped | `Panel::max_pending_upload_bytes(..)`; exceeding it produces a `422` file error. |
+
+The server validates file content against the field's rules on upload and again when the operation takes it. Tokens bind uploads to their permitted destination, as [Security](security.md#what-comes-in) explains. Pruning removes uploads left unclaimed for a day.
 
 ## Keep export files for as long as you need
 
-The files of queued exports and the rows imports failed on stay for a week, then a download of one answers `410` with a page saying the file expired, whether or not it is still on the disk. Keep them longer or shorter with `exports_retention`, in days or shorter units:
+Set the retention for queued export files and failed import rows:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -151,21 +158,22 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-A retention in months or years, whose length varies, or one that isn't positive, panics as the panel is built. Each file lives in a directory of the user who asked for it, for the panel and the tenant they asked under, and the scheduled [`halogen:prune`](workers.md#schedule-halogenprune) deletes it once the retention has passed. The directory names the panel by its URL, so moving a panel to another host or path leaves the links of earlier files answering `404`.
+The default is seven days. Once retention expires, downloads answer `410` with an expired-file page even if the file still exists. [Scheduled pruning](workers.md#schedule-halogenprune) deletes the stored files.
+
+Use positive spans measured in days or smaller units. Months, years and nonpositive spans panic during panel construction. File directories identify the requesting user, panel URL and tenant. Moving the panel to another host or path makes earlier download links answer `404`.
 
 ## Troubleshooting
 
 ### Images disappear after a deploy
 
-They were stored on a local disk of a server whose `storage/` your deployment replaced. Move the disk to a bucket, and copy the old files across; a read-through disk serves the old files while you move them.
+Check whether the deployment replaced local storage. Move the files to durable shared storage and copy existing files across. A read-through disk can serve the source while you migrate it.
 
 ### An image preview shows a broken image
 
-A private file’s preview is a signed URL that lasts 30 minutes. Expired previews need fresh page props. A local disk serves signed URLs only from a mount. Give the local disk a mount path in `src/config/filesystems.rs`, or use a bucket, whose presigned URLs point at the bucket.
+A private preview's signed URL expires after 30 minutes; refresh the page props to obtain another. For local disks, configure a mount in `src/config/filesystems.rs` so the framework can serve signed URLs. Bucket presigned URLs go directly to storage.
 
 ## See also
 
-- Reference: [`FileUpload`](../forms/file-upload.md)
 - How-to: [Export records](../resources/exports.md)
 - How-to: [Run queue workers, the scheduler and pruning](workers.md)
 - Concept: [Security](security.md)

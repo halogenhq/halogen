@@ -1,6 +1,6 @@
 ---
 title: What the compiler and the boot check catch
-description: The three layers of checks in a Halogen panel, the compiler, the boot check and the request, with the messages each one gives.
+description: What typed columns reject at compilation, what panel boot verifies, and which checks require a live request.
 type: concept
 related:
   - reference/boot-errors
@@ -11,11 +11,11 @@ prerequisites:
   - core-concepts
 ---
 
-A panel has three chances to catch a mistake before it reaches a user: when it compiles, when it boots and when a request runs. Halogen moves each check to the earliest of them that can see it. This page shows what each layer catches, with the messages it gives, so you know where to look when one fires.
+Halogen checks declarations at compilation, checks their combinations at boot, and checks live values and access during requests. Each layer handles facts the earlier one cannot establish. Knowing which layer rejected a panel tells you whether to fix its Rust types, its configuration or the request itself.
 
 ## Columns are typed
 
-Every model that a panel shows calls `halogen::columns!(Product);` once, beside its definition in `src/models/product.rs`. From then on, `Product::name` is a typed column: it knows its model, `Product`, and its value's type, `String`. Every builder takes columns, never strings, and its bounds say which columns it accepts:
+A model calls `halogen::columns!(Product);` beside its definition. The generated `Product::name` column carries both its model and its value type, `String`. Builders use those types to restrict their inputs and options:
 
 ```rust,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -33,11 +33,11 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
-`TextInput::new(Product::stock)` binds to an `i32`, so it offers `min_value` with an integer. `Toggle` takes only a `bool` column.
+Here `stock` is an integer column, so `min_value(0)` sets an integer bound. `featured` is a boolean column accepted by `Toggle`. A form's components must also belong to its model.
 
 ## What the compiler catches
 
-**A component over the wrong column.** A toggle over a text column doesn't compile:
+A component's bounds reject a column it cannot represent. Binding a toggle to the product's name fails:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/products.rs"}
 # use app::*;
@@ -51,31 +51,22 @@ fn form(form: Form<Product>) -> Form<Product> {
 # fn main() {}
 ```
 
+The diagnostic starts with:
+
 ```text
 error[E0277]: a boolean component can't show a column of type `String`
- --> src/admin/resources/products.rs:7:34
-  |
-7 |     form.components((Toggle::new(Product::name),))
-  |                      ----------- ^^^^^^^^^^^^^ this column isn't `bool`
-  |                      |
-  |                      required by a bound introduced by this call
-  |
-  = help: the trait `halogen::Boolean` is not implemented for `String`
-  = note: `Toggle`, `Checkbox`, `Radio::boolean`, `ToggleButtons::boolean` and `IconColumn::boolean` take a `bool` column
 ```
 
-**An option that makes no sense for the column.** `min_value` bounds a number, so it isn't there on a text column. `TextInput::new(Product::name).min_value(0)` fails with:
+An option can impose a type bound too. Calling `TextInput::new(Product::name).min_value(0)` is rejected with:
 
 ```text
 error[E0277]: a number modifier or constraint can't apply to a column of type `String`
   = note: `min_value`, `max_value`, `step` and `NumberConstraint::new` take an integer, `f32`, `f64` or `Decimal` column, or an `Option` of one; `numeric()` and `integer()` check that text reads as a number
 ```
 
-**A misspelled column.** `Product::nmae` is an unknown associated constant, and rustc suggests `name`. A misspelling gives one error, at the misspelled name, not one per place the macro uses the column.
+Column names resolve as Rust items. A misspelled `Product::nmae` fails at that name; placing a field over `Customer::name` in `Form<Order>` fails the form's model bound. Actions have resource types too, so Shop's `MarkAsShipped` cannot be called as a product action.
 
-**A component of another model.** A `Form<Order>` takes `Order`'s columns. A field over `Customer::name` in it "isn't a component of a `Form<Order>`", and the error points at that field.
-
-**A misspelled hook.** `#[halogen::resource]` knows the functions a resource may declare, so a typo is an error rather than a hook that never runs:
+The resource macro recognizes its hook names. A misspelling cannot silently become an unused hook:
 
 ```rust,compile_fail,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -105,55 +96,28 @@ impl OrderResource {
 # fn main() {}
 ```
 
+Its diagnostic identifies the intended hook:
+
 ```text
 error: `before_safe` isn't a function that the resource reads: did you mean `before_save`?
-  --> src/admin/resources/orders.rs:21:8
-   |
-21 |     fn before_safe(_order: &Order, _user: &User) -> laravel::Result<()> {
-   |        ^^^^^^^^^^^
 ```
 
-**An incomplete policy.** A resource calls its policy's methods by name, so a policy without one of them fails to build and names what it needs:
-
-```text
-error[E0277]: `CustomerPolicy` lacks a method that `#[halogen::resource]` authorizes with
-  --> src/admin/resources/customers.rs:7:14
-   |
- 7 |     policy = CustomerPolicy,
-   |              ^^^^^^^^^^^^^^ this policy needs `view_any`, `create`, `update` and `delete`
-   |
-   = note: a resource's policy has `pub fn view_any(user: &User)`, `pub fn create(user: &User)`, `pub fn update(user: &User, record: &Post)` and `pub fn delete(user: &User, record: &Post)`, and with `view = true`, `pub fn view(user: &User, record: &Post)`
-   = note: a resource with `soft_deletes` also has `pub fn restore(user: &User, record: &Post)` and `pub fn force_delete(user: &User, record: &Post)`
-   = note: each returns `bool`, `Access`, or a `laravel::Result` of either, and may be `async`
-```
-
-Here `CustomerPolicy` had no `view_any`. The compiler reports the one error, however many places the resource authorizes with the missing method.
-
-**An action of another resource.** Actions are types, and `MarkAsShipped` implements `Action<OrderResource>`. Running it on products in a test, `call_action::<ProductResource, MarkAsShipped>(..)`, is "`MarkAsShipped` isn't an action of `ProductResource`".
-
-The messages name Halogen's concepts, not the macro's internals. When a resource's impl is rejected, the macro still emits the resource's struct and items, so the rest of your code keeps type checking and you see the one error that matters.
+A policy missing a required method also fails to build. The diagnostic names the required abilities: `view_any`, `create`, `update` and `delete`, with `view` when enabled and `restore` and `force_delete` for soft deletes. The macro's diagnostics aim at the declaration that needs fixing rather than each generated call site.
 
 ## What the boot check catches
 
-Some mistakes are well-typed Rust and still a broken panel: two resources with one slug, a form that a create can't save, a relationship select over a model the panel can't scope. The panel checks these when the application boots, and refuses to serve until they are fixed. It lists every problem it finds at once:
+Well-typed declarations can still make an invalid panel. Two resources can choose the same slug, a relationship can lack the resource that scopes its choices, or a form can omit a value that a create must supply. Boot gathers these problems and refuses to serve the panel.
+
+For example, declaring an SKU field without requiring it can leave a non-nullable column without a value:
 
 ```text
 the panel at `/admin` can't boot:
 - ProductResource: a create could leave out `sku`, whose column the model requires: show the field on create, with no condition that hides or disables it, and make it `required()` or `required_on(Operation::Create)`, give it a `default(..)`, set it with `Hidden::fill_on_create`, or make the column an `Option` or `#[default]`
 ```
 
-Here the products form had `TextInput::new(Product::sku)` without `required()`. `sku` is a `String` with no default, so a create that left it empty would fail in the database. The boot check reports it before any user can.
+The check also covers empty labels, reserved paths, fields the resource cannot save, invalid regular expressions, cyclic field conditions, renderer compatibility, tenant ownership and feature dependencies such as database notifications for imports. [Boot checks and errors](../reference/boot-errors.md) gives the messages and fixes.
 
-Among what it checks:
-
-- slugs that collide with each other or with the panel's own paths, and empty labels;
-- a relationship whose related model has no resource in the panel to scope and authorize its records;
-- a field that its resource can't save, a required column a create could leave empty, an invalid `regex`, conditions that read each other in a cycle;
-- a renderer missing, or built for another schema version, and asset modules written for another renderer;
-- in a panel with tenants, a resource that doesn't say whose its records are;
-- features whose dependencies are missing, such as an import on a panel without database notifications.
-
-[Boot checks and errors](../reference/boot-errors.md) lists each check with its message and fix. You don't have to start the server to run it: `halogen:install` writes a `panel_boots` test that runs the same checks under `cargo test`.
+The generated boot test runs those checks without starting a server:
 
 ```rust,no_run,test_harness {title="tests/panel_boots.rs"}
 use laravel::testing::prelude::*;
@@ -164,24 +128,29 @@ fn panel_boots(_app: Application) {
 }
 ```
 
-The boot check reads code. What depends on the database and the environment, such as a unique field whose column has no unique index, is the job of [`halogen:doctor`](../production/doctor.md), which you run against a release before it ships.
+Boot checks declarations. Database and environment checks, such as whether a unique field has a unique database index, belong to [`halogen:doctor`](../production/doctor.md).
 
 ## What only a request can tell
 
-The last layer is the request, where Halogen fails closed:
+A compiled, bootable panel must still handle input and permissions that change while it runs:
 
-- **Input is decoded by column type.** A value that doesn't decode as the column's type is a validation error on its field, never a write.
-- **Policies and scopes run on every request.** A record outside the scope is a `404`; a refused write returns to the form with the policy's message.
-- **Conditions run again.** A field hidden by `visible_when` in the browser is hidden on the server too, and a value sent for it is ignored.
-- **Caps bound the work.** A page holds at most 100 records, a selection runs on at most 1,000, and a search is at most 1,000 characters, so no crafted request ties up the server.
+| Check | Result of failure |
+|---|---|
+| Decode a field as its column type and validate its rules | A field error without the write |
+| Resolve a record inside the scope | `404` for a record outside it |
+| Authorize the operation | A denied page or a write returned with feedback |
+| Evaluate field conditions and field authorization | Hidden or unauthorized input is ignored |
+| Bound list and selection input | At most 100 records per page, 1,000 per selection and 1,000 search characters |
 
-## Why typed columns
+These caps bound particular operations; they do not replace indexes, query design or rate limits. [Authorization](authorization.md) explains the access checks, and [Validate input](../forms/validation.md) covers request rules.
 
-Filament names columns by string: `TextInput::make('title')`. A typo there, or a column renamed in a migration, shows up as a blank field or an exception when someone opens the page. Halogen's builders take `Product::name`, which the compiler resolves. Renaming a column in the model makes every place that names it fail to compile, and the compiler lists them.
+## Why it works this way
 
-Types also carry meaning. A `Decimal` column keeps its exact digits from the input to the database, a `bool` column takes a toggle, and an `Option` column is what lets a field be left empty. Options that don't apply aren't there to be misused.
+A typed column makes its model and value type available where the builder is used. Renaming a model column exposes its callers at compile time; a numeric constraint cannot accidentally target a text column. Filament's string-based column declarations defer those checks until the application runs.
 
-The trade-offs are real. A model needs its `halogen::columns!` line. A form or a table takes at most 32 components in one tuple, and a longer list calls `.components(..)` or `.columns(..)` again. Rust's compile times apply to your panel, and a macro-heavy crate takes longer to build than a PHP file takes to save. In exchange, the mistakes on this page never reach a user.
+Boot handles combinations the type system does not describe, while requests handle the database state, user and submitted values. Keeping those layers distinct avoids asking a compile-time check to predict runtime access.
+
+The trade-off is more work during a Rust build and a `halogen::columns!` declaration for each model. Component tuples support up to 32 entries; longer forms and tables can call `.components(..)` or `.columns(..)` again.
 
 ## See also
 

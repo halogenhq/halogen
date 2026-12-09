@@ -14,7 +14,7 @@ prerequisites:
 filament: Hidden
 ---
 
-`Hidden` is a field that writes a value without showing it. `Hidden::fill_on_create` writes a value that the server sets for the user who creates the record, which no page shows or sends.
+`Hidden` carries a value without a visible control; `Hidden::fill_on_create` assigns a value entirely on the server.
 
 ## Usage
 
@@ -50,9 +50,9 @@ impl OrderResource {
 # fn main() {}
 ```
 
-When a member of the team creates an order, the server writes their key to `user_id`, whatever the request holds for it. No page shows the field or sends it, and an update leaves the column as it is.
+This form attributes an order to the user creating it. The request cannot choose `user_id`, and updates preserve the recorded user.
 
-**Binds to:** any column that a form writes.
+**Binds to:** serializable columns whose values a form can write.
 
 ## Options
 
@@ -63,11 +63,11 @@ When a member of the team creates an order, the server writes their key to `user
 | [`default`](#default) | a value | The value a create writes |
 | [`default_with`](#default_with) | `Fn(&User) -> value` | The value a create page starts with, per user |
 
-`Hidden` takes the [field options](field-basics.md) that apply without a visible input, such as `hidden_on`, `visible_when` and the rules; a label or helper text has nowhere to show.
+[Field options](field-basics.md) such as conditions and rules apply to hidden inputs. Labels and helper text have no visible control to accompany.
 
 ## Hidden::new
 
-A hidden input: the edit page holds the record's own value and writes it back, and the create page holds the field's default, if it has one. The value comes from the browser like any other input's, so a user can change it; it suits a value that the page fills in, not one the user must not choose.
+Creates an input whose value travels through the browser. Edit forms start with the record's value; create forms use the default, if supplied. Treat its submitted value as user input.
 
 ```rust,standalone_crate
 # use app::*;
@@ -84,19 +84,17 @@ Hidden::new(Product::manual_name)
 # fn main() {}
 ```
 
-Here the save writes the manual's original file name into `manual_name` from the upload, whatever the hidden input holds, so the field carries the column through the form without letting the user set it. [`store_file_names_in`](file-upload.md#store_file_names_in) explains it.
+In this upload form, [`store_file_names_in`](file-upload.md#store_file_names_in) supplies the saved manual name. It overrides the value carried by the hidden input.
 
 [`Hidden::new` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.new)
 
 ## Hidden::fill_on_create
 
-Sets the column on create to what the closure returns for the user who creates the record. The closure takes the panel's user type, and its value goes into the column, so `user.id` fills an `Option<i64>` column with `Some(id)`.
+Computes a column value from the panel user when a create request runs. The closure's result converts to the column's input type, so an `i64` user key can fill `Option<i64>`.
 
-- No page shows or sends the field: a create writes the closure's value whatever its input holds, and an update leaves the column alone.
-- It counts as the default of a column that the model requires, so the panel's boot check is satisfied without a visible field.
-- A closure over another user type than the panel's is a server error when a create runs.
+Halogen omits this field from every page and ignores submitted values for it. The assignment satisfies the boot check for a required column. A closure expecting a different user type causes a server error on create.
 
-To show the value on the edit and View pages, add another field of the same column, hidden on the create page and read-only, such as `Select::relationship(Order::user_id, User::name).hidden_on(Operation::Create).read_only()` once the panel has a resource of the team. A check that depends on both the user and the submitted values belongs in the resource's [`rules`](../resources/authorization.md).
+A separate read-only field can display the assignment on Edit and View. Hide that field on Create, for example with `Select::relationship(Order::user_id, User::name).hidden_on(Operation::Create).read_only()`, and register a resource for the related users. Checks involving submitted values and the user belong in the resource's [`rules`](../resources/authorization.md).
 
 [`Hidden::fill_on_create` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.fill_on_create)
 
@@ -104,7 +102,7 @@ To show the value on the edit and View pages, add another field of the same colu
 
 ### `default`
 
-The value the create page's hidden input holds, which a create also writes when its input leaves the field out. A default the column can't hold stops the panel's boot with "the default of the `shipping_method` hidden field isn't a value of its column".
+Sets the hidden input's create value and supplies it when the request omits the field. A value the column cannot decode stops boot with "the default of the `shipping_method` hidden field isn't a value of its column".
 
 ```rust,standalone_crate
 # use app::*;
@@ -123,13 +121,13 @@ Hidden::new(Order::shipping_method).default(ShippingMethod::Pickup)
 
 ### `default_with`
 
-Works the create page's value out when the page opens, from the user who opens it. The browser still sends it back, so the user can change it; for a value they must not choose, write `fill_on_create`. A value the column can't hold is a server error when the page opens.
+Computes the create default when the page opens. The browser receives this value and can change it. Use `fill_on_create` for assignments the user must not control. An invalid result causes a server error when the page opens.
 
 [`default_with` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.Hidden.html#method.default_with)
 
 ## Testing
 
-Create a record with `FormData` and read back the column that no page sends. A value the request holds for it changes nothing. [Test forms](../testing/forms.md) covers the helpers.
+Create an order while submitting a different user key, then verify that the server assigned the acting user's key. [Test forms](../testing/forms.md) covers the request helpers.
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;

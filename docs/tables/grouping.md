@@ -1,6 +1,6 @@
 ---
 title: Group rows
-description: Let users group a list's records by a column's value, a day or a related record, under rows that collapse, with the group kept in the URL.
+description: Group records by a value, a day or a related record, with optional collapsible headings.
 type: how-to
 related:
   - tables/sort
@@ -13,13 +13,13 @@ filament: Group
 roadmap: [P49]
 ---
 
-Let the team see the orders by status, or day by day, each group under a row that names it and folds away once it's done.
+Arrange orders by status or placement day, with a heading above each group and an optional control to collapse its records.
 
-Before you start: a resource with a table, as in [Tables](index.md).
+Before you start: declare a resource table as described in [Tables](index.md).
 
 ## Offer the groups
 
-`groups` lists the groups a user may pick from the **Group by** select of the list's **View** menu. A grouped list shows each group's records together under a row that names the group, and the URL records it, as `group=status`, or `group=-status` from the highest value down:
+Declare the choices for **Group by** in **View** with `groups`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -56,26 +56,26 @@ impl OrderResource {
 # fn main() {}
 ```
 
-`groups` takes an array of groups over one column type, or a tuple to mix them, as here. The server orders the records by the group first and by the sort after it, so the user's sort orders the records within each group. It takes `group` only when it names one of the table's groups.
+Use a tuple for mixed column types, or an array for one type. The URL identifies the choice as `group=status` or `group=-status`. The server accepts declared groups and orders by the group before applying the list's sort within it.
 
-Each page carries where its groups start and end, read with its records. A group that goes on past the end of a page goes on under its row again at the top of the next.
+Group boundaries travel with each page. When a group spans numbered pages, its heading appears on each page that contains its records.
 
 ## Group by a column's value
 
-`Group::new(Order::status)` groups by the column's value, titles each group by its value, and puts the records without a value under **None**. Its options:
+`Group::new` groups equal values together. The heading shows the value, or **None** for null. Configure it with:
 
-- `labels(OrderStatus::options())` titles each group by its value's label, and orders the groups in the labels' order rather than by value, so the statuses follow an order's way from **Pending** to **Delivered**. Values without a label come after them.
-- `label("Status")` names the group in the **Group by** select, which otherwise names it after its column.
-- `collapsible()` makes each group's row a button that hides its records and shows them again.
-- `descending()` starts the groups from the highest value down when the user picks the group. The select offers every group in both orders.
+- `labels(OrderStatus::options())` to label and order groups by the supplied options. Unlabelled values follow them.
+- `label("Status")` to name the choice in **Group by**.
+- `collapsible()` to let users hide and reveal a group's records.
+- `descending()` to select descending order initially. Both directions remain available.
 
 ## Group by day
 
-`Group::date(Order::placed_at)` groups a timestamp, date or date-time column by its day in the [panel's time zone](../panels/time-zones.md), and each group's row writes the day out in full in the viewer's locale. The records of one day follow each other by the column's time, whatever the user's sort. `Group::date` compiles only on a date column; on another it fails with "a date component can't show a column of type `String`".
+`Group::date(Order::placed_at)` groups a date, timestamp or date-time column by day. Timestamp days follow the request's [time zone](../panels/time-zones.md). Headings show localized dates, and records within a day follow the column's time before the user's sort. A non-date column fails to compile with "a date component can't show a column of type `String`".
 
 ## Group by a related record
 
-`Group::relationship(Product::category, Category::name)` groups the products by their category, titled by the category's name, through a `#[belongs_to]` relation:
+Use a `#[belongs_to]` relation and its title column to group products by category:
 
 ```rust,ignore
 table.groups([Group::relationship(Product::category, Category::name).collapsible()])
@@ -83,7 +83,7 @@ table.groups([Group::relationship(Product::category, Category::name).collapsible
 
 ## Group from the start
 
-`default_group` groups the list while the URL names no group. An empty `group=`, which the select's **Not grouped** sends, lists the records ungrouped:
+Set `default_group` for visits without a group parameter. Choosing **Not grouped** sends `group=` and overrides that default:
 
 ```rust,standalone_crate
 # use app::*;
@@ -97,15 +97,15 @@ table.default_group(Group::date(Order::placed_at).label("Day placed").descending
 
 ## Sum up each group
 
-Each column's summaries show for each group under its records, as well as for the page and every matching record, so a day's group of orders closes with its revenue. [Summarize columns](summaries.md#summarize-each-group) shows them.
+A grouped table can display summaries beneath each group's records, as well as page and matching-record summaries. See [Summarize columns](summaries.md#summarize-each-group).
 
 ## Limits
 
-- A table that pages by cursor, [infinite scroll](pagination.md#scroll-without-a-pager) included, orders by columns alone, the group's column first, and its cursor can't hold `NULL`. It groups only by a column that never holds `NULL`, titled by its value rather than by `labels`, and the panel refuses to boot with any other group, naming its column. A list that scrolls infinitely shows a group that runs from one page into the next under a single row.
-- A [client-side table](client-side.md#sort-and-search-in-the-browser) doesn't group, and the panel refuses to boot when one declares groups.
-- On a phone, each group's cards follow the group's title.
+Cursor pagination, including [infinite scroll](pagination.md#scroll-without-a-pager), requires non-null group columns and value ordering. Label-based group ordering fails the boot check. Infinite scrolling combines a group continued across pages under one heading.
 
-Grouping arranges records. A [column group](layout.md#head-columns-together) arranges headers, which is a different feature.
+A [client-side table](client-side.md#sort-and-search-in-the-browser) cannot declare groups. On phones, group headings appear above their cards.
+
+To group column headers instead of records, use a [column group](layout.md#head-columns-together).
 
 ## See also
 

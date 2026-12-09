@@ -1,6 +1,6 @@
 ---
 title: Reference
-description: Lookup pages that cut across Halogen's areas, such as commands, Cargo features, boot errors, routes, events and the Filament name map.
+description: Lookup pages for commands, configuration, errors, events, routes, schema types and Filament equivalents.
 type: concept
 related:
   - reference/rust-api
@@ -9,9 +9,7 @@ related:
   - reference/commands
 ---
 
-This section lists command flags, boot errors, routes and event payloads. Use it when you know what you need to look up. Each page groups related entries into tables or short sections.
-
-Component references live with their guides. `TextInput` is in Forms, `SelectFilter` in Tables, and the `Action` trait that Shop's `MarkAsShipped` implements is in Actions.
+Reference collects the names, messages and wire formats used across a panel. Start here to identify a command, diagnose a failed boot or inspect a route. For a field's options or a task involving one feature, use the reference pages beside that feature's guides.
 
 ```mermaid
 flowchart LR
@@ -20,7 +18,24 @@ flowchart LR
     Guide --> Component[Component reference in the same area]
 ```
 
-A lookup links to its feature guide and Rust signatures. Each feature area holds its component references.
+A lookup identifies the relevant API and links to its guide. Component references explain individual options; docs.rs supplies their signatures and trait bounds. Read the documentation for the release in your `Cargo.lock`.
+
+For example, the release check for Shop is:
+
+```shell
+laravel halogen:doctor --strict
+```
+
+[Console commands](commands.md#halogendoctor) describes its flags and exit codes. [Check a release with `halogen:doctor`](../production/doctor.md) explains each finding.
+
+## Guides
+
+- [Forms](../forms/index.md), [Tables](../tables/index.md) and [Infolists](../infolists/index.md) pair component references with guides for their use.
+- [Dashboards and widgets](../dashboards-and-widgets/index.md) covers the pages that summarize records.
+- [Actions](../actions/reference.md), [`#[halogen::resource]`](../resources/resource-attribute.md), [`Plugin`](../extending/plugin-reference.md) and [`halogen::testing`](../testing/reference.md) list the methods of their traits and builders.
+- [HTTP API reference](../ai-and-apis/http-api-reference.md) describes requests from scripts and API clients.
+- [What the compiler and the boot check catch](../core-concepts/type-safety.md) explains where configuration is checked. [The schema](../core-concepts/schema.md) explains what the server sends a renderer.
+- [Halogen for Filament developers](../getting-started/coming-from-filament.md) introduces the design differences behind the name map.
 
 ## Reference
 
@@ -39,32 +54,3 @@ A lookup links to its feature guide and Rust signatures. Each feature area holds
 | [Keyboard shortcuts](keyboard-shortcuts.md) | Every key the panel answers, and the rules for your own bindings |
 | [Glossary](glossary.md) | Every Halogen term in one line, with its Filament name |
 | [Filament to Halogen](filament-map.md) | The full name map, for porting a Filament panel |
-
-## Where the rest of the reference lives
-
-- **Components.** Each field, column, filter, entry, layout component and widget kind has a reference page in its area, with every option in a table and a section per method: [Forms](../forms/index.md), [Tables](../tables/index.md), [Infolists](../infolists/index.md) and [Dashboards and widgets](../dashboards-and-widgets/index.md).
-- **Traits with many methods.** [`Action` and `ActionDefinition`](../actions/reference.md), [`#[halogen::resource]`](../resources/resource-attribute.md), [`Plugin`](../extending/plugin-reference.md), [`halogen::testing`](../testing/reference.md) and the [HTTP API reference](../ai-and-apis/http-api-reference.md).
-- **Signatures.** docs.rs holds every public item of the crates, generated from the code, so it never goes stale on a signature or a trait bound. Each option section in these docs ends with a link to its item there. [Rust API (docs.rs)](rust-api.md) maps the crates' modules.
-
-## A command lookup
-
-To check Shop before a deployment, run:
-
-```shell
-laravel halogen:doctor --strict
-```
-
-[Console commands](commands.md#halogendoctor) lists the flags and exit codes. [Check a release with `halogen:doctor`](../production/doctor.md) explains how to address its findings.
-
-## How the pages relate
-
-A typical lookup starts with an error and ends at a guide. [Boot checks and errors](boot-errors.md) quotes each message, gives its cause and its fix, and links to the guide behind it. A port from Filament starts at [Filament to Halogen](filament-map.md), whose sections link to each area's pages.
-
-The pages describe the Halogen release the docs are versioned with: read the ones of the version in your `Cargo.lock`.
-
-## See also
-
-- Concept: [What the compiler and the boot check catch](../core-concepts/type-safety.md)
-- Concept: [The schema](../core-concepts/schema.md)
-- How-to: [Check a release with `halogen:doctor`](../production/doctor.md)
-- Getting started: [Halogen for Filament developers](../getting-started/coming-from-filament.md)

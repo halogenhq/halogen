@@ -12,13 +12,11 @@ prerequisites:
 roadmap: [P55, P56, P59]
 ---
 
-Test what an AI client, a script and the in-panel assistant may reach and change, as the user whose credential they carry, with no network and no real provider.
+Test credentials, tool calls, API writes and assistant interactions under the access granted to their user.
 
-Before you start: [Set up tests](set-up.md), and a panel with [AI access](../ai-and-apis/access.md).
+Before you start: [Set up tests](set-up.md) and configure the panel's [AI access](../ai-and-apis/access.md).
 
 ## Create an access token
-
-`app.halogen().access_token(&user)` creates a token without the profile's password confirmation. It defaults to Read on every resource for the panel's longest lifetime. `scopes`, `only::<R>()`, `name` and `expires_in` narrow or name it. Register the token store with `Panel::access_tokens::<AccessToken>()` first.
 
 ```rust,no_run,test_harness {title="tests/ai_access.rs"}
 use app::admin::pages::ProfilePage;
@@ -55,15 +53,15 @@ async fn a_token_authenticates_as_its_user(app: Application) -> laravel::Result<
 }
 ```
 
-The resource server returns `401` for a missing, expired or revoked credential, and `403` for a foreign origin or a user the panel refuses. An authenticated MCP call returns `501`. The panel's session cookie isn't a bearer credential.
+Register `Panel::access_tokens::<AccessToken>()`, then create credentials through `app.halogen().access_token(&user)`. The builder bypasses profile password confirmation. It defaults to Read over every resource for the panel's longest token lifetime; use `scopes`, `only::<R>()`, `name` and `expires_in` to configure it.
 
-`assert_halogen().ai_access()` reads the profile's `AiAccessState`, including tokens and connected clients. The security events `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused` are checked with `assert_security_event` as described in [Test events and notifications](events-and-notifications.md).
+For the credential endpoint exercised here, missing, expired or revoked credentials return `401`; a refused origin or panel user returns `403`. An authenticated MCP request returns `501`. A session cookie alone does not authenticate this endpoint.
+
+`assert_halogen().ai_access()` reads the profile's token and connected-client state. Use [security-event assertions](events-and-notifications.md) for `AccessTokenCreated`, `AccessTokenRevoked`, `AiClientAuthorized`, `AiClientRevoked`, `AiScopeElevated` and `AiGrantRefused`.
 
 ## Call the MCP server's tools
 
-Expose `MarkAsShipped` with `McpAccess::read().action::<MarkAsShipped>()` on `OrderResource` before running this test. This action has no confirmation requirement. For a destructive action, check `assert_input_required()`, then answer with `accept()` or `decline()` instead.
-
-`app.halogen().mcp(&user).scopes([..])` returns a client over the panel's [MCP server](../ai-and-apis/mcp-server.md), signed in as the user with that grant. `tool(Tool::ListRecords, input)` calls one of its [tools](../ai-and-apis/mcp-tools.md), and the result's assertions read it:
+Expose `MarkAsShipped` through `McpAccess::read().action::<MarkAsShipped>()` on `OrderResource` for this scenario. The action requires no confirmation:
 
 ```rust,ignore {title="tests/mcp.rs"}
 use app::models::{Order, OrderStatus, User};
@@ -110,17 +108,22 @@ async fn an_ai_client_ships_an_open_order(app: Application) -> laravel::Result<(
 }
 ```
 
-- `assert_ok()` checks that a call succeeded, and `assert_structured(json)` the result's `structuredContent`: the rows of the table's projection, its count and the `next` cursor of `list-records`, or the View page's projection and the version of `get-record`;
-- `assert_tool_error(..)` checks a tool error, as a validation failure that names each field, a stale update, or a write past the rate limit;
-- `assert_input_required()` checks that a delete, or an action with `requires_confirmation()` or `destructive()`, asked for the user's confirmation, and `.accept()` and `.decline()` answer it, so only an accepted retry runs;
-- `tools().assert_listed([..])` and `assert_not_listed([..])` check which tools the credential reaches, as the resource's `McpAccess` and the grant allow;
-- `assert_task_started::<A>()`, over `queue::fake()`, checks that a queued action answered with a task.
+`mcp(&user).scopes([..])` creates a test client for the panel's [MCP server](../ai-and-apis/mcp-server.md). Call a [tool](../ai-and-apis/mcp-tools.md) with `tool(Tool::ListRecords, input)` and check its result:
 
-Every call goes through the same check as the panel: the resource's AI access, the credential's scopes and the policy method the panel would call for the same record, so a record outside the user's scope is "not found", and a field kept out by `without_fields` never reaches a result.
+| Assertion | Checks |
+|---|---|
+| `assert_ok()` | Successful execution |
+| `assert_structured(json)` | `structuredContent`, including projected records, counts and cursors |
+| `assert_tool_error(..)` | Validation, stale-write or rate-limit errors |
+| `assert_input_required()` | Confirmation for deletion or a confirming or destructive action |
+| `tools().assert_listed([..])`, `assert_not_listed([..])` | Tools available to the credential |
+| `assert_task_started::<A>()` | A queued-action task under `queue::fake()` |
+
+Answer confirmation with `accept()` or `decline()` and check that only acceptance permits the retry. Calls intersect resource access, credential scopes and user policies. Out-of-scope records are not found, and fields excluded by `without_fields` cannot appear in results.
 
 ## Call the HTTP API
 
-`app.halogen().api(&user).scopes([..])` returns a client over the panel's [HTTP API](../ai-and-apis/http-api.md), with `get::<R>(..)`, `patch(..)` and `action::<A>(..)`, and assertions for the answers that HTTP's own rules give:
+Configure `ApiAccess` on the resource for the reads, writes and bulk action in the test:
 
 ```rust,ignore {title="tests/api.rs"}
 use app::admin::actions::MarkSelectedAsShipped;
@@ -163,23 +166,21 @@ async fn a_script_ships_the_orders_it_read(app: Application) -> laravel::Result<
 }
 ```
 
-- `assert_problem(status, pointer)` checks an `application/problem+json` error and the JSON Pointer of the input it names;
-- `assert_precondition_failed()` checks a `412` for a write whose `If-Match` names an older version; a write without `If-Match` answers `428`;
-- `assert_accepted()` checks the `202` of a queued action, whose `Location` leads to its run.
+`api(&user).scopes([..])` provides a client for the panel's [HTTP API](../ai-and-apis/http-api.md). Use `get`, `patch` and `action` to exercise it, then inspect protocol results:
 
-Configure the resource’s `ApiAccess` to allow the reads, updates and bulk action in the test. Nothing reaches the API until the resource opens it with its `ApiAccess`, so a resource without one answers `404`, reads included.
+- `assert_problem(status, pointer)` checks a problem response and its input's JSON Pointer.
+- `assert_precondition_failed()` checks `412` for an outdated `If-Match`. An omitted precondition returns `428`.
+- `assert_accepted()` checks a queued action's `202` response and its run location.
+
+A resource without `ApiAccess` returns `404`, including reads. Keep explicit tests for scopes and policies in addition to successful calls.
 
 ## Script the assistant
 
-`halogen::testing::fake_assistant()` scripts the [assistant](../ai-and-apis/assistant.md)'s provider over the framework's HTTP fake, with no network: `.reply_with_tool_call("list-records", json!({..}))` makes the model call a tool, and `.then_text("..")` makes it answer. The assertions then read what the assistant did as the user:
+`halogen::testing::fake_assistant()` scripts the [assistant](../ai-and-apis/assistant.md) over the framework HTTP fake. Use `reply_with_tool_call("list-records", json!({..})).then_text("..")` to supply provider replies without network access.
 
-- `assert_assistant_called::<ListRecords>(..)` checks a tool call and its arguments;
-- `assert_approval_requested()` checks that a write waited for the user's approval;
-- `assert_context_sent(..)` checks what the page shared with the provider, which holds no record unless the user shared it;
-- `assert_rendered::<OrderResource>()` checks that a result showed as the resource's table or record;
-- `assert_suggested(..)` checks a suggested edit to the open form, which the user applies or dismisses.
+Check tool arguments with `assert_assistant_called::<ListRecords>(..)`, write approval with `assert_approval_requested()`, and provider context with `assert_context_sent(..)`. Record data reaches that context only when the user shares it. `assert_rendered::<OrderResource>()` checks resource output; `assert_suggested(..)` checks proposed form edits.
 
-`reply_with_composition(..)` makes the model compose a screen of tables and widgets, which the panel resolves for the user and opens as a page. The assistant's tools are the MCP server's, called in the process with a grant of all four scopes, so the resources' AI access and the user's policies decide what it reaches, and every call is logged with the origin `Assistant`.
+`reply_with_composition(..)` supplies a composed screen of tables and widgets for resolution as the user. Assistant tools execute in-process with all four scopes, still constrained by resource access and user policies, and record origin `Assistant`.
 
 ## See also
 

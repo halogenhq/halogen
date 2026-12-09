@@ -1,6 +1,6 @@
 ---
 title: Cargo features
-description: The Cargo features of each Halogen crate, which are on by default, and the Laravel for Rust features a panel needs beside them.
+description: Optional Cargo features, default selections and the application database driver.
 type: reference
 related:
   - getting-started/installation
@@ -9,9 +9,11 @@ related:
   - tables/search
 ---
 
-The `halogen` crate puts each part that brings dependencies or generated code of its own behind a feature. Four are on by default, so the standard install enables them together. Your application also selects a Laravel for Rust database driver.
+Cargo features select the optional dependencies and APIs included in a Halogen build.
 
 ## `halogen`
+
+The default build enables `xlsx`, `custom-components`, `generators` and `passkeys`.
 
 | Feature | Default | Adds | Brings |
 |---|---|---|---|
@@ -21,7 +23,7 @@ The `halogen` crate puts each part that brings dependencies or generated code of
 | `passkeys` | On | `halogen::auth::PasskeyAuthentication`, passkeys as a second factor of [multi-factor authentication](../users-and-access/mfa.md), on WebAuthn | `webauthn-rs`, `uuid` |
 | `search` | Off | `SearchMode::Engine`, which hands a list's [search](../tables/search.md) to the search engine of a `#[model(searchable)]` model | Turns on `halogen-macros/search` |
 
-`search` works with Laravel for Rust's own `search` feature, which your app enables beside it:
+Enable `search` in both Halogen and Laravel for Rust when a model uses a search engine:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -32,7 +34,7 @@ laravel-rust = { version = "0.3", features = ["database-postgres", "search"] }
 
 ## Fewer dependencies
 
-An app that needs XLSX support alone turns the defaults off and enables `xlsx` explicitly. The other optional dependencies stay out of its build:
+Set `default-features = false`, then list the features the application needs. This configuration retains XLSX imports and exports:
 
 ```toml {title="Cargo.toml"}
 [dependencies]
@@ -40,7 +42,7 @@ halogen = { version = "0.1", default-features = false, features = ["xlsx"] }
 halogen-react = "0.1"
 ```
 
-Turning `generators` off removes the commands from your binary, so keep it on in the app you develop in, or turn it on for development alone. Turning `custom-components` off removes `Panel::custom_page`, `Panel::render_hook` and `render_hook_using` along with `halogen::custom`, since none of them has a component to render.
+Without `generators`, the binary has no installer or generator commands. Without `custom-components`, it has no `halogen::custom`, `Panel::custom_page`, `Panel::render_hook` or `render_hook_using`.
 
 ## `halogen-react`, `halogen-schema` and `halogen-macros`
 
@@ -52,7 +54,7 @@ Turning `generators` off removes the commands from your binary, so keep it on in
 
 ## What Laravel for Rust needs beside them
 
-`halogen` enables Laravel for Rust's `database` feature and names no database driver. Your app's driver feature completes it, as the framework's packages guide describes:
+Halogen enables Laravel for Rust's `database` feature. The application supplies its driver:
 
 | Database | `laravel-rust` feature |
 |---|---|
@@ -60,19 +62,14 @@ Turning `generators` off removes the commands from your binary, so keep it on in
 | MySQL, MariaDB | `database-mysql` |
 | SQLite | `database-sqlite` |
 
-Shop picks its engine with features of its own, `postgres` by default, `mysql` and `sqlite`, each of which turns on the matching `laravel-rust` feature. [Databases](../production/databases.md) covers what each engine needs, such as PostgreSQL's `unaccent` extension.
+Shop exposes `postgres`, `mysql` and `sqlite` features and defaults to `postgres`. Each enables the corresponding framework driver. [Databases](../production/databases.md) lists engine requirements, including PostgreSQL's `unaccent` extension.
 
 ## Feature gates on docs.rs
 
-docs.rs builds `halogen` with its default features and the PostgreSQL driver. `SearchMode::Engine`, behind `search`, is absent from that build. Build the docs with every feature you use to read them all:
+The docs.rs build includes the default features and PostgreSQL driver. To include `SearchMode::Engine` in locally generated documentation, enable `search`:
 
 ```shell
 cargo doc --open -p halogen --features search
 ```
 
-## See also
-
-- How-to: [Installation](../getting-started/installation.md)
-- Reference: [Rust API (docs.rs)](rust-api.md)
-- How-to: [Search a table](../tables/search.md)
-- How-to: [Deploy a panel](../production/deployment.md)
+[Installation](../getting-started/installation.md) gives the application dependencies. Use [Rust API (docs.rs)](rust-api.md) to locate an item, [Search a table](../tables/search.md) to configure search, and [Deploy a panel](../production/deployment.md) to prepare the binary.

@@ -14,13 +14,13 @@ filament: Live fields
 roadmap: [P7]
 ---
 
-Fill in the rest of the form from the database as the user picks a value, such as the shipping country of the customer they chose.
+Run server code when a user changes a field, then apply its results to the form before saving.
 
-Before you start: a live field is any field with an `after_state_updated` hook, as [Field basics](field-basics.md) introduces fields.
+Before you start: [Field basics](field-basics.md) introduces the fields that can carry an `after_state_updated` hook.
 
 ## Run a hook when a field changes
 
-`after_state_updated` makes a field live. When the user changes it, the browser sends the form's state to the server, which runs the hook and answers with what the hook changed. When the team picks an order's customer, the shipping country fills in from the customer's:
+Attach `after_state_updated` to fill an order's shipping country from its chosen customer:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -67,11 +67,11 @@ async fn fill_shipping_country(
 # fn main() {}
 ```
 
-The hook is an `async fn`, or an async closure such as `async |state: &mut FormState<Order>, user: &User| { .. }`, that takes the form's `FormState` and the panel's user and returns `laravel::Result<()>`. It writes nothing to the database: the page shows the values it set as if the user had typed them, and the user's save writes them.
+The browser sends form state to the server, which returns a patch. The async hook receives `&mut FormState<Order>` and the panel user and returns `laravel::Result<()>`. It does not save the record. The returned values become form edits for the user's next save.
 
 ## Read and change the form
 
-A hook reads and changes the form through `FormState`, one typed column at a time, as the browser holds it:
+`FormState` reads and changes values through typed columns:
 
 | Method | Does |
 |---|---|
@@ -81,21 +81,13 @@ A hook reads and changes the form through `FormState`, one typed column at a tim
 | `set_hidden(column, true)`, `set_required`, `set_disabled` | Hides, requires or disables the field on the page, or undoes that |
 | `operation()` | Returns the page the form is on: `Operation::Create` or `Operation::Edit` |
 
-A hook changes what the page shows, and the save still validates by the fields' own rules and conditions, which the server evaluates afresh:
+Patches affect the interface; save validation still uses the declared fields, rules and conditions. `set_options` can narrow choices but cannot make an otherwise invalid choice save. `set_required` changes the mark, while server requirements come from rules. Hidden or disabled controls omit their values from submission.
 
-- `set_options` can narrow a select's options but never widen them: the save checks the choice against the select's own options.
-- `set_required` shows the required mark; the save requires the field only if its rules or conditions do.
-- A field the hook hides or disables submits nothing, as with any hidden or disabled field.
-
-So a field that a save must leave out or require takes [`visible_when`, `disabled_when` or `required_when`](conditions.md), and the hook sets the values those conditions read.
+For requirements and write exclusions the server must enforce, declare [`visible_when`, `disabled_when` or `required_when`](conditions.md) and have the hook fill their source values.
 
 ## Choose when the field sends its state
 
-Each live field sets how often it sends the form's state:
-
-- `live()`, the default, sends it on every change of the value, which suits a select, a toggle or a date.
-- `live_on_blur()` sends it once the user leaves the field after a change.
-- `live_debounced(Duration::from_millis(500))` sends it once the value has stayed unchanged that long, which suits a text input.
+Use `live()` to send every change, `live_on_blur()` to wait for focus to leave, or `live_debounced(Duration::from_millis(500))` to wait for a typing pause:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -120,11 +112,11 @@ TextInput::new(Order::number)
 # ; }
 ```
 
-These three do nothing on a field without `after_state_updated`.
+Immediate changes are the default for fields with hooks. Timing methods alone do not make a field live.
 
 ## Use live fields in modals, pages and items
 
-A live field works in every form: an action's modal, a schema page, a relation manager's create and edit forms, and the items of a repeater or a builder. Each form sends its state through a route of its own, authorized as its own submit: an action's modal as the action's run, a schema page as its submit, a relation manager's form as its save. In a modal, the hook's `FormState` is typed by the action's input. When the team ships an order and picks the carrier, the tracking number starts with the carrier's prefix:
+Action modals, schema pages and relation-manager forms send state through their own routes, authorized like their submit operations. An action hook uses `FormState` parameterized by the action's input:
 
 ```rust,ignore {title="src/admin/actions/ship_with_carrier.rs"}
 use halogen::form::{FormState, Select, TextInput};
@@ -185,29 +177,23 @@ async fn tracking_prefix(
 }
 ```
 
-In a repeater's or a builder's item, the hook reads and sets the fields of that item, so each item reacts to its own values.
+Within a repeater item or builder block, the hook reads and changes only that item's fields.
 
 ## What the server authorizes
 
-A resource's form posts its state to `{panel}/{resource}/form-state`, a route that writes nothing. Each request is authorized as the page's save would be:
+Resource forms post to `{panel}/{resource}/form-state`. Create requests require the policy's `create`; edits require `update` on a record within the resource scope. Denial returns `403`, while an out-of-scope record returns `404`.
 
-- on the create page by the policy's `create`, and on the edit page by its `update` of the record, within the resource's query scope;
-- a user who may not save the form gets a `403`, and a record outside the scope a `404`;
-- the hook reads only the fields the page shows the user, and its changes reach only the fields they may change, so a field the user may not change is never live for them (see [Control who sees and changes a field](field-authorization.md)).
-
-These requests share the panel's Precognition throttle with [live validation](validation.md#validate-a-field-as-the-user-leaves-it): 60 a minute per user.
+Hooks read only fields the user can see and change only fields they can edit. [Field authorization](field-authorization.md) applies to the live field itself and to its patch. Requests share the 60-per-minute panel Precognition budget with [live validation](validation.md#validate-a-field-as-the-user-leaves-it).
 
 ## How the page keeps edits and answers in step
 
-- Whatever the user types into a field while a change is in flight stays.
-- An answer that a later change or a save overtakes is dropped.
-- A save first sends any change still waiting out its debounce, and goes once the changes before it are answered, so the form saves what the hook set. A change waits for a running save in the same way.
+The browser preserves edits made while a request runs and discards answers overtaken by another change or a save. Saving first flushes pending debounced changes and waits for their answers. Live changes also wait for an active save.
 
-A [condition](conditions.md) shows or hides a field with no request at all, which a hook can't match for speed, so use a hook only when the decision needs the server.
+Use a [condition](conditions.md) when form values alone determine the result; it evaluates without a server request.
 
 ## Test a live field
 
-`form_state` sends a change as the browser does and asserts on what the hook set:
+Send state with `form_state` and assert the returned patch:
 
 ```rust,no_run,test_harness {title="tests/orders.rs"}
 use app::admin::resources::OrderResource;
@@ -230,17 +216,17 @@ async fn the_customer_fills_the_country(app: Application) -> laravel::Result<()>
 }
 ```
 
-It starts from the create page's state, and `.record(order.number)` turns it into the edit page's. [Test forms](../testing/forms.md) has more.
+The helper starts in Create. Add `.record(order.number)` for Edit. [Test forms](../testing/forms.md) covers state assertions.
 
 ## Troubleshooting
 
 ### The hook runs but a field doesn't change
 
-The user may not change that field: an `editable_by` denies them, or the page shows it disabled or read-only. The hook's changes reach only the fields the user may change.
+Check `editable_by`, page disabling and read-only settings. The response includes changes only to fields the user can edit.
 
 ### `get` returns `None` for a field that has a value
 
-The field is hidden from the user, by `visible_to` or by its page, so the state doesn't hold it for them; or the value doesn't fit the column's type.
+Check whether page restrictions or `visible_to` exclude it, or whether the supplied value decodes as its column type. An empty nullable field reads as `Some(None)`.
 
 ## See also
 

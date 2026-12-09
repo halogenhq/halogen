@@ -1,6 +1,6 @@
 ---
 title: Renderers and the frontend
-description: How Rust, the framework-free @halogenhq/core and the React renderer divide the work, why a panel needs no Node, and when you write TSX.
+description: How Rust, browser core and the renderer share responsibilities, and when an application needs its own frontend build.
 type: concept
 related:
   - extending/renderers
@@ -10,21 +10,21 @@ related:
   - core-concepts/schema
 ---
 
-A Halogen panel is a single-page app, but you write it in Rust. The JavaScript that draws it comes prebuilt inside a Rust crate, so a panel builds and runs with Cargo alone. This page explains how the work divides between Rust, the framework-free core and the renderer, and when your own frontend code joins in.
+A renderer turns a panel's schema into browser pages. Halogen's React renderer ships as a prebuilt bundle embedded in a Rust crate, so a panel using its built-in components builds and runs with Cargo. Frontend tooling enters your application when you add your own components, pages or compiled theme.
 
-## Three layers
+## The division of work
 
-| Layer | What it holds | Where it lives |
+| Layer | Responsibility | Packages |
 |---|---|---|
-| Rust | The builders, the [schema](schema.md), the pages' props, the handlers, the policies, the boot check | `halogen`, `halogen-schema`, `halogen-macros` |
-| The core | Everything in the browser that doesn't depend on a UI framework: the TypeScript types generated from Rust, the form's conditions and values, the writes in flight, the registry of your components, the translator and formatters, the design tokens | `@halogenhq/core` |
-| The renderer | The drawing: every page, field, column, widget and layout, in one UI framework | `@halogenhq/react`, embedded by `halogen-react` |
+| Rust | Builders, schema types, page props, handlers, policies and boot checks | `halogen`, `halogen-schema`, `halogen-macros` |
+| Browser core | Generated types, form rules, request state, registry, formatting, storage and design tokens | `@halogenhq/core` |
+| Renderer | Components and page layouts in a UI framework | `@halogenhq/react` and `halogen-react` |
 
-The crates `halogen`, `halogen-schema` and `halogen-macros`, and `@halogenhq/core`, name no UI framework. A check in Halogen's own CI keeps them that way. Halogen's renderer is React: the npm package `@halogenhq/react` builds the bundle, and the crate `halogen-react` embeds it.
+The core contains logic a renderer can use without importing a UI framework. The renderer binds that logic to its components. Halogen ships the React renderer; its npm package builds the files that its Rust crate embeds.
 
-## The panel chooses its renderer
+## Renderer selection and assets
 
-A panel names the renderer that draws it, by type:
+The panel selects its renderer by type:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -40,25 +40,23 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The renderer decides which bundle the pages load, the import map your own modules share, the stylesheet a custom theme starts from, and the templates the generators write. The panel refuses to boot without a renderer, or with one built for another schema version, so the Rust and the JavaScript of a release always match.
+That type declares the embedded bundle, supported schema version, shared module entries, generator templates and theme stylesheet. Boot rejects a missing renderer, a schema-version mismatch or an incomplete bundle. Matching schema versions establishes compatibility with the contract; it does not require identical package release numbers.
 
-## Why a panel needs no Node
+`halogen-react` embeds its `dist` directory with `laravel::embed!`. The panel serves those files beneath `/vendor/halogen-react/`, with compression and content-versioned URLs cached as immutable. Your application can deploy the panel inside its binary without publishing files to `public/` or building assets on the server.
 
-`halogen-react` holds the React renderer's built bundle and embeds it into your binary with `laravel::embed!`. The panel serves it from `/vendor/halogen-react/`, compressed, each file at its content hash and cached by the browser as immutable. A release build is one binary with the whole panel inside, so deploying it takes no `npm install`, no asset build and no copy of files into `public/`.
+The renderer's main assets, theme and registered modules contribute to the Inertia asset version. A changed version causes open pages to reload during a later visit.
 
-The bundle's hashes are part of the panel's Inertia version, so pages already open reload once when you deploy a release with a different bundle.
+## Application frontend code
 
-## When you write TSX
+There are three common reasons to add a frontend build:
 
-Most panels never need frontend code. You write some in three cases:
+- A component with application-specific interaction, such as a delivery map: `make:halogen-component` generates its Rust declaration and renderer component.
+- A custom page whose own component draws the screen: `make:halogen-page --custom` generates both sides.
+- A theme with your own compiled Tailwind utilities: `make:halogen-theme` starts from the renderer's stylesheet.
 
-- **A component Halogen doesn't have,** such as a field that picks a location on a map. `make:halogen-component` writes the Rust side and a React component in `resources/js/halogen/components/`, and registers it in an asset module that the panel loads.
-- **A page drawn by your own component,** rather than composed from fields, tables and widgets. `make:halogen-page --custom` writes both halves.
-- **A custom theme,** which compiles your own Tailwind utilities with the panel's. `make:halogen-theme` writes it, starting from the renderer's stylesheet.
+Use Node and Vite to build these assets. Your module uses the page's import map for the panel's shared modules, including the renderer's framework, Inertia and `@halogenhq/core`.
 
-For these you install Node and build your module with Vite. The panel's bundle stays as it is: your module imports React, Inertia and `@halogenhq/core` through the page's import map, so it runs on the panel's one copy of each.
-
-The Rust side registers the module on the panel, and the module registers each component by a loader, so it loads the first time a page shows it:
+Rust registers the module and the component names it supplies:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -79,39 +77,42 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
+The module registers a loader for the component:
+
 ```ts {title="resources/js/halogen-extensions.ts"}
 import { registerHalogenComponent } from '@halogenhq/core/registry';
 
 registerHalogenComponent('DeliveryMap', () => import('./halogen/components/delivery-map'));
 ```
 
-A component that must run under any renderer is written as a custom element instead: `make:halogen-component --element` writes a plain ES module that imports no framework and needs no build, and every renderer hosts it. [Write a component for every renderer](../extending/custom-elements.md) explains the contract.
+Registration makes the component discoverable; the dynamic import loads its implementation on first use. [Write a custom field, column or entry](../extending/custom-components.md) covers the declaration and props, while [Write a custom theme](../extending/themes.md) covers styling.
 
-## What a renderer guarantees
+## Components across renderers
 
-Whatever draws the panel, the contract with your code and your styles holds:
+A custom element uses the browser's element contract instead of a renderer's component type. `make:halogen-component --element` generates a plain ES module that can run without a build. Each renderer hosts its tag and passes the schema's props as element properties.
 
-- It draws every built-in component of the schema. A component it doesn't know shows as an unknown component that names itself, rather than breaking the page.
-- It lays regions out by the width they have, not the window's: a section with two columns on a page shows one in a narrow modal, with no code of yours.
-- It marks the layout, navigation, headers, tables and forms with `data-halogen-*` attributes, which a theme may target from one release to the next.
-- It runs under the panel's strict Content Security Policy, with no change to its directives.
-- It passes Halogen's conformance suite: the schema corpus rendered with no unknown component, console error or accessibility violation, and every kind of custom element hosted.
+This is useful when one component must work with several renderers. A renderer component can instead compose that renderer's primitives and use its framework directly. [Write a component for every renderer](../extending/custom-elements.md) describes the custom-element contract.
+
+## The renderer contract
+
+A renderer must draw the built-in schema and host custom elements. Its conformance tests exercise the generated schema corpus and element fixtures, checking for unknown built-ins, console errors and accessibility violations. An unregistered application component displays a notice identifying the missing component rather than preventing the rest of the page from rendering.
+
+Layouts respond to their container width. A section can therefore use two columns in a wide page and one in a narrow modal. Themes can target the documented `data-halogen-*` hooks on layouts, navigation, forms and tables. The renderer must also operate under the panel's Content Security Policy.
+
+[Renderers](../extending/renderers.md) explains how a renderer implements these requirements.
 
 ## Why it works this way
 
-**Inertia instead of an API and a client.** Inertia makes each page a server response, so the panel keeps routing, validation and authorization on the server and still navigates like a single-page app. Halogen writes no JSON API for its own pages and no client-side router.
+Embedding a prebuilt bundle makes ordinary panel deployment part of the Cargo build. Custom application assets keep their own build, with an import map sharing the runtime modules that must have one instance.
 
-**A prebuilt bundle, not a build step.** Filament ships its JavaScript as compiled assets that `php artisan filament:assets` publishes. Halogen goes one step further and serves the bundle from the binary, so there is nothing to publish or cache-bust by hand, and a server without Node runs the panel.
+Separating browser logic from drawing gives another renderer the same rules and wire types. The cost is a contract that every renderer must implement and test, rather than permission to interpret built-ins differently.
 
-**A framework-free core.** Everything a second renderer would need beside drawing, such as the conditions, the value decoding and the queue of writes, lives in `@halogenhq/core`, tested with no framework installed. Adding another frontend stack takes a renderer, an npm package and a crate, with no change to Halogen's crates or your Rust code. Halogen ships one renderer, React. [Renderers](../extending/renderers.md) describes the contract a renderer implements.
-
-:::note[Coming from Filament]
-There's no Blade view to publish or override. A page's markup is the renderer's, and you change it through a theme, the CSS hooks, render hooks or a custom component, each of which keeps working across releases.
-:::
+Filament customization includes publishing or overriding Blade views. Halogen's markup belongs to the renderer; application customization uses themes, documented CSS hooks, render hooks and registered components.
 
 ## See also
 
 - How-to: [Write a custom field, column or entry](../extending/custom-components.md)
 - How-to: [Write a custom theme](../extending/themes.md)
 - Reference: [`@halogenhq/core` and `@halogenhq/react`](../reference/javascript.md)
+- Concept: [The schema](schema.md)
 - Concept: [Renderers](../extending/renderers.md)

@@ -1,6 +1,6 @@
 ---
 title: Show an order
-description: Give Shop's orders a View page that reads each order through an infolist, with the order's items in a relation manager under it.
+description: Display order details in an infolist and show its items through a relation manager on View and edit pages.
 type: tutorial
 related:
   - resources/view-page
@@ -12,15 +12,15 @@ prerequisites:
   - tutorial/actions
 ---
 
-Give each order a View page with its customer, total, status badge and shipping time. Put its items in a table underneath. The team opens the page from the row's menu and chooses **Edit** when something must change.
+Give the team a page for reading an order's details and the items the customer bought. The row menu opens the View page; its header leads to the edit form, where the same items table allows changes.
 
 ## Before you start
 
-You finished [Ship orders with an action](actions.md): each open order's row has Mark as shipped, and Edit and Delete in its menu.
+Finish [Ship orders with an action](actions.md), ending with shipping actions on rows and selections.
 
-## The order reads as a page
+## The View page displays order details
 
-Every resource has a View page, at the record's URL without `/edit`, such as `/admin/orders/10263`. Without more code it shows the form's fields read-only. An `infolist` lays the page out with entries instead, each showing a value the way a reader wants it. Add one to the orders' resource:
+Add the following imports and `infolist` function to `OrderResource`:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -72,16 +72,13 @@ use crate::models::{Customer, Order, OrderStatus};
 # fn main() {}
 ```
 
-The layout components are the form's: `Flex`, `Section` and `column_span_full` work in an infolist as they do in a form, so the View page reads with the same shape as the edit page. Each entry takes a typed column, like a field:
+Open `/admin/orders/10263`. The infolist shows the customer, dollar total, shipping country, placement time and notes beside a status badge and shipment time. A pending order reads “Not shipped”. Only the entries' projected values reach the page; it doesn't receive the complete model.
 
-- `TextEntry::relationship(Order::customer, Customer::name)` loads the order's customer with the record, through the customers' resource, so a user sees a name only where that resource lets them.
-- `money("USD")` formats the total, and `date_time()` and `since()` format the times in the panel's time zone, the second as "3 hours ago".
-- `badge()` with the status's labels and colors draws the same badge as the list.
-- `placeholder` fills an entry whose value is empty, so a pending order reads "Not shipped".
+The orders resource uses `update` to authorize this page, so both team roles can open it. [Add a View page](../resources/view-page.md) covers a separate `view` policy for readers who cannot edit.
 
-The page receives the values its entries show, together with the record's key and title. Other order attributes stay on the server.
+## The row menu opens the View page
 
-The row's menu gets View, ahead of Edit, so the team reaches the page from the list:
+Replace `record_actions` in the orders resource and add its `ViewAction` import:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -140,15 +137,11 @@ use crate::admin::actions::MarkAsShipped;
 # fn main() {}
 ```
 
-Open an order's menu on the list and choose **View**. The page's heading reads "View 10263", with Orders and the order in its breadcrumbs, and **Edit** in its header. The order's details fill the wide column, and the status badge and the shipping time sit in the aside. The edit page's header links back with **View**.
+Open **Orders**, choose a row's menu and press **View**. The heading identifies the order, and **Edit** opens its form. The edit page's **View** button returns to the details.
 
-The orders' policy has no `view` method, so `update` decides who opens the View page; Shop's whole team may. A resource whose readers outnumber its editors sets `view = true` and adds a `view` method to its policy, as [Add a View page](../resources/view-page.md) shows.
+## Order items have their own resource
 
-## An order's lines have a resource
-
-An order's items are records of their own, in `order_items`. A table of them under the order reads through a resource of the items' model, which decides what each user may see and change of them, as the customers' resource does for the customer select. The items need no place in the sidebar: a line means little apart from its order.
-
-The whole team keeps an order's lines, as it keeps the order. In `src/models/order.rs`, keep the order model, enum, policy and factory. Keep the existing `OrderItem` model too, then add its policy and factory below it. Its imports are already in the file. The smoke tests in [Test the shop](tests.md) use the factory:
+In `src/models/order.rs`, retain the order declarations. Keep the existing item model and add its policy and factory as shown below:
 
 ```rust,standalone_crate {title="src/models/order.rs"}
 # use app::*;
@@ -219,7 +212,7 @@ impl OrderItemFactory {
 # fn main() {}
 ```
 
-Export both with the order's models: `pub use order::{Order, OrderFactory, OrderItem, OrderItemFactory, OrderItemPolicy, OrderPolicy, OrderStatus};`. Then write the items' resource, with `navigation = false` to keep it out of the sidebar:
+Export `OrderItemFactory` and `OrderItemPolicy` beside the other order types in `src/models/mod.rs`. The factory supplies the items used in [Test the shop](tests.md). Write the resource:
 
 ```rust,standalone_crate {title="src/admin/resources/order_items.rs"}
 # use app::*;
@@ -268,11 +261,11 @@ impl OrderItemResource {
 # fn main() {}
 ```
 
-Export it from `src/admin/resources/mod.rs`, with `mod order_items;` and `pub use order_items::OrderItemResource;`.
+Declare `mod order_items;` and export `OrderItemResource` in `src/admin/resources/mod.rs`. Its `navigation = false` keeps it out of the sidebar. After registration in the next step, `/admin/order-items` still answers under its policy.
 
-## The order shows its items
+## The order displays and edits its items
 
-A relation manager shows a record's related records in a table under the record's View and edit pages. It reads the relation, here `Order::items`, and has a form and a table of its own, over the related model. Create a module for the panel's managers, declared with `pub mod relation_managers;` in `src/admin/mod.rs`, and write the items':
+Declare `pub mod relation_managers;` in `src/admin/mod.rs`, then write the items manager:
 
 ```rust,standalone_crate {title="src/admin/relation_managers/items.rs"}
 # use app::*;
@@ -318,7 +311,7 @@ impl ItemsRelationManager {
 # fn main() {}
 ```
 
-The manager's form has no order field: a line created there belongs to the order whose page it's on. Export it from `src/admin/relation_managers/mod.rs` with `mod items;` and `pub use items::ItemsRelationManager;`, and give it to the orders' resource:
+Declare `mod items;` and export `ItemsRelationManager` in `src/admin/relation_managers/mod.rs`. Add the manager to the orders resource:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -344,7 +337,7 @@ use crate::admin::relation_managers::ItemsRelationManager;
 # fn main() {}
 ```
 
-Last, register the items' resource at the end of the panel's resources:
+Register the item resource in the panel:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -388,21 +381,17 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The panel refuses to boot with a manager whose related model has no resource in it, naming the manager, so the order of these steps never leaves a manager reading records unchecked.
+Open an order's View page. The **Items** table lists products, quantities and unit prices. It offers read-only item views in modals. Choose **Edit** in the order header: the manager allows item creation, editing and deletion there. Add a line and check that it appears under this order without selecting an order in the item form.
 
-Open an order's View page again. Under the order, an **Items** table lists each product with its quantity and unit price. On the View page the table only reads: its header has no button, and each row offers View alone, which opens the line in a modal. Choose **Edit** in the header, and the same table sits under the form with **New** in its header and Edit and Delete on each row. Add a line: the product select searches the catalog as you type, and the line joins the table without leaving the page.
-
-Changing a line doesn't recalculate the order's `total`: this form keeps it as a separate value. When you change quantities or prices, update the total on the order's edit form too.
-
-The sidebar has no item for the items' resource. It answers at `/admin/order-items` all the same, under its policy, for whoever types the address.
+The manager doesn't recalculate `Order::total`. If you change quantities or prices, adjust the total on the order's form too.
 
 ## What you built
 
-- An infolist that reads each order on its View page, in the form's layout, with its customer, its money, its status badge and its shipping time.
-- View in each order row's menu.
-- A policy, a factory and a resource for the orders' lines, out of the sidebar.
-- A relation manager that lists an order's items under it: read-only on the View page, editable on the edit page.
+- An order infolist with customer details, status and shipment time.
+- A **View** action in the row menu.
+- An item policy, factory and resource outside the sidebar.
+- A relation manager that reads items on View and manages them on edit.
 
 ## Next
 
-[Build the shop's dashboard](dashboard.md) fills the home page with the month's numbers.
+[Build the shop's dashboard](dashboard.md)
