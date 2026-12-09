@@ -57,6 +57,9 @@ pub struct Category {
     pub image: Option<String>,
     /// The category's page on the store, block by block.
     pub page: Option<Json<Vec<PageBlock>>>,
+    /// Where the category stands among its siblings in the store's menu, first at 0.
+    #[default]
+    pub position: i32,
 
     #[belongs_to(foreign_key = "parent_id")]
     pub parent: BelongsTo<Option<Category>>,
