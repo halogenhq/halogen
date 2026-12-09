@@ -11,9 +11,9 @@ use laravel::testing::prelude::*;
 use serde_json::json;
 
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, staff};
+use crate::support::{Masthead, forge, staff};
 
-const WEBSITE: &str = "http://localhost/admin/website";
+const WEBSITE: &str = "http://localhost/admin/forge/website";
 
 #[laravel::test]
 async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Result<()> {
@@ -21,7 +21,7 @@ async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Re
     let editor = staff(Role::Editor).await?;
 
     for (path, title) in [("settings", "Settings"), ("check-link", "Check a link")] {
-        app.get(format!("/admin/website/{path}"))
+        app.get(format!("/admin/forge/website/{path}"))
             .acting_as_staff(&editor)
             .await
             .assert_ok()
@@ -32,7 +32,7 @@ async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Re
                 "breadcrumbs",
                 json!([{ "title": "Website", "url": WEBSITE }, { "title": title }]),
             );
-        app.get(format!("/admin/{path}"))
+        app.get(format!("/admin/forge/{path}"))
             .acting_as_staff(&editor)
             .await
             .assert_status(404);
@@ -42,10 +42,12 @@ async fn the_clusters_pages_live_under_its_path(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let old_feed = create!(Redirect::factory() { from_path: "/rss", to_path: "/feed" }).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<RedirectResource>()
         .acting_as_staff(&editor)
         .await
@@ -57,10 +59,11 @@ async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel
         .equals("subNavigation.0.isActive", true)
         .assert_can_see_table_records([old_feed.id]);
     assert_eq!(
-        app.halogen().edit_url::<RedirectResource>(old_feed.id),
-        format!("/admin/website/redirects/{}/edit", old_feed.id)
+        app.halogen().tenant(&forge).edit_url::<RedirectResource>(old_feed.id),
+        format!("/admin/forge/website/redirects/{}/edit", old_feed.id)
     );
     app.halogen()
+        .tenant(&forge)
         .edit::<RedirectResource>(old_feed.id)
         .acting_as_staff(&editor)
         .await
@@ -68,7 +71,7 @@ async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel
         .component("Halogen/Resources/Edit")
         .equals("record.from_path", "/rss")
         .equals("resource.breadcrumbs.0", json!({ "title": "Website", "url": WEBSITE }));
-    app.get("/admin/redirects")
+    app.get("/admin/forge/redirects")
         .acting_as_staff(&editor)
         .await
         .assert_status(404);
@@ -77,11 +80,13 @@ async fn the_clusters_resource_lives_under_its_path(app: Application) -> laravel
 
 #[laravel::test]
 async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     Setting::factory().create().await?;
     let masthead = Masthead::hire().await?;
 
     // The resource before the pages.
     app.halogen()
+        .tenant(&forge)
         .page::<CheckLinkPage>()
         .acting_as_staff(&masthead.editor)
         .await
@@ -101,6 +106,7 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
         );
     // Authors read the settings, and leave the website's links to the editors.
     app.halogen()
+        .tenant(&forge)
         .page::<SettingsPage>()
         .acting_as_staff(&masthead.author)
         .await
@@ -118,16 +124,16 @@ async fn the_sub_navigation_lists_the_members_each_role_may_open(app: Applicatio
 async fn the_clusters_path_leads_to_the_first_member_the_user_may_open(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
 
-    app.get("/admin/website")
+    app.get("/admin/forge/website")
         .acting_as_staff(&masthead.editor)
         .await
-        .assert_redirect_to("/admin/website/redirects");
-    app.get("/admin/website")
+        .assert_redirect_to("/admin/forge/website/redirects");
+    app.get("/admin/forge/website")
         .acting_as_staff(&masthead.author)
         .await
-        .assert_redirect_to("/admin/website/settings");
+        .assert_redirect_to("/admin/forge/website/settings");
     // Moderators look after the comments, and none of the website's pages.
-    app.get("/admin/website")
+    app.get("/admin/forge/website")
         .acting_as_staff(&masthead.moderator)
         .await
         .assert_status(403);

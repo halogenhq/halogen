@@ -2,7 +2,7 @@
 //! its password update, over laravel-rust's `Passwords`, `EmailVerification` and `Auth`, and the
 //! profile's email change, which waits for its link (P51).
 
-use crate::support::{ActingAsStaff, staff};
+use crate::support::{ActingAsStaff, forge, staff};
 use app::admin::profile::{Profile, ProfilePage};
 use app::models::{Role, User};
 use halogen::Status;
@@ -115,9 +115,11 @@ async fn the_login_page_links_to_the_password_reset(app: Application) -> laravel
 
 #[laravel::test]
 async fn a_link_that_fails_to_queue_gets_the_answer_of_an_unknown_login(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
     // A display name with a line break is no mail header, so the mailer refuses the address.
-    create!(User::factory() { name: "Ada\nLovelace", email: "ada@example.test" }).await?;
+    create!(User::factory().has(User::publications, &forge) { name: "Ada\nLovelace", email: "ada@example.test" })
+        .await?;
     let version = version(&app).await;
 
     for (ip, email) in [(1, "ada@example.test"), (2, "nobody@example.test")] {
@@ -135,8 +137,9 @@ async fn a_link_that_fails_to_queue_gets_the_answer_of_an_unknown_login(app: App
 
 #[laravel::test]
 async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    create!(User::factory() { email: "ada@example.test" }).await?;
+    create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
     let version = version(&app).await;
 
     // An unknown login, a staff member, and the staff member again within the minute.
@@ -168,9 +171,10 @@ async fn every_link_request_gets_the_same_answer_and_only_a_known_user_a_link(ap
 
 #[laravel::test]
 async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let ada = create!(User::factory() { email: "ada@example.test" }).await?;
-    create!(User::factory() { email: "bob@example.test" }).await?;
+    let ada = create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
+    create!(User::factory().has(User::publications, &forge) { email: "bob@example.test" }).await?;
     let version = version(&app).await;
     let token = |n: usize| mail.queued::<ResetPasswordEmail>()[n].mailable().token.clone();
 
@@ -220,10 +224,11 @@ async fn a_token_that_doesnt_work_is_rejected_and_the_password_stays(app: Applic
 
 #[laravel::test]
 async fn a_reset_leads_to_the_login_page_and_ends_the_users_sessions(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    create!(User::factory().author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
+    create!(User::factory().has(User::publications, &forge).author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
     let session = log_in(&app, "ada@example.test", "password").await;
-    app.get("/admin").with_cookies_from(&session).await.assert_ok();
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
     let version = version(&app).await;
     request_link(&app, &version, "ada@example.test", 1)
         .await
@@ -238,7 +243,7 @@ async fn a_reset_leads_to_the_login_page_and_ends_the_users_sessions(app: Applic
         .assert_halogen()
         .assert_notified(Status::Success, RESET);
 
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&session)
         .await
         .assert_redirect_to("/admin/login");
@@ -289,15 +294,17 @@ async fn link_requests_and_resets_over_their_limits_name_the_wait(app: Applicati
 
 #[laravel::test]
 async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Application) -> laravel::Result<()> {
-    let uma = create!(User::factory().unverified() { email: "uma@example.test" }).await?;
+    let forge = forge().await?;
+    let uma =
+        create!(User::factory().has(User::publications, &forge).unverified() { email: "uma@example.test" }).await?;
     let version = version(&app).await;
 
     for url in [
         "/admin",
-        "/admin/posts",
-        "/admin/posts/create",
-        "/admin/profile",
-        "/admin/calendar",
+        "/admin/forge/posts",
+        "/admin/forge/posts/create",
+        "/admin/forge/profile",
+        "/admin/forge/calendar",
     ] {
         app.get(url)
             .acting_as_staff(&uma)
@@ -305,7 +312,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
             .assert_redirect_to("/admin/verify-email");
     }
     // A forced partial reload of the list, and a request that expects JSON.
-    app.get("/admin/posts")
+    app.get("/admin/forge/posts")
         .acting_as_staff(&uma)
         .header("x-inertia", "true")
         .header("x-inertia-version", &version)
@@ -313,7 +320,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .header("x-inertia-partial-data", "records")
         .await
         .assert_redirect_to("/admin/verify-email");
-    app.get("/admin/posts")
+    app.get("/admin/forge/posts")
         .acting_as_staff(&uma)
         .header("accept", "application/json")
         .await
@@ -331,7 +338,7 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
         .assert_redirect_to("/admin/login");
 
     // A verified user goes on from the prompt.
-    let ada = User::factory().create().await?;
+    let ada = User::factory().has(User::publications, &forge).create().await?;
     app.get("/admin/verify-email")
         .acting_as_staff(&ada)
         .await
@@ -341,10 +348,15 @@ async fn an_unverified_user_gets_the_prompt_from_every_panel_route(app: Applicat
 
 #[laravel::test]
 async fn the_link_brings_the_user_back_to_the_page_they_asked_for(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let uma = User::factory().unverified().create().await?;
+    let uma = User::factory()
+        .has(User::publications, &forge)
+        .unverified()
+        .create()
+        .await?;
 
-    let asked = app.get("/admin/posts?page=2").acting_as_staff(&uma).await;
+    let asked = app.get("/admin/forge/posts?page=2").acting_as_staff(&uma).await;
     asked.assert_redirect_to("/admin/verify-email");
     let resent = app
         .post("/admin/verify-email")
@@ -367,17 +379,22 @@ async fn the_link_brings_the_user_back_to_the_page_they_asked_for(app: Applicati
         .acting_as_staff(&uma)
         .with_cookies_from(&resent)
         .await
-        .assert_redirect_to("/admin/posts?page=2");
+        .assert_redirect_to("/admin/forge/posts?page=2");
     let uma = User::find_or_fail(uma.id).await?;
     assert!(uma.email_verified_at.is_some());
-    app.get("/admin/posts").acting_as_staff(&uma).await.assert_ok();
+    app.get("/admin/forge/posts").acting_as_staff(&uma).await.assert_ok();
     Ok(())
 }
 
 #[laravel::test]
 async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let uma = User::factory().unverified().create().await?;
+    let uma = User::factory()
+        .has(User::publications, &forge)
+        .unverified()
+        .create()
+        .await?;
     let version = version(&app).await;
     let resend = || visit(app.post("/admin/verify-email"), "/admin/verify-email", &version).acting_as_staff(&uma);
 
@@ -388,7 +405,7 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
     mail.assert_queued_times::<VerificationEmail>(2);
 
     // A verified user goes on to the page they asked for, and gets no link.
-    let ada = User::factory().create().await?;
+    let ada = User::factory().has(User::publications, &forge).create().await?;
     app.post("/admin/verify-email")
         .acting_as_staff(&ada)
         .await
@@ -399,9 +416,10 @@ async fn a_third_link_in_a_minute_is_throttled(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn a_wrong_current_password_is_rejected_and_attempts_are_throttled(app: Application) -> laravel::Result<()> {
-    let ada = User::factory().create().await?;
+    let forge = forge().await?;
+    let ada = User::factory().has(User::publications, &forge).create().await?;
     let update = |current: &str, confirmation: &str| {
-        app.put("/admin/password").acting_as_staff(&ada).json(json!({
+        app.put("/admin/forge/password").acting_as_staff(&ada).json(json!({
             "current_password": current,
             "password": "new-password",
             "password_confirmation": confirmation,
@@ -425,18 +443,25 @@ async fn a_wrong_current_password_is_rejected_and_attempts_are_throttled(app: Ap
 
 #[laravel::test]
 async fn the_profiles_password_check_shares_the_password_updates_budget(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
+    let ada =
+        create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
     let version = version(&app).await;
     let change_email = |current: &str| {
         let input = profile()
             .set(Profile::name, "Ada")
             .set(Profile::email, "new@example.test")
             .set(Profile::current_password, Some(current.to_owned()));
-        visit(app.halogen().submit::<ProfilePage>(input), "/admin/profile", &version).acting_as_staff(&ada)
+        visit(
+            app.halogen().tenant(&forge).submit::<ProfilePage>(input),
+            "/admin/forge/profile",
+            &version,
+        )
+        .acting_as_staff(&ada)
     };
     let update_password = |current: &str| {
-        app.put("/admin/password").acting_as_staff(&ada).json(json!({
+        app.put("/admin/forge/password").acting_as_staff(&ada).json(json!({
             "current_password": current,
             "password": "new-password",
             "password_confirmation": "new-password",
@@ -459,6 +484,7 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
 
     // A save that keeps the email checks no password, and the budget comes back after a minute.
     app.halogen()
+        .tenant(&forge)
         .submit::<ProfilePage>(
             profile()
                 .set(Profile::name, "Ada Lovelace")
@@ -466,37 +492,40 @@ async fn the_profiles_password_check_shares_the_password_updates_budget(app: App
         )
         .acting_as_staff(&ada)
         .await
-        .assert_redirect_to("/admin/profile");
+        .assert_redirect_to("/admin/forge/profile");
     app.travel(1.minutes());
-    change_email("password").await.assert_redirect_to("/admin/profile");
+    change_email("password")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
     mail.email_change_verification_url("new@example.test");
     Ok(())
 }
 
 #[laravel::test]
 async fn a_password_update_keeps_this_session_and_ends_the_others(app: Application) -> laravel::Result<()> {
-    create!(User::factory().author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
+    let forge = forge().await?;
+    create!(User::factory().has(User::publications, &forge).author().without_multi_factor_authentication() { email: "ada@example.test" }).await?;
     let this = log_in(&app, "ada@example.test", "password").await;
     let other = log_in(&app, "ada@example.test", "password").await;
 
     let updated = app
-        .put("/admin/password")
+        .put("/admin/forge/password")
         .with_cookies_from(&this)
         .json(json!({
             "current_password": "password",
             "password": "new-password",
             "password_confirmation": "new-password",
         }))
-        .from("/admin/profile")
+        .from("/admin/forge/profile")
         .await;
-    updated.assert_redirect_to("/admin/profile");
-    app.get("/admin/profile")
+    updated.assert_redirect_to("/admin/forge/profile");
+    app.get("/admin/forge/profile")
         .with_cookies_from(&updated)
         .await
         .assert_halogen()
         .equals("isProfile", true)
         .assert_notified(Status::Success, "Password updated.");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&other)
         .await
         .assert_redirect_to("/admin/login");
@@ -506,15 +535,20 @@ async fn a_password_update_keeps_this_session_and_ends_the_others(app: Applicati
 
 #[laravel::test]
 async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
-    create!(User::factory() { email: "taken@example.test" }).await?;
+    let ada =
+        create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
+    create!(User::factory().has(User::publications, &forge) { email: "taken@example.test" }).await?;
     let submit = |email: &str, current: Option<&str>| {
         let input = profile()
             .set(Profile::name, "Ada")
             .set(Profile::email, email)
             .set(Profile::current_password, current.map(str::to_owned));
-        app.halogen().submit::<ProfilePage>(input).acting_as_staff(&ada)
+        app.halogen()
+            .tenant(&forge)
+            .submit::<ProfilePage>(input)
+            .acting_as_staff(&ada)
     };
 
     submit("new@example.test", None)
@@ -533,12 +567,12 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
     // The new address waits aside: the profile keeps the old one, verified, until the link is opened.
     let events = event::fake();
     let saved = submit("new@example.test", Some("password")).await;
-    saved.assert_redirect_to("/admin/profile");
+    saved.assert_redirect_to("/admin/forge/profile");
     let ada = User::find_or_fail(ada.id).await?;
     assert_eq!(ada.email, "ada@example.test");
     assert!(ada.email_verified_at.is_some());
     assert_security_event::<EmailChangeRequested>(&events, |event| event.actor == json!(ada.id));
-    app.get("/admin/profile")
+    app.get("/admin/forge/profile")
         .acting_as_staff(&ada)
         .with_cookies_from(&saved)
         .await
@@ -560,7 +594,7 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
     assert_security_event::<EmailChanged>(&events, |event| event.actor == json!(ada.id));
     let again = app.get(link.as_str()).acting_as_staff(&ada).await;
     again.assert_redirect_to("/admin");
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&ada)
         .with_cookies_from(&again)
         .await
@@ -571,19 +605,26 @@ async fn a_new_email_needs_the_current_password_and_waits_for_its_link(app: Appl
 
 #[laravel::test]
 async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
     let events = event::fake();
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
+    let ada =
+        create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
     let change = |email: &'static str| {
         let input = profile()
             .set(Profile::name, "Ada")
             .set(Profile::email, email)
             .set(Profile::current_password, Some("password".to_owned()));
-        app.halogen().submit::<ProfilePage>(input).acting_as_staff(&ada)
+        app.halogen()
+            .tenant(&forge)
+            .submit::<ProfilePage>(input)
+            .acting_as_staff(&ada)
     };
 
     // A change that went through goes back to the old address, which the notice's link opens without a login.
-    change("stolen@example.test").await.assert_redirect_to("/admin/profile");
+    change("stolen@example.test")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
     let verify = mail.email_change_verification_url("stolen@example.test");
     let revert = mail.email_change_revert_url(&ada);
     app.get(verify.as_str())
@@ -598,7 +639,9 @@ async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel
     assert_security_event::<EmailChangeReverted>(&events, |event| event.actor == json!(ada.id));
 
     // A change that waits is called off: its link no longer works.
-    change("other@example.test").await.assert_redirect_to("/admin/profile");
+    change("other@example.test")
+        .await
+        .assert_redirect_to("/admin/forge/profile");
     let verify = mail.email_change_verification_url("other@example.test");
     let revert = mail.email_change_revert_url(&restored);
     app.get(revert.as_str()).await.assert_redirect_to("/admin/login");
@@ -617,11 +660,14 @@ async fn the_old_address_takes_an_email_change_back(app: Application) -> laravel
 
 #[laravel::test]
 async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mail = mail::fake();
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.test" }).await?;
+    let ada =
+        create!(User::factory().has(User::publications, &forge) { name: "Ada", email: "ada@example.test" }).await?;
 
     let saved = app
         .halogen()
+        .tenant(&forge)
         .submit::<ProfilePage>(
             profile()
                 .set(Profile::name, "Ada Lovelace")
@@ -629,10 +675,10 @@ async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel:
         )
         .acting_as_staff(&ada)
         .await;
-    saved.assert_redirect_to("/admin/profile");
+    saved.assert_redirect_to("/admin/forge/profile");
     let ada = User::find_or_fail(ada.id).await?;
     assert!(ada.email_verified_at.is_some());
-    app.get("/admin/profile")
+    app.get("/admin/forge/profile")
         .acting_as_staff(&ada)
         .with_cookies_from(&saved)
         .await
@@ -643,9 +689,15 @@ async fn a_save_that_keeps_the_email_sends_no_link(app: Application) -> laravel:
 
 #[laravel::test]
 async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> laravel::Result<()> {
-    let minh = create!(User::factory() { name: "Minh", email: "minh@example.test" }).await?;
+    let forge = forge().await?;
+    let minh =
+        create!(User::factory().has(User::publications, &forge) { name: "Minh", email: "minh@example.test" }).await?;
 
-    let page = app.get("/admin/profile").acting_as_staff(&minh).await.assert_halogen();
+    let page = app
+        .get("/admin/forge/profile")
+        .acting_as_staff(&minh)
+        .await
+        .assert_halogen();
     page.equals("isProfile", true)
         .equals("record.locale", "en")
         .equals("record.bio", serde_json::Value::Null);
@@ -666,15 +718,17 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
             .set(Profile::locale, locale)
     };
     app.halogen()
+        .tenant(&forge)
         .submit::<ProfilePage>(submit("fr"))
         .acting_as_staff(&minh)
         .await
         .assert_invalid(&["locale"]);
     app.halogen()
+        .tenant(&forge)
         .submit::<ProfilePage>(submit("vi"))
         .acting_as_staff(&minh)
         .await
-        .assert_redirect_to("/admin/profile");
+        .assert_redirect_to("/admin/forge/profile");
     let minh = User::find_or_fail(minh.id).await?;
     assert_eq!(
         (minh.bio.as_deref(), minh.locale.as_str()),
@@ -682,7 +736,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
     );
 
     // The panel speaks Vietnamese to them from then on, whatever their browser says.
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&minh)
         .header("accept-language", "en-US")
         .await
@@ -693,7 +747,7 @@ async fn the_profile_sets_the_bio_and_the_panels_language(app: Application) -> l
 
 /// Uploads `file` for the profile's portrait, as `user`, in a session of its own.
 async fn upload_portrait(app: &Application, user: &User, file: Attachment) -> TestResponse {
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("page", "profile"), ("field", "avatar")])
@@ -703,9 +757,11 @@ async fn upload_portrait(app: &Application, user: &User, file: Attachment) -> Te
 
 #[laravel::test]
 async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
-    let ada = create!(User::factory() { email: "ada@example.test" }).await?;
+    let ada = create!(User::factory().has(User::publications, &forge) { email: "ada@example.test" }).await?;
     app.halogen()
+        .tenant(&forge)
         .page::<ProfilePage>()
         .acting_as_staff(&ada)
         .await
@@ -728,6 +784,7 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
         .expect("the upload's token")
         .to_owned();
     app.halogen()
+        .tenant(&forge)
         .submit::<ProfilePage>(
             profile()
                 .set(Profile::name, "Ada")
@@ -737,13 +794,14 @@ async fn the_profile_takes_a_square_portrait(app: Application) -> laravel::Resul
         .acting_as_staff(&ada)
         .with_cookies_from(&uploaded)
         .await
-        .assert_redirect_to("/admin/profile");
+        .assert_redirect_to("/admin/forge/profile");
 
     let ada = User::find_or_fail(ada.id).await?;
     let path = ada.avatar.clone().expect("a portrait");
     assert!(path.starts_with("avatars/") && path.ends_with(".png"), "{path}");
     public.assert_exists(&path).await;
     app.halogen()
+        .tenant(&forge)
         .page::<ProfilePage>()
         .acting_as_staff(&ada)
         .await

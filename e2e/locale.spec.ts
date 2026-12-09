@@ -13,7 +13,7 @@ test.use({ locale: 'vi-VN' });
 
 /** Chooses the editor's language on their profile and saves it, with the Save button of the profile's language. */
 async function chooseLanguage(page: Page, language: string, save: string) {
-    await page.goto('/admin/profile');
+    await page.goto('/admin/forge/profile');
     await page.getByRole('radio', { name: language }).check();
     await page.getByRole('button', { name: save, exact: true }).click();
     await page.waitForLoadState('networkidle');
@@ -29,13 +29,13 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByLabel('Mật khẩu', { exact: true }).fill('password');
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await passChallenge(page, 'editor@example.com');
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await expect(
         page.getByRole('heading', { name: 'Bảng điều khiển' }),
         "the editor's dashboard is in Vietnamese",
     ).toBeVisible();
 
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(`Độc giả ${run}`);
@@ -46,7 +46,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
     await expect(toast(page, /Đã tạo comment/i, 'Thông báo'), 'the vi override changes the create toast').toBeVisible();
 
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Tìm kiếm' }).waitFor();
     await expect(
         page.getByText(/^Hiển thị \d+ đến \d+ trong \d+ kết quả$/),
@@ -70,7 +70,7 @@ test("a Vietnamese browser and the editor's language", async ({ page, browser, r
     // The catalog is a once prop keyed by its locale, so a visit in another locale fetches that locale's.
     await chooseLanguage(page, 'English', 'Lưu thay đổi');
     await page.getByRole('link', { name: 'Posts' }).click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await page.getByRole('textbox', { name: 'Search' }).waitFor();
     await expect(html, 'once the editor chooses English, a visit sets <html lang="en">').toHaveAttribute('lang', 'en');
 

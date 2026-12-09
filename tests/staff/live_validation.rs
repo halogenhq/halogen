@@ -6,17 +6,19 @@ use app::models::{Role, User};
 use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn a_taken_email_shows_its_error_before_the_save(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let taken = staff(Role::Author).await?;
     let before = User::query().count().await?;
 
     let validate = |email: &str| {
         app.halogen()
+            .tenant(&forge)
             .store::<StaffResource>(FormData::new().set(User::name, "").set(User::email, email))
             .acting_as_staff(&admin)
             .header("accept", "application/json")

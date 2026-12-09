@@ -14,8 +14,8 @@ use laravel::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 const CONFIRM: &str = "/admin/confirm-password";
 
@@ -25,18 +25,20 @@ fn to(role: Role) -> ChangeRoleInput {
 
 #[laravel::test]
 async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let events = event::fake();
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
-    let resumed = format!("/admin/staff?search=An&action=change-role&record={}", writer.id);
+    let resumed = format!("/admin/forge/staff?search=An&action=change-role&record={}", writer.id);
 
     // Without a recent confirmation the run changes nothing, and the visit goes to the confirm page.
     let run = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
         .acting_as_staff(&admin)
         .header("x-inertia", "true")
-        .header("referer", "http://localhost/admin/staff?search=An")
+        .header("referer", "http://localhost/admin/forge/staff?search=An")
         .await;
     run.assert_status(303).assert_redirect_to(CONFIRM);
     assert_eq!(User::find_or_fail(writer.id).await?.role, Role::Author);
@@ -72,6 +74,7 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
     assert_security_event::<PasswordConfirmed>(&events, |event| event.actor == json!(admin.id));
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
         .acting_as(&admin)
         .with_cookies_from(&confirmed)
@@ -85,11 +88,13 @@ async fn a_role_change_waits_for_the_admin_to_confirm_it_is_them_then_resumes(ap
 
 #[laravel::test]
 async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.freeze_time();
     let admin = staff(Role::Admin).await?;
     let writer = staff(Role::Author).await?;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
         .acting_as_staff(&admin)
         .with_password_confirmed(&admin)
@@ -101,6 +106,7 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
     // Another admin's session confirmed someone else, which counts for nobody but them.
     let other = staff(Role::Admin).await?;
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Author))
         .acting_as_staff(&other)
         .with_password_confirmed(&admin)
@@ -111,6 +117,7 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
     // Past the panel's three hours, the admin confirms again; a request that expects JSON gets a 423.
     let confirmed = app
         .halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Author))
         .acting_as_staff(&admin)
         .with_password_confirmed(&admin);
@@ -122,17 +129,20 @@ async fn a_confirmation_lasts_three_hours_and_belongs_to_its_user(app: Applicati
 
 #[laravel::test]
 async fn only_admins_change_a_role_and_never_their_own(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
     let writer = staff(Role::Author).await?;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(admin.id, to(Role::Editor))
         .acting_as_staff(&admin)
         .with_password_confirmed(&admin)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ChangeRole>(writer.id, to(Role::Editor))
         .acting_as_staff(&editor)
         .with_password_confirmed(&editor)
@@ -150,10 +160,14 @@ async fn only_admins_change_a_role_and_never_their_own(app: Application) -> lara
 
 #[laravel::test]
 async fn the_edit_form_shows_the_role_without_changing_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    let writer = create!(User::factory().author() { name: "Ann", email: "ann@example.com" }).await?;
+    let writer =
+        create!(User::factory().has(User::publications, &forge).author() { name: "Ann", email: "ann@example.com" })
+            .await?;
 
     app.halogen()
+        .tenant(&forge)
         .edit::<StaffResource>(writer.id)
         .acting_as_staff(&admin)
         .await
@@ -161,6 +175,7 @@ async fn the_edit_form_shows_the_role_without_changing_it(app: Application) -> l
         .assert_form_field_disabled("role")
         .equals("record.role", "author");
     app.halogen()
+        .tenant(&forge)
         .update::<StaffResource>(
             writer.id,
             FormData::new()
@@ -170,7 +185,7 @@ async fn the_edit_form_shows_the_role_without_changing_it(app: Application) -> l
         )
         .acting_as_staff(&admin)
         .await
-        .assert_redirect_to(format!("/admin/staff/{}/edit", writer.id));
+        .assert_redirect_to(format!("/admin/forge/staff/{}/edit", writer.id));
     let saved = User::find_or_fail(writer.id).await?;
     assert_eq!((saved.name.as_str(), saved.role), ("Ann Pham", Role::Author));
     Ok(())

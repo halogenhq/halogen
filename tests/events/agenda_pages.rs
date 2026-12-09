@@ -12,8 +12,8 @@ use laravel::time::civil;
 use serde_json::{Value, json};
 
 use crate::meetup;
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 /// A meetup called `title` with a slot of its agenda for each of `slots`, in order.
 async fn programme(title: &str, slots: &[&str]) -> laravel::Result<(Meetup, Vec<AgendaItem>)> {
@@ -51,12 +51,14 @@ fn items(navigation: &Value) -> Vec<(String, String)> {
 
 #[laravel::test]
 async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let (hanoi, slots) = programme("Rust Hanoi", &["Doors open", "Talks"]).await?;
     let (saigon, others) = programme("Rust Saigon", &["Keynote"]).await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
         .acting_as_staff(&editor)
@@ -69,8 +71,8 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         .equals(
             "resource.breadcrumbs",
             json!([
-                { "title": "Meetups", "url": "http://localhost/admin/meetups" },
-                { "title": "Rust Hanoi", "url": format!("http://localhost/admin/meetups/{}", hanoi.id) },
+                { "title": "Meetups", "url": "http://localhost/admin/forge/meetups" },
+                { "title": "Rust Hanoi", "url": format!("http://localhost/admin/forge/meetups/{}", hanoi.id) },
             ]),
         );
     assert_eq!(
@@ -78,20 +80,21 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
         [
             (
                 "View".to_owned(),
-                format!("http://localhost/admin/meetups/{}", hanoi.id)
+                format!("http://localhost/admin/forge/meetups/{}", hanoi.id)
             ),
             (
                 "Edit".to_owned(),
-                format!("http://localhost/admin/meetups/{}/edit", hanoi.id)
+                format!("http://localhost/admin/forge/meetups/{}/edit", hanoi.id)
             ),
             (
                 "Agenda".to_owned(),
-                format!("http://localhost/admin/meetups/{}/agenda-items", hanoi.id)
+                format!("http://localhost/admin/forge/meetups/{}/agenda-items", hanoi.id)
             ),
         ]
     );
 
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(saigon.id)
         .index::<AgendaItemResource>()
         .acting_as_staff(&editor)
@@ -104,12 +107,13 @@ async fn the_agenda_page_lists_the_meetups_own_slots_under_its_breadcrumbs(app: 
 
 #[laravel::test]
 async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let (hanoi, slots) = programme("Rust Hanoi", &["Doors open"]).await?;
     let (saigon, _) = programme("Rust Saigon", &["Keynote"]).await?;
     let doors = slots[0].id;
 
-    let under_saigon = || app.halogen().under::<MeetupResource>(saigon.id);
+    let under_saigon = || app.halogen().tenant(&forge).under::<MeetupResource>(saigon.id);
     under_saigon()
         .show::<AgendaItemResource>(doors)
         .acting_as_staff(&editor)
@@ -126,7 +130,7 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
         .await
         .assert_not_found();
     // A save goes back to the page it came from, with the toast of a record that is not there.
-    let agenda = format!("/admin/meetups/{}/agenda-items", saigon.id);
+    let agenda = format!("/admin/forge/meetups/{}/agenda-items", saigon.id);
     under_saigon()
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Moved", "starts_at": "19:00" }))
         .acting_as_staff(&editor)
@@ -138,7 +142,7 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
     assert_eq!(AgendaItem::find_or_fail(doors).await?.title, "Doors open");
 
     // Under its own meetup, the slot's pages open, and its save stays under the meetup.
-    let under_hanoi = || app.halogen().under::<MeetupResource>(hanoi.id);
+    let under_hanoi = || app.halogen().tenant(&forge).under::<MeetupResource>(hanoi.id);
     under_hanoi()
         .show::<AgendaItemResource>(doors)
         .acting_as_staff(&editor)
@@ -149,17 +153,19 @@ async fn a_slot_under_another_meetup_is_not_found(app: Application) -> laravel::
         .update_raw::<AgendaItemResource>(doors, json!({ "title": "Doors", "starts_at": "18:30" }))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/agenda-items/{doors}/edit", hanoi.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/agenda-items/{doors}/edit", hanoi.id));
     assert_eq!(AgendaItem::find_or_fail(doors).await?.title, "Doors");
     Ok(())
 }
 
 #[laravel::test]
 async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let (hanoi, _) = programme("Rust Hanoi", &[]).await?;
 
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Lightning talks", "starts_at": "19:00", "minutes": 30 }))
         .acting_as_staff(&editor)
@@ -174,6 +180,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
     // The programme is the editors': a moderator reads the agenda, and adds nothing to it.
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .index::<AgendaItemResource>()
         .acting_as_staff(&moderator)
@@ -181,6 +188,7 @@ async fn a_slot_created_on_the_agenda_page_belongs_to_its_meetup(app: Applicatio
         .assert_halogen()
         .assert_can_see_table_records(created.iter().map(|slot| slot.id));
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(hanoi.id)
         .store_raw::<AgendaItemResource>(json!({ "title": "Social", "starts_at": "21:00" }))
         .acting_as_staff(&moderator)

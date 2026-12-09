@@ -44,6 +44,7 @@ pub struct StaffInput {
 #[halogen::resource(
     model = User,
     policy = UserPolicy,
+    without_tenant_scope,
     input = StaffInput,
     slug = "staff",
     model_label = "staff member",

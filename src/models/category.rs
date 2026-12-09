@@ -3,13 +3,15 @@ use laravel::model::{BelongsTo, Faker, HasMany, IntoCreate, create, factory, mod
 use laravel::str::Str;
 use laravel::time::Timestamp;
 
-use crate::models::{Post, Role, User};
+use crate::models::{Post, Publication, Role, User};
 
 /// A section of the magazine, such as News or Releases under it, found by its slug in URLs, as in
 /// `/admin/categories/news/edit`.
 #[model(route_key = "slug")]
 pub struct Category {
     pub id: i64,
+    /// The title that the section belongs to.
+    pub publication_id: i64,
     pub parent_id: Option<i64>,
     pub name: String,
     pub slug: String,
@@ -18,6 +20,8 @@ pub struct Category {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
     #[belongs_to(foreign_key = "parent_id")]
     pub parent: BelongsTo<Option<Category>>,
     #[has_many]
@@ -69,6 +73,7 @@ impl CategoryFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Category> {
         let name = fake.unique().word();
         create!(Category {
+            publication: Publication::factory(),
             slug: name.slug(),
             name,
         })

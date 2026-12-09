@@ -4,13 +4,15 @@ use halogen::form::{ColorPicker, Derive, Form, RuleKind, Select, TextInput};
 use halogen::table::{ColorColumn, Table, TextColumn};
 
 use crate::admin::navigation::Desk;
-use crate::models::{Category, CategoryPolicy};
+use crate::models::{Category, CategoryPolicy, Publication};
 
 /// The magazine's sections, in a tree. A section is a few fields, so the list creates and edits
 /// them in its modal, with no page of their own.
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Category::publication_id,
     simple,
     navigation_icon = Icon::Folder,
     navigation_group = Desk::Newsroom,

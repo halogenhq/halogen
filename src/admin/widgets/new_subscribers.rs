@@ -14,7 +14,8 @@ impl Widget for NewSubscribers {
     const HEADING: Option<&'static str> = Some("New subscribers");
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
-        let days = Trend::count(Subscriber::query(), Subscriber::created_at).per(Interval::Day);
+        let days =
+            Trend::count(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at).per(Interval::Day);
         let filters = context.filters();
         let days = match (filters.from, filters.to) {
             (None, None) => days.last(30).await?,

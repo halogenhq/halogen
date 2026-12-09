@@ -18,13 +18,13 @@ const content = (page: Page) => page.getByRole('textbox', { name: 'Content' });
 /** Bao's new draft, open in his browser and in Minh's, with its edit page's URL. */
 async function coWritten(browser: Browser, title: string) {
     const bao = await staffPage(browser, 'contributor@example.com');
-    await bao.goto('/admin/posts/create');
+    await bao.goto('/admin/forge/posts/create');
     await bao.getByLabel('Title', { exact: true }).fill(title);
     await content(bao).click();
     await content(bao).pressSequentially('Begin small.');
     // Both read the panel in Vietnamese.
     await bao.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await bao.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await bao.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = bao.url().split('?')[0];
     const minh = await staffPage(browser, 'editor@example.com');
     await minh.goto(edit);

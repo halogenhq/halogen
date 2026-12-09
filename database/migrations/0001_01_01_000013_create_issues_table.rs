@@ -4,7 +4,8 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("issues", |table| {
             table.id();
-            table.integer("number").unique();
+            table.foreign_id("publication_id").constrained().cascade_on_delete();
+            table.integer("number");
             table.string("subject");
             table.string("preheader").nullable();
             table.text("intro").nullable();
@@ -15,9 +16,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamp("sent_at").nullable();
             table.timestamps();
 
-            // The Issues list's sorts.
-            table.index(["send_at"]);
-            table.index(["sent_at"]);
+            // Each title numbers its own newsletter's issues.
+            table.unique(["publication_id", "number"]);
+            // A title's issues in the order of the Issues list's sorts.
+            table.index(["publication_id", "send_at"]);
+            table.index(["publication_id", "sent_at"]);
         })
         .await
 }

@@ -1,3 +1,4 @@
+use halogen::HasTenants;
 use halogen::auth::{
     AppAuthentication, HasAppAuthentication, HasAppAuthenticationRecovery, HasEmailAuthentication,
     HasEmailChangeVerification, HasImpersonation, HasPasskeys, HasSocialLogin, Passkey,
@@ -5,14 +6,14 @@ use halogen::auth::{
 use laravel::auth::social;
 use laravel::auth::{Access, Authenticatable, MustVerifyEmail, RememberToken, policy};
 use laravel::crypt::Encrypted;
-use laravel::db::Json;
+use laravel::db::{Builder, Json};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
 use laravel::model::{BelongsToMany, Faker, HasMany, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Category, Post};
+use crate::models::{Category, Post, Publication};
 
 /// What a staff member does at the magazine, which decides what the panel lets them do.
 #[derive(
@@ -113,6 +114,9 @@ pub struct User {
     /// The sections the staff member covers, their beats.
     #[belongs_to_many]
     pub categories: BelongsToMany<Category>,
+    /// The titles the staff member works for. Admins run every title, whether or not it lists them.
+    #[belongs_to_many]
+    pub publications: BelongsToMany<Publication>,
 }
 
 halogen::columns!(User);
@@ -159,7 +163,43 @@ impl HasImpersonation for User {
     }
 }
 
+/// The titles a staff member switches between: admins run all of them, and everyone else the titles they
+/// work for, which a new contributor has none of until an editor adds them to one. The panel and the login
+/// open the oldest of them, The Forge for whoever works for it.
+impl HasTenants<Publication> for User {
+    async fn tenants(&self) -> laravel::Result<Vec<Publication>> {
+        self.publications_query().order_by(Publication::name.asc()).get().await
+    }
+
+    async fn default_tenant(&self) -> laravel::Result<Option<Publication>> {
+        self.publications_query()
+            .order_by(Publication::created_at.asc())
+            .order_by(Publication::id.asc())
+            .first()
+            .await
+    }
+
+    async fn can_access_tenant(&self, publication: &Publication) -> laravel::Result<bool> {
+        if self.is_admin() {
+            return Ok(true);
+        }
+        self.publications()
+            .query()
+            .filter(Publication::id.eq(publication.id))
+            .exists()
+            .await
+    }
+}
+
 impl User {
+    /// The titles that the staff member works for: every title for an admin.
+    fn publications_query(&self) -> Builder<Publication> {
+        match self.is_admin() {
+            true => Publication::query(),
+            false => Publication::query().has_where(Publication::users, User::id.eq(self.id)),
+        }
+    }
+
     /// The staff member that the panel request in progress acts for, whom the panel's `Authenticate`
     /// names in the request's context: none outside the panel, such as in the seeder or a console
     /// command.

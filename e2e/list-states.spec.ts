@@ -27,7 +27,7 @@ const spam = async (page: Page) => number(await page.getByRole('tab', { name: /^
 
 /** Files a comment from `name` on a seeded post as spam. */
 async function fileSpam(page: Page, name: string) {
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(name);
@@ -38,7 +38,7 @@ async function fileSpam(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Spam', exact: true }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
 test("the comments queue's tabs, remembered query, filter and poll", async ({ page, run }) => {
@@ -47,7 +47,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
 
     // The tabs: the first one opens, and the queues that need a moderator count their comments.
     await sidebarLink(page, 'Comments').click();
-    await page.waitForURL('/admin/comments');
+    await page.waitForURL('/admin/forge/comments');
     const pendingTab = page.getByRole('tab', { name: /^Pending \d+$/, selected: true });
     const pending = number(await pendingTab.innerText());
     expect(pending, 'the open Pending tab counts its comments in its badge').toBe(await badge(page));
@@ -65,7 +65,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     const before = await authors(page);
     await rows(page).first().getByRole('button', { name: 'Open actions' }).click();
     await page.getByRole('menuitem', { name: 'Edit' }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
     await page.getByRole('button', { name: 'Save changes' }).click();
     await toast(page, 'Comment saved').waitFor();
     await sidebarLink(page, 'Comments').click();
@@ -89,7 +89,7 @@ test("the comments queue's tabs, remembered query, filter and poll", async ({ pa
     const seededSpam = await spam(page);
     await fileSpam(page, `Spammer one ${run}`);
     await fileSpam(page, `Spammer two ${run}`);
-    await page.goto(`/admin/comments?tab=spam&search=${run}`);
+    await page.goto(`/admin/forge/comments?tab=spam&search=${run}`);
     await expect(rows(page), 'the Spam tab holds the new spam').toHaveCount(2);
     expect(await spam(page), 'the Spam badge counts the new spam').toBe(seededSpam + 2);
     await page.getByRole('checkbox', { name: 'Select page' }).click();
@@ -148,7 +148,7 @@ test("on a phone, the selection bar takes the toolbar's row, and selecting moves
 }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await logIn(page);
-    await page.goto('/admin/comments?group=');
+    await page.goto('/admin/forge/comments?group=');
     // A phone shows the queue as cards.
     const queue = cards(page, 'Comments');
     await queue.nth(2).waitFor();

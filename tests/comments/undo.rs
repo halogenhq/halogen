@@ -12,15 +12,17 @@ use laravel::event;
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, pending_comment, staff};
+use crate::support::{draft, forge, pending_comment, staff};
 
 /// Approves `comments` from the queue's selection as `moderator`, and returns the URL of the undo
 /// that the run's toast offers.
 async fn approve_selected(app: &Application, moderator: &User, comments: &[i64]) -> String {
+    let forge = forge().await.expect("The Forge");
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<CommentResource, ApproveSelected>(comments.iter().copied(), ())
         .acting_as_staff(moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -30,6 +32,7 @@ async fn approve_selected(app: &Application, moderator: &User, comments: &[i64])
 
 #[laravel::test]
 async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Editor).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
@@ -41,6 +44,7 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
 
     // A colleague hides one of them as spam before the moderator undoes the approval.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, MarkAsSpam>(comments[0], ())
         .acting_as_staff(&colleague)
         .await
@@ -49,7 +53,7 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
     let events = event::fake();
     app.post(&undo)
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -74,15 +78,17 @@ async fn a_moderator_undoes_a_bulk_approve_but_for_a_comment_changed_since(app: 
 
 #[laravel::test]
 async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let comment = pending_comment(&post).await?;
 
     let undo = app
         .halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -92,7 +98,7 @@ async fn an_approval_from_a_comments_row_is_undone_from_its_toast(app: Applicati
 
     app.post(&undo)
         .acting_as_staff(&moderator)
-        .from("/admin/comments")
+        .from("/admin/forge/comments")
         .follow_redirects()
         .await
         .assert_halogen()

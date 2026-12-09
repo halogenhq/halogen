@@ -84,34 +84,34 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     await logIn(page);
     await page.waitForLoadState('networkidle');
     for (const path of [
-        '/admin/posts',
-        '/admin/posts/create',
-        '/admin/comments/1/edit',
-        '/admin/subscribers',
-        '/admin/issues/create',
-        '/admin/staff',
-        '/admin/website/settings',
-        '/admin/calendar',
-        '/admin/meetups',
-        '/admin/website/redirects',
-        '/admin/website/check-link',
+        '/admin/forge/posts',
+        '/admin/forge/posts/create',
+        '/admin/forge/comments/1/edit',
+        '/admin/forge/subscribers',
+        '/admin/forge/issues/create',
+        '/admin/forge/staff',
+        '/admin/forge/website/settings',
+        '/admin/forge/calendar',
+        '/admin/forge/meetups',
+        '/admin/forge/website/redirects',
+        '/admin/forge/website/check-link',
     ]) {
         await visit(page, path);
     }
     // The Redirects plugin's banner on a post's edit page, which its module defines as a custom element and loads like
     // any asset module.
-    await visit(page, '/admin/posts/1/edit');
+    await visit(page, '/admin/forge/posts/1/edit');
     await expect(page.getByText('Renamed posts keep their old /posts/ links.')).toBeVisible();
 
     // A post's View page, and the error page of a post that isn't there, inside the layout.
     const posts = (page: Page) => records(page.getByRole('table', { name: 'Posts', exact: true }));
-    await visit(page, '/admin/posts');
+    await visit(page, '/admin/forge/posts');
     await posts(page).first().getByRole('link').first().click();
     await page.waitForLoadState('networkidle');
     errors.allow(/404/);
-    await visit(page, '/admin/posts/999999999');
+    await visit(page, '/admin/forge/posts/999999999');
     // The bell's drawer, an action's modal, the import dialog and the collapsed sidebar's menus.
-    await visit(page, '/admin/posts');
+    await visit(page, '/admin/forge/posts');
     await page.getByRole('button', { name: /^Notifications/ }).click();
     await page.keyboard.press('Escape');
     await page.getByRole('button', { name: 'Import', exact: true }).click();
@@ -132,7 +132,7 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     const reportedToViewer = await violations(viewer);
     const viewing = await viewer.newPage();
     await logIn(viewing, 'viewer@example.com');
-    await visit(viewing, '/admin/posts');
+    await visit(viewing, '/admin/forge/posts');
     const view = await posts(viewing).first().getByRole('link').first().getAttribute('href');
     errors.allow(/403/);
     await visit(viewing, `${new URL(view!, viewing.url()).pathname}/edit`);
@@ -140,14 +140,14 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
     expect(reportedToViewer, "a viewer's pages report no CSP violation").toEqual([]);
 
     // The rich editor, which loads with its own chunk, takes text.
-    await visit(page, '/admin/posts/create');
+    await visit(page, '/admin/forge/posts/create');
     await page.getByRole('textbox', { name: 'Content' }).click();
     await page.keyboard.type('Strict');
     // A comment's Markdown preview renders its HTML.
-    await visit(page, '/admin/comments/1/edit');
+    await visit(page, '/admin/forge/comments/1/edit');
     await page.getByRole('tab', { name: 'Preview' }).click();
     // A venue's View page, whose map entry is the asset module's component.
-    await visit(page, '/admin/venues');
+    await visit(page, '/admin/forge/venues');
     await cards(page, 'Venues')
         .first()
         .getByRole('link')
@@ -155,13 +155,13 @@ test('the panel runs with no violation', async ({ browser, page, context, run, e
         .click();
     await page.waitForLoadState('networkidle');
     // A save's toast, which loads the toast manager and the `Toaster` with the first toast.
-    await visit(page, '/admin/categories?create=1');
+    await visit(page, '/admin/forge/categories?create=1');
     await page.getByLabel('Name').fill(`CSP ${run}`);
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await expect(toast(page, 'Category created')).toBeVisible();
     // The dashboard in dark mode, from the cookie.
     await context.addCookies([{ name: 'appearance', value: 'dark', url: page.url() }]);
-    await visit(page, '/admin');
+    await visit(page, '/admin/forge');
 
     expect(reported, 'the panel reports no CSP violation').toEqual([]);
 });
@@ -187,7 +187,7 @@ test("an article's script never runs on its View page", async ({ page, context }
     const reported = await violations(context);
     await logIn(page);
     // The seed's "A field guide to query planning" keeps the script that its partner's copy came with.
-    await visit(page, '/admin/posts?search=a-field-guide-to-query-planning');
+    await visit(page, '/admin/forge/posts?search=a-field-guide-to-query-planning');
     const href = await records(page.getByRole('table', { name: 'Posts', exact: true }))
         .first()
         .getByRole('link')

@@ -1,0 +1,13 @@
+{
+    "sign_up.heading": "Write for us",
+    "sign_up.notice": "Once you verify your email address, an editor adds you to the publications you write for.",
+    "sign_up.byline": "Printed under your articles.",
+    "drafts.title": "Title",
+    "drafts.stage": "Stage",
+    "drafts.excerpt": "Excerpt",
+    "drafts.content": "Content",
+    "drafts.updated": "Updated",
+    "drafts.submit_for_review": "Send to the editors",
+    "drafts.too_many": "You have :count unpublished posts. Finish or delete one before starting another.",
+    "drafts.slug_taken": "Another post already has the address \":slug\". Choose another title."
+}

@@ -23,6 +23,7 @@ use crate::models::{Amenity, Meetup, User, Venue, VenuePolicy};
 #[halogen::resource(
     model = Venue,
     policy = VenuePolicy,
+    without_tenant_scope,
     view = true,
     navigation_icon = Icon::MapPin,
     navigation_group = Desk::Events,

@@ -19,11 +19,14 @@ use laravel::time::Timestamp;
 use laravel::{notification, queue, url};
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 async fn reader(email: &str, status: SubscriberStatus) -> laravel::Result<Subscriber> {
-    create!(Subscriber::factory() { email: email, status: status }).await
+    let forge = forge().await?;
+    create!(Subscriber::factory() { email: email, status: status })
+        .recycle(&forge)
+        .await
 }
 
 /// The keys of the list's rows, in order.
@@ -38,8 +41,9 @@ fn keys(page: &AssertableHalogenPage) -> Vec<i64> {
 
 #[laravel::test]
 async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let subscribers = || app.halogen().index::<SubscriberResource>();
+    let subscribers = || app.halogen().tenant(&forge).index::<SubscriberResource>();
 
     subscribers()
         .acting_as_staff(&moderator)
@@ -69,9 +73,11 @@ async fn the_community_team_lists_the_readers_whom_writers_never_see(app: Applic
 
 #[laravel::test]
 async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -79,6 +85,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
         .equals("resource.table.withoutSavedViews", true)
         .equals("savedViews", Value::Null);
     app.halogen()
+        .tenant(&forge)
         .search("ada@example.com")
         .save_view::<SubscriberResource>(SavedViewChoice::new("Ada"))
         .acting_as_staff(&moderator)
@@ -89,6 +96,7 @@ async fn a_search_of_readers_is_kept_in_no_saved_view(app: Application) -> larav
 
 #[laravel::test]
 async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let subscribed = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
     let unconfirmed = create!(Subscriber::factory() {
@@ -96,10 +104,12 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
         status: SubscriberStatus::Pending,
         confirmed_at: None::<Timestamp>,
     })
+    .recycle(&forge)
     .await?;
     let gone = reader("chi@example.com", SubscriberStatus::Unsubscribed).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -111,6 +121,7 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 
     // A list that sets its filters drops the defaults.
     app.halogen()
+        .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Pending)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
@@ -123,10 +134,12 @@ async fn the_list_opens_on_the_confirmed_readers_who_get_the_newsletter(app: App
 
 #[laravel::test]
 async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    Subscriber::factory().count(26).create().await?;
+    Subscriber::factory().count(26).recycle(&forge).create().await?;
     let list = |page: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .query([("per_page", "25"), ("page", page)])
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
@@ -149,11 +162,13 @@ async fn the_list_pages_by_number_with_links_to_its_first_and_last_pages(app: Ap
 async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exactly(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let confirmed = Timestamp::now();
     for batch in 0..11 {
         Subscriber::insert((0..1_000).map(|index| {
             row!(Subscriber {
+                publication_id: forge.id,
                 email: format!("reader.{batch}.{index}@example.net"),
                 first_name: "Reader",
                 status: SubscriberStatus::Subscribed,
@@ -177,6 +192,7 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
     };
     let list = |pairs: Vec<(&'static str, &'static str)>| {
         app.halogen()
+            .tenant(&forge)
             .query(pairs)
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
@@ -217,6 +233,7 @@ async fn the_list_counts_its_first_ten_thousand_readers_and_a_search_counts_exac
 /// fixing, and unsubscribes the other bounced ones.
 #[laravel::test]
 async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mut bounced = Vec::new();
     for email in [
@@ -231,6 +248,7 @@ async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) 
     let kept = [bounced[1].id, bounced[3].id];
 
     app.halogen()
+        .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Bounced)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(kept, ())
         .acting_as_staff(&moderator)
@@ -253,9 +271,12 @@ async fn every_bounced_reader_but_two_is_unsubscribed_at_once(app: Application) 
 /// name, which some lack, so that no reader sorts apart from the others.
 #[laravel::test]
 async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let named = async |first: &str, last: Option<&str>, email: &str| -> laravel::Result<Subscriber> {
-        create!(Subscriber::factory() { first_name: first, last_name: last, email: email }).await
+        create!(Subscriber::factory() { first_name: first, last_name: last, email: email })
+            .recycle(&forge)
+            .await
     };
     let binh = named("Binh", Some("Tran"), "binh@example.net").await?;
     let an_tran = named("An", Some("Tran"), "an.tran@example.net").await?;
@@ -264,6 +285,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .sort_computed("name", SortDirection::Asc)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
@@ -274,6 +296,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
     assert_eq!(keys(&page), [an_le.id, an_tran.id, binh.id, chi.id]);
 
     app.halogen()
+        .tenant(&forge)
         .search("binh")
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
@@ -286,6 +309,7 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
     // no address.
     let search = |column: &'static str, search: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .query([(format!("search_columns[{column}]"), search)])
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
@@ -310,10 +334,12 @@ async fn the_name_sorts_by_first_name_then_address_and_is_searched(app: Applicat
 
 #[laravel::test]
 async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mail = mail::fake();
     let store = |email: &str, first_name: &str| {
         app.halogen()
+            .tenant(&forge)
             .store::<SubscriberResource>(
                 FormData::new()
                     .set(Subscriber::email, email)
@@ -334,9 +360,9 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
             Notification::new("Subscriber created")
                 .status(halogen::Status::Success)
                 .body("mai.pham@example.com")
-                .actions([
-                    NotificationAction::new("View").url(url::to(&app.halogen().show_url::<SubscriberResource>(mai.id)))
-                ]),
+                .actions([NotificationAction::new("View").url(url::to(
+                    &app.halogen().tenant(&forge).show_url::<SubscriberResource>(mai.id),
+                ))]),
         )
         // The hook's toast shows beside the create's.
         .assert_notification(
@@ -356,7 +382,7 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
 
     // The same address in other cases is the same reader.
     store("MAI.PHAM@example.com", "Mai")
-        .submitted_from(&app.halogen().create_url::<SubscriberResource>())
+        .submitted_from(&app.halogen().tenant(&forge).create_url::<SubscriberResource>())
         .await
         .assert_redirect_back_with_errors(&["email"]);
     assert_eq!(Subscriber::query().count().await?, 1);
@@ -365,9 +391,11 @@ async fn a_reader_added_by_the_team_is_lowercased_and_asked_to_confirm(app: Appl
 
 #[laravel::test]
 async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mail = mail::fake();
     app.halogen()
+        .tenant(&forge)
         .store::<SubscriberResource>(
             FormData::new()
                 .set(Subscriber::email, "mai@example.com")
@@ -416,17 +444,20 @@ async fn the_confirmation_link_subscribes_the_reader_once(app: Application) -> l
 
 #[laravel::test]
 async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mail = mail::fake();
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .create::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
         .assert_halogen();
     assert_eq!(page.form_field("send_confirmation")["default"], json!(true));
     app.halogen()
+        .tenant(&forge)
         .store::<SubscriberResource>(
             FormData::new()
                 .set(Subscriber::email, "an@example.com")
@@ -444,10 +475,12 @@ async fn the_team_can_add_a_pending_reader_without_the_confirmation_email(app: A
 
 #[laravel::test]
 async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mail = mail::fake();
 
     app.halogen()
+        .tenant(&forge)
         .store::<SubscriberResource>(
             FormData::new()
                 .set(Subscriber::email, "linh@example.com")
@@ -457,21 +490,24 @@ async fn a_confirmed_reader_gets_no_confirmation(app: Application) -> laravel::R
         )
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(app.halogen().index_url::<SubscriberResource>());
+        .assert_redirect_to(app.halogen().tenant(&forge).index_url::<SubscriberResource>());
     mail.assert_nothing_sent();
     Ok(())
 }
 
 #[laravel::test]
 async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let subscriber = create!(Subscriber::factory() {
         email: "an@example.com",
         interests: Json(vec!["weekly".to_owned(), "events".to_owned()]),
     })
+    .recycle(&forge)
     .await?;
 
     app.halogen()
+        .tenant(&forge)
         .show::<SubscriberResource>(subscriber.id)
         .acting_as_staff(&moderator)
         .await
@@ -487,6 +523,7 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
         .equals("record.editions", json!(["The Weekly Forge", "Meetups and events"]));
 
     app.halogen()
+        .tenant(&forge)
         .show::<SubscriberResource>(subscriber.id)
         .acting_as_staff(&staff(Role::Viewer).await?)
         .await
@@ -496,12 +533,14 @@ async fn support_reads_a_reader_on_their_view_page(app: Application) -> laravel:
 
 #[laravel::test]
 async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
     let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
     let chi = reader("chi@example.com", SubscriberStatus::Subscribed).await?;
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([ann.id, bao.id], ())
         .acting_as_staff(&moderator)
         .await
@@ -515,6 +554,7 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
 
     // Writers have no list of readers to select from.
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<SubscriberResource, UnsubscribeSelected>([chi.id], ())
         .acting_as_staff(&staff(Role::Author).await?)
         .await
@@ -525,6 +565,7 @@ async fn unsubscribe_selected_stops_the_newsletter_of_the_readers_chosen(app: Ap
 
 #[laravel::test]
 async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let ann = reader("ann@example.com", SubscriberStatus::Subscribed).await?;
     let bao = reader("bao@example.com", SubscriberStatus::Bounced).await?;
@@ -539,9 +580,10 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
     let notifications = notification::fake();
     let emailed = app
         .halogen()
+        .tenant(&forge)
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([ann.id, bao.id], input())
         .acting_as_staff(&moderator)
-        .from(&app.halogen().index_url::<SubscriberResource>())
+        .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await;
     emailed.assert_halogen().assert_notified(
@@ -563,6 +605,7 @@ async fn the_selected_readers_are_emailed_once_as_blind_copies(app: Application)
     // A writer may write to no reader, so their selection emails nobody.
     let writer = staff(Role::Author).await?;
     app.halogen()
+        .tenant(&forge)
         .call_bulk_collection_action::<SubscriberResource, EmailSelectedSubscribers>([chi.id], input())
         .acting_as_staff(&writer)
         .await
@@ -592,16 +635,18 @@ async fn unsubscribed() -> laravel::Result<u64> {
 /// policy and the action again, and a notification that tells the editor what it did.
 #[laravel::test]
 async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     readers(250).await?;
     let queue = queue::fake();
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Subscribed)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
         .acting_as_staff(&moderator)
-        .from(&app.halogen().index_url::<SubscriberResource>())
+        .from(&app.halogen().tenant(&forge).index_url::<SubscriberResource>())
         .follow_redirects()
         .await
         .assert_halogen()
@@ -633,10 +678,37 @@ async fn unsubscribing_a_whole_list_runs_on_the_queue_a_chunk_at_a_time(app: App
     Ok(())
 }
 
+/// A moderator who leaves The Forge while their run waits on the queue takes its authority with them:
+/// each job checks that they still work for the title before it writes, and unsubscribes no one.
+#[laravel::test]
+async fn a_queued_run_stops_once_its_member_leaves_the_title(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
+    let moderator = staff(Role::Moderator).await?;
+    readers(150).await?;
+    let queue = queue::fake();
+
+    app.halogen()
+        .tenant(&forge)
+        .filter(Subscriber::status, SubscriberStatus::Subscribed)
+        .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
+        .acting_as_staff(&moderator)
+        .await
+        .assert_redirect();
+    forge.users().detach(&moderator).await?;
+
+    let (jobs, _) = queue.queued_run::<SubscriberResource, _>();
+    for job in jobs {
+        app.job(job).await.assert_failed();
+    }
+    assert_eq!(unsubscribed().await?, 0);
+    Ok(())
+}
+
 /// The editor cancels a run that went to the wrong list: the jobs that hadn't started never run, and
 /// the notification counts their readers as not attempted. Another member can't cancel it.
 #[laravel::test]
 async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Moderator).await?;
     readers(250).await?;
@@ -644,6 +716,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .filter(Subscriber::status, SubscriberStatus::Subscribed)
         .call_bulk_action_on_matching_except::<SubscriberResource, UnsubscribeSelected>(Vec::<i64>::new(), ())
         .acting_as_staff(&moderator)
@@ -651,6 +724,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .assert_redirect();
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -660,7 +734,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
         .and_then(Value::as_str)
         .expect("the run's batch")
         .to_owned();
-    let cancel = format!("/admin/queued-runs/{id}");
+    let cancel = format!("/admin/forge/queued-runs/{id}");
     assert!(
         page.prop("queuedRuns.0.cancelUrl")
             .and_then(Value::as_str)
@@ -670,6 +744,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     app.delete(&cancel).acting_as_staff(&colleague).await.assert_not_found();
     app.delete(&cancel).acting_as_staff(&moderator).await.assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -690,6 +765,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
     });
     // A cancelled run shows once more, then leaves the pages.
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -700,7 +776,7 @@ async fn a_queued_run_is_cancelled_by_the_editor_who_started_it(app: Application
 
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(user)
         .await
         .assert_inertia()
@@ -711,8 +787,9 @@ async fn version(app: &Application, user: &User) -> String {
 
 /// Reloads the subscribers' list for the props named in `props` alone, as a widget's deferred load.
 async fn reload(app: &Application, user: &User, props: &str) -> TestResponse {
+    let forge = forge().await.expect("The Forge");
     let version = version(app, user).await;
-    app.get(app.halogen::<User>().index_url::<SubscriberResource>())
+    app.get(app.halogen::<User>().tenant(&forge).index_url::<SubscriberResource>())
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/Index")
@@ -723,12 +800,14 @@ async fn reload(app: &Application, user: &User, props: &str) -> TestResponse {
 
 #[laravel::test]
 async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     reader("ann@example.com", SubscriberStatus::Subscribed).await?;
     reader("bao@example.com", SubscriberStatus::Subscribed).await?;
     reader("chi@example.com", SubscriberStatus::Bounced).await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await
@@ -757,13 +836,14 @@ async fn the_list_charts_the_audience_above_it(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     reader("ann@example.com", SubscriberStatus::Subscribed).await?;
     let growth = async |query: &str| {
         let version = version(&app, &moderator).await;
         app.get(format!(
             "{}?{query}",
-            app.halogen::<User>().index_url::<SubscriberResource>()
+            app.halogen::<User>().tenant(&forge).index_url::<SubscriberResource>()
         ))
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
@@ -807,15 +887,21 @@ async fn the_audience_growth_goes_back_as_far_as_its_filter_picks(app: Applicati
     ignore = "SQLite's `like` folds the case of ASCII letters only, until U23"
 )]
 async fn a_readers_vietnamese_name_is_found_with_or_without_accents(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let huong =
-        create!(Subscriber::factory() { first_name: "Hương", last_name: "Trần", email: "reader1@example.net" }).await?;
-    let duc =
-        create!(Subscriber::factory() { first_name: "Đức", last_name: "Nguyễn", email: "reader2@example.net" }).await?;
-    create!(Subscriber::factory() { first_name: "Hung", last_name: "Le", email: "reader3@example.net" }).await?;
+    let huong = create!(Subscriber::factory() { first_name: "Hương", last_name: "Trần", email: "reader1@example.net" })
+        .recycle(&forge)
+        .await?;
+    let duc = create!(Subscriber::factory() { first_name: "Đức", last_name: "Nguyễn", email: "reader2@example.net" })
+        .recycle(&forge)
+        .await?;
+    create!(Subscriber::factory() { first_name: "Hung", last_name: "Le", email: "reader3@example.net" })
+        .recycle(&forge)
+        .await?;
 
     let found = |search: &'static str| {
         app.halogen()
+            .tenant(&forge)
             .search(search)
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
@@ -857,6 +943,7 @@ fn segment(rules: Value) -> Value {
 async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let pending = create!(Subscriber::factory() {
         first_name: "Ann",
@@ -864,18 +951,24 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
         status: SubscriberStatus::Pending,
         confirmed_at: None::<Timestamp>,
     })
+    .recycle(&forge)
     .await?;
-    let vietnamese =
-        create!(Subscriber::factory() { first_name: "ANH", email: "anh@example.net", locale: "vi" }).await?;
-    let english = create!(Subscriber::factory() { first_name: "Andy", email: "andy@example.net" }).await?;
+    let vietnamese = create!(Subscriber::factory() { first_name: "ANH", email: "anh@example.net", locale: "vi" })
+        .recycle(&forge)
+        .await?;
+    let english = create!(Subscriber::factory() { first_name: "Andy", email: "andy@example.net" })
+        .recycle(&forge)
+        .await?;
     let other = create!(Subscriber::factory() {
         first_name: "Bao",
         email: "bao@example.net",
         status: SubscriberStatus::Pending,
     })
+    .recycle(&forge)
     .await?;
 
     app.halogen()
+        .tenant(&forge)
         .filter_named(
             "builder",
             segment(json!([
@@ -895,6 +988,7 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
 
     // An inverse operator keeps the others.
     app.halogen()
+        .tenant(&forge)
         .filter_named(
             "builder",
             segment(json!([{ "constraint": "first_name", "operator": "starts_with.inverse", "value": "an" }])),
@@ -912,11 +1006,17 @@ async fn a_segment_keeps_the_readers_who_match_every_rule_and_any_of_an_or_group
 /// than the builder takes, drops the whole segment, which then filters nothing.
 #[laravel::test]
 async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let ann = create!(Subscriber::factory() { first_name: "Ann", email: "ann@example.net" }).await?;
-    let bao = create!(Subscriber::factory() { first_name: "Bao", email: "bao@example.net" }).await?;
+    let ann = create!(Subscriber::factory() { first_name: "Ann", email: "ann@example.net" })
+        .recycle(&forge)
+        .await?;
+    let bao = create!(Subscriber::factory() { first_name: "Bao", email: "bao@example.net" })
+        .recycle(&forge)
+        .await?;
     let list = |rules: Value| {
         app.halogen()
+            .tenant(&forge)
             .filter_named("builder", segment(rules))
             .index::<SubscriberResource>()
             .acting_as_staff(&moderator)
@@ -941,10 +1041,12 @@ async fn a_segment_on_an_unlisted_column_or_past_100_rules_is_not_run(app: Appli
 
 #[laravel::test]
 async fn the_segments_sit_in_a_sidebar_that_waits_for_apply(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .index::<SubscriberResource>()
         .acting_as_staff(&moderator)
         .await

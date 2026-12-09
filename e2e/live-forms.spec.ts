@@ -32,10 +32,10 @@ async function save(page: Page, label = 'Save changes') {
 
 test("another editor's save goes into the fields the user left alone", async ({ browser, run }) => {
     const linh = await staffPage(browser, 'test@example.com');
-    await linh.goto('/admin/posts/create');
+    await linh.goto('/admin/forge/posts/create');
     await title(linh).fill(`Live draft ${run}`);
     await linh.getByRole('button', { name: 'Create', exact: true }).click();
-    await linh.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await linh.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = linh.url().split('?')[0];
     const minh = await staffPage(browser, 'editor@example.com');
     await minh.goto(edit);

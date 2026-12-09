@@ -30,13 +30,15 @@ use self::actions::ClearMyDrafts;
 use self::auth::StaffLogin;
 use self::components::{LocationColumn, LocationEntry, MapPicker};
 use self::navigation::Desk;
-use self::pages::CalendarPage;
+use self::pages::{CalendarPage, EditPublicationProfilePage, RegisterPublicationPage};
 use self::resources::PostResource;
 use self::widgets::NextMeetupData;
 use crate::models::{
-    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, SavedView, User,
+    ActivityEntry, CollaborationDraft, DatabaseNotification, DiscussionMessage, PostPolicy, Publication, SavedView,
+    User,
 };
-use crate::policies::AdminPolicy;
+use crate::policies::{AdminPolicy, PortalPolicy};
+use crate::write;
 
 /// The Forge's panel, where the magazine's staff run its newsroom, events and audience.
 pub fn panel() -> Panel<User> {
@@ -68,7 +70,13 @@ pub fn panel() -> Panel<User> {
         // `GITHUB_CLIENT_SECRET` are set: the public deployment has no OAuth app, so it shows none.
         .social_login([Provider::github()])
         // Admins act as a writer from the Staff list to see what they see.
-        .impersonation();
+        .impersonation()
+        // The publisher's titles, The Forge and The Anvil: each owns its posts, sections, tags, newsletter and
+        // readers, under `/admin/forge` and `/admin/anvil`, and the staff switch between the titles they work for
+        // in the publication menu, where the admins launch a title and edit the current one's profile.
+        .tenant::<Publication>()
+        .tenant_registration::<RegisterPublicationPage>()
+        .tenant_profile::<EditPublicationProfilePage>();
     // Staff log in with a second factor that they set up on their profile: their authenticator app, with
     // recovery codes for a lost phone, a code by email, or a passkey. Admins and editors must have one. A public
     // deployment's visitors share its accounts, where one visitor's second factor would lock the others out.
@@ -115,11 +123,18 @@ pub fn panel() -> Panel<User> {
                 .group(Desk::Administration)
                 .visible(AdminPolicy::view_analytics),
         )
-        .user_menu_items([MenuItem::new("Style guide")
-            .url("https://theforge.example/style-guide")
-            .open_url_in_new_tab()
-            .icon(Icon::BookOpen)
-            .visible(AdminPolicy::view_style_guide)])
+        .user_menu_items([
+            MenuItem::new("Style guide")
+                .url("https://theforge.example/style-guide")
+                .open_url_in_new_tab()
+                .icon(Icon::BookOpen)
+                .visible(AdminPolicy::view_style_guide),
+            // Writers pitch and draft in the contributors' portal, which their session opens as it is.
+            MenuItem::new("Contributor portal")
+                .url(write::PATH)
+                .icon(Icon::PenLine)
+                .visible(PortalPolicy::view_portal),
+        ])
         // Writers start their pitches over, apart from the links above.
         .user_menu_items([MenuItem::action::<ClearMyDrafts>()])
         .user_name(|user: &User| format!("{} ({})", user.name, user.role.label()))

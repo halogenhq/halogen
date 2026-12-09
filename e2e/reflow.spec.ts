@@ -87,10 +87,10 @@ async function everyPage(page: Page): Promise<string[]> {
     await logIn(page);
     // The page's own data, which a visit after the login rewrites, holds the member's sidebar.
     await page.reload();
-    const pages = ['/admin', ...(await panelPages(page))];
+    const pages = ['/admin/forge', ...(await panelPages(page))];
     for (const list of [...pages]) {
         // The dashboard's links lead to the lists, not to records of its own.
-        if (list === '/admin') continue;
+        if (list === '/admin/forge') continue;
         await page.goto(list);
         await page.waitForLoadState('networkidle');
         // A cluster's item leads to its first member, whose sub-navigation lists the others.
@@ -277,7 +277,7 @@ test('every page holds every width', async ({ browser, page }) => {
     test.setTimeout(1_800_000);
     const pages = await everyPage(page);
     expect(pages, 'every list, form and page of the panel').toEqual(
-        expect.arrayContaining(['/admin/posts', '/admin/posts/create', '/admin/meetups', '/admin/website/settings']),
+        expect.arrayContaining(['/admin/forge/posts', '/admin/forge/posts/create', '/admin/forge/meetups', '/admin/forge/website/settings']),
     );
 
     for (const [touch, colorScheme] of [
@@ -326,7 +326,7 @@ test('the sidebar opens over the page below 1024 px, the default lg breakpoint',
 test("the top bar stays on screen and an issue's tools fit a phone", async ({ page }) => {
     await logIn(page);
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     // A phone shows the posts as cards.
     const post = await cards(page, 'Posts')
         .first()
@@ -358,7 +358,7 @@ test("the top bar stays on screen and an issue's tools fit a phone", async ({ pa
     // The draft issue's three tools, the seed's last issue, fit a phone's header, so none folds into a menu: the
     // header folds its tools by the room they take, not by their number.
     await page.setViewportSize({ width: 390, height: 800 });
-    await page.goto('/admin/issues/6');
+    await page.goto('/admin/forge/issues/6');
     const actions = page.getByRole('main');
     const tools = [
         actions.getByRole('button', { name: 'Send test' }),
@@ -377,7 +377,7 @@ test("the Calendar holds a phone's width with its month, its links and its days"
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();
     await logIn(page);
-    await page.goto('/admin/calendar');
+    await page.goto('/admin/forge/calendar');
     const month = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     const main = page.getByRole('main');
     const heading = main.getByRole('heading', { name: month, level: 2 });
@@ -399,7 +399,7 @@ test("the Calendar holds a phone's width with its month, its links and its days"
 test("the comment queue's status and time sit level with each comment", async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await logIn(page, 'moderator@example.com');
-    await page.goto('/admin/comments');
+    await page.goto('/admin/forge/comments');
     await page.waitForLoadState('networkidle');
     const row = records(page.getByRole('table', { name: 'Comments', exact: true })).first();
     const middle = async (part: Locator) => {

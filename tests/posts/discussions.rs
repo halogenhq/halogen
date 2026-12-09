@@ -15,12 +15,14 @@ use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::{mail, notification, queue};
 
-use crate::support::{ActingAsStaff, draft, staff};
+use crate::support::{ActingAsStaff, draft, forge, staff};
 
 /// A contributor's post in review, with the editor who reviews it.
 async fn in_review() -> laravel::Result<(User, User, Post)> {
+    let forge = forge().await?;
     let (writer, reviewer) = (staff(Role::Contributor).await?, staff(Role::Editor).await?);
     let post = create!(Post::factory() { user: &writer, reviewer_id: Some(reviewer.id), title: "WebAssembly components in practice" })
+.recycle(&forge)
         .await?;
     Ok((writer, reviewer, post))
 }
@@ -29,11 +31,13 @@ async fn in_review() -> laravel::Result<(User, User, Post)> {
 async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writers(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
     let other = draft(&staff(Role::Contributor).await?, "Someone else's draft").await?;
 
     let posted = app
         .halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Can I cut the cold-start numbers?"))
         .acting_as_staff(&writer)
         .await;
@@ -43,6 +47,7 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
 
     let thread = app
         .halogen()
+        .tenant(&forge)
         .discussion::<PostResource>(post.id)
         .acting_as_staff(&writer)
         .await;
@@ -56,10 +61,13 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
     );
 
     for request in [
-        app.halogen().discussion::<PostResource>(other.id),
+        app.halogen().tenant(&forge).discussion::<PostResource>(other.id),
         app.halogen()
+            .tenant(&forge)
             .post_message::<PostResource>(other.id, MessageInput::new("Hello?")),
-        app.halogen().mention_candidates::<PostResource>(other.id, ""),
+        app.halogen()
+            .tenant(&forge)
+            .mention_candidates::<PostResource>(other.id, ""),
     ] {
         request.acting_as_staff(&writer).await.assert_not_found();
     }
@@ -68,16 +76,19 @@ async fn a_contributor_talks_in_his_own_posts_thread_and_never_sees_another_writ
 
 #[laravel::test]
 async fn the_board_reads_the_thread_but_writes_nothing_in_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (_, _, post) = in_review().await?;
     let viewer = staff(Role::Viewer).await?;
 
     let thread = app
         .halogen()
+        .tenant(&forge)
         .discussion::<PostResource>(post.id)
         .acting_as_staff(&viewer)
         .await;
     thread.assert_ok().assert_json_missing_path("canPost");
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Looks good"))
         .acting_as_staff(&viewer)
         .await
@@ -89,12 +100,14 @@ async fn the_board_reads_the_thread_but_writes_nothing_in_it(app: Application) -
 async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_others(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let colleague = staff(Role::Contributor).await?;
     let notifications = notification::fake();
 
     let posted = app
         .halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("@Reviewer, can I cut the intro? @Colleague did it last week.")
@@ -116,10 +129,12 @@ async fn a_mention_notifies_only_those_who_may_read_the_post_and_names_the_other
 
 #[laravel::test]
 async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let chief = staff(Role::Admin).await?;
     let asked = app
         .halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Can I cut the benchmarks?"))
         .acting_as_staff(&writer)
         .await;
@@ -127,6 +142,7 @@ async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> l
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("Keep them. @Linh, shall we cut the intro instead?")
@@ -148,10 +164,12 @@ async fn a_reply_notifies_the_thread_and_whom_it_mentions(app: Application) -> l
 async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_reach(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let chief = staff(Role::Admin).await?;
     let notifications = notification::fake();
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("@Bao, @Linh: the benchmarks stay.")
@@ -166,8 +184,8 @@ async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_
 
     // Bao, a contributor, reaches his post through its edit page alone, and the editor-in-chief through its View page.
     for (reader, page) in [
-        (&writer, format!("/admin/posts/{}/edit", post.id)),
-        (&chief, format!("/admin/posts/{}", post.id)),
+        (&writer, format!("/admin/forge/posts/{}/edit", post.id)),
+        (&chief, format!("/admin/forge/posts/{}", post.id)),
     ] {
         let delivered = DatabaseNotification::query()
             .filter(DatabaseNotification::user_id.eq(reader.id))
@@ -186,10 +204,12 @@ async fn each_reader_opens_the_post_from_the_notification_through_the_page_they_
 
 #[laravel::test]
 async fn a_queued_notification_to_someone_who_lost_the_post_is_dropped(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let chief = staff(Role::Admin).await?;
     let notifications = notification::fake();
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("Can you both check the table?")
@@ -225,12 +245,14 @@ async fn a_queued_notification_to_someone_who_lost_the_post_is_dropped(app: Appl
 
 #[laravel::test]
 async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let chief = staff(Role::Admin).await?;
     let notifications = notification::fake();
     let mails = mail::fake();
     let asked = app
         .halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("Can I cut the benchmarks?")
@@ -255,11 +277,15 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
         .assert_discussion_not_mailed(&reviewer)
         .assert_sent_where::<DiscussionEmail>(|email| {
             email.subject().contains("WebAssembly components in practice")
-                && email.mailable().url.ends_with(&format!("/admin/posts/{}", post.id))
+                && email
+                    .mailable()
+                    .url
+                    .ends_with(&format!("/admin/forge/posts/{}", post.id))
         });
 
     // A reply rings the writer's bell but mails nobody.
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Keep them.").reply_to(&asked.message.id))
         .acting_as_staff(&chief)
         .await
@@ -280,12 +306,14 @@ async fn the_editors_whom_a_contributor_asks_get_an_email_too(app: Application) 
 async fn an_email_waiting_on_the_queue_to_someone_who_lost_the_post_is_dropped(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, reviewer, post) = in_review().await?;
     let chief = staff(Role::Admin).await?;
     let notifications = notification::fake();
     let mails = mail::fake();
     let emails = queue::fake().only::<SendDiscussionEmail>();
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("Can I cut the benchmarks?")
@@ -322,10 +350,12 @@ async fn an_email_waiting_on_the_queue_to_someone_who_lost_the_post_is_dropped(
 
 #[laravel::test]
 async fn a_messages_markdown_runs_no_script_and_drops_a_javascript_link(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
 
     let posted = app
         .halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(
             post.id,
             MessageInput::new("<script>alert(1)</script>\n\nSee [the draft](javascript:alert(1)) before Friday."),
@@ -348,10 +378,12 @@ async fn a_messages_markdown_runs_no_script_and_drops_a_javascript_link(app: App
 
 #[laravel::test]
 async fn a_message_tells_the_posts_other_browsers_by_its_id_alone(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (writer, _, post) = in_review().await?;
     let broadcasts = broadcast::fake();
 
     app.halogen()
+        .tenant(&forge)
         .post_message::<PostResource>(post.id, MessageInput::new("Ready for another look."))
         .acting_as_staff(&writer)
         .await

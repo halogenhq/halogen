@@ -17,7 +17,7 @@ use laravel::time::ToSpan;
 use laravel::{db, mail, task};
 use serde_json::Value;
 
-use crate::support::{ActingAsStaff, CHALLENGE, staff};
+use crate::support::{ActingAsStaff, CHALLENGE, forge, staff};
 
 const SET_UP: &str = "/admin/multi-factor-authentication/set-up";
 
@@ -50,7 +50,7 @@ async fn the_password_alone_logs_nobody_in_until_the_challenge_passes(app: Appli
     app.freeze_time();
     let editor = staff(Role::Editor).await?;
     let login = log_in(&app, &editor).await;
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&login)
         .await
         .assert_redirect_to("/admin/login");
@@ -74,8 +74,8 @@ async fn the_password_alone_logs_nobody_in_until_the_challenge_passes(app: Appli
         json!({ "provider": "app", "code": app_authentication_code(&editor) }),
     )
     .await;
-    session.assert_redirect_to("/admin");
-    app.get("/admin").with_cookies_from(&session).await.assert_ok();
+    session.assert_redirect_to("/admin/forge");
+    app.get("/admin/forge").with_cookies_from(&session).await.assert_ok();
     Ok(())
 }
 
@@ -158,12 +158,12 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
         .with_cookies_from(&created)
         .acting_as_staff(member)
         .json(json!({ "code": code }))
-        .from("/admin/profile")
+        .from("/admin/forge/profile")
         .await;
-    stored.assert_redirect_to("/admin/profile");
+    stored.assert_redirect_to("/admin/forge/profile");
     let member = User::find_or_fail(member.id).await.expect("the member");
     let profile = app
-        .get("/admin/profile")
+        .get("/admin/forge/profile")
         .with_cookies_from(&stored)
         .acting_as_staff(&member)
         .await;
@@ -178,8 +178,10 @@ async fn set_up_app(app: &Application, member: &User) -> (Vec<String>, TestRespo
 
 #[laravel::test]
 async fn recovery_codes_show_once_and_are_stored_hashed_and_encrypted(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.freeze_time();
     let author = User::factory()
+        .has(User::publications, &forge)
         .author()
         .without_multi_factor_authentication()
         .create()
@@ -190,7 +192,7 @@ async fn recovery_codes_show_once_and_are_stored_hashed_and_encrypted(app: Appli
 
     // The dialog shows them once: the next visit's props hold none.
     let again = app
-        .get("/admin/profile")
+        .get("/admin/forge/profile")
         .with_cookies_from(&profile)
         .acting_as_staff(&author)
         .await;
@@ -220,8 +222,10 @@ async fn recovery_codes_show_once_and_are_stored_hashed_and_encrypted(app: Appli
 
 #[laravel::test]
 async fn a_recovery_code_passes_once_even_when_sent_twice_at_once(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.freeze_time();
     let author = User::factory()
+        .has(User::publications, &forge)
         .author()
         .without_multi_factor_authentication()
         .create()
@@ -292,7 +296,9 @@ async fn the_sixth_answer_in_a_minute_waits(app: Application) -> laravel::Result
 
 /// An author who gets their codes by email, without an authenticator app.
 async fn emailed_author() -> laravel::Result<User> {
+    let forge = forge().await?;
     let mut author = User::factory()
+        .has(User::publications, &forge)
         .author()
         .without_multi_factor_authentication()
         .create()
@@ -378,7 +384,7 @@ async fn a_new_password_or_an_expired_challenge_returns_to_the_login_page(app: A
     )
     .await
     .assert_redirect_to("/admin/login");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&login)
         .await
         .assert_redirect_to("/admin/login");
@@ -401,9 +407,9 @@ async fn a_session_logged_in_elsewhere_meets_the_challenge_first(app: Applicatio
     app.freeze_time();
     let editor = staff(Role::Editor).await?;
     // The framework's own login, as a page of the host's would leave the session.
-    let elsewhere = app.get("/admin/posts").acting_as(&editor).await;
+    let elsewhere = app.get("/admin/forge/posts").acting_as(&editor).await;
     elsewhere.assert_redirect_to(CHALLENGE);
-    app.get("/admin/posts")
+    app.get("/admin/forge/posts")
         .acting_as(&editor)
         .header("accept", "application/json")
         .await
@@ -421,26 +427,31 @@ async fn a_session_logged_in_elsewhere_meets_the_challenge_first(app: Applicatio
         .acting_as(&editor)
         .json(json!({ "provider": "app", "code": app_authentication_code(&editor) }))
         .await;
-    passed.assert_redirect_to("/admin/posts");
-    app.get("/admin/posts")
+    passed.assert_redirect_to("/admin/forge/posts");
+    app.get("/admin/forge/posts")
         .with_cookies_from(&passed)
         .acting_as(&editor)
         .await
         .assert_ok();
     // The test kit's marker stands for a passed challenge.
-    app.get("/admin/posts").acting_as_staff(&editor).await.assert_ok();
+    app.get("/admin/forge/posts").acting_as_staff(&editor).await.assert_ok();
     Ok(())
 }
 
 #[laravel::test]
 async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     app.freeze_time();
-    let editor = User::factory().without_multi_factor_authentication().create().await?;
-    app.get("/admin/posts")
+    let editor = User::factory()
+        .has(User::publications, &forge)
+        .without_multi_factor_authentication()
+        .create()
+        .await?;
+    app.get("/admin/forge/posts")
         .acting_as_staff(&editor)
         .await
         .assert_redirect_to(SET_UP);
-    app.get("/admin/posts")
+    app.get("/admin/forge/posts")
         .acting_as_staff(&editor)
         .header("accept", "application/json")
         .await
@@ -454,30 +465,34 @@ async fn admins_and_editors_set_a_second_factor_up_before_anything_else(app: App
 
     // Writers may go without one.
     let author = User::factory()
+        .has(User::publications, &forge)
         .author()
         .without_multi_factor_authentication()
         .create()
         .await?;
-    app.get("/admin/posts").acting_as_staff(&author).await.assert_ok();
+    app.get("/admin/forge/posts").acting_as_staff(&author).await.assert_ok();
 
     // Once the editor's app is on, the panel lets them on.
     set_up_app(&app, &editor).await;
     let editor = User::find_or_fail(editor.id).await?;
-    app.get("/admin/posts").acting_as_staff(&editor).await.assert_ok();
+    app.get("/admin/forge/posts").acting_as_staff(&editor).await.assert_ok();
     Ok(())
 }
 
 #[laravel::test]
 async fn colleagues_read_whether_a_member_has_a_second_factor(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let with = staff(Role::Author).await?;
     let without = User::factory()
+        .has(User::publications, &forge)
         .author()
         .without_multi_factor_authentication()
         .create()
         .await?;
     for (member, set_up) in [(&with, true), (&without, false)] {
         app.halogen()
+            .tenant(&forge)
             .edit::<StaffResource>(member.id)
             .acting_as_staff(&admin)
             .await
@@ -489,29 +504,35 @@ async fn colleagues_read_whether_a_member_has_a_second_factor(app: Application) 
 
 #[laravel::test]
 async fn an_admin_resets_a_colleagues_second_factors(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let editor = staff(Role::Editor).await?;
-    let mut author = create!(User::factory().author() { has_email_authentication: true }).await?;
+    let mut author =
+        create!(User::factory().has(User::publications, &forge).author() { has_email_authentication: true }).await?;
     author.save_app_authentication_secret(None).await?;
 
     // Editors, and an admin on their own record, may not.
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(author.id, ())
         .acting_as_staff(&editor)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(admin.id, ())
         .acting_as_staff(&admin)
         .await
         .assert_forbidden();
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(author.id, ())
         .acting_as_staff(&admin)
         .await
         .assert_redirect();
     app.halogen()
+        .tenant(&forge)
         .call_action::<StaffResource, ResetMultiFactorAuthentication>(editor.id, ())
         .acting_as_staff(&admin)
         .await
@@ -527,12 +548,13 @@ async fn an_admin_resets_a_colleagues_second_factors(app: Application) -> larave
         .json(json!({ "email": editor.email, "password": "password" }))
         .await;
     login.assert_redirect_to("/admin");
-    app.get("/admin")
+    app.get("/admin/forge")
         .with_cookies_from(&login)
         .await
         .assert_redirect_to(SET_UP);
     // The action shows only on a record that has a factor to reset.
     app.halogen()
+        .tenant(&forge)
         .index::<StaffResource>()
         .acting_as_staff(&admin)
         .await

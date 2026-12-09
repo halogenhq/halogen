@@ -9,6 +9,8 @@ use laravel::db;
 use laravel::notification::{self, Receives};
 use laravel::testing::prelude::*;
 
+use crate::support::forge;
+
 type Store = DatabaseNotification;
 
 fn key(user: &User) -> NotifiableKey {
@@ -46,8 +48,9 @@ fn assert_not_found(result: laravel::Result<()>) {
 
 #[laravel::test]
 async fn the_store_keeps_each_users_notifications(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
-    let bob = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let bob = User::factory().has(User::publications, &forge).create().await?;
     store(&ann, "First").await?;
     store(&ann, "Second").await?;
     store(&bob, "Bob's").await?;
@@ -69,8 +72,9 @@ async fn the_store_keeps_each_users_notifications(_app: Application) -> laravel:
 
 #[laravel::test]
 async fn a_user_marks_and_removes_only_their_own(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
-    let bob = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
+    let bob = User::factory().has(User::publications, &forge).create().await?;
     store(&ann, "First").await?;
     store(&ann, "Second").await?;
     store(&bob, "Bob's").await?;
@@ -103,7 +107,8 @@ async fn a_user_marks_and_removes_only_their_own(_app: Application) -> laravel::
 
 #[laravel::test]
 async fn deleting_a_user_deletes_their_notifications(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
     store(&ann, "First").await?;
     ann.delete().await?;
     assert_eq!(DatabaseNotification::query().count().await?, 0);
@@ -112,7 +117,8 @@ async fn deleting_a_user_deletes_their_notifications(_app: Application) -> larav
 
 #[laravel::test]
 async fn sending_to_the_database_goes_through_the_channel(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
     let notifications = notification::fake();
 
     Notification::new("Export ready")
@@ -139,7 +145,8 @@ async fn sending_to_the_database_goes_through_the_channel(_app: Application) -> 
 
 #[laravel::test]
 async fn an_action_url_with_a_script_scheme_fails_the_send(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
     let notifications = notification::fake();
     let script = || Notification::new("Ready").actions([NotificationAction::new("Open").url("javascript:alert(1)")]);
 
@@ -152,7 +159,8 @@ async fn an_action_url_with_a_script_scheme_fails_the_send(_app: Application) ->
 
 #[laravel::test]
 async fn a_notification_queued_in_a_rolled_back_transaction_is_never_sent(_app: Application) -> laravel::Result<()> {
-    let ann = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory().has(User::publications, &forge).create().await?;
     let notifications = notification::fake();
 
     let rolled_back: laravel::Result<()> = db::transaction(async |_| {

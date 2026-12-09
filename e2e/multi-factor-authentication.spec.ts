@@ -49,13 +49,13 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     // An admin invites an editor, who has no second factor yet, then gives them a password to log in with.
     const admin = await browser.newPage();
     await logIn(admin);
-    await admin.goto('/admin/staff/create');
+    await admin.goto('/admin/forge/staff/create');
     await admin.getByLabel('Name', { exact: true }).fill(name);
     await admin.getByLabel('Email', { exact: true }).fill(email);
     await admin.getByRole('combobox', { name: 'Role', exact: true }).click();
     await admin.getByRole('option', { name: 'Editor', exact: true }).click();
     await admin.getByRole('button', { name: 'Create', exact: true }).click();
-    await admin.waitForURL(/\/admin\/staff\/\d+\/edit(\?|$)/);
+    await admin.waitForURL(/\/admin\/forge\/staff\/\d+\/edit(\?|$)/);
     await admin.getByRole('tab', { name: 'Security' }).click();
     await admin.getByRole('textbox', { name: 'Password', exact: true }).fill('a-long-password');
     await admin.getByLabel('Confirm password', { exact: true }).fill('a-long-password');
@@ -74,7 +74,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await toast(page, "We've emailed you a new verification link.").waitFor();
     await page.goto(await lastLink(new RegExp(`https?://[^\\s"'\\\\]+/verify-email/\\d+/[^\\s"'\\\\]+`, 'g')));
     await page.waitForURL(SET_UP);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.waitForURL(SET_UP);
     await page.getByRole('heading', { name: 'Set up multi-factor authentication' }).waitFor();
     await audit(page, 'the set-up page');
@@ -97,7 +97,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await codes.getByRole('button', { name: "I've saved them" }).click();
     await expect(codes).toBeHidden();
     await page.getByRole('link', { name: 'Continue' }).click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
 
     // The next login asks for a code from the app.
     await logOut(page, name);
@@ -106,7 +106,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.getByRole('heading', { name: "Confirm it's you" }).waitFor();
     await audit(page, 'the challenge');
     await page.getByLabel('Code', { exact: true }).fill(await freshCode(page, secret));
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
 
     // The one after takes a recovery code instead, which then no longer passes.
     await logOut(page, name);
@@ -115,7 +115,7 @@ test("a new editor sets their authenticator app up, then logs in with a code and
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
     await page.getByLabel('Recovery code', { exact: true }).fill(recoveryCodes[0]);
     await page.getByRole('button', { name: 'Verify' }).click();
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await logOut(page, name);
     await submitLogin(page, email, 'a-long-password');
     await page.getByRole('button', { name: 'Use a recovery code' }).click();
@@ -143,7 +143,7 @@ test('the admin adds a passkey on their profile, and removes it', async ({ page,
         },
     });
 
-    await page.goto('/admin/profile');
+    await page.goto('/admin/forge/profile');
     const section = page.getByRole('group', { name: 'Multi-factor authentication' });
     await section.getByRole('button', { name: 'Add a passkey' }).click();
     const dialog = page.getByRole('dialog', { name: 'Add a passkey' });

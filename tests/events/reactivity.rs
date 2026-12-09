@@ -9,7 +9,7 @@ use laravel::testing::prelude::*;
 
 use super::meetup;
 use crate::support::ActingAsStaff;
-use crate::support::{Queries, staff};
+use crate::support::{Queries, forge, staff};
 
 /// A venue whose room holds `capacity` people.
 async fn venue(capacity: i32) -> laravel::Result<Venue> {
@@ -18,10 +18,12 @@ async fn venue(capacity: i32) -> laravel::Result<Venue> {
 
 #[laravel::test]
 async fn choosing_a_venue_fills_the_capacity_without_writing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     let hall = venue(120).await?;
     let writes = Queries::matching(|sql| ["insert", "update", "delete"].iter().any(|verb| sql.starts_with(verb)));
     app.halogen()
+        .tenant(&forge)
         .form_state::<MeetupResource>(
             FormData::new()
                 .set(Meetup::title, "Rust Hanoi")
@@ -39,8 +41,10 @@ async fn choosing_a_venue_fills_the_capacity_without_writing(app: Application) -
 
 #[laravel::test]
 async fn clearing_the_venue_keeps_the_capacity(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .form_state::<MeetupResource>(FormData::new().set(Meetup::capacity, 30))
         .set(Meetup::venue_id, None::<i64>)
         .acting_as_staff(&organiser)
@@ -51,10 +55,12 @@ async fn clearing_the_venue_keeps_the_capacity(app: Application) -> laravel::Res
 
 #[laravel::test]
 async fn the_edit_page_fills_the_capacity_of_its_record(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     let talk = meetup("Async Rust").await?;
     let hall = venue(80).await?;
     app.halogen()
+        .tenant(&forge)
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id)
         .set(Meetup::venue_id, hall.id)
@@ -68,11 +74,13 @@ async fn the_edit_page_fills_the_capacity_of_its_record(app: Application) -> lar
 
 #[laravel::test]
 async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let talk = meetup("Async Rust").await?;
     let hall = venue(80).await?;
     let change = || {
         app.halogen()
+            .tenant(&forge)
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
             .acting_as_staff(&author)
@@ -81,6 +89,7 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
     change().record(talk.id).await.assert_forbidden();
     let organiser = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .form_state::<MeetupResource>(FormData::new())
         .record(talk.id + 1_000)
         .set(Meetup::venue_id, hall.id)
@@ -92,8 +101,10 @@ async fn a_user_who_may_not_save_the_form_gets_no_update(app: Application) -> la
 
 #[laravel::test]
 async fn only_a_live_field_runs_a_hook(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .form_state::<MeetupResource>(FormData::new())
         .set(Meetup::title, "Rust Hanoi")
         .acting_as_staff(&organiser)
@@ -104,9 +115,11 @@ async fn only_a_live_field_runs_a_hook(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn the_venue_select_is_live(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let organiser = staff(Role::Moderator).await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&organiser)
         .await
@@ -118,12 +131,14 @@ async fn the_venue_select_is_live(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn live_changes_share_the_live_validation_throttle(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // The limit refills one request a second, so a slow run would earn the 61st back.
     app.freeze_time();
     let organiser = staff(Role::Moderator).await?;
     let hall = venue(80).await?;
     let change = || {
         app.halogen()
+            .tenant(&forge)
             .form_state::<MeetupResource>(FormData::new())
             .set(Meetup::venue_id, hall.id)
             .acting_as_staff(&organiser)
@@ -132,6 +147,7 @@ async fn live_changes_share_the_live_validation_throttle(app: Application) -> la
         change().await.assert_ok();
     }
     app.halogen()
+        .tenant(&forge)
         .store::<MeetupResource>(FormData::new())
         .acting_as_staff(&organiser)
         .header("accept", "application/json")

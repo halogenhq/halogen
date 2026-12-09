@@ -11,17 +11,25 @@ use laravel::testing::prelude::*;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, draft, new_post};
+use crate::support::{Masthead, draft, forge, new_post};
 
 #[laravel::test]
 async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result<()> {
-    let ann = User::factory().author().create().await?;
-    let bob = User::factory().create().await?;
+    let forge = forge().await?;
+    let ann = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let bob = User::factory().has(User::publications, &forge).create().await?;
     let anns = draft(&ann, "Ann's").await?;
     let bobs = draft(&bob, "Bob's").await?;
-    let bobs_published = create!(Post::factory().published() { user: &bob }).await?;
+    let bobs_published = create!(Post::factory().published() { user: &bob })
+        .recycle(&forge)
+        .await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&ann)
         .await
@@ -29,6 +37,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
         .assert_can_see_table_records([anns.id])
         .assert_can_not_see_table_records([bobs.id, bobs_published.id]);
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&bob)
         .await
@@ -37,7 +46,7 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
 
     // Outside the scope, a post is missing rather than forbidden, even where the policy allows it. A
     // write says so in a toast on the page it came from.
-    let panel = app.halogen();
+    let panel = app.halogen().tenant(&forge);
     for request in [
         panel.show::<PostResource>(bobs_published.id),
         panel.edit::<PostResource>(bobs.id),
@@ -48,16 +57,17 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
     panel
         .update::<PostResource>(bobs.id, edit_of(&bobs).set(Post::title, "Taken over"))
         .acting_as_staff(&ann)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Danger, "The record no longer exists, so nothing was saved.");
 
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([bobs.id, anns.id], ())
         .acting_as_staff(&ann)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -67,9 +77,10 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
 
     let ann_draft = draft(&ann, "Ann's next").await?;
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action_on_matching::<PostResource, DeleteBulkAction>(())
         .acting_as_staff(&ann)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -82,12 +93,14 @@ async fn writers_reach_only_their_own_posts(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     let author = &masthead.author;
     let post = draft(author, "The author's").await?;
 
     let rows = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&masthead.viewer)
         .await
@@ -99,16 +112,22 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
     for (role, user) in masthead.members() {
         let creates = app
             .halogen()
+            .tenant(&forge)
             .store::<PostResource>(new_post(user, &format!("By the {role:?}")))
             .acting_as_staff(user)
-            .from("/admin/posts/create")
+            .from("/admin/forge/posts/create")
             .await;
         match role {
             // A denied write goes back to its page with the denial as a toast.
-            Role::Moderator | Role::Viewer => creates.assert_redirect_to("/admin/posts/create"),
+            Role::Moderator | Role::Viewer => creates.assert_redirect_to("/admin/forge/posts/create"),
             _ => creates.assert_redirect_contains("/edit"),
         };
-        let edits = app.halogen().edit::<PostResource>(post.id).acting_as_staff(user).await;
+        let edits = app
+            .halogen()
+            .tenant(&forge)
+            .edit::<PostResource>(post.id)
+            .acting_as_staff(user)
+            .await;
         match role {
             Role::Admin | Role::Editor | Role::Author => edits.assert_ok(),
             // The post is outside a contributor's scope, and the others write no post.
@@ -121,13 +140,25 @@ async fn each_role_writes_what_the_role_matrix_lets_it(app: Application) -> lara
 
 #[laravel::test]
 async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) -> laravel::Result<()> {
-    let viewer = User::factory().viewer().create().await?;
-    let editor = User::factory().create().await?;
-    let contributor = User::factory().contributor().create().await?;
-    let published = create!(Post::factory().published() { user: &editor, title: "The news" }).await?;
+    let forge = forge().await?;
+    let viewer = User::factory()
+        .has(User::publications, &forge)
+        .viewer()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let published = create!(Post::factory().published() { user: &editor, title: "The news" })
+        .recycle(&forge)
+        .await?;
     let own = draft(&contributor, "Mine").await?;
 
     app.halogen()
+        .tenant(&forge)
         .show::<PostResource>(published.id)
         .acting_as_staff(&viewer)
         .await
@@ -140,6 +171,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_header_action_hidden::<EditAction>()
         .assert_record_action_hidden::<EditAction>(published.id);
     app.halogen()
+        .tenant(&forge)
         .show::<PostResource>(published.id)
         .acting_as_staff(&editor)
         .await
@@ -147,22 +179,25 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_header_action_visible::<EditAction>()
         .equals(
             "actionStates.edit",
-            json!({ "url": format!("http://localhost/admin/posts/{}/edit", published.id) }),
+            json!({ "url": format!("http://localhost/admin/forge/posts/{}/edit", published.id) }),
         );
 
     // A contributor's own post opens on its edit page, never on the View page, which would show its
     // licensed cover.
     app.halogen()
+        .tenant(&forge)
         .show::<PostResource>(own.id)
         .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(published.id)
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .show::<PostResource>("not-a-key")
         .acting_as_staff(&viewer)
         .await
@@ -170,6 +205,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
 
     // The list tells which rows open on the View page rather than the edit page.
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&viewer)
         .await
@@ -178,6 +214,7 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
         .assert_record_forbidden(RecordAbility::Update, published.id)
         .equals(&format!("can.{}", own.id), ["view"]);
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&contributor)
         .await
@@ -189,14 +226,16 @@ async fn the_view_page_shows_a_post_to_all_but_contributors(app: Application) ->
 
 #[laravel::test]
 async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel::Result<()> {
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     draft(&editor, "Taken").await?;
     let post = draft(&editor, "Mine").await?;
-    let edit = app.halogen().edit_url::<PostResource>(post.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(post.id);
 
     // The model's `updating` hook rewrites the slug inside the transaction, which `after_save` then
     // finds taken: the update, slug and all, rolls back.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Taken"))
         .acting_as_staff(&editor)
         .from(&edit)
@@ -212,9 +251,10 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     assert_eq!((reloaded.title.as_str(), reloaded.slug.as_str()), ("Mine", "mine"));
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, "Taken"))
         .acting_as_staff(&editor)
-        .from("/admin/posts/create")
+        .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -225,6 +265,7 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
     assert_eq!(Post::query().filter(Post::title.eq("Taken")).count().await?, 1);
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::title, "Fresh"))
         .acting_as_staff(&editor)
         .await
@@ -235,17 +276,24 @@ async fn a_failing_after_save_rolls_the_write_back(app: Application) -> laravel:
 
 #[laravel::test]
 async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
-    let author = User::factory().author().create().await?;
-    let editor = User::factory().create().await?;
+    let forge = forge().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     Post::factory()
         .for_(Post::user, &author)
         .count(PostResource::MAX_DRAFTS as usize)
+        .recycle(&forge)
         .create()
         .await?;
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&author, "One too many"))
         .acting_as_staff(&author)
-        .from("/admin/posts/create")
+        .from("/admin/forge/posts/create")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -260,8 +308,11 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
         .await;
 
     // Writers can't change a published post; an editor can.
-    let published = create!(Post::factory().published() { user: &author, title: "Out" }).await?;
+    let published = create!(Post::factory().published() { user: &author, title: "Out" })
+        .recycle(&forge)
+        .await?;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             published.id,
             edit_of(&published)
@@ -269,13 +320,14 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
                 .set(Post::excerpt, "Out now"),
         )
         .acting_as_staff(&author)
-        .from(&app.halogen().edit_url::<PostResource>(published.id))
+        .from(&app.halogen().tenant(&forge).edit_url::<PostResource>(published.id))
         .follow_redirects()
         .await
         .assert_halogen()
         .assert_notified(Status::Danger, "An editor changes a post once it's published.");
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Out");
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             published.id,
             edit_of(&published)
@@ -284,27 +336,44 @@ async fn before_hooks_halt_the_write(app: Application) -> laravel::Result<()> {
         )
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(app.halogen().edit_url::<PostResource>(published.id));
+        .assert_redirect_to(app.halogen().tenant(&forge).edit_url::<PostResource>(published.id));
     assert_eq!(Post::find_or_fail(published.id).await?.title, "Edited");
     Ok(())
 }
 
 #[laravel::test]
 async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Result<()> {
-    let contributor = User::factory().contributor().create().await?;
-    let editor = User::factory().create().await?;
-    let news = Category::create().name("News").slug("news").await?;
-    let tutorials = Category::create().name("Tutorials").slug("tutorials").await?;
-    let filed = create!(Post::factory() { user: &contributor, title: "Filed", category_id: news.id }).await?;
-    let edit = app.halogen().edit_url::<PostResource>(filed.id);
+    let forge = forge().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
+    let news = Category::create()
+        .publication_id(forge.id)
+        .name("News")
+        .slug("news")
+        .await?;
+    let tutorials = Category::create()
+        .publication_id(forge.id)
+        .name("Tutorials")
+        .slug("tutorials")
+        .await?;
+    let filed = create!(Post::factory() { user: &contributor, title: "Filed", category_id: news.id })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(filed.id);
 
     // Contributors list no categories, so they see the category an editor chose and change none.
     app.halogen()
+        .tenant(&forge)
         .options::<PostResource>("category_id")
         .acting_as_staff(&contributor)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(filed.id)
         .acting_as_staff(&contributor)
         .await
@@ -314,6 +383,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
         .equals("record.category_id", news.id);
     for category in [json!(tutorials.id), json!(null)] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(filed.id, json!({ "title": "Edited", "category_id": category }))
             .acting_as_staff(&contributor)
             .await
@@ -325,6 +395,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
         ("Edited", Some(news.id))
     );
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&contributor, "Pitched").set(Post::category_id, news.id))
         .acting_as_staff(&contributor)
         .await
@@ -333,6 +404,7 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
     assert_eq!(pitched.category_id, None);
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(pitched.id, edit_of(&pitched).set(Post::category_id, tutorials.id))
         .acting_as_staff(&editor)
         .await
@@ -343,14 +415,24 @@ async fn an_editor_files_a_contributors_post(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> laravel::Result<()> {
-    let contributor = User::factory().contributor().create().await?;
-    let author = User::factory().author().create().await?;
+    let forge = forge().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
     let pitched = draft(&contributor, "Pitched").await?;
     let forged = |title: &str| json!({ "title": title, "excerpt": "Out", "published": true, "published_at": "2026-12-02T10:00:00Z" });
 
     // An editor publishes a contributor's post: its publishing fields are read-only to them, and a
     // forged request writes neither, on create or on update.
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(pitched.id)
         .acting_as_staff(&contributor)
         .await
@@ -360,14 +442,16 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     let mut create = forged("Forged on create");
     create["user_id"] = json!(contributor.id);
     app.halogen()
+        .tenant(&forge)
         .store_raw::<PostResource>(create)
         .acting_as_staff(&contributor)
         .await
         .assert_redirect_contains("/edit");
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(pitched.id, forged("Forged on update"))
         .acting_as_staff(&contributor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -383,6 +467,7 @@ async fn a_contributor_publishes_nothing_through_the_form(app: Application) -> l
     // An author publishes their own post from the form.
     let own = draft(&author, "Own").await?;
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(own.id, edit_of(&own).set(Post::published, true))
         .acting_as_staff(&author)
         .await

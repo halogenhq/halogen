@@ -8,8 +8,8 @@ use halogen::testing::prelude::*;
 use laravel::testing::prelude::*;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::Masthead;
+use crate::support::{ActingAsStaff, forge};
 
 /// Each group's label and its items' labels, with a parent's children after its label.
 fn sidebar(page: &AssertableHalogenPage) -> Value {
@@ -34,7 +34,7 @@ fn label(item: &Value) -> Value {
 #[laravel::test]
 async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
-    let dashboard = app.get("/admin").acting_as_staff(&masthead.admin).await;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&masthead.admin).await;
     let page = dashboard.assert_halogen();
 
     // The Activity page's item takes no desk, so it leads the sidebar on its own.
@@ -42,34 +42,37 @@ async fn resources_appear_in_their_desks_by_sort(app: Application) -> laravel::R
         sidebar(&page),
         json!([
             [null, ["Activity"]],
-            [
-                "Newsroom",
-                [["Posts", ["Categories"]], "New post", "Comments", "Media", "Calendar"]
-            ],
-            ["Events", ["Meetups", "Venues"]],
+            ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments", "Media"]],
+            ["Events", ["Meetups", "Venues", "Calendar"]],
             ["Audience", ["Overview", "Subscribers", "Issues"]],
             ["Administration", ["Staff", "Website", "Analytics", "Search Console"]],
         ])
     );
-    page.equals("panel.navigation.0.items.0.url", "http://localhost/admin/activity")
-        .equals("panel.navigation.0.items.0.icon", "activity")
-        .equals("panel.navigation.1.icon", "newspaper")
-        .equals("panel.navigation.1.collapsible", true)
-        .equals("panel.navigation.2.collapsible", true)
-        .equals("panel.navigation.3.collapsible", true)
-        .missing("panel.navigation.3.collapsed")
-        .equals("panel.navigation.4.collapsible", true)
-        .equals("panel.navigation.4.collapsed", true)
-        .equals("panel.navigation.1.items.0.sort", 1)
-        .equals("panel.navigation.1.items.0.children.0.url", "/admin/categories")
-        .equals("panel.navigation.1.items.0.children.0.icon", "folder")
-        .equals("panel.navigation.1.items.1.url", "http://localhost/admin/posts/create")
-        .missing("panel.navigation.1.items.1.shouldOpenUrlInNewTab")
-        .equals("panel.navigation.4.items.1.url", "/admin/website")
-        .equals("panel.navigation.4.items.1.icon", "globe")
-        .equals("panel.navigation.4.items.2.url", "https://analytics.theforge.example")
-        .equals("panel.navigation.4.items.2.icon", "chart-line")
-        .equals("panel.navigation.4.items.2.shouldOpenUrlInNewTab", true);
+    page.equals(
+        "panel.navigation.0.items.0.url",
+        "http://localhost/admin/forge/activity",
+    )
+    .equals("panel.navigation.0.items.0.icon", "activity")
+    .equals("panel.navigation.1.icon", "newspaper")
+    .equals("panel.navigation.1.collapsible", true)
+    .equals("panel.navigation.2.collapsible", true)
+    .equals("panel.navigation.3.collapsible", true)
+    .missing("panel.navigation.3.collapsed")
+    .equals("panel.navigation.4.collapsible", true)
+    .equals("panel.navigation.4.collapsed", true)
+    .equals("panel.navigation.1.items.0.sort", 1)
+    .equals("panel.navigation.1.items.0.children.0.url", "/admin/forge/categories")
+    .equals("panel.navigation.1.items.0.children.0.icon", "folder")
+    .equals(
+        "panel.navigation.1.items.1.url",
+        "http://localhost/admin/forge/posts/create",
+    )
+    .missing("panel.navigation.1.items.1.shouldOpenUrlInNewTab")
+    .equals("panel.navigation.4.items.1.url", "/admin/forge/website")
+    .equals("panel.navigation.4.items.1.icon", "globe")
+    .equals("panel.navigation.4.items.2.url", "https://analytics.theforge.example")
+    .equals("panel.navigation.4.items.2.icon", "chart-line")
+    .equals("panel.navigation.4.items.2.shouldOpenUrlInNewTab", true);
     Ok(())
 }
 
@@ -80,11 +83,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Author,
             json!([
-                [
-                    "Newsroom",
-                    [["Posts", ["Categories"]], "New post", "Comments", "Calendar"]
-                ],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", [["Posts", ["Categories"]], "New post", "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff", "Website"]],
             ]),
@@ -92,8 +92,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Contributor,
             json!([
-                ["Newsroom", ["Posts", "New post", "Comments", "Calendar"]],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", ["Posts", "New post", "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Issues"]],
                 ["Administration", ["Staff"]],
             ]),
@@ -101,8 +101,8 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
         (
             Role::Moderator,
             json!([
-                ["Newsroom", [["Posts", ["Categories"]], "Comments", "Calendar"]],
-                ["Events", ["Meetups", "Venues"]],
+                ["Newsroom", [["Posts", ["Categories"]], "Comments"]],
+                ["Events", ["Meetups", "Venues", "Calendar"]],
                 ["Audience", ["Overview", "Subscribers", "Issues"]],
             ]),
         ),
@@ -110,7 +110,7 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
     let mut seen = Vec::new();
     for (role, member) in masthead.members() {
         if expected.iter().any(|(expected_role, _)| *expected_role == role) {
-            let dashboard = app.get("/admin").acting_as_staff(member).await;
+            let dashboard = app.get("/admin/forge").acting_as_staff(member).await;
             seen.push((role, sidebar(&dashboard.assert_halogen())));
         }
     }
@@ -120,8 +120,10 @@ async fn each_role_sees_the_items_it_may_open(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_resource_without_navigation_is_still_reachable(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
     app.halogen()
+        .tenant(&forge)
         .index::<TagResource>()
         .acting_as_staff(&masthead.editor)
         .await
@@ -135,14 +137,14 @@ async fn a_resource_without_navigation_is_still_reachable(app: Application) -> l
 async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     // The browser writes the cookie in plain text, which the panel reads as it is.
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&masthead.editor)
         .cookie("sidebar_state", "false")
         .await
         .assert_halogen()
         .equals("panel.sidebar", json!({ "isCollapsed": true }));
     for open in [Some("true"), None] {
-        let request = app.get("/admin").acting_as_staff(&masthead.editor);
+        let request = app.get("/admin/forge").acting_as_staff(&masthead.editor);
         let request = match open {
             Some(open) => request.cookie("sidebar_state", open),
             None => request,
@@ -156,7 +158,7 @@ async fn the_sidebar_stays_collapsed_as_its_cookie_says(app: Application) -> lar
 async fn the_first_paint_shows_categories_under_posts(app: Application) -> laravel::Result<()> {
     let masthead = Masthead::hire().await?;
     let html = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as_staff(&masthead.editor)
         .await
         .assert_ok()

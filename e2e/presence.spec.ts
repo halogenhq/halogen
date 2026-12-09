@@ -15,10 +15,10 @@ async function staffPage(browser: Browser, email: string) {
 
 test('each editor sees the other, and the field the other is in', async ({ browser, run }) => {
     const linh = await staffPage(browser, 'test@example.com');
-    await linh.goto('/admin/posts/create');
+    await linh.goto('/admin/forge/posts/create');
     await linh.getByLabel('Title', { exact: true }).fill(`Present draft ${run}`);
     await linh.getByRole('button', { name: 'Create', exact: true }).click();
-    await linh.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
+    await linh.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
     const edit = linh.url().split('?')[0];
 
     const minh = await staffPage(browser, 'editor@example.com');

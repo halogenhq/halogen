@@ -30,8 +30,8 @@ use serde_json::Value;
 
 use crate::admin::DONG;
 use crate::admin::actions::{
-    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SyncPartnerFeed, add_comment,
-    open_original, preview_post,
+    ChangeAuthor, CopyCategoryToSelected, Feature, Publish, PublishNow, PublishSelected, SubmitForReview,
+    SyncPartnerFeed, add_comment, open_original, preview_post,
 };
 use crate::admin::blocks::MeetupCard;
 use crate::admin::navigation::Desk;
@@ -39,7 +39,7 @@ use crate::admin::pages::SeoPreviewPage;
 use crate::admin::relation_managers::{CommentsRelationManager, TagsRelationManager};
 use crate::admin::widgets::PostsPerWeek;
 use crate::jobs::ReindexPost;
-use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Stage, Tag, User, Visibility};
+use crate::models::{Category, CategoryPolicy, Comment, Post, PostPolicy, Publication, Stage, Tag, User, Visibility};
 
 /// The "Reading time" filter's form: the shortest and the longest read, in minutes, which an editor
 /// sets to fill a newsletter's slot for a quick read or a weekend long read.
@@ -59,6 +59,8 @@ pub struct ReadingTime {
 #[halogen::resource(
     model = Post,
     policy = PostPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Post::publication_id,
     view = true,
     discussions,
     version = Post::lock_version,
@@ -720,8 +722,9 @@ impl PostResource {
             .resolve_record(Post::canonical_url)
     }
 
+    /// An editor publishes a post from its row, and a writer sends their draft to the editors from there.
     fn record_actions(actions: Actions<Self>) -> Actions<Self> {
-        actions.add::<Publish>().group(
+        actions.add::<Publish>().add::<SubmitForReview>().group(
             ActionGroup::new()
                 .group(
                     ActionGroup::new()
@@ -814,9 +817,10 @@ fn reading_time(post: &Post) -> i32 {
     i32::try_from(word_count(post).div_ceil(200)).unwrap_or(i32::MAX).max(1)
 }
 
-/// The children of the post's category, which its subcategory is one of.
+/// The children of the post's category, which its subcategory is one of, among the sections of the post's title.
 pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<Item = (i64, String)>> {
     let children = Category::query()
+        .filter(Category::publication_id.eq(halogen::tenancy::key::<Publication>()?))
         .filter(Category::parent_id.eq(category))
         .order_by(Category::name.asc())
         .get()
@@ -826,6 +830,7 @@ pub async fn subcategories(category: i64) -> laravel::Result<impl IntoIterator<I
 
 async fn unique_slug(post: &Post) -> laravel::Result<()> {
     let taken = Post::query()
+        .filter(Post::publication_id.eq(post.publication_id))
         .filter(Post::slug.eq(post.slug.as_str()))
         .filter(Post::id.ne(post.id))
         .exists()

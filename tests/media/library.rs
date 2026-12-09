@@ -15,7 +15,7 @@ use laravel::testing::prelude::*;
 use laravel::{event, task};
 
 use crate::store::{ROOM, STAGE, fill_the_folder};
-use crate::support::{ActingAsStaff, draft, staff};
+use crate::support::{ActingAsStaff, draft, forge, staff};
 
 /// The image names of the list's page, in its order.
 fn names(page: &AssertableHalogenPage) -> Vec<String> {
@@ -29,7 +29,9 @@ fn names(page: &AssertableHalogenPage) -> Vec<String> {
 
 /// The version that `image`'s edit page holds, as `editor` opens it.
 async fn opened_version(app: &Application, editor: &User, image: &str) -> serde_json::Value {
+    let forge = forge().await.expect("The Forge");
     app.halogen()
+        .tenant(&forge)
         .edit::<MediaResource>(image)
         .acting_as_staff(editor)
         .await
@@ -46,7 +48,7 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
     let editor = staff(Role::Editor).await?;
 
     let by_name = app
-        .get("/admin/media?sort=name")
+        .get("/admin/forge/media?sort=name")
         .acting_as_staff(&editor)
         .await
         .assert_ok()
@@ -64,7 +66,7 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
 
     // The largest first: the two copies of the room's photo tie on their size, and their names order them.
     let by_size = app
-        .get("/admin/media?sort=-size")
+        .get("/admin/forge/media?sort=-size")
         .acting_as_staff(&editor)
         .await
         .assert_halogen();
@@ -76,13 +78,13 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
     assert_eq!(names(&by_size), larger);
 
     let found = app
-        .get("/admin/media?search=saigon")
+        .get("/admin/forge/media?search=saigon")
         .acting_as_staff(&editor)
         .await
         .assert_halogen();
     assert_eq!(names(&found), ["saigon-stage.jpg"]);
 
-    app.get("/admin/media?sort=-modified_at")
+    app.get("/admin/forge/media?sort=-modified_at")
         .acting_as_staff(&editor)
         .await
         .assert_ok()
@@ -93,12 +95,14 @@ async fn editors_browse_the_images_by_name_size_and_date(app: Application) -> la
 
 #[laravel::test]
 async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = fill_the_folder().await?;
     let editor = staff(Role::Editor).await?;
     let events = event::fake();
     let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
 
     app.halogen()
+        .tenant(&forge)
         .update::<MediaResource>(
             "hanoi-room.jpg",
             FormData::new()
@@ -120,6 +124,7 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
 
     // A name that another image holds is the form's error, and overwrites nothing.
     app.halogen()
+        .tenant(&forge)
         .update::<MediaResource>(
             "hanoi-meetup-room.jpg",
             FormData::new().set(MediaFile::name, "saigon-stage.jpg".to_owned()),
@@ -135,6 +140,7 @@ async fn an_editor_renames_an_image_from_its_edit_page(app: Application) -> lara
 async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_each_other(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     fill_the_folder().await?;
     let editor = staff(Role::Editor).await?;
     let writer = staff(Role::Author).await?;
@@ -146,13 +152,14 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
     .await?;
     let shown = Post::find_or_fail(shown.id).await?;
     let image_version = opened_version(&app, &editor, "hanoi-room.jpg").await;
-    let edit = app.halogen().edit_url::<PostResource>(shown.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<PostResource>(shown.id);
 
     // The writer saves a new title, from the version his edit page opened, as the editor renames the
     // image. Whichever goes first, the other never writes over it: the rename follows the image into
     // the saved article, or the writer's save finds the article changed and writes nothing.
     let rename = app
         .halogen()
+        .tenant(&forge)
         .update::<MediaResource>(
             "hanoi-room.jpg",
             FormData::new()
@@ -163,6 +170,7 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
         .into_future();
     let save = app
         .halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             shown.id,
             FormData::new()
@@ -197,6 +205,7 @@ async fn a_rename_and_a_save_of_an_article_that_shows_the_image_never_overwrite_
 
 #[laravel::test]
 async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = fill_the_folder().await?;
     let editor = staff(Role::Editor).await?;
     let version = opened_version(&app, &editor, "hanoi-room.jpg").await;
@@ -205,6 +214,7 @@ async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app
     local.put("posts/hanoi-room.jpg", STAGE).await?;
 
     app.halogen()
+        .tenant(&forge)
         .update::<MediaResource>(
             "hanoi-room.jpg",
             FormData::new()
@@ -212,7 +222,7 @@ async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app
                 .version(version),
         )
         .acting_as_staff(&editor)
-        .from(&app.halogen().edit_url::<MediaResource>("hanoi-room.jpg"))
+        .from(&app.halogen().tenant(&forge).edit_url::<MediaResource>("hanoi-room.jpg"))
         .follow_redirects()
         .await
         .assert_halogen()
@@ -225,6 +235,7 @@ async fn a_rename_from_a_page_opened_before_the_image_changed_writes_nothing(app
 
 #[laravel::test]
 async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = fill_the_folder().await?;
     let editor = staff(Role::Editor).await?;
     let writer = staff(Role::Author).await?;
@@ -236,7 +247,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     .await?;
     let events = event::fake();
 
-    app.get("/admin/media")
+    app.get("/admin/forge/media")
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
@@ -245,6 +256,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
         .assert_record_allowed(RecordAbility::Delete, "hanoi-room-copy.jpg");
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
         .acting_as_staff(&editor)
         .await
@@ -252,6 +264,7 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
     local.assert_exists("posts/hanoi-room.jpg").await;
 
     app.halogen()
+        .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("hanoi-room-copy.jpg", ())
         .acting_as_staff(&editor)
         .await
@@ -265,10 +278,11 @@ async fn an_editor_deletes_an_image_that_no_article_shows(app: Application) -> l
 
 #[laravel::test]
 async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = fill_the_folder().await?;
     let viewer = staff(Role::Viewer).await?;
 
-    app.get("/admin/media")
+    app.get("/admin/forge/media")
         .acting_as_staff(&viewer)
         .await
         .assert_ok()
@@ -278,11 +292,13 @@ async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> 
         .assert_record_forbidden(RecordAbility::Update, "hanoi-room.jpg")
         .assert_record_forbidden(RecordAbility::Delete, "hanoi-room.jpg");
     app.halogen()
+        .tenant(&forge)
         .edit::<MediaResource>("hanoi-room.jpg")
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_action::<MediaResource, DeleteAction>("saigon-stage.jpg", ())
         .acting_as_staff(&viewer)
         .await
@@ -293,30 +309,34 @@ async fn the_board_browses_the_library_and_changes_nothing(app: Application) -> 
 
 #[laravel::test]
 async fn writers_and_moderators_get_a_403(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = fill_the_folder().await?;
     for role in [Role::Author, Role::Contributor, Role::Moderator] {
         let member = staff(role).await?;
-        app.get("/admin/media")
+        app.get("/admin/forge/media")
             .acting_as_staff(&member)
             .await
             .assert_forbidden();
         app.halogen()
+            .tenant(&forge)
             .edit::<MediaResource>("hanoi-room.jpg")
             .acting_as_staff(&member)
             .await
             .assert_forbidden();
         app.halogen()
+            .tenant(&forge)
             .update::<MediaResource>(
                 "hanoi-room.jpg",
                 FormData::new().set(MediaFile::name, "mine.jpg".to_owned()),
             )
             .acting_as_staff(&member)
-            .from("/admin")
+            .from("/admin/forge")
             .follow_redirects()
             .await
             .assert_halogen()
             .assert_notified(Status::Danger, "The editors keep the articles' images.");
         app.halogen()
+            .tenant(&forge)
             .call_action::<MediaResource, DeleteAction>("hanoi-room.jpg", ())
             .acting_as_staff(&member)
             .await

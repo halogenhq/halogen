@@ -15,8 +15,8 @@ use laravel::testing::prelude::*;
 use laravel::time::civil;
 use serde_json::{Value, json};
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{error_names, input, meetup};
 
 /// A meetup with its agenda's `slots`, by title and minutes, each starting at half past six.
@@ -78,9 +78,11 @@ fn with_agenda(title: &str, slots: Value) -> Value {
 
 #[laravel::test]
 async fn a_has_many_repeater_describes_its_item_form_to_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&editor)
         .await
@@ -129,8 +131,10 @@ async fn a_has_many_repeater_describes_its_item_form_to_the_page(app: Applicatio
 
 #[laravel::test]
 async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(with_agenda(
             "Rust Hanoi",
             json!([slot(None, "Doors open", 15), slot(None, "Talks", 90)]),
@@ -143,6 +147,7 @@ async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Ap
 
     let doors = key_of(&saved, "Doors open").await?;
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&editor)
         .await
@@ -159,6 +164,7 @@ async fn a_create_writes_the_items_in_order_and_the_edit_page_shows_them(app: Ap
 
 #[laravel::test]
 async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = programme(
         "Rust Hanoi",
@@ -173,6 +179,7 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
     // The talks move first and run longer, the doors stay as they are, the drinks go, a new slot
     // comes last, and a clone of the doors, which carries their key again, is a slot of its own.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda(
@@ -187,7 +194,7 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
         )
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     assert_eq!(
         agenda(&saved).await?,
         ordered(&[("Talks", 120), ("Doors open", 15), ("Doors open", 15), ("Raffle", 10)])
@@ -201,6 +208,7 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
 
     // An update that leaves the field out leaves the records as they are.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi 2027", json!({})))
         .acting_as_staff(&editor)
         .await
@@ -213,11 +221,13 @@ async fn an_update_keeps_creates_changes_reorders_and_deletes_the_records(app: A
 async fn an_item_creates_a_record_unless_it_carries_the_key_of_one_of_the_records_own(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let other = programme("Rust Saigon", &[("Keynote", Some(45))]).await?;
     let keynote = key_of(&other, "Keynote").await?;
     let saved = programme("Rust Hanoi", &[]).await?;
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda("Rust Hanoi", json!([slot(Some(keynote), "Stolen", 5)])),
@@ -236,10 +246,12 @@ async fn an_item_creates_a_record_unless_it_carries_the_key_of_one_of_the_record
 
 #[laravel::test]
 async fn each_item_is_validated_and_its_errors_name_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
     let invalid = app
         .halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda(
@@ -268,12 +280,14 @@ async fn each_item_is_validated_and_its_errors_name_it(app: Application) -> lara
 
 #[laravel::test]
 async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
     let mut late = slot(None, "Lightning talks", 30);
     late["starts_at"] = json!("19:07");
     let refused = app
         .halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([late])))
         .acting_as_staff(&editor)
         .header("accept", "application/json")
@@ -287,10 +301,11 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     let mut on_step = slot(None, "Lightning talks", 30);
     on_step["starts_at"] = json!("19:05");
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(saved.id, with_agenda("Rust Hanoi", json!([on_step])))
         .acting_as_staff(&editor)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     let slots = saved.agenda_items().get().await?;
     assert_eq!(
         slots.iter().map(|slot| slot.starts_at).collect::<Vec<_>>(),
@@ -298,6 +313,7 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
     );
 
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(saved.id)
         .update_raw::<AgendaItemResource>(slots[0].id, json!({ "title": "Q&A", "starts_at": "20:02" }))
         .acting_as_staff(&editor)
@@ -310,24 +326,27 @@ async fn a_slot_starts_on_a_five_minute_step(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // A moderator runs the meetup's logistics, and leaves its programme to the editors.
     let moderator = staff(Role::Moderator).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
     let doors = key_of(&saved, "Doors open").await?;
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda("Renamed", json!([slot(Some(doors), "Doors open", 15)])),
         )
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", saved.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", saved.id));
     assert_eq!(Meetup::find_or_fail(saved.id).await?.title, "Renamed");
 
     // Changing the slot is the policy's to allow, which denies it, and the save writes nothing.
-    let edit = format!("/admin/meetups/{}/edit", saved.id);
+    let edit = format!("/admin/forge/meetups/{}/edit", saved.id);
     let refused = app
         .halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda("Renamed again", json!([slot(Some(doors), "Doors", 15)])),
@@ -337,6 +356,7 @@ async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> larav
         .await;
     refused.assert_redirect_to(&edit);
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&moderator)
         .with_cookies_from(&refused)
@@ -350,6 +370,7 @@ async fn an_item_that_changes_nothing_needs_no_policy(app: Application) -> larav
 
 #[laravel::test]
 async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // An editor may reschedule a confirmed slot, but not remove it: the change before the removal
     // rolls back with it, and so does the meetup's own.
     let editor = staff(Role::Editor).await?;
@@ -361,9 +382,10 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
         .confirmed(true)
         .await?;
     let doors = key_of(&saved, "Doors open").await?;
-    let edit = format!("/admin/meetups/{}/edit", saved.id);
+    let edit = format!("/admin/forge/meetups/{}/edit", saved.id);
     let refused = app
         .halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda("Renamed", json!([slot(Some(doors), "Doors", 30)])),
@@ -373,6 +395,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
         .await;
     refused.assert_redirect_to(&edit);
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(saved.id)
         .acting_as_staff(&editor)
         .with_cookies_from(&refused)
@@ -384,6 +407,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
 
     // Rescheduling the confirmed slot is allowed.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda(
@@ -399,11 +423,12 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
     // A moderator, whom the policy doesn't let add a slot, can't create a meetup with one.
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(with_agenda("Denied", json!([slot(None, "Doors open", 15)])))
         .acting_as_staff(&moderator)
-        .from("/admin/meetups/create")
+        .from("/admin/forge/meetups/create")
         .await
-        .assert_redirect_to("/admin/meetups/create");
+        .assert_redirect_to("/admin/forge/meetups/create");
     assert!(Meetup::first_where(Meetup::title.eq("Denied")).await?.is_none());
     assert_eq!(AgendaItem::query().count().await?, 2);
     Ok(())
@@ -411,6 +436,7 @@ async fn a_denied_record_rolls_back_the_whole_save(app: Application) -> laravel:
 
 #[laravel::test]
 async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     // Deleting a meetup deletes its agenda: moderators delete only a meetup without one, and nobody
     // one whose agenda has a confirmed slot, alone or among the selected.
     let (moderator, editor) = (staff(Role::Moderator).await?, staff(Role::Editor).await?);
@@ -422,19 +448,19 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
         .confirmed(true)
         .await?;
     let empty = meetup("Empty").await?;
-    let panel = app.halogen();
+    let panel = app.halogen().tenant(&forge);
 
     panel
         .call_action::<MeetupResource, DeleteAction>(planned.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin/meetups")
+        .from("/admin/forge/meetups")
         .await
         .assert_forbidden()
         .assert_see("The editors set the programme: they clear its agenda first.");
     panel
         .call_bulk_action::<MeetupResource, DeleteBulkAction>([planned.id, confirmed.id, empty.id], ())
         .acting_as_staff(&moderator)
-        .from("/admin/meetups")
+        .from("/admin/forge/meetups")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -444,14 +470,14 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
     panel
         .call_action::<MeetupResource, DeleteAction>(confirmed.id, ())
         .acting_as_staff(&editor)
-        .from("/admin/meetups")
+        .from("/admin/forge/meetups")
         .await
         .assert_forbidden()
         .assert_see("Its agenda has a confirmed slot, which can't be removed, only rescheduled.");
     panel
         .call_action::<MeetupResource, DeleteAction>(planned.id, ())
         .acting_as_staff(&editor)
-        .from("/admin/meetups")
+        .from("/admin/forge/meetups")
         .await
         .assert_redirect();
     assert!(Meetup::find(planned.id).await?.is_none());
@@ -462,11 +488,13 @@ async fn a_meetup_goes_only_with_a_programme_its_deleter_may_remove(app: Applica
 
 #[laravel::test]
 async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15))]).await?;
     let doors = key_of(&saved, "Doors open").await?;
     let events = event::fake();
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(
             saved.id,
             with_agenda("Rust Hanoi", json!([slot(Some(doors), "Doors open", 30)])),
@@ -488,9 +516,11 @@ async fn the_records_that_a_save_writes_are_in_its_changes(app: Application) -> 
 
 #[laravel::test]
 async fn more_records_than_the_repeater_processes_are_a_413(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let items = json!(vec![slot(None, "Talk", 10); 501]);
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(with_agenda("Crowded", items))
         .acting_as_staff(&editor)
         .header("accept", "application/json")
@@ -504,9 +534,11 @@ async fn more_records_than_the_repeater_processes_are_a_413(app: Application) ->
 
 /// The version of the meetup that the edit page shows.
 async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<Value> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let page = app
         .halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(meetup.id)
         .acting_as_staff(&editor)
         .await
@@ -520,14 +552,16 @@ async fn version_on_edit(app: &Application, meetup: &Meetup) -> laravel::Result<
 /// A save from the edit page opened at `version`, which changes the doors' slot, keeps the talks'
 /// as it was opened, and leaves any other slot out.
 async fn stale_save(app: &Application, meetup: &Meetup, version: &Value, (doors, talks): (i64, i64)) -> TestResponse {
+    let forge = forge().await.expect("The Forge");
     let editor = staff(Role::Editor).await.expect("an editor");
-    let edit = format!("/admin/meetups/{}/edit", meetup.id);
+    let edit = format!("/admin/forge/meetups/{}/edit", meetup.id);
     let mut body = with_agenda(
         "Rust Hanoi",
         json!([slot(Some(doors), "Doors open", 30), slot(Some(talks), "Talks", 90)]),
     );
     body["version"] = version.clone();
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(meetup.id, body)
         .acting_as_staff(&editor)
         .from(&edit)
@@ -537,6 +571,7 @@ async fn stale_save(app: &Application, meetup: &Meetup, version: &Value, (doors,
 
 #[laravel::test]
 async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let saved = programme("Rust Hanoi", &[("Doors open", Some(15)), ("Talks", Some(90))]).await?;
     let keys = (key_of(&saved, "Doors open").await?, key_of(&saved, "Talks").await?);
@@ -544,6 +579,7 @@ async fn a_save_conflicts_with_a_record_that_changed_since_the_page_opened(app: 
 
     // The talks' slot changes on its own page under the meetup, which leaves the meetup as it was.
     app.halogen()
+        .tenant(&forge)
         .under::<MeetupResource>(saved.id)
         .update_raw::<AgendaItemResource>(
             keys.1,

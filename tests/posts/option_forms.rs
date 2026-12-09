@@ -9,14 +9,16 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 #[laravel::test]
 async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -27,13 +29,14 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     // The modal shows the tag resource's own create form.
     let modal = app
         .halogen()
+        .tenant(&forge)
         .option_form::<PostResource>("tags")
         .acting_as_staff(&editor)
         .await
         .assert_ok()
         .json();
     assert_eq!(modal["heading"], "Create tag");
-    assert_eq!(modal["resourceUrl"], "/admin/tags");
+    assert_eq!(modal["resourceUrl"], "/admin/forge/tags");
     let fields: Vec<_> = modal["form"]["components"]
         .as_array()
         .expect("the tag form's fields")
@@ -45,13 +48,14 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
     // The tag saves through the tag resource's write path, and comes back as the option to choose.
     let kotlin = || {
         app.halogen()
+            .tenant(&forge)
             .create_option::<PostResource, Tag>(
                 "tags",
                 FormData::new().set(Tag::name, "Kotlin").set(Tag::handle, "kotlin"),
             )
             .acting_as_staff(&editor)
     };
-    let back = kotlin().from("/admin/posts/create").follow_redirects().await;
+    let back = kotlin().from("/admin/forge/posts/create").follow_redirects().await;
     let tag = Tag::first_where(Tag::name.eq("Kotlin"))
         .await?
         .expect("the tag is created");
@@ -73,9 +77,11 @@ async fn an_editor_creates_a_tag_from_the_post_form_which_the_select_chooses(app
 async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_button(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -83,11 +89,13 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
     assert!(create.form_field("tags").get("createOptionForm").is_none());
 
     app.halogen()
+        .tenant(&forge)
         .option_form::<PostResource>("tags")
         .acting_as_staff(&author)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .create_option::<PostResource, Tag>("tags", FormData::new().set(Tag::name, "Go").set(Tag::handle, "go"))
         .acting_as_staff(&author)
         .await
@@ -97,6 +105,7 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
     // A select without an option form has none to open, whoever asks.
     let editor = staff(Role::Editor).await?;
     app.halogen()
+        .tenant(&forge)
         .option_form::<PostResource>("category_id")
         .acting_as_staff(&editor)
         .await
@@ -106,10 +115,12 @@ async fn a_writer_whom_the_tag_policy_keeps_from_creating_tags_sees_no_create_bu
 
 #[laravel::test]
 async fn the_reviewers_show_with_their_portraits(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor =
-        create!(User::factory() { name: "Eve Editor", email: "eve@editor.example", avatar: "avatars/eve.png" }).await?;
+        create!(User::factory().has(User::publications, &forge) { name: "Eve Editor", email: "eve@editor.example", avatar: "avatars/eve.png" }).await?;
     let options = app
         .halogen()
+        .tenant(&forge)
         .search("eve@")
         .options::<PostResource>("reviewer_id")
         .acting_as_staff(&editor)

@@ -9,25 +9,32 @@ use halogen::testing::prelude::*;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-use crate::support::{ActingAsStaff, Masthead, Queries, names, staff};
+use crate::support::{ActingAsStaff, Masthead, Queries, forge, names, staff};
 
 #[laravel::test]
 async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    let ann = User::factory().role(Role::Author).create().await?;
-    let news = create!(Category::factory() { name: "News" }).await?;
+    let ann = User::factory()
+        .has(User::publications, &forge)
+        .role(Role::Author)
+        .create()
+        .await?;
+    let news = create!(Category::factory() { name: "News" }).recycle(&forge).await?;
     let post = create!(Post::factory() {
         user: &ann,
         category: &news,
         title: "Zig 0.15 lands",
         excerpt: "What the release changes for the build system",
     })
+    .recycle(&forge)
     .await?;
     let loft = create!(Venue::factory() { name: "Release Loft", city: "Hanoi" }).await?;
     let meetup = create!(Meetup::factory() { title: "Release party", venue: &loft }).await?;
 
     let search = app
         .halogen::<User>()
+        .tenant(&forge)
         .global_search("release")
         .acting_as_staff(&editor)
         .await
@@ -62,12 +69,18 @@ async fn an_editor_finds_the_magazine_s_records_posts_first(app: Application) ->
 
 #[laravel::test]
 async fn a_writer_finds_only_their_own_posts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let ann = staff(Role::Author).await?;
     let bao = staff(Role::Author).await?;
-    let mine = create!(Post::factory() { user: &ann, title: "Release notes, the draft" }).await?;
-    let theirs = create!(Post::factory() { user: &bao, title: "Release notes, the other draft" }).await?;
+    let mine = create!(Post::factory() { user: &ann, title: "Release notes, the draft" })
+        .recycle(&forge)
+        .await?;
+    let theirs = create!(Post::factory() { user: &bao, title: "Release notes, the other draft" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("release notes")
         .acting_as_staff(&ann)
         .await
@@ -79,10 +92,14 @@ async fn a_writer_finds_only_their_own_posts(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn a_contributor_s_post_opens_to_edit_as_their_policy_denies_its_view(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let cam = staff(Role::Contributor).await?;
-    let post = create!(Post::factory() { user: &cam, title: "Release engineering at a small magazine" }).await?;
+    let post = create!(Post::factory() { user: &cam, title: "Release engineering at a small magazine" })
+        .recycle(&forge)
+        .await?;
 
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("release")
         .acting_as_staff(&cam)
         .await
@@ -93,11 +110,15 @@ async fn a_contributor_s_post_opens_to_edit_as_their_policy_denies_its_view(app:
 
 #[laravel::test]
 async fn subscribers_are_searched_only_for_the_community_team(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let masthead = Masthead::hire().await?;
-    let reader = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" }).await?;
+    let reader = create!(Subscriber::factory() { email: "ann@example.com", first_name: "Ann" })
+        .recycle(&forge)
+        .await?;
 
     let queries = Queries::matching(|sql| names(sql, "subscribers"));
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("ann")
         .acting_as_staff(&masthead.viewer)
         .await
@@ -106,6 +127,7 @@ async fn subscribers_are_searched_only_for_the_community_team(app: Application) 
     assert_eq!(queries.count(), 0, "a viewer's search queried the subscribers");
 
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("ann")
         .acting_as_staff(&masthead.moderator)
         .await
@@ -118,12 +140,14 @@ async fn subscribers_are_searched_only_for_the_community_team(app: Application) 
 
 #[laravel::test]
 async fn staff_are_found_by_name_or_email(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let dana =
-        create!(User::factory() { name: "Dana Pham", email: "dana@theforge.example", role: Role::Editor }).await?;
+        create!(User::factory().has(User::publications, &forge) { name: "Dana Pham", email: "dana@theforge.example", role: Role::Editor }).await?;
 
     for search in ["pham", "dana@theforge"] {
         app.halogen::<User>()
+            .tenant(&forge)
             .global_search(search)
             .acting_as_staff(&admin)
             .await
@@ -135,12 +159,16 @@ async fn staff_are_found_by_name_or_email(app: Application) -> laravel::Result<(
 
 #[laravel::test]
 async fn an_empty_search_finds_nothing_without_a_query(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    create!(Post::factory() { user: &editor, title: "Anything" }).await?;
+    create!(Post::factory() { user: &editor, title: "Anything" })
+        .recycle(&forge)
+        .await?;
 
     let queries = Queries::matching(|sql| names(sql, "posts"));
     let search = app
         .halogen::<User>()
+        .tenant(&forge)
         .global_search("   ")
         .acting_as_staff(&editor)
         .await
@@ -154,15 +182,18 @@ async fn an_empty_search_finds_nothing_without_a_query(app: Application) -> lara
 async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> laravel::Result<()> {
     // The minute stays still, however long a loaded machine takes for the sixty searches.
     app.freeze_time();
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     for _ in 0..60 {
         app.halogen::<User>()
+            .tenant(&forge)
             .global_search("")
             .acting_as_staff(&editor)
             .await
             .assert_ok();
     }
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("")
         .acting_as_staff(&editor)
         .await
@@ -171,6 +202,7 @@ async fn the_sixty_first_search_in_a_minute_is_throttled(app: Application) -> la
     // Each staff member has their own minute.
     let colleague = staff(Role::Editor).await?;
     app.halogen::<User>()
+        .tenant(&forge)
         .global_search("")
         .acting_as_staff(&colleague)
         .await

@@ -7,12 +7,12 @@ import { expect, logIn, test, toast } from './support';
 test("a create shows its own toast and its hook's together", async ({ page, run }) => {
     const email = `toasts-${run}@example.com`;
     await logIn(page);
-    await page.goto('/admin/subscribers/create');
+    await page.goto('/admin/forge/subscribers/create');
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('First name').fill('Toast');
     await expect(page.getByLabel('Send confirmation email'), 'the team mails a pending reader').toBeChecked();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL('/admin/subscribers');
+    await page.waitForURL('/admin/forge/subscribers');
 
     await expect(toast(page, 'Subscriber created'), "the create's toast shows").toBeVisible();
     const sent = toast(page, 'Confirmation email sent');

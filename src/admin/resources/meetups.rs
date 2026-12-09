@@ -41,6 +41,7 @@ const LANGUAGES: [(&str, &str); 6] = [
 #[halogen::resource(
     model = Meetup,
     policy = MeetupPolicy,
+    without_tenant_scope,
     navigation_icon = Icon::CalendarDays,
     navigation_group = Desk::Events,
     navigation_sort = 1,

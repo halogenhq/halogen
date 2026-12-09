@@ -8,7 +8,7 @@ import { expect, logIn, test } from './support';
 test('an empty required title gets the inline error, and the label carries the mark', async ({ page, errors }) => {
     errors.allow(/status of 422/);
     await logIn(page);
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
 
     const title = page.getByLabel('Title', { exact: true });
     await expect(title, 'the browser knows the title is required').toHaveAttribute('required', '');
@@ -41,7 +41,7 @@ test('a taken email shows its error as the admin leaves the field, and nothing i
     const precognition: Request[] = [];
     page.on('request', (request) => request.headers()['precognition'] === 'true' && precognition.push(request));
     await logIn(page);
-    await page.goto('/admin/staff/create');
+    await page.goto('/admin/forge/staff/create');
 
     const email = page.getByLabel('Email', { exact: true });
     await email.fill('editor@example.com');
@@ -51,5 +51,5 @@ test('a taken email shows its error as the admin leaves the field, and nothing i
     await expect(page.getByText('The email has already been taken.', { exact: true })).toBeVisible();
     expect(precognition, 'one Precognition request').toHaveLength(1);
     expect(precognition[0].headers()['precognition-validate-only'], 'which names the email alone').toBe('email');
-    expect(page.url(), 'the form was never submitted').toMatch(/\/admin\/staff\/create$/);
+    expect(page.url(), 'the form was never submitted').toMatch(/\/admin\/forge\/staff\/create$/);
 });

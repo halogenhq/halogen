@@ -14,13 +14,15 @@ use halogen::{Badge, Color, Icon};
 
 use crate::admin::actions::{Approve, ApproveSelected, MarkAsSpam, MarkSelectedAsSpam};
 use crate::admin::navigation::Desk;
-use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
+use crate::models::{Comment, CommentPolicy, CommentStatus, Post, Publication, User};
 
 /// Readers' comments, in the moderation queue. A deleted comment goes to the trash, where an editor
 /// restores it and an admin deletes it for good.
 #[halogen::resource(
     model = Comment,
     policy = CommentPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Comment::post,
     navigation_icon = Icon::MessageSquare,
     navigation_group = Desk::Newsroom,
     navigation_sort = 2,
@@ -28,11 +30,10 @@ use crate::models::{Comment, CommentPolicy, CommentStatus, Post, User};
     soft_deletes = Comment::deleted_at
 )]
 impl CommentResource {
-    /// The comments waiting for a moderator.
-    async fn navigation_badge(_user: &User) -> laravel::Result<Option<Badge>> {
-        let pending = Comment::query()
+    /// The comments on the title's posts waiting for a moderator.
+    async fn navigation_badge(user: &User) -> laravel::Result<Option<Badge>> {
+        let pending = Self::scoped_query(user)?
             .filter(Comment::status.eq(CommentStatus::Pending))
-            .filter(Comment::deleted_at.is_null())
             .count()
             .await?;
         Ok((pending > 0).then(|| Badge::new(pending).color(Color::Warning)))

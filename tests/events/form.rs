@@ -14,15 +14,17 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::json;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 use crate::{STARTS_AT, error_names, input, meetup, saved};
 
 #[laravel::test]
 async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<MeetupResource>()
         .acting_as_staff(&moderator)
         .await
@@ -155,6 +157,7 @@ async fn the_inputs_and_layouts_describe_themselves_to_the_page(app: Application
 
 #[laravel::test]
 async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let stream = || {
         FormData::new()
@@ -165,6 +168,7 @@ async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Applicat
     let http = client::fake().with("live.theforge.example/*", client::sequence().push(200).push(503));
     for status in ["success", "warning"] {
         app.halogen()
+            .tenant(&forge)
             .call_form_action::<MeetupResource, TestStream>(stream())
             .acting_as_staff(&moderator)
             .await
@@ -173,6 +177,7 @@ async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Applicat
     http.assert_sent(|request| request.url() == "https://live.theforge.example/rust");
 
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<MeetupResource, TestStream>(FormData::new().set(Meetup::online, true))
         .acting_as_staff(&moderator)
         .await
@@ -183,8 +188,10 @@ async fn test_stream_says_whether_an_online_meetups_stream_answers(app: Applicat
 
 #[laravel::test]
 async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Defaults", json!({})))
         .acting_as_staff(&moderator)
         .await
@@ -199,6 +206,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
 
     // A separated tags input sends a list, which its text column joins.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "RustConf Hanoi",
             json!({
@@ -227,6 +235,7 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
     );
 
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(written.id)
         .acting_as_staff(&moderator)
         .await
@@ -238,10 +247,11 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
         .equals("record.starts_at", STARTS_AT);
 
     app.halogen()
+        .tenant(&forge)
         .update_raw::<MeetupResource>(written.id, input("RustConf Hanoi", json!({ "keywords": [] })))
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", written.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", written.id));
     let cleared = Meetup::find_or_fail(written.id).await?;
     assert_eq!(cleared.keywords, None);
     assert_eq!(
@@ -254,9 +264,10 @@ async fn each_input_writes_its_column_and_the_edit_page_shows_it_back(app: Appli
 
 #[laravel::test]
 async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let saved = meetup("Rust Hanoi").await?;
-    let edit = app.halogen().edit_url::<MeetupResource>(saved.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<MeetupResource>(saved.id);
     let invalid = [
         (json!({ "kind": "party" }), "kind"),
         (json!({ "kind": null }), "kind"),
@@ -283,12 +294,14 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
         }
         let rejected = app
             .halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(saved.id, body)
             .acting_as_staff(&moderator)
             .submitted_from(&edit)
             .await;
         rejected.assert_redirect_back_with_errors(&[name]);
         app.halogen()
+            .tenant(&forge)
             .edit::<MeetupResource>(saved.id)
             .acting_as_staff(&moderator)
             .with_cookies_from(&rejected)
@@ -301,6 +314,7 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
     assert_eq!(unchanged.starts_at, saved.starts_at);
 
     app.halogen()
+        .tenant(&forge)
         .store::<MeetupResource>(FormData::new().set(Meetup::title, "No time"))
         .acting_as_staff(&moderator)
         .await
@@ -311,11 +325,13 @@ async fn each_input_rejects_what_its_column_doesnt_take(app: Application) -> lar
 
 #[laravel::test]
 async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let saved = meetup("Rust Hanoi").await?;
-    let edit = app.halogen().edit_url::<MeetupResource>(saved.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<MeetupResource>(saved.id);
     let update = |topics: serde_json::Value| {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(saved.id, input("Rust Hanoi", json!({ "topics": topics })))
             .acting_as_staff(&moderator)
             .submitted_from(&edit)
@@ -336,8 +352,10 @@ async fn a_meetup_has_a_few_topics_of_one_word_each(app: Application) -> laravel
 
 #[laravel::test]
 async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "In person",
             json!({ "online": false, "stream_url": "not a url", "stream_key": "live_123" }),
@@ -355,6 +373,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
     // Streams are HTTPS links, which the error names by their validation attribute.
     for stream_url in [json!(null), json!("http://example.com/live")] {
         app.halogen()
+            .tenant(&forge)
             .store_raw::<MeetupResource>(input("Online", json!({ "online": true, "stream_url": stream_url })))
             .acting_as_staff(&moderator)
             .header("accept", "application/json")
@@ -364,6 +383,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
     }
     let insecure = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "Online",
             json!({ "online": true, "stream_url": "http://example.com/live" }),
@@ -378,6 +398,7 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
     assert!(message.contains("stream address"), "{message}");
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "Online",
             json!({ "online": true, "stream_url": "https://live.theforge.example/rust", "stream_key": "live_123" }),
@@ -393,9 +414,11 @@ async fn a_group_that_its_condition_hides_writes_none_of_its_fields(app: Applica
 
 #[laravel::test]
 async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("At the loft", json!({ "venue_id": loft.id })))
         .acting_as_staff(&moderator)
         .await
@@ -403,6 +426,7 @@ async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> 
     assert_eq!(saved("At the loft").await?.venue_id, Some(loft.id));
 
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "On air",
             json!({ "online": true, "stream_url": "https://live.theforge.example/air", "venue_id": loft.id }),
@@ -416,6 +440,7 @@ async fn an_online_meetup_has_no_venue(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     for (price, invalid) in [
         (json!(null), "price"),
@@ -423,6 +448,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
         (json!(15_500), "price"),
     ] {
         app.halogen()
+            .tenant(&forge)
             .store_raw::<MeetupResource>(input("Workshop", json!({ "paid": true, "price": price })))
             .acting_as_staff(&moderator)
             .header("accept", "application/json")
@@ -431,6 +457,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
             .assert_invalid(&[invalid]);
     }
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Workshop", json!({ "paid": true, "price": 150_000 })))
         .acting_as_staff(&moderator)
         .await
@@ -439,6 +466,7 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
 
     // Free entry disables the price, which then sends nothing and writes nothing.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Social", json!({ "paid": false, "price": 150_000 })))
         .acting_as_staff(&moderator)
         .await
@@ -449,8 +477,10 @@ async fn a_price_is_only_for_paid_entry(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Crowded", json!({ "capacity": 40, "reserved_seats": 41 })))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -458,6 +488,7 @@ async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
         .assert_unprocessable()
         .assert_invalid(&["reserved_seats"]);
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Sponsored", json!({ "capacity": 40, "reserved_seats": 10 })))
         .acting_as_staff(&moderator)
         .await
@@ -467,6 +498,7 @@ async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
 
     // An unlimited meetup keeps no seats, so the field is hidden and not compared.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Open doors", json!({ "capacity": null, "reserved_seats": 10 })))
         .acting_as_staff(&moderator)
         .await
@@ -478,6 +510,7 @@ async fn sponsors_seats_fit_the_room(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let live = create!(Meetup::factory() {
         title: "Live",
@@ -489,6 +522,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(live.id)
         .acting_as_staff(&moderator)
         .await
@@ -498,7 +532,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
 
     // A blank key keeps the secret, and a filled one replaces it.
     let update = |stream_key: &'static str| {
-        app.halogen()
+        app.halogen().tenant(&forge)
             .update_raw::<MeetupResource>(
                 live.id,
                 input(
@@ -510,7 +544,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
     };
     update("")
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", live.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", live.id));
     assert_eq!(
         Meetup::find_or_fail(live.id).await?.stream_key.as_deref(),
         Some("live_secret")
@@ -519,7 +553,7 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
     let events = event::fake();
     update("live_rotated")
         .await
-        .assert_redirect_to(format!("/admin/meetups/{}/edit", live.id));
+        .assert_redirect_to(format!("/admin/forge/meetups/{}/edit", live.id));
     assert_eq!(
         Meetup::find_or_fail(live.id).await?.stream_key.as_deref(),
         Some("live_rotated")
@@ -536,35 +570,41 @@ async fn the_stream_key_never_reaches_the_browser(app: Application) -> laravel::
 
 #[laravel::test]
 async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let author = staff(Role::Author).await?;
     let saved = meetup("Rust Hanoi").await?;
-    let index = app.halogen().index_url::<MeetupResource>();
+    let index = app.halogen().tenant(&forge).index_url::<MeetupResource>();
     for reader in [&viewer, &author] {
         app.halogen()
+            .tenant(&forge)
             .index::<MeetupResource>()
             .acting_as_staff(reader)
             .await
             .assert_halogen()
             .assert_can_see_table_records([saved.id]);
         app.halogen()
+            .tenant(&forge)
             .create::<MeetupResource>()
             .acting_as_staff(reader)
             .await
             .assert_forbidden();
         app.halogen()
+            .tenant(&forge)
             .edit::<MeetupResource>(saved.id)
             .acting_as_staff(reader)
             .await
             .assert_forbidden();
         let refused = app
             .halogen()
+            .tenant(&forge)
             .update_raw::<MeetupResource>(saved.id, input("Theirs", json!({})))
             .acting_as_staff(reader)
             .from(&index)
             .await;
         refused.assert_redirect_to(&index);
         app.halogen()
+            .tenant(&forge)
             .index::<MeetupResource>()
             .acting_as_staff(reader)
             .with_cookies_from(&refused)
@@ -578,9 +618,11 @@ async fn the_community_team_organises_meetups_and_everyone_reads_them(app: Appli
 
 #[laravel::test]
 async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let off_step = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Rust Hanoi", json!({ "starts_at": "2027-03-04T11:20:00Z" })))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -593,6 +635,7 @@ async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Applica
 
     // Hanoi is seven hours ahead of UTC, so its quarter hours are UTC's too.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input(
             "Rust Hanoi",
             json!({ "starts_at": "2027-03-04T18:45:00+07:00", "ends_at": "2027-03-04T11:45:00Z" }),
@@ -605,6 +648,7 @@ async fn a_meetup_runs_on_the_quarter_hour_and_ends_after_it_starts(app: Applica
 
     let before = app
         .halogen()
+        .tenant(&forge)
         .store_raw::<MeetupResource>(input("Go Saigon", json!({ "ends_at": "2027-03-04T10:45:00Z" })))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")

@@ -11,6 +11,7 @@ pub mod routes;
 pub mod seeders;
 pub mod stores;
 pub mod testing;
+pub mod write;
 
 pub use app::{configure, create};
 

@@ -16,11 +16,11 @@ use laravel::testing::prelude::*;
 
 use crate::edit_of;
 use crate::support::ActingAsStaff;
-use crate::support::{Masthead, new_post, staff};
+use crate::support::{Masthead, forge, new_post, staff};
 
 /// Uploads `file` for the post form's `field` as `user`, in a session of its own.
 async fn upload(app: &Application, user: &User, field: &str, file: Attachment) -> TestResponse {
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", field)])
@@ -44,16 +44,25 @@ async fn waiting_uploads(local: &FakeDisk) -> laravel::Result<Vec<String>> {
 
 /// A post of `writer`'s whose licensed cover is at `cover`.
 async fn covered(writer: &User, title: &str, cover: &str) -> laravel::Result<Post> {
-    create!(Post::factory() { user: writer, title: title, cover: cover, cover_licensed: true }).await
+    let forge = forge().await?;
+    create!(Post::factory() { user: writer, title: title, cover: cover, cover_licensed: true })
+        .recycle(&forge)
+        .await
 }
 
 #[laravel::test]
 async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -76,6 +85,7 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
     assert_eq!(waiting_uploads(&local).await?.len(), 1, "the upload waits for a save");
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(
             new_post(&author, "Covered")
                 .set(Post::cover, &cover)
@@ -95,8 +105,13 @@ async fn a_cover_uploads_then_saves_on_the_disk(app: Application) -> laravel::Re
 
 #[laravel::test]
 async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
     local.put("covers/gone.png", "gone").await?;
     local.put("covers/kept.png", "kept").await?;
     let post = covered(&author, "Covered", "covers/gone.png").await?;
@@ -104,10 +119,11 @@ async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<
 
     // `after_delete` takes the cover off the private disk, and the post's alone.
     app.halogen()
+        .tenant(&forge)
         .call_action::<PostResource, DeleteAction>(post.id, ())
         .acting_as_staff(&author)
         .await
-        .assert_redirect_to("/admin/posts");
+        .assert_redirect_to("/admin/forge/posts");
     local.assert_missing("covers/gone.png").await;
     local.assert_exists("covers/kept.png").await;
     app.assert_database_has("posts", json!({ "id": other.id })).await;
@@ -116,13 +132,19 @@ async fn deleting_a_post_deletes_its_cover(app: Application) -> laravel::Result<
 
 #[laravel::test]
 async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
     local.put("covers/old.png", "old").await?;
     let post = covered(&author, "Covered", "covers/old.png").await?;
 
     // Keeping the stored path, with another change, keeps the file.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(
             post.id,
             edit_of(&post)
@@ -131,27 +153,29 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
         )
         .acting_as_staff(&author)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     local.assert_exists("covers/old.png").await;
 
     let uploaded = upload(&app, &author, "cover", cover_image("new.png")).await;
     let cover = token(&uploaded);
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, &cover))
         .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     let path = Post::find_or_fail(post.id).await?.cover.expect("a new cover");
     assert_ne!(path, "covers/old.png");
     local.assert_exists(&path).await;
     local.assert_missing("covers/old.png").await;
 
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, edit_of(&post).set(Post::cover, None))
         .acting_as_staff(&author)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     assert_eq!(Post::find_or_fail(post.id).await?.cover, None);
     local.assert_missing(&path).await;
     Ok(())
@@ -159,11 +183,14 @@ async fn a_new_cover_replaces_the_old_and_removing_it_deletes_it(app: Applicatio
 
 #[laravel::test]
 async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     local.put("covers/theirs.png", "theirs").await?;
     covered(&editor, "Theirs", "covers/theirs.png").await?;
-    let post = create!(Post::factory() { user: &editor, title: "Mine" }).await?;
+    let post = create!(Post::factory() { user: &editor, title: "Mine" })
+        .recycle(&forge)
+        .await?;
 
     for cover in [
         json!("covers/theirs.png"),
@@ -172,6 +199,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
         json!(7),
     ] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(
                 post.id,
                 json!({ "title": post.title, "cover": cover, "cover_licensed": true }),
@@ -182,6 +210,7 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
             .assert_unprocessable()
             .assert_invalid_messages(&[("cover", "The selected cover is invalid.")]);
         app.halogen()
+            .tenant(&forge)
             .store_raw::<PostResource>(
                 json!({ "user_id": editor.id, "title": "New", "cover": cover, "cover_licensed": true }),
             )
@@ -198,15 +227,23 @@ async fn a_save_takes_no_other_posts_path_and_no_forged_token(app: Application) 
 
 #[laravel::test]
 async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
-    let post = create!(Post::factory() { user: &author, title: "Mine" }).await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
+    let post = create!(Post::factory() { user: &author, title: "Mine" })
+        .recycle(&forge)
+        .await?;
     let with_cover = |cover: &str| FormData::new().set(Post::cover, cover).set(Post::cover_licensed, true);
 
     let uploaded = upload(&app, &author, "cover", cover_image("cover.png")).await;
     let cover = token(&uploaded);
     // Another session, such as another user's, can't submit it.
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, with_cover(&cover))
         .acting_as_staff(&author)
         .header("accept", "application/json")
@@ -215,6 +252,7 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
 
     app.travel(25.hours());
     app.halogen()
+        .tenant(&forge)
         .update::<PostResource>(post.id, with_cover(&cover))
         .acting_as_staff(&author)
         .with_cookies_from(&uploaded)
@@ -232,15 +270,19 @@ async fn a_token_is_good_only_in_its_session_for_a_day(app: Application) -> lara
 
 #[laravel::test]
 async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     // The save titled "Taken" finds the address taken once it wrote, after it copied the upload, and
     // rolls back.
-    create!(Post::factory() { user: &editor, title: "Taken" }).await?;
+    create!(Post::factory() { user: &editor, title: "Taken" })
+        .recycle(&forge)
+        .await?;
     let uploaded = upload(&app, &editor, "cover", cover_image("cover.png")).await;
     let cover = token(&uploaded);
     let save = |title: &str| {
         app.halogen()
+            .tenant(&forge)
             .store::<PostResource>(
                 new_post(&editor, title)
                     .set(Post::cover, &cover)
@@ -285,8 +327,13 @@ async fn saves_that_take_one_upload_side_by_side_store_a_copy_each(app: Applicat
 
 #[laravel::test]
 async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
 
     upload(&app, &author, "cover", Attachment::fake("cover.png", 4))
         .await
@@ -295,7 +342,7 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
     upload(&app, &author, "title", cover_image("cover.png"))
         .await
         .assert_not_found();
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", "cover")])
         .attach("file", cover_image("cover.png"))
@@ -306,8 +353,13 @@ async fn an_upload_passes_the_fields_rules(app: Application) -> laravel::Result<
 
 #[laravel::test]
 async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
 
     for (file, message) in [
         (
@@ -338,6 +390,7 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
         )
         .await?;
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(
             new_post(&author, "Covered")
                 .set(Post::cover, &cover)
@@ -356,13 +409,15 @@ async fn a_cover_too_narrow_or_off_its_shape_is_refused_at_upload_and_on_save(ap
 
 #[laravel::test]
 async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let editor = User::factory().create().await?;
+    let editor = User::factory().has(User::publications, &forge).create().await?;
     local.put("covers/private.png", "pixels").await?;
     let post = covered(&editor, "Covered", "covers/private.png").await?;
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&editor)
         .await
@@ -378,6 +433,7 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -396,12 +452,18 @@ async fn a_private_covers_preview_url_expires(app: Application) -> laravel::Resu
 
 #[laravel::test]
 async fn a_contributor_gets_no_preview_of_a_licensed_cover(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let contributor = User::factory().contributor().create().await?;
+    let contributor = User::factory()
+        .has(User::publications, &forge)
+        .contributor()
+        .create()
+        .await?;
     local.put("covers/private.png", "pixels").await?;
     let post = covered(&contributor, "Covered", "covers/private.png").await?;
 
     app.halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&contributor)
         .await
@@ -421,11 +483,17 @@ fn attached(html: &str) -> Vec<&str> {
 
 #[laravel::test]
 async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
-    let author = User::factory().author().create().await?;
+    let author = User::factory()
+        .has(User::publications, &forge)
+        .author()
+        .create()
+        .await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .create::<PostResource>()
         .acting_as_staff(&author)
         .await
@@ -437,7 +505,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 
     let uploaded = upload(&app, &author, "content", Attachment::fake_image("diagram.png", 64, 48)).await;
     let image = token(&uploaded);
-    app.halogen()
+    app.halogen().tenant(&forge)
         .store_raw::<PostResource>(json!({
             "user_id": author.id,
             "title": "Illustrated",
@@ -464,6 +532,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&author)
         .await
@@ -476,9 +545,12 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
     assert!(url.contains("signature="), "{url}");
 
     // Another post's image, or a forged ID, is refused; an image the content drops is deleted.
-    let other = create!(Post::factory() { user: &author, title: "Other" }).await?;
+    let other = create!(Post::factory() { user: &author, title: "Other" })
+        .recycle(&forge)
+        .await?;
     for id in [path, "forged"] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<PostResource>(
                 other.id,
                 json!({ "title": other.title, "content": format!(r#"<img data-id="{id}">"#) }),
@@ -490,10 +562,11 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
             .assert_invalid_messages(&[("content", "The selected content is invalid.")]);
     }
     app.halogen()
+        .tenant(&forge)
         .update_raw::<PostResource>(post.id, json!({ "title": post.title, "content": "<p>Gone</p>" }))
         .acting_as_staff(&author)
         .await
-        .assert_redirect_to(format!("/admin/posts/{}/edit", post.id));
+        .assert_redirect_to(format!("/admin/forge/posts/{}/edit", post.id));
     local.assert_missing(path).await;
     Ok(())
 }
@@ -501,7 +574,7 @@ async fn the_content_has_no_h1_and_keeps_its_images_private(app: Application) ->
 /// Uploads `file` for the post form's `field` as `user` on the edit page of the post `record`.
 async fn upload_for(app: &Application, user: &User, field: &str, record: i64, file: Attachment) -> TestResponse {
     let record = record.to_string();
-    app.post("/admin/uploads")
+    app.post("/admin/forge/uploads")
         .acting_as_staff(user)
         .header("accept", "application/json")
         .form([("resource", "posts"), ("field", field), ("record", &record)])
@@ -511,11 +584,16 @@ async fn upload_for(app: &Application, user: &User, field: &str, record: i64, fi
 
 #[laravel::test]
 async fn an_upload_needs_a_create_or_an_update_of_the_record_it_names(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
     let Masthead { author, viewer, .. } = Masthead::hire().await?;
-    let mine = create!(Post::factory() { user: &author, title: "Mine" }).await?;
+    let mine = create!(Post::factory() { user: &author, title: "Mine" })
+        .recycle(&forge)
+        .await?;
     let colleague = staff(Role::Author).await?;
-    let theirs = create!(Post::factory() { user: &colleague, title: "Theirs" }).await?;
+    let theirs = create!(Post::factory() { user: &colleague, title: "Theirs" })
+        .recycle(&forge)
+        .await?;
 
     // A viewer reads every post, and uploads neither a cover nor an image of its content.
     for field in ["cover", "content"] {
@@ -557,6 +635,7 @@ async fn a_writer_uploads_at_most_sixty_files_a_minute(app: Application) -> lara
 
 #[laravel::test]
 async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let local = storage::fake("local")?;
     let author = staff(Role::Author).await?;
     let first = upload(&app, &author, "cover", cover_image("cover.png")).await;
@@ -577,6 +656,7 @@ async fn uploads_that_no_save_took_count_against_the_quota(app: Application) -> 
 
     // A save takes an upload, which frees its bytes, and another writer has a quota of their own.
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(
             new_post(&author, "Covered")
                 .set(Post::cover, &cover)

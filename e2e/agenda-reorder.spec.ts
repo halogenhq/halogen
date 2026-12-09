@@ -5,7 +5,7 @@ import { expect, logIn, test } from './support';
 
 test("an agenda's slots reorder by keyboard alone, and the new order is announced", async ({ page }) => {
     await logIn(page, 'editor@example.com');
-    await page.goto('/admin/meetups/create');
+    await page.goto('/admin/forge/meetups/create');
     // The fieldset and the list inside it are both named after the field.
     const agenda = page.getByRole('group', { name: 'Agenda', exact: true }).first();
     const titles = agenda.getByRole('textbox', { name: /^Title/ });

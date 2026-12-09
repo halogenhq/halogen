@@ -21,7 +21,8 @@ impl Widget for PostsPerWeek {
             .and_then(|query| query.filters.get("mine"))
             .is_some_and(|mine| mine.is_on());
         let posts = posts.when(mine, |posts| posts.filter(Post::user_id.eq(context.user().id)));
-        let sections = Category::query()
+        let sections = context
+            .scope::<Category>(Category::query())
             .filter(Category::parent_id.is_null())
             .order_by(Category::name.asc())
             .get()

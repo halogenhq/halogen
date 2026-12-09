@@ -55,7 +55,8 @@ impl MediaFile {
 }
 
 /// The images of the `local` disk's `posts/` folder, which every member of staff who may open the
-/// library sees alike.
+/// library sees alike, under either title: the publisher's one photo desk keeps them for both, so the
+/// store reads no tenant, and an image that an article of either title shows stays.
 #[derive(Debug, Default)]
 pub struct MediaStore;
 

@@ -20,7 +20,7 @@ use laravel::time::{Timestamp, ToSpan, Weekday, civil};
 use serde_json::{Value, json};
 
 use crate::support::ActingAsStaff;
-use crate::support::{Queries, names, staff};
+use crate::support::{Queries, forge, names, staff};
 
 const WIDGETS: [&str; 6] = [
     "audience-overview",
@@ -33,7 +33,7 @@ const WIDGETS: [&str; 6] = [
 
 /// The panel's asset version, which a partial reload sends.
 async fn version(app: &Application, user: &User) -> String {
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(user)
         .await
         .assert_inertia()
@@ -46,7 +46,7 @@ async fn version(app: &Application, user: &User) -> String {
 /// deferred load, a poll or a forged request does.
 async fn reload(app: &Application, user: &User, query: &str, props: &str) -> TestResponse {
     let version = version(app, user).await;
-    app.get(format!("/admin?{query}"))
+    app.get(format!("/admin/forge?{query}"))
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Dashboard")
@@ -81,10 +81,11 @@ fn total(page: &AssertableHalogenPage, widget: &str) -> f64 {
 
 #[laravel::test]
 async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    Subscriber::factory().create().await?;
+    Subscriber::factory().recycle(&forge).create().await?;
 
-    let response = app.get("/admin").acting_as_staff(&admin).await;
+    let response = app.get("/admin/forge").acting_as_staff(&admin).await;
     let page = response.assert_ok().assert_halogen();
     page.component("Halogen/Dashboard")
         .equals("dashboard.title", "Dashboard")
@@ -128,15 +129,18 @@ async fn the_dashboard_lists_its_widgets_and_sends_the_overview_with_the_page(ap
 
 #[laravel::test]
 async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let author = staff(Role::Author).await?;
     for fee in [1_500_000, 2_000_000] {
-        create!(Post::factory().published() { user: &author, fee: fee }).await?;
+        create!(Post::factory().published() { user: &author, fee: fee })
+            .recycle(&forge)
+            .await?;
     }
     let queries = fee_queries();
 
     // Writers see no pay and no readers.
-    let page = app.get("/admin").acting_as_staff(&author).await.assert_halogen();
+    let page = app.get("/admin/forge").acting_as_staff(&author).await.assert_halogen();
     page.assert_widget_hidden::<WriterFees>()
         .assert_widget_hidden::<NewSubscribers>()
         .assert_widget_visible::<PostsByCategory>();
@@ -163,7 +167,7 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
     assert_eq!(queries.count(), 0);
 
     let fees = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
@@ -180,8 +184,9 @@ async fn a_widget_the_user_may_not_see_is_never_computed(app: Application) -> la
 
 #[laravel::test]
 async fn the_writers_fees_are_nothing_before_a_post_is_published(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    create!(Post::factory() { fee: 900_000 }).await?;
+    create!(Post::factory() { fee: 900_000 }).recycle(&forge).await?;
 
     reload(&app, &admin, "", "widget:writer-fees")
         .await
@@ -194,8 +199,11 @@ async fn the_writers_fees_are_nothing_before_a_post_is_published(app: Applicatio
 
 #[laravel::test]
 async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
-    create!(Post::factory().published() { user: &admin }).await?;
+    create!(Post::factory().published() { user: &admin })
+        .recycle(&forge)
+        .await?;
     // The pending comments' table is gone.
     laravel::db::default_connection()?.schema().drop("comments").await?;
 
@@ -214,9 +222,10 @@ async fn a_widget_that_fails_is_rescued_while_the_others_load(app: Application) 
 
 #[laravel::test]
 async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let moderator = staff(Role::Moderator).await?;
-    Subscriber::factory().count(2).create().await?;
+    Subscriber::factory().count(2).recycle(&forge).create().await?;
     let chart = |user| reload(&app, user, "", "widget:new-subscribers");
 
     let page = chart(&admin).await.assert_halogen();
@@ -224,7 +233,7 @@ async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> 
         .has_count("widget:new-subscribers.labels", 30);
     assert_eq!(total(&page, "new-subscribers"), 2.0);
 
-    Subscriber::factory().create().await?;
+    Subscriber::factory().recycle(&forge).create().await?;
     // The chart is cached for ten minutes, for each user.
     assert_eq!(total(&chart(&admin).await.assert_halogen(), "new-subscribers"), 2.0);
     assert_eq!(total(&chart(&moderator).await.assert_halogen(), "new-subscribers"), 3.0);
@@ -233,8 +242,10 @@ async fn the_new_subscribers_chart_is_cached_for_each_user(app: Application) -> 
 
 #[laravel::test]
 async fn the_filters_are_validated_before_any_widget_reads_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let news = create!(Category {
+        publication: &forge,
         name: "News",
         slug: "news"
     })
@@ -242,8 +253,12 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
     let at = |day: civil::Date| -> laravel::Result<Timestamp> { Ok(day.at(12, 0, 0, 0).in_tz("UTC")?.timestamp()) };
     let (from, to) = (civil::date(2026, 10, 1), civil::date(2026, 10, 7));
     for published_at in [at(civil::date(2026, 10, 3))?, at(civil::date(2026, 11, 3))?] {
-        create!(Post::factory().published() { category_id: news.id, published_at: published_at }).await?;
-        create!(Subscriber::factory() { created_at: published_at }).await?;
+        create!(Post::factory().published() { category_id: news.id, published_at: published_at })
+            .recycle(&forge)
+            .await?;
+        create!(Subscriber::factory() { created_at: published_at })
+            .recycle(&forge)
+            .await?;
     }
     let props = "widget:new-subscribers,widget:posts-by-category,filters,filterErrors";
 
@@ -275,12 +290,17 @@ async fn the_filters_are_validated_before_any_widget_reads_them(app: Application
 
 #[laravel::test]
 async fn the_pending_comments_page_under_their_own_name(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
-    let post = Post::factory().published().create().await?;
+    let post = Post::factory().published().recycle(&forge).create().await?;
     for _ in 0..11 {
-        create!(Comment::factory().status(CommentStatus::Pending) { post: &post }).await?;
+        create!(Comment::factory().status(CommentStatus::Pending) { post: &post })
+            .recycle(&forge)
+            .await?;
     }
-    create!(Comment::factory().status(CommentStatus::Approved) { post: &post }).await?;
+    create!(Comment::factory().status(CommentStatus::Approved) { post: &post })
+        .recycle(&forge)
+        .await?;
 
     // The page's own `sort` isn't the widget's. The widget pages as the moderation queue's table does,
     // by cursor, under its own name in the query string.
@@ -348,7 +368,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
         .expect("the link to the Calendar")
         .to_owned();
     assert!(
-        calendar.starts_with("http://localhost/admin/calendar?month="),
+        calendar.starts_with("http://localhost/admin/forge/calendar?month="),
         "{calendar}"
     );
     Ok(())
@@ -356,6 +376,7 @@ async fn the_next_meetup_shows_with_its_venues_place(app: Application) -> larave
 
 #[laravel::test]
 async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     for time in [
         "2026-11-29T08:00:00Z",
         "2026-11-30T23:59:59Z",
@@ -365,7 +386,9 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
         "2027-01-15T10:00:00Z",
     ] {
         let created_at: Timestamp = time.parse()?;
-        create!(Subscriber::factory() { created_at: created_at }).await?;
+        create!(Subscriber::factory() { created_at: created_at })
+            .recycle(&forge)
+            .await?;
     }
     let trend = async |trend: Trend<Subscriber>| -> laravel::Result<Vec<(String, f64)>> {
         Ok(trend
@@ -457,24 +480,32 @@ async fn a_trend_buckets_rows_by_their_calendar_date(_app: Application) -> larav
 
 #[laravel::test]
 async fn the_posts_by_section_are_counted_in_one_grouped_query(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let news = create!(Category {
+        publication: &forge,
         name: "News",
         slug: "news"
     })
     .await?;
     let guides = create!(Category {
+        publication: &forge,
         name: "Guides",
         slug: "guides"
     })
     .await?;
     for section in [&news, &news, &guides] {
-        create!(Post::factory().published() { category_id: section.id }).await?;
+        create!(Post::factory().published() { category_id: section.id })
+            .recycle(&forge)
+            .await?;
     }
-    create!(Post::factory() { category_id: guides.id }).await?;
-    Post::factory().published().create().await?;
+    create!(Post::factory() { category_id: guides.id })
+        .recycle(&forge)
+        .await?;
+    Post::factory().published().recycle(&forge).create().await?;
     let grouped = Queries::matching(|sql| names(sql, "posts") && sql.contains(" group by "));
-    let posts = Queries::matching(|sql| names(sql, "posts"));
+    // The Comments badge of the visit that the reload starts from reads the comments of The Forge's posts.
+    let posts = Queries::matching(|sql| names(sql, "posts") && !names(sql, "comments"));
 
     reload(&app, &admin, "", "widget:posts-by-category")
         .await
@@ -488,8 +519,11 @@ async fn the_posts_by_section_are_counted_in_one_grouped_query(app: Application)
 
 #[laravel::test]
 async fn a_stat_adds_up_a_column(_app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     for (fee, reading_time) in [(Some(1_050_000), Some(4)), (Some(200_000), Some(7)), (None, None)] {
-        create!(Post::factory() { fee: fee, reading_time: reading_time }).await?;
+        create!(Post::factory() { fee: fee, reading_time: reading_time })
+            .recycle(&forge)
+            .await?;
     }
 
     let value = |stat: Stat| serde_json::to_value(stat).map(|stat| stat["value"].clone());
@@ -514,21 +548,32 @@ async fn a_stat_adds_up_a_column(_app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    Subscriber::factory().create().await?;
-    create!(Subscriber::factory() { status: SubscriberStatus::Unsubscribed }).await?;
-    Comment::factory().status(CommentStatus::Pending).create().await?;
-    Comment::factory().status(CommentStatus::Spam).create().await?;
+    Subscriber::factory().recycle(&forge).create().await?;
+    create!(Subscriber::factory() { status: SubscriberStatus::Unsubscribed })
+        .recycle(&forge)
+        .await?;
+    Comment::factory()
+        .status(CommentStatus::Pending)
+        .recycle(&forge)
+        .create()
+        .await?;
+    Comment::factory()
+        .status(CommentStatus::Spam)
+        .recycle(&forge)
+        .create()
+        .await?;
     Meetup::factory().create().await?;
     create!(Meetup::factory() { starts_at: Timestamp::now() - (24).hours() }).await?;
 
-    let page = app.get("/admin").acting_as_staff(&editor).await.assert_halogen();
+    let page = app.get("/admin/forge").acting_as_staff(&editor).await.assert_halogen();
     page.equals("widget:audience-overview.stats.0.value", 1)
         .has_count("widget:audience-overview.stats.0.chart", 30)
         .equals("widget:audience-overview.stats.1.value", 1)
         .equals(
             "widget:audience-overview.stats.1.url",
-            "http://localhost/admin/comments?filter%5Btab%5D=pending",
+            "http://localhost/admin/forge/comments?filter%5Btab%5D=pending",
         )
         .equals("widget:audience-overview.stats.2.value", 1);
     Ok(())
@@ -536,6 +581,7 @@ async fn the_overview_counts_the_readers_comments_and_meetups_ahead(app: Applica
 
 #[laravel::test]
 async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let days_ago = |days: i64| Timestamp::now() - (days * 24).hours();
     for created_at in [
@@ -546,10 +592,12 @@ async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Appli
         days_ago(45),
         days_ago(90),
     ] {
-        create!(Subscriber::factory() { created_at: created_at }).await?;
+        create!(Subscriber::factory() { created_at: created_at })
+            .recycle(&forge)
+            .await?;
     }
 
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
@@ -564,9 +612,14 @@ async fn the_new_subscribers_are_compared_with_the_thirty_days_before(app: Appli
 
 #[laravel::test]
 async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
-    let comment = Comment::factory().status(CommentStatus::Pending).create().await?;
+    let comment = Comment::factory()
+        .status(CommentStatus::Pending)
+        .recycle(&forge)
+        .create()
+        .await?;
     let state = format!("widget:pending-comments.recordActions.{}.approve", comment.id);
 
     // The widget offers the queue's row actions, each in the state that the queue gives it.
@@ -585,16 +638,18 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
 
     // It runs through the queue's own action, under the action's authorization.
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
         .acting_as_staff(&author)
-        .from("/admin")
+        .from("/admin/forge")
         .await
         .assert_forbidden();
     assert_eq!(Comment::find_or_fail(comment.id).await?.status, CommentStatus::Pending);
     app.halogen()
+        .tenant(&forge)
         .call_action::<CommentResource, Approve>(comment.id, ())
         .acting_as_staff(&moderator)
-        .from("/admin")
+        .from("/admin/forge")
         .follow_redirects()
         .await
         .assert_halogen()
@@ -607,41 +662,50 @@ async fn approving_from_the_dashboard_is_authorized_as_the_row_action_is(app: Ap
 async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_may_list(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let admin = staff(Role::Admin).await?;
     let contributor = staff(Role::Contributor).await?;
     let news = create!(Category {
+        publication: &forge,
         name: "News",
         slug: "news"
     })
     .await?;
     let rust = create!(Category {
+        publication: &forge,
         name: "Rust",
         slug: "rust",
         parent_id: news.id
     })
     .await?;
     let go = create!(Category {
+        publication: &forge,
         name: "Go",
         slug: "go",
         parent_id: news.id
     })
     .await?;
     let reviews = create!(Category {
+        publication: &forge,
         name: "Reviews",
         slug: "reviews"
     })
     .await?;
     for subcategory in [rust.id, rust.id, go.id] {
-        create!(Post::factory().published() { category_id: news.id, subcategory_id: subcategory }).await?;
+        create!(Post::factory().published() { category_id: news.id, subcategory_id: subcategory })
+            .recycle(&forge)
+            .await?;
     }
-    create!(Post::factory().published() { category_id: reviews.id }).await?;
+    create!(Post::factory().published() { category_id: reviews.id })
+        .recycle(&forge)
+        .await?;
     let props = "dashboard,widget:posts-by-category,filters,filterErrors";
 
     // The section sits beside the days, and the chart splits the chosen one into its subsections.
     let page = reload(&app, &admin, &format!("filters[category_id]={}", news.id), props)
         .await
         .assert_halogen();
-    page.equals("dashboard.url", "/admin")
+    page.equals("dashboard.url", "/admin/forge")
         .equals("dashboard.persistFilters", true)
         .equals("dashboard.filters.components.1.component", "Select")
         .equals("dashboard.filters.components.1.name", "category_id")
@@ -651,7 +715,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .equals("widget:posts-by-category.labels", json!(["Go", "Rust"]))
         .equals("widget:posts-by-category.datasets.0.data", json!([1.0, 2.0]));
     // The page names the chosen section, whose label the select shows before its options load.
-    app.get(format!("/admin?filters[category_id]={}", news.id))
+    app.get(format!("/admin/forge?filters[category_id]={}", news.id))
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
@@ -667,6 +731,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
     // The dashboard serves the select's options itself, under the sections' resource's policy.
     let options: Value = app
         .halogen()
+        .tenant(&forge)
         .search("Rev")
         .page_options::<AdminDashboard>("category_id")
         .acting_as_staff(&admin)
@@ -678,6 +743,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         json!([{ "value": reviews.id.to_string(), "label": "Reviews" }])
     );
     app.halogen()
+        .tenant(&forge)
         .page_options::<AdminDashboard>("category_id")
         .acting_as_staff(&contributor)
         .await
@@ -689,6 +755,7 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
         .missing("dashboard.filters.components.1")
         .missing("filters.category_id");
     app.halogen()
+        .tenant(&forge)
         .page_options::<AdminDashboard>("title")
         .acting_as_staff(&admin)
         .await
@@ -698,14 +765,24 @@ async fn the_section_filter_counts_its_subsections_among_the_sections_the_user_m
 
 #[laravel::test]
 async fn the_audience_dashboard_is_the_community_teams(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
-    Subscriber::factory().status(SubscriberStatus::Bounced).create().await?;
-    Subscriber::factory().status(SubscriberStatus::Bounced).create().await?;
-    let reader = Subscriber::factory().create().await?;
+    Subscriber::factory()
+        .status(SubscriberStatus::Bounced)
+        .recycle(&forge)
+        .create()
+        .await?;
+    Subscriber::factory()
+        .status(SubscriberStatus::Bounced)
+        .recycle(&forge)
+        .create()
+        .await?;
+    let reader = Subscriber::factory().recycle(&forge).create().await?;
 
     let page = app
         .halogen()
+        .tenant(&forge)
         .page::<AudienceDashboard>()
         .acting_as_staff(&moderator)
         .await
@@ -713,7 +790,7 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .assert_halogen();
     page.component("Halogen/Dashboard")
         .equals("dashboard.title", "Audience")
-        .equals("dashboard.url", "/admin/audience")
+        .equals("dashboard.url", "/admin/forge/audience")
         .equals("dashboard.filtersInModal", true)
         .missing("dashboard.persistFilters")
         .equals("dashboard.filters.components.0.component", "DateRangePicker")
@@ -723,23 +800,25 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
         .assert_page_action_visible::<RemoveBouncedReaders>();
     assert_eq!(widget_names(&page), ["new-subscribers", "pending-comments"]);
     let navigation = page.prop("panel.navigation").unwrap().to_string();
-    assert!(navigation.contains(r#""url":"/admin/audience""#), "{navigation}");
+    assert!(navigation.contains(r#""url":"/admin/forge/audience""#), "{navigation}");
 
     // Readers' addresses are private: a writer neither opens the dashboard nor finds it in the sidebar.
     app.halogen()
+        .tenant(&forge)
         .page::<AudienceDashboard>()
         .acting_as_staff(&author)
         .await
         .assert_forbidden();
-    let sidebar = app.get("/admin").acting_as_staff(&author).await.assert_halogen();
+    let sidebar = app.get("/admin/forge").acting_as_staff(&author).await.assert_halogen();
     assert!(
         !sidebar
             .prop("panel.navigation")
             .unwrap()
             .to_string()
-            .contains("/admin/audience")
+            .contains("/admin/forge/audience")
     );
     app.halogen()
+        .tenant(&forge)
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
         .acting_as_staff(&author)
         .await
@@ -747,9 +826,10 @@ async fn the_audience_dashboard_is_the_community_teams(app: Application) -> lara
 
     // The header's action clears the bounced readers out of the mailing list.
     app.halogen()
+        .tenant(&forge)
         .call_page_action::<AudienceDashboard, RemoveBouncedReaders>(())
         .acting_as_staff(&moderator)
-        .from("/admin/audience")
+        .from("/admin/forge/audience")
         .follow_redirects()
         .await
         .assert_halogen()

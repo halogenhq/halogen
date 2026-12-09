@@ -12,6 +12,7 @@ use crate::models::{Post, Redirect, RedirectPolicy, RedirectStatus};
 #[halogen::resource(
     model = Redirect,
     policy = RedirectPolicy,
+    without_tenant_scope,
     navigation_icon = Icon::ArrowRightLeft,
     cluster = WebsiteCluster,
     record_title_attribute = Redirect::from_path

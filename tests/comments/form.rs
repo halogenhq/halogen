@@ -3,7 +3,7 @@
 //! change.
 
 use app::admin::resources::CommentResource;
-use app::models::{Comment, Role};
+use app::models::{Comment, Role, User};
 use halogen::testing::prelude::*;
 use laravel::http::client::Attachment;
 use laravel::model::create;
@@ -11,16 +11,18 @@ use laravel::storage;
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, staff};
+use crate::support::{draft, forge, staff};
 
 #[laravel::test]
 async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     let body = "Try this:\n\n```rust\nfn main() {}\n```\n\n<b onclick=\"steal()\">Thanks</b>";
 
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<CommentResource>()
         .acting_as_staff(&moderator)
         .await
@@ -53,6 +55,7 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
         })
     };
     app.halogen()
+        .tenant(&forge)
         .store_raw::<CommentResource>(input(body.to_owned()))
         .acting_as_staff(&moderator)
         .await
@@ -63,6 +66,7 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
     assert_eq!(saved.body, body);
 
     app.halogen()
+        .tenant(&forge)
         .update_raw::<CommentResource>(saved.id, input("x".repeat(10_001)))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -74,12 +78,16 @@ async fn markdown_is_stored_as_written_since_it_is_sanitized_when_rendered(app: 
 
 #[laravel::test]
 async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
-    let comment = create!(Comment::factory() { post: &post, ip_address: "203.0.113.7" }).await?;
+    let comment = create!(Comment::factory() { post: &post, ip_address: "203.0.113.7" })
+        .recycle(&forge)
+        .await?;
 
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<CommentResource>(comment.id)
         .acting_as_staff(&moderator)
         .await
@@ -101,6 +109,7 @@ async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> larav
         })
     };
     app.halogen()
+        .tenant(&forge)
         .update_raw::<CommentResource>(comment.id, input("not-an-email"))
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -108,10 +117,11 @@ async fn the_ip_address_is_read_and_the_email_checked(app: Application) -> larav
         .assert_unprocessable()
         .assert_invalid(&["author_email"]);
     app.halogen()
+        .tenant(&forge)
         .update_raw::<CommentResource>(comment.id, input("ada@example.com"))
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/comments/{}/edit", comment.id));
+        .assert_redirect_to(format!("/admin/forge/comments/{}/edit", comment.id));
     let saved = Comment::find_or_fail(comment.id).await?;
     assert_eq!(saved.author_email, "ada@example.com");
     assert_eq!(saved.ip_address.as_deref(), Some("203.0.113.7"));
@@ -123,9 +133,13 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Ownership in practice").await?;
 
-    let url = CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id))?;
+    let url = app
+        .halogen::<User>()
+        .tenant(&forge().await?)
+        .scope(async || CommentResource::create_url_with(|data| data.set(Comment::post_id, post.id)))
+        .await?;
     assert!(
-        url.ends_with(&format!("/admin/comments/create?fill%5Bpost_id%5D={}", post.id)),
+        url.ends_with(&format!("/admin/forge/comments/create?fill%5Bpost_id%5D={}", post.id)),
         "{url}"
     );
     let page = app.get(&url).acting_as_staff(&moderator).await;
@@ -139,13 +153,14 @@ async fn a_comment_added_from_a_post_starts_on_that_post(app: Application) -> la
 async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_disk_is_taken(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let public = storage::fake("public")?;
     let moderator = staff(Role::Moderator).await?;
     let post = draft(&staff(Role::Author).await?, "Rust 2027").await?;
     public.put("comments/other.png", "png").await?;
 
     let upload = app
-        .post("/admin/uploads")
+        .post("/admin/forge/uploads")
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
         .form([("resource", "comments"), ("field", "body")])
@@ -164,6 +179,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
         })
     };
     app.halogen()
+        .tenant(&forge)
         .store_raw::<CommentResource>(input(format!(
             "It fails here:\n\n![error.png]({token})\n\n![their logo](https://example.com/logo.png)"
         )))
@@ -197,6 +213,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
     let base = &url[..url.len() - path.len()];
     for foreign in [format!("{base}comments/other.png"), format!("{}x", token)] {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<CommentResource>(saved.id, input(format!("![error.png]({url}) ![x]({foreign})")))
             .acting_as_staff(&moderator)
             .header("accept", "application/json")
@@ -208,6 +225,7 @@ async fn a_screenshot_is_attached_on_the_public_disk_and_no_other_image_on_the_d
 
     // An image the text no longer holds leaves the disk once the save commits.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<CommentResource>(saved.id, input("Fixed it myself.".to_owned()))
         .acting_as_staff(&moderator)
         .await

@@ -24,8 +24,8 @@ use laravel::url;
 use serde_json::{Value, json};
 
 use crate::error_names;
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 /// A save's input of a venue in Hanoi called `name`, with `fields` besides.
 fn venue_input(name: &str, fields: Value) -> Value {
@@ -50,9 +50,11 @@ async fn saved(name: &str) -> laravel::Result<Venue> {
 
 #[laravel::test]
 async fn a_host_field_receives_its_typed_props(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<VenueResource>()
         .acting_as_staff(&moderator)
         .await
@@ -75,9 +77,11 @@ fn address() -> FormData<Venue> {
 
 #[laravel::test]
 async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<VenueResource>()
         .acting_as_staff(&moderator)
         .await
@@ -96,6 +100,7 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
         json!([{ "lat": "21.0245", "lon": "105.8532", "display_name": "12 Hàng Bài, Hoàn Kiếm, Hà Nội" }]),
     );
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .acting_as_staff(&moderator)
         .await
@@ -117,11 +122,13 @@ async fn locate_on_map_pins_the_address_that_openstreetmap_finds(app: Applicatio
 
 #[laravel::test]
 async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let venue = create!(Venue::factory() { location: Some(json!({ "lat": 21.0, "lng": 105.8 })) }).await?;
 
     let http = client::fake().with("nominatim.openstreetmap.org/*", json!([]));
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .record(venue.id)
         .acting_as_staff(&moderator)
@@ -130,6 +137,7 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
         .assert_json_path("notification.status", "warning");
 
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<VenueResource, LocateOnMap>(FormData::new().set(Venue::city, "Hanoi"))
         .acting_as_staff(&moderator)
         .await
@@ -137,6 +145,7 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
     http.assert_sent_count(1);
 
     app.halogen()
+        .tenant(&forge)
         .call_form_action::<VenueResource, LocateOnMap>(address())
         .acting_as_staff(&staff(Role::Viewer).await?)
         .await
@@ -147,10 +156,12 @@ async fn locate_on_map_leaves_the_pin_when_openstreetmap_finds_nothing(app: Appl
 
 #[laravel::test]
 async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let location = json!({ "lat": 10.7731, "lng": 106.7009 });
 
     app.halogen()
+        .tenant(&forge)
         .store::<VenueResource>(
             FormData::new()
                 .set(Venue::name, "Saigon Assembly Hall")
@@ -167,6 +178,7 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
     assert_eq!(hall.location, Some(location.clone()));
 
     app.halogen()
+        .tenant(&forge)
         .edit::<VenueResource>(hall.id)
         .acting_as_staff(&moderator)
         .await
@@ -175,25 +187,28 @@ async fn a_host_field_round_trips_its_value(app: Application) -> laravel::Result
 
     // Clearing the picker stores no location.
     app.halogen()
+        .tenant(&forge)
         .update_raw::<VenueResource>(
             hall.id,
             venue_input("Saigon Assembly Hall", json!({ "location": null })),
         )
         .acting_as_staff(&moderator)
         .await
-        .assert_redirect_to(format!("/admin/venues/{}/edit", hall.id));
+        .assert_redirect_to(format!("/admin/forge/venues/{}/edit", hall.id));
     assert_eq!(Venue::find_or_fail(hall.id).await?.location, None);
     Ok(())
 }
 
 #[laravel::test]
 async fn the_list_and_the_view_page_show_the_location_with_host_components(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let location = json!({ "lat": 21.0245, "lng": 105.8532 });
     let loft = create!(Venue::factory() { name: "The Forge Loft", location: Some(location.clone()) }).await?;
 
     let index = app
         .halogen()
+        .tenant(&forge)
         .index::<VenueResource>()
         .acting_as_staff(&viewer)
         .await
@@ -211,6 +226,7 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
 
     let show = app
         .halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&viewer)
         .await
@@ -227,8 +243,10 @@ async fn the_list_and_the_view_page_show_the_location_with_host_components(app: 
 
 #[laravel::test]
 async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     app.halogen()
+        .tenant(&forge)
         .store_raw::<VenueResource>(venue_input(
             "The Forge Loft",
             json!({
@@ -253,7 +271,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
         ])
     );
 
-    let edit = app.halogen().edit_url::<VenueResource>(loft.id);
+    let edit = app.halogen().tenant(&forge).edit_url::<VenueResource>(loft.id);
     let invalid = [
         (json!({ "postal_code": "10000" }), "postal_code"),
         (json!({ "postal_code": "10000a" }), "postal_code"),
@@ -266,6 +284,7 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
     ];
     for (fields, name) in invalid {
         app.halogen()
+            .tenant(&forge)
             .update_raw::<VenueResource>(loft.id, venue_input("The Forge Loft", fields))
             .acting_as_staff(&moderator)
             .submitted_from(&edit)
@@ -278,9 +297,11 @@ async fn the_venue_form_writes_its_logistics(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let create = app
         .halogen()
+        .tenant(&forge)
         .create::<VenueResource>()
         .acting_as_staff(&moderator)
         .await
@@ -304,6 +325,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
 
     // The suggestions only help: a city the list doesn't hold is saved as typed.
     app.halogen()
+        .tenant(&forge)
         .store_raw::<VenueResource>(venue_input("Hue Hall", json!({ "city": "Huế" })))
         .acting_as_staff(&moderator)
         .await
@@ -314,6 +336,7 @@ async fn the_venue_form_suggests_the_cities_and_names_its_amenities_by_icon(app:
 
 #[laravel::test]
 async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() {
         name: "The Forge Loft",
@@ -325,6 +348,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
 
     let show = app
         .halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&moderator)
         .await
@@ -358,6 +382,7 @@ async fn the_view_page_shows_the_logistics_and_the_meetups_held_there(app: Appli
 
     // The door code and the Wi-Fi stay with the community team: a board member reads the rest.
     app.halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&staff(Role::Viewer).await?)
         .await
@@ -378,10 +403,12 @@ fn night(title: &str, starts_at: &str, ends_at: &str) -> ScheduleMeetupInput {
 
 #[laravel::test]
 async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft", capacity: 60 }).await?;
 
     app.halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&moderator)
         .await
@@ -395,6 +422,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
     // The night ends after it starts.
     let refused = app
         .halogen()
+        .tenant(&forge)
         .call_action::<VenueResource, ScheduleMeetup>(
             loft.id,
             night("Async Rust workshop", "2027-03-04T12:00:00Z", "2027-03-04T11:00:00Z"),
@@ -407,6 +435,7 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
 
     let scheduled = app
         .halogen()
+        .tenant(&forge)
         .call_action::<VenueResource, ScheduleMeetup>(
             loft.id,
             night("Async Rust workshop", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
@@ -416,13 +445,14 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
     let meetup = Meetup::first_where(Meetup::title.eq("Async Rust workshop"))
         .await?
         .expect("the meetup");
-    scheduled.assert_redirect_to(app.halogen().edit_url::<MeetupResource>(meetup.id));
+    scheduled.assert_redirect_to(app.halogen().tenant(&forge).edit_url::<MeetupResource>(meetup.id));
     assert_eq!(
         (meetup.venue_id, meetup.kind, meetup.capacity),
         (Some(loft.id), MeetupKind::Workshop, Some(60))
     );
     assert_eq!(meetup.starts_at, "2027-03-04T11:00:00Z".parse::<Timestamp>()?);
     app.halogen()
+        .tenant(&forge)
         .edit::<MeetupResource>(meetup.id)
         .acting_as_staff(&moderator)
         .with_cookies_from(&scheduled)
@@ -434,15 +464,18 @@ async fn schedule_a_meetup_plans_a_night_at_the_venue_in_two_steps(app: Applicat
 
 #[laravel::test]
 async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     app.halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .assert_header_action_hidden::<ScheduleMeetup>();
     app.halogen()
+        .tenant(&forge)
         .call_action::<VenueResource, ScheduleMeetup>(
             loft.id,
             night("Rust night", "2027-03-04T11:00:00Z", "2027-03-04T13:00:00Z"),
@@ -456,7 +489,7 @@ async fn only_the_community_team_schedules_a_meetup(app: Application) -> laravel
 
 /// The Inertia version of the panel's pages.
 async fn version(app: &Application, user: &User) -> String {
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(user)
         .await
         .assert_halogen()
@@ -468,8 +501,9 @@ async fn version(app: &Application, user: &User) -> String {
 /// Reloads the venue's View page for the props named in `props` alone, as a widget's deferred load
 /// does.
 async fn reload_view(app: &Application, user: &User, venue: &Venue, props: &str) -> TestResponse {
+    let forge = forge().await.expect("The Forge");
     let version = version(app, user).await;
-    app.get(app.halogen::<User>().show_url::<VenueResource>(venue.id))
+    app.get(app.halogen::<User>().tenant(&forge).show_url::<VenueResource>(venue.id))
         .header("x-inertia", "true")
         .header("x-inertia-version", version)
         .header("x-inertia-partial-component", "Halogen/Resources/View")
@@ -480,6 +514,7 @@ async fn reload_view(app: &Application, user: &User, venue: &Venue, props: &str)
 
 #[laravel::test]
 async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     let elsewhere = create!(Venue::factory() { name: "Han River Studio" }).await?;
@@ -490,6 +525,7 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
     create!(Meetup::factory() { venue: &elsewhere, starts_at: past(), capacity: 40, reserved_seats: 8 }).await?;
 
     app.halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&viewer)
         .await
@@ -498,12 +534,14 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
         .missing("widget:venue-activity");
     // The venue's activity is about the venue, under its View page alone.
     app.halogen()
+        .tenant(&forge)
         .index::<VenueResource>()
         .acting_as_staff(&viewer)
         .await
         .assert_halogen()
         .equals("footerWidgets", json!([]));
     app.halogen()
+        .tenant(&forge)
         .edit::<VenueResource>(loft.id)
         .acting_as_staff(&staff(Role::Moderator).await?)
         .await
@@ -521,6 +559,7 @@ async fn the_footer_widget_counts_the_meetups_held_and_the_seats_reserved(app: A
 
 #[laravel::test]
 async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let moderator = staff(Role::Moderator).await?;
     let studio = create!(Venue::factory() { name: "Han River Studio" }).await?;
@@ -535,7 +574,7 @@ async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) ->
         .equals("widget:venue-activity.emptyState.action.label", "Plan a meetup")
         .equals(
             "widget:venue-activity.emptyState.action.url",
-            url::to(&app.halogen::<User>().create_url::<MeetupResource>()),
+            url::to(&app.halogen::<User>().tenant(&forge).create_url::<MeetupResource>()),
         );
     // Only the community team plans meetups.
     reload_view(&app, &viewer, &studio, "widget:venue-activity")
@@ -550,6 +589,7 @@ async fn a_venue_that_has_held_no_meetup_offers_to_plan_one(app: Application) ->
 async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_page(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
     let held = create!(Meetup::factory() { title: "Rust night", venue: &loft }).await?;
@@ -558,6 +598,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
     // A venue's page is about its meetups: their table comes with it, without a tab's request.
     let show = app
         .halogen()
+        .tenant(&forge)
         .show::<VenueResource>(loft.id)
         .acting_as_staff(&moderator)
         .await
@@ -580,6 +621,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
     );
     let edit = app
         .halogen()
+        .tenant(&forge)
         .edit::<VenueResource>(loft.id)
         .acting_as_staff(&moderator)
         .await
@@ -590,6 +632,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
     // A meetup booked from the venue's edit page takes place there.
     let meetups = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<VenueResource, MeetupsRelationManager>(loft.id);
     meetups
         .store(
@@ -611,6 +654,7 @@ async fn the_meetups_manager_comes_with_the_page_and_is_read_only_on_the_view_pa
 
 #[laravel::test]
 async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
     let loft = create!(Venue::factory() { name: "The Forge Loft" }).await?;
@@ -623,6 +667,7 @@ async fn the_community_team_cancels_a_meetup_from_its_venue_in_a_slide_over(app:
     .await?;
     let meetups = app
         .halogen::<User>()
+        .tenant(&forge)
         .relation_manager::<VenueResource, MeetupsRelationManager>(loft.id);
 
     // The row's Cancel meetup opens a slide-over, on the meetups that haven't started.

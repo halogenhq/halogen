@@ -31,7 +31,7 @@ impl Widget for AudienceGrowth {
 
     async fn content(context: &Context<'_, Self>) -> laravel::Result<ChartWidget> {
         let period = context.chart_filter::<GrowthPeriod>();
-        let subscribers = Trend::count(Subscriber::query(), Subscriber::created_at);
+        let subscribers = Trend::count(context.scope::<Subscriber>(Subscriber::query()), Subscriber::created_at);
         let buckets = match period {
             GrowthPeriod::LastYear => subscribers.per(Interval::Month).last(12),
             GrowthPeriod::Yearly => subscribers.per(Interval::Year).last(10),

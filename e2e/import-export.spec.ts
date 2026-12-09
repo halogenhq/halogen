@@ -28,12 +28,12 @@ test('a partner feed is imported as syndicated posts, filed under their original
     const page = await newPage(browser);
     const title = `Syndicated ${run}`;
     const url = `https://partner.example/${run}`;
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByRole('button', { name: 'Import', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Import Posts' });
     await expect(dialog.getByRole('link', { name: 'Download example CSV' })).toHaveAttribute(
         'href',
-        /\/admin\/posts\/import\/example$/,
+        /\/admin\/forge\/posts\/import\/example$/,
     );
     await dialog.getByLabel('File', { exact: true }).setInputFiles({
         name: 'feed.csv',
@@ -58,13 +58,13 @@ test('a partner feed is imported as syndicated posts, filed under their original
     const imported = await notification(page, 'Import finished');
     await expect(imported).toContainText('1 row imported.');
     await page.keyboard.press('Escape');
-    await page.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
+    await page.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     const row = page.getByRole('table', { name: 'Posts', exact: true }).getByRole('row', { name: new RegExp(title) });
     await expect(row).toContainText('Opinion');
     await page.context().close();
 
     const dark = await newPage(browser, 'dark');
-    await dark.goto('/admin/posts');
+    await dark.goto('/admin/forge/posts');
     await dark.getByRole('button', { name: 'Import', exact: true }).click();
     await expect(dark.getByRole('dialog', { name: 'Import Posts' })).toBeVisible();
     await audit(dark, 'the import dialog in dark mode');
@@ -73,7 +73,7 @@ test('a partner feed is imported as syndicated posts, filed under their original
 
 test("the mailing list's workbook reaches the admin who asked for it", async ({ browser }) => {
     const page = await newPage(browser);
-    await page.goto('/admin/subscribers');
+    await page.goto('/admin/forge/subscribers');
     // A sponsor's report holds the readers that the team selects.
     const readers = records(page.getByRole('table', { name: 'Subscribers', exact: true }));
     await readers.nth(0).getByRole('checkbox', { name: 'Select row' }).check();
@@ -82,7 +82,7 @@ test("the mailing list's workbook reaches the admin who asked for it", async ({ 
     // The dialog chooses the file's columns, all of them to begin with.
     const dialog = page.getByRole('dialog', { name: 'Export Subscribers' });
     await dialog.getByRole('button', { name: 'Export', exact: true }).click();
-    await page.waitForURL(/\/admin\/subscribers(\?|$)/);
+    await page.waitForURL(/\/admin\/forge\/subscribers(\?|$)/);
     await expect(toast(page, 'Export started')).toBeVisible();
 
     const ready = await notification(page, 'Export ready');

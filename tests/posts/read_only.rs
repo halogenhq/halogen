@@ -10,14 +10,16 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, staff};
+use crate::support::{draft, forge, staff};
 
 #[laravel::test]
 async fn a_viewer_reads_the_list_without_its_actions(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (viewer, editor) = (staff(Role::Viewer).await?, staff(Role::Editor).await?);
     let post = draft(&editor, "Rust 2027").await?;
 
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&viewer)
         .await
@@ -32,6 +34,7 @@ async fn a_viewer_reads_the_list_without_its_actions(app: Application) -> larave
         .equals("records.data.0.id", post.id);
 
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -45,22 +48,28 @@ async fn a_viewer_reads_the_list_without_its_actions(app: Application) -> larave
 
 #[laravel::test]
 async fn a_viewers_forced_run_on_the_read_only_list_is_forbidden(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let (viewer, editor) = (staff(Role::Viewer).await?, staff(Role::Editor).await?);
-    let post = create!(Post::factory().stage(Stage::Ready) { user: &editor }).await?;
+    let post = create!(Post::factory().stage(Stage::Ready) { user: &editor })
+        .recycle(&forge)
+        .await?;
 
     // The export is one of the list's own actions, which a Viewer may otherwise run.
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([post.id], ())
         .acting_as_staff(&viewer)
         .await
         .assert_forbidden();
 
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .follow_redirects()

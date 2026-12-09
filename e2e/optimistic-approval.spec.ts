@@ -11,7 +11,7 @@ const rows = (page: Page) => records(page.getByRole('table', { name: 'Comments' 
 
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(name);
@@ -22,7 +22,7 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
 /**
@@ -32,7 +32,7 @@ async function filePending(page: Page, name: string) {
 async function assignModeratorRole(browser: Browser, role: string) {
     const admin = await browser.newPage();
     await logIn(admin);
-    await admin.goto(`/admin/staff?search=${encodeURIComponent('moderator@example.com')}`);
+    await admin.goto(`/admin/forge/staff?search=${encodeURIComponent('moderator@example.com')}`);
     const modal = admin.getByRole('dialog', { name: 'Change their role' });
     const change = async () => {
         await modal.getByRole('combobox', { name: 'Role' }).click();
@@ -50,7 +50,7 @@ async function assignModeratorRole(browser: Browser, role: string) {
     await changed.or(confirm).first().waitFor();
     if (await confirm.isVisible()) {
         await admin.getByLabel('Code', { exact: true }).fill(await freshCode(admin, SECRETS['test@example.com']));
-        await admin.waitForURL((url) => url.pathname === '/admin/staff');
+        await admin.waitForURL((url) => url.pathname === '/admin/forge/staff');
         await change();
     }
     await changed.waitFor();
@@ -68,7 +68,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
     const reader = `Optimistic reader ${run}`;
     await logIn(page, 'moderator@example.com');
     await filePending(page, reader);
-    await page.goto(`/admin/comments?tab=pending&search=${encodeURIComponent(run)}`);
+    await page.goto(`/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`);
     const row = rows(page).filter({ hasText: reader });
     await expect(row, 'the Pending tab holds the comment').toContainText('Pending');
 
@@ -94,7 +94,7 @@ test("a moderator's approval shows at once, and rolls back with a toast when the
 
         await expect(toast(page, 'Forbidden', 'Thông báo'), 'the refusal shows as a toast').toBeVisible();
         await expect(row, 'the row rolls back to the comment as the server kept it').toContainText('Pending');
-        await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(/\/admin\/comments\?/);
+        await expect(page, 'the page stays on the queue rather than the error page').toHaveURL(/\/admin\/forge\/comments\?/);
     } finally {
         await assignModeratorRole(browser, 'Moderator');
     }

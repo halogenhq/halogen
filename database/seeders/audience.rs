@@ -4,11 +4,12 @@ use laravel::time::ToSpan;
 
 use serde_json::json;
 
+use super::publications::title;
 use super::staff::member;
 use super::{at, message_id};
 use crate::models::{
-    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Setting, SponsorBlock, StoryBlock,
-    Subscriber, SubscriberStatus,
+    DiscussionMessage, EDITIONS, HeadingBlock, Issue, IssueSection, IssueStatus, Publication, Setting, SponsorBlock,
+    StoryBlock, Subscriber, SubscriberStatus,
 };
 
 const FIRST_NAMES: [&str; 20] = [
@@ -55,12 +56,32 @@ const ISSUES: [(&str, &str, &str); 6] = [
     ),
 ];
 
-/// The audience desk: 500 subscribers across statuses, editions and languages, six issues of the
-/// newsletter (four sent, one scheduled, one draft), the editors' thread on the scheduled one, and
-/// the publication's settings.
+/// The Anvil's issues, numbered from 1 as The Forge's are: subject, preheader and the editor's note.
+const ANVIL_ISSUES: [(&str, &str, &str); 2] = [
+    (
+        "Rust on the ESP32",
+        "Plus: six RISC-V boards on our bench",
+        "Our first issue, for everyone who builds the hardware and the code on it.",
+    ),
+    (
+        "Firmware that updates itself",
+        "Over the air, and back again",
+        "A draft of our second issue.",
+    ),
+];
+
+/// The audience desk: The Forge's 500 subscribers across statuses, editions and languages, six issues
+/// of its newsletter (four sent, one scheduled, one draft), the editors' thread on the scheduled one,
+/// and the publication's settings; then The Anvil's 60 readers, whose addresses also read The Forge,
+/// and its two issues, one sent and one draft.
 #[seeder]
 pub async fn audience() -> laravel::Result<()> {
-    let subscribers = (0..500).map(subscriber).collect::<laravel::Result<Vec<_>>>()?;
+    super::publications().await?;
+    let (forge, anvil) = (title("forge").await?, title("anvil").await?);
+
+    let subscribers = (0..500)
+        .map(|index| subscriber(&forge, index))
+        .collect::<laravel::Result<Vec<_>>>()?;
     Subscriber::insert(subscribers).await?;
 
     let mut next = None;
@@ -82,6 +103,7 @@ pub async fn audience() -> laravel::Result<()> {
             r#"<p>Hi <span data-type="mergeTag" data-id="first_name">{{{{ First name }}}}</span>,</p><p>{intro}</p>"#
         );
         let issue = create!(Issue {
+            publication_id: forge.id,
             number,
             subject,
             preheader,
@@ -100,6 +122,26 @@ pub async fn audience() -> laravel::Result<()> {
     }
     if let Some(issue) = next {
         planning_thread(&issue).await?;
+    }
+
+    let readers = (0..60)
+        .map(|index| subscriber(&anvil, index))
+        .collect::<laravel::Result<Vec<_>>>()?;
+    Subscriber::insert(readers).await?;
+    for (number, (subject, preheader, intro)) in (1..).zip(ANVIL_ISSUES) {
+        let sent = number == 1;
+        create!(Issue {
+            publication_id: anvil.id,
+            number,
+            subject,
+            preheader,
+            intro: format!("<p>{intro}</p>"),
+            sections: Json(sections(subject)),
+            status: if sent { IssueStatus::Sent } else { IssueStatus::Draft },
+            sent_at: sent.then(|| at(-14, 1, 0)).transpose()?,
+            created_at: at(if sent { -17 } else { -1 }, 1, 0)?,
+        })
+        .await?;
     }
 
     create!(Setting {
@@ -145,9 +187,9 @@ async fn planning_thread(issue: &Issue) -> laravel::Result<()> {
     Ok(())
 }
 
-/// The `index`th subscriber: most are subscribed, the rest pending, unsubscribed or bounced, and
-/// they joined over the last year, the newest last.
-fn subscriber(index: usize) -> laravel::Result<impl IntoRow<Subscriber>> {
+/// The `index`th subscriber of `publication`: most are subscribed, the rest pending, unsubscribed or
+/// bounced, and they joined over the last year, the newest last.
+fn subscriber(publication: &Publication, index: usize) -> laravel::Result<impl IntoRow<Subscriber>> {
     let (first, last) = (FIRST_NAMES[index % 20], LAST_NAMES[index / 20]);
     let status = match index % 10 {
         1 => SubscriberStatus::Unsubscribed,
@@ -168,6 +210,7 @@ fn subscriber(index: usize) -> laravel::Result<impl IntoRow<Subscriber>> {
         (index % 60) as i8,
     )?;
     Ok(row!(Subscriber {
+        publication_id: publication.id,
         email: format!("{}.{}@example.net", first.to_lowercase(), last.to_lowercase()),
         first_name: first,
         last_name: (!index.is_multiple_of(17)).then_some(last),

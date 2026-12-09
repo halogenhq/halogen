@@ -55,11 +55,11 @@ test('two sessions saving one staff member', async ({ browser, run }) => {
     const mine = await session(browser);
     const theirs = await session(browser);
 
-    await mine.goto('/admin/staff/create');
+    await mine.goto('/admin/forge/staff/create');
     await name(mine).fill(`Conflict Tester ${run}`);
     await email(mine).fill(`conflict-${run}@example.com`);
     await mine.getByRole('button', { name: 'Create', exact: true }).click();
-    await mine.waitForURL(/\/admin\/staff\/\d+\/edit/);
+    await mine.waitForURL(/\/admin\/forge\/staff\/\d+\/edit/);
     const edit = mine.url().split('?')[0];
     await mine.goto(edit);
     await theirs.goto(edit);

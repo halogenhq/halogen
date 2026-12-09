@@ -17,7 +17,7 @@ const firstLine = async (cell: Locator) => (await cell.innerText()).split('\n')[
 
 test("a screen reader hears each post row's link by the post's title", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     const posts = page.getByRole('table', { name: 'Posts', exact: true });
     await records(posts).first().waitFor();
     const [titles, ids] = [await cells(posts, 'Title'), await cells(posts, 'ID')];
@@ -36,13 +36,13 @@ test("a screen reader hears each post row's link by the post's title", async ({ 
     // A click on another cell of the row follows the row's link, as Enter on the row does.
     const headline = await firstLine(titles[0]);
     await ids[0].click();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
     await expect(page.getByLabel('Title', { exact: true }), 'the clicked row opens its post').toHaveValue(headline);
 });
 
 test("the meetups' Agenda shows a check or a cross", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/meetups');
+    await page.goto('/admin/forge/meetups');
     const meetups = page.getByRole('table', { name: 'Meetups', exact: true });
     await records(meetups).first().waitFor();
     const agenda = await cells(meetups, 'Agenda');
@@ -60,7 +60,7 @@ test("a tap opens the Staff list's Fees tooltip on a touch screen", async ({ bro
     const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 834, height: 1112 } });
     const page = await context.newPage();
     await logIn(page);
-    await page.goto('/admin/staff');
+    await page.goto('/admin/forge/staff');
     const tip = 'What the magazine paid for their posts';
     const help = page.getByRole('columnheader').getByRole('button', { name: tip, exact: true });
     await help.tap();

@@ -19,7 +19,11 @@ impl Widget for AudienceOverview {
     async fn content(context: &Context<'_, Self>) -> laravel::Result<StatsOverviewWidget> {
         let mut stats = Vec::with_capacity(3);
         if SubscriberPolicy::view_any(context.user()).allowed() {
-            let subscribed = || Subscriber::query().filter(Subscriber::status.eq(SubscriberStatus::Subscribed));
+            let subscribed = || {
+                context
+                    .scope::<Subscriber>(Subscriber::query())
+                    .filter(Subscriber::status.eq(SubscriberStatus::Subscribed))
+            };
             let trend = Trend::count(subscribed(), Subscriber::created_at)
                 .per(Interval::Day)
                 .last(30)
@@ -38,7 +42,8 @@ impl Widget for AudienceOverview {
         stats.push(
             Stat::count::<Comment>()
                 .query(
-                    Comment::query()
+                    context
+                        .scope::<Comment>(Comment::query())
                         .filter(Comment::status.eq(CommentStatus::Pending))
                         .filter(Comment::deleted_at.is_null()),
                 )

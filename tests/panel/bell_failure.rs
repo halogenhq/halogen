@@ -15,7 +15,7 @@ async fn a_failing_store_is_reported_and_hides_the_bell(app: Application) -> lar
     let editor = staff(Role::Editor).await?;
     fail_notifications_store().await?;
 
-    let response = app.get("/admin/posts").acting_as_staff(&editor).await;
+    let response = app.get("/admin/forge/posts").acting_as_staff(&editor).await;
     response.assert_ok().assert_reported::<QueryError>();
     let page = response.assert_halogen();
     page.equals("unreadDatabaseNotificationsCount", Value::Null)

@@ -18,7 +18,7 @@ use tracing::{Dispatch, Subscriber};
 use tracing_subscriber::layer::{Context, Layer, SubscriberExt};
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, new_post, staff};
+use crate::support::{draft, forge, new_post, staff};
 
 /// A span's name, with its attributes as text.
 type Recorded = (String, BTreeMap<String, String>);
@@ -88,6 +88,7 @@ fn stages(action: &str, names: &[&str]) -> Vec<(String, String)> {
 
 #[laravel::test]
 async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
     let secret = "Embargoed scoop";
     let spans = Spans::default();
@@ -99,6 +100,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     let _default = tracing::dispatcher::set_default(&recorder);
 
     app.halogen()
+        .tenant(&forge)
         .store::<PostResource>(new_post(&editor, secret))
         .acting_as_staff(&editor)
         .await
@@ -106,6 +108,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     assert_eq!(spans.take(secret), stages("store", &["authorize", "validate", "write"]));
 
     app.halogen()
+        .tenant(&forge)
         .index::<PostResource>()
         .acting_as_staff(&editor)
         .await
@@ -113,6 +116,7 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     assert_eq!(spans.take(secret), stages("index", &["authorize", "query"]));
 
     app.halogen()
+        .tenant(&forge)
         .export::<PostResource>()
         .acting_as_staff(&editor)
         .follow_redirects()
@@ -122,12 +126,15 @@ async fn each_stage_of_a_posts_request_has_its_span_without_the_posts_values(app
     assert_eq!(spans.take(secret), stages("export", &["authorize", "query"]));
 
     // A bulk delete checks each selected post, the published one that it skips too, in its span.
-    let published = create!(Post::factory().published() { user: &editor, title: secret }).await?;
+    let published = create!(Post::factory().published() { user: &editor, title: secret })
+        .recycle(&forge)
+        .await?;
     let unpublished = draft(&editor, secret).await?;
     app.halogen()
+        .tenant(&forge)
         .call_bulk_action::<PostResource, DeleteBulkAction>([published.id, unpublished.id], ())
         .acting_as_staff(&editor)
-        .from("/admin/posts")
+        .from("/admin/forge/posts")
         .await
         .assert_redirect();
     let bulk = spans.take(secret);

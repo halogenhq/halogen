@@ -12,7 +12,7 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 
 use crate::support::ActingAsStaff;
-use crate::support::{draft, staff};
+use crate::support::{draft, forge, staff};
 
 /// The `class` of the page's `<html>` element.
 fn html_class(response: &TestResponse) -> String {
@@ -27,7 +27,7 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
     let editor = staff(Role::Editor).await?;
 
     let dark = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as_staff(&editor)
         .cookie("appearance", "dark")
         .await;
@@ -59,16 +59,19 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
             .acting_as_staff(&editor)
             .header("sec-ch-prefers-color-scheme", "\"dark\"")
     };
-    assert_eq!(html_class(&system(app.get("/admin")).await), "h-full dark");
+    assert_eq!(html_class(&system(app.get("/admin/forge")).await), "h-full dark");
     assert_eq!(
-        html_class(&system(app.get("/admin")).cookie("appearance", "system").await),
+        html_class(&system(app.get("/admin/forge")).cookie("appearance", "system").await),
         "h-full dark"
     );
     assert_eq!(
-        html_class(&system(app.get("/admin")).cookie("appearance", "light").await),
+        html_class(&system(app.get("/admin/forge")).cookie("appearance", "light").await),
         "h-full"
     );
-    assert_eq!(html_class(&app.get("/admin").acting_as_staff(&editor).await), "h-full");
+    assert_eq!(
+        html_class(&app.get("/admin/forge").acting_as_staff(&editor).await),
+        "h-full"
+    );
 
     // The login page, outside the panel's authenticated routes, paints it too.
     assert_eq!(
@@ -80,11 +83,14 @@ async fn the_first_page_paints_the_chosen_theme_without_a_script(app: Applicatio
 
 #[laravel::test]
 async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let editor = staff(Role::Editor).await?;
-    create!(Category::factory() { name: "Kept", slug: "kept" }).await?;
-    let edit = app.halogen().edit_url::<CategoryResource>("kept");
+    create!(Category::factory() { name: "Kept", slug: "kept" })
+        .recycle(&forge)
+        .await?;
+    let edit = app.halogen().tenant(&forge).edit_url::<CategoryResource>("kept");
     let version = app
-        .get("/admin")
+        .get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_inertia()
@@ -93,6 +99,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
         .clone();
     let rename = || {
         app.halogen()
+            .tenant(&forge)
             .update::<CategoryResource>(
                 "kept",
                 FormData::new()
@@ -128,6 +135,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
     let author = staff(Role::Author).await?;
     let denied = app
         .halogen()
+        .tenant(&forge)
         .update::<CategoryResource>(
             "kept",
             FormData::new()
@@ -141,6 +149,7 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
         .await;
     denied.assert_status(303).assert_header_missing("x-csrf-error");
     app.halogen()
+        .tenant(&forge)
         .index::<CategoryResource>()
         .acting_as_staff(&author)
         .with_cookies_from(&denied)
@@ -154,11 +163,12 @@ async fn an_expired_page_goes_back_with_a_toast_and_saves_nothing(app: Applicati
 
 #[laravel::test]
 async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> laravel::Result<()> {
-    let admin = create!(User::factory().admin() { name: "Linh Tran", avatar: "avatars/linh-tran.png" }).await?;
-    let author = create!(User::factory().author() { name: "An Pham" }).await?;
-    let profile = json!({ "label": "Profile", "url": "/admin/profile", "icon": "circle-user" });
+    let forge = forge().await?;
+    let admin = create!(User::factory().has(User::publications, &forge).admin() { name: "Linh Tran", avatar: "avatars/linh-tran.png" }).await?;
+    let author = create!(User::factory().has(User::publications, &forge).author() { name: "An Pham" }).await?;
+    let profile = json!({ "label": "Profile", "url": "/admin/forge/profile", "icon": "circle-user" });
 
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&admin)
         .await
         .assert_halogen()
@@ -167,8 +177,9 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
         .equals("auth.user.name", "Linh Tran (Admin)")
         .equals("auth.user.avatarUrl", "/storage/avatars/linh-tran.png");
 
-    // Writers follow the house style, and start their pitches over in a group of its own.
-    let page = app.get("/admin").acting_as_staff(&author).await;
+    // Writers follow the house style, reach the contributors' portal, and start their pitches over in a group of its
+    // own.
+    let page = app.get("/admin/forge").acting_as_staff(&author).await;
     let page = page.assert_halogen();
     page.equals(
         "panel.userMenu.groups.0",
@@ -180,6 +191,7 @@ async fn the_user_menu_shows_the_items_the_member_may_see(app: Application) -> l
                 "shouldOpenUrlInNewTab": true,
                 "icon": "book-open",
             },
+            { "label": "Contributor portal", "url": "/write", "icon": "pen-line" },
         ]),
     )
     .equals("panel.userMenu.groups.1.0.label", "Clear my drafts")
@@ -199,7 +211,7 @@ async fn the_panels_middleware_runs_on_its_routes(app: Application) -> laravel::
         .await
         .assert_ok()
         .assert_header("cache-control", "private, no-cache");
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_ok()
@@ -229,7 +241,7 @@ fn script_nonce(response: &TestResponse) -> String {
 async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application) -> laravel::Result<()> {
     let editor = staff(Role::Editor).await?;
 
-    let page = app.get("/admin").acting_as_staff(&editor).await;
+    let page = app.get("/admin/forge").acting_as_staff(&editor).await;
     page.assert_ok();
     let nonce = script_nonce(&page);
     let carried = format!("nonce=\"{nonce}\"");
@@ -249,7 +261,7 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
 
     // Each response has its own, the login page's and a missing page's too.
     assert_ne!(script_nonce(&app.get("/admin/login").await), nonce);
-    let missing = app.get("/admin/missing").acting_as_staff(&editor).await;
+    let missing = app.get("/admin/forge/missing").acting_as_staff(&editor).await;
     missing.assert_not_found();
     script_nonce(&missing);
     Ok(())
@@ -257,6 +269,7 @@ async fn every_page_runs_only_the_scripts_that_carry_its_nonce(app: Application)
 
 #[laravel::test]
 async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let viewer = staff(Role::Viewer).await?;
     let author = staff(Role::Author).await?;
     let post = draft(&author, "Not for viewers").await?;
@@ -265,6 +278,7 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
     // shows with the sidebar that the member's navigation fills.
     let denied = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(post.id)
         .acting_as_staff(&viewer)
         .await;
@@ -279,6 +293,7 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
     // A record key that doesn't exist is the same page's 404.
     let missing = app
         .halogen()
+        .tenant(&forge)
         .edit::<PostResource>(424_242)
         .acting_as_staff(&viewer)
         .await;
@@ -301,7 +316,7 @@ async fn a_members_error_page_keeps_the_shell_and_a_guests_offers_the_login(app:
 #[laravel::test]
 async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&author)
         .await
         .assert_halogen()
@@ -319,20 +334,23 @@ async fn the_panel_words_the_toast_of_a_body_too_large(app: Application) -> lara
 
 #[laravel::test]
 async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let colleague = staff(Role::Author).await?;
     let mine = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
-    let published = create!(Post::factory().published() { user: &author, title: "Out" }).await?;
+    let published = create!(Post::factory().published() { user: &author, title: "Out" })
+        .recycle(&forge)
+        .await?;
     let theirs = draft(&colleague, "Their pitch").await?;
 
     let cleared = app
-        .post("/admin/user-menu/actions/clear-my-drafts")
+        .post("/admin/forge/user-menu/actions/clear-my-drafts")
         .json(json!({}))
         .acting_as_staff(&author)
-        .submitted_from("/admin")
+        .submitted_from("/admin/forge")
         .await;
-    cleared.assert_redirect_to("/admin");
-    app.get("/admin")
+    cleared.assert_redirect_to("/admin/forge");
+    app.get("/admin/forge")
         .acting_as_staff(&author)
         .with_cookies_from(&cleared)
         .await
@@ -346,21 +364,21 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
 
     // An editor keeps no drafts of their own here, so the menu doesn't offer it, and a run is denied.
     let editor = staff(Role::Editor).await?;
-    app.get("/admin")
+    app.get("/admin/forge")
         .acting_as_staff(&editor)
         .await
         .assert_halogen()
         .missing("panel.userMenu.groups.1");
-    app.post("/admin/user-menu/actions/clear-my-drafts")
+    app.post("/admin/forge/user-menu/actions/clear-my-drafts")
         .json(json!({}))
         .acting_as_staff(&editor)
-        .submitted_from("/admin")
+        .submitted_from("/admin/forge")
         .await
         .assert_forbidden();
-    app.post("/admin/user-menu/actions/nope")
+    app.post("/admin/forge/user-menu/actions/nope")
         .json(json!({}))
         .acting_as_staff(&author)
-        .submitted_from("/admin")
+        .submitted_from("/admin/forge")
         .await
         .assert_not_found();
     Ok(())
@@ -368,27 +386,30 @@ async fn a_writer_clears_their_drafts_from_the_user_menu(app: Application) -> la
 
 #[laravel::test]
 async fn a_draft_an_editor_publishes_or_hands_over_meanwhile_is_never_cleared(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
     let colleague = staff(Role::Author).await?;
     let editor = staff(Role::Editor).await?;
     let [publishing, handing_over] = [draft(&author, "Pitch one").await?, draft(&author, "Pitch two").await?];
 
     let (cleared, published, handed_over) = task::join!(
-        app.post("/admin/user-menu/actions/clear-my-drafts")
+        app.post("/admin/forge/user-menu/actions/clear-my-drafts")
             .json(json!({}))
             .acting_as_staff(&author)
-            .submitted_from("/admin")
+            .submitted_from("/admin/forge")
             .into_future(),
         app.halogen()
+            .tenant(&forge)
             .call_action::<PostResource, Publish>(publishing.id, PublishInput { published_at: None })
             .acting_as_staff(&editor)
             .into_future(),
         app.halogen()
+            .tenant(&forge)
             .call_action::<PostResource, ChangeAuthor>(handing_over.id, ChangeAuthorInput { user_id: colleague.id })
             .acting_as_staff(&editor)
             .into_future(),
     );
-    cleared.assert_redirect_to("/admin");
+    cleared.assert_redirect_to("/admin/forge");
     // In whichever order the writes land, the clear deletes a post only while it is still the
     // author's draft: the editor's action then finds no post, or else the post stays with its change.
     match Post::find(publishing.id).await? {
@@ -464,16 +485,16 @@ async fn the_widest_pages_take_the_whole_width_and_the_others_keep_the_panels(ap
     let editor = staff(Role::Editor).await?;
 
     for (url, width) in [
-        ("/admin/posts", "resource.maxContentWidth"),
-        ("/admin/meetups/create", "resource.maxContentWidth"),
-        ("/admin/calendar", "maxContentWidth"),
+        ("/admin/forge/posts", "resource.maxContentWidth"),
+        ("/admin/forge/meetups/create", "resource.maxContentWidth"),
+        ("/admin/forge/calendar", "maxContentWidth"),
     ] {
         let page = app.get(url).acting_as_staff(&editor).await.assert_ok().assert_halogen();
         page.equals(width, "full").missing("panel.maxContentWidth");
     }
     for (url, width) in [
-        ("/admin/categories", "resource.maxContentWidth"),
-        ("/admin/profile", "page.maxContentWidth"),
+        ("/admin/forge/categories", "resource.maxContentWidth"),
+        ("/admin/forge/profile", "page.maxContentWidth"),
     ] {
         let page = app.get(url).acting_as_staff(&editor).await.assert_ok().assert_halogen();
         page.missing(width).missing("panel.maxContentWidth");

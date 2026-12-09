@@ -1,10 +1,10 @@
 use laravel::auth::{Access, policy};
 use laravel::db::Json;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use crate::models::{Role, User};
+use crate::models::{Publication, Role, User};
 
 /// The newsletter's editions, which a reader subscribes to.
 pub const EDITIONS: [(&str, &str); 4] = [
@@ -40,6 +40,8 @@ pub enum SubscriberTag {
 #[model]
 pub struct Subscriber {
     pub id: i64,
+    /// The title whose newsletter the reader subscribes to.
+    pub publication_id: i64,
     pub email: String,
     pub first_name: String,
     pub last_name: Option<String>,
@@ -58,6 +60,9 @@ pub struct Subscriber {
     pub confirmed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to]
+    pub publication: BelongsTo<Publication>,
 }
 
 halogen::columns!(Subscriber);
@@ -122,6 +127,7 @@ pub struct SubscriberFactory;
 impl SubscriberFactory {
     fn definition(fake: &mut Faker) -> impl IntoCreate<Subscriber> {
         create!(Subscriber {
+            publication: Publication::factory(),
             email: fake.unique().email(),
             first_name: fake.first_name(),
             last_name: fake.last_name(),

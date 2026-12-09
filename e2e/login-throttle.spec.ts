@@ -42,5 +42,5 @@ test('the sixth failed login keeps the form and names the wait', async ({ page }
     await page.waitForTimeout((seconds + 1) * 1000);
     await attempt(page, 'password');
     await passChallenge(page);
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
 });

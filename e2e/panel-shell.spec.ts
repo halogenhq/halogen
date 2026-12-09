@@ -70,7 +70,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.keyboard.press('Escape');
 
     // Leaving a form with unsaved changes asks first.
-    await page.goto('/admin/venues/create');
+    await page.goto('/admin/forge/venues/create');
     const venueName = page.getByLabel('Name', { exact: true });
     await venueName.fill('Unsaved shell');
     const asked: string[] = [];
@@ -81,27 +81,27 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
     await page.getByRole('link', { name: 'Posts' }).click();
     await page.waitForTimeout(300);
     expect(asked, 'a visit away from a dirty form asks').toEqual(["Leave this page? Your changes aren't saved."]);
-    await expect(page, 'staying keeps the form').toHaveURL('/admin/venues/create');
+    await expect(page, 'staying keeps the form').toHaveURL('/admin/forge/venues/create');
     await expect(venueName, 'the form keeps what the user typed').toHaveValue('Unsaved shell');
 
     // A save whose CSRF token expired.
-    await page.route('/admin/venues', (route) =>
+    await page.route('/admin/forge/venues', (route) =>
         route.request().method() === 'POST' ? expire(route) : route.continue(),
     );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'The page expired, so nothing was saved. Try again.').waitFor();
-    await expect(page, 'an expired save stays on its page with a toast').toHaveURL('/admin/venues/create');
+    await expect(page, 'an expired save stays on its page with a toast').toHaveURL('/admin/forge/venues/create');
     await expect(venueName, 'the form keeps what the user typed after an expired save').toHaveValue('Unsaved shell');
-    await page.unroute('/admin/venues');
+    await page.unroute('/admin/forge/venues');
 
     // Accepting the prompt leaves.
     page.once('dialog', (dialog) => void dialog.accept());
     await page.getByRole('link', { name: 'Posts' }).click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
 
     // An edit page keeps the user's values, still unsaved, across a save that expired and one whose record is gone,
     // rather than starting over from the record as stored.
-    const update = '/admin/venues/1';
+    const update = '/admin/forge/venues/1';
     const name = page.getByLabel('Name', { exact: true });
     await page.goto(`${update}/edit`);
     await name.fill('Unsaved loft');
@@ -134,7 +134,7 @@ test('the theme choice, the prompt before leaving and a failed save', async ({ p
         void dialog.accept();
     });
     await page.getByRole('link', { name: 'Posts' }).click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     expect(stillAsked, 'the edit form is still unsaved after the failed saves, so leaving asks').toHaveLength(1);
     await page.goto(`${update}/edit`);
     await expect(name, 'the failed saves wrote nothing').toHaveValue('The Forge Loft');

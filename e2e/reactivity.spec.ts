@@ -22,7 +22,7 @@ async function pickPublishedAt(page: Page, date: string) {
 
 /** Opens the create page, which leaves the author to the server, and fills in the title. */
 async function startPost(page: Page, title: string) {
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).waitFor();
     await expect(page.getByRole('combobox', { name: 'Author' }), 'the server fills in the author').toHaveCount(0);
     await page.getByLabel('Title', { exact: true }).fill(title);
@@ -31,7 +31,7 @@ async function startPost(page: Page, title: string) {
 /** Submits the form and returns the JSON it sent. */
 async function send(page: Page) {
     const request = page.waitForRequest(
-        (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/posts',
+        (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/forge/posts',
     );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     return JSON.parse((await request).postData() ?? '{}');
@@ -52,7 +52,7 @@ test('the post form shows, hides and submits its fields by their conditions', as
         'request',
         (request) =>
             ['fetch', 'xhr'].includes(request.resourceType()) &&
-            !request.url().endsWith('/admin/broadcasting/auth') &&
+            !request.url().endsWith('/admin/forge/broadcasting/auth') &&
             requests?.push(`${request.method()} ${request.url()}`),
     );
     await logIn(page);
@@ -120,12 +120,12 @@ test("choosing a meetup's venue fills its capacity from the server, and saves no
     const writes: string[] = [];
     page.on('request', (request) => {
         const path = new URL(request.url()).pathname;
-        if (path === '/admin/meetups/form-state') states.push(request.postDataJSON());
-        else if (path.startsWith('/admin/meetups') && request.method() !== 'GET') writes.push(path);
+        if (path === '/admin/forge/meetups/form-state') states.push(request.postDataJSON());
+        else if (path.startsWith('/admin/forge/meetups') && request.method() !== 'GET') writes.push(path);
     });
     await logIn(page, 'moderator@example.com');
 
-    await page.goto('/admin/meetups/create');
+    await page.goto('/admin/forge/meetups/create');
     const capacity = page.getByLabel('Capacity', { exact: true });
     await capacity.waitFor();
     await expect(capacity, 'a new meetup has no capacity').toHaveValue('');

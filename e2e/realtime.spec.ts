@@ -19,7 +19,7 @@ async function staffPage(browser: Browser, email = 'test@example.com') {
 
 /** Files a pending comment from `name` on a seeded post. */
 async function filePending(page: Page, name: string) {
-    await page.goto('/admin/comments/create');
+    await page.goto('/admin/forge/comments/create');
     await page.getByRole('combobox', { name: 'Post', exact: true }).fill('React 19 in practice');
     await page.getByRole('option', { name: 'React 19 in practice', exact: true }).click();
     await page.getByLabel('Author name', { exact: true }).fill(name);
@@ -30,14 +30,14 @@ async function filePending(page: Page, name: string) {
     await page.getByRole('combobox', { name: 'Status', exact: true }).click();
     await page.getByRole('option', { name: 'Pending', exact: true }).click();
     await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await page.waitForURL(/\/admin\/comments\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/comments\/\d+\/edit$/);
 }
 
 test('a change in one browser shows in the lists of the others', async ({ browser, run }) => {
     const reader = `Realtime reader ${run}`;
     const [first, second] = await Promise.all([staffPage(browser), staffPage(browser)]);
     await filePending(first, reader);
-    const queue = `/admin/comments?tab=pending&search=${encodeURIComponent(run)}`;
+    const queue = `/admin/forge/comments?tab=pending&search=${encodeURIComponent(run)}`;
     await Promise.all([first.goto(queue), second.goto(queue)]);
 
     await rows(first).filter({ hasText: reader }).getByRole('button', { name: 'Approve', exact: true }).click();
@@ -54,15 +54,15 @@ test('a change in one browser shows in the lists of the others', async ({ browse
 test("a publish shows the post's author a toast", async ({ browser, run }) => {
     const title = `Realtime draft ${run}`;
     const contributor = await staffPage(browser, 'contributor@example.com');
-    await contributor.goto('/admin/posts/create');
+    await contributor.goto('/admin/forge/posts/create');
     await contributor.getByLabel('Title', { exact: true }).fill(title);
     // The contributor reads the panel in Vietnamese.
     await contributor.getByRole('button', { name: 'Tạo', exact: true }).click();
-    await contributor.waitForURL(/\/admin\/posts\/\d+\/edit(\?|$)/);
-    await contributor.goto('/admin');
+    await contributor.waitForURL(/\/admin\/forge\/posts\/\d+\/edit(\?|$)/);
+    await contributor.goto('/admin/forge');
 
     const editor = await staffPage(browser);
-    await editor.goto(`/admin/posts?search=${encodeURIComponent(title)}`);
+    await editor.goto(`/admin/forge/posts?search=${encodeURIComponent(title)}`);
     await editor
         .getByRole('table', { name: 'Posts', exact: true })
         .getByRole('row', { name: new RegExp(title) })

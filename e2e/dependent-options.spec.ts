@@ -6,7 +6,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, logIn, test, toast } from './support';
 
-const OPTIONS = '/admin/posts/fields/subcategory_id/options';
+const OPTIONS = '/admin/forge/posts/fields/subcategory_id/options';
 
 const subcategory = (page: Page) => page.getByRole('combobox', { name: 'Subcategory', exact: true });
 
@@ -37,7 +37,7 @@ test('the subcategory offers the children of the category', async ({ page, run }
 
     await logIn(page);
 
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).fill(`Filed post ${run}`);
     await page.waitForTimeout(400);
     expect(loads, 'a subcategory without a category loads no options').toEqual([]);
@@ -61,14 +61,14 @@ test('the subcategory offers the children of the category', async ({ page, run }
     await subcategory(page).click();
     await page.getByRole('option', { name: 'Industry', exact: true }).click();
     const request = page.waitForRequest(
-        (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/posts',
+        (request) => request.method() === 'POST' && new URL(request.url()).pathname === '/admin/forge/posts',
     );
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     const body = JSON.parse((await request).postData() ?? '{}');
     expect(body.category_id, 'the form submits the category').toBe(loads[2]);
     expect(typeof body.subcategory_id, 'and its subcategory').toBe('string');
     await toast(page, 'Post created').waitFor();
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
 
     await expect(subcategory(page), 'the edit page shows the subcategory by its label').toContainText('Industry');
     expect(loads, 'the edit page loads the options of its category at once').toEqual([...loads.slice(0, 3), loads[2]]);

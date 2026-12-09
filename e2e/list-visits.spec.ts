@@ -41,7 +41,7 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     // A search keystroke reloads only the records, their groups, abilities, URLs, actions and versions, the filters'
     // indicators, whether the search stopped at its cap, the query, and the header widget, which follows the list's
     // search.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     await page.getByLabel('Search').waitFor();
     const searched = page.waitForRequest((request) => isInertia(request) && request.url().includes('search='));
     await page.getByLabel('Search').fill('a');
@@ -59,12 +59,12 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     expect(props, 'the search response leaves out canCreate').not.toHaveProperty('canCreate');
 
     // A save invalidates the list that the sidebar prefetched before it.
-    await page.goto('/admin/posts');
+    await page.goto('/admin/forge/posts');
     const before = await total(page);
-    await page.goto('/admin/posts/create');
+    await page.goto('/admin/forge/posts/create');
     await page.getByLabel('Title', { exact: true }).waitFor();
     const prefetched = page.waitForResponse(
-        (response) => isPrefetch(response.request()) && new URL(response.url()).pathname === '/admin/posts',
+        (response) => isPrefetch(response.request()) && new URL(response.url()).pathname === '/admin/forge/posts',
     );
     await sidebarLink(page, 'Posts').hover();
     await prefetched;
@@ -74,12 +74,12 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     await toast(page, 'Post created').waitFor();
     // A create lands on the new post's edit page.
-    await page.waitForURL(/\/admin\/posts\/\d+\/edit$/);
+    await page.waitForURL(/\/admin\/forge\/posts\/\d+\/edit$/);
 
     await sidebarLink(page, 'Dashboard').click();
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await sidebarLink(page, 'Posts').click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await expect(
         page.getByText(`of ${before + 1} results`),
         'after a save, the prefetched sidebar link counts the new post',
@@ -88,21 +88,21 @@ test('the posts list reloads only what changes, and a save invalidates its prefe
 
 test("a list returns to the user's last search, which a logout forgets for the next user", async ({ page }) => {
     await logIn(page);
-    await page.goto('/admin/posts?search=rust');
+    await page.goto('/admin/forge/posts?search=rust');
     await page.getByText(/^Showing 1 to \d+ of \d+ results?/).waitFor();
     await sidebarLink(page, 'Dashboard').click();
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await sidebarLink(page, 'Posts').click();
     await page.waitForURL(/search=rust/);
     await expect(page.getByLabel('Search'), 'the sidebar returns to the last search').toHaveValue('rust');
 
     // Subscribers are searched by their email addresses, which the browser never keeps.
-    await page.goto('/admin/subscribers?search=example.net');
+    await page.goto('/admin/forge/subscribers?search=example.net');
     await page.getByLabel('Search', { exact: true }).waitFor();
     await sidebarLink(page, 'Dashboard').click();
-    await page.waitForURL('/admin');
+    await page.waitForURL('/admin/forge');
     await sidebarLink(page, 'Subscribers').click();
-    await page.waitForURL('/admin/subscribers');
+    await page.waitForURL('/admin/forge/subscribers');
     await expect(page.getByLabel('Search', { exact: true }), 'the subscribers list forgets its search').toHaveValue(
         '',
     );
@@ -117,7 +117,7 @@ test("a list returns to the user's last search, which a logout forgets for the n
     // The editor works in Vietnamese.
     await logIn(page, 'editor@example.com');
     await sidebarLink(page, 'Posts', 'Điều hướng').click();
-    await page.waitForURL('/admin/posts');
+    await page.waitForURL('/admin/forge/posts');
     await expect(
         page.getByLabel('Tìm kiếm', { exact: true }),
         "the next user of the browser sees none of the last one's searches",

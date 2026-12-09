@@ -17,8 +17,8 @@ use laravel::testing::prelude::*;
 use laravel::{notification, queue, workflow};
 use rust_xlsxwriter::Workbook;
 
-use crate::support::ActingAsStaff;
 use crate::support::staff;
+use crate::support::{ActingAsStaff, forge};
 
 async fn by_email(email: &str) -> laravel::Result<Option<Subscriber>> {
     Subscriber::query().filter(Subscriber::email.eq(email)).first().await
@@ -26,6 +26,7 @@ async fn by_email(email: &str) -> laravel::Result<Option<Subscriber>> {
 
 #[laravel::test]
 async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     create!(Subscriber::factory() {
         email: "ann@example.com",
@@ -33,6 +34,7 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
         status: SubscriberStatus::Subscribed,
         source: "website",
     })
+    .recycle(&forge)
     .await?;
     let notifications = notification::fake();
     let sheet = "Email,First name,Last name,Interests\r\n\
@@ -41,6 +43,7 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
                  not an address,Carl,,\r\n";
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(sheet, ImportMapping::new())
         .acting_as_staff(&moderator)
         .await
@@ -76,6 +79,7 @@ async fn a_sign_up_sheet_updates_the_readers_on_the_list_and_adds_the_others(app
 
 #[laravel::test]
 async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let queue = queue::fake();
     let mut sheet = String::from("Email,First name\r\n");
@@ -85,6 +89,7 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
 
     let response = app
         .halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(&sheet, ImportMapping::new())
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -103,12 +108,14 @@ async fn a_sheet_above_the_row_cap_is_refused_before_any_row_is_written(app: App
 async fn a_sheet_that_excel_saved_with_semicolons_reads_as_the_organizers_typed_it(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     create!(Subscriber::factory() {
         email: "helene@example.com",
         first_name: "Helene",
         last_name: Some("Dubois".to_owned()),
     })
+    .recycle(&forge)
     .await?;
     let notifications = notification::fake();
     // Excel on a French machine: semicolons between the cells, and Windows-1252's é and ü.
@@ -116,6 +123,7 @@ async fn a_sheet_that_excel_saved_with_semicolons_reads_as_the_organizers_typed_
         b"E-mail;First name;Last name\r\nhelene@example.com;H\xe9l\xe8ne;\r\nlukas@example.com;L\xfckas;M\xfcller\r\n";
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(sheet, ImportMapping::new())
         .acting_as_staff(&moderator)
         .await
@@ -141,6 +149,7 @@ async fn a_sheet_that_excel_saved_with_semicolons_reads_as_the_organizers_typed_
 
 #[laravel::test]
 async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let mut workbook = Workbook::new();
     let sheet = workbook.add_worksheet().set_name("Sign-ups")?;
@@ -156,6 +165,7 @@ async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application
         .write_string(0, 0, "Doors at 18:30")?;
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(workbook.save_to_buffer()?, ImportMapping::new())
         .acting_as_staff(&moderator)
         .await
@@ -170,11 +180,13 @@ async fn a_meetups_workbook_adds_the_readers_of_its_first_sheet(app: Application
 
 #[laravel::test]
 async fn a_sixteen_megabyte_line_of_commas_is_refused_at_its_columns(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let queue = queue::fake();
 
     let response = app
         .halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(",".repeat(16 << 20), ImportMapping::new())
         .acting_as_staff(&moderator)
         .header("accept", "application/json")
@@ -194,7 +206,7 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
     let author = staff(Role::Author).await?;
 
     let file = app
-        .get("/admin/subscribers/import/example")
+        .get("/admin/forge/subscribers/import/example")
         .acting_as_staff(&moderator)
         .await;
     file.assert_ok()
@@ -206,7 +218,7 @@ async fn the_example_sheet_shows_the_organizers_a_reader_in_each_column(app: App
          ann@example.com,Ann,Lee,\"weekly, events\",en\r\n"
     );
     // Readers' addresses are private to the community team, as their import is.
-    app.get("/admin/subscribers/import/example")
+    app.get("/admin/forge/subscribers/import/example")
         .acting_as_staff(&author)
         .await
         .assert_forbidden();
@@ -224,10 +236,12 @@ fn readers(rows: usize) -> String {
 
 #[laravel::test]
 async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let workflows = workflow::fake();
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>(&readers(250), ImportMapping::new())
         .acting_as_staff(&moderator)
         .await
@@ -239,12 +253,14 @@ async fn an_import_runs_on_a_workflow_off_the_request(app: Application) -> larav
 
 #[laravel::test]
 async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let colleague = staff(Role::Moderator).await?;
     // The queue holds the first run's advance, so the run stays unfinished.
     let _queue = queue::fake();
     let import = async |user: &User| {
         app.halogen()
+            .tenant(&forge)
             .import::<SubscriberResource>(&readers(3), ImportMapping::new())
             .acting_as_staff(user)
             .header("accept", "application/json")
@@ -267,6 +283,7 @@ async fn a_second_sheet_waits_until_the_first_has_been_imported(app: Application
 async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it_wrote(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
@@ -276,10 +293,17 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
         .collect();
     let headers = vec!["Email".to_owned(), "First name".to_owned()];
     let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
-    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The import was asked for under The Forge, whose readers its jobs write.
+    let import = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await)
+        .await?;
     // The worker stopped in the first chunk after it had written 40 rows, each recorded with its write.
     for line in 0..40_i64 {
-        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" }).await?;
+        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" })
+            .recycle(&forge)
+            .await?;
         db::table(IMPORTED_ROWS_TABLE)
             .insert(db::values! { import_id: import.id(), line: line })
             .await?;
@@ -321,6 +345,7 @@ async fn a_chunk_that_runs_again_after_its_worker_stopped_skips_the_rows_that_it
 async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_once_retried(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mut moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
     let resource = SubscriberResource::default();
@@ -330,11 +355,18 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
         .collect();
     let headers = vec!["Email".to_owned(), "First name".to_owned()];
     let mapping = vec![("email".to_owned(), 0), ("first_name".to_owned(), 1)];
-    let import = QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await?;
+    // The import was asked for under The Forge, whose readers its jobs write.
+    let import = app
+        .halogen::<User>()
+        .tenant(&forge)
+        .scope(async || QueuedImport::store("subscribers", &moderator, importer, None, headers, mapping, rows).await)
+        .await?;
     // The first chunk's job wrote 40 rows before its worker stopped, and the moderator then moved to
     // the newsroom, where nobody sees the readers.
     for line in 0..40_i64 {
-        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" }).await?;
+        create!(Subscriber::factory() { email: format!("reader{line}@example.com"), first_name: "Written" })
+            .recycle(&forge)
+            .await?;
         db::table(IMPORTED_ROWS_TABLE)
             .insert(db::values! { import_id: import.id(), line: line })
             .await?;
@@ -383,11 +415,13 @@ async fn an_import_that_stopped_when_its_moderator_left_the_audience_goes_on_onc
 
 #[laravel::test]
 async fn a_row_of_a_sheet_adds_a_reader_or_comes_back_with_why(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let moderator = staff(Role::Moderator).await?;
     let author = staff(Role::Author).await?;
     let import = async |user: &User, email: &str| {
         let row = [("Email", email), ("First name", "Carl")];
         app.halogen()
+            .tenant(&forge)
             .import_row::<SubscriberResource>(user, row, ImportMapping::new())
             .await
     };
@@ -413,9 +447,11 @@ async fn a_row_of_a_sheet_adds_a_reader_or_comes_back_with_why(app: Application)
 
 #[laravel::test]
 async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) -> laravel::Result<()> {
+    let forge = forge().await?;
     let author = staff(Role::Author).await?;
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>("Email,First name\r\nann@example.com,Ann\r\n", ImportMapping::new())
         .acting_as_staff(&author)
         .await
@@ -428,10 +464,12 @@ async fn writers_who_never_see_the_readers_cannot_import_them(app: Application) 
 async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_another_list(
     app: Application,
 ) -> laravel::Result<()> {
+    let forge = forge().await?;
     let mut moderator = staff(Role::Moderator).await?;
     let notifications = notification::fake();
 
     app.halogen()
+        .tenant(&forge)
         .import::<SubscriberResource>("Email,First name\r\nnot an address,Carl\r\n", ImportMapping::new())
         .acting_as_staff(&moderator)
         .await
@@ -444,7 +482,7 @@ async fn a_member_moved_off_the_audience_cannot_reach_the_failed_rows_through_an
     let link = link.into_inner().unwrap();
     app.get(link.as_str()).acting_as_staff(&moderator).await.assert_ok();
     // The posts list, which every member of the team may open and import into, under the import's id.
-    let through_posts = link.replace("/admin/subscribers/", "/admin/posts/");
+    let through_posts = link.replace("/admin/forge/subscribers/", "/admin/forge/posts/");
     assert_ne!(link, through_posts);
     app.get(through_posts.as_str())
         .acting_as_staff(&moderator)

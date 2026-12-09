@@ -1,9 +1,10 @@
-//! The magazine at scale: the seed's staff, sections and records, grown to a number of subscribers, posts and comments
-//! each. The rows follow from their index alone, so that a run grows the same database from one scale to the next and
+//! The magazine at scale: the seed's staff, sections and records, grown to a number of The Forge's subscribers, posts
+//! and comments each. The rows follow from their index alone, so that a run grows the same database from one scale to the next and
 //! every run reads the same records.
 
 use app::models::{
-    Category, Comment, CommentStatus, EDITIONS, Post, Stage, Subscriber, SubscriberStatus, User, Visibility,
+    Category, Comment, CommentStatus, EDITIONS, Post, Publication, Stage, Subscriber, SubscriberStatus, User,
+    Visibility,
 };
 use laravel::db::{self, Json};
 use laravel::model::{IntoRow, row};
@@ -70,33 +71,53 @@ const REMARKS: [&str; 6] = [
     "How does this compare with the approach from last month's issue?",
 ];
 
-/// Grows the subscribers, the posts and the comments to `rows` each, over what the database holds, on `engine`.
+/// The Forge, whose pages the bench visits.
+pub async fn forge() -> laravel::Result<Publication> {
+    Publication::query()
+        .filter(Publication::slug.eq("forge"))
+        .first_or_fail()
+        .await
+}
+
+/// Grows The Forge's subscribers, posts and comments to `rows` each, over what the database holds, on `engine`.
 pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
     let now = laravel::now().timestamp();
+    let forge = forge().await?.id;
 
-    let subscribers = Subscriber::query().count().await?;
+    let subscribers = Subscriber::query()
+        .filter(Subscriber::publication_id.eq(forge))
+        .count()
+        .await?;
     for start in (subscribers..rows).step_by(BATCH as usize) {
         let batch = (start..rows.min(start + BATCH))
-            .map(|index| subscriber(index, now))
+            .map(|index| subscriber(forge, index, now))
             .collect::<laravel::Result<Vec<_>>>()?;
         Subscriber::insert(batch).await?;
     }
 
-    let posts = Post::query().count().await?;
+    let ours = || Post::query().filter(Post::publication_id.eq(forge));
+    let posts = ours().count().await?;
     if posts < rows {
         let writers = User::query().order_by(User::id).pluck(User::id).await?;
-        let sections = Category::query().order_by(Category::id).pluck(Category::id).await?;
+        let sections = Category::query()
+            .filter(Category::publication_id.eq(forge))
+            .order_by(Category::id)
+            .pluck(Category::id)
+            .await?;
         for start in (posts..rows).step_by(BATCH as usize) {
             let batch = (start..rows.min(start + BATCH))
-                .map(|index| post(index, &writers, &sections, now))
+                .map(|index| post(forge, index, &writers, &sections, now))
                 .collect::<laravel::Result<Vec<_>>>()?;
             Post::insert(batch).await?;
         }
     }
 
-    let comments = Comment::query().count().await?;
+    let comments = Comment::query()
+        .has_where(Comment::post, Post::publication_id.eq(forge))
+        .count()
+        .await?;
     if comments < rows {
-        let posts = Post::query().order_by(Post::id).pluck(Post::id).await?;
+        let posts = ours().order_by(Post::id).pluck(Post::id).await?;
         for start in (comments..rows).step_by(BATCH as usize) {
             let batch = (start..rows.min(start + BATCH))
                 .map(|index| comment(index, &posts, now))
@@ -119,7 +140,7 @@ pub async fn grow(rows: u64, engine: &str) -> laravel::Result<()> {
 }
 
 /// A reader: most confirmed and subscribed, as the list opens on, and the others pending, gone or bounced.
-fn subscriber(index: u64, now: Timestamp) -> laravel::Result<impl IntoRow<Subscriber>> {
+fn subscriber(publication: i64, index: u64, now: Timestamp) -> laravel::Result<impl IntoRow<Subscriber>> {
     let hash = mix(index);
     let (first, last) = (*pick(&FIRST_NAMES, hash), *pick(&LAST_NAMES, hash >> 8));
     let status = match hash % 20 {
@@ -130,6 +151,7 @@ fn subscriber(index: u64, now: Timestamp) -> laravel::Result<impl IntoRow<Subscr
     };
     let joined = ago(now, hash >> 16)?;
     Ok(row!(Subscriber {
+        publication_id: publication,
         email: format!(
             "{}.{}.{index}@bench.example.org",
             first.to_lowercase(),
@@ -147,7 +169,13 @@ fn subscriber(index: u64, now: Timestamp) -> laravel::Result<impl IntoRow<Subscr
 }
 
 /// An article by one of the staff, half of them published, most of them filed in a section.
-fn post(index: u64, writers: &[i64], sections: &[i64], now: Timestamp) -> laravel::Result<impl IntoRow<Post>> {
+fn post(
+    publication: i64,
+    index: u64,
+    writers: &[i64],
+    sections: &[i64],
+    now: Timestamp,
+) -> laravel::Result<impl IntoRow<Post>> {
     let hash = mix(index ^ 0x005e_ed0f_9057);
     let subject = *pick(&SUBJECTS, hash);
     let title = format!(
@@ -164,6 +192,7 @@ fn post(index: u64, writers: &[i64], sections: &[i64], now: Timestamp) -> larave
     };
     let created = ago(now, hash >> 16)?;
     Ok(row!(Post {
+        publication_id: publication,
         user_id: *pick(writers, hash >> 24),
         category_id: (!(hash >> 28).is_multiple_of(9)).then(|| *pick(sections, hash >> 32)),
         slug: format!("bench-{index}"),

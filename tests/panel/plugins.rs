@@ -10,7 +10,7 @@ use app::admin::navigation::WebsiteCluster;
 use app::admin::panel;
 use app::admin::plugins::Redirects;
 use app::admin::widgets::NextMeetupData;
-use app::models::{Category, CategoryPolicy, Role, User};
+use app::models::{Category, CategoryPolicy, Publication, Role, User};
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
 use halogen::testing::prelude::*;
@@ -42,6 +42,8 @@ fn the_plugin_added_twice_fails_the_boot_naming_it() {
 #[halogen::resource(
     model = Category,
     policy = CategoryPolicy,
+    tenant = Publication,
+    tenant_ownership_relationship = Category::publication_id,
     user = User,
     slug = "redirects",
     cluster = WebsiteCluster
@@ -89,7 +91,7 @@ impl Widget for CategoriesMeetup {
 }
 
 /// Files categories, with the next meetup above them.
-#[halogen::resource(model = Category, policy = CategoryPolicy, user = User, slug = "meetup-categories")]
+#[halogen::resource(model = Category, policy = CategoryPolicy, tenant = Publication, tenant_ownership_relationship = Category::publication_id, user = User, slug = "meetup-categories")]
 impl MeetupCategoryResource {
     fn form(form: Form<Category>) -> Form<Category> {
         form.components((
@@ -148,7 +150,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 ) -> laravel::Result<()> {
     let author = staff(Role::Author).await?;
 
-    let dashboard = app.get("/admin").acting_as_staff(&author).await;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&author).await;
     let shell = dashboard.assert_halogen();
     shell.equals(
         "panel.renderHooks",
@@ -190,7 +192,7 @@ async fn writers_read_the_redirects_banner_on_post_edit_pages_and_guests_get_non
 /// The sidebar's item labelled `label` that `role` sees, if any.
 async fn sidebar_item(app: &Application, role: Role, label: &str) -> laravel::Result<Option<Value>> {
     let user = staff(role).await?;
-    let dashboard = app.get("/admin").acting_as_staff(&user).await;
+    let dashboard = app.get("/admin/forge").acting_as_staff(&user).await;
     let groups = dashboard
         .assert_halogen()
         .prop("panel.navigation")

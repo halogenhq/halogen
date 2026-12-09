@@ -4,7 +4,7 @@ use laravel::{Application, inertia, model};
 use crate::admin;
 use crate::http::middleware::HandleInertiaRequests;
 use crate::models::User;
-use crate::routes;
+use crate::{routes, write};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -29,6 +29,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_providers(|providers| {
             providers.add(admin::panel());
+            providers.add(write::panel());
         })
 }
 
