@@ -14,12 +14,11 @@ use serde_json::Value;
 #[cfg(feature = "custom-components")]
 use ts_rs::TS;
 
-use crate::Panel;
-#[cfg(feature = "custom-components")]
-use crate::PanelId;
 use crate::resource::{BoxAbility, BoxFuture};
 use crate::schema;
 pub use crate::schema::RenderHook;
+#[cfg(feature = "custom-components")]
+use crate::{Panel, PanelId};
 
 /// A component of an asset module that renders in a [`RenderHook`], by the name that the module
 /// registers it under with `registerHalogenComponent`. The component receives `Props` as `props`:
@@ -76,7 +75,8 @@ impl<U> Clone for RegisteredHook<U> {
     }
 }
 
-/// How a component renders in a hook, which [`Panel::render_hook_using`] configures: its props, set
+/// How a component renders in a hook, which
+/// [`Panel::render_hook_using`](crate::Panel::render_hook_using) configures: its props, set
 /// once or computed per visit, who sees it, and the resources and pages it renders on.
 #[cfg(feature = "custom-components")]
 pub struct HookRegistration<U, C: HookComponent> {
@@ -110,7 +110,7 @@ impl<U: Send + Sync + 'static, C: HookComponent> HookRegistration<U, C> {
     }
 
     /// The props that the component receives on every page, for every user who sees it, as
-    /// [`Panel::render_hook`] takes them.
+    /// [`Panel::render_hook`](crate::Panel::render_hook) takes them.
     pub fn props(mut self, props: C::Props) -> Self {
         match serde_json::to_value(props) {
             Ok(props) => self.hook.item.props = props,
