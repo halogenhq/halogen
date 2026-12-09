@@ -1,0 +1,19 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Customers",
+                    "value": 60,
+                    "icon": "users"
+                }
+            ]
+        }
+    }
+}

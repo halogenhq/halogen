@@ -21,7 +21,7 @@ Before you start: [Create a resource](create-a-resource.md). Configure columns, 
 
 Return resource actions from `index_header_actions`. This example lets admins cancel orders awaiting payment:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."}
 # use app::*;
 use halogen::action::{Actions, ResourceAction};
 use halogen::form::{Form, TextInput};

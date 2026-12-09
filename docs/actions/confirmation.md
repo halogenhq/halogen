@@ -22,7 +22,7 @@ Before you start: define an action with [Write an action](write-an-action.md).
 
 Use `ActionDefinition::requires_confirmation()` to put a dialog before an action without input fields:
 
-```rust,standalone_crate {title="src/admin/actions/cancel_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/cancel_order.rs" preview="A Cancel order confirmation for order 10265 with a warning icon, a line on what cancelling does, and a red Cancel the order button beside Cancel."}
 # use app::*;
 # use halogen::{Action, ActionResult};
 # use laravel::auth::Access;
@@ -109,7 +109,7 @@ The modal loads these entries when it opens and checks access as the run does. C
 
 Require recent identity confirmation for actions such as refunds:
 
-```rust,standalone_crate {title="src/admin/actions/refund_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/refund_order.rs" preview="A Refund confirmation for order 10265 with a warning icon, the line The customer gets back what they paid, and a red Refund button."}
 # use app::*;
 use halogen::{Action, ActionDefinition, ActionResult, Color, Icon};
 use laravel::auth::Access;

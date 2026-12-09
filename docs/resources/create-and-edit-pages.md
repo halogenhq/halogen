@@ -153,7 +153,7 @@ The read-only form on View uses that width too. An infolist has its own layout. 
 
 Use `create_header_actions`, `edit_header_actions` or `view_header_actions` for the corresponding page. This edit header offers a cancellation action:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="The Edit page of order 10265 with a Cancel order button and a menu of more actions in its header, above the order’s Number field."}
 # use app::*;
 use halogen::action::{Actions, DeleteAction};
 use halogen::form::{Form, TextInput};
@@ -268,7 +268,7 @@ This lock governs form saves. Policies still govern page access and deletion; ac
 
 Put `SaveSectionAction` in a section's `footer_actions` to save its fields separately:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="The Edit page of Pulse Sport Earbuds with a Details section of its name and description, and a Pricing and inventory section with its own Save button."}
 # use app::*;
 use halogen::action::SaveSectionAction;
 use halogen::form::{Form, RichEditor, Section, TextInput};

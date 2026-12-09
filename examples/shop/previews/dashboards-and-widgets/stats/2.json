@@ -1,0 +1,22 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Warehouses",
+                    "value": 2
+                },
+                {
+                    "label": "Carrier",
+                    "value": "Parcelway"
+                }
+            ]
+        }
+    }
+}

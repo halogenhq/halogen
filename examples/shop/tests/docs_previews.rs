@@ -1,9 +1,9 @@
 //! Writes the scenes of the docs' live previews, `examples/shop/previews/<section>/<page>/<n>.json`,
 //! from the pages' own samples: `build.rs` includes each sample whose fence has a `preview`, the `n`th
 //! fenced code block of its page, and its `scene` calls the sample's builder. A scene is what
-//! `@halogenhq/conformance` mounts without a server: a resource's form on its Edit page, its list page or
-//! its infolist, over a few of the seed's records, which the site draws with the React renderer under
-//! the sample.
+//! `@halogenhq/conformance` mounts without a server: a resource's form on its Edit page, its list page,
+//! its infolist, an action's modal open over its page's header, a widget, or a resource's whole page,
+//! over a few of the seed's records, which the site draws with the React renderer under the sample.
 //!
 //! As the schema corpus does, the test rewrites a stale file and fails, so that a sample's change shows
 //! in the committed scene, and removes the scene of a sample that no longer asks for a preview.
@@ -11,9 +11,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-// The samples name the shop's models as `crate::models`, as code in its crate does.
+// The samples name the shop's models and resources as `crate::models` and `crate::admin`, as code in its
+// crate does.
+use app::admin;
 use app::models::{self, Category, Customer, Order, Product, User};
+use halogen::action::Actions;
 use halogen::form::Form;
+use halogen::widgets::{ChartWidget, Stat, StatsOverviewWidget, WidgetContent};
 use halogen::{ModelResource, Resource};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -322,6 +326,12 @@ fn record<M: Sample>() -> Value {
     M::records()[0].clone()
 }
 
+/// Its model's last sample record, which the actions and the Edit page's header run on: its order waits
+/// to ship, as the actions on an order mostly ask.
+fn last_record<M: Sample>() -> Value {
+    M::records().as_array().unwrap().last().unwrap().clone()
+}
+
 /// A form on the Edit page of its model's first sample record, or on a Create page when the model has
 /// no records.
 fn form_scene<M: Sample + 'static>(form: Form<M>) -> Value {
@@ -357,6 +367,129 @@ where
     let mut record = record::<R::Model>();
     entry_states(&infolist, &mut record);
     json!({ "infolist": infolist, "record": record })
+}
+
+/// The header of the action's page, its resource's last sample record's, or the resource's list for an
+/// action that runs on no record, with the action's modal open as a click on its trigger opens it.
+fn action_scene<R>(actions: Actions<R>) -> Value
+where
+    R: ModelResource + Resource<User> + Default,
+    R::Model: Sample,
+{
+    let actions = serde_json::to_value(actions.to_schema()).unwrap();
+    let action = &actions[0];
+    let mut scene = json!({ "actions": actions, "open": action["name"], "resource": R::default().schema() });
+    if action["isResourceAction"] != true {
+        scene["record"] = last_record::<R::Model>();
+    }
+    scene
+}
+
+/// What a widget shows, from a sample's free function: a stats overview, a stat or stats in an overview of
+/// their own, or a chart.
+trait Content {
+    fn component(&self) -> &'static str;
+
+    fn data(self) -> Value;
+}
+
+impl Content for StatsOverviewWidget {
+    fn component(&self) -> &'static str {
+        Self::COMPONENT
+    }
+
+    fn data(self) -> Value {
+        serde_json::to_value(self).unwrap()
+    }
+}
+
+impl Content for ChartWidget {
+    fn component(&self) -> &'static str {
+        Self::COMPONENT
+    }
+
+    fn data(self) -> Value {
+        serde_json::to_value(self).unwrap()
+    }
+}
+
+impl Content for Stat {
+    fn component(&self) -> &'static str {
+        StatsOverviewWidget::COMPONENT
+    }
+
+    fn data(self) -> Value {
+        StatsOverviewWidget::new([self]).data()
+    }
+}
+
+impl<const N: usize> Content for [Stat; N] {
+    fn component(&self) -> &'static str {
+        StatsOverviewWidget::COMPONENT
+    }
+
+    fn data(self) -> Value {
+        StatsOverviewWidget::new(self).data()
+    }
+}
+
+impl<T: Content> Content for laravel::Result<T> {
+    fn component(&self) -> &'static str {
+        self.as_ref().unwrap().component()
+    }
+
+    fn data(self) -> Value {
+        self.unwrap().data()
+    }
+}
+
+/// A widget of `content` on a dashboard, with its data as the page receives it.
+fn widget_scene(content: impl Content) -> Value {
+    json!({
+        "widgets": [{ "name": "preview", "component": content.component() }],
+        "data": { "preview": content.data() },
+    })
+}
+
+/// A resource's whole `page`, `index`, `create`, `edit` or `view`, with the actions of its header: its list
+/// over its model's sample records, its Edit page of the last, or its View page of the first, which fills
+/// every entry, with the form's states that `form_states` formats.
+fn resource_page_scene<R>(page: &str, form_states: impl Fn(Value) -> Value) -> Value
+where
+    R: ModelResource + Resource<User> + Default,
+    R::Model: Sample,
+{
+    let resource = R::default();
+    let (schema, headers) = (resource.schema(), resource.page_headers());
+    let header_actions = match page {
+        "index" => headers.index,
+        "create" => headers.create,
+        "edit" => headers.edit,
+        _ => headers.view,
+    };
+    let infolist = serde_json::to_value(&schema.infolist).unwrap();
+    let mut scene = json!({
+        "resourcePage": page,
+        "resource": schema,
+        "headerActions": header_actions,
+        "props": { "optionLabels": R::Model::option_labels() },
+        "options": R::Model::options(),
+    });
+    match page {
+        "index" => {
+            scene["records"] = R::Model::records();
+            scene["simple"] = resource.is_simple().into();
+        }
+        "create" => {}
+        "view" if !infolist.is_null() => {
+            let mut record = record::<R::Model>();
+            entry_states(&infolist, &mut record);
+            scene["record"] = record;
+        }
+        "edit" => scene["record"] = form_states(last_record::<R::Model>()),
+        _ => scene["record"] = form_states(record::<R::Model>()),
+    }
+    scene
 }
 
 /// The items of the record's repeatable entries as the View page sends them, each item's values with
@@ -400,6 +533,13 @@ fn missing(scene: &Value) -> Vec<String> {
         _ if scene["operation"] == "create" => return Vec::new(),
         _ if scene.get("form").is_some() => (&scene["form"], &scene["record"]),
         _ if scene.get("infolist").is_some() => (&scene["infolist"], &scene["record"]),
+        // An action's modal holds its input's fields, which start empty, and a widget names no record.
+        _ if scene.get("actions").is_some() || scene.get("widgets").is_some() => return Vec::new(),
+        _ if scene["resourcePage"] == "create" => return Vec::new(),
+        _ if scene["resourcePage"] == "view" && !scene["resource"]["infolist"].is_null() => {
+            (&scene["resource"]["infolist"], &scene["record"])
+        }
+        _ if scene.get("record").is_some() => (&scene["resource"]["form"], &scene["record"]),
         _ => (&scene["resource"]["table"]["columns"], &scene["records"][0]),
     };
     let mut found = Vec::new();

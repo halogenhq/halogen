@@ -21,7 +21,7 @@ Before you start: [Write an action](write-an-action.md) introduces the action im
 
 Define an input struct and bind modal fields to its typed keys:
 
-```rust,standalone_crate {title="src/admin/actions/restock.rs"}
+```rust,standalone_crate {title="src/admin/actions/restock.rs" preview="A Restock modal over the page of Pulse Sport Earbuds, with a Units received field measured in units and Add to stock and Cancel buttons."}
 # use app::*;
 use halogen::form::TextInput;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, Width};
@@ -199,7 +199,7 @@ The boot check verifies `fill`'s user type. These methods require a single recor
 
 Use a [`FileUpload`](../forms/file-upload.md) field to let the user attach files before submitting:
 
-```rust,standalone_crate {title="src/admin/actions/add_photos.rs"}
+```rust,standalone_crate {title="src/admin/actions/add_photos.rs" preview="An Add photos modal for Pulse Sport Earbuds with a drop zone that takes up to 8 files, and Add photos and Cancel buttons."}
 # use app::*;
 use halogen::form::FileUpload;
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input};
@@ -266,7 +266,7 @@ Uploads work from resource lists and record pages, and from schema page, custom 
 
 Use `steps` with `halogen::form::Step` to guide users through a longer task. This customer action takes a phone order and redirects to its edit page for items:
 
-```rust,standalone_crate {title="src/admin/actions/take_phone_order.rs"}
+```rust,standalone_crate {title="src/admin/actions/take_phone_order.rs" preview="The first of two steps of a Take phone order modal for Poppy Turner, with Number and Total fields and Next and Cancel buttons."}
 # use app::*;
 use halogen::form::{DateTimePicker, Step, TextInput};
 use halogen::{Action, ActionDefinition, ActionResult, Icon, Input, ResourcePage};
@@ -347,7 +347,7 @@ impl Action<CustomerResource> for TakePhoneOrder {
 
 Provide an alternate task with `extra_footer_action::<A>()`. The alternate action implements `FooterAction<ParentInput>` to fill its input from the parent's validated values. Here **Restock and activate** also puts the product on sale:
 
-```rust,standalone_crate {title="src/admin/actions/restock_and_activate.rs"}
+```rust,standalone_crate {title="src/admin/actions/restock_and_activate.rs" preview="A Restock and activate modal for Pulse Sport Earbuds with a required Quantity field and Restock and activate and Cancel buttons."}
 # use app::*;
 # #[derive(halogen::Input, serde::Serialize, serde::Deserialize)]
 # pub struct RestockInput {
