@@ -27,7 +27,10 @@ impl<U: PanelUser, P: PanelId> Middleware for RequirePasswordConfirmation<U, P> 
             return Ok(response);
         }
         session.put("url.intended", confirmation::return_to(&self.0, referer.as_deref()));
-        // A 303, so that the browser follows the run's `POST` with a `GET`.
-        Ok(Redirect::to(self.0.url(confirmation::PATH)).status(303).into_response())
+        // A 303, so that the browser follows the run's `POST` with a `GET`, to the confirm page under the panel's own
+        // path, outside any tenant.
+        Ok(Redirect::to(self.0.root_url(confirmation::PATH))
+            .status(303)
+            .into_response())
     }
 }
