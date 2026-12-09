@@ -1,0 +1,10 @@
+{
+    "toasts": [
+        {
+            "title": "Gift order",
+            "bodyHtml": "<p>Order <strong>#10263</strong> asks for gift wrap.</p>\n",
+            "status": "info",
+            "color": "info"
+        }
+    ]
+}

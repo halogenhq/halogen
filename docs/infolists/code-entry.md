@@ -18,7 +18,7 @@ filament: CodeEntry
 
 Show a product's structured data as JSON in the resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's structured data as highlighted JSON-LD with a copy button."}
 # use app::*;
 use halogen::entries::{CodeEntry, Infolist};
 use halogen::form::Language;

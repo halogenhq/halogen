@@ -18,7 +18,7 @@ Relationship and aggregate constructors let `TextColumn` display related data or
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A list of orders: each number beside its customer's name, its count of lines and its sum of units."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -79,7 +79,7 @@ Text search supports any relation. Foreign-key relations can use up to 1,000 mat
 
 `url_to_related()` uses the related record's authorized page URL, as described in [Column basics](column-basics.md#url_to_related).
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Customer column with each order's customer: Ethan Carter, Poppy Turner and Hugo Fontaine."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -99,7 +99,7 @@ TextColumn::relationship(Order::customer, Customer::name).url_to_related()
 
 Counts related records. This aggregate can be sortable, except in cursor-paginated tables, where the boot check rejects it.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A sortable Orders column with the two customers' order counts, 7 and 1."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -115,7 +115,7 @@ TextColumn::count(Customer::orders).label("Orders").sortable()
 
 Displays localized **Yes** or **No** for whether a relation contains any record. [`IconColumn::exists`](icon-column.md) represents the same result with an icon.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Ever sold column reading Yes for both the headphones and the earbuds."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -131,7 +131,7 @@ TextColumn::exists(Product::order_items).label("Ever sold")
 
 Totals an integer, float or `Decimal` column across related records. Records without related values display zero.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Spent column with the two customers' order totals in dollars, $1,149.00 and $129.00."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;
@@ -147,7 +147,7 @@ TextColumn::sum(Customer::orders, Order::total).label("Spent").money("USD")
 
 Averages a numeric column across related records. The result is empty when no related value contributes.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An Average order column with $164.14 for the first customer and $129.00 for the second."}
 # use app::*;
 # use halogen::table::*;
 # use crate::models::*;

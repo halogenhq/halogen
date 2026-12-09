@@ -12,15 +12,13 @@ prerequisites:
 filament: CodeEditor
 ---
 
-`CodeEditor` edits text or JSON in a monospaced editor with line numbers.
-
-![A product's structured data in the code editor: numbered lines of indented JSON-LD with its keys highlighted](/previews/forms/code-editor.png)
+`CodeEditor` provides a monospaced input with numbered lines for text or JSON.
 
 ## Usage
 
-The product's structured data supplies JSON-LD for its store page:
+Use it for the JSON-LD stored with a product:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its structured data as highlighted JSON-LD in a code editor with numbered lines."}
 # use app::*;
 use halogen::form::{CodeEditor, Form, Language, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -55,14 +53,14 @@ impl ProductResource {
 # fn main() {}
 ```
 
-The renderer loads CodeMirror in a separate chunk when a form first displays an editor.
+CodeMirror loads in a separate renderer chunk when the form first displays a code editor.
 
-**Binds to:** `String`, `serde_json::Value` and their `Option` equivalents. Text columns preserve the entered code. JSON columns display indented JSON and parse the submitted text into a JSON value. Clearing a nullable editor writes `null`.
+**Binds to:** `String`, `serde_json::Value` and nullable versions of either. Text columns retain the entered source. JSON columns appear as indented JSON and receive the parsed value on save. Clearing a nullable input writes `null`.
 
 **Compiles only on:** text or JSON columns.
 
 <details>
-<summary>A code editor bound to an integer column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a code editor can't write a column of type `i32`
@@ -85,21 +83,21 @@ error[E0277]: a code editor can't write a column of type `i32`
 | [`language`](#language) | `Language` | Highlights a language, and checks JSON |
 | [`default`](#default) | `impl Into<String>` | The code a create form starts with |
 
-`CodeEditor` also takes every [field option](field-basics.md) and [validation rule](validation.md).
+Labels, visibility and placement use the shared [field options](field-basics.md). Add [validation rules](validation.md) for other constraints.
 
 ## Code
 
 ### `language`
 
-Enables highlighting for `Language::Json`, the supported language. On a text column, it also requires valid JSON while preserving the original text. Invalid input produces "The structured data field must be a valid JSON string."
+`CodeEditor::language` selects syntax highlighting. `Language::Json` is the supported language and also adds JSON validation to text columns. The source text stays intact after validation. Invalid input reports "The structured data field must be a valid JSON string."
 
-Without a language, the editor has no syntax highlighting. JSON columns require valid JSON with or without this option.
+Omitting a language leaves highlighting off. A JSON column still requires valid JSON.
 
-[`CodeEditor::language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.language)
+[`language` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.CodeEditor.html#method.language)
 
 ### `default`
 
-Supplies code for create forms, including create requests that omit the field.
+`CodeEditor::default` fills the Create editor with source text and supplies that text if the create request omits the field:
 
 ```rust,standalone_crate
 # use app::*;
@@ -117,7 +115,7 @@ CodeEditor::new(Product::structured_data)
 
 ## Testing
 
-Send malformed JSON as text with [`FormData`](../testing/forms.md) and check that validation rejects it:
+Submit malformed source through [`FormData`](../testing/forms.md) to check server validation independently of the editor:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use app::admin::resources::ProductResource;

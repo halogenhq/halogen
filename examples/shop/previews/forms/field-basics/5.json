@@ -1,0 +1,25 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "inputMode": "tel",
+                "name": "phone",
+                "label": "Phone",
+                "required": false,
+                "placeholder": "+1 555 0100",
+                "nullable": true
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

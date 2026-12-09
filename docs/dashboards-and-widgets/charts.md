@@ -97,7 +97,7 @@ Choose the kind with `ChartWidget::new(ChartType::Bar)`, using `halogen::schema:
 
 Plot one value per category label for each dataset. `line` joins the points, `bar` draws bars and `area` fills beneath the line.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A bar chart of orders on Mon, Tue and Wed, at 12, 9 and 15."}
 # use app::*;
 # use halogen::widgets::{ChartWidget, Dataset};
 # fn chart() -> ChartWidget {
@@ -165,7 +165,7 @@ Assign a spoke to each label and draw one polygon per dataset.
 
 Plot `(x, y)` coordinates from `Dataset::points`. A bubble chart uses `Dataset::bubbles`, whose tuples contain `(x, y, size)`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A scatter chart of two products, one priced at 49 with 120 units sold and one at 199 with 31."}
 # use app::*;
 # use halogen::widgets::{ChartWidget, Dataset};
 # fn chart() -> ChartWidget {
@@ -190,7 +190,7 @@ Set the category labels used by axes, radar spokes or slices. Scatter and bubble
 
 Add a series built with `Dataset::new(label, values)`, with one value per category label. `Dataset::color` assigns a panel color. Otherwise series use the chart palette in order, with at least 3:1 contrast against light and dark cards.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A line chart from Oct to Dec with a blue Orders line that climbs from 210 to 301, a red Returns line along the bottom, and a legend."}
 # use app::*;
 # use halogen::widgets::{ChartWidget, Dataset};
 # use halogen::Color;
@@ -401,7 +401,7 @@ Replace a chart without values with an `EmptyState`, configured like a [stats ov
 
 A labelled chart needs at least one label and one dataset containing values. Scatter and bubble charts need at least one point. Zero-valued data still counts as data.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="An empty chart card with a box icon, the heading Nothing sold yet and the line Units show here once an order holds the product."}
 # use app::*;
 # use halogen::widgets::{ChartWidget, EmptyState};
 # use halogen::Icon;

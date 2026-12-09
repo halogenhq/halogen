@@ -1,0 +1,77 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TimePicker",
+                "required": false,
+                "name": "deliver_after",
+                "label": "Deliver after"
+            }
+        ]
+    },
+    "operation": "edit",
+    "record": {
+        "id": 263,
+        "customer_id": 2,
+        "customer__name": "Ethan Carter",
+        "number": "10263",
+        "status": "shipped",
+        "total": "378.00",
+        "shipping_country": "United States",
+        "notes": "Leave the parcel with the building's front desk; the side entrance is locked after 6 pm, so ring the concierge and ask for the parcel room.",
+        "placed_at": "2026-11-14T09:30:00Z",
+        "shipped_at": "2026-11-15T16:05:00Z",
+        "shipping_method": "express",
+        "gift_wrap": true,
+        "deliver_after": "18:30:00",
+        "items": [
+            {
+                "product_id": 1,
+                "quantity": 1,
+                "unit_price": "249.00"
+            },
+            {
+                "product_id": 2,
+                "quantity": 1,
+                "unit_price": "129.00"
+            }
+        ],
+        "items_count": 2,
+        "items_sum_quantity": 2
+    },
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter",
+            "items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            },
+            {
+                "value": "9",
+                "label": "Hugo Fontaine"
+            }
+        ]
+    }
+}

@@ -1,0 +1,442 @@
+{
+    "actions": [
+        {
+            "name": "take-phone-order",
+            "label": "Take phone order",
+            "icon": "phone",
+            "requiresConfirmation": false,
+            "schema": [
+                {
+                    "component": "Wizard",
+                    "children": [
+                        {
+                            "component": "Step",
+                            "children": [
+                                {
+                                    "component": "TextInput",
+                                    "prefix": "#",
+                                    "name": "number",
+                                    "label": "Number",
+                                    "required": true,
+                                    "maxLength": 20
+                                },
+                                {
+                                    "component": "TextInput",
+                                    "prefix": "$",
+                                    "name": "total",
+                                    "label": "Total",
+                                    "required": true,
+                                    "inputMode": "decimal",
+                                    "minValue": 0.0
+                                }
+                            ],
+                            "key": "order",
+                            "label": "Order"
+                        },
+                        {
+                            "component": "Step",
+                            "children": [
+                                {
+                                    "component": "TextInput",
+                                    "maxLength": 100,
+                                    "name": "shipping_country",
+                                    "label": "Shipping country",
+                                    "required": true
+                                },
+                                {
+                                    "component": "DateTimePicker",
+                                    "inputWidth": "10rem",
+                                    "name": "placed_at",
+                                    "label": "Placed at",
+                                    "required": true
+                                }
+                            ],
+                            "key": "shipping",
+                            "label": "Shipping"
+                        }
+                    ]
+                }
+            ],
+            "modalSubmitActionLabel": "Place order",
+            "modalWidth": "2xl"
+        }
+    ],
+    "open": "take-phone-order",
+    "resource": {
+        "v": 1,
+        "slug": "customers",
+        "modelLabel": "customer",
+        "pluralModelLabel": "customers",
+        "navigationLabel": "Customers",
+        "recordRouteKeyName": "id",
+        "recordTitleAttribute": "name",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "maxLength": 255,
+                    "name": "name",
+                    "label": "Name",
+                    "required": true
+                },
+                {
+                    "component": "TextInput",
+                    "type": "email",
+                    "name": "email",
+                    "label": "Email",
+                    "required": true
+                },
+                {
+                    "component": "TextInput",
+                    "inputMode": "tel",
+                    "name": "phone",
+                    "label": "Phone",
+                    "required": false,
+                    "nullable": true,
+                    "maxLength": 32
+                },
+                {
+                    "component": "TextInput",
+                    "maxLength": 100,
+                    "name": "country",
+                    "label": "Country",
+                    "required": true
+                }
+            ]
+        },
+        "infolist": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextEntry",
+                    "weight": "semibold",
+                    "name": "name",
+                    "label": "Name",
+                    "hiddenLabel": true,
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "size": "lg"
+                },
+                {
+                    "component": "TextEntry",
+                    "icon": "mail",
+                    "name": "email",
+                    "label": "Email",
+                    "copyable": true
+                },
+                {
+                    "component": "TextEntry",
+                    "icon": "phone",
+                    "name": "phone",
+                    "label": "Phone",
+                    "placeholder": "No phone"
+                },
+                {
+                    "component": "TextEntry",
+                    "label": "Country",
+                    "name": "country"
+                },
+                {
+                    "component": "TextEntry",
+                    "format": "date",
+                    "name": "created_at",
+                    "label": "Customer since"
+                },
+                {
+                    "component": "RepeatableEntry",
+                    "table": [
+                        {
+                            "label": "Order"
+                        },
+                        {
+                            "label": "Status"
+                        },
+                        {
+                            "label": "Total",
+                            "alignment": "end",
+                            "width": "8rem"
+                        },
+                        {
+                            "label": "Placed"
+                        }
+                    ],
+                    "name": "orders",
+                    "label": "Orders",
+                    "placeholder": "No orders yet",
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "columns": {
+                        "default": 1
+                    },
+                    "children": [
+                        {
+                            "component": "TextEntry",
+                            "prefix": "#",
+                            "name": "number",
+                            "label": "Number"
+                        },
+                        {
+                            "component": "TextEntry",
+                            "labels": [
+                                {
+                                    "value": "pending",
+                                    "label": "Pending"
+                                },
+                                {
+                                    "value": "processing",
+                                    "label": "Processing"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "label": "Shipped"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "label": "Delivered"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "label": "Cancelled"
+                                }
+                            ],
+                            "name": "status",
+                            "label": "Status",
+                            "badge": true,
+                            "colors": [
+                                {
+                                    "value": "pending",
+                                    "color": "warning"
+                                },
+                                {
+                                    "value": "processing",
+                                    "color": "info"
+                                },
+                                {
+                                    "value": "shipped",
+                                    "color": "primary"
+                                },
+                                {
+                                    "value": "delivered",
+                                    "color": "success"
+                                },
+                                {
+                                    "value": "cancelled",
+                                    "color": "danger"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextEntry",
+                            "numeric": {
+                                "currency": "USD"
+                            },
+                            "name": "total",
+                            "label": "Total"
+                        },
+                        {
+                            "component": "TextEntry",
+                            "format": "date",
+                            "name": "placed_at",
+                            "label": "Placed at"
+                        }
+                    ]
+                },
+                {
+                    "component": "RepeatableEntry",
+                    "children": [
+                        {
+                            "component": "TextEntry",
+                            "weight": "medium",
+                            "name": "label",
+                            "label": "Label",
+                            "hiddenLabel": true
+                        },
+                        {
+                            "component": "IconEntry",
+                            "iconOnly": true,
+                            "name": "primary",
+                            "label": "Primary",
+                            "boolean": true,
+                            "labels": [
+                                {
+                                    "value": true,
+                                    "label": "Primary"
+                                },
+                                {
+                                    "value": false,
+                                    "label": "Other"
+                                }
+                            ]
+                        },
+                        {
+                            "component": "TextEntry",
+                            "columnSpan": {
+                                "default": "full"
+                            },
+                            "name": "street",
+                            "label": "Street"
+                        },
+                        {
+                            "component": "TextEntry",
+                            "label": "City",
+                            "name": "city"
+                        },
+                        {
+                            "component": "TextEntry",
+                            "label": "Country",
+                            "name": "country"
+                        }
+                    ],
+                    "name": "addresses",
+                    "label": "Addresses",
+                    "placeholder": "No addresses",
+                    "columnSpan": {
+                        "default": "full"
+                    },
+                    "columns": {
+                        "default": 1,
+                        "md": 2
+                    },
+                    "grid": {
+                        "default": 1,
+                        "md": 2
+                    }
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "name",
+                    "label": "Name",
+                    "sortable": true,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title",
+                    "description": "email"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "country",
+                    "label": "Country",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "orders_count",
+                    "label": "Orders",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "card": "meta"
+                },
+                {
+                    "component": "TextColumn",
+                    "name": "created_at",
+                    "label": "Customer since",
+                    "sortable": true,
+                    "searchable": false,
+                    "toggleable": false,
+                    "format": "date"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "record": {
+        "id": 3,
+        "name": "Poppy Turner",
+        "email": "poppy.turner@example.com",
+        "phone": null,
+        "country": "United Kingdom",
+        "region": null,
+        "newsletters": [],
+        "discount": 0,
+        "tags": [],
+        "birthday": null,
+        "created_at": "2025-11-18T16:40:00Z",
+        "contact_channels": [
+            "email"
+        ],
+        "orders_count": 1,
+        "orders_sum_total": "129.00",
+        "orders_avg_total": "129.00",
+        "orders_exists": true,
+        "addresses": [],
+        "orders": [
+            {
+                "number": "10264",
+                "status": "processing",
+                "total": "129.00",
+                "placed_at": "2026-11-20T14:12:00Z"
+            }
+        ],
+        "orders__number": [
+            "10264"
+        ]
+    }
+}

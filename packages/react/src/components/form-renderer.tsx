@@ -955,13 +955,14 @@ function isHiddenByConditions(component: LayoutComponent | ContentComponent, val
 /**
  * Once its grid is `sm` wide, the classes that put a field's label beside its control when the field or a layout
  * around it asks to: the field's heading takes the first of three columns, and its control, helper text and error the
- * other two, under one another. A popup that renders in place keeps out of the grid.
+ * other two, under one another. A popup that renders in place keeps out of the grid. The control's rule leaves the
+ * heading out, as the two rules weigh the same and the later would move it.
  */
 function inlineLabel(component: FormField, context: Context) {
     if (!component.inlineLabel && !context.inlineLabel) return undefined;
     return cn(
         '@sm:[&>[role=group]]:grid @sm:[&>[role=group]]:grid-cols-3 @sm:[&>[role=group]]:items-start @sm:[&>[role=group]]:gap-x-4',
-        '@sm:[&>[role=group]>:not([popover])]:col-span-2 @sm:[&>[role=group]>:not([popover])]:col-start-2',
+        '@sm:[&>[role=group]>:not([popover],:first-child)]:col-span-2 @sm:[&>[role=group]>:not([popover],:first-child)]:col-start-2',
         '@sm:[&>[role=group]>:first-child]:col-span-1 @sm:[&>[role=group]>:first-child]:col-start-1 @sm:[&>[role=group]>:first-child]:row-start-1 @sm:[&>[role=group]>:first-child]:pt-2',
     );
 }

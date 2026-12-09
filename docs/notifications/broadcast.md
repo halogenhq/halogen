@@ -13,13 +13,13 @@ prerequisites:
 filament: Broadcast notifications
 ---
 
-Send a toast to every connected panel page a user has open, without waiting for another visit.
+Deliver a toast to a user’s connected panel pages without waiting for a visit.
 
-Before you start: [Set up broadcasting](../realtime-and-collaboration/set-up.md) covers the Reverb server, broadcast connection and queue worker.
+Before you start: [Set up broadcasting](../realtime-and-collaboration/set-up.md) explains the Reverb server, broadcast connection and queue worker.
 
 ## Turn broadcasting on
 
-Configure `Panel::broadcasting` and `Panel::database_notifications` on each panel that should receive notification toasts:
+Enable `Panel::broadcasting` and `Panel::database_notifications` on each panel that receives notification toasts:
 
 ```rust,standalone_crate {title="src/admin/mod.rs"}
 # use app::*;
@@ -36,13 +36,13 @@ pub fn panel() -> Panel<User> {
 # fn main() {}
 ```
 
-The unread-count prop subscribes the user's pages to the private channel `halogen-user.{key}`. Only the user with that key may join it. Channel authorization uses the panel's middleware and broadcasting auth route, such as `POST /admin/broadcasting/auth` for a panel at `/admin`.
+The unread-count prop subscribes the user’s pages to the private `halogen-user.{key}` channel. Only that user may join it. Channel authorization runs through the panel’s middleware and broadcasting auth route, such as `POST /admin/broadcasting/auth` for `/admin`.
 
 ## Broadcast a notification
 
-Call `Notification::broadcast(&user)` to deliver a [notification](toasts.md#fill-in-a-notification) as a toast with its body and actions. The event also refreshes the user's unread count in [Database notifications](database.md), after any write in flight finishes.
+Use `Notification::broadcast(&user)` to deliver a [notification](toasts.md#fill-in-a-notification) with its body and actions. The event also refreshes the user’s [database notification](database.md) unread count after any write in flight finishes.
 
-Broadcasting does not store the message. To keep it for a user whose page is closed, [send it to the database](database.md#send-a-notification-to-a-user) before broadcasting:
+Broadcasting does not store messages. To retain one for a user whose page is closed, [store it](database.md#send-a-notification-to-a-user) before broadcasting:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -65,15 +65,35 @@ pub async fn tell_low_stock(admin: &User, product: &Product) -> laravel::Result<
 # fn main() {}
 ```
 
-Connected pages show the low-stock toast. The stored warning remains in the bell, and storing before broadcasting lets the refreshed count include it. The two calls are separate deliveries: if broadcasting fails after storage succeeds, the notification remains stored.
+Build the same content from literal values to see its appearance:
 
-The user receives the toast in each connected panel configured for notification delivery, including tabs open on different panels. A closed or disconnected page misses the event.
+```rust,standalone_crate {preview="The broadcast notification shown as a toast, titled Pulse Sport Earbuds is running low, with a package icon, 5 left in stock and a Restock link."}
+# use app::*;
+use halogen::{Icon, Notification, NotificationAction, Status};
 
-Before sending, `broadcast` checks action URLs. Relative URLs and the `http`, `https`, `mailto` and `tel` schemes are allowed; an unsafe URL returns an error without broadcasting. A missing broadcast connection or a queue failure also returns an error.
+fn low_stock_notification() -> Notification {
+    Notification::new("Pulse Sport Earbuds is running low")
+        .body("5 left in stock.")
+        .status(Status::Warning)
+        .icon(Icon::Package)
+        .actions([
+            NotificationAction::new("Restock")
+                .url("/admin/products/pulse-sport-earbuds/edit")
+                .mark_as_read(),
+        ])
+}
+# fn main() {}
+```
+
+The preview shows the broadcast content as a toast. Connected pages display that low-stock warning. Storage keeps it in the bell; storing first lets the refreshed count include it. These are separate deliveries, so a broadcast failure after storage leaves the stored notification intact.
+
+The user receives the toast in every connected panel configured for delivery, including tabs on different panels. Closed or disconnected pages miss the event.
+
+`broadcast` checks action URLs before sending. Relative URLs and the `http`, `https`, `mailto` and `tel` schemes are allowed. An unsafe URL, missing connection or queue failure returns an error.
 
 ## Send a toast to several users
 
-`broadcast` takes one user. Clone the notification for each recipient:
+`broadcast` accepts one user. Clone the notification for each recipient:
 
 ```rust,standalone_crate {title="src/admin/stock.rs"}
 # use app::*;
@@ -94,17 +114,27 @@ pub async fn announce_sold_out(product: &Product) -> laravel::Result<()> {
 # fn main() {}
 ```
 
-Each admin receives the message on their own private channel. Staff users are excluded by the query.
+Each admin receives the message on their private channel. The query excludes staff. The message’s danger status looks like this:
+
+```rust,standalone_crate {preview="The broadcast notification shown as a danger toast titled Pulse Sport Earbuds sold out."}
+# use app::*;
+use halogen::{Notification, Status};
+
+fn sold_out_notification() -> Notification {
+    Notification::new("Pulse Sport Earbuds sold out").status(Status::Danger)
+}
+# fn main() {}
+```
 
 ## Develop without a Reverb server
 
-Delivery uses the application's default broadcast connection and queue. A queued broadcast needs a [queue worker](../production/workers.md).
+Delivery uses the default broadcast connection and queue. Queued broadcasts need a [queue worker](../production/workers.md).
 
-With `BROADCAST_CONNECTION=log`, the log connection records the message when the job executes. Panel pages connect only when the connection is Reverb, so the log connection produces no browser toast. Database notifications remain available through page loads and polling.
+With `BROADCAST_CONNECTION=log`, the log connection records the message when its job runs. Panel pages connect only to Reverb, so this connection shows no browser toast. Database notifications still work through page loads and polling.
 
 ## Test the broadcasts you send
 
-Use `broadcast::fake()` to record broadcast delivery. `BroadcastAssertions`, imported through `halogen::testing::prelude`, checks the recipient and title. This test calls `announce_sold_out` above:
+Record delivery with `broadcast::fake()`. `BroadcastAssertions` from `halogen::testing::prelude` checks the recipient and title. This test calls `announce_sold_out`:
 
 ```rust,no_run,test_harness {title="tests/stock.rs"}
 use app::models::{Product, User};
@@ -137,7 +167,7 @@ async fn the_admins_see_a_product_sell_out(_app: Application) -> laravel::Result
 }
 ```
 
-The assertion checks the notification addressed to the admin; it does not require a running Reverb server.
+The assertion checks the notification addressed to the admin without requiring a Reverb server.
 
 ## Troubleshooting
 
@@ -145,16 +175,16 @@ The assertion checks the notification addressed to the admin; it does not requir
 
 Check the delivery path in order:
 
-1. The panel configures both `broadcasting()` and `database_notifications::<DatabaseNotification>()`.
-2. The default connection is Reverb and the browser can reach the server.
-3. A queue worker processes the broadcast jobs.
-4. The recipient's page was connected when the event arrived.
+1. The panel enables `broadcasting()` and `database_notifications::<DatabaseNotification>()`.
+2. Reverb is the default connection and the browser can reach it.
+3. A queue worker processes broadcast jobs.
+4. The recipient’s page was connected when the event arrived.
 
-[Run realtime in production](../production/realtime.md) covers the server and connection. Store messages in the database when they must survive a closed page.
+[Run realtime in production](../production/realtime.md) covers the server and connection. Store messages when they must survive a closed page.
 
 ### `broadcast` returns an error
 
-Inspect the error for an unconfigured broadcast connection, a rejected queue job or an unsafe action URL. Correct that cause before retrying the broadcast.
+Inspect the error for an unconfigured connection, rejected queue job or unsafe action URL. Correct the reported cause before retrying.
 
 ## See also
 

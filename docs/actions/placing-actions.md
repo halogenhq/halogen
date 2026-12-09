@@ -123,7 +123,7 @@ These triggers share the registered action's access checks and modal. A cell tri
 
 Implement `ResourceAction<R>` for work on the resource as a whole. This order action cancels overdue unpaid orders:
 
-```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs"}
+```rust,standalone_crate {title="src/admin/actions/cancel_stale_orders.rs" preview="A Cancel stale orders confirmation over the orders list, saying that pending orders placed more than 30 days ago are cancelled."}
 # use app::*;
 use halogen::action::ResourceAction;
 use halogen::{Action, ActionDefinition, ActionResult, Icon};

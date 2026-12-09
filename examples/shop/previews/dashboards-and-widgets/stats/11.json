@@ -1,0 +1,19 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Returns",
+                    "value": 4,
+                    "description": "Last 30 days"
+                }
+            ]
+        }
+    }
+}

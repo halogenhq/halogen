@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
+import type { AnyComponent, EntryComponent, PresentedField, TextEntry } from '@halogenhq/core';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { usePage } from '@inertiajs/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -72,7 +72,12 @@ describe('EntryView', () => {
         expect(group.querySelector('.text-end')?.querySelector('p')?.textContent).toBe('42');
         cleanup();
         render(<EntryView component={{ ...entry, inlineLabel: true }} value={42} />);
-        expect(screen.getByRole('group', { name: 'Views' }).dataset.orientation).toBe('horizontal');
+        const inline = screen.getByRole('group', { name: 'Views' });
+        expect(inline.dataset.orientation).toBe('horizontal');
+        // The label keeps its column beside a long value, level with its first line.
+        expect(inline.className).toContain('items-start');
+        expect(inline.className).not.toContain('items-center');
+        expect(screen.getByText('Views').className).toContain('flex-none!');
     });
 
     it('formats its value as a text column does', () => {
@@ -254,6 +259,30 @@ describe('an entry’s presentation', () => {
         );
         expect(screen.getByRole('columnheader', { name: 'Speaker' })).toBeTruthy();
         expect(screen.getByRole('cell', { name: 'Ada Lovelace' })).toBeTruthy();
+    });
+
+    it('aligns a table column’s cells as its header', () => {
+        const talks = {
+            component: 'RepeatableEntry',
+            name: 'talks',
+            label: 'Talks',
+            columns: {},
+            grid: {},
+            children: [{ component: 'TextEntry', name: 'minutes', label: 'Minutes' }],
+            table: [{ label: 'Minutes', alignment: 'end' }],
+        } as unknown as EntryComponent;
+        const rendered: AnyComponent[] = [];
+        render(
+            <EntryView
+                component={talks}
+                value={[{ values: { minutes: 45 }, urls: {} }]}
+                renderSchema={(children) => {
+                    rendered.push(...children);
+                    return null;
+                }}
+            />,
+        );
+        expect(rendered).toMatchObject([{ name: 'minutes', hiddenLabel: true, alignment: 'end' }]);
     });
 });
 

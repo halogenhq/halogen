@@ -10,12 +10,15 @@ export { runCorpus, type CorpusCase, type CorpusOptions } from './corpus';
 export { runElements, type ElementsOptions } from './elements';
 export type { Message, Query, RoleQuery } from './harness';
 export type {
+    ActionScene,
     CustomPageScene,
     FormScene,
     InfolistScene,
     ListScene,
     Mount,
+    NotificationScene,
     RenderHookScene,
+    ResourcePageScene,
     Scene,
     SceneProps,
     Unmount,

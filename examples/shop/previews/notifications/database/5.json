@@ -1,0 +1,19 @@
+{
+    "toasts": [
+        {
+            "title": "Pulse Sport Earbuds is running low",
+            "body": "5 left in stock.",
+            "status": "warning",
+            "icon": "package",
+            "actions": [
+                {
+                    "name": "restock",
+                    "label": "Restock",
+                    "requiresConfirmation": false,
+                    "url": "/admin/products/pulse-sport-earbuds/edit",
+                    "shouldMarkAsRead": true
+                }
+            ]
+        }
+    ]
+}

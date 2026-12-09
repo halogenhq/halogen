@@ -13,15 +13,15 @@ filament: Group
 roadmap: [P49]
 ---
 
-Arrange orders by status or placement day, with a heading above each group and an optional control to collapse its records.
+Group orders by status or placement day so the team can read related records under a shared heading.
 
-Before you start: declare a resource table as described in [Tables](index.md).
+Before you start: define a resource table as described in [Tables](index.md).
 
 ## Offer the groups
 
-Declare the choices for **Group by** in **View** with `groups`:
+Use `Table::groups` to supply the choices in **Group by**, inside **View**:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="Orders grouped under the days they were placed, newest first: November 21, November 20 and November 14, 2026, each over its order."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Group, Table, TextColumn};
@@ -56,26 +56,28 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Use a tuple for mixed column types, or an array for one type. The URL identifies the choice as `group=status` or `group=-status`. The server accepts declared groups and orders by the group before applying the list's sort within it.
+Pass a tuple to mix column types, or an array for groups of one type. A selection appears in the URL as `group=status`; `group=-status` requests descending order. The server accepts only declared groups, orders by the group first, then applies the list's sort within it.
 
-Group boundaries travel with each page. When a group spans numbered pages, its heading appears on each page that contains its records.
+Each page carries its group boundaries. A group that spans numbered pages has a heading on every page containing its records.
 
 ## Group by a column's value
 
-`Group::new` groups equal values together. The heading shows the value, or **None** for null. Configure it with:
+`Group::new` gathers equal values under a heading. Null values appear under **None**. Its options control the headings and the chooser:
 
-- `labels(OrderStatus::options())` to label and order groups by the supplied options. Unlabelled values follow them.
-- `label("Status")` to name the choice in **Group by**.
-- `collapsible()` to let users hide and reveal a group's records.
-- `descending()` to select descending order initially. Both directions remain available.
+- `labels(OrderStatus::options())` supplies labels and group order. Values absent from the options follow them.
+- `label("Status")` names the choice in **Group by**.
+- `collapsible()` adds a control to hide and reveal each group's records.
+- `descending()` selects descending order initially; users can choose either direction.
 
 ## Group by day
 
-`Group::date(Order::placed_at)` groups a date, timestamp or date-time column by day. Timestamp days follow the request's [time zone](../panels/time-zones.md). Headings show localized dates, and records within a day follow the column's time before the user's sort. A non-date column fails to compile with "a date component can't show a column of type `String`".
+`Group::date(Order::placed_at)` gathers records by the day of a date, timestamp or date-time column. Timestamp boundaries follow the request's [time zone](../panels/time-zones.md). Headings use localized dates. Within a day, the column's time takes precedence over the user's sort.
+
+A non-date column fails to compile with "a date component can't show a column of type `String`".
 
 ## Group by a related record
 
-Use a `#[belongs_to]` relation and its title column to group products by category:
+To group products by category, pass a `#[belongs_to]` relation and its title column:
 
 ```rust,ignore
 table.groups([Group::relationship(Product::category, Category::name).collapsible()])
@@ -83,29 +85,39 @@ table.groups([Group::relationship(Product::category, Category::name).collapsible
 
 ## Group from the start
 
-Set `default_group` for visits without a group parameter. Choosing **Not grouped** sends `group=` and overrides that default:
+Use `default_group` to group visits whose URL has no group parameter. Include the order number and placement time so each heading has records to identify:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="Orders 10265, 10264 and 10263 under the day headings Saturday, November 21, Friday, November 20 and Saturday, November 14, 2026."}
 # use app::*;
-# use halogen::table::*;
-# use crate::models::*;
-# fn table(table: Table<Order>) -> Table<Order> {
-table.default_group(Group::date(Order::placed_at).label("Day placed").descending())
-# }
+use halogen::table::{Group, Table, TextColumn};
+use crate::models::*;
+
+fn table(table: Table<Order>) -> Table<Order> {
+    table
+        .columns((
+            TextColumn::new(Order::number),
+            TextColumn::new(Order::placed_at).date_time(),
+        ))
+        .default_group(
+            Group::date(Order::placed_at).label("Day placed").descending(),
+        )
+}
 # fn main() {}
 ```
 
+The default also becomes an offered group. Choosing **Not grouped** sends `group=` and overrides it.
+
 ## Sum up each group
 
-A grouped table can display summaries beneath each group's records, as well as page and matching-record summaries. See [Summarize columns](summaries.md#summarize-each-group).
+Grouped tables can show summaries after each group, alongside page and matching-record summaries. [Summarize columns](summaries.md#summarize-each-group) describes their declarations.
 
 ## Limits
 
-Cursor pagination, including [infinite scroll](pagination.md#scroll-without-a-pager), requires non-null group columns and value ordering. Label-based group ordering fails the boot check. Infinite scrolling combines a group continued across pages under one heading.
+Cursor pagination and [infinite scroll](pagination.md#scroll-without-a-pager) require non-null group columns ordered by value. Label-based ordering fails the boot check. Infinite scrolling joins a group continued across pages beneath one heading.
 
-A [client-side table](client-side.md#sort-and-search-in-the-browser) cannot declare groups. On phones, group headings appear above their cards.
+A [client-side table](client-side.md#sort-and-search-in-the-browser) cannot declare groups. Group headings appear above cards on phones.
 
-To group column headers instead of records, use a [column group](layout.md#head-columns-together).
+For headings across columns rather than rows, use a [column group](layout.md#head-columns-together).
 
 ## See also
 

@@ -1,0 +1,52 @@
+// @vitest-environment jsdom
+import type { Scene } from '@halogenhq/conformance';
+import { router } from '@inertiajs/react';
+import { act, render, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import translations from '../../../crates/halogen/resources/lang/en.json';
+import { scenePage, SceneView, type ScenePage } from '../preview/scene';
+
+// The scenes of the docs' live previews, which `examples/shop/tests/docs_previews.rs` writes from the pages' samples.
+const scenes = import.meta.glob<Scene>('../../../examples/shop/previews/**/*.json', { eager: true, import: 'default' });
+
+/** The page that the scene renders on, which the components read through `usePage`. */
+const page: ScenePage = { url: '/admin', props: {} };
+
+// As the conformance binding (`corpus.test.tsx`) mounts a scene: on a page without a server or a document title.
+vi.mock('@inertiajs/react', async (original) => ({
+    ...(await original<typeof import('@inertiajs/react')>()),
+    usePage: () => page,
+    WhenVisible: ({ fallback }: { fallback: ReactNode }) => fallback,
+    Head: () => null,
+    Deferred: ({ data, children, fallback }: { data: string; children: ReactNode; fallback: ReactNode }) =>
+        page.props[data] === undefined ? fallback : children,
+}));
+
+beforeEach(() => {
+    for (const visit of ['get', 'visit', 'reload', 'replace', 'prefetch', 'post'] as const) {
+        vi.spyOn(router, visit).mockImplementation(() => {});
+    }
+});
+
+afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+});
+
+it('has the scenes of the docs pages that show a preview', () => {
+    expect(Object.keys(scenes).length).toBeGreaterThan(0);
+});
+
+it.each(Object.entries(scenes))('draws %s with no unknown component and no error', async (_, scene) => {
+    const errors = vi.spyOn(console, 'error');
+    Object.assign(page, scenePage(scene));
+    // jsdom lays nothing out, so a chart measured through the setup's ResizeObserver would be drawn at no size.
+    if ('widgets' in scene) vi.stubGlobal('ResizeObserver', undefined);
+    const { unmount } = await act(async () => render(<SceneView scene={scene} />));
+    // A component that loads its chunk, such as the wizard or an action's modal, draws once the chunk is in.
+    await waitFor(() => expect(document.body.textContent).not.toBe(''));
+    expect(document.body.textContent).not.toContain(translations['forms.unknown_component']);
+    expect(errors).not.toHaveBeenCalled();
+    act(unmount);
+});

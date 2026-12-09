@@ -1,6 +1,6 @@
 ---
 title: TagsInput
-description: A field for short texts, each a chip the user adds and removes, written to a list column or joined in one text column.
+description: Enter short text values as chips, stored in a string list or joined in a text column.
 type: reference
 related:
   - forms/key-value
@@ -12,15 +12,13 @@ prerequisites:
 filament: TagsInput
 ---
 
-`TagsInput` collects short text values as removable chips.
-
-![A customer's tags: three chips, "wholesale", "vip" and "press", and the text "reseller" being typed after them](/previews/forms/tags-input.png)
+`TagsInput` turns a list of short text values into editable chips.
 
 ## Usage
 
-Customer tags help the team identify wholesale buyers and press contacts:
+In Shop, customer tags identify buyers and contacts with labels such as wholesale or press:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer's form with a Tags input holding wholesale and vip."}
 # use app::*;
 use halogen::form::{Form, TagsInput, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -53,11 +51,11 @@ impl CustomerResource {
 # fn main() {}
 ```
 
-Enter adds a tag; Backspace in an empty input removes the last one. Leaving the input commits pending text, while Escape discards it. The browser removes blank and duplicate tags and submits a string list. Create forms start empty.
+Press Enter to add a tag or Backspace in an empty input to remove the last chip. Leaving commits pending text; Escape discards it. The browser trims additions, drops blanks and duplicates, and submits a string list. Create begins with no tags.
 
-**Binds to:** `Json<Vec<String>>`, `Vec<String>` and their `Option` equivalents. [`TagsInput::separated`](#tagsinputseparated) binds to text.
+**Binds to:** `Json<Vec<String>>`, `Vec<String>` and nullable variants. Use [`TagsInput::separated`](#tagsinputseparated) for text storage.
 
-**Compiles only on:** string-list columns for `TagsInput::new`.
+**Compiles only on:** string-list columns when constructed with `TagsInput::new`.
 
 <details>
 <summary>A list constructor bound to a text column</summary>
@@ -91,13 +89,13 @@ error[E0277]: a tags input can't write a column of type `String`
 | [`trim`](#trim), [`without_trim`](#without_trim) | | Turns trimming on or off |
 | [`strip_characters`](#strip_characters) | characters | Removes characters from each tag |
 
-`TagsInput` also takes every [field option](field-basics.md) and [validation rule](validation.md).
+Use shared [field options](field-basics.md) and [validation rules](validation.md) for field-wide behavior.
 
 ## `TagsInput::separated`
 
-Stores tags in `String` or `Option<String>`, joined by the supplied separator. Edit forms split that text into chips. Typing or pasting the separator commits the preceding text as tags. Clearing a nullable field stores `null`.
+`TagsInput::separated` joins values with a separator into `String` or `Option<String>`. Edit splits the stored text into chips. Typing or pasting a separator commits the preceding text. Clearing a nullable column stores `null`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Keywords tags input with over-ear, noise cancelling, bluetooth and travel chips, over helper text about shopper searches."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -108,21 +106,23 @@ TagsInput::separated(Product::keywords, ",")
 # fn main() {}
 ```
 
-An empty or whitespace-only separator panics during form construction and stops boot.
+Form construction panics and prevents boot if the separator is empty or contains only whitespace.
 
 [`TagsInput::separated` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.separated)
 
 ## Adding tags
 
+
+
 ### `suggestions`
 
-Offers matching suggestions while allowing users to enter other tags.
+`TagsInput::suggestions` offers matching choices as the user types, without restricting tags to those suggestions.
 
 [`suggestions` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.suggestions)
 
 ### `split_keys`
 
-Adds commit keys alongside Enter: `SplitKey::Space`, `Comma`, `Semicolon` or `Tab`. Tab commits text when the input contains some; otherwise it moves focus.
+`TagsInput::split_keys` enables `SplitKey::Space`, `Comma`, `Semicolon` or `Tab` in addition to Enter. Tab commits a nonempty input; with no text, it moves focus.
 
 ```rust,standalone_crate
 # use app::*;
@@ -138,23 +138,45 @@ TagsInput::new(Customer::tags).split_keys([SplitKey::Comma, SplitKey::Space])
 
 ## Look
 
+
+
 ### `tag_prefix`
 
-Displays text before each chip's tag without adding it to the value.
+`tag_prefix` adds text before each displayed tag without storing that prefix:
+
+```rust,standalone_crate {preview="Tags chips displaying #wholesale and #vip."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).tag_prefix("#"),))
+}
+# fn main() {}
+```
 
 [`tag_prefix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_prefix)
 
 ### `tag_suffix`
 
-Displays text after each tag without storing it.
+`tag_suffix` adds text after each displayed tag without storing that suffix:
+
+```rust,standalone_crate {preview="Tags chips displaying wholesale customer and vip customer."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).tag_suffix(" customer"),))
+}
+# fn main() {}
+```
 
 [`tag_suffix` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.tag_suffix)
 
 ### `color`
 
-Sets chip color, such as `Color::Info`. Chips use neutral styling by default.
+`TagsInput::color` changes neutral chips to a chosen color, such as `Color::Info`.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Tags input with blue wholesale and vip chips, each with a # before the tag."}
 # use app::*;
 # use halogen::form::*;
 use halogen::Color;
@@ -170,21 +192,23 @@ TagsInput::new(Customer::tags).tag_prefix("#").color(Color::Info)
 
 ## Validation
 
+
+
 ### `min_items`
 
-Requires a minimum count when tags are present. Add `required()` to reject an empty list.
+`TagsInput::min_items` enforces a lower count when the value contains tags. Add `required()` to reject an empty list too.
 
 [`min_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.min_items)
 
 ### `max_items`
 
-Limits the count on the server and prevents the input from adding tags beyond it.
+`TagsInput::max_items` validates the upper count and prevents adding more tags once the input reaches it.
 
 [`max_items` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.max_items)
 
 ### `tag_rules`
 
-Applies `laravel::validation::Rule` values to each tag as text. Errors identify the list position, such as `tags.2`.
+`TagsInput::tag_rules` validates each tag as text using `laravel::validation::Rule`. Errors name the indexed item, such as `tags.2`.
 
 ```rust,standalone_crate
 # use app::*;
@@ -202,47 +226,71 @@ TagsInput::new(Customer::tags).tag_rules([Rule::alpha_dash(), Rule::max_length(2
 
 ### `max_items_for_processing`
 
-Sets how many submitted tags Halogen processes. The default cap is 500; larger requests receive `422` on the field before item processing. Use `max_items` for a user-facing selection rule.
+`TagsInput::max_items_for_processing` changes the default processing cap of 500 tags. Larger submissions receive a field-level `422` before processing items. Use `max_items` for the count users may select.
 
 [`max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.max_items_for_processing)
 
 ### `without_max_items_for_processing`
 
-Removes the processing cap.
+`TagsInput::without_max_items_for_processing` permits processing any number of tags.
 
 [`without_max_items_for_processing` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.without_max_items_for_processing)
 
 ## Order
 
+
+
 ### `reorderable`
 
-Adds drag handles and preserves the selected order. On a handle, Space or Enter starts moving; arrows, Home and End choose a position; Space or Enter drops the tag. The input retains its own arrow-key navigation between chips.
+`reorderable` adds drag handles and preserves tag order. Space or Enter picks up a handle; arrows, Home and End move it; Space or Enter drops it. Input arrow keys still navigate chips.
+
+```rust,standalone_crate {preview="Wholesale and vip tags in stored order, each with a drag handle."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).reorderable(),))
+}
+# fn main() {}
+```
 
 [`reorderable` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable)
 
 ### `reorderable_with_buttons`
 
-Adds backward and forward buttons beside the drag handles.
+`reorderable_with_buttons` adds backward and forward controls beside each drag handle:
+
+```rust,standalone_crate {preview="Wholesale and vip tags with drag handles and backward and forward movement controls."}
+# use app::*;
+use crate::models::Customer;
+use halogen::form::*;
+fn form(form: Form<Customer>) -> Form<Customer> {
+    form.components((TagsInput::new(Customer::tags).reorderable_with_buttons(),))
+}
+# fn main() {}
+```
 
 [`reorderable_with_buttons` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.reorderable_with_buttons)
 
 ## Cleaning the value
 
+
+
 ### `trim`
 
-Trims tag whitespace on the server by default. Use `trim()` to enable it for this field when the panel's [form defaults](field-basics.md) disable it.
+The server trims whitespace from tags by default. `TagsInput::trim` enables that behavior for a field when the panel's [form defaults](field-basics.md) disable trimming.
 
 [`trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.trim)
 
 ### `without_trim`
 
-Disables server trimming for this field. The browser still trims tags as it adds them.
+`TagsInput::without_trim` preserves whitespace on the server. Tags added through the browser are still trimmed there.
 
 [`without_trim` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.TagsInput.html#method.without_trim)
 
 ### `strip_characters`
 
-Removes the supplied characters from every tag before validation. Repeated calls accumulate characters.
+`TagsInput::strip_characters` removes specified characters from each tag before validation. Further calls add to the characters removed.
 
 ```rust,standalone_crate
 # use app::*;
@@ -258,7 +306,7 @@ TagsInput::new(Customer::tags).strip_characters(["#"])
 
 ## Testing
 
-Submit a string list with [`FormData`](../testing/forms.md) and assert the indexed error for an invalid tag:
+Send a string list with [`FormData`](../testing/forms.md) and assert the indexed path of a tag that fails validation:
 
 ```rust,no_run,test_harness {title="tests/customers.rs"}
 use app::admin::resources::CustomerResource;

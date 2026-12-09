@@ -1,0 +1,23 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "OneTimeCodeInput",
+                "length": 8,
+                "name": "code",
+                "label": "Code",
+                "required": false
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

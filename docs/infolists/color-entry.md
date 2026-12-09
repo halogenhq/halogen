@@ -18,7 +18,7 @@ filament: ColorEntry
 
 Show the colors a product comes in through its resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's colors as three swatches."}
 # use app::*;
 use halogen::entries::{ColorEntry, Infolist};
 

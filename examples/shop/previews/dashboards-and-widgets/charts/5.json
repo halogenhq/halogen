@@ -1,0 +1,38 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "ChartWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "type": "line",
+            "labels": [
+                "Oct",
+                "Nov",
+                "Dec"
+            ],
+            "datasets": [
+                {
+                    "label": "Orders",
+                    "data": [
+                        210.0,
+                        244.0,
+                        301.0
+                    ],
+                    "color": "primary"
+                },
+                {
+                    "label": "Returns",
+                    "data": [
+                        9.0,
+                        12.0,
+                        11.0
+                    ],
+                    "color": "danger"
+                }
+            ]
+        }
+    }
+}

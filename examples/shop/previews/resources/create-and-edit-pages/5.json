@@ -1,0 +1,164 @@
+{
+    "resourcePage": "edit",
+    "resource": {
+        "v": 1,
+        "slug": "orders",
+        "modelLabel": "order",
+        "pluralModelLabel": "orders",
+        "navigationLabel": "Orders",
+        "recordRouteKeyName": "number",
+        "recordTitleAttribute": "number",
+        "form": {
+            "columns": {
+                "default": 1,
+                "md": 2
+            },
+            "components": [
+                {
+                    "component": "TextInput",
+                    "maxLength": 20,
+                    "name": "number",
+                    "label": "Number",
+                    "required": true
+                }
+            ]
+        },
+        "table": {
+            "columns": [
+                {
+                    "component": "TextColumn",
+                    "name": "number",
+                    "label": "Number",
+                    "sortable": false,
+                    "searchable": true,
+                    "toggleable": false,
+                    "card": "title"
+                }
+            ],
+            "filters": [],
+            "recordActions": [
+                {
+                    "group": [
+                        {
+                            "name": "edit",
+                            "label": "Edit",
+                            "icon": "pencil",
+                            "requiresConfirmation": false
+                        },
+                        {
+                            "name": "delete",
+                            "label": "Delete",
+                            "icon": "trash",
+                            "color": "danger",
+                            "requiresConfirmation": true,
+                            "modalWidth": "md"
+                        }
+                    ]
+                }
+            ],
+            "toolbarActions": [
+                {
+                    "name": "delete",
+                    "label": "Delete",
+                    "icon": "trash",
+                    "color": "danger",
+                    "requiresConfirmation": true,
+                    "modalWidth": "md",
+                    "deselectRecordsAfterCompletion": true
+                }
+            ],
+            "headerActions": [],
+            "createAnother": true,
+            "searchable": true,
+            "paginationPageOptions": [
+                10,
+                25,
+                50,
+                100
+            ],
+            "defaultPaginationPageOption": 10,
+            "maxSelectableRecords": 1000,
+            "filtersLayout": "dropdown",
+            "filtersFormColumns": {
+                "default": 1,
+                "md": 2,
+                "2xl": 3,
+                "4xl": 4
+            },
+            "filtersFormWidth": "sm"
+        },
+        "formActionsAreSticky": true
+    },
+    "headerActions": [
+        {
+            "name": "cancel-order",
+            "label": "Cancel order",
+            "icon": "circle-x",
+            "requiresConfirmation": true,
+            "modalWidth": "md"
+        },
+        {
+            "name": "delete",
+            "label": "Delete",
+            "icon": "trash",
+            "color": "danger",
+            "requiresConfirmation": true,
+            "modalWidth": "md"
+        }
+    ],
+    "props": {
+        "optionLabels": {
+            "customer_id": "Ethan Carter",
+            "items.product_id": [
+                {
+                    "value": "1",
+                    "label": "Aria Wireless Headphones"
+                },
+                {
+                    "value": "2",
+                    "label": "Pulse Sport Earbuds"
+                }
+            ]
+        }
+    },
+    "options": {
+        "customer_id": [
+            {
+                "value": "2",
+                "label": "Ethan Carter"
+            },
+            {
+                "value": "3",
+                "label": "Poppy Turner"
+            },
+            {
+                "value": "9",
+                "label": "Hugo Fontaine"
+            }
+        ]
+    },
+    "record": {
+        "id": 265,
+        "customer_id": 9,
+        "customer__name": "Hugo Fontaine",
+        "number": "10265",
+        "status": "pending",
+        "total": "64.50",
+        "shipping_country": "France",
+        "notes": null,
+        "placed_at": "2026-11-21T08:47:00Z",
+        "shipped_at": null,
+        "shipping_method": "pickup",
+        "gift_wrap": false,
+        "deliver_after": null,
+        "items": [
+            {
+                "product_id": 3,
+                "quantity": 3,
+                "unit_price": "21.50"
+            }
+        ],
+        "items_count": 1,
+        "items_sum_quantity": 3
+    }
+}

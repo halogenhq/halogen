@@ -1,0 +1,19 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Pending",
+                    "value": 12,
+                    "url": "/admin/orders?tab=pending"
+                }
+            ]
+        }
+    }
+}

@@ -29,7 +29,7 @@ Typed columns select compatible fields. The form sends input to server validatio
 
 A resource's `form` method receives an empty `Form<Model>` and returns its fields and layouts:
 
-```rust,standalone_crate {title="src/admin/resources/customers.rs"}
+```rust,standalone_crate {title="src/admin/resources/customers.rs" preview="A customer’s edit form with Name, Email, Phone and Country inputs holding Ethan Carter’s details, the required ones marked with an asterisk."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Table, TextColumn};

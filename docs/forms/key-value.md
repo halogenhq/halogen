@@ -12,15 +12,13 @@ prerequisites:
 filament: KeyValue
 ---
 
-`KeyValue` edits text pairs in rows and stores them as one JSON object.
-
-![A product's specifications: rows of keys and values, "Weight" and "250 g", "Battery" and "30 hours", with a button that adds a row](/previews/forms/key-value.png)
+`KeyValue` edits a JSON object through rows of text keys and values.
 
 ## Usage
 
-A product's specifications can have different keys for each product:
+Use a map for product specifications whose names vary between products:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's form ending in its specifications as rows of keys and values, such as Weight and 250 g."}
 # use app::*;
 use halogen::form::{Form, KeyValue, Select, TextInput};
 use halogen::table::{Table, TextColumn};
@@ -55,14 +53,14 @@ impl ProductResource {
 # fn main() {}
 ```
 
-Create forms start with an empty map. Each row has a key input and a value input. Rows with blank keys are omitted from the submitted object; if keys repeat, the last value wins. The map does not preserve row order. Use a [`Repeater`](repeater.md) when order matters.
+Create forms begin with no pairs. Each added row contains a key and a value. Blank keys are excluded from the submitted object, and the last row wins when keys repeat. Map storage does not retain row order; choose a [`Repeater`](repeater.md) for ordered items.
 
-**Binds to:** `Json<BTreeMap<String, String>>` and its `Option` equivalent.
+**Binds to:** `Json<BTreeMap<String, String>>` or `Option<Json<BTreeMap<String, String>>>`.
 
-**Compiles only on:** text-map columns.
+**Compiles only on:** maps of text values.
 
 <details>
-<summary>A key-value editor bound to a list column</summary>
+<summary>Compiler rejection</summary>
 
 ```text
 error[E0277]: a key-value field can't edit a column of type `Option<laravel::db::json::Json<Vec<String>>>`
@@ -89,61 +87,61 @@ error[E0277]: a key-value field can't edit a column of type `Option<laravel::db:
 | [`without_editing_keys`](#without_editing_keys) | | Makes stored key inputs read-only |
 | [`without_editing_values`](#without_editing_values) | | Makes value inputs read-only |
 
-`KeyValue` also takes every [field option](field-basics.md) and [validation rule](validation.md).
+Labels, placement and access use the shared [field options](field-basics.md). Add [validation rules](validation.md) to constrain the submitted map.
 
 ## Labels
 
 ### `key_label`
 
-Replaces the **Key** column heading.
+`KeyValue::key_label` supplies the heading over the key inputs, replacing **Key**.
 
 [`key_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_label)
 
 ### `value_label`
 
-Replaces the **Value** column heading.
+`KeyValue::value_label` supplies the heading over the value inputs, replacing **Value**.
 
 [`value_label` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_label)
 
 ### `key_placeholder`
 
-Supplies placeholder text for an empty key input.
+`KeyValue::key_placeholder` displays a prompt inside an empty key input.
 
 [`key_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.key_placeholder)
 
 ### `value_placeholder`
 
-Supplies placeholder text for an empty value input.
+`KeyValue::value_placeholder` displays a prompt inside an empty value input.
 
 [`value_placeholder` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.value_placeholder)
 
 ## What the user may change
 
-These options control the browser's editing interface. The server accepts submitted pairs independently of them. Enforce a required set of keys through the resource's [rules](validation.md).
+Editing controls affect the browser interface. They do not constrain submitted pairs on the server. Use the resource's [rules](validation.md) to require a particular set of keys.
 
 ### `without_adding`
 
-Hides the button for adding rows.
+`KeyValue::without_adding` removes the add-row button so users work with the existing rows.
 
 [`without_adding` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_adding)
 
 ### `without_deleting`
 
-Hides each row's delete button.
+`KeyValue::without_deleting` removes the delete control from every row.
 
 [`without_deleting` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_deleting)
 
 ### `without_editing_keys`
 
-Makes stored key inputs read-only. A row added in the browser still accepts its initial key.
+`KeyValue::without_editing_keys` locks keys loaded from storage. A row added in the browser still accepts a key.
 
 [`without_editing_keys` on docs.rs](https://docs.rs/halogen/latest/halogen/form/struct.KeyValue.html#method.without_editing_keys)
 
 ### `without_editing_values`
 
-Makes value inputs read-only.
+`KeyValue::without_editing_values` makes the value inputs read-only. To keep a set of editable values under fixed keys, combine the other editing controls in the resource's `form`:
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Specifications list whose keys Weight, Battery and Bluetooth are locked beside their editable values, with no add or delete buttons."}
 # use app::*;
 # use halogen::form::*;
 # use crate::models::Product;
@@ -160,7 +158,7 @@ KeyValue::new(Product::specifications)
 
 ## Testing
 
-Submit a map with [`FormData`](../testing/forms.md), then reload the product and compare its specifications:
+Send the map with [`FormData`](../testing/forms.md), reload the product and compare the stored specifications:
 
 ```rust,no_run,test_harness {title="tests/products.rs"}
 use std::collections::BTreeMap;

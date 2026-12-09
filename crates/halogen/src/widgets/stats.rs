@@ -10,7 +10,7 @@ use crate::schema::{self, Color, ColumnSpan, Icon, Responsive, StatComparison};
 use crate::table::{FilterValue, TAB};
 
 /// A widget's labelled figures, side by side, such as the number of posts and the revenue, each with
-/// an optional icon, link, description, comparison and sparkline.
+/// an optional icon, link, description, comparison and sparkline. It serializes as the page receives it.
 ///
 /// ```ignore
 /// StatsOverviewWidget::new([
@@ -18,7 +18,8 @@ use crate::table::{FilterValue, TAB};
 ///     Stat::sum(Order::total).label("Revenue").await?.color(Color::Success),
 /// ])
 /// ```
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(transparent)]
 pub struct StatsOverviewWidget(schema::StatsOverview);
 
 impl StatsOverviewWidget {

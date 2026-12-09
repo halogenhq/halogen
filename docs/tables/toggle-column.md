@@ -16,7 +16,7 @@ filament: ToggleColumn
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A list of products with an On the home page column of toggles, the first one switched on."}
 # use app::*;
 use halogen::form::{Form, TextInput, Toggle};
 use halogen::table::{Table, TextColumn, ToggleColumn};
@@ -95,7 +95,7 @@ ProductResource's ToggleColumn `featured` writes through the form's field of its
 
 Displays an icon in the switch thumb while the value is on.
 
-```rust,standalone_crate
+```rust,standalone_crate {preview="A Featured column of switches, the headphones' on with an amber star and the earbuds' off with a crossed-out eye."}
 # use app::models::Product;
 # use halogen::table::ToggleColumn;
 # use halogen::{Color, Icon};

@@ -18,7 +18,7 @@ filament: KeyValueEntry
 
 Show a product's specifications in its resource's `infolist`:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A product's specifications as a table of keys and values for its weight, battery and Bluetooth version."}
 # use app::*;
 use halogen::entries::{Infolist, KeyValueEntry};
 
@@ -83,7 +83,7 @@ Set the heading above the keys. The default is **Key**, translated into the user
 
 Set the heading above the values. The default is **Value**, translated into the user's language. Set both headings in the resource's `infolist` to describe the map:
 
-```rust,standalone_crate {title="src/admin/resources/products.rs"}
+```rust,standalone_crate {title="src/admin/resources/products.rs" preview="A Specifications table with Specification and Detail headings, listing the headphones’ battery of 40 hours, Bluetooth 5.3 and weight of 250 g."}
 # use app::*;
 # use halogen::entries::*;
 # use crate::models::*;

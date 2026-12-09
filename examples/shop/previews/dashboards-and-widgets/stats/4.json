@@ -1,0 +1,18 @@
+{
+    "widgets": [
+        {
+            "name": "preview",
+            "component": "StatsOverviewWidget"
+        }
+    ],
+    "data": {
+        "preview": {
+            "stats": [
+                {
+                    "label": "Carrier",
+                    "value": "Parcelway"
+                }
+            ]
+        }
+    }
+}

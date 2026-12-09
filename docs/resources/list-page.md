@@ -13,15 +13,15 @@ prerequisites:
 filament: ListRecords
 ---
 
-Arrange the actions, widgets and table state the team uses when working through a resource's records.
+Choose the header actions, widgets and table presentation users need when working through a resource’s records.
 
-Before you start: [Create a resource](create-a-resource.md). Configure columns, filters and pagination through [Tables](../tables/index.md).
+Before you start: [Create a resource](create-a-resource.md). Set columns, filters and pagination through [Tables](../tables/index.md).
 
 ## Add an action to the header
 
-Return resource actions from `index_header_actions`. This example lets admins cancel orders awaiting payment:
+Declare resource actions in `index_header_actions`. Shop’s order list offers admins an action that cancels orders awaiting payment:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list with Cancel unpaid orders and New order buttons in its header, a search field and three order numbers."}
 # use app::*;
 use halogen::action::{Actions, ResourceAction};
 use halogen::form::{Form, TextInput};
@@ -88,21 +88,21 @@ impl ResourceAction<OrderResource> for CancelUnpaidOrders {
 # fn main() {}
 ```
 
-**Cancel unpaid orders** appears before the primary **New order** button and asks for confirmation. Its authorization hides it from staff and refuses a direct run with `403`. Header actions that don't fit move into **More**.
+**Cancel unpaid orders** precedes the primary **New order** button and opens a confirmation. Authorization hides the action from staff; a direct attempt returns `403`. Actions that exceed the header’s available space move into **More**.
 
-Declaring this function replaces the default import and export placement. Include `add_import()` or `add_export()` to retain them. A header action requiring a record fails the boot check. [Place actions on pages](../actions/placing-actions.md) lists the supported action types.
+Providing `index_header_actions` replaces the default import and export placement. Keep either by including `add_import()` or `add_export()`. The boot check rejects a header action that requires a record. [Place actions on pages](../actions/placing-actions.md) covers the supported kinds.
 
-The policy's `create` controls **New order** independently of your header list.
+The resource policy checks `create` separately to decide whether **New order** appears.
 
 ## Know the page's regions
 
-The list at `/admin/orders` has a header, optional [header widgets](#put-widgets-above-the-list), [tabs](#split-the-list-into-tabs), a toolbar, records and pagination. The toolbar holds search, actions, **Filters**, and **View** for sort, groups, columns and saved views.
+At `/admin/orders`, the list contains its header, optional [header widgets](#put-widgets-above-the-list), [tabs](#split-the-list-into-tabs), toolbar, records and pagination. Search, actions and **Filters** sit in the toolbar. **View** contains sort, grouping, column and saved-view controls.
 
-Selecting records replaces the toolbar content with the selection count and [bulk actions](../actions/bulk-actions.md). Table regions respond to their container's width. [Lay out a table on every screen](../tables/layout.md) covers row and card layouts and pagination controls.
+Selecting rows replaces the toolbar’s content with a count and [bulk actions](../actions/bulk-actions.md). The table responds to its container’s width. [Lay out a table on every screen](../tables/layout.md) describes its row, card and pagination layouts.
 
 ## Put widgets above the list
 
-Place widgets with `header_widgets` or `footer_widgets`. Restrict them to the list with `WidgetPage::Index`:
+Register widgets with `header_widgets` or `footer_widgets`. Use `WidgetPage::Index` when a widget belongs only on the list:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -134,17 +134,17 @@ impl OrderResource {
 # fn main() {}
 ```
 
-Widget data loads after the page unless configured eagerly. [Add widgets to a resource's pages](widgets.md) covers record-specific widgets and scoped counts.
+Widgets load their data after the page unless their registration requests eager loading. [Add widgets to a resource’s pages](widgets.md) explains record context and scoped counts.
 
 ## Split the list into tabs
 
-Define tabs on the table. Shop's orders use status tabs with counts for work awaiting attention:
+Declare tabs on the table to offer views of pending and shipped orders. These tabs have no count badges:
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An Orders list with All, Pending and Shipped tabs above three order numbers."}
 # use app::*;
 use halogen::form::{Form, TextInput};
 use halogen::table::{Tab, Table, TextColumn};
-use halogen::{Color, Icon};
+use halogen::Icon;
 
 use crate::models::{Order, OrderPolicy, OrderStatus};
 
@@ -165,9 +165,7 @@ impl OrderResource {
                 Tab::new("all"),
                 Tab::new("pending")
                     .icon(Icon::Clock)
-                    .filter(Order::status, OrderStatus::Pending)
-                    .badge_count()
-                    .badge_color(Color::Warning),
+                    .filter(Order::status, OrderStatus::Pending),
                 Tab::new("shipped")
                     .icon(Icon::Truck)
                     .filter(Order::status, OrderStatus::Shipped),
@@ -177,11 +175,11 @@ impl OrderResource {
 # fn main() {}
 ```
 
-The active tab appears in the URL, such as `?tab=pending`, and survives reloads. [Add tabs to a list](../tables/tabs.md) describes conditions, badges and defaults.
+Choosing a tab updates the URL, for example to `?tab=pending`, so the selection survives a reload. [Add tabs to a list](../tables/tabs.md) covers defaults, conditions and count badges.
 
 ## Design the empty state
 
-Configure the table's empty-state icon and text:
+Give a table without records an icon, heading and explanation:
 
 ```rust,standalone_crate
 # use app::*;
@@ -205,13 +203,13 @@ table
 # fn main() {}
 ```
 
-`empty_state_action::<A>()` offers a list header action there. [Design the empty state](../tables/empty-state.md) covers custom content. A search or filter with no matches shows a separate message and a filter-reset button.
+Offer a list header action with `empty_state_action::<A>()`. [Design the empty state](../tables/empty-state.md) covers custom content. When search or filters find no matches, the table uses a separate message and offers to reset filters.
 
 ## Set the title and the width
 
-The navigation label supplies the list heading. A top-level list has no breadcrumb repeating that heading; [Set labels, URLs and navigation](labels-and-urls.md) covers its labels.
+The list heading uses the navigation label. A top-level list omits a breadcrumb that would repeat it. [Set labels, URLs and navigation](labels-and-urls.md) describes resource naming.
 
-Use `max_content_width` for a resource-specific width:
+Set `max_content_width` to give this resource its own content width:
 
 ```rust,standalone_crate {title="src/admin/resources/orders.rs"}
 # use app::*;
@@ -236,7 +234,7 @@ Use `max_content_width` for a resource-specific width:
 # fn main() {}
 ```
 
-Otherwise the panel's width applies. [Set the layout](../panels/layout.md) configures that default.
+The panel’s width applies when the resource specifies none. [Set the layout](../panels/layout.md) covers that default.
 
 ## See also
 

@@ -17,7 +17,7 @@ filament: Textarea
 
 ## Usage
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="An order's form with its number and a Notes textarea holding a delivery instruction, with its character count under it."}
 # use app::*;
 use halogen::form::{Form, Slot, TextInput, Textarea};
 use halogen::table::{Table, TextColumn};
@@ -91,7 +91,7 @@ fn main() {
 
 Sets the visible line count, which defaults to four. With [`autosize`](#autosize), it sets the starting height.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Notes textarea five lines tall, holding the note to leave the parcel at the front desk."}
 # use app::*;
 use halogen::form::Textarea;
 use crate::models::Order;
@@ -121,7 +121,7 @@ Textarea::new(Order::notes).rows(2).autosize()
 
 Sets width in characters, capped by the available container width. Without it, the textarea fills its grid column.
 
-```rust,standalone_crate {title="src/admin/resources/orders.rs"}
+```rust,standalone_crate {title="src/admin/resources/orders.rs" preview="A Notes textarea sixty characters wide, narrower than the form, holding the front-desk delivery note."}
 # use app::*;
 use halogen::form::Textarea;
 use crate::models::Order;

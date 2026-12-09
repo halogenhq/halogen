@@ -99,9 +99,15 @@ export function TagsInputField(props: FieldProps<TagsInput>) {
                                     key={tag}
                                     value={tag}
                                     showRemove={false}
+                                    // The registry dims and locks a chip that holds a disabled button, as a
+                                    // disabled field's chips do; a move button disabled at either end of the list
+                                    // leaves its chip as it is.
                                     className={cn(
                                         component.color && colorClass(component.color, 'subtle'),
                                         sortable && 'ps-0',
+                                        sortable &&
+                                            component.reorderableWithButtons &&
+                                            'has-disabled:pointer-events-auto has-disabled:cursor-auto has-disabled:opacity-100',
                                     )}
                                     render={sortable ? <SortableItem value={tag} /> : undefined}
                                 >

@@ -4,6 +4,7 @@ import type {
     Form,
     Infolist,
     LiveEndpoint,
+    Notification,
     Operation,
     OptionLabels,
     Paginator,
@@ -86,11 +87,48 @@ export type CustomPageScene = {
 };
 
 /**
+ * The header of `record`'s page, or of the resource's list without one, with `actions`, each of which the user may run,
+ * just after a click on the trigger of the action `open`: its modal or its confirmation shows when it has one. The
+ * actions run on the record, or on no record from the list.
+ */
+export type ActionScene = { actions: ActionItem[]; open: string; resource: Resource; record?: ResourceRecord };
+
+/**
+ * A resource's whole page, without the panel's navigation: its list over `records`, which creates and edits in a modal
+ * for a `simple` resource, or its create, edit or View page of `record`, as the page receives it, with the actions in
+ * the page's header. The records allow everything, as a `ListScene`'s do.
+ */
+export type ResourcePageScene = {
+    resourcePage: 'index' | 'create' | 'edit' | 'view';
+    resource: Resource;
+    simple?: boolean;
+    records?: ResourceRecord[];
+    record?: ResourceRecord;
+    headerActions: ActionItem[];
+    props?: SceneProps;
+};
+
+/**
+ * The toasts of the notifications that a request sent, in their order, as the page's flash `toasts` carries them to
+ * the page that the request leads to.
+ */
+export type NotificationScene = { toasts: Notification[] };
+
+/**
  * What a renderer renders for a case, on a page of the panel at `/admin`, in `en`, with Halogen's `en` catalog: the
  * corpus renders forms, infolists, lists and widgets, and the element cases those, a render hook's components and a
- * custom page.
+ * custom page. The docs' previews render those, an action's modal, a resource's whole page and a notification's toast.
  */
-export type Scene = FormScene | InfolistScene | ListScene | WidgetsScene | RenderHookScene | CustomPageScene;
+export type Scene =
+    | FormScene
+    | InfolistScene
+    | ListScene
+    | WidgetsScene
+    | RenderHookScene
+    | CustomPageScene
+    | ActionScene
+    | ResourcePageScene
+    | NotificationScene;
 
 /** Unmounts what a mount rendered. */
 export type Unmount = () => void | Promise<void>;

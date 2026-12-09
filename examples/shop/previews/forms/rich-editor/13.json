@@ -1,0 +1,56 @@
+{
+    "form": {
+        "columns": {
+            "default": 1,
+            "md": 2
+        },
+        "components": [
+            {
+                "component": "TextInput",
+                "maxLength": 150,
+                "name": "subject",
+                "label": "Subject",
+                "required": true
+            },
+            {
+                "component": "RichEditor",
+                "mergeTags": [
+                    {
+                        "name": "first_name",
+                        "label": "First name"
+                    },
+                    {
+                        "name": "order_number",
+                        "label": "Order number"
+                    }
+                ],
+                "name": "message",
+                "label": "Message",
+                "required": false,
+                "toolbarButtons": [
+                    [
+                        "bold",
+                        "italic",
+                        "link"
+                    ],
+                    [
+                        "mergeTags"
+                    ]
+                ],
+                "fileAttachmentsAcceptedFileTypes": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/gif",
+                    "image/webp"
+                ],
+                "fileAttachmentsMaxSize": 12288
+            }
+        ]
+    },
+    "operation": "create",
+    "record": {},
+    "props": {
+        "optionLabels": {}
+    },
+    "options": {}
+}

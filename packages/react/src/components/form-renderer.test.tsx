@@ -336,6 +336,9 @@ describe('FormRenderer layout', () => {
         expect(item('Title').className).not.toContain(inline);
         expect(item('Slug').className).toContain(inline);
         expect(item('Email').className).toContain(inline);
+        // The heading keeps the first column: the rule that moves the control to the other two leaves it out.
+        expect(item('Slug').className).toContain('@sm:[&>[role=group]>:not([popover],:first-child)]:col-start-2');
+        expect(item('Slug').className).not.toContain('@sm:[&>[role=group]>:not([popover])]:col-start-2');
     });
 });
 

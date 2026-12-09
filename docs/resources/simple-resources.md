@@ -12,15 +12,15 @@ prerequisites:
 filament: Simple resource
 ---
 
-Create and edit short records in a modal while keeping the team's place in the list.
+Keep the list visible while users create or edit short records in a modal.
 
 Before you start: [Create a resource](create-a-resource.md), or generate one with `make:halogen-resource Category --simple`.
 
 ## Make the resource simple
 
-Set `simple` on a resource whose form fits a modal. Shop uses it for categories:
+Add `simple` to a resource with a form that fits a modal. This category resource lists names and slugs and lets users choose a parent in its form:
 
-```rust,standalone_crate {title="src/admin/resources/categories.rs"}
+```rust,standalone_crate {title="src/admin/resources/categories.rs" preview="A Categories list showing Headphones and its headphones slug, with a New category button."}
 # use app::*;
 use halogen::Icon;
 use halogen::form::{Derive, Form, Select, TextInput};
@@ -56,40 +56,39 @@ impl CategoryResource {
     fn table(table: Table<Category>) -> Table<Category> {
         table.columns((
             TextColumn::new(Category::name).sortable().searchable(),
-            TextColumn::relationship(Category::parent, Category::name)
-                .label("Parent")
-                .placeholder("Top level"),
-            TextColumn::count(Category::products).label("Products").sortable(),
+            TextColumn::new(Category::slug),
         ))
     }
 }
 # fn main() {}
 ```
 
-**New category**, a row click and **Edit** open the form over the list. The View page remains available. Standalone create and edit URLs answer `404`.
+**New category**, **Edit** and a row click open the form above the list. The resource still has a View page. Standalone create and edit URLs return `404`.
 
 ## Link to the modal
+
+Use these query values to open a form directly:
 
 | Form | URL |
 |---|---|
 | Create | `/admin/categories?create=1` |
 | Edit | `/admin/categories?edit=12` |
 
-These query values coexist with search, filters and pagination. Closing the modal removes its query value; reloads and shared links reopen it. Typed `ResourcePage::Create` and `ResourcePage::Edit` links use these URLs too, including links in notifications and toasts. See [Link to a resource's pages](linking.md).
+Search, filters and pagination can remain in the same URL. Closing the modal removes its query value; visiting or reloading a link opens it. Typed `ResourcePage::Create` and `ResourcePage::Edit` links also produce these URLs, including links from notifications and toasts. [Link to a resource’s pages](linking.md) covers typed links.
 
-A direct visit loads modal data with the list. Opening a modal from the list requests that data alone. The renderer loads the form code when it first needs a modal.
+A direct visit loads the list and modal data together. Opening from the list fetches only the modal data. The renderer loads form code when a modal first needs it.
 
 ## Know what the modal guards
 
-The modal shares the [relation manager](relation-managers.md) form path. It validates fields as the user types and runs resource rules, hooks and events on save. Edits include a version for [concurrent edit checks](stale-saves.md). A [locked form](create-and-edit-pages.md#lock-a-records-form) displays its reason and read-only fields.
+Modal forms use the [relation manager](relation-managers.md) form path. They validate as users type, then apply resource rules, hooks and events when saving. An edit carries a version for [concurrent edit checks](stale-saves.md). A [locked form](create-and-edit-pages.md#lock-a-records-form) shows its reason and makes fields read-only.
 
-A successful save closes the modal, shows the resource's notification and reloads list records without clearing search, filters or pagination. A validation failure leaves the modal open with field errors. **Create & create another** resets it for another record.
+After a successful save, the modal closes, the resource’s notification appears and list records reload. Search, filters and pagination remain selected. Validation errors keep the modal open. **Create & create another** clears the form for another record.
 
-Modal forms save from their button and don't autosave. Resource and panel save redirects don't apply because the user stays on the list.
+Users save through the modal’s button; modal forms do not autosave. Resource and panel save redirects do not apply because the list remains the destination.
 
 ## Open the modal as a slide-over
 
-Configure the row's `EditAction` to open a slide-over:
+Configure `EditAction` in `record_actions` to place its form in a side panel:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -116,11 +115,11 @@ fn record_actions(actions: Actions<Self>) -> Actions<Self> {
 # fn main() {}
 ```
 
-[Ask for input in a modal](../actions/modals.md) describes width and other modal options.
+[Ask for input in a modal](../actions/modals.md) covers width and presentation options.
 
 ## Leave out "Create & create another"
 
-In the resource's `table`, configure the create action for a single record at a time:
+Call `without_create_another` in the resource’s `table` when each creation should close the modal:
 
 ```rust,standalone_crate {title="src/admin/resources/categories.rs"}
 # use app::*;
@@ -143,11 +142,11 @@ fn table(table: Table<Category>) -> Table<Category> {
 
 ## Replace the modal's save
 
-`EditAction::using` replaces this action's write while retaining validation, authorization, hooks, events and version checks. [Replace a write](replacing-writes.md) covers the function's signature.
+Supply `EditAction::using` to replace the action’s write. Validation, authorization, hooks, events and version checks still run. [Replace a write](replacing-writes.md) documents the replacement function.
 
 ## Choose between a simple resource and pages
 
-Use modals for short forms that the team edits repeatedly. Use full pages for records with substantial forms or [relation managers](relation-managers.md), such as orders and products.
+Use modals for short forms users edit repeatedly. Give substantial forms and [relation managers](relation-managers.md) their own pages, as Shop does for products and orders.
 
 ## See also
 

@@ -3,7 +3,7 @@
  * that what it holds lays out by the section's own width, on a page, in a modal or in an aside. Its variant is
  * `data-variant` on the section: `flat` drops the card's chrome, `compact` tightens its padding, and `aside` sets the
  * title beside the content (`section-aside`) once the section is wide enough for both. A collapsible section's header
- * holds its trigger.
+ * holds its trigger, and keeps the inset under it while the section is collapsed.
  */
 
 @utility section-card {
@@ -27,6 +27,12 @@
         background-color: transparent;
         box-shadow: none;
         --section-inset: 0px;
+    }
+
+    /* A collapsed section hides its body, whose padding is the inset under the header. */
+    &[data-closed] > .section-header,
+    &[data-closed] > .section-aside > .section-header {
+        padding-bottom: var(--section-inset);
     }
 }
 

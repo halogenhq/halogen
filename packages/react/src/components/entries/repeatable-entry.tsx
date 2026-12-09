@@ -64,10 +64,17 @@ export function RepeatableEntryContent({
                                                 column.alignment && ALIGNMENTS[column.alignment],
                                             )}
                                         >
-                                            {/* The column's header names the cell, so the entry's own label is only read out. */}
+                                            {/* The column's header names the cell, so the entry's own label is only read out, and
+                                                its value lies in a flex box that the column's alignment reaches through the entry's. */}
                                             {child &&
                                                 renderSchema(
-                                                    [{ ...child, hiddenLabel: true } as AnyComponent],
+                                                    [
+                                                        {
+                                                            ...child,
+                                                            hiddenLabel: true,
+                                                            alignment: child.alignment ?? column.alignment,
+                                                        } as AnyComponent,
+                                                    ],
                                                     grid.gridColumns({}),
                                                     item,
                                                 )}
