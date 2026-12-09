@@ -41,8 +41,14 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.big_integer("lock_version").default(0);
             table.timestamps();
 
-            // A title's posts, which every list of the panel starts from.
+            // A title's posts, which every list of the panel starts from, in the order of each of
+            // the posts' and the drafts' sorts, and by the Stage filter.
             table.index(["publication_id", "created_at"]);
+            table.index(["publication_id", "id"]);
+            table.index(["publication_id", "title"]);
+            table.index(["publication_id", "stage"]);
+            table.index(["publication_id", "published_at"]);
+            table.index(["publication_id", "updated_at"]);
             // A writer's posts and drafts.
             table.index(["user_id", "published"]);
             // The other keys: a reviewer's posts, and a section's and a subsection's, which the
@@ -50,14 +56,11 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.index(["reviewer_id"]);
             table.index(["category_id"]);
             table.index(["subcategory_id"]);
-            // The slug that `after_save` checks, and the list's sorts and filters.
+            // The slug that `after_save` checks, and the Cover filter.
             table.index(["slug"]);
-            table.index(["title"]);
-            table.index(["stage"]);
             table.index(["cover"]);
-            table.index(["published_at"]);
-            table.index(["created_at"]);
             // What is out, and when: the Published filter, the Calendar and the weekly chart.
+            table.index(["published_at"]);
             table.index(["published", "published_at"]);
         })
         .await

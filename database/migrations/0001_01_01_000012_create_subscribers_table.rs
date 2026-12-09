@@ -17,12 +17,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             // A reader subscribes to each title's newsletter apart.
             table.unique(["publication_id", "email"]);
-            // The Status filter by the list's sort, then the list's other sorts and filters.
-            table.index(["status", "created_at"]);
-            table.index(["created_at"]);
-            table.index(["first_name"]);
-            table.index(["last_name"]);
-            table.index(["confirmed_at"]);
+            // A title's readers by the Status filter in the list's order, then by the list's other
+            // sorts and filters.
+            table.index(["publication_id", "status", "created_at"]);
+            table.index(["publication_id", "created_at"]);
+            table.index(["publication_id", "first_name"]);
+            table.index(["publication_id", "last_name"]);
+            table.index(["publication_id", "confirmed_at"]);
         })
         .await
 }

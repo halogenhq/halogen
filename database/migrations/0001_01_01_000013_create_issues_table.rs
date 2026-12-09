@@ -18,9 +18,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             // Each title numbers its own newsletter's issues.
             table.unique(["publication_id", "number"]);
-            // The Issues list's sorts.
-            table.index(["send_at"]);
-            table.index(["sent_at"]);
+            // A title's issues in the order of the Issues list's sorts.
+            table.index(["publication_id", "send_at"]);
+            table.index(["publication_id", "sent_at"]);
         })
         .await
 }

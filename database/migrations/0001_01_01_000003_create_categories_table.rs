@@ -17,9 +17,9 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
 
             // Each title files its posts under sections of its own, found by their slugs.
             table.unique(["publication_id", "slug"]);
-            // A section's subsections, and the Categories list's sort.
+            // A section's subsections, and a title's sections in the order of the Categories list.
             table.index(["parent_id"]);
-            table.index(["name"]);
+            table.index(["publication_id", "name"]);
         })
         .await
 }
